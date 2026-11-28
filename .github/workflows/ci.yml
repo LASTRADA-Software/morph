@@ -549,8 +549,23 @@ jobs:
             -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} \
             $MORPH_PACE_AUTO_INSTALL_FLAG
 
+      # Sanitizer-instrumented compiles and links of the heaviest test files go past the runner's 16 GB and 3 GB of
+      # swap at one job per CPU, and the runner is lost with no compiler error. Extra swap costs nothing unless it
+      # is needed; the Build step prints the swap used. A self-hosted runner sizes its own memory.
+      - name: Add swap for the build's heaviest compiles
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -m
+
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
+        run: |
+          cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
+          free -m
+          grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
       # A sanitizer job whose binaries are not instrumented runs the whole suite
       # and learns nothing, while reporting success. Asserting this over one
@@ -790,15 +805,6 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=sccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
-      # A full disk kills a hosted runner without leaving a log ("lost communication"), as running out of memory
-      # does. This build's objects and test binaries take much of what the image leaves free, and these preinstalled
-      # toolchains are never used here. The sizes before and after are printed.
-      - name: Free disk space
-        run: |
-          df -h / /mnt
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
-          df -h / /mnt
-
       # Instrumented compiles of the heaviest test files need more than the runner's 16 GB and 3 GB of swap can hold
       # at one compile per CPU. Extra swap costs nothing unless it is needed; the Build step prints the swap used.
       - name: Add swap for the build's heaviest compiles
@@ -822,7 +828,7 @@ jobs:
         run: |
           cmake --build --preset clang-coverage --parallel "$(nproc)"
           free -m
-          df -h /
+          grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
       - name: Test
         env:
@@ -935,15 +941,6 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=sccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
-      # A full disk kills a hosted runner without leaving a log ("lost communication"), as running out of memory
-      # does. This build's objects and test binaries take much of what the image leaves free, and these preinstalled
-      # toolchains are never used here. The sizes before and after are printed.
-      - name: Free disk space
-        run: |
-          df -h / /mnt
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
-          df -h / /mnt
-
       # The build ends with several heavy test files at once, close to what the
       # runner's 16 GB and 3 GB of swap can hold even at one compile per CPU.
       # The likely sign of going past it is the runner's "shutdown signal",
@@ -962,7 +959,6 @@ jobs:
           cmake --build --preset gcc-debug --parallel "$(nproc)"
           free -m
           grep -E '^(pswpin|pswpout) ' /proc/vmstat
-          df -h /
 
       # ── moc output that climbs out of the build tree ─────────────────
       # Runs here rather than alongside the repo's other lint gates because
@@ -1246,6 +1242,18 @@ jobs:
             -DMORPH_BUILD_BANK_EXAMPLE=ON \
             $MORPH_PACE_AUTO_INSTALL_FLAG
 
+      # The build ends by linking the largest test binaries, debug information and all, several at once; past the
+      # runner's 16 GB and 3 GB of swap that ends in exit 143 with no compiler error. Extra swap costs nothing unless
+      # it is needed; the Build step prints the swap used. A self-hosted runner sizes its own memory.
+      - name: Add swap for the build's heaviest links
+        if: steps.filter.outputs.run == 'true' && runner.environment == 'github-hosted'
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -m
+
       # QT_QPA_PLATFORM=offscreen here too, not just on Test below: Catch2's
       # catch_discover_tests() runs each Qt-linked test binary once at BUILD
       # time to enumerate its cases, which aborts on a headless runner (no X
@@ -1271,6 +1279,8 @@ jobs:
           # this job cannot cover this half -- it reads the source tree, not the
           # configure.
           cmake --build --preset gcc-debug --target ladder_bank_server --parallel "$(nproc)"
+          free -m
+          grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
       # ── moc output that climbs out of the build tree ─────────────────
       # Same gate as linux-qt above, and for the same reason -- see its
