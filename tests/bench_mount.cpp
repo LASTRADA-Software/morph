@@ -4,7 +4,7 @@
 // "Table row virtualization — design", Task 0): hidden, so ctest never runs it; run it by tag on
 // a Release build:
 //
-//   morph_tests "[.benchmark][mount]"
+//   morph_ui_table_tests "[.benchmark][mount]"
 //
 // Two questions, both load-bearing for that design's Option A (a row's reactive state stays alive
 // for every key in the data; only its widget comes and goes with the viewport):

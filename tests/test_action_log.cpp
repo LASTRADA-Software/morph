@@ -1148,7 +1148,7 @@ TEST_CASE(
 
 // ── setActionLog / defaultActionLog / ScopedActionLog ───────────────────────
 //
-// morph_tests runs every TEST_CASE in one process, and the default action log
+// A test binary runs every TEST_CASE in one process, and the default action log
 // is process-wide global state — every test here uses ScopedActionLog so its
 // override never leaks into a test that runs after it, regardless of order.
 

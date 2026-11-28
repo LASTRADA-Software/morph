@@ -1,6 +1,6 @@
 # Opt-in throughput/latency benchmark against a trivial echo model (measures
 # framework dispatch overhead, not business logic). Built only under
-# -DMORPH_BUILD_LOAD_TESTS=ON; never part of the default `morph_tests` target
+# -DMORPH_BUILD_LOAD_TESTS=ON; never part of the default unit-test targets
 # or the fast ctest sweep. See docs/spec/testing_strategy.md.
 add_executable(morph_bench bench_dispatch_latency.cpp)
 target_link_libraries(morph_bench PRIVATE morph::morph morph_test_main)

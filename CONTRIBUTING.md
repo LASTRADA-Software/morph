@@ -183,7 +183,7 @@ serialising independent rungs behind one file.
     where the type system allows it, a Catch2 runtime `REQUIRE` where it
     does not (an exception's `what()`, a `RemoteServer` reply string, a
     glaze option that has no reachable symbol). It runs as part of the
-    normal `morph_tests` target, so it is checked under every compiler in
+    normal unit-test targets, so it is checked under every compiler in
     the CI matrix.
   - a gate removed on 2026-09-23 (the "Drift guard" workflow) asserts
     every pinned value is still cited in the spec file that documents it,
@@ -307,7 +307,7 @@ If you built a single target rather than the whole preset, the sweep refuses
 instead, which applies no floor and says so:
 
 ```sh
-bash scripts/check_sanitizer_instrumentation.sh --binary build/clang-tsan/tests/morph_tests tsan
+bash scripts/check_sanitizer_instrumentation.sh --binary build/clang-tsan/tests/morph_core_tests tsan
 ```
 
 ## Security

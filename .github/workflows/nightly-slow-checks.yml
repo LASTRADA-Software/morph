@@ -83,7 +83,7 @@ jobs:
       - name: Run tests under Valgrind
         run: |
           status=0
-          for suite in tests/morph_tests tests/net/morph_net_tests tests/offline_sqlite/morph_offline_sqlite_tests; do
+          for suite in tests/morph_core_tests tests/morph_runtime_tests tests/morph_forms_tests tests/morph_ui_document_tests tests/morph_ui_shell_tests tests/morph_ui_table_tests tests/net/morph_net_tests tests/offline_sqlite/morph_offline_sqlite_tests; do
             binary="build/gcc-debug/$suite"
             if [ ! -x "$binary" ]; then
               echo "::error::expected Valgrind suite $binary was not built"
@@ -91,7 +91,7 @@ jobs:
             fi
             echo "── memcheck: $suite ──"
             EXTRA_ARGS=()
-            if [ "$suite" = "tests/morph_tests" ]; then
+            if [ "$suite" = "tests/morph_core_tests" ]; then
               # [registration-phase] forks a child that exits holding the parent's
               # heap; under memcheck the child reports it as leaked and exits 1.
               EXTRA_ARGS=("~[oom-injector]" "~[issue108]" "~[registration-phase]")

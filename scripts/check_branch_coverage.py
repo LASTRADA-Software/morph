@@ -136,8 +136,8 @@ TOTAL_MEASURED = 95.95
 # on, and the test binary whose presence in coverage_objects.txt proves it was.
 #
 # `cmake --preset clang-coverage` alone -- the flow scripts/coverage.sh's own
-# usage line documents -- profiles exactly one binary, morph_tests, and
-# morph_tests compiles nothing under include/morph/net or include/morph/qt:
+# usage line documents -- profiles only the unit-test binaries, and
+# those compile nothing under include/morph/net or include/morph/qt:
 # those come from tests/net and tests/qt, gated behind MORPH_BUILD_NET and
 # MORPH_BUILD_QT, both `option(... OFF)`. Without this table the vacuity check
 # below fails that configure and blames a dropped subsystem for an option simply
@@ -925,27 +925,27 @@ def self_test():
         fail("a non-disambiguating `context` was accepted", output)
 
     # ── The manifest-aware vacuity rule ────────────────────────────────────
-    # `cmake --preset clang-coverage` with nothing else profiles morph_tests
-    # alone, and morph_tests compiles nothing under include/morph/net or
+    # `cmake --preset clang-coverage` with nothing else profiles the unit-test
+    # binaries alone, and they compile nothing under include/morph/net or
     # include/morph/qt. Without these four cases the gate fails that configure
     # and blames a dropped subsystem for an option being off.
     partial_build = {name: recs for name, recs in _every_subsystem().items()
                      if not name.startswith(("include/morph/net/", "include/morph/qt/"))}
 
-    code, output = run(partial_build, profiled=["morph_tests"])
+    code, output = run(partial_build, profiled=["morph_core_tests"])
     if code == 0 and "not enforced: include/morph/net was not built" in output:
         note("ok: a configure that did not build tests/net is reported, not failed")
     else:
         fail("a subset configure was failed rather than reported", output)
 
-    code, output = run(partial_build, profiled=["morph_tests", "morph_net_tests",
+    code, output = run(partial_build, profiled=["morph_core_tests", "morph_net_tests",
                                                 "morph_qt_tests"])
     if code != 0 and "contributes no branch records" in output:
         note("ok: a subsystem missing while its suite WAS profiled still fails")
     else:
         fail("a profiled-but-absent subsystem was accepted", output)
 
-    code, output = run(_every_subsystem(), profiled=["morph_tests"])
+    code, output = run(_every_subsystem(), profiled=["morph_core_tests"])
     if code != 0 and "table is stale" in output:
         note("ok: records present while the mapped suite was not profiled fails")
     else:
@@ -979,14 +979,14 @@ def self_test():
     subset_low = {name: recs for name, recs in _every_subsystem(low_core).items()
                   if not name.startswith(("include/morph/net/", "include/morph/qt/"))}
 
-    code, output = run(subset_low, profiled=["morph_tests"])
+    code, output = run(subset_low, profiled=["morph_core_tests"])
     if code == 0 and "would fail under CI's configure" in output:
         note("ok: a floor breach on a subset build is reported, not failed")
     else:
         fail("a subset build was failed on a floor it cannot reach", output)
 
     code, output = run(_every_subsystem(low_core),
-                       profiled=["morph_tests", "morph_net_tests", "morph_qt_tests"])
+                       profiled=["morph_core_tests", "morph_net_tests", "morph_qt_tests"])
     if code != 0 and "below its 94% floor" in output:
         note("ok: a floor breach on a full build still fails")
     else:

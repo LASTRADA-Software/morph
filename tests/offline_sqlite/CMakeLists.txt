@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Built only when MORPH_BUILD_OFFLINE_SQLITE=ON (see top-level CMakeLists.txt);
-# keeps the SQLite3 dependency out of the default morph_tests target.
+# keeps the SQLite3 dependency out of the default unit-test targets.
 
 add_executable(morph_offline_sqlite_tests
     test_sqlite_offline_queue.cpp

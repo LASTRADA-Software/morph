@@ -24,7 +24,7 @@
 
 // ---------------------------------------------------------------------------
 // A miniature registered model/action set (unique "Vt" prefix — this file is
-// linked into the same morph_tests binary as every other test TU, so type and
+// linked into the same test binary as the other test TU, so type and
 // registration names must not collide with any other test file's).
 // ---------------------------------------------------------------------------
 

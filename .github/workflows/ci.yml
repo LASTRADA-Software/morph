@@ -691,7 +691,7 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=sccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
-      # The instrumented link of morph_tests alone peaks near 13.5 GB, so Configure allows one link at a time
+      # Each instrumented unit-test link peaks at 3-4.5 GB; Configure allows one link at a time
       # (MORPH_LINK_JOBS=1), and the compiles that run beside it need more than the runner's 16 GB and 3 GB of swap.
       # Extra swap costs nothing unless it is needed; the Build step prints the swap used.
       - name: Add swap for the build's heaviest compiles
@@ -1390,7 +1390,7 @@ jobs:
       # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: an explicit launcher makes
       # CompileCache.cmake skip its own detection, which prefers pace-cc.
       # MORPH_BUILD_UNIT_TESTS=OFF: this job runs the ladder and the Qt
-      # transport suites only, and morph_tests and morph_table_tests were a
+      # transport suites only, and the morph_*_tests unit suites and morph_table_tests were a
       # third of its compiles. "Linux / clang-asan" builds and runs them under
       # the same sanitizers.
       - name: Configure (clang-asan, ladder + Qt on)
@@ -1419,7 +1419,7 @@ jobs:
       # would read as "rungs are ASan-clean" rather than "rungs were never
       # checked". That is not hypothetical — before the AF_SANITIZER blocks
       # landed in cmake/morph_add_rung.cmake and examples/common/CMakeLists.txt,
-      # -DAF_SANITIZER=asan instrumented morph_tests and nothing under
+      # -DAF_SANITIZER=asan instrumented the unit-test binaries and nothing under
       # examples/.
       #
       # Not a hand-rolled `nm | grep __asan_` over

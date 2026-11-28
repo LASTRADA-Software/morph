@@ -19,7 +19,7 @@
 # ── What this file is not, and what second_deadlock_stack=1 buys ───────────
 #
 # Both points below are about an intermittent `lock-order-inversion` -- seen
-# once in six full `morph_tests` runs, with its stack lost -- and they are
+# once in six full unit-test runs, with its stack lost -- and they are
 # written here because this is the file the next person will open.
 #
 #   1. Every `race:` entry below is a **suppression**, so none of them could

@@ -3,7 +3,7 @@
 // Interpreter measurements: mounting a ui/1 document with a table, and re-running its reactive graph after a
 // state change. Hidden, so ctest never runs it; run it by tag on a Release build:
 //
-//   morph_tests "[.benchmark][interpreter]"
+//   morph_ui_table_tests "[.benchmark][interpreter]"
 
 #include <algorithm>
 #include <catch2/benchmark/catch_benchmark.hpp>
@@ -94,7 +94,7 @@ TEST_CASE("interpreter bench: update state read by a mounted screen", "[.benchma
 // docs/spec/table/table.md, "Benchmarks: every surface". Each case first REQUIREs that the path it times was reached.
 // Run on a Release build:
 //
-//   morph_tests "[.benchmark][baseline]"
+//   morph_ui_table_tests "[.benchmark][baseline]"
 
 namespace {
 
@@ -423,7 +423,7 @@ TEST_CASE("interpreter baseline: U5 a collection of 20,000", "[.benchmark][basel
 // reloaded list with one row renamed answered, to settled. docs/spec/table/table.md, "Performance". Run on a
 // Release build:
 //
-//   morph_tests "interpreter bench: a collection of 20\,000 rows*"   (Catch2 reads an unescaped comma as a list)
+//   morph_ui_table_tests "interpreter bench: a collection of 20\,000 rows*"   (Catch2 reads an unescaped comma as a list)
 TEST_CASE("interpreter bench: a collection of 20,000 rows: mount, sort, one row edited", "[.benchmark][interpreter]") {
     constexpr std::size_t kRows = 20'000;
     bench::WideTableSource const source{{.rows = kRows, .columns = 30, .seed = 1}};
@@ -775,7 +775,7 @@ TEST_CASE("interpreter bench: U1 U2 split between the source and the engine", "[
 // D7: the Shift-click that adds a third key to a settled two-key sort of 100,000 document rows, click to settled.
 // docs/spec/table/table.md, "Performance"; budget 50 ms. Run on a Release build:
 //
-//   morph_tests "interpreter bench: a third sort key on 100,000 rows"
+//   morph_ui_table_tests "interpreter bench: a third sort key on 100,000 rows"
 TEST_CASE("interpreter bench: a third sort key on 100,000 rows", "[.benchmark][interpreter]") {
     constexpr std::size_t kRows = 100'000;
     std::string items;

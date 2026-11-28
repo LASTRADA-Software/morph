@@ -62,7 +62,7 @@ struct InlineExecutor : ::morph::exec::IExecutor {
 /// than shared across the two build trees — that header has no reachable
 /// include path from `tests/` (`morph_ladder_testkit`'s own include
 /// directories do not cover the repo-root `tests/` directory, and
-/// `test_support.hpp` is a private header for `morph_tests`' own
+/// `test_support.hpp` is a private header for the unit-test binaries' own
 /// translation units, not an installed/exported one) — matching this
 /// codebase's established convention for small, self-contained internal
 /// details that would otherwise need new cross-module plumbing to share.
@@ -180,7 +180,7 @@ private:
 // take the step from the environment so that the two arms differ in nothing
 // else — not even code layout:
 //
-//     poll step | inside waitUntil | morph_tests wall | serial ctest
+//     poll step | inside waitUntil | test-binary wall | serial ctest
 //     ----------+------------------+------------------+---------------
 //        5 ms   | 17.27 s (n=3)    | 84.9 / 88.2 s    | 110.6 / 111.5 s
 //        1 ms   |  7.53 s (n=3)    | 75.2 / 77.5 s    | 102.0 / 104.3 s
@@ -190,7 +190,7 @@ private:
 // quantisation and nothing else. It is not more waiting; it is the same waiting
 // rounded up. The wall-clock delta agrees with it, about 10 s on the binary and
 // about 8 s under `ctest`, which is how CI runs the suite. Roughly 11% of a
-// `morph_tests` run is this step.
+// test-binary run is this step.
 //
 // The step is nonetheless left at 5 ms, and lowering it is a separate change
 // that needs its own evidence. 433 call sites inherit this default, and the

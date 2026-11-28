@@ -181,7 +181,7 @@ TEST_CASE(
 // Model/action for the replay-equivalence test below. "JV_" is a fresh prefix,
 // distinct from every other test_*.cpp's BRIDGE_REGISTER_MODEL/ACTION type ids
 // (those are process-wide singleton registrations shared by the whole
-// morph_tests binary, so ids must not collide across translation units).
+// test binary, so ids must not collide across translation units).
 struct JVDeposit {
     int amount = 0;
 };

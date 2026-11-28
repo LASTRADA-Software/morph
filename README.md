@@ -115,8 +115,8 @@ On Linux:
 
 ```sh
 cmake --preset clang-release
-cmake --build build/clang-release --target morph_tests
-./build/clang-release/tests/morph_tests
+cmake --build build/clang-release --target morph_core_tests morph_runtime_tests morph_forms_tests morph_ui_document_tests morph_ui_shell_tests morph_ui_table_tests
+./build/clang-release/tests/morph_core_tests
 ```
 
 To use morph in your own project, install it and use

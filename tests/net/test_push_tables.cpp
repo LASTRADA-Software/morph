@@ -1014,7 +1014,7 @@ struct WideWindow {
 // B3, recorded and not a gate. 50 ms each way, through the rows a model-backed table reads: a header sort's new
 // chain to the accepted page (bound 150 ms), and the filter the last key of a text condition sends to the accepted
 // page (bound 150 ms after the filter menu's 250 ms debounce, which "a condition applies once after typing pauses"
-// gates in morph_tests). Each change costs one round trip: one first-page fetch. Unbuilt on the host that wrote it,
+// gates in the unit tests). Each change costs one round trip: one first-page fetch. Unbuilt on the host that wrote it,
 // and its mutation not run: WindowRows sending a query change twice (restart called a second time in `setSort` or
 // `setFilter`) makes `firstPages` grow by two.
 TEST_CASE("table benchmark: a sort change and a text filter over a socket with 50 ms each way",

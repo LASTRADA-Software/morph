@@ -5,7 +5,7 @@
 // business logic). See docs/spec/testing_strategy.md.
 //
 // Opt-in: built only under -DMORPH_BUILD_LOAD_TESTS=ON, never part of the
-// default `morph_tests` target. Writes a JSON artifact to
+// default unit-test targets. Writes a JSON artifact to
 // BENCH_ARTIFACT_DIR/bench_dispatch_latency.json (the build directory) so CI
 // can archive successive runs and diff them for regressions; also enforces a
 // regression gate via CHECK on p99 latency and minimum concurrency-1
