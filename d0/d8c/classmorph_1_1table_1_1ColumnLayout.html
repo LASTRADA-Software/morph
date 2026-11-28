@@ -121,36 +121,58 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/d8c/classmo
 </div><!--header-->
 <div class="contents">
 
-<p>Column order and visibility, kept apart from the engine's view.  
+<p>Column order, visibility, widths and pinning, kept apart from the engine's view.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>&gt;</code></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a170088e152b66b3420e77183a56e178e" id="r_a170088e152b66b3420e77183a56e178e"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a170088e152b66b3420e77183a56e178e">ColumnLayout</a> (std::vector&lt; std::string &gt; ids)</td></tr>
-<tr class="memdesc:a170088e152b66b3420e77183a56e178e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A layout of <code class="param">ids</code>, all visible, in that order.  <br /></td></tr>
+<tr class="memitem:abdd2a69ac89a79c0c3bd7aecb0dd7d5e" id="r_abdd2a69ac89a79c0c3bd7aecb0dd7d5e"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#abdd2a69ac89a79c0c3bd7aecb0dd7d5e">ColumnLayout</a> (std::vector&lt; std::string &gt; ids, std::vector&lt; std::string &gt; declaredHidden={})</td></tr>
+<tr class="memdesc:abdd2a69ac89a79c0c3bd7aecb0dd7d5e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A layout of <code class="param">ids</code> in that order, <code class="param">declaredHidden</code> hidden.  <br /></td></tr>
 <tr class="memitem:a1cef90888265bc03d60383f21f26808a" id="r_a1cef90888265bc03d60383f21f26808a"><td class="memItemLeft">std::span&lt; std::string const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1cef90888265bc03d60383f21f26808a">order</a> () const noexcept</td></tr>
 <tr class="memdesc:a1cef90888265bc03d60383f21f26808a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns in display order.  <br /></td></tr>
 <tr class="memitem:a41198ec985b0c552ad7b069b40bad620" id="r_a41198ec985b0c552ad7b069b40bad620"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a41198ec985b0c552ad7b069b40bad620">visible</a> () const</td></tr>
 <tr class="memdesc:a41198ec985b0c552ad7b069b40bad620"><td class="mdescLeft">&#160;</td><td class="mdescRight">The visible columns in display order.  <br /></td></tr>
 <tr class="memitem:a3cb20fa4543638b1ef19143c2730c9de" id="r_a3cb20fa4543638b1ef19143c2730c9de"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a3cb20fa4543638b1ef19143c2730c9de">setVisible</a> (std::string const &amp;columnId, bool show)</td></tr>
-<tr class="memdesc:a3cb20fa4543638b1ef19143c2730c9de"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows or hides a column.  <br /></td></tr>
+<tr class="memdesc:a3cb20fa4543638b1ef19143c2730c9de"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows or hides a column; the pinned count follows the visible columns.  <br /></td></tr>
 <tr class="memitem:a8b51c426ffe0e271a9002270920a2450" id="r_a8b51c426ffe0e271a9002270920a2450"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a8b51c426ffe0e271a9002270920a2450">move</a> (std::string const &amp;columnId, std::size_t position)</td></tr>
 <tr class="memdesc:a8b51c426ffe0e271a9002270920a2450"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves a column to a display position.  <br /></td></tr>
+<tr class="memitem:a7ae378e0817dfffa41fa6f2afbbbec3e" id="r_a7ae378e0817dfffa41fa6f2afbbbec3e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a7ae378e0817dfffa41fa6f2afbbbec3e">setWidth</a> (std::string const &amp;columnId, std::optional&lt; int &gt; width)</td></tr>
+<tr class="memdesc:a7ae378e0817dfffa41fa6f2afbbbec3e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets or clears a column's width.  <br /></td></tr>
+<tr class="memitem:a3b515fdc77dcadcf027adb4ce12755d6" id="r_a3b515fdc77dcadcf027adb4ce12755d6"><td class="memItemLeft">std::map&lt; std::string, int &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a3b515fdc77dcadcf027adb4ce12755d6">widths</a> () const noexcept</td></tr>
+<tr class="memdesc:a3b515fdc77dcadcf027adb4ce12755d6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The widths set, by column id.  <br /></td></tr>
+<tr class="memitem:a05bb85ef9f08f6c64270051df5edf8cb" id="r_a05bb85ef9f08f6c64270051df5edf8cb"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a05bb85ef9f08f6c64270051df5edf8cb">setPinned</a> (std::size_t n)</td></tr>
+<tr class="memdesc:a05bb85ef9f08f6c64270051df5edf8cb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Pins the first <code class="param">n</code> visible columns.  <br /></td></tr>
+<tr class="memitem:a06efc8baeb785a807004f38472821fdf" id="r_a06efc8baeb785a807004f38472821fdf"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a06efc8baeb785a807004f38472821fdf">pinned</a> () const noexcept</td></tr>
+<tr class="memdesc:a06efc8baeb785a807004f38472821fdf"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many of the first columns of <span class="tt"><a class="el" href="#a41198ec985b0c552ad7b069b40bad620" title="The visible columns in display order.">visible()</a></span> are pinned.  <br /></td></tr>
+<tr class="memitem:a7e3a5245646570752239d1b88cf69b02" id="r_a7e3a5245646570752239d1b88cf69b02"><td class="memItemLeft">std::expected&lt; std::string, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7e3a5245646570752239d1b88cf69b02">formGroup</a> (std::string label, std::vector&lt; std::string &gt; columns)</td></tr>
+<tr class="memdesc:a7e3a5245646570752239d1b88cf69b02"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forms a group of columns under a label, as the user does in the column chooser.  <br /></td></tr>
+<tr class="memitem:a4dfd9bf8edc14cbcba236c4b8baeee8c" id="r_a4dfd9bf8edc14cbcba236c4b8baeee8c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a4dfd9bf8edc14cbcba236c4b8baeee8c">removeGroup</a> (std::string const &amp;groupId)</td></tr>
+<tr class="memdesc:a4dfd9bf8edc14cbcba236c4b8baeee8c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Removes a user-formed group.  <br /></td></tr>
+<tr class="memitem:a6766d320f9826c7801d1b5a6bda8d7f7" id="r_a6766d320f9826c7801d1b5a6bda8d7f7"><td class="memItemLeft">std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6766d320f9826c7801d1b5a6bda8d7f7">groups</a> () const noexcept</td></tr>
+<tr class="memdesc:a6766d320f9826c7801d1b5a6bda8d7f7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The groups the user formed, in the order they were formed.  <br /></td></tr>
+<tr class="memitem:a03303026ef91f9abb8903ea0ddf692af" id="r_a03303026ef91f9abb8903ea0ddf692af"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a03303026ef91f9abb8903ea0ddf692af">setUnit</a> (std::string const &amp;columnId, std::string const &amp;dimension, std::optional&lt; std::string &gt; unit)</td></tr>
+<tr class="memdesc:a03303026ef91f9abb8903ea0ddf692af"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets or clears the unit a column shows one of its dimensions in.  <br /></td></tr>
+<tr class="memitem:a53352c45febc5fcc7dbff21c686bdb27" id="r_a53352c45febc5fcc7dbff21c686bdb27"><td class="memItemLeft">std::map&lt; std::string, std::map&lt; std::string, std::string &gt; &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a53352c45febc5fcc7dbff21c686bdb27">units</a> () const noexcept</td></tr>
+<tr class="memdesc:a53352c45febc5fcc7dbff21c686bdb27"><td class="mdescLeft">&#160;</td><td class="mdescRight">The display units: by column id, a unit id per dimension.  <br /></td></tr>
+<tr class="memitem:ab8c9ede5fabb471cbd34b488e8ee9b57" id="r_ab8c9ede5fabb471cbd34b488e8ee9b57"><td class="memItemLeft"><a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html">ColumnLayoutValue</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab8c9ede5fabb471cbd34b488e8ee9b57">value</a> () const</td></tr>
+<tr class="memdesc:ab8c9ede5fabb471cbd34b488e8ee9b57"><td class="mdescLeft">&#160;</td><td class="mdescRight">The layout as it is stored.  <br /></td></tr>
+<tr class="memitem:a7f7b168feb98b10b6ece6bfd0a58dc61" id="r_a7f7b168feb98b10b6ece6bfd0a58dc61"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7f7b168feb98b10b6ece6bfd0a58dc61">apply</a> (<a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html">ColumnLayoutValue</a> const &amp;value)</td></tr>
+<tr class="memdesc:a7f7b168feb98b10b6ece6bfd0a58dc61"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adopts a stored layout, fitted to the declared columns (see the class).  <br /></td></tr>
 <tr class="memitem:af28d96f1d0b6f95dbefebc17376884eb" id="r_af28d96f1d0b6f95dbefebc17376884eb"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af28d96f1d0b6f95dbefebc17376884eb">reset</a> ()</td></tr>
-<tr class="memdesc:af28d96f1d0b6f95dbefebc17376884eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Restores the default order with every column visible.  <br /></td></tr>
-<tr class="memitem:a2deb84cad59b1e70c71733c56498b522" id="r_a2deb84cad59b1e70c71733c56498b522"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2deb84cad59b1e70c71733c56498b522">rebuild</a> (std::vector&lt; std::string &gt; ids)</td></tr>
-<tr class="memdesc:a2deb84cad59b1e70c71733c56498b522"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adopts a new column list: kept columns keep their place and visibility, new ones are appended visible, vanished ones dropped.  <br /></td></tr>
+<tr class="memdesc:af28d96f1d0b6f95dbefebc17376884eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Restores the declared order and hidden columns, and clears widths and pinning; groups and units stay.  <br /></td></tr>
+<tr class="memitem:ac6c8bf19853f4c2eb462c7a775b8a9db" id="r_ac6c8bf19853f4c2eb462c7a775b8a9db"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac6c8bf19853f4c2eb462c7a775b8a9db">rebuild</a> (std::vector&lt; std::string &gt; ids, std::vector&lt; std::string &gt; declaredHidden={})</td></tr>
+<tr class="memdesc:ac6c8bf19853f4c2eb462c7a775b8a9db"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adopts a new declared column list and fits the current layout to it.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>Column order and visibility, kept apart from the engine's view. </p>
-<p>At least one column stays visible. </p>
+<div class="textblock"><p>Column order, visibility, widths and pinning, kept apart from the engine's view. </p>
+<p>At least one column stays visible. A stored layout is fitted to the table's declared columns (<span class="tt"><a class="el" href="#a7f7b168feb98b10b6ece6bfd0a58dc61" title="Adopts a stored layout, fitted to the declared columns (see the class).">apply</a></span>): a column the table no longer has is dropped from every part of it, and a column the layout does not name takes its declared visibility and its declared place, right after the nearest column declared before it that the layout places, or first when there is none. A user-formed group keeps the columns no earlier group holds; one left with fewer than 2 or more than 16 columns, or repeating an earlier group's id, is dropped. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00124">124</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00156">156</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a170088e152b66b3420e77183a56e178e" name="a170088e152b66b3420e77183a56e178e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a170088e152b66b3420e77183a56e178e">&#9670;&#160;</a></span>ColumnLayout()</h2>
+<a id="abdd2a69ac89a79c0c3bd7aecb0dd7d5e" name="abdd2a69ac89a79c0c3bd7aecb0dd7d5e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abdd2a69ac89a79c0c3bd7aecb0dd7d5e">&#9670;&#160;</a></span>ColumnLayout()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -161,8 +183,12 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="memname">morph::table::ColumnLayout::ColumnLayout </td>
           <td>(</td>
-          <td class="paramtype">std::vector&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>ids</em></span></td><td>)</td>
+          <td class="paramtype">std::vector&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>ids</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">std::vector&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>declaredHidden</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -172,15 +198,16 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>A layout of <code class="param">ids</code>, all visible, in that order. </p>
+<p>A layout of <code class="param">ids</code> in that order, <code class="param">declaredHidden</code> hidden. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">ids</td><td>Column ids, the document's default order. </td></tr>
+    <tr><td class="paramname">ids</td><td>Column ids, the declared order. </td></tr>
+    <tr><td class="paramname">declaredHidden</td><td>The columns hidden until the user shows them. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00128">128</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00161">161</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -211,7 +238,7 @@ Public Member Functions</h2></td></tr>
 <p>The columns in display order. </p>
 <dl class="section return"><dt>Returns</dt><dd>Column ids. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00132">132</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00168">168</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -241,7 +268,7 @@ Public Member Functions</h2></td></tr>
 <p>The visible columns in display order. </p>
 <dl class="section return"><dt>Returns</dt><dd>Column ids. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00172">172</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,17 +299,17 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Shows or hides a column. </p>
+<p>Shows or hides a column; the pinned count follows the visible columns. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">columnId</td><td>Column columnId. </td></tr>
+    <tr><td class="paramname">columnId</td><td>The column. </td></tr>
     <tr><td class="paramname">show</td><td><span class="tt">true</span> to show. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when the column is unknown, or hiding it would leave none visible. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00186">186</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -316,14 +343,399 @@ Public Member Functions</h2></td></tr>
 <p>Moves a column to a display position. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">columnId</td><td>Column columnId. </td></tr>
+    <tr><td class="paramname">columnId</td><td>The column. </td></tr>
     <tr><td class="paramname">position</td><td>Position in <span class="tt"><a class="el" href="#a1cef90888265bc03d60383f21f26808a" title="The columns in display order.">order()</a></span>, clamped to the end. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when the column is unknown. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00169">169</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00206">206</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a7ae378e0817dfffa41fa6f2afbbbec3e" name="a7ae378e0817dfffa41fa6f2afbbbec3e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7ae378e0817dfffa41fa6f2afbbbec3e">&#9670;&#160;</a></span>setWidth()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::table::ColumnLayout::setWidth </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>columnId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; int &gt;</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sets or clears a column's width. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">columnId</td><td>The column. </td></tr>
+    <tr><td class="paramname">width</td><td>The width in units, above zero; nothing clears it. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when the column is unknown or the width is not above zero. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00222">222</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3b515fdc77dcadcf027adb4ce12755d6" name="a3b515fdc77dcadcf027adb4ce12755d6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3b515fdc77dcadcf027adb4ce12755d6">&#9670;&#160;</a></span>widths()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::map&lt; std::string, int &gt; const  &amp; morph::table::ColumnLayout::widths </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The widths set, by column id. </p>
+<dl class="section return"><dt>Returns</dt><dd>The widths. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00236">236</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a05bb85ef9f08f6c64270051df5edf8cb" name="a05bb85ef9f08f6c64270051df5edf8cb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a05bb85ef9f08f6c64270051df5edf8cb">&#9670;&#160;</a></span>setPinned()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::table::ColumnLayout::setPinned </td>
+          <td>(</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>n</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Pins the first <code class="param">n</code> visible columns. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">n</td><td>The count; clamped to the visible columns. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00240">240</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a06efc8baeb785a807004f38472821fdf" name="a06efc8baeb785a807004f38472821fdf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a06efc8baeb785a807004f38472821fdf">&#9670;&#160;</a></span>pinned()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::ColumnLayout::pinned </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How many of the first columns of <span class="tt"><a class="el" href="#a41198ec985b0c552ad7b069b40bad620" title="The visible columns in display order.">visible()</a></span> are pinned. </p>
+<dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00247">247</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a7e3a5245646570752239d1b88cf69b02" name="a7e3a5245646570752239d1b88cf69b02"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7e3a5245646570752239d1b88cf69b02">&#9670;&#160;</a></span>formGroup()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::expected&lt; std::string, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt; morph::table::ColumnLayout::formGroup </td>
+          <td>(</td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>label</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Forms a group of columns under a label, as the user does in the column chooser. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">label</td><td>The group's label. </td></tr>
+    <tr><td class="paramname">columns</td><td>The columns, 2 to 16, each a column of the layout and in no other user-formed group. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The new group's id, the first of <span class="tt">g1</span>, <span class="tt">g2</span>, … no group has; <span class="tt">InvalidSpec</span> when <code class="param">columns</code> breaks the rule above or repeats a column. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00254">254</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4dfd9bf8edc14cbcba236c4b8baeee8c" name="a4dfd9bf8edc14cbcba236c4b8baeee8c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4dfd9bf8edc14cbcba236c4b8baeee8c">&#9670;&#160;</a></span>removeGroup()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::table::ColumnLayout::removeGroup </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>groupId</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Removes a user-formed group. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">groupId</td><td>The group's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when no group has that id. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00291">291</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6766d320f9826c7801d1b5a6bda8d7f7" name="a6766d320f9826c7801d1b5a6bda8d7f7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6766d320f9826c7801d1b5a6bda8d7f7">&#9670;&#160;</a></span>groups()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const  &gt; morph::table::ColumnLayout::groups </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The groups the user formed, in the order they were formed. </p>
+<dl class="section return"><dt>Returns</dt><dd>The groups. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00297">297</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a03303026ef91f9abb8903ea0ddf692af" name="a03303026ef91f9abb8903ea0ddf692af"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a03303026ef91f9abb8903ea0ddf692af">&#9670;&#160;</a></span>setUnit()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::table::ColumnLayout::setUnit </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>columnId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>dimension</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>unit</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sets or clears the unit a column shows one of its dimensions in. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">columnId</td><td>The column. </td></tr>
+    <tr><td class="paramname">dimension</td><td>The dimension, such as <span class="tt">mass</span>. </td></tr>
+    <tr><td class="paramname">unit</td><td>The unit's id; <span class="tt">nullopt</span> clears it, and the cells show their own units. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when the column is unknown, or <code class="param">dimension</code> or <code class="param">unit</code> is empty. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00304">304</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a53352c45febc5fcc7dbff21c686bdb27" name="a53352c45febc5fcc7dbff21c686bdb27"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a53352c45febc5fcc7dbff21c686bdb27">&#9670;&#160;</a></span>units()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::map&lt; std::string, std::map&lt; std::string, std::string &gt; &gt; const  &amp; morph::table::ColumnLayout::units </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The display units: by column id, a unit id per dimension. </p>
+<dl class="section return"><dt>Returns</dt><dd>The units. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00323">323</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab8c9ede5fabb471cbd34b488e8ee9b57" name="ab8c9ede5fabb471cbd34b488e8ee9b57"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab8c9ede5fabb471cbd34b488e8ee9b57">&#9670;&#160;</a></span>value()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html">ColumnLayoutValue</a> morph::table::ColumnLayout::value </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The layout as it is stored. </p>
+<dl class="section return"><dt>Returns</dt><dd>Order, hidden columns in display order, pinned count, widths, groups and units. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00329">329</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a7f7b168feb98b10b6ece6bfd0a58dc61" name="a7f7b168feb98b10b6ece6bfd0a58dc61"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7f7b168feb98b10b6ece6bfd0a58dc61">&#9670;&#160;</a></span>apply()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::table::ColumnLayout::apply </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html">ColumnLayoutValue</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Adopts a stored layout, fitted to the declared columns (see the class). </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">value</td><td>The stored layout. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00346">346</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -350,14 +762,14 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Restores the default order with every column visible. </p>
+<p>Restores the declared order and hidden columns, and clears widths and pinning; groups and units stay. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00182">182</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00349">349</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a2deb84cad59b1e70c71733c56498b522" name="a2deb84cad59b1e70c71733c56498b522"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2deb84cad59b1e70c71733c56498b522">&#9670;&#160;</a></span>rebuild()</h2>
+<a id="ac6c8bf19853f4c2eb462c7a775b8a9db" name="ac6c8bf19853f4c2eb462c7a775b8a9db"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac6c8bf19853f4c2eb462c7a775b8a9db">&#9670;&#160;</a></span>rebuild()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -368,8 +780,12 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="memname">void morph::table::ColumnLayout::rebuild </td>
           <td>(</td>
-          <td class="paramtype">std::vector&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>ids</em></span></td><td>)</td>
+          <td class="paramtype">std::vector&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>ids</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">std::vector&lt; std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>declaredHidden</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -379,15 +795,16 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Adopts a new column list: kept columns keep their place and visibility, new ones are appended visible, vanished ones dropped. </p>
+<p>Adopts a new declared column list and fits the current layout to it. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">ids</td><td>The new columns, as the new default order. </td></tr>
+    <tr><td class="paramname">ids</td><td>The new columns, in their declared order. </td></tr>
+    <tr><td class="paramname">declaredHidden</td><td>The new declared hidden columns. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00190">190</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00367">367</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>

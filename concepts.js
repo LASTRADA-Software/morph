@@ -25,6 +25,8 @@ var concepts =
       ] ],
       [ "table", null, [
         [ "detail", null, [
+          [ "HasColumnLevels", "d8/db6/conceptmorph_1_1table_1_1detail_1_1HasColumnLevels.html", null ],
+          [ "HasColumnGroups", "d7/dd6/conceptmorph_1_1table_1_1detail_1_1HasColumnGroups.html", null ],
           [ "MemberWrapper", "db/d94/conceptmorph_1_1table_1_1detail_1_1MemberWrapper.html", null ]
         ] ]
       ] ],
@@ -36,6 +38,7 @@ var concepts =
             [ "Operand", "d0/de7/conceptmorph_1_1ui_1_1author_1_1detail_1_1Operand.html", null ],
             [ "HandleOperands", "d8/de8/conceptmorph_1_1ui_1_1author_1_1detail_1_1HandleOperands.html", null ]
           ] ],
+          [ "Executes", "d3/d6d/conceptmorph_1_1ui_1_1author_1_1Executes.html", null ],
           [ "Runs", "d4/d58/conceptmorph_1_1ui_1_1author_1_1Runs.html", null ],
           [ "ViewDescriptor", "d7/d86/conceptmorph_1_1ui_1_1author_1_1ViewDescriptor.html", null ],
           [ "WizardDescriptor", "df/df0/conceptmorph_1_1ui_1_1author_1_1WizardDescriptor.html", null ]

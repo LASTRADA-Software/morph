@@ -133,13 +133,16 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ad14871b58e795fefdbc00b1fc43ce066" id="r_ad14871b58e795fefdbc00b1fc43ce066"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ad14871b58e795fefdbc00b1fc43ce066">run</a> (<a class="el" href="../../d4/d54/sort_8hpp.html#a951cf5337c6ab959d755abbd71e1fdab">Deadline</a> deadline, ::core::async::StopToken const &amp;stop)</td></tr>
 <tr class="memdesc:ad14871b58e795fefdbc00b1fc43ce066"><td class="mdescLeft">&#160;</td><td class="mdescRight">Filters until done, the deadline passes, or a stop is requested.  <br /></td></tr>
 <tr class="memitem:a0224619837a07949c516f0bb4cb597eb" id="r_a0224619837a07949c516f0bb4cb597eb"><td class="memItemLeft">std::vector&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0224619837a07949c516f0bb4cb597eb">take</a> () &amp;&amp;</td></tr>
-<tr class="memdesc:a0224619837a07949c516f0bb4cb597eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The surviving rows. Valid once <span class="tt"><a class="el" href="#ad14871b58e795fefdbc00b1fc43ce066" title="Filters until done, the deadline passes, or a stop is requested.">run</a></span> returned <span class="tt">true</span>.  <br /></td></tr>
+<tr class="memdesc:a0224619837a07949c516f0bb4cb597eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows every stage admitted. Valid once <span class="tt"><a class="el" href="#ad14871b58e795fefdbc00b1fc43ce066" title="Filters until done, the deadline passes, or a stop is requested.">run</a></span> returned <span class="tt">true</span>; may be called once, before or after <span class="tt"><a class="el" href="#ac8f4eef9405584910fd68ae635c03234" title="The rows no stage rejected and some stage could not decide. Valid once run returned true; may be call...">takeUndecided</a></span>.  <br /></td></tr>
+<tr class="memitem:ac8f4eef9405584910fd68ae635c03234" id="r_ac8f4eef9405584910fd68ae635c03234"><td class="memItemLeft">std::vector&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac8f4eef9405584910fd68ae635c03234">takeUndecided</a> () &amp;&amp;</td></tr>
+<tr class="memdesc:ac8f4eef9405584910fd68ae635c03234"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows no stage rejected and some stage could not decide. Valid once <span class="tt"><a class="el" href="#ad14871b58e795fefdbc00b1fc43ce066" title="Filters until done, the deadline passes, or a stop is requested.">run</a></span> returned <span class="tt">true</span>; may be called once, before or after <span class="tt"><a class="el" href="#a0224619837a07949c516f0bb4cb597eb" title="The rows every stage admitted. Valid once run returned true; may be called once, before or after take...">take</a></span>.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Evaluates a compiled filter over a candidate list, column at a time, in steps that yield at a deadline or a stop request. </p>
-<p>Each column filter, then each group, compacts the surviving candidates in place, so later columns test fewer rows. The order of the candidates is kept, which is how a filter over a cached sorted order stays sorted. </p>
+<p>Each column filter, then each group, compacts the surviving candidates in place, so later columns test fewer rows. The order of the candidates is kept, which is how a filter over a cached sorted order stays sorted.</p>
+<p>A stage that answers <span class="tt">No</span> drops a row; one that answers <span class="tt">Unknown</span> keeps it marked, and a later stage may still drop it. The unmarked survivors are the view (<span class="tt"><a class="el" href="#a0224619837a07949c516f0bb4cb597eb" title="The rows every stage admitted. Valid once run returned true; may be called once, before or after take...">take</a></span>), the marked ones the undecided rows (<span class="tt"><a class="el" href="#ac8f4eef9405584910fd68ae635c03234" title="The rows no stage rejected and some stage could not decide. Valid once run returned true; may be call...">takeUndecided</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00671">671</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01697">1697</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a14134bbb2996fd0d56280b86140d30c6" name="a14134bbb2996fd0d56280b86140d30c6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a14134bbb2996fd0d56280b86140d30c6">&#9670;&#160;</a></span>FilterRun()</h2>
@@ -183,7 +186,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00678">678</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01704">1704</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -225,7 +228,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when every stage has run. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00685">685</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01715">1715</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -252,10 +255,40 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>The surviving rows. Valid once <span class="tt"><a class="el" href="#ad14871b58e795fefdbc00b1fc43ce066" title="Filters until done, the deadline passes, or a stop is requested.">run</a></span> returned <span class="tt">true</span>. </p>
-<dl class="section return"><dt>Returns</dt><dd>The rows, moved out. </dd></dl>
+<p>The rows every stage admitted. Valid once <span class="tt"><a class="el" href="#ad14871b58e795fefdbc00b1fc43ce066" title="Filters until done, the deadline passes, or a stop is requested.">run</a></span> returned <span class="tt">true</span>; may be called once, before or after <span class="tt"><a class="el" href="#ac8f4eef9405584910fd68ae635c03234" title="The rows no stage rejected and some stage could not decide. Valid once run returned true; may be call...">takeUndecided</a></span>. </p>
+<dl class="section return"><dt>Returns</dt><dd>The rows, in candidate order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00713">713</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01746">1746</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ac8f4eef9405584910fd68ae635c03234" name="ac8f4eef9405584910fd68ae635c03234"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac8f4eef9405584910fd68ae635c03234">&#9670;&#160;</a></span>takeUndecided()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; std::uint32_t &gt; morph::table::FilterRun::takeUndecided </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> &amp;&amp;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The rows no stage rejected and some stage could not decide. Valid once <span class="tt"><a class="el" href="#ad14871b58e795fefdbc00b1fc43ce066" title="Filters until done, the deadline passes, or a stop is requested.">run</a></span> returned <span class="tt">true</span>; may be called once, before or after <span class="tt"><a class="el" href="#a0224619837a07949c516f0bb4cb597eb" title="The rows every stage admitted. Valid once run returned true; may be called once, before or after take...">take</a></span>. </p>
+<dl class="section return"><dt>Returns</dt><dd>The rows, in candidate order. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01751">1751</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

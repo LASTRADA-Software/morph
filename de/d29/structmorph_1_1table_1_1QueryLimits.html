@@ -146,11 +146,25 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a46ab03a6fd374f5ef6d7ac5197dd6861"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bytes of one filter value.  <br /></td></tr>
 <tr class="memitem:a860371116f56559f13ebc2668d5c0939" id="r_a860371116f56559f13ebc2668d5c0939"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a860371116f56559f13ebc2668d5c0939">totalCap</a> = 100'000</td></tr>
 <tr class="memdesc:a860371116f56559f13ebc2668d5c0939"><td class="mdescLeft">&#160;</td><td class="mdescRight">A total above this is not reported.  <br /></td></tr>
+<tr class="memitem:a99b0dc0cd13fa8f818b6bd953fa5bf56" id="r_a99b0dc0cd13fa8f818b6bd953fa5bf56"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a99b0dc0cd13fa8f818b6bd953fa5bf56">maxColumns</a> = 512</td></tr>
+<tr class="memdesc:a99b0dc0cd13fa8f818b6bd953fa5bf56"><td class="mdescLeft">&#160;</td><td class="mdescRight">Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ab0034b89fdfb7ad52bc5f342294d6b31" title="The columns the reply carries, by id. Absent means every column the caller may read; empty means none...">TableQuery::columns</a></span>, counted as received, duplicates included.  <br /></td></tr>
+<tr class="memitem:ad7226b0ba9ebe6862d5495d96291da9c" id="r_ad7226b0ba9ebe6862d5495d96291da9c"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ad7226b0ba9ebe6862d5495d96291da9c">maxKeys</a> = 1000</td></tr>
+<tr class="memdesc:ad7226b0ba9ebe6862d5495d96291da9c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#a1cdc6bbe896f8e3de9b6f98f4eceac8e" title="When set, the reply holds only the view&#39;s rows with these keys, in view order, and page does not appl...">TableQuery::keys</a></span>, counted as received, duplicates included.  <br /></td></tr>
+<tr class="memitem:ac4b9205cd750608c8c887ff1f1c82fb5" id="r_ac4b9205cd750608c8c887ff1f1c82fb5"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ac4b9205cd750608c8c887ff1f1c82fb5">maxSetValues</a> = 10'000</td></tr>
+<tr class="memdesc:ac4b9205cd750608c8c887ff1f1c82fb5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Members of one <span class="tt">oneOf</span> entry.  <br /></td></tr>
+<tr class="memitem:a2f1554912ef5c9429d39dd8baed320ae" id="r_a2f1554912ef5c9429d39dd8baed320ae"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a2f1554912ef5c9429d39dd8baed320ae">maxQuerySetValues</a> = 20'000</td></tr>
+<tr class="memdesc:a2f1554912ef5c9429d39dd8baed320ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Members of every <span class="tt">oneOf</span> entry of one query together.  <br /></td></tr>
+<tr class="memitem:a9120b410b1deb8ecc9e3bf8c8bd89642" id="r_a9120b410b1deb8ecc9e3bf8c8bd89642"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a9120b410b1deb8ecc9e3bf8c8bd89642">maxQuerySetBytes</a> = std::size_t{1} &lt;&lt; 20U</td></tr>
+<tr class="memdesc:a9120b410b1deb8ecc9e3bf8c8bd89642"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bytes of the members of every <span class="tt">oneOf</span> entry of one query together.  <br /></td></tr>
+<tr class="memitem:a1b5ce0c78886c0a9920947873a1bb3d3" id="r_a1b5ce0c78886c0a9920947873a1bb3d3"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a1b5ce0c78886c0a9920947873a1bb3d3">maxSelectedRows</a> = 1'000'000</td></tr>
+<tr class="memdesc:a1b5ce0c78886c0a9920947873a1bb3d3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows of a view a selection of the view may resolve to; a larger view is <span class="tt">LimitExceeded</span>.  <br /></td></tr>
+<tr class="memitem:aadd209e2914372c3038c9554799bb9e1" id="r_aadd209e2914372c3038c9554799bb9e1"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aadd209e2914372c3038c9554799bb9e1">maxRetained</a> = 10'000</td></tr>
+<tr class="memdesc:aadd209e2914372c3038c9554799bb9e1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ac8dd72c20f7a82a8e0c4e8ce2e812616" title="Rows the view keeps although the filter rejects them: the rows the session&#39;s own actions changed....">TableQuery::retain</a></span>, counted as received, duplicates included.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The bounds a server applies to every <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html" title="A table&#39;s sort, filters and page, as a list action&#39;s body carries them.">TableQuery</a></span>, an untrusted body. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00102">102</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00254">254</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="aed1e5b87db435ac5c01c65b3bdb122a1" name="aed1e5b87db435ac5c01c65b3bdb122a1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aed1e5b87db435ac5c01c65b3bdb122a1">&#9670;&#160;</a></span>maxLimit</h2>
@@ -166,7 +180,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt">page.limit</span> above this is clamped to it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00104">104</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00256">256</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -184,7 +198,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt">page.offset</span> above this is refused. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00106">106</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00258">258</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -202,7 +216,7 @@ Public Attributes</h2></td></tr>
 
 <p>Sort keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00108">108</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00260">260</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -220,7 +234,7 @@ Public Attributes</h2></td></tr>
 
 <p>Filtered columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00110">110</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -238,7 +252,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt">include</span> plus <span class="tt">exclude</span> entries of one column or group. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00112">112</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00264">264</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -256,7 +270,7 @@ Public Attributes</h2></td></tr>
 
 <p>Groups. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00266">266</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +288,7 @@ Public Attributes</h2></td></tr>
 
 <p>Columns of one group. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00116">116</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00268">268</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +306,7 @@ Public Attributes</h2></td></tr>
 
 <p>Bytes of one filter value. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00118">118</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +324,133 @@ Public Attributes</h2></td></tr>
 
 <p>A total above this is not reported. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00120">120</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00272">272</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a99b0dc0cd13fa8f818b6bd953fa5bf56" name="a99b0dc0cd13fa8f818b6bd953fa5bf56"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a99b0dc0cd13fa8f818b6bd953fa5bf56">&#9670;&#160;</a></span>maxColumns</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::QueryLimits::maxColumns = 512</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ab0034b89fdfb7ad52bc5f342294d6b31" title="The columns the reply carries, by id. Absent means every column the caller may read; empty means none...">TableQuery::columns</a></span>, counted as received, duplicates included. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00274">274</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad7226b0ba9ebe6862d5495d96291da9c" name="ad7226b0ba9ebe6862d5495d96291da9c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad7226b0ba9ebe6862d5495d96291da9c">&#9670;&#160;</a></span>maxKeys</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::QueryLimits::maxKeys = 1000</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#a1cdc6bbe896f8e3de9b6f98f4eceac8e" title="When set, the reply holds only the view&#39;s rows with these keys, in view order, and page does not appl...">TableQuery::keys</a></span>, counted as received, duplicates included. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ac4b9205cd750608c8c887ff1f1c82fb5" name="ac4b9205cd750608c8c887ff1f1c82fb5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac4b9205cd750608c8c887ff1f1c82fb5">&#9670;&#160;</a></span>maxSetValues</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::QueryLimits::maxSetValues = 10'000</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Members of one <span class="tt">oneOf</span> entry. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00278">278</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2f1554912ef5c9429d39dd8baed320ae" name="a2f1554912ef5c9429d39dd8baed320ae"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2f1554912ef5c9429d39dd8baed320ae">&#9670;&#160;</a></span>maxQuerySetValues</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::QueryLimits::maxQuerySetValues = 20'000</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Members of every <span class="tt">oneOf</span> entry of one query together. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00280">280</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9120b410b1deb8ecc9e3bf8c8bd89642" name="a9120b410b1deb8ecc9e3bf8c8bd89642"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9120b410b1deb8ecc9e3bf8c8bd89642">&#9670;&#160;</a></span>maxQuerySetBytes</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::QueryLimits::maxQuerySetBytes = std::size_t{1} &lt;&lt; 20U</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Bytes of the members of every <span class="tt">oneOf</span> entry of one query together. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00282">282</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a1b5ce0c78886c0a9920947873a1bb3d3" name="a1b5ce0c78886c0a9920947873a1bb3d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1b5ce0c78886c0a9920947873a1bb3d3">&#9670;&#160;</a></span>maxSelectedRows</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int64_t morph::table::QueryLimits::maxSelectedRows = 1'000'000</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Rows of a view a selection of the view may resolve to; a larger view is <span class="tt">LimitExceeded</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00284">284</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aadd209e2914372c3038c9554799bb9e1" name="aadd209e2914372c3038c9554799bb9e1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aadd209e2914372c3038c9554799bb9e1">&#9670;&#160;</a></span>maxRetained</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::QueryLimits::maxRetained = 10'000</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Entries of <span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ac8dd72c20f7a82a8e0c4e8ce2e812616" title="Rows the view keeps although the filter rejects them: the rows the session&#39;s own actions changed....">TableQuery::retain</a></span>, counted as received, duplicates included. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00286">286</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

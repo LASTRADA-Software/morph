@@ -8,7 +8,6 @@ var ui_2backend_8hpp =
     [ "morph::ui::TextInputWidget", "d9/d62/classmorph_1_1ui_1_1TextInputWidget.html", "d9/d62/classmorph_1_1ui_1_1TextInputWidget" ],
     [ "morph::ui::CheckboxWidget", "de/da9/classmorph_1_1ui_1_1CheckboxWidget.html", "de/da9/classmorph_1_1ui_1_1CheckboxWidget" ],
     [ "morph::ui::SelectWidget", "d6/d9f/classmorph_1_1ui_1_1SelectWidget.html", "d6/d9f/classmorph_1_1ui_1_1SelectWidget" ],
-    [ "morph::ui::MenuEntry", "d6/d3f/structmorph_1_1ui_1_1MenuEntry.html", "d6/d3f/structmorph_1_1ui_1_1MenuEntry" ],
     [ "morph::ui::MenuTrigger", "df/dd5/structmorph_1_1ui_1_1MenuTrigger.html", "df/dd5/structmorph_1_1ui_1_1MenuTrigger" ],
     [ "morph::ui::MenuWidget", "d4/dfc/classmorph_1_1ui_1_1MenuWidget.html", "d4/dfc/classmorph_1_1ui_1_1MenuWidget" ],
     [ "morph::ui::StackWidget", "d4/d07/classmorph_1_1ui_1_1StackWidget.html", "d4/d07/classmorph_1_1ui_1_1StackWidget" ],
@@ -20,6 +19,8 @@ var ui_2backend_8hpp =
     [ "morph::ui::TabsWidget", "de/d86/classmorph_1_1ui_1_1TabsWidget.html", "de/d86/classmorph_1_1ui_1_1TabsWidget" ],
     [ "morph::ui::DialogWidget", "d4/d7f/classmorph_1_1ui_1_1DialogWidget.html", "d4/d7f/classmorph_1_1ui_1_1DialogWidget" ],
     [ "morph::ui::BusyWidget", "d3/d98/classmorph_1_1ui_1_1BusyWidget.html", "d3/d98/classmorph_1_1ui_1_1BusyWidget" ],
+    [ "morph::ui::TableMeasure", "d0/d4a/structmorph_1_1ui_1_1TableMeasure.html", "d0/d4a/structmorph_1_1ui_1_1TableMeasure" ],
+    [ "morph::ui::ColumnMeasure", "df/dcd/structmorph_1_1ui_1_1ColumnMeasure.html", "df/dcd/structmorph_1_1ui_1_1ColumnMeasure" ],
     [ "morph::ui::TableWidget", "d7/d70/classmorph_1_1ui_1_1TableWidget.html", "d7/d70/classmorph_1_1ui_1_1TableWidget" ],
     [ "morph::ui::DateTimeInputWidget", "db/d9b/classmorph_1_1ui_1_1DateTimeInputWidget.html", "db/d9b/classmorph_1_1ui_1_1DateTimeInputWidget" ],
     [ "morph::ui::SliderWidget", "d4/d7d/classmorph_1_1ui_1_1SliderWidget.html", "d4/d7d/classmorph_1_1ui_1_1SliderWidget" ],
@@ -52,6 +53,18 @@ var ui_2backend_8hpp =
       [ "Only", "d0/dc2/ui_2backend_8hpp.html#a42ee56ec5cb1813818e8b2acefe407f2a8392461cf759088854e16710b9b75d1a", null ],
       [ "Toggle", "d0/dc2/ui_2backend_8hpp.html#a42ee56ec5cb1813818e8b2acefe407f2aa8875bbe4272c0bdd786cfaaedf77921", null ],
       [ "Range", "d0/dc2/ui_2backend_8hpp.html#a42ee56ec5cb1813818e8b2acefe407f2a87ba2ecc8b6915e8bd6f5089918229fd", null ]
+    ] ],
+    [ "morph::ui::FocusMove", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010", [
+      [ "Up", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a258f49887ef8d14ac268c92b02503aaa", null ],
+      [ "Down", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a08a38277b0309070706f6652eeae9a53", null ],
+      [ "Left", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a945d5e233cf7d6240f6b783b36a374ff", null ],
+      [ "Right", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a92b09c7c48c520c3c55e497875da437c", null ],
+      [ "Home", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a8cf04a9734132302f96da8e113e80ce5", null ],
+      [ "End", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a87557f11575c0ad78e4e28abedc13b6e", null ],
+      [ "First", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a7fb55ed0b7a30342ba6da306428cae04", null ],
+      [ "Last", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010ad55b30607c2a9a2616347d6edb789f6b", null ],
+      [ "PageUp", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010a9b869c510c75c5827ac82e49d4340927", null ],
+      [ "PageDown", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010aee3677bcca83ece9384b01e43952bf33", null ]
     ] ],
     [ "morph::ui::widthClassOf", "d0/dc2/ui_2backend_8hpp.html#a89aa196c5dae970e88e32ce861f11346", null ],
     [ "morph::ui::kExpandedWidthUnits", "d0/dc2/ui_2backend_8hpp.html#a8fac25a5ffe5feb09b970bba606e05ab", null ]

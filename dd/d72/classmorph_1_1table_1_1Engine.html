@@ -153,6 +153,12 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a5d7bbddaa22ade9592f993eaf38f27ab"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the sort chain; an empty chain is source order.  <br /></td></tr>
 <tr class="memitem:a7137c1b55f64006d5ee99ee7854b2c1d" id="r_a7137c1b55f64006d5ee99ee7854b2c1d"><td class="memItemLeft">std::expected&lt; void, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7137c1b55f64006d5ee99ee7854b2c1d">setFilter</a> (<a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> spec)</td></tr>
 <tr class="memdesc:a7137c1b55f64006d5ee99ee7854b2c1d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the filter.  <br /></td></tr>
+<tr class="memitem:a2048d54c2089902e24bc75c3e7dc950e" id="r_a2048d54c2089902e24bc75c3e7dc950e"><td class="memItemLeft">std::expected&lt; void, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2048d54c2089902e24bc75c3e7dc950e">retain</a> (std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> &gt; keys)</td></tr>
+<tr class="memdesc:a2048d54c2089902e24bc75c3e7dc950e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces the retained rows: rows the view keeps, at their sorted places, whatever the filter says of them. <span class="tt"><a class="el" href="#a7137c1b55f64006d5ee99ee7854b2c1d" title="Sets the filter.">setFilter</a></span> clears them.  <br /></td></tr>
+<tr class="memitem:ac2f6cd30b2305e4b26cf78d6066a22a7" id="r_ac2f6cd30b2305e4b26cf78d6066a22a7"><td class="memItemLeft">std::span&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac2f6cd30b2305e4b26cf78d6066a22a7">retained</a> () const noexcept</td></tr>
+<tr class="memdesc:ac2f6cd30b2305e4b26cf78d6066a22a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The retained rows asked for.  <br /></td></tr>
+<tr class="memitem:a228300b667408e87128df5cc34f665dc" id="r_a228300b667408e87128df5cc34f665dc"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a228300b667408e87128df5cc34f665dc">isUnmatched</a> (std::size_t viewRow) const</td></tr>
+<tr class="memdesc:a228300b667408e87128df5cc34f665dc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the row at a view row is retained and rejected by the filter.  <br /></td></tr>
 <tr class="memitem:ab8db7905766f33a1a1659b8838a8ec6f" id="r_ab8db7905766f33a1a1659b8838a8ec6f"><td class="memItemLeft"><a class="el" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ab8db7905766f33a1a1659b8838a8ec6f">sort</a> () const noexcept</td></tr>
 <tr class="memdesc:ab8db7905766f33a1a1659b8838a8ec6f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The current sort chain.  <br /></td></tr>
 <tr class="memitem:a2aee6d86055e42b601883539cb024b50" id="r_a2aee6d86055e42b601883539cb024b50"><td class="memItemLeft"><a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a2aee6d86055e42b601883539cb024b50">filter</a> () const noexcept</td></tr>
@@ -171,28 +177,38 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ae94831fa58f7f8277ae1e777f2825bb4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The key of the row at a view row.  <br /></td></tr>
 <tr class="memitem:aa186575002d184f406b1fd08906d11fa" id="r_aa186575002d184f406b1fd08906d11fa"><td class="memItemLeft">std::optional&lt; std::size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa186575002d184f406b1fd08906d11fa">viewRowOfKey</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;key) const</td></tr>
 <tr class="memdesc:aa186575002d184f406b1fd08906d11fa"><td class="mdescLeft">&#160;</td><td class="mdescRight">The view row of the row keyed <code class="param">id</code>.  <br /></td></tr>
-<tr class="memitem:acc1e408afc0d916e0dc59aace6da6518" id="r_acc1e408afc0d916e0dc59aace6da6518"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#acc1e408afc0d916e0dc59aace6da6518">cellAt</a> (std::size_t viewRow, std::size_t column) const</td></tr>
+<tr class="memitem:acc1e408afc0d916e0dc59aace6da6518" id="r_acc1e408afc0d916e0dc59aace6da6518"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#acc1e408afc0d916e0dc59aace6da6518">cellAt</a> (std::size_t viewRow, std::size_t column) const</td></tr>
 <tr class="memdesc:acc1e408afc0d916e0dc59aace6da6518"><td class="mdescLeft">&#160;</td><td class="mdescRight">One cell of the view.  <br /></td></tr>
 <tr class="memitem:aba7fec12718d019e28fbc6d2661aad0f" id="r_aba7fec12718d019e28fbc6d2661aad0f"><td class="memItemLeft">std::span&lt; std::uint32_t const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aba7fec12718d019e28fbc6d2661aad0f">view</a> () const noexcept</td></tr>
 <tr class="memdesc:aba7fec12718d019e28fbc6d2661aad0f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The view as source rows.  <br /></td></tr>
 <tr class="memitem:a2df2021d41b02af22cb31248695a040f" id="r_a2df2021d41b02af22cb31248695a040f"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html">RowSnapshot</a> const &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a2df2021d41b02af22cb31248695a040f">viewSnapshot</a> () const noexcept</td></tr>
 <tr class="memdesc:a2df2021d41b02af22cb31248695a040f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The snapshot the view's rows index.  <br /></td></tr>
+<tr class="memitem:a3ef18afad089f0893d572f77ff3b2e09" id="r_a3ef18afad089f0893d572f77ff3b2e09"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a3ef18afad089f0893d572f77ff3b2e09">undecidedRowCount</a> () const noexcept</td></tr>
+<tr class="memdesc:a3ef18afad089f0893d572f77ff3b2e09"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows the filter can neither admit nor reject until an unloaded cell loads. They are in no view row.  <br /></td></tr>
+<tr class="memitem:a582c91515d2ce138dd56e3d9358f4fd1" id="r_a582c91515d2ce138dd56e3d9358f4fd1"><td class="memItemLeft">std::span&lt; std::uint32_t const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a582c91515d2ce138dd56e3d9358f4fd1">undecidedRows</a> () const noexcept</td></tr>
+<tr class="memdesc:a582c91515d2ce138dd56e3d9358f4fd1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The undecided rows.  <br /></td></tr>
 <tr class="memitem:a2fd23315acdf697a2d268c7e72773a5d" id="r_a2fd23315acdf697a2d268c7e72773a5d"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a2fd23315acdf697a2d268c7e72773a5d">pending</a> () const noexcept</td></tr>
 <tr class="memdesc:a2fd23315acdf697a2d268c7e72773a5d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a computation is in flight.  <br /></td></tr>
 <tr class="memitem:a3d36929f8efc214283c0048e40798547" id="r_a3d36929f8efc214283c0048e40798547"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a3d36929f8efc214283c0048e40798547">onViewChange</a> (std::function&lt; void(<a class="el" href="../../d8/d7d/structmorph_1_1table_1_1ViewChange.html">ViewChange</a> const &amp;)&gt; handler)</td></tr>
 <tr class="memdesc:a3d36929f8efc214283c0048e40798547"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the receiver of view changes, called on the owner after the view changed.  <br /></td></tr>
+<tr class="memitem:a8fa7f19343452a3efda329fbc5151396" id="r_a8fa7f19343452a3efda329fbc5151396"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8fa7f19343452a3efda329fbc5151396">onUndecidedChange</a> (std::function&lt; void(std::size_t)&gt; handler)</td></tr>
+<tr class="memdesc:a8fa7f19343452a3efda329fbc5151396"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the receiver of <span class="tt"><a class="el" href="#a3ef18afad089f0893d572f77ff3b2e09" title="Rows the filter can neither admit nor reject until an unloaded cell loads. They are in no view row.">undecidedRowCount()</a></span> changes, called on the owner with the new count: after <span class="tt"><a class="el" href="#a3d36929f8efc214283c0048e40798547" title="Sets the receiver of view changes, called on the owner after the view changed.">onViewChange</a></span> when the same result changed the view, and on its own when it changed nothing else.  <br /></td></tr>
 <tr class="memitem:af06bf38fe3aa0eece2a68f215fa00e01" id="r_af06bf38fe3aa0eece2a68f215fa00e01"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af06bf38fe3aa0eece2a68f215fa00e01">onPending</a> (std::function&lt; void(bool)&gt; handler)</td></tr>
 <tr class="memdesc:af06bf38fe3aa0eece2a68f215fa00e01"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the receiver of <span class="tt"><a class="el" href="#a2fd23315acdf697a2d268c7e72773a5d" title="Whether a computation is in flight.">pending()</a></span> changes.  <br /></td></tr>
 <tr class="memitem:a21947b5cf80fd3abe26ad7ed453b0142" id="r_a21947b5cf80fd3abe26ad7ed453b0142"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a21947b5cf80fd3abe26ad7ed453b0142">onError</a> (std::function&lt; void(<a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> const &amp;)&gt; handler)</td></tr>
-<tr class="memdesc:a21947b5cf80fd3abe26ad7ed453b0142"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the receiver of errors no call could return: an injected service that threw in a job that did not run inside the call that asked for it. The sort and filter go back to those of the view shown.  <br /></td></tr>
+<tr class="memdesc:a21947b5cf80fd3abe26ad7ed453b0142"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the receiver of errors no call could return: an injected service that threw, or a source that broke its contract, in a job that did not run inside the call that asked for it. The sort and filter go back to those of the view shown.  <br /></td></tr>
 <tr class="memitem:a7e0fabf1a825252f0f73727848acea5d" id="r_a7e0fabf1a825252f0f73727848acea5d"><td class="memItemLeft"><a class="el" href="../../de/d18/structmorph_1_1table_1_1EngineStats.html">EngineStats</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a7e0fabf1a825252f0f73727848acea5d">stats</a> () const noexcept</td></tr>
 <tr class="memdesc:a7e0fabf1a825252f0f73727848acea5d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Counters.  <br /></td></tr>
+<tr class="memitem:a2f780d174d199fdac4f27be906f4def3" id="r_a2f780d174d199fdac4f27be906f4def3"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d4/d3e/structmorph_1_1table_1_1DistinctValues.html">DistinctValues</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2f780d174d199fdac4f27be906f4def3">distinctValues</a> (<a class="el" href="../../d4/d55/structmorph_1_1table_1_1DistinctRequest.html">DistinctRequest</a> const &amp;request) const</td></tr>
+<tr class="memdesc:a2f780d174d199fdac4f27be906f4def3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The distinct values of a column over the rows the engine's other filters leave: client mode's <span class="tt"><a class="el" href="#a2f780d174d199fdac4f27be906f4def3" title="The distinct values of a column over the rows the engine&#39;s other filters leave: client mode&#39;s distinc...">distinctValues</a></span>.  <br /></td></tr>
 <tr class="memitem:a6c900bb05f795ea6410a1fc390047ab2" id="r_a6c900bb05f795ea6410a1fc390047ab2"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a6c900bb05f795ea6410a1fc390047ab2">beginEdit</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;key)</td></tr>
 <tr class="memdesc:a6c900bb05f795ea6410a1fc390047ab2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Marks a row as being edited: with <span class="tt">Deferred</span> reorder it keeps its place through updates until <span class="tt"><a class="el" href="#aa967a97ef893906f12fb5230fb2f9870" title="Ends an edit; a held row moves to its sorted place now.">endEdit</a></span>.  <br /></td></tr>
 <tr class="memitem:aa967a97ef893906f12fb5230fb2f9870" id="r_aa967a97ef893906f12fb5230fb2f9870"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa967a97ef893906f12fb5230fb2f9870">endEdit</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;key)</td></tr>
 <tr class="memdesc:aa967a97ef893906f12fb5230fb2f9870"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends an edit; a held row moves to its sorted place now.  <br /></td></tr>
 <tr class="memitem:aa961abd26c49d5be6c60a8c20cb33ef4" id="r_aa961abd26c49d5be6c60a8c20cb33ef4"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa961abd26c49d5be6c60a8c20cb33ef4">settleNow</a> ()</td></tr>
 <tr class="memdesc:aa961abd26c49d5be6c60a8c20cb33ef4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Releases every deferred row not being edited, as the settle interval does.  <br /></td></tr>
+<tr class="memitem:a05ea2c29a0475bebcd75cfa9ac4912d9" id="r_a05ea2c29a0475bebcd75cfa9ac4912d9"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a05ea2c29a0475bebcd75cfa9ac4912d9">flush</a> ()</td></tr>
+<tr class="memdesc:a05ea2c29a0475bebcd75cfa9ac4912d9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes in every change the source notified at once, rather than at the owner's next turn: what a caller that changed the source and reads the view in the same turn calls. Nothing notified, nothing done.  <br /></td></tr>
 <tr class="memitem:ac316c0ecb08c5d818ea88526a266f02b" id="r_ac316c0ecb08c5d818ea88526a266f02b"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac316c0ecb08c5d818ea88526a266f02b">heldRows</a> () const</td></tr>
 <tr class="memdesc:ac316c0ecb08c5d818ea88526a266f02b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows currently held in place by <span class="tt">Deferred</span> reorder.  <br /></td></tr>
 </table>
@@ -200,7 +216,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>Sorts, filters and maps the view of one table. </p>
 <p>Owner-affine; see the file comment for how it executes. Holds a shared reference to its source and subscribes to its changes for its lifetime. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00661">661</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01066">1066</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a2ab2c231ed768220e7100484b25662be" name="a2ab2c231ed768220e7100484b25662be"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2ab2c231ed768220e7100484b25662be">&#9670;&#160;</a></span>Engine()</h2>
@@ -238,7 +254,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00666">666</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01071">1071</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -267,7 +283,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Stops a running job and unsubscribes from the source. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00686">686</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01091">1091</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -302,9 +318,9 @@ Public Member Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><span class="tt">UnknownColumn</span> when a key names no column; <span class="tt">ServiceFailed</span> when the sort ran inside the call and an injected service threw. The sort is then unchanged. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">UnknownColumn</span> when a key names no column; <span class="tt">ServiceFailed</span> when the sort ran inside the call and an injected service threw; <span class="tt">SourceContract</span> when it ran inside the call and a base-level column holds an unloaded cell, or when a key's column is <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> and the services have no unit registry. The sort is then unchanged. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00699">699</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01106">1106</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -332,15 +348,117 @@ Public Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Sets the filter. </p>
-<dl class="params"><dt>Parameters</dt><dd>
+<p>A group filter's <span class="tt">group</span> resolves through the source's declared groups, which are checked first (<span class="tt"><a class="el" href="../../dd/d57/data__source_8hpp.html#a10320e4ce150b1a05ff84dc40354c9f9" title="Checks a source&#39;s declared groups against its columns.">detail::checkGroups</a></span>). </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">spec</td><td>The filter; an empty spec shows every row. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The compile error, naming its column; or <span class="tt">ServiceFailed</span> when the filter ran inside the call and an injected service threw. The filter is then unchanged. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">SourceContract</span> when the source's declared groups are malformed; the compile error, naming its column; or <span class="tt">ServiceFailed</span> or <span class="tt">SourceContract</span>, as for <span class="tt"><a class="el" href="#a5d7bbddaa22ade9592f993eaf38f27ab" title="Sets the sort chain; an empty chain is source order.">setSort</a></span>, when the filter ran inside the call. The filter is then unchanged. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00717">717</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01131">1131</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2048d54c2089902e24bc75c3e7dc950e" name="a2048d54c2089902e24bc75c3e7dc950e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2048d54c2089902e24bc75c3e7dc950e">&#9670;&#160;</a></span>retain()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::expected&lt; void, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt; morph::table::Engine::retain </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>keys</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Replaces the retained rows: rows the view keeps, at their sorted places, whatever the filter says of them. <span class="tt"><a class="el" href="#a7137c1b55f64006d5ee99ee7854b2c1d" title="Sets the filter.">setFilter</a></span> clears them. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">keys</td><td>The rows' keys; a key the source lacks is ignored. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">ServiceFailed</span> or <span class="tt">SourceContract</span>, as for <span class="tt"><a class="el" href="#a5d7bbddaa22ade9592f993eaf38f27ab" title="Sets the sort chain; an empty chain is source order.">setSort</a></span>, when the view was computed inside the call; the retained rows are then those of the view shown. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01154">1154</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ac2f6cd30b2305e4b26cf78d6066a22a7" name="ac2f6cd30b2305e4b26cf78d6066a22a7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac2f6cd30b2305e4b26cf78d6066a22a7">&#9670;&#160;</a></span>retained()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::span&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const  &gt; morph::table::Engine::retained </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The retained rows asked for. </p>
+<dl class="section return"><dt>Returns</dt><dd>Their keys, as <span class="tt"><a class="el" href="#a2048d54c2089902e24bc75c3e7dc950e" title="Replaces the retained rows: rows the view keeps, at their sorted places, whatever the filter says of ...">retain</a></span> last set them. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01165">1165</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a228300b667408e87128df5cc34f665dc" name="a228300b667408e87128df5cc34f665dc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a228300b667408e87128df5cc34f665dc">&#9670;&#160;</a></span>isUnmatched()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::table::Engine::isUnmatched </td>
+          <td>(</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>viewRow</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the row at a view row is retained and rejected by the filter. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">viewRow</td><td>View row index. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> for such a row; <span class="tt">false</span> past the end. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01170">1170</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -370,7 +488,7 @@ Public Member Functions</h2></td></tr>
 <p>The current sort chain. </p>
 <dl class="section return"><dt>Returns</dt><dd>The chain. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00729">729</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01177">1177</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -400,7 +518,7 @@ Public Member Functions</h2></td></tr>
 <p>The current filter. </p>
 <dl class="section return"><dt>Returns</dt><dd>The filter spec. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00733">733</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01181">1181</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -430,7 +548,7 @@ Public Member Functions</h2></td></tr>
 <p>The columns of the applied view: what <span class="tt"><a class="el" href="#acc1e408afc0d916e0dc59aace6da6518" title="One cell of the view.">cellAt</a></span> indexes. A reset that changes the columns changes them when its view is applied, with a <span class="tt">Reset</span> change. </p>
 <dl class="section return"><dt>Returns</dt><dd>The columns. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00739">739</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01187">1187</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -460,7 +578,7 @@ Public Member Functions</h2></td></tr>
 <p>Rows in the view. </p>
 <dl class="section return"><dt>Returns</dt><dd>View row count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00743">743</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01191">1191</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -490,7 +608,7 @@ Public Member Functions</h2></td></tr>
 <p>Rows in the source the view was computed from. </p>
 <dl class="section return"><dt>Returns</dt><dd>Source row count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00747">747</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01195">1195</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -526,7 +644,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The source row, or nothing past the end. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00752">752</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01200">1200</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -562,7 +680,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The view row, or nothing when the row is filtered out or past the end. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00762">762</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01210">1210</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -598,7 +716,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The row's key. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00773">773</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01221">1221</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -634,7 +752,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The view row, or nothing when no row in the view has that key. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00778">778</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01226">1226</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -648,7 +766,7 @@ Public Member Functions</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> morph::table::Engine::cellAt </td>
+          <td class="memname"><a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> morph::table::Engine::cellAt </td>
           <td>(</td>
           <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>viewRow</em></span>, </td>
         </tr>
@@ -675,7 +793,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell; empty for a column past <span class="tt"><a class="el" href="#aead9bf76852923fc51bb84d25bd8d150" title="The columns of the applied view: what cellAt indexes. A reset that changes the columns changes them w...">columns()</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00789">789</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01237">1237</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -705,7 +823,7 @@ Public Member Functions</h2></td></tr>
 <p>The view as source rows. </p>
 <dl class="section return"><dt>Returns</dt><dd>Source row indices in view order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00799">799</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01247">1247</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -735,7 +853,67 @@ Public Member Functions</h2></td></tr>
 <p>The snapshot the view's rows index. </p>
 <dl class="section return"><dt>Returns</dt><dd>The snapshot. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00803">803</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01251">1251</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3ef18afad089f0893d572f77ff3b2e09" name="a3ef18afad089f0893d572f77ff3b2e09"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3ef18afad089f0893d572f77ff3b2e09">&#9670;&#160;</a></span>undecidedRowCount()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::Engine::undecidedRowCount </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Rows the filter can neither admit nor reject until an unloaded cell loads. They are in no view row. </p>
+<dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01256">1256</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a582c91515d2ce138dd56e3d9358f4fd1" name="a582c91515d2ce138dd56e3d9358f4fd1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a582c91515d2ce138dd56e3d9358f4fd1">&#9670;&#160;</a></span>undecidedRows()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::span&lt; std::uint32_t const  &gt; morph::table::Engine::undecidedRows </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The undecided rows. </p>
+<dl class="section return"><dt>Returns</dt><dd>Source rows of <span class="tt"><a class="el" href="#a2df2021d41b02af22cb31248695a040f" title="The snapshot the view&#39;s rows index.">viewSnapshot()</a></span>, ascending. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01260">1260</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -765,7 +943,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether a computation is in flight. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> from an asynchronous request until its result is applied. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00807">807</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01264">1264</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -800,7 +978,42 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00812">812</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01269">1269</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8fa7f19343452a3efda329fbc5151396" name="a8fa7f19343452a3efda329fbc5151396"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8fa7f19343452a3efda329fbc5151396">&#9670;&#160;</a></span>onUndecidedChange()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::table::Engine::onUndecidedChange </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void(std::size_t)&gt;</td>          <td class="paramname"><span class="paramname"><em>handler</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sets the receiver of <span class="tt"><a class="el" href="#a3ef18afad089f0893d572f77ff3b2e09" title="Rows the filter can neither admit nor reject until an unloaded cell loads. They are in no view row.">undecidedRowCount()</a></span> changes, called on the owner with the new count: after <span class="tt"><a class="el" href="#a3d36929f8efc214283c0048e40798547" title="Sets the receiver of view changes, called on the owner after the view changed.">onViewChange</a></span> when the same result changed the view, and on its own when it changed nothing else. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">handler</td><td>The receiver; empty to stop receiving. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01275">1275</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -835,7 +1048,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00816">816</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01279">1279</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -862,7 +1075,7 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Sets the receiver of errors no call could return: an injected service that threw in a job that did not run inside the call that asked for it. The sort and filter go back to those of the view shown. </p>
+<p>Sets the receiver of errors no call could return: an injected service that threw, or a source that broke its contract, in a job that did not run inside the call that asked for it. The sort and filter go back to those of the view shown. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">handler</td><td>The receiver; empty to stop receiving. </td></tr>
@@ -870,7 +1083,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00823">823</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01286">1286</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -900,7 +1113,43 @@ Public Member Functions</h2></td></tr>
 <p>Counters. </p>
 <dl class="section return"><dt>Returns</dt><dd>The engine's counters so far. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00827">827</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01290">1290</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2f780d174d199fdac4f27be906f4def3" name="a2f780d174d199fdac4f27be906f4def3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2f780d174d199fdac4f27be906f4def3">&#9670;&#160;</a></span>distinctValues()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::expected&lt; <a class="el" href="../../d4/d3e/structmorph_1_1table_1_1DistinctValues.html">DistinctValues</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt; morph::table::Engine::distinctValues </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d4/d55/structmorph_1_1table_1_1DistinctRequest.html">DistinctRequest</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>request</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The distinct values of a column over the rows the engine's other filters leave: client mode's <span class="tt"><a class="el" href="#a2f780d174d199fdac4f27be906f4def3" title="The distinct values of a column over the rows the engine&#39;s other filters leave: client mode&#39;s distinc...">distinctValues</a></span>. </p>
+<p>Runs on the calling thread over the engine's latest snapshot, with the filter <span class="tt"><a class="el" href="#a2aee6d86055e42b601883539cb024b50" title="The current filter.">filter()</a></span> returns less the column's own entry. The key columns the engine holds for that snapshot are read; one it does not hold is built for the call and not kept. The request is checked as <span class="tt"><a class="el" href="../../dd/def/query_8hpp.html#ae93ef5c4abccbddcfd26a0a68797030b" title="Checks query against the table&#39;s columns and limits.">validate</a></span> checks it, with default <span class="tt"><a class="el" href="../../de/d29/structmorph_1_1table_1_1QueryLimits.html" title="The bounds a server applies to every TableQuery, an untrusted body.">QueryLimits</a></span> and every column readable. Defined in <span class="tt"><a class="el" href="../../dd/def/query_8hpp.html" title="TableQuery, Page and table::apply: a table&#39;s sort, filter and page as a request body,...">table/query.hpp</a></span>, which declares the request and the reply. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">request</td><td>The column, search, bucket and page of values. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The values, or the request's error. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00889">889</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -935,7 +1184,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00832">832</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01306">1306</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -970,7 +1219,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00841">841</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01315">1315</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -999,7 +1248,36 @@ Public Member Functions</h2></td></tr>
 
 <p>Releases every deferred row not being edited, as the settle interval does. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00853">853</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01327">1327</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a05ea2c29a0475bebcd75cfa9ac4912d9" name="a05ea2c29a0475bebcd75cfa9ac4912d9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a05ea2c29a0475bebcd75cfa9ac4912d9">&#9670;&#160;</a></span>flush()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::table::Engine::flush </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Takes in every change the source notified at once, rather than at the owner's next turn: what a caller that changed the source and reads the view in the same turn calls. Nothing notified, nothing done. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01335">1335</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -1029,12 +1307,13 @@ Public Member Functions</h2></td></tr>
 <p>Rows currently held in place by <span class="tt">Deferred</span> reorder. </p>
 <dl class="section return"><dt>Returns</dt><dd>Their keys. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00860">860</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l01339">1339</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
-<hr/>The documentation for this class was generated from the following file:<ul>
+<hr/>The documentation for this class was generated from the following files:<ul>
 <li>morph/table/<a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a></li>
+<li>morph/table/<a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a></li>
 </ul>
 </div><!-- contents -->
 </div><!-- doc-content -->

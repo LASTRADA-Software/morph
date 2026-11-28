@@ -16,6 +16,7 @@ var bundle_8hpp =
     [ "morph::ui::contentHash", "d0/dab/bundle_8hpp.html#adfb6354c46423a24584a795148d84a03", null ],
     [ "morph::ui::isContentHash", "d0/dab/bundle_8hpp.html#a0cc5b9e555c3d996f74102fa3c926e7a", null ],
     [ "morph::ui::detail::mustUnderstand", "d0/dab/bundle_8hpp.html#a6ee99c2d7378ecff58bf4154d7b824cd", null ],
+    [ "morph::ui::detail::joinedLabel", "d0/dab/bundle_8hpp.html#a8da56a0d4b1746586b064bde0b98b8c7", null ],
     [ "morph::ui::detail::mustUnderstandIn", "d0/dab/bundle_8hpp.html#aa5f6aa7757b6d1a247667f9a8124064d", null ],
     [ "morph::ui::detail::readMessage", "d0/dab/bundle_8hpp.html#adfde3dda11183f832f17b6629869c8a6", null ],
     [ "morph::ui::detail::writeMessage", "d0/dab/bundle_8hpp.html#a8943b1f80c3cfa01e1eadaaa9501b30f", null ],

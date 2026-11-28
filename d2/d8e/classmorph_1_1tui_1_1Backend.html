@@ -244,6 +244,8 @@ void&#160;</td><td class="memItemRight"><b>focusFirst</b> ()</td></tr>
 <tr class="memdesc:a45ab62a5c5a8ea3609922b94b26bef3f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The screen's width class: its viewport's columns, classed by <span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a89aa196c5dae970e88e32ce861f11346" title="A width in the vocabulary&#39;s units (what fixed(n) counts) as a width class: compact below 80 units,...">ui::widthClassOf</a></span> (an 80-column terminal is <span class="tt">medium</span>).  <br /></td></tr>
 <tr class="memitem:a25a3ddf0d196b5c586287dc50f122831" id="r_a25a3ddf0d196b5c586287dc50f122831"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a25a3ddf0d196b5c586287dc50f122831">setOnWidthClass</a> (std::function&lt; void(std::string const &amp;)&gt; onWidthClass) override</td></tr>
 <tr class="memdesc:a25a3ddf0d196b5c586287dc50f122831"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers the one listener told of each later change of <span class="tt"><a class="el" href="#a45ab62a5c5a8ea3609922b94b26bef3f" title="The screen&#39;s width class: its viewport&#39;s columns, classed by ui::widthClassOf (an 80-column terminal ...">widthClass()</a></span>, on the owner and outside any layout pass; a backend reports to the shell mounted on it. It is not called at once: the caller reads <span class="tt"><a class="el" href="#a45ab62a5c5a8ea3609922b94b26bef3f" title="The screen&#39;s width class: its viewport&#39;s columns, classed by ui::widthClassOf (an 80-column terminal ...">widthClass()</a></span> for the current class.     <br /></td></tr>
+<tr class="memitem:aac2537b94a6db1de629824b8aaf8dd59" id="r_aac2537b94a6db1de629824b8aaf8dd59"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aac2537b94a6db1de629824b8aaf8dd59">copyText</a> (std::string_view text) override</td></tr>
+<tr class="memdesc:aac2537b94a6db1de629824b8aaf8dd59"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts text on the clipboard through the terminal: an OSC 52 sequence written to the screen's output.  <br /></td></tr>
 <tr class="memitem:a1bbb087b406d2c3f315fba3937840eed" id="r_a1bbb087b406d2c3f315fba3937840eed"><td class="memItemLeft"><a id="a1bbb087b406d2c3f315fba3937840eed" name="a1bbb087b406d2c3f315fba3937840eed"></a>
 void&#160;</td><td class="memItemRight"><b>refreshWidthClass</b> ()</td></tr>
 <tr class="memdesc:a1bbb087b406d2c3f315fba3937840eed"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calls the width class listener when the screen's class differs from the one last reported; a frontend calls it after dispatching a resize, outside the draw, so the re-render comes on the next turn. <br /></td></tr>
@@ -263,13 +265,15 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBackend &amp;&amp;)=delete</td></tr>
 <tr class="memitem:a6528c7bb0bdc2531fe0d2349859a11b8 pub_methods_classmorph_1_1ui_1_1IViewBackend" id="r_a6528c7bb0bdc2531fe0d2349859a11b8"><td class="memItemLeft">virtual std::unique_ptr&lt; <a class="el" href="../../d2/dd1/classmorph_1_1ui_1_1CustomWidget.html">CustomWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a6528c7bb0bdc2531fe0d2349859a11b8">createCustom</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *parent, <a class="el" href="../../d2/d54/structmorph_1_1ui_1_1CustomRequest.html">CustomRequest</a> const &amp;request)</td></tr>
 <tr class="memdesc:a6528c7bb0bdc2531fe0d2349859a11b8 pub_methods_classmorph_1_1ui_1_1IViewBackend"><td class="mdescLeft">&#160;</td><td class="mdescRight">Loads the component a <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a38e1fcd2ff70b109ff5556ac786c3df7" title="A component loaded by name, mounted by Mounted as its fallback.">custom</a></span> node names, if this backend can. The only factory that may return null: null means "not loaded", and the mount shows the node's fallback instead. A backend that loads no components keeps this default.  <br /></td></tr>
+<tr class="memitem:a23f1a2ba8a65b569bbed8a168b8058dc pub_methods_classmorph_1_1ui_1_1IViewBackend" id="r_a23f1a2ba8a65b569bbed8a168b8058dc"><td class="memItemLeft">virtual std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23f1a2ba8a65b569bbed8a168b8058dc">pasteText</a> ()</td></tr>
+<tr class="memdesc:a23f1a2ba8a65b569bbed8a168b8058dc pub_methods_classmorph_1_1ui_1_1IViewBackend"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads the system clipboard's text, what a grid's paste writes into its cells. A backend that cannot read a clipboard keeps this default.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Builds every widget of a mounted view tree as a <span class="tt">core::tui::Component</span> on one <span class="tt">Screen</span>. </p>
 <p>Containers arrange their children in cells when the screen renders them; a Dialog and an open Dropdown are screen overlays; drag-and-drop runs on the mouse with pointer capture. The factories, documented on <span class="tt"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html" title="Makes widgets. Each factory appends the new widget to parent, or makes a root when it is null,...">ui::IViewBackend</a></span>, run on the screen's thread. Widgets must be destroyed before the backend, and the backend before the screen.</p>
 <p>The widgets show no tooltips, so nothing here needs the screen's hover timer (<span class="tt">Screen::tickHover</span>). A widget that goes drops the screen's hover target, so a caller that does tick it never reaches a destroyed component. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d0d/tui_2backend_8hpp_source.html#l00029">29</a> of file <a class="el" href="../../dd/d0d/tui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d0d/tui_2backend_8hpp_source.html#l00030">30</a> of file <a class="el" href="../../dd/d0d/tui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="abe351b508db22e61f6813430dbb6a78f" name="abe351b508db22e61f6813430dbb6a78f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abe351b508db22e61f6813430dbb6a78f">&#9670;&#160;</a></span>Clock</h2>
@@ -285,7 +289,7 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 
 <p>Reads the current time. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d0d/tui_2backend_8hpp_source.html#l00032">32</a> of file <a class="el" href="../../dd/d0d/tui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d0d/tui_2backend_8hpp_source.html#l00033">33</a> of file <a class="el" href="../../dd/d0d/tui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1764,6 +1768,42 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 </dl>
 
 <p>Implements <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a82ed4d3c4bcc1d720cd6db5a7824e324">morph::ui::IViewBackend</a>.</p>
+
+</div>
+</div>
+<a id="aac2537b94a6db1de629824b8aaf8dd59" name="aac2537b94a6db1de629824b8aaf8dd59"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aac2537b94a6db1de629824b8aaf8dd59">&#9670;&#160;</a></span>copyText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::tui::Backend::copyText </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>text</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Puts text on the clipboard through the terminal: an OSC 52 sequence written to the screen's output. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">text</td><td>The text, UTF-8. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>True: the sequence was written; whether the terminal honours it cannot be known. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a2038a94c48eafdfca286cf42087aab4b">morph::ui::IViewBackend</a>.</p>
 
 </div>
 </div>

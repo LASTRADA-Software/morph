@@ -58,6 +58,9 @@ var expression_8hpp =
     [ "morph::ui::readDateValue", "d8/d0e/expression_8hpp.html#af2be1db045edea37fd07e36cc8b72704", null ],
     [ "morph::ui::detail::numeric", "d8/d0e/expression_8hpp.html#a94955ba2948b5dc503bb12e2a22f6f6b", null ],
     [ "morph::ui::detail::convertUnit", "d8/d0e/expression_8hpp.html#a1519db0d8803f509f6d8425da2bc2ada", null ],
+    [ "morph::ui::detail::valueOrder", "d8/d0e/expression_8hpp.html#aa06f4b35bb9b3774c255f476bfec9963", null ],
+    [ "morph::ui::detail::valuesEqual", "d8/d0e/expression_8hpp.html#a1f8f9ce9f4bdb0225656d12207857547", null ],
+    [ "morph::ui::detail::sameElement", "d8/d0e/expression_8hpp.html#ac427f8dfd33d4e51983f9020873bc1ba", null ],
     [ "morph::ui::detail::unitDisplay", "d8/d0e/expression_8hpp.html#a2acbb450108370d526ab2bdaea80b4f3", null ],
     [ "morph::ui::evaluate", "d8/d0e/expression_8hpp.html#a44b6b7bce3881e4c19594de28faba604", null ],
     [ "morph::ui::kMaxExpressionNodes", "d8/d0e/expression_8hpp.html#aeca143432acc810f13e46e50cd41bf53", null ]

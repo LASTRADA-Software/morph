@@ -318,6 +318,12 @@ Functions</h2></td></tr>
 <tr class="memdesc:a94955ba2948b5dc503bb12e2a22f6f6b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes a numeric value apart.  <br /></td></tr>
 <tr class="memitem:a1519db0d8803f509f6d8425da2bc2ada" id="r_a1519db0d8803f509f6d8425da2bc2ada"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1519db0d8803f509f6d8425da2bc2ada">morph::ui::detail::convertUnit</a> (<a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a> const &amp;value, std::string_view from, std::string_view target, <a class="el" href="#a1b716e9b0352b72447f08451f3ecc33c">UnitTable</a> const &amp;units)</td></tr>
 <tr class="memdesc:a1519db0d8803f509f6d8425da2bc2ada"><td class="mdescLeft">&#160;</td><td class="mdescRight">Converts an exact value between two units of one dimension.  <br /></td></tr>
+<tr class="memitem:aa06f4b35bb9b3774c255f476bfec9963" id="r_aa06f4b35bb9b3774c255f476bfec9963"><td class="memItemLeft">MORPH_API std::optional&lt; std::strong_ordering &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa06f4b35bb9b3774c255f476bfec9963">morph::ui::detail::valueOrder</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;lhs, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;rhs, <a class="el" href="#a1b716e9b0352b72447f08451f3ecc33c">UnitTable</a> const &amp;units)</td></tr>
+<tr class="memdesc:aa06f4b35bb9b3774c255f476bfec9963"><td class="mdescLeft">&#160;</td><td class="mdescRight">Orders two values of one comparable kind as the expression language does: numbers by exact value, a quantity converted to the other's unit, timestamps by instant, strings by their bytes, and booleans with <span class="tt">false</span> before <span class="tt">true</span>.  <br /></td></tr>
+<tr class="memitem:a1f8f9ce9f4bdb0225656d12207857547" id="r_a1f8f9ce9f4bdb0225656d12207857547"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#a1f8f9ce9f4bdb0225656d12207857547">morph::ui::detail::valuesEqual</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;lhs, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;rhs, <a class="el" href="#a1b716e9b0352b72447f08451f3ecc33c">UnitTable</a> const &amp;units)</td></tr>
+<tr class="memdesc:a1f8f9ce9f4bdb0225656d12207857547"><td class="mdescLeft">&#160;</td><td class="mdescRight">Equality of two non-null values as the expression language's <span class="tt">eq</span> reads it: numbers by value (an <span class="tt">int</span> equals the equal <span class="tt">decimal</span>, places do not count, a quantity equals one of another unit that converts to it), lists and records element by element, other kinds by <span class="tt"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html" title="The document&#39;s typed value (spec 5 §3): what every expression evaluates to.">Value</a> ==</span>.  <br /></td></tr>
+<tr class="memitem:ac427f8dfd33d4e51983f9020873bc1ba" id="r_ac427f8dfd33d4e51983f9020873bc1ba"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#ac427f8dfd33d4e51983f9020873bc1ba">morph::ui::detail::sameElement</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;left, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;right, <a class="el" href="#a1b716e9b0352b72447f08451f3ecc33c">UnitTable</a> const &amp;units)</td></tr>
+<tr class="memdesc:ac427f8dfd33d4e51983f9020873bc1ba"><td class="mdescLeft">&#160;</td><td class="mdescRight">Equality of two elements, as <span class="tt"><a class="el" href="#a1f8f9ce9f4bdb0225656d12207857547" title="Equality of two non-null values as the expression language&#39;s eq reads it: numbers by value (an int eq...">valuesEqual</a></span> where <span class="tt">null</span> equals only <span class="tt">null</span>: whether two adjacent rows belong to one run of a <span class="tt">runs</span> or of a table's <span class="tt">group</span>.  <br /></td></tr>
 <tr class="memitem:a2acbb450108370d526ab2bdaea80b4f3" id="r_a2acbb450108370d526ab2bdaea80b4f3"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a2acbb450108370d526ab2bdaea80b4f3">morph::ui::detail::unitDisplay</a> (std::string const &amp;unit, <a class="el" href="#a1b716e9b0352b72447f08451f3ecc33c">UnitTable</a> const &amp;units)</td></tr>
 <tr class="memdesc:a2acbb450108370d526ab2bdaea80b4f3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The display text of a unit.  <br /></td></tr>
 <tr class="memitem:a44b6b7bce3881e4c19594de28faba604" id="r_a44b6b7bce3881e4c19594de28faba604"><td class="memItemLeft">MORPH_API <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#a44b6b7bce3881e4c19594de28faba604">morph::ui::evaluate</a> (<a class="el" href="../../d0/df6/structmorph_1_1ui_1_1Expr.html">Expr</a> const &amp;expr, <a class="el" href="../../dc/d40/classmorph_1_1ui_1_1Environment.html">Environment</a> const &amp;env)</td></tr>
@@ -979,6 +985,141 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value in <code class="param">target</code>, its places widened by the decimal places of the conversion ratio; <span class="tt">std::nullopt</span> when the units do not convert or the result overflows. </dd></dl>
+
+</div>
+</div>
+<a id="aa06f4b35bb9b3774c255f476bfec9963" name="aa06f4b35bb9b3774c255f476bfec9963"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa06f4b35bb9b3774c255f476bfec9963">&#9670;&#160;</a></span>valueOrder()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::optional&lt; std::strong_ordering &gt; morph::ui::detail::valueOrder </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>lhs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>rhs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a1b716e9b0352b72447f08451f3ecc33c">UnitTable</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>units</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Orders two values of one comparable kind as the expression language does: numbers by exact value, a quantity converted to the other's unit, timestamps by instant, strings by their bytes, and booleans with <span class="tt">false</span> before <span class="tt">true</span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">lhs</td><td>A value. </td></tr>
+    <tr><td class="paramname">rhs</td><td>The other. </td></tr>
+    <tr><td class="paramname">units</td><td>The unit table quantities convert through. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The ordering; <span class="tt">std::nullopt</span> when the two are not of one comparable kind. </dd></dl>
+
+</div>
+</div>
+<a id="a1f8f9ce9f4bdb0225656d12207857547" name="a1f8f9ce9f4bdb0225656d12207857547"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1f8f9ce9f4bdb0225656d12207857547">&#9670;&#160;</a></span>valuesEqual()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API bool morph::ui::detail::valuesEqual </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>lhs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>rhs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a1b716e9b0352b72447f08451f3ecc33c">UnitTable</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>units</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Equality of two non-null values as the expression language's <span class="tt">eq</span> reads it: numbers by value (an <span class="tt">int</span> equals the equal <span class="tt">decimal</span>, places do not count, a quantity equals one of another unit that converts to it), lists and records element by element, other kinds by <span class="tt">Value ==</span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">lhs</td><td>A value. </td></tr>
+    <tr><td class="paramname">rhs</td><td>The other. </td></tr>
+    <tr><td class="paramname">units</td><td>The unit table quantities convert through. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether they are equal. </dd></dl>
+
+</div>
+</div>
+<a id="ac427f8dfd33d4e51983f9020873bc1ba" name="ac427f8dfd33d4e51983f9020873bc1ba"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac427f8dfd33d4e51983f9020873bc1ba">&#9670;&#160;</a></span>sameElement()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API bool morph::ui::detail::sameElement </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>left</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>right</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a1b716e9b0352b72447f08451f3ecc33c">UnitTable</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>units</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Equality of two elements, as <span class="tt">valuesEqual</span> where <span class="tt">null</span> equals only <span class="tt">null</span>: whether two adjacent rows belong to one run of a <span class="tt">runs</span> or of a table's <span class="tt">group</span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">left</td><td>A value. </td></tr>
+    <tr><td class="paramname">right</td><td>The other. </td></tr>
+    <tr><td class="paramname">units</td><td>The unit table quantities convert through. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether they are the same element. </dd></dl>
 
 </div>
 </div>

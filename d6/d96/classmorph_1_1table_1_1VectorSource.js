@@ -11,5 +11,7 @@ var classmorph_1_1table_1_1VectorSource =
     [ "patchRow", "d6/d96/classmorph_1_1table_1_1VectorSource.html#a31ef10624142ce01752e1e2861469e89", null ],
     [ "insertRow", "d6/d96/classmorph_1_1table_1_1VectorSource.html#ae6b2042cdc6ba54d681779fea31076a7", null ],
     [ "removeRow", "d6/d96/classmorph_1_1table_1_1VectorSource.html#aa096fba591c1962ffe0f54821b0c6684", null ],
-    [ "indexOf", "d6/d96/classmorph_1_1table_1_1VectorSource.html#a21936a29a1b1a37c02bc6028f745e0f5", null ]
+    [ "indexOf", "d6/d96/classmorph_1_1table_1_1VectorSource.html#a21936a29a1b1a37c02bc6028f745e0f5", null ],
+    [ "setGroups", "d6/d96/classmorph_1_1table_1_1VectorSource.html#a500fef0ec0c5f3e14ace0c0323e9bf91", null ],
+    [ "groups", "d6/d96/classmorph_1_1table_1_1VectorSource.html#a3b87c7d9538befbec82ae4808716c4f2", null ]
 ];

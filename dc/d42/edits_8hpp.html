@@ -123,20 +123,28 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dc/d42/edits_8
 
 <p>Committing edited cells: one row's edits in order, stale and error state per cell, and the row patched with the server's reply.  
 <a href="#details">More...</a></p>
-<div class="textblock"><code>#include &lt;cstddef&gt;</code><br />
+<div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
+<code>#include &lt;cstddef&gt;</code><br />
+<code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;deque&gt;</code><br />
 <code>#include &lt;expected&gt;</code><br />
 <code>#include &lt;functional&gt;</code><br />
+<code>#include &lt;initializer_list&gt;</code><br />
+<code>#include &lt;iterator&gt;</code><br />
 <code>#include &lt;map&gt;</code><br />
-<code>#include &lt;morph/core/callback_scope.hpp&gt;</code><br />
-<code>#include &lt;<a class="el" href="../../dd/d57/data__source_8hpp_source.html">morph/table/data_source.hpp</a>&gt;</code><br />
-<code>#include &lt;<a class="el" href="../../de/d46/engine_8hpp_source.html">morph/table/engine.hpp</a>&gt;</code><br />
+<code>#include &lt;<a class="el" href="../../d5/dc9/field__model_8hpp_source.html">morph/forms/engine/field_model.hpp</a>&gt;</code><br />
+<code>#include &lt;morph/export.hpp&gt;</code><br />
+<code>#include &lt;<a class="el" href="../../d4/dcc/description_8hpp_source.html">morph/table/description.hpp</a>&gt;</code><br />
+<code>#include &lt;<a class="el" href="../../de/d6f/record__name_8hpp_source.html">morph/table/record_name.hpp</a>&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
+<code>#include &lt;span&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
+<code>#include &lt;typeindex&gt;</code><br />
 <code>#include &lt;unordered_map&gt;</code><br />
 <code>#include &lt;unordered_set&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
+<code>#include &lt;variant&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
 </div>
 <p><a href="../../dc/d42/edits_8hpp_source.html">Go to the source code of this file.</a></p>
@@ -147,21 +155,43 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One edited cell to commit.  <a href="../../d4/dcb/structmorph_1_1table_1_1EditRequest.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AFieldError" id="r_morph_3A_3Atable_3A_3AFieldError"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/d41/structmorph_1_1table_1_1FieldError.html">morph::table::FieldError</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A server's refusal of an edit, attached to the cell.  <a href="../../db/d41/structmorph_1_1table_1_1FieldError.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3ACellEdit_3C_20Function_2C_20T_20_3E" id="r_morph_3A_3Atable_3A_3ACellEdit_3C_20Function_2C_20T_20_3E"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../da/d60/structmorph_1_1table_1_1CellEdit.html">morph::table::CellEdit&lt; Function, T &gt;</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One cell's change on a model's table: the row and the new value of one member. Its schema carries <span class="tt">x-cellEditOf</span> with the table's record at its root; which column it edits is the column's <span class="tt"><a class="el" href="../../dc/de9/structmorph_1_1table_1_1EditInfo.html" title="The action that edits a column&#39;s cells, on a model&#39;s table (docs/spec/table/editing....">EditInfo</a></span>.  <a href="../../da/d60/structmorph_1_1table_1_1CellEdit.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3ACellEdit_3C_20Function_2C_20T_20_3E_3A_3Aglaze" id="r_morph_3A_3Atable_3A_3ACellEdit_3C_20Function_2C_20T_20_3E_3A_3Aglaze"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d1/d13/structmorph_1_1table_1_1CellEdit_1_1glaze.html">morph::table::CellEdit&lt; Function, T &gt;::glaze</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The JSON of the action: <span class="tt">{"<a class="el" href="../../da/d60/structmorph_1_1table_1_1CellEdit.html#a62d47d47316c6a5da685701317c3edb4" title="The row&#39;s key.">key</a>": …, "<a class="el" href="../../d1/d13/structmorph_1_1table_1_1CellEdit_1_1glaze.html#a1342f00c816e58adc2e3fa1a4b4ef229" title="Each member after its JSON name.">value</a>": …}</span>. Declared here so an action deriving from this type reads and writes both members, which reflection over the derived type would count as one.  <a href="../../d1/d13/structmorph_1_1table_1_1CellEdit_1_1glaze.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3ARowEdit_3C_20Function_2C_20Values_20_3E" id="r_morph_3A_3Atable_3A_3ARowEdit_3C_20Function_2C_20Values_20_3E"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/dd5/structmorph_1_1table_1_1RowEdit.html">morph::table::RowEdit&lt; Function, Values &gt;</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Several members of one row of a model's table changed together. <span class="tt">Values</span> is the application's struct of the row's editable members, each optional: a member present is changed, an absent one is left as it is. Its schema carries <span class="tt">x-rowEditOf</span> with the table's record at its root.  <a href="../../de/dd5/structmorph_1_1table_1_1RowEdit.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3ARowEdit_3C_20Function_2C_20Values_20_3E_3A_3Aglaze" id="r_morph_3A_3Atable_3A_3ARowEdit_3C_20Function_2C_20Values_20_3E_3A_3Aglaze"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d4/d04/structmorph_1_1table_1_1RowEdit_1_1glaze.html">morph::table::RowEdit&lt; Function, Values &gt;::glaze</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The JSON of the action: <span class="tt">{"<a class="el" href="../../de/dd5/structmorph_1_1table_1_1RowEdit.html#a7401afc4d19760a81de9be1b5ff37fda" title="The row&#39;s key.">key</a>": …, "<a class="el" href="../../de/dd5/structmorph_1_1table_1_1RowEdit.html#a0f5f1c91f5b0325fd7228628a3c301f5" title="The members changed.">values</a>": …}</span>, for an action deriving from this type as for <span class="tt"><a class="el" href="../../da/d60/structmorph_1_1table_1_1CellEdit.html" title="One cell&#39;s change on a model&#39;s table: the row and the new value of one member. Its schema carries x-c...">CellEdit</a></span>.  <a href="../../d4/d04/structmorph_1_1table_1_1RowEdit_1_1glaze.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AEditCell" id="r_morph_3A_3Atable_3A_3AEditCell"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d4/d38/structmorph_1_1table_1_1EditCell.html">morph::table::EditCell</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One cell of a row commit on a model's table.  <a href="../../d4/d38/structmorph_1_1table_1_1EditCell.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3ARowEditRequest" id="r_morph_3A_3Atable_3A_3ARowEditRequest"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d7/d9d/structmorph_1_1table_1_1RowEditRequest.html">morph::table::RowEditRequest</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row commit on a model's table: the cells of one row, sent as one request.  <a href="../../d7/d9d/structmorph_1_1table_1_1RowEditRequest.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ACellEdits" id="r_morph_3A_3Atable_3A_3ACellEdits"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html">morph::table::CellEdits</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Commits cell edits row by row, in order.  <a href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
-<tr class="memitem:add604e5b05905b01b75b6e94ee006718" id="r_add604e5b05905b01b75b6e94ee006718"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#add604e5b05905b01b75b6e94ee006718">morph::table::EditDone</a> = std::function&lt;void(std::expected&lt;std::vector&lt;<a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a>&gt;, <a class="el" href="../../db/d41/structmorph_1_1table_1_1FieldError.html">FieldError</a>&gt;)&gt;</td></tr>
+<tr class="memitem:add604e5b05905b01b75b6e94ee006718" id="r_add604e5b05905b01b75b6e94ee006718"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#add604e5b05905b01b75b6e94ee006718">morph::table::EditDone</a> = std::function&lt;void(std::expected&lt;std::vector&lt;<a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a>&gt;, <a class="el" href="../../db/d41/structmorph_1_1table_1_1FieldError.html">FieldError</a>&gt;)&gt;</td></tr>
 <tr class="memdesc:add604e5b05905b01b75b6e94ee006718"><td class="mdescLeft">&#160;</td><td class="mdescRight">Settles one commit, on the owner thread: the row as the server returned it, or the field error.  <br /></td></tr>
 <tr class="memitem:aec4bca828b2a3c0e31d6eeb56c713309" id="r_aec4bca828b2a3c0e31d6eeb56c713309"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#aec4bca828b2a3c0e31d6eeb56c713309">morph::table::EditCommit</a> = std::function&lt;void(<a class="el" href="../../d4/dcb/structmorph_1_1table_1_1EditRequest.html">EditRequest</a> const&amp; request, <a class="el" href="#add604e5b05905b01b75b6e94ee006718">EditDone</a> done)&gt;</td></tr>
 <tr class="memdesc:aec4bca828b2a3c0e31d6eeb56c713309"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs a commit: the table's mutation for <code class="param">request</code>, calling <code class="param">done</code> once with its outcome.  <br /></td></tr>
+<tr class="memitem:a28612194a659421383d726771d065649" id="r_a28612194a659421383d726771d065649"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a28612194a659421383d726771d065649">morph::table::RowEditDone</a> = std::function&lt;void(std::expected&lt;void, std::vector&lt;<a class="el" href="../../db/d41/structmorph_1_1table_1_1FieldError.html">FieldError</a>&gt;&gt;)&gt;</td></tr>
+<tr class="memdesc:a28612194a659421383d726771d065649"><td class="mdescLeft">&#160;</td><td class="mdescRight">Settles one row commit, on the owner thread: nothing on success, else the refusals.  <br /></td></tr>
+<tr class="memitem:a5fe288263d3b5dd9613755ce0f4b3e9d" id="r_a5fe288263d3b5dd9613755ce0f4b3e9d"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a5fe288263d3b5dd9613755ce0f4b3e9d">morph::table::RowEditCommit</a> = std::function&lt;void(<a class="el" href="../../d7/d9d/structmorph_1_1table_1_1RowEditRequest.html">RowEditRequest</a> const&amp; request, <a class="el" href="#a28612194a659421383d726771d065649">RowEditDone</a> done)&gt;</td></tr>
+<tr class="memdesc:a5fe288263d3b5dd9613755ce0f4b3e9d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs a row commit: the edit action for <code class="param">request</code>, calling <code class="param">done</code> once with its outcome.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
+Functions</h2></td></tr>
+<tr class="memitem:a3ce8844a496a7040b2a8366b6028373e" id="r_a3ce8844a496a7040b2a8366b6028373e"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#a3ce8844a496a7040b2a8366b6028373e">morph::table::detail::editFits</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">ColumnKind</a> column, <a class="el" href="../../d5/dc9/field__model_8hpp.html#a0ab75baf4b2fd216b784dc38dc98eaed">forms::FieldKind</a> field)</td></tr>
+<tr class="memdesc:a3ce8844a496a7040b2a8366b6028373e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a form field of a kind can edit a column of a kind.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Committing edited cells: one row's edits in order, stale and error state per cell, and the row patched with the server's reply. </p>
 <p>A commit runs an injected function — the table's mutation — and hands it a completion. A success carries the row as the server returned it, which replaces the row through a <span class="tt">RowPatcher</span>; a failure carries the field error, which the cell shows. Edits to one row run one at a time, in the order they were committed, so a later edit never overtakes an earlier one. A cell is stale from its commit until its edit settles.</p>
-<p>With an engine attached, a row holds its place while it has an edit in flight (<span class="tt">Engine::beginEdit</span>), which a <span class="tt">Deferred</span> reorder honours.</p>
-<p>See <span class="tt">docs/spec/table/engine.md</span>. </p>
+<p>With an engine attached, a row holds its place while it has an edit in flight (<span class="tt">Engine::beginEdit</span>), which a <span class="tt">Deferred</span> reorder honours, and an edit of a cell the engine's view holds as <span class="tt">Unloaded</span> is refused on the cell: it would overwrite a value the user has not seen.</p>
+<p>A model's table commits through <span class="tt">CellEdit</span> and <span class="tt">RowEdit</span> actions instead: <span class="tt">CellEdits</span> built with a <span class="tt">RowEditCommit</span> sends one request per row commit, one row's requests in order, and holds the cells' drafts, errors and modified marks by row key and column, so a row that leaves the window and comes back finds them where they were.</p>
+<p>See <span class="tt">docs/spec/table/engine.md</span> and <span class="tt">docs/spec/table/editing.md</span>. </p>
 
 <p class="definition">Definition in file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
@@ -179,7 +209,7 @@ Typedefs</h2></td></tr>
 
 <p>Settles one commit, on the owner thread: the row as the server returned it, or the field error. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00059">59</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>
@@ -197,7 +227,83 @@ Typedefs</h2></td></tr>
 
 <p>Runs a commit: the table's mutation for <code class="param">request</code>, calling <code class="param">done</code> once with its outcome. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a28612194a659421383d726771d065649" name="a28612194a659421383d726771d065649"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a28612194a659421383d726771d065649">&#9670;&#160;</a></span>RowEditDone</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#a28612194a659421383d726771d065649">morph::table::RowEditDone</a> = std::function&lt;void(std::expected&lt;void, std::vector&lt;FieldError&gt;&gt;)&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Settles one row commit, on the owner thread: nothing on success, else the refusals. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00168">168</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5fe288263d3b5dd9613755ce0f4b3e9d" name="a5fe288263d3b5dd9613755ce0f4b3e9d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5fe288263d3b5dd9613755ce0f4b3e9d">&#9670;&#160;</a></span>RowEditCommit</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#a5fe288263d3b5dd9613755ce0f4b3e9d">morph::table::RowEditCommit</a> = std::function&lt;void(RowEditRequest const&amp; request, RowEditDone done)&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Runs a row commit: the edit action for <code class="param">request</code>, calling <code class="param">done</code> once with its outcome. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00171">171</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a3ce8844a496a7040b2a8366b6028373e" name="a3ce8844a496a7040b2a8366b6028373e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3ce8844a496a7040b2a8366b6028373e">&#9670;&#160;</a></span>editFits()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API bool morph::table::detail::editFits </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">ColumnKind</a></td>          <td class="paramname"><span class="paramname"><em>column</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d5/dc9/field__model_8hpp.html#a0ab75baf4b2fd216b784dc38dc98eaed">forms::FieldKind</a></td>          <td class="paramname"><span class="paramname"><em>field</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether a form field of a kind can edit a column of a kind. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">column</td><td>The column's kind. </td></tr>
+    <tr><td class="paramname">field</td><td>The field's kind. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when the field's kind is one the column's kind is edited with. </dd></dl>
 
 </div>
 </div>

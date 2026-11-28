@@ -46,6 +46,7 @@ var classmorph_1_1tui_1_1Backend =
     [ "endDrag", "d2/d8e/classmorph_1_1tui_1_1Backend.html#a49e26794b9c47ea986af10067b1f6ae4", null ],
     [ "widthClass", "d2/d8e/classmorph_1_1tui_1_1Backend.html#a45ab62a5c5a8ea3609922b94b26bef3f", null ],
     [ "setOnWidthClass", "d2/d8e/classmorph_1_1tui_1_1Backend.html#a25a3ddf0d196b5c586287dc50f122831", null ],
+    [ "copyText", "d2/d8e/classmorph_1_1tui_1_1Backend.html#aac2537b94a6db1de629824b8aaf8dd59", null ],
     [ "refreshWidthClass", "d2/d8e/classmorph_1_1tui_1_1Backend.html#a1bbb087b406d2c3f315fba3937840eed", null ],
     [ "animating", "d2/d8e/classmorph_1_1tui_1_1Backend.html#a48f13de2825bead376f8888492e86964", null ],
     [ "advanceAnimation", "d2/d8e/classmorph_1_1tui_1_1Backend.html#a5189c9b04b64393f7b3e4b10782b025b", null ]

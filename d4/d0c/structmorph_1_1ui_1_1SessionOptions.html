@@ -144,11 +144,33 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:acbb2aac89841c0aad006e65ffb6d3510"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sends the cache's watch changes to the server. Empty: the session still counts what its cache holds, and sends nothing, which is right for a local source, whose replies carry every change it sees.  <br /></td></tr>
 <tr class="memitem:a3c64106d7954788ad732c9a487122fea" id="r_a3c64106d7954788ad732c9a487122fea"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a3c64106d7954788ad732c9a487122fea">maxInlineFileBytes</a> = <a class="el" href="../../db/d42/interpreter_8hpp.html#aebc25a37be046be9a7d590742ec3064e">kDefaultInlineFileBytes</a></td></tr>
 <tr class="memdesc:a3c64106d7954788ad732c9a487122fea"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most bytes a document moves inline in one file (<span class="tt">download</span> from bytes, <span class="tt">upload</span> into bytes, a field component writing a base64 member); 1 to <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#ae1e54e8866c65852b7bac732d1f3d9ad" title="The largest inline cap a session takes: base64 grows bytes by 4/3, and 64 KiB of an envelope are left...">kMaxInlineFileBytes</a></span>.  <br /></td></tr>
+<tr class="memitem:a17c81faa21243f263be1ed490ce3664c" id="r_a17c81faa21243f263be1ed490ce3664c"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a17c81faa21243f263be1ed490ce3664c">tableSettle</a> {80}</td></tr>
+<tr class="memdesc:a17c81faa21243f263be1ed490ce3664c"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long a model-backed table's visible rows must stay within one page before it fetches a page that is not next to one it holds: a scroll that passes over pages fetches none of them. Waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span> and measured on <span class="tt"><a class="el" href="#a071bca8aba970505c434c345a1c1634b" title="The clock staleTime is measured on; empty uses std::chrono::steady_clock.">clock</a></span> (<span class="tt">std::chrono::steady_clock</span> without one), so the two must agree. Without a scheduler every fetch goes at once.  <br /></td></tr>
+<tr class="memitem:a341e17d547a2dd6d4f8b0033e72ac97b" id="r_a341e17d547a2dd6d4f8b0033e72ac97b"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a341e17d547a2dd6d4f8b0033e72ac97b">tableAwaitedRefetch</a> {250}</td></tr>
+<tr class="memdesc:a341e17d547a2dd6d4f8b0033e72ac97b"><td class="mdescLeft">&#160;</td><td class="mdescRight">While a model-backed table's order waits for a level, the least time between two of its refetches after change events, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span> and measured on <span class="tt"><a class="el" href="#a071bca8aba970505c434c345a1c1634b" title="The clock staleTime is measured on; empty uses std::chrono::steady_clock.">clock</a></span>: the first goes at once, the next no sooner than this after it, whatever the number of events between.  <br /></td></tr>
+<tr class="memitem:a1223f291f683854e74a3aa97b9d68c49" id="r_a1223f291f683854e74a3aa97b9d68c49"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../df/d0b/classmorph_1_1table_1_1ITableStateStore.html">table::ITableStateStore</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1223f291f683854e74a3aa97b9d68c49">tableState</a></td></tr>
+<tr class="memdesc:a1223f291f683854e74a3aa97b9d68c49"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where every table's persisted state is loaded from and saved to; with none, a table keeps its state for as long as it is mounted. <span class="tt"><a class="el" href="../../d0/db9/classmorph_1_1ui_1_1PreferencesTableStateStore.html" title="A table-state store over the server&#39;s morph.tableState model, so table state lives in the application...">PreferencesTableStateStore</a></span> keeps it in the application's preferences store.  <br /></td></tr>
+<tr class="memitem:a40d9e1c611c373ee45ffa329ac69321e" id="r_a40d9e1c611c373ee45ffa329ac69321e"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a40d9e1c611c373ee45ffa329ac69321e">tableStateTimeout</a> {300}</td></tr>
+<tr class="memdesc:a40d9e1c611c373ee45ffa329ac69321e"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long a table waits for its stored state before its first query; past it the table starts from its defaults.  <br /></td></tr>
+<tr class="memitem:a59827da95b35cbac5791ad81acaf038d" id="r_a59827da95b35cbac5791ad81acaf038d"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a59827da95b35cbac5791ad81acaf038d">tableStateDebounce</a> {500}</td></tr>
+<tr class="memdesc:a59827da95b35cbac5791ad81acaf038d"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long a table's arrangement must stay unchanged before its state is saved, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>; without one every change saves at once.  <br /></td></tr>
+<tr class="memitem:ab547365a6da4dfbe3c8b77c9761a167c" id="r_ab547365a6da4dfbe3c8b77c9761a167c"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#ab547365a6da4dfbe3c8b77c9761a167c">tableFilterDebounce</a> {250}</td></tr>
+<tr class="memdesc:ab547365a6da4dfbe3c8b77c9761a167c"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long a filter menu waits after the last keystroke of its search, and after the last edit of a condition, before it asks for values or sends the filter, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>; without one each goes at once.  <br /></td></tr>
+<tr class="memitem:a71843a34d6a1e578cc94ae9d245885c8" id="r_a71843a34d6a1e578cc94ae9d245885c8"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a71843a34d6a1e578cc94ae9d245885c8">maxRangeRows</a> = 10'000</td></tr>
+<tr class="memdesc:a71843a34d6a1e578cc94ae9d245885c8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most rows a range selection of a model-backed table resolves; a longer range is refused in the table's status line and selects nothing.  <br /></td></tr>
+<tr class="memitem:ab5bd8a8e0aa0daab695441f4d147f55b" id="r_ab5bd8a8e0aa0daab695441f4d147f55b"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ab5bd8a8e0aa0daab695441f4d147f55b">maxCopyRows</a> = 10'000</td></tr>
+<tr class="memdesc:ab5bd8a8e0aa0daab695441f4d147f55b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most rows a table's copy puts on the clipboard; a larger copy is refused in the table's status line.  <br /></td></tr>
+<tr class="memitem:ab065ebb8ff4df0823c3576b3106aee7e" id="r_ab065ebb8ff4df0823c3576b3106aee7e"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ab065ebb8ff4df0823c3576b3106aee7e">maxPasteCells</a> = 10'000</td></tr>
+<tr class="memdesc:ab065ebb8ff4df0823c3576b3106aee7e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most values one paste into a grid writes or drops; a larger block is refused in the grid's status line and nothing is written.  <br /></td></tr>
+<tr class="memitem:a2300f8cc1bb0a4bb38b9609febc98054" id="r_a2300f8cc1bb0a4bb38b9609febc98054"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a2300f8cc1bb0a4bb38b9609febc98054">retainHold</a> {2000}</td></tr>
+<tr class="memdesc:a2300f8cc1bb0a4bb38b9609febc98054"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest a model-backed table with <span class="tt">retainChanged</span> holds back the refetches its change events cause while an action of this session that changes it runs, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>: within it a row the action changed never leaves the view and comes back, past it other users' changes are not held up.  <br /></td></tr>
+<tr class="memitem:a491645fe29a03dbef7315258cc2228d4" id="r_a491645fe29a03dbef7315258cc2228d4"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a491645fe29a03dbef7315258cc2228d4">application</a></td></tr>
+<tr class="memdesc:a491645fe29a03dbef7315258cc2228d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The application's id: the <span class="tt"><a class="el" href="#a491645fe29a03dbef7315258cc2228d4" title="The application&#39;s id: the application of every table-state key.">application</a></span> of every table-state key.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a <span class="tt"><a class="el" href="../../df/d20/classmorph_1_1ui_1_1Session.html" title="What screens of one client session share (spec 5 §5, §12b): the query cache, the mounted queries,...">Session</a></span> is built with. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00372">372</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00392">392</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a85f68a2c6c22107e13d0760e7153b736" name="a85f68a2c6c22107e13d0760e7153b736"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a85f68a2c6c22107e13d0760e7153b736">&#9670;&#160;</a></span>scheduler</h2>
@@ -164,7 +186,7 @@ Public Attributes</h2></td></tr>
 
 <p>Timers for <span class="tt">debounce</span>, <span class="tt">refreshEvery</span> and the cache's eviction. Without one, <span class="tt">debounce</span> fetches at once, <span class="tt">refreshEvery</span> never ticks and unused entries are kept. Borrowed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00375">375</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00395">395</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -182,7 +204,7 @@ Public Attributes</h2></td></tr>
 
 <p>The clock <span class="tt">staleTime</span> is measured on; empty uses <span class="tt">std::chrono::steady_clock</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00377">377</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00397">397</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -200,7 +222,7 @@ Public Attributes</h2></td></tr>
 
 <p>How long an entry no mounted query uses is kept (spec 5 §5: five minutes). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00379">379</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00399">399</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -218,7 +240,7 @@ Public Attributes</h2></td></tr>
 
 <p>The catalog: <span class="tt">stateless</span> decides an alias's default instance; an action's <span class="tt">secretFields</span> are never cached or kept in <span class="tt">result</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00382">382</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00402">402</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,7 +258,7 @@ Public Attributes</h2></td></tr>
 
 <p>Maps a failed call to its error kind (<span class="tt">denied</span>, <span class="tt">offline</span>, <span class="tt">timeout</span>, …); empty uses the default, which knows the bridge's own failures and calls everything else <span class="tt">error</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00385">385</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00405">405</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -254,7 +276,7 @@ Public Attributes</h2></td></tr>
 
 <p>Development mode: whether this session's screens record what the inspector reads. Off by default. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00387">387</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00407">407</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +294,7 @@ Public Attributes</h2></td></tr>
 
 <p>Sends the cache's watch changes to the server. Empty: the session still counts what its cache holds, and sends nothing, which is right for a local source, whose replies carry every change it sees. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00390">390</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00410">410</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -290,7 +312,205 @@ Public Attributes</h2></td></tr>
 
 <p>The most bytes a document moves inline in one file (<span class="tt">download</span> from bytes, <span class="tt">upload</span> into bytes, a field component writing a base64 member); 1 to <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#ae1e54e8866c65852b7bac732d1f3d9ad" title="The largest inline cap a session takes: base64 grows bytes by 4/3, and 64 KiB of an envelope are left...">kMaxInlineFileBytes</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00393">393</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00413">413</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a17c81faa21243f263be1ed490ce3664c" name="a17c81faa21243f263be1ed490ce3664c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a17c81faa21243f263be1ed490ce3664c">&#9670;&#160;</a></span>tableSettle</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::milliseconds morph::ui::SessionOptions::tableSettle {80}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How long a model-backed table's visible rows must stay within one page before it fetches a page that is not next to one it holds: a scroll that passes over pages fetches none of them. Waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span> and measured on <span class="tt"><a class="el" href="#a071bca8aba970505c434c345a1c1634b" title="The clock staleTime is measured on; empty uses std::chrono::steady_clock.">clock</a></span> (<span class="tt">std::chrono::steady_clock</span> without one), so the two must agree. Without a scheduler every fetch goes at once. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00418">418</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a341e17d547a2dd6d4f8b0033e72ac97b" name="a341e17d547a2dd6d4f8b0033e72ac97b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a341e17d547a2dd6d4f8b0033e72ac97b">&#9670;&#160;</a></span>tableAwaitedRefetch</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::milliseconds morph::ui::SessionOptions::tableAwaitedRefetch {250}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>While a model-backed table's order waits for a level, the least time between two of its refetches after change events, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span> and measured on <span class="tt"><a class="el" href="#a071bca8aba970505c434c345a1c1634b" title="The clock staleTime is measured on; empty uses std::chrono::steady_clock.">clock</a></span>: the first goes at once, the next no sooner than this after it, whatever the number of events between. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00422">422</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a1223f291f683854e74a3aa97b9d68c49" name="a1223f291f683854e74a3aa97b9d68c49"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1223f291f683854e74a3aa97b9d68c49">&#9670;&#160;</a></span>tableState</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;<a class="el" href="../../df/d0b/classmorph_1_1table_1_1ITableStateStore.html">table::ITableStateStore</a>&gt; morph::ui::SessionOptions::tableState</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Where every table's persisted state is loaded from and saved to; with none, a table keeps its state for as long as it is mounted. <span class="tt"><a class="el" href="../../d0/db9/classmorph_1_1ui_1_1PreferencesTableStateStore.html" title="A table-state store over the server&#39;s morph.tableState model, so table state lives in the application...">PreferencesTableStateStore</a></span> keeps it in the application's preferences store. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00426">426</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a40d9e1c611c373ee45ffa329ac69321e" name="a40d9e1c611c373ee45ffa329ac69321e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a40d9e1c611c373ee45ffa329ac69321e">&#9670;&#160;</a></span>tableStateTimeout</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::milliseconds morph::ui::SessionOptions::tableStateTimeout {300}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How long a table waits for its stored state before its first query; past it the table starts from its defaults. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00429">429</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a59827da95b35cbac5791ad81acaf038d" name="a59827da95b35cbac5791ad81acaf038d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a59827da95b35cbac5791ad81acaf038d">&#9670;&#160;</a></span>tableStateDebounce</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::milliseconds morph::ui::SessionOptions::tableStateDebounce {500}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How long a table's arrangement must stay unchanged before its state is saved, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>; without one every change saves at once. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00432">432</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab547365a6da4dfbe3c8b77c9761a167c" name="ab547365a6da4dfbe3c8b77c9761a167c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab547365a6da4dfbe3c8b77c9761a167c">&#9670;&#160;</a></span>tableFilterDebounce</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::milliseconds morph::ui::SessionOptions::tableFilterDebounce {250}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How long a filter menu waits after the last keystroke of its search, and after the last edit of a condition, before it asks for values or sends the filter, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>; without one each goes at once. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00436">436</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a71843a34d6a1e578cc94ae9d245885c8" name="a71843a34d6a1e578cc94ae9d245885c8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a71843a34d6a1e578cc94ae9d245885c8">&#9670;&#160;</a></span>maxRangeRows</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::SessionOptions::maxRangeRows = 10'000</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The most rows a range selection of a model-backed table resolves; a longer range is refused in the table's status line and selects nothing. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00439">439</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab5bd8a8e0aa0daab695441f4d147f55b" name="ab5bd8a8e0aa0daab695441f4d147f55b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab5bd8a8e0aa0daab695441f4d147f55b">&#9670;&#160;</a></span>maxCopyRows</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::SessionOptions::maxCopyRows = 10'000</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The most rows a table's copy puts on the clipboard; a larger copy is refused in the table's status line. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00441">441</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab065ebb8ff4df0823c3576b3106aee7e" name="ab065ebb8ff4df0823c3576b3106aee7e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab065ebb8ff4df0823c3576b3106aee7e">&#9670;&#160;</a></span>maxPasteCells</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::SessionOptions::maxPasteCells = 10'000</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The most values one paste into a grid writes or drops; a larger block is refused in the grid's status line and nothing is written. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00444">444</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2300f8cc1bb0a4bb38b9609febc98054" name="a2300f8cc1bb0a4bb38b9609febc98054"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2300f8cc1bb0a4bb38b9609febc98054">&#9670;&#160;</a></span>retainHold</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::milliseconds morph::ui::SessionOptions::retainHold {2000}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The longest a model-backed table with <span class="tt">retainChanged</span> holds back the refetches its change events cause while an action of this session that changes it runs, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>: within it a row the action changed never leaves the view and comes back, past it other users' changes are not held up. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00448">448</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a491645fe29a03dbef7315258cc2228d4" name="a491645fe29a03dbef7315258cc2228d4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a491645fe29a03dbef7315258cc2228d4">&#9670;&#160;</a></span>application</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::SessionOptions::application</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The application's id: the <span class="tt"><a class="el" href="#a491645fe29a03dbef7315258cc2228d4" title="The application&#39;s id: the application of every table-state key.">application</a></span> of every table-state key. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00450">450</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

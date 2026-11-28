@@ -15,6 +15,11 @@ var interpreter_8hpp =
     [ "morph::ui::detail::Marks", "d3/d93/structmorph_1_1ui_1_1detail_1_1Marks.html", "d3/d93/structmorph_1_1ui_1_1detail_1_1Marks" ],
     [ "morph::ui::HostCommandResult", "d3/d01/structmorph_1_1ui_1_1HostCommandResult.html", "d3/d01/structmorph_1_1ui_1_1HostCommandResult" ],
     [ "morph::ui::HostCommands", "dd/d6a/structmorph_1_1ui_1_1HostCommands.html", "dd/d6a/structmorph_1_1ui_1_1HostCommands" ],
+    [ "morph::ui::WatchHolder", "d0/d70/classmorph_1_1ui_1_1WatchHolder.html", "d0/d70/classmorph_1_1ui_1_1WatchHolder" ],
+    [ "morph::ui::RunStarted", "dc/d9b/structmorph_1_1ui_1_1RunStarted.html", "dc/d9b/structmorph_1_1ui_1_1RunStarted" ],
+    [ "morph::ui::RunSettled", "d0/da5/structmorph_1_1ui_1_1RunSettled.html", "d0/da5/structmorph_1_1ui_1_1RunSettled" ],
+    [ "morph::ui::TableInput", "dc/d2a/structmorph_1_1ui_1_1TableInput.html", "dc/d2a/structmorph_1_1ui_1_1TableInput" ],
+    [ "morph::ui::RunObserver", "d3/db2/classmorph_1_1ui_1_1RunObserver.html", "d3/db2/classmorph_1_1ui_1_1RunObserver" ],
     [ "morph::ui::Session", "df/d20/classmorph_1_1ui_1_1Session.html", "df/d20/classmorph_1_1ui_1_1Session" ],
     [ "morph::ui::BorrowedModel", "d0/df1/structmorph_1_1ui_1_1BorrowedModel.html", "d0/df1/structmorph_1_1ui_1_1BorrowedModel" ],
     [ "morph::ui::LoggedCommand", "d8/d58/structmorph_1_1ui_1_1LoggedCommand.html", "d8/d58/structmorph_1_1ui_1_1LoggedCommand" ],
@@ -74,6 +79,11 @@ var interpreter_8hpp =
       [ "Applied", "db/d42/interpreter_8hpp.html#acd38e4a7196e4cfc2575a5fe285eb2c6a733d43480c8589b1368e5def6b480415", null ],
       [ "Discarded", "db/d42/interpreter_8hpp.html#acd38e4a7196e4cfc2575a5fe285eb2c6a5d5fbe880f62680a14a5e3979a19c861", null ]
     ] ],
+    [ "morph::ui::TableInputKind", "db/d42/interpreter_8hpp.html#a01d2afdd81cda2605505c60146d5830c", [
+      [ "Selection", "db/d42/interpreter_8hpp.html#a01d2afdd81cda2605505c60146d5830ca6ff9dd0d34f65181173c1e4bc39939de", null ],
+      [ "Row", "db/d42/interpreter_8hpp.html#a01d2afdd81cda2605505c60146d5830caa70367aa7cb74e510f4f9413ccf059d3", null ],
+      [ "CellEdit", "db/d42/interpreter_8hpp.html#a01d2afdd81cda2605505c60146d5830ca99c70e0e153c79f30dea22de6dc20229", null ]
+    ] ],
     [ "morph::ui::HeadToolKind", "db/d42/interpreter_8hpp.html#abe97254c3686576e50bb010c37413af6", [
       [ "Search", "db/d42/interpreter_8hpp.html#abe97254c3686576e50bb010c37413af6a13348442cc6a27032d2b4aa28b75a5d3", null ],
       [ "Select", "db/d42/interpreter_8hpp.html#abe97254c3686576e50bb010c37413af6ae0626222614bdee31951d84c64e5e9ff", null ]
@@ -87,6 +97,7 @@ var interpreter_8hpp =
       [ "Sidebar", "db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a219ff7705d67d0c798779951dcf82e95", null ],
       [ "Head", "db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe", null ]
     ] ],
+    [ "morph::ui::detail::makeTableStates", "db/d42/interpreter_8hpp.html#adbde540b3813ca52a9752a2297953104", null ],
     [ "morph::ui::detail::failureText", "db/d42/interpreter_8hpp.html#a379c06074a98491c271bd093676fd85f", null ],
     [ "morph::ui::detail::defaultErrorKind", "db/d42/interpreter_8hpp.html#ac088c7333b7c593ec1dd3db49c76f81d", null ],
     [ "morph::ui::detail::canonicalJson", "db/d42/interpreter_8hpp.html#a1632b7150151b7008654e2ee4355bea0", null ],
@@ -95,6 +106,7 @@ var interpreter_8hpp =
     [ "morph::ui::detail::withoutFields", "db/d42/interpreter_8hpp.html#afe29dfdf17a369189bbdb48d84778a35", null ],
     [ "morph::ui::detail::keyedRowsOf", "db/d42/interpreter_8hpp.html#ae630eff3e853c5aca435dbcd74d1256b", null ],
     [ "morph::ui::detail::patchHeldRows", "db/d42/interpreter_8hpp.html#a39f918f9d50341009b56df078ae9b8fc", null ],
+    [ "morph::ui::tableInputsOf", "db/d42/interpreter_8hpp.html#abd64aae62ded3e3369dc290135a82070", null ],
     [ "morph::ui::detail::evalIn", "db/d42/interpreter_8hpp.html#afdca65a76fc93b47c58820b812dae86c", null ],
     [ "morph::ui::detail::engaged", "db/d42/interpreter_8hpp.html#ad7d772cfd7722d4d1c420daa58e5c1fb", null ],
     [ "morph::ui::detail::textOf", "db/d42/interpreter_8hpp.html#acbdf3fab2a2b6a4dc897db4fdc01c327", null ],
@@ -115,6 +127,7 @@ var interpreter_8hpp =
     [ "morph::ui::detail::changeWire", "db/d42/interpreter_8hpp.html#a90974e99e5dbf38380321a76e933863f", null ],
     [ "morph::ui::kDefaultInlineFileBytes", "db/d42/interpreter_8hpp.html#aebc25a37be046be9a7d590742ec3064e", null ],
     [ "morph::ui::kMaxInlineFileBytes", "db/d42/interpreter_8hpp.html#ae1e54e8866c65852b7bac732d1f3d9ad", null ],
+    [ "morph::ui::kStatusMessageHold", "db/d42/interpreter_8hpp.html#a31f9aaeb52dcc60f38cf3ab4eacfbbe7", null ],
     [ "morph::ui::detail::kGroupHeadingField", "db/d42/interpreter_8hpp.html#a274e58773d2fecb277b3de5c4c62c6a9", null ],
     [ "morph::ui::detail::kCommandLogSize", "db/d42/interpreter_8hpp.html#aa145390415cb3c86f0cef9a63320ee34", null ],
     [ "morph::ui::detail::kPruneLoweredAt", "db/d42/interpreter_8hpp.html#aa2de76267a8222a91458a4530b03c49e", null ]

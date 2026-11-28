@@ -141,11 +141,15 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a19101d56c7db10b0f306c8563f506f69"><td class="mdescLeft">&#160;</td><td class="mdescRight">For a <span class="tt">Custom</span> column, the name of its comparator in <span class="tt"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html#af96091a2bc1dbc5d00ee21862376e70e" title="Comparators for Custom columns, by the name ColumnInfo::comparator gives.">Services::comparators</a></span>.  <br /></td></tr>
 <tr class="memitem:a230a16b9bf6b807c2dbc18a7581b4eb2" id="r_a230a16b9bf6b807c2dbc18a7581b4eb2"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a230a16b9bf6b807c2dbc18a7581b4eb2">format</a></td></tr>
 <tr class="memdesc:a230a16b9bf6b807c2dbc18a7581b4eb2"><td class="mdescLeft">&#160;</td><td class="mdescRight">For a <span class="tt">Date</span> or <span class="tt">DateTime</span> column holding text, the format handed to the <span class="tt"><a class="el" href="../../dc/d50/classmorph_1_1table_1_1DateParser.html" title="Parses text to dates and date-times for Date and DateTime columns that hold text, and for filter valu...">DateParser</a></span>.  <br /></td></tr>
+<tr class="memitem:a27071c01e01937488828d4648930a6a3" id="r_a27071c01e01937488828d4648930a6a3"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a27071c01e01937488828d4648930a6a3">level</a></td></tr>
+<tr class="memdesc:a27071c01e01937488828d4648930a6a3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The data level the column's cells need. Empty is the base level, which every row has when it exists.  <br /></td></tr>
+<tr class="memitem:a20f62ca14bc7c3cebd0d6553f3366f21" id="r_a20f62ca14bc7c3cebd0d6553f3366f21"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a20f62ca14bc7c3cebd0d6553f3366f21">dimensions</a></td></tr>
+<tr class="memdesc:a20f62ca14bc7c3cebd0d6553f3366f21"><td class="mdescLeft">&#160;</td><td class="mdescRight">For a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column, the dimensions it allows, in the order their groups sort; empty allows every dimension of the registry, in the registry's order.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A column's identity and kind. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00086">86</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a24ea2a67b49837f23c6e2748839ec4d4" name="a24ea2a67b49837f23c6e2748839ec4d4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a24ea2a67b49837f23c6e2748839ec4d4">&#9670;&#160;</a></span>operator==()</h2>
@@ -177,7 +181,7 @@ Public Attributes</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when id, kind, comparator and format match. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when id, kind, comparator, format, level and dimensions match. </dd></dl>
 
 </div>
 </div>
@@ -196,7 +200,7 @@ Public Attributes</h2></td></tr>
 
 <p>The column's id, unique within the table (the row member's name). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00135">135</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -214,7 +218,7 @@ Public Attributes</h2></td></tr>
 
 <p>How the column's keys are built and compared. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00137">137</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -232,7 +236,7 @@ Public Attributes</h2></td></tr>
 
 <p>For a <span class="tt">Custom</span> column, the name of its comparator in <span class="tt"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html#af96091a2bc1dbc5d00ee21862376e70e" title="Comparators for Custom columns, by the name ColumnInfo::comparator gives.">Services::comparators</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00139">139</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -250,7 +254,43 @@ Public Attributes</h2></td></tr>
 
 <p>For a <span class="tt">Date</span> or <span class="tt">DateTime</span> column holding text, the format handed to the <span class="tt"><a class="el" href="../../dc/d50/classmorph_1_1table_1_1DateParser.html" title="Parses text to dates and date-times for Date and DateTime columns that hold text, and for filter valu...">DateParser</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00094">94</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00141">141</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a27071c01e01937488828d4648930a6a3" name="a27071c01e01937488828d4648930a6a3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a27071c01e01937488828d4648930a6a3">&#9670;&#160;</a></span>level</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::table::ColumnInfo::level</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The data level the column's cells need. Empty is the base level, which every row has when it exists. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00143">143</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a20f62ca14bc7c3cebd0d6553f3366f21" name="a20f62ca14bc7c3cebd0d6553f3366f21"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a20f62ca14bc7c3cebd0d6553f3366f21">&#9670;&#160;</a></span>dimensions</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; morph::table::ColumnInfo::dimensions</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>For a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column, the dimensions it allows, in the order their groups sort; empty allows every dimension of the registry, in the registry's order. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00146">146</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>

@@ -132,6 +132,7 @@ Inheritance diagram for morph::table::TextCollator:</div>
   <img src="../../da/d3e/classmorph_1_1table_1_1TextCollator.png" usemap="#morph_3A_3Atable_3A_3ATextCollator_map" alt=""/>
   <map id="morph_3A_3Atable_3A_3ATextCollator_map" name="morph_3A_3Atable_3A_3ATextCollator_map">
 <area href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html" title="The default collator: code-point order, with ASCII and Latin-1 letters case-folded...." alt="morph::table::CodePointCollator" shape="rect" coords="0,56,188,80"/>
+<area href="../../d3/d1b/classmorph_1_1ui_1_1ValueRowsCollator.html" title="The expression language&#39;s text order: the default collator&#39;s fold, then the text itself." alt="morph::ui::ValueRowsCollator" shape="rect" coords="198,56,386,80"/>
   </map>
 </div></div>
 <table class="memberdecls">
@@ -148,7 +149,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>Orders and matches text. The renderer injects the toolkit's collator for the user's locale; <span class="tt"><a class="el" href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html" title="The default collator: code-point order, with ASCII and Latin-1 letters case-folded....">CodePointCollator</a></span> is the default. </p>
 <p>Called from the engine's worker. An implementation either is safe to call concurrently, and returns null from <span class="tt"><a class="el" href="#ad216fe4a53cc0341fb797a68e0403a6f" title="An instance for one task to use alone.">cloneForTask</a></span>, or returns a fresh instance there that one task uses alone. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00686">686</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a0d97f5ed73c9cafbd634ae5846da4fb1" name="a0d97f5ed73c9cafbd634ae5846da4fb1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0d97f5ed73c9cafbd634ae5846da4fb1">&#9670;&#160;</a></span>sortKey()</h2>
@@ -182,7 +183,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The collation key. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html#ac681cc7afec7476f6533d3c2fca85837">morph::table::CodePointCollator</a>.</p>
+<p>Implemented in <a class="el" href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html#ac681cc7afec7476f6533d3c2fca85837">morph::table::CodePointCollator</a>, and <a class="el" href="../../d3/d1b/classmorph_1_1ui_1_1ValueRowsCollator.html#a93a7ecac48704498d6626cfee3eec0d0">morph::ui::ValueRowsCollator</a>.</p>
 
 </div>
 </div>
@@ -218,7 +219,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The folded text, which filters match against. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html#abe05fd9bc16ea792f76c06ab111594f6">morph::table::CodePointCollator</a>.</p>
+<p>Implemented in <a class="el" href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html#abe05fd9bc16ea792f76c06ab111594f6">morph::table::CodePointCollator</a>, and <a class="el" href="../../d3/d1b/classmorph_1_1ui_1_1ValueRowsCollator.html#a81737dfb4d8ede569aab68e12f6ba277">morph::ui::ValueRowsCollator</a>.</p>
 
 </div>
 </div>
@@ -248,7 +249,7 @@ Public Member Functions</h2></td></tr>
 <p>An instance for one task to use alone. </p>
 <dl class="section return"><dt>Returns</dt><dd>Null when this instance is safe to call concurrently, else a copy. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00242">242</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00703">703</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>

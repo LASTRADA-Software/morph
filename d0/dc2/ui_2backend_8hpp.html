@@ -123,12 +123,14 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/dc2/ui_2bac
 
 <p>The backend contract: the retained widgets a mount drives, and the factory that makes them.  
 <a href="#details">More...</a></p>
-<div class="textblock"><code>#include &lt;cstddef&gt;</code><br />
+<div class="textblock"><code>#include &lt;array&gt;</code><br />
+<code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;morph/export.hpp&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
+<code>#include &lt;span&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
@@ -155,8 +157,6 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A labelled check box.  <a href="../../de/da9/classmorph_1_1ui_1_1CheckboxWidget.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ASelectWidget" id="r_morph_3A_3Aui_3A_3ASelectWidget"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d9f/classmorph_1_1ui_1_1SelectWidget.html">morph::ui::SelectWidget</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A choice of one keyed option.  <a href="../../d6/d9f/classmorph_1_1ui_1_1SelectWidget.html#details">More...</a><br /></td></tr>
-<tr class="memitem:morph_3A_3Aui_3A_3AMenuEntry" id="r_morph_3A_3Aui_3A_3AMenuEntry"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d3f/structmorph_1_1ui_1_1MenuEntry.html">morph::ui::MenuEntry</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One entry of a menu as a <span class="tt"><a class="el" href="../../d4/dfc/classmorph_1_1ui_1_1MenuWidget.html" title="A menu of commands, with nested submenus.">MenuWidget</a></span> shows it.  <a href="../../d6/d3f/structmorph_1_1ui_1_1MenuEntry.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AMenuTrigger" id="r_morph_3A_3Aui_3A_3AMenuTrigger"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/dd5/structmorph_1_1ui_1_1MenuTrigger.html">morph::ui::MenuTrigger</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The trigger of a button-style menu.  <a href="../../df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AMenuWidget" id="r_morph_3A_3Aui_3A_3AMenuWidget"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d4/dfc/classmorph_1_1ui_1_1MenuWidget.html">morph::ui::MenuWidget</a></td></tr>
@@ -179,6 +179,10 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A modal overlay around its children, with a focus trap while open. A new dialog is closed.  <a href="../../d4/d7f/classmorph_1_1ui_1_1DialogWidget.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ABusyWidget" id="r_morph_3A_3Aui_3A_3ABusyWidget"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d3/d98/classmorph_1_1ui_1_1BusyWidget.html">morph::ui::BusyWidget</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A progress indicator.  <a href="../../d3/d98/classmorph_1_1ui_1_1BusyWidget.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ATableMeasure" id="r_morph_3A_3Aui_3A_3ATableMeasure"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/d4a/structmorph_1_1ui_1_1TableMeasure.html">morph::ui::TableMeasure</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A backend's horizontal measure for a table's columns (<span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a7827edb491f537cabfcf13830bcc665e" title="How this backend measures a table&#39;s widths, for a table whose rows come from a TableSource....">TableWidget::tableMeasure</a></span>).  <a href="../../d0/d4a/structmorph_1_1ui_1_1TableMeasure.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AColumnMeasure" id="r_morph_3A_3Aui_3A_3AColumnMeasure"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/dcd/structmorph_1_1ui_1_1ColumnMeasure.html">morph::ui::ColumnMeasure</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a backend measured of one table column (<span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a070615134e4115cebbed0f26d8b918eb" title="Sets what the backend calls with the widths a column&#39;s header and cells measured, so the mount can gr...">TableWidget::setOnColumnMeasured</a></span>), in its own measure with the column's padding added. A width of 0 reports nothing of that kind.  <a href="../../df/dcd/structmorph_1_1ui_1_1ColumnMeasure.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ATableWidget" id="r_morph_3A_3Aui_3A_3ATableWidget"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html">morph::ui::TableWidget</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keyed rows under column headers, with selection and activation by key.  <a href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ADateTimeInputWidget" id="r_morph_3A_3Aui_3A_3ADateTimeInputWidget"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../db/d9b/classmorph_1_1ui_1_1DateTimeInputWidget.html">morph::ui::DateTimeInputWidget</a></td></tr>
@@ -238,6 +242,22 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#a42ee56ec5cb1813818e8b2acefe407f2a87ba2ecc8b6915e8bd6f5089918229fd">Range</a>
  }</td></tr>
 <tr class="memdesc:a42ee56ec5cb1813818e8b2acefe407f2"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a click on a table row is modified, which decides what it does to the selection.  <a href="#a42ee56ec5cb1813818e8b2acefe407f2">More...</a><br /></td></tr>
+<tr class="memitem:a3bb90a4238e4efdf1495fc6e10ab5010" id="r_a3bb90a4238e4efdf1495fc6e10ab5010"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010">morph::ui::FocusMove</a> : std::uint8_t { <br />
+&#160;&#160;<a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010a258f49887ef8d14ac268c92b02503aaa">Up</a>
+, <a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010a08a38277b0309070706f6652eeae9a53">Down</a>
+, <a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010a945d5e233cf7d6240f6b783b36a374ff">Left</a>
+, <a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010a92b09c7c48c520c3c55e497875da437c">Right</a>
+, <br />
+&#160;&#160;<a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010a8cf04a9734132302f96da8e113e80ce5">Home</a>
+, <a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010a87557f11575c0ad78e4e28abedc13b6e">End</a>
+, <a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010a7fb55ed0b7a30342ba6da306428cae04">First</a>
+, <a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010ad55b30607c2a9a2616347d6edb789f6b">Last</a>
+, <br />
+&#160;&#160;<a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010a9b869c510c75c5827ac82e49d4340927">PageUp</a>
+, <a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010aee3677bcca83ece9384b01e43952bf33">PageDown</a>
+<br />
+ }</td></tr>
+<tr class="memdesc:a3bb90a4238e4efdf1495fc6e10ab5010"><td class="mdescLeft">&#160;</td><td class="mdescRight">A key that moves a table's focused cell, which the mount resolves over rows and columns it may not have realized.  <a href="#a3bb90a4238e4efdf1495fc6e10ab5010">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -285,7 +305,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00403">403</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00379">379</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -319,7 +339,55 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00752">752</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00728">728</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3bb90a4238e4efdf1495fc6e10ab5010" name="a3bb90a4238e4efdf1495fc6e10ab5010"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3bb90a4238e4efdf1495fc6e10ab5010">&#9670;&#160;</a></span>FocusMove</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a3bb90a4238e4efdf1495fc6e10ab5010">morph::ui::FocusMove</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A key that moves a table's focused cell, which the mount resolves over rows and columns it may not have realized. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010a258f49887ef8d14ac268c92b02503aaa" name="a3bb90a4238e4efdf1495fc6e10ab5010a258f49887ef8d14ac268c92b02503aaa"></a>Up&#160;</td><td class="fielddoc"><p>One row up. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010a08a38277b0309070706f6652eeae9a53" name="a3bb90a4238e4efdf1495fc6e10ab5010a08a38277b0309070706f6652eeae9a53"></a>Down&#160;</td><td class="fielddoc"><p>One row down. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010a945d5e233cf7d6240f6b783b36a374ff" name="a3bb90a4238e4efdf1495fc6e10ab5010a945d5e233cf7d6240f6b783b36a374ff"></a>Left&#160;</td><td class="fielddoc"><p>One visible column left. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010a92b09c7c48c520c3c55e497875da437c" name="a3bb90a4238e4efdf1495fc6e10ab5010a92b09c7c48c520c3c55e497875da437c"></a>Right&#160;</td><td class="fielddoc"><p>One visible column right. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010a8cf04a9734132302f96da8e113e80ce5" name="a3bb90a4238e4efdf1495fc6e10ab5010a8cf04a9734132302f96da8e113e80ce5"></a>Home&#160;</td><td class="fielddoc"><p>The row's first visible column. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010a87557f11575c0ad78e4e28abedc13b6e" name="a3bb90a4238e4efdf1495fc6e10ab5010a87557f11575c0ad78e4e28abedc13b6e"></a>End&#160;</td><td class="fielddoc"><p>The row's last visible column. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010a7fb55ed0b7a30342ba6da306428cae04" name="a3bb90a4238e4efdf1495fc6e10ab5010a7fb55ed0b7a30342ba6da306428cae04"></a>First&#160;</td><td class="fielddoc"><p>The view's first row (Ctrl+Home). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010ad55b30607c2a9a2616347d6edb789f6b" name="a3bb90a4238e4efdf1495fc6e10ab5010ad55b30607c2a9a2616347d6edb789f6b"></a>Last&#160;</td><td class="fielddoc"><p>The view's last row, or the last row known under a lower bound (Ctrl+End). </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010a9b869c510c75c5827ac82e49d4340927" name="a3bb90a4238e4efdf1495fc6e10ab5010a9b869c510c75c5827ac82e49d4340927"></a>PageUp&#160;</td><td class="fielddoc"><p>Up by the rows in view. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a3bb90a4238e4efdf1495fc6e10ab5010aee3677bcca83ece9384b01e43952bf33" name="a3bb90a4238e4efdf1495fc6e10ab5010aee3677bcca83ece9384b01e43952bf33"></a>PageDown&#160;</td><td class="fielddoc"><p>Down by the rows in view. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00770">770</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -381,7 +449,7 @@ Variables</h2></td></tr>
 
 <p>The width, in units, from which a surface is <span class="tt">expanded</span>: the compact bound, 80, plus the shell's sidebar (28), the narrowest window whose page beside that sidebar is not itself compact. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01580">1580</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l02006">2006</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>

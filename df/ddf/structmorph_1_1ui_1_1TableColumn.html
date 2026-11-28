@@ -128,6 +128,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('df/ddf/structm
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
+<tr class="memitem:ab49f0963ede6e2c240bc1e5e45db2a01" id="r_ab49f0963ede6e2c240bc1e5e45db2a01"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ab49f0963ede6e2c240bc1e5e45db2a01">id</a></td></tr>
+<tr class="memdesc:ab49f0963ede6e2c240bc1e5e45db2a01"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column's id; empty for a table built from C++ with no ids.  <br /></td></tr>
 <tr class="memitem:afd7bafec89b9272f1039d703befc6aab" id="r_afd7bafec89b9272f1039d703befc6aab"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#afd7bafec89b9272f1039d703befc6aab">label</a></td></tr>
 <tr class="memdesc:afd7bafec89b9272f1039d703befc6aab"><td class="mdescLeft">&#160;</td><td class="mdescRight">The header caption.  <br /></td></tr>
 <tr class="memitem:adf416b8754863bf65542f447b61ce8d3" id="r_adf416b8754863bf65542f447b61ce8d3"><td class="memItemLeft"><a class="el" href="../../d1/d89/structmorph_1_1ui_1_1Sizing.html">Sizing</a>&#160;</td><td class="memItemRight"><a class="el" href="#adf416b8754863bf65542f447b61ce8d3">width</a> = <a class="el" href="../../d1/d89/structmorph_1_1ui_1_1Sizing.html#a21a5fdddd235de4d94424abc4a1339e9">Sizing::content</a>()</td></tr>
@@ -139,7 +141,11 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a623c31408823b76a62e015cf1932dd04" id="r_a623c31408823b76a62e015cf1932dd04"><td class="memItemLeft"><a class="el" href="../../d9/dd9/alignment_8hpp.html#af998a2ea944ede576a21f85c17bd065a">Align</a>&#160;</td><td class="memItemRight"><a class="el" href="#a623c31408823b76a62e015cf1932dd04">valign</a> = <a class="el" href="../../d9/dd9/alignment_8hpp.html#af998a2ea944ede576a21f85c17bd065aa4f1f6016fc9f3f2353c0cc7c67b292bd">Align::Center</a></td></tr>
 <tr class="memdesc:a623c31408823b76a62e015cf1932dd04"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a cell sits down its row when the row is taller than the cell: <span class="tt">Start</span> at the top, <span class="tt">Center</span>, or <span class="tt">End</span> at the bottom. <span class="tt">Stretch</span> fills the row's height.  <br /></td></tr>
 <tr class="memitem:aa7eb2dffe5d5b5120bc77aae50a4aef9" id="r_aa7eb2dffe5d5b5120bc77aae50a4aef9"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aa7eb2dffe5d5b5120bc77aae50a4aef9">sortable</a> = false</td></tr>
-<tr class="memdesc:aa7eb2dffe5d5b5120bc77aae50a4aef9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a click on the column's header asks to sort by it (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a65dcfec62d593468182597ad2e5c04c2" title="Called with a sortable column&#39;s index when the user asks to sort by it (a click on its header).">Table::onSort</a></span>).  <br /></td></tr>
+<tr class="memdesc:aa7eb2dffe5d5b5120bc77aae50a4aef9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a click on the column's header asks to sort by it (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#abbc25ebe136340ac9175c8e1bef56d98" title="Called with a sortable column&#39;s index when the user asks to sort by it (a click on its header,...">Table::onSort</a></span>).  <br /></td></tr>
+<tr class="memitem:a760946e1d1996aff320e2ac3c87abeea" id="r_a760946e1d1996aff320e2ac3c87abeea"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a760946e1d1996aff320e2ac3c87abeea">unit</a></td></tr>
+<tr class="memdesc:a760946e1d1996aff320e2ac3c87abeea"><td class="mdescLeft">&#160;</td><td class="mdescRight">The unit the column's values are in, which the header shows after the label (<span class="tt"><a class="el" href="../../d0/df8/cell__format_8hpp.html#af8b20a90e443983cf93df0722388b5fc" title="A column header&#39;s text with its unit: what the header and &quot;Copy with headers&quot; write.">headerText</a></span>) and names in its accessible name (<span class="tt"><a class="el" href="../../d0/df8/cell__format_8hpp.html#a7f0a93bdebeffcd6a154e50e488c6253" title="A column header&#39;s accessible name with its unit.">headerAccessibleName</a></span>); empty for none.  <br /></td></tr>
+<tr class="memitem:a6662be6022333ef962a3ffb3f98adb2d" id="r_a6662be6022333ef962a3ffb3f98adb2d"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a6662be6022333ef962a3ffb3f98adb2d">filterable</a> = false</td></tr>
+<tr class="memdesc:a6662be6022333ef962a3ffb3f98adb2d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the column's header draws a filter button (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#af76fd0ce715c8a3befc074197523e9e2" title="Called with a filterable column&#39;s index when the user presses its header&#39;s filter button.">Table::onFilter</a></span>), filled while <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a7d1bde5af9e0426c7051cfc1f32fe7be" title="The columns that have a filter, by index into columns: their filter buttons are drawn filled and thei...">Table::filtered</a></span> names the column.  <br /></td></tr>
 <tr class="memitem:a1bbf7321a008c3354c5053c977a7e4ba" id="r_a1bbf7321a008c3354c5053c977a7e4ba"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a1bbf7321a008c3354c5053c977a7e4ba">wrap</a> = true</td></tr>
 <tr class="memdesc:a1bbf7321a008c3354c5053c977a7e4ba"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the column's text cells may break across lines. With <span class="tt">false</span> each is drawn on one line and cut at the column's width with an ellipsis, such as a value with its unit in a narrow column.  <br /></td></tr>
 <tr class="memitem:a8ea0e7232cb8d0db3fcd92e41631dc32" id="r_a8ea0e7232cb8d0db3fcd92e41631dc32"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a8ea0e7232cb8d0db3fcd92e41631dc32">shrink</a> = false</td></tr>
@@ -148,8 +154,26 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One column of a <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01221">1221</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01628">1628</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<a id="ab49f0963ede6e2c240bc1e5e45db2a01" name="ab49f0963ede6e2c240bc1e5e45db2a01"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab49f0963ede6e2c240bc1e5e45db2a01">&#9670;&#160;</a></span>id</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::TableColumn::id</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The column's id; empty for a table built from C++ with no ids. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01630">1630</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
 <a id="afd7bafec89b9272f1039d703befc6aab" name="afd7bafec89b9272f1039d703befc6aab"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afd7bafec89b9272f1039d703befc6aab">&#9670;&#160;</a></span>label</h2>
 
@@ -164,7 +188,7 @@ Public Attributes</h2></td></tr>
 
 <p>The header caption. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01223">1223</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01632">1632</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -182,7 +206,7 @@ Public Attributes</h2></td></tr>
 
 <p>The column's width request. A <span class="tt">Stretch</span> column starts from its content (the larger of its header and its widest shown cell) and its weight shares only the width the content leaves; a table too narrow for the content narrows its wrapping columns, then its <span class="tt"><a class="el" href="#a8ea0e7232cb8d0db3fcd92e41631dc32" title="Whether a Stretch column may be narrower than its header when the table is narrower than its columns ...">shrink</a></span> columns, last first, then the other stretch columns. A hidden cell widens no column. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01228">1228</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01637">1637</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -200,7 +224,7 @@ Public Attributes</h2></td></tr>
 
 <p>The text style of this column's default cell; <span class="tt">Normal</span> renders unchanged. Has no effect on the style of a column's own <span class="tt">.cell</span>, or on a <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a></span> constructed directly without going through the interpreter. A <span class="tt">Mono</span> role also sets the column's width unit: a fixed width counts monospace characters. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01232">1232</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01641">1641</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -218,7 +242,7 @@ Public Attributes</h2></td></tr>
 
 <p>Where a cell sits across the column: the text of a text cell or a text input cell, and a label-width cell (a badge, a check box, a push button) at its natural width, at the start, centre or end; the header label follows it. A container cell fills the column whatever this says. <span class="tt">Stretch</span> reads as <span class="tt">Start</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01237">1237</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01646">1646</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,7 +260,7 @@ Public Attributes</h2></td></tr>
 
 <p>Where a cell sits down its row when the row is taller than the cell: <span class="tt">Start</span> at the top, <span class="tt">Center</span>, or <span class="tt">End</span> at the bottom. <span class="tt">Stretch</span> fills the row's height. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01240">1240</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01649">1649</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -252,9 +276,45 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Whether a click on the column's header asks to sort by it (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a65dcfec62d593468182597ad2e5c04c2" title="Called with a sortable column&#39;s index when the user asks to sort by it (a click on its header).">Table::onSort</a></span>). </p>
+<p>Whether a click on the column's header asks to sort by it (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#abbc25ebe136340ac9175c8e1bef56d98" title="Called with a sortable column&#39;s index when the user asks to sort by it (a click on its header,...">Table::onSort</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01242">1242</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01651">1651</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a760946e1d1996aff320e2ac3c87abeea" name="a760946e1d1996aff320e2ac3c87abeea"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a760946e1d1996aff320e2ac3c87abeea">&#9670;&#160;</a></span>unit</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::TableColumn::unit</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The unit the column's values are in, which the header shows after the label (<span class="tt"><a class="el" href="../../d0/df8/cell__format_8hpp.html#af8b20a90e443983cf93df0722388b5fc" title="A column header&#39;s text with its unit: what the header and &quot;Copy with headers&quot; write.">headerText</a></span>) and names in its accessible name (<span class="tt"><a class="el" href="../../d0/df8/cell__format_8hpp.html#a7f0a93bdebeffcd6a154e50e488c6253" title="A column header&#39;s accessible name with its unit.">headerAccessibleName</a></span>); empty for none. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01654">1654</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6662be6022333ef962a3ffb3f98adb2d" name="a6662be6022333ef962a3ffb3f98adb2d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6662be6022333ef962a3ffb3f98adb2d">&#9670;&#160;</a></span>filterable</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::TableColumn::filterable = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the column's header draws a filter button (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#af76fd0ce715c8a3befc074197523e9e2" title="Called with a filterable column&#39;s index when the user presses its header&#39;s filter button.">Table::onFilter</a></span>), filled while <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a7d1bde5af9e0426c7051cfc1f32fe7be" title="The columns that have a filter, by index into columns: their filter buttons are drawn filled and thei...">Table::filtered</a></span> names the column. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01657">1657</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +332,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the column's text cells may break across lines. With <span class="tt">false</span> each is drawn on one line and cut at the column's width with an ellipsis, such as a value with its unit in a narrow column. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01245">1245</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01660">1660</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -290,7 +350,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether a <span class="tt">Stretch</span> column may be narrower than its header when the table is narrower than its columns need: it then gives up width down to a small floor and cuts its header and cells at its edge (an ellipsis where the backend draws one), where otherwise no column is narrower than its header and the table scrolls sideways instead. A <span class="tt"><a class="el" href="#a8ea0e7232cb8d0db3fcd92e41631dc32" title="Whether a Stretch column may be narrower than its header when the table is narrower than its columns ...">shrink</a></span> column also gives up its width before the other stretch columns do. It reads as <span class="tt">false</span> on a column that does not stretch. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01251">1251</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01666">1666</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

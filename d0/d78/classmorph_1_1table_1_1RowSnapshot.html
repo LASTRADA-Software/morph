@@ -131,8 +131,11 @@ Inheritance diagram for morph::table::RowSnapshot:</div>
  <div class="center">
   <img src="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.png" usemap="#morph_3A_3Atable_3A_3ARowSnapshot_map" alt=""/>
   <map id="morph_3A_3Atable_3A_3ARowSnapshot_map" name="morph_3A_3Atable_3A_3ARowSnapshot_map">
-<area href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html" title="A snapshot over a shared, immutable vector of typed rows." alt="morph::table::RowsSnapshot&lt; Row &gt;" shape="rect" coords="0,56,216,80"/>
-<area href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html" title="A RowSnapshot that stores rows in shared, immutable chunks." alt="morph::table::TableSnapshot" shape="rect" coords="226,56,442,80"/>
+<area href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html" title="A snapshot over a shared, immutable vector of typed rows." alt="morph::table::RowsSnapshot&lt; Row &gt;" shape="rect" coords="0,56,220,80"/>
+<area href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html" title="A RowSnapshot that stores rows in shared, immutable chunks." alt="morph::table::TableSnapshot" shape="rect" coords="230,56,450,80"/>
+<area href="../../d2/db7/classmorph_1_1table_1_1detail_1_1ScopedSnapshot.html" title="The rows of a shared snapshot whose keys a scope holds, in the shared snapshot&#39;s order." alt="morph::table::detail::ScopedSnapshot" shape="rect" coords="460,56,680,80"/>
+<area href="../../d4/dfe/classmorph_1_1ui_1_1detail_1_1FormRowsSnapshot.html" title="The rows of a form&#39;s collection as a snapshot: each row&#39;s key, its cells and its record." alt="morph::ui::detail::FormRowsSnapshot" shape="rect" coords="690,56,910,80"/>
+<area href="../../dc/de2/classmorph_1_1ui_1_1detail_1_1ValueRowsSnapshot.html" title="The rows of a ValueRowsSource at one moment: each row&#39;s value and key, and the cells of the columns i..." alt="morph::ui::detail::ValueRowsSnapshot" shape="rect" coords="920,56,1140,80"/>
   </map>
 </div></div>
 <table class="memberdecls">
@@ -142,10 +145,12 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:acc7423bfd8cab484be50b5974427d423"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number of rows.  <br /></td></tr>
 <tr class="memitem:a374f8c5c016078d9ba5a170668641fac" id="r_a374f8c5c016078d9ba5a170668641fac"><td class="memItemLeft">virtual <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a>&#160;</td><td class="memItemRight"><a class="el" href="#a374f8c5c016078d9ba5a170668641fac">rowId</a> (std::size_t row) const =0</td></tr>
 <tr class="memdesc:a374f8c5c016078d9ba5a170668641fac"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's key.  <br /></td></tr>
-<tr class="memitem:a1fcea8cd9316368f1416e76fbb2ec196" id="r_a1fcea8cd9316368f1416e76fbb2ec196"><td class="memItemLeft">virtual <a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#a1fcea8cd9316368f1416e76fbb2ec196">cell</a> (std::size_t row, std::size_t column) const =0</td></tr>
+<tr class="memitem:a1fcea8cd9316368f1416e76fbb2ec196" id="r_a1fcea8cd9316368f1416e76fbb2ec196"><td class="memItemLeft">virtual <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#a1fcea8cd9316368f1416e76fbb2ec196">cell</a> (std::size_t row, std::size_t column) const =0</td></tr>
 <tr class="memdesc:a1fcea8cd9316368f1416e76fbb2ec196"><td class="mdescLeft">&#160;</td><td class="mdescRight">One cell.  <br /></td></tr>
 <tr class="memitem:acb113bf1278cc664abb1463b462feed5" id="r_acb113bf1278cc664abb1463b462feed5"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#acb113bf1278cc664abb1463b462feed5">readColumn</a> (std::size_t column, <a class="el" href="../../d6/d45/classmorph_1_1table_1_1ColumnSink.html">ColumnSink</a> &amp;sink, std::size_t first, std::size_t last) const</td></tr>
 <tr class="memdesc:acb113bf1278cc664abb1463b462feed5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hands rows <span class="tt">[first, last)</span> of <code class="param">column</code> to <code class="param">sink</code>.  <br /></td></tr>
+<tr class="memitem:a579273232a741ae71a4c4d46b07eb8b0" id="r_a579273232a741ae71a4c4d46b07eb8b0"><td class="memItemLeft">virtual void const *&#160;</td><td class="memItemRight"><a class="el" href="#a579273232a741ae71a4c4d46b07eb8b0">identity</a> () const</td></tr>
+<tr class="memdesc:a579273232a741ae71a4c4d46b07eb8b0"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the rows are, as an address: two snapshots with one identity hold the same rows.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pro-methods" class="groupheader"><a id="pro-methods" name="pro-methods"></a>
 Protected Member Functions</h2></td></tr>
@@ -164,7 +169,7 @@ Protected Member Functions</h2></td></tr>
 <div class="textblock"><p>An immutable view of a table's rows at one moment. </p>
 <p>Nothing changes a snapshot after it is published, so it is safe to read from any thread, concurrently, for as long as it is held. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00457">457</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00966">966</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="acc7423bfd8cab484be50b5974427d423" name="acc7423bfd8cab484be50b5974427d423"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#acc7423bfd8cab484be50b5974427d423">&#9670;&#160;</a></span>rowCount()</h2>
@@ -192,7 +197,7 @@ Protected Member Functions</h2></td></tr>
 <p>The number of rows. </p>
 <dl class="section return"><dt>Returns</dt><dd>Row count. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#af40851f888305191f8f10e99865f23df">morph::table::RowsSnapshot&lt; Row &gt;</a>, and <a class="el" href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html#a63a3833048f333b79d4592cf9ea615bf">morph::table::TableSnapshot</a>.</p>
+<p>Implemented in <a class="el" href="../../d2/db7/classmorph_1_1table_1_1detail_1_1ScopedSnapshot.html#aa800922db44608f5c428b9de78334f68">morph::table::detail::ScopedSnapshot</a>, <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#af40851f888305191f8f10e99865f23df">morph::table::RowsSnapshot&lt; Row &gt;</a>, <a class="el" href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html#a63a3833048f333b79d4592cf9ea615bf">morph::table::TableSnapshot</a>, <a class="el" href="../../d4/dfe/classmorph_1_1ui_1_1detail_1_1FormRowsSnapshot.html#a0401b2d0d4325b2d2d120c00f7ab007e">morph::ui::detail::FormRowsSnapshot</a>, and <a class="el" href="../../dc/de2/classmorph_1_1ui_1_1detail_1_1ValueRowsSnapshot.html#a3eb03e4c5cec57b464f415b4d11b1d82">morph::ui::detail::ValueRowsSnapshot</a>.</p>
 
 </div>
 </div>
@@ -228,7 +233,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The row's <span class="tt"><a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a" title="A row&#39;s identity: the table&#39;s key, stable across reloads.">RowId</a></span>. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#a2a8ff1c5a817bb72968f8343241d5f44">morph::table::RowsSnapshot&lt; Row &gt;</a>, and <a class="el" href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html#a8b6cdb84a1f74516f0c539d6cade65d7">morph::table::TableSnapshot</a>.</p>
+<p>Implemented in <a class="el" href="../../d2/db7/classmorph_1_1table_1_1detail_1_1ScopedSnapshot.html#a4655475d0195a0db53ebbe5bc5b1c4da">morph::table::detail::ScopedSnapshot</a>, <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#a2a8ff1c5a817bb72968f8343241d5f44">morph::table::RowsSnapshot&lt; Row &gt;</a>, <a class="el" href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html#a8b6cdb84a1f74516f0c539d6cade65d7">morph::table::TableSnapshot</a>, <a class="el" href="../../d4/dfe/classmorph_1_1ui_1_1detail_1_1FormRowsSnapshot.html#a40d5f11ec5b903d78a60bcdcdb4c41f4">morph::ui::detail::FormRowsSnapshot</a>, and <a class="el" href="../../dc/de2/classmorph_1_1ui_1_1detail_1_1ValueRowsSnapshot.html#ad24640abe12448c7209ed6f96c597c64">morph::ui::detail::ValueRowsSnapshot</a>.</p>
 
 </div>
 </div>
@@ -242,7 +247,7 @@ Protected Member Functions</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">virtual <a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> morph::table::RowSnapshot::cell </td>
+          <td class="memname">virtual <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> morph::table::RowSnapshot::cell </td>
           <td>(</td>
           <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
         </tr>
@@ -269,7 +274,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The cell, by value. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#a443461b2ebae50db593e015e02e47be4">morph::table::RowsSnapshot&lt; Row &gt;</a>, and <a class="el" href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html#a5602a0158e408feff12082bce63649d1">morph::table::TableSnapshot</a>.</p>
+<p>Implemented in <a class="el" href="../../d2/db7/classmorph_1_1table_1_1detail_1_1ScopedSnapshot.html#aa605beb25f9f7605d6af2f8bf26e7b21">morph::table::detail::ScopedSnapshot</a>, <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#a443461b2ebae50db593e015e02e47be4">morph::table::RowsSnapshot&lt; Row &gt;</a>, <a class="el" href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html#a5602a0158e408feff12082bce63649d1">morph::table::TableSnapshot</a>, <a class="el" href="../../d4/dfe/classmorph_1_1ui_1_1detail_1_1FormRowsSnapshot.html#afb2b1ad797d21d898cb646419f2b67fe">morph::ui::detail::FormRowsSnapshot</a>, and <a class="el" href="../../dc/de2/classmorph_1_1ui_1_1detail_1_1ValueRowsSnapshot.html#a6cef54d991f52d1d3988e8d1f8521765">morph::ui::detail::ValueRowsSnapshot</a>.</p>
 
 </div>
 </div>
@@ -321,9 +326,41 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p>Reimplemented in <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#ac39f04bd798f9f08058105dffb8aadae">morph::table::RowsSnapshot&lt; Row &gt;</a>, and <a class="el" href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html#a455b5dd8303adf8fed41b33327a0bf6d">morph::table::TableSnapshot</a>.</p>
+<p>Reimplemented in <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#ac39f04bd798f9f08058105dffb8aadae">morph::table::RowsSnapshot&lt; Row &gt;</a>, <a class="el" href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html#a455b5dd8303adf8fed41b33327a0bf6d">morph::table::TableSnapshot</a>, and <a class="el" href="../../dc/de2/classmorph_1_1ui_1_1detail_1_1ValueRowsSnapshot.html#a876311574461a9bb8711d4d4c71794e1">morph::ui::detail::ValueRowsSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00486">486</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00995">995</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a579273232a741ae71a4c4d46b07eb8b0" name="a579273232a741ae71a4c4d46b07eb8b0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a579273232a741ae71a4c4d46b07eb8b0">&#9670;&#160;</a></span>identity()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void const  * morph::table::RowSnapshot::identity </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What the rows are, as an address: two snapshots with one identity hold the same rows. </p>
+<p>What a cache of views compares to know its view still describes the rows. A snapshot that wraps another does not forward the other's identity, since its rows are its own. </p><dl class="section return"><dt>Returns</dt><dd>This snapshot's address, unless an override names storage that outlives it. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html#a3004b6a6e1b45444f597139c9b2e1e81">morph::table::RowsSnapshot&lt; Row &gt;</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01007">1007</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>

@@ -133,7 +133,13 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ac153dfd68e2eefed24a6a823bf12998b" id="r_ac153dfd68e2eefed24a6a823bf12998b"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac153dfd68e2eefed24a6a823bf12998b">keyField</a></td></tr>
 <tr class="memdesc:ac153dfd68e2eefed24a6a823bf12998b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The record's key field; absent for a keyless record.  <br /></td></tr>
 <tr class="memitem:ae48ceaf981ed57991de9490bf0fe67ae" id="r_ae48ceaf981ed57991de9490bf0fe67ae"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae48ceaf981ed57991de9490bf0fe67ae">paths</a></td></tr>
-<tr class="memdesc:ae48ceaf981ed57991de9490bf0fe67ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">The JSON paths at which the result holds the record; <span class="tt">""</span> is the result itself.  <br /></td></tr>
+<tr class="memdesc:ae48ceaf981ed57991de9490bf0fe67ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">The JSON paths at which the result holds the record; <span class="tt">""</span> is the result itself. Empty when <span class="tt"><a class="el" href="#a8278247b3b862004aa26ac02a6013bb0" title="The result holds the record at no path a key can be read at: every change of the record marks the ent...">opaque</a></span>.  <br /></td></tr>
+<tr class="memitem:aa896122ea5e7662df150454c20a5b950" id="r_aa896122ea5e7662df150454c20a5b950"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa896122ea5e7662df150454c20a5b950">open</a></td></tr>
+<tr class="memdesc:aa896122ea5e7662df150454c20a5b950"><td class="mdescLeft">&#160;</td><td class="mdescRight">The paths of members that open the entry: while any is set, a row the entry does not hold may come to belong to it, so every change of the record marks it.  <br /></td></tr>
+<tr class="memitem:a60f3049b7c9cfbcc0f34c76e943425c9" id="r_a60f3049b7c9cfbcc0f34c76e943425c9"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a60f3049b7c9cfbcc0f34c76e943425c9">partial</a></td></tr>
+<tr class="memdesc:a60f3049b7c9cfbcc0f34c76e943425c9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The paths of members that make the entry partial: while any is set, an <span class="tt">updates</span> effect on the record marks the entry instead of merging into it.  <br /></td></tr>
+<tr class="memitem:a8278247b3b862004aa26ac02a6013bb0" id="r_a8278247b3b862004aa26ac02a6013bb0"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a8278247b3b862004aa26ac02a6013bb0">opaque</a> = false</td></tr>
+<tr class="memdesc:a8278247b3b862004aa26ac02a6013bb0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The result holds the record at no path a key can be read at: every change of the record marks the entry, which is never merged into, and its reply keeps fractional numbers as decimals.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A record an action's result holds, as the catalog states it. </p>
@@ -188,9 +194,63 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The JSON paths at which the result holds the record; <span class="tt">""</span> is the result itself. </p>
+<p>The JSON paths at which the result holds the record; <span class="tt">""</span> is the result itself. Empty when <span class="tt"><a class="el" href="#a8278247b3b862004aa26ac02a6013bb0" title="The result holds the record at no path a key can be read at: every change of the record marks the ent...">opaque</a></span>. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa896122ea5e7662df150454c20a5b950" name="aa896122ea5e7662df150454c20a5b950"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa896122ea5e7662df150454c20a5b950">&#9670;&#160;</a></span>open</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; morph::ui::ActionRecordInfo::open</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The paths of members that open the entry: while any is set, a row the entry does not hold may come to belong to it, so every change of the record marks it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00067">67</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a60f3049b7c9cfbcc0f34c76e943425c9" name="a60f3049b7c9cfbcc0f34c76e943425c9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a60f3049b7c9cfbcc0f34c76e943425c9">&#9670;&#160;</a></span>partial</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; morph::ui::ActionRecordInfo::partial</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The paths of members that make the entry partial: while any is set, an <span class="tt">updates</span> effect on the record marks the entry instead of merging into it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8278247b3b862004aa26ac02a6013bb0" name="a8278247b3b862004aa26ac02a6013bb0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8278247b3b862004aa26ac02a6013bb0">&#9670;&#160;</a></span>opaque</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::ActionRecordInfo::opaque = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The result holds the record at no path a key can be read at: every change of the record marks the entry, which is never merged into, and its reply keeps fractional numbers as decimals. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>

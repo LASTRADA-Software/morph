@@ -1,8 +1,14 @@
 var data__source_8hpp =
 [
     [ "morph::table::QuantityCell", "d5/d33/structmorph_1_1table_1_1QuantityCell.html", "d5/d33/structmorph_1_1table_1_1QuantityCell" ],
+    [ "morph::table::Unloaded", "db/d9c/structmorph_1_1table_1_1Unloaded.html", "db/d9c/structmorph_1_1table_1_1Unloaded" ],
+    [ "morph::table::Measure", "d0/dc4/structmorph_1_1table_1_1Measure.html", "d0/dc4/structmorph_1_1table_1_1Measure" ],
     [ "morph::table::ColumnInfo", "d3/d45/structmorph_1_1table_1_1ColumnInfo.html", "d3/d45/structmorph_1_1table_1_1ColumnInfo" ],
     [ "morph::table::TableError", "d2/db3/structmorph_1_1table_1_1TableError.html", "d2/db3/structmorph_1_1table_1_1TableError" ],
+    [ "morph::table::UnitInfo", "d0/dec/structmorph_1_1table_1_1UnitInfo.html", "d0/dec/structmorph_1_1table_1_1UnitInfo" ],
+    [ "morph::table::detail::UnitIdHash", "d8/d06/structmorph_1_1table_1_1detail_1_1UnitIdHash.html", "d8/d06/structmorph_1_1table_1_1detail_1_1UnitIdHash" ],
+    [ "morph::table::UnitRegistry", "df/d21/classmorph_1_1table_1_1UnitRegistry.html", "df/d21/classmorph_1_1table_1_1UnitRegistry" ],
+    [ "morph::table::UnitRegistryBuilder", "d7/dfd/classmorph_1_1table_1_1UnitRegistryBuilder.html", "d7/dfd/classmorph_1_1table_1_1UnitRegistryBuilder" ],
     [ "morph::table::TextCollator", "da/d3e/classmorph_1_1table_1_1TextCollator.html", "da/d3e/classmorph_1_1table_1_1TextCollator" ],
     [ "morph::table::CodePointCollator", "d3/da8/classmorph_1_1table_1_1CodePointCollator.html", "d3/da8/classmorph_1_1table_1_1CodePointCollator" ],
     [ "morph::table::DateParser", "dc/d50/classmorph_1_1table_1_1DateParser.html", "dc/d50/classmorph_1_1table_1_1DateParser" ],
@@ -13,13 +19,16 @@ var data__source_8hpp =
     [ "morph::table::RowSnapshot", "d0/d78/classmorph_1_1table_1_1RowSnapshot.html", "d0/d78/classmorph_1_1table_1_1RowSnapshot" ],
     [ "morph::table::TableSnapshot", "d6/d8f/classmorph_1_1table_1_1TableSnapshot.html", "d6/d8f/classmorph_1_1table_1_1TableSnapshot" ],
     [ "morph::table::RowChange", "d0/dc5/structmorph_1_1table_1_1RowChange.html", "d0/dc5/structmorph_1_1table_1_1RowChange" ],
+    [ "morph::table::ColumnGroupInfo", "d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html", "d0/df5/structmorph_1_1table_1_1ColumnGroupInfo" ],
+    [ "morph::table::ColumnGroup", "d8/d76/structmorph_1_1table_1_1ColumnGroup.html", "d8/d76/structmorph_1_1table_1_1ColumnGroup" ],
     [ "morph::table::ChangeListener", "de/d9e/classmorph_1_1table_1_1ChangeListener.html", "de/d9e/classmorph_1_1table_1_1ChangeListener" ],
     [ "morph::table::DataSource", "db/d7d/classmorph_1_1table_1_1DataSource.html", "db/d7d/classmorph_1_1table_1_1DataSource" ],
     [ "morph::table::detail::Listeners", "d0/d5f/classmorph_1_1table_1_1detail_1_1Listeners.html", "d0/d5f/classmorph_1_1table_1_1detail_1_1Listeners" ],
     [ "morph::table::RowPatcher", "d1/dc6/classmorph_1_1table_1_1RowPatcher.html", "d1/dc6/classmorph_1_1table_1_1RowPatcher" ],
     [ "morph::table::VectorSource", "d6/d96/classmorph_1_1table_1_1VectorSource.html", "d6/d96/classmorph_1_1table_1_1VectorSource" ],
     [ "morph::table::RowId", "dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a", null ],
-    [ "morph::table::Cell", "dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4", null ],
+    [ "morph::table::UnitId", "dd/d57/data__source_8hpp.html#aac9957ffeee41a2aead88c2de17fc07b", null ],
+    [ "morph::table::Cell", "dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5", null ],
     [ "morph::table::CellComparator", "dd/d57/data__source_8hpp.html#a5f3c16f92b558754df3938aa2bea8dbc", null ],
     [ "morph::table::ColumnKind", "dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c", [
       [ "Integer", "dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895caa0faef0851b4294c06f2b94bb1cb2044", null ],
@@ -31,7 +40,8 @@ var data__source_8hpp =
       [ "DateTime", "dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895ca8cf10d2341ed01492506085688270c1e", null ],
       [ "Bool", "dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895cac26f15e86e3de4c398a8273272aba034", null ],
       [ "Key", "dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895ca897356954c2cd3d41b221e3f24f99bba", null ],
-      [ "Custom", "dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895ca90589c47f06eb971d548591f23c285af", null ]
+      [ "Custom", "dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895ca90589c47f06eb971d548591f23c285af", null ],
+      [ "Measure", "dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895ca0cbbe0321e0c40dfa77a159ef6bfad6b", null ]
     ] ],
     [ "morph::table::TableErrorCode", "dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0", [
       [ "UnknownColumn", "dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0adb842d2175e44d61da678c415cff0786", null ],
@@ -41,7 +51,9 @@ var data__source_8hpp =
       [ "LimitExceeded", "dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0a2453589f6d709ada4015d828f93325a5", null ],
       [ "ColumnNotReadable", "dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0acda1225ffc413bb710a26bb9dc04a90c", null ],
       [ "Unavailable", "dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0a453e6aa38d87b28ccae545967c53004f", null ],
-      [ "ServiceFailed", "dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0a81c60df0c0f22ae1438f9f087d53aa09", null ]
+      [ "ServiceFailed", "dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0a81c60df0c0f22ae1438f9f087d53aa09", null ],
+      [ "SourceContract", "dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0a196b0519865061fbfc3ec261410e0d11", null ],
+      [ "ViewChanged", "dd/d57/data__source_8hpp.html#a9461b7c9496ad6957796a6e7055ca5e0adf894a1afd8eb282c202ce558145803d", null ]
     ] ],
     [ "morph::table::ChangeKind", "dd/d57/data__source_8hpp.html#a326be1a73b1043a1076cfd0b907dd4a5", [
       [ "Updated", "dd/d57/data__source_8hpp.html#a326be1a73b1043a1076cfd0b907dd4a5aff0a3b7f3daef040faf89a88fdac01b7", null ],
@@ -50,5 +62,13 @@ var data__source_8hpp =
       [ "Reset", "dd/d57/data__source_8hpp.html#a326be1a73b1043a1076cfd0b907dd4a5a526d688f37a86d3c3f27d0c5016eb71d", null ]
     ] ],
     [ "morph::table::parseDecimal", "dd/d57/data__source_8hpp.html#ab147e03418dc95364f2e288a0630fa06", null ],
-    [ "morph::table::displayText", "dd/d57/data__source_8hpp.html#ae0543659b3fcbaf3bd3dc1a6ba8ae8db", null ]
+    [ "morph::table::detail::nextUnitLineage", "dd/d57/data__source_8hpp.html#ab12123cb8717424951142f1595da686e", null ],
+    [ "morph::table::addUnitsOf", "dd/d57/data__source_8hpp.html#ac7db24932d3b44ea4ab9db5b67ecbd71", null ],
+    [ "morph::table::displayText", "dd/d57/data__source_8hpp.html#ae0543659b3fcbaf3bd3dc1a6ba8ae8db", null ],
+    [ "morph::table::rowIdBytes", "dd/d57/data__source_8hpp.html#aaa6823d4ba737ec14a99eac2f7834001", null ],
+    [ "morph::table::cellBytes", "dd/d57/data__source_8hpp.html#a8f3a755017154ab405c1f715a56714be", null ],
+    [ "morph::table::unitsFor", "dd/d57/data__source_8hpp.html#af2f5d6d40e30aef217186b71d573d728", null ],
+    [ "morph::table::detail::unitsMissing", "dd/d57/data__source_8hpp.html#add88faa7ae4901be7ffb6c81a84c859f", null ],
+    [ "morph::table::detail::checkGroups", "dd/d57/data__source_8hpp.html#a10320e4ce150b1a05ff84dc40354c9f9", null ],
+    [ "morph::table::kUnknownUnit", "dd/d57/data__source_8hpp.html#a2777f88e51ee72840b48401e731e116c", null ]
 ];

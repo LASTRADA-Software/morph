@@ -130,14 +130,19 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/dd2/filter_
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;exception&gt;</code><br />
 <code>#include &lt;expected&gt;</code><br />
+<code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;map&gt;</code><br />
+<code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../dd/d57/data__source_8hpp_source.html">morph/table/data_source.hpp</a>&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../d4/d54/sort_8hpp_source.html">morph/table/sort.hpp</a>&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;span&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
+<code>#include &lt;unordered_map&gt;</code><br />
+<code>#include &lt;unordered_set&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
+<code>#include &lt;variant&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
 </div>
 <p><a href="../../d1/dd2/filter_8hpp_source.html">Go to the source code of this file.</a></p>
@@ -148,16 +153,34 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One filter condition. Exactly one operator member is set.  <a href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AColumnFilter" id="r_morph_3A_3Atable_3A_3AColumnFilter"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../da/dd1/structmorph_1_1table_1_1ColumnFilter.html">morph::table::ColumnFilter</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The filter on one column.  <a href="../../da/dd1/structmorph_1_1table_1_1ColumnFilter.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AColumnCount" id="r_morph_3A_3Atable_3A_3AColumnCount"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dd/d06/structmorph_1_1table_1_1ColumnCount.html">morph::table::ColumnCount</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many of a group's columns must satisfy its entries, in <span class="tt">Columns</span> mode.  <a href="../../dd/d06/structmorph_1_1table_1_1ColumnCount.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AGroupFilter" id="r_morph_3A_3Atable_3A_3AGroupFilter"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html">morph::table::GroupFilter</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A filter over several columns: a row matches when the entries match on any of them, which is what a quick-search box needs.  <a href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A filter over several columns, named by a declared group or listed: in <span class="tt">Columns</span> mode a row passes when the number of columns whose cell satisfies <span class="tt"><a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span> meets <span class="tt"><a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html#afa38035d9225cb5596791f1657c967d9" title="Columns mode: how many columns must satisfy include.">match</a></span>; in <span class="tt">Together</span> mode when each <span class="tt"><a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span> entry matches a column of its own. A match on an <span class="tt"><a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html#aa7e2b73c4728c92b4c24358d497d35a5" title="Conditions that reject a row when any matches in any of the columns.">exclude</a></span> entry in any column rejects the row.  <a href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AFilterSpec" id="r_morph_3A_3Atable_3A_3AFilterSpec"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">morph::table::FilterSpec</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table's whole filter.  <a href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AFilterCounters" id="r_morph_3A_3Atable_3A_3AFilterCounters"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/d91/structmorph_1_1table_1_1FilterCounters.html">morph::table::FilterCounters</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What evaluating a filter cost, counted when a caller passes one to <span class="tt"><a class="el" href="../../d8/d8b/classmorph_1_1table_1_1CompiledFilter.html#a16e19a48a6808e388fd3279acf7dd11a" title="What one column filter says of a row.">CompiledFilter::evaluate</a></span>.  <a href="../../de/d91/structmorph_1_1table_1_1FilterCounters.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3ARationalHash" id="r_morph_3A_3Atable_3A_3Adetail_3A_3ARationalHash"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/da1/structmorph_1_1table_1_1detail_1_1RationalHash.html">morph::table::detail::RationalHash</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A hash of an exact value: of its canonical numerator and denominator, which <span class="tt">Rational</span>'s equality compares.  <a href="../../dc/da1/structmorph_1_1table_1_1detail_1_1RationalHash.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3AMeasureKey" id="r_morph_3A_3Atable_3A_3Adetail_3A_3AMeasureKey"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d3b/structmorph_1_1table_1_1detail_1_1MeasureKey.html">morph::table::detail::MeasureKey</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A measure's key: its dimension's place in the column and its amount in the dimension's base unit.  <a href="../../d6/d3b/structmorph_1_1table_1_1detail_1_1MeasureKey.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3AMeasureKeyHash" id="r_morph_3A_3Atable_3A_3Adetail_3A_3AMeasureKeyHash"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d7a/structmorph_1_1table_1_1detail_1_1MeasureKeyHash.html">morph::table::detail::MeasureKeyHash</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A hash of a measure's key: of its place and its amount's canonical numerator and denominator.  <a href="../../dc/d7a/structmorph_1_1table_1_1detail_1_1MeasureKeyHash.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3ATextHash" id="r_morph_3A_3Atable_3A_3Adetail_3A_3ATextHash"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/da2/structmorph_1_1table_1_1detail_1_1TextHash.html">morph::table::detail::TextHash</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A transparent string hash, so a set of strings is probed with a view and nothing is copied.  <a href="../../db/da2/structmorph_1_1table_1_1detail_1_1TextHash.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AValueSet" id="r_morph_3A_3Atable_3A_3AValueSet"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../df/dc8/classmorph_1_1table_1_1ValueSet.html">morph::table::ValueSet</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The members of one <span class="tt">oneOf</span> entry, parsed for one column: a cell is matched by one lookup, whatever the set's size.  <a href="../../df/dc8/classmorph_1_1table_1_1ValueSet.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AValueIndex" id="r_morph_3A_3Atable_3A_3AValueIndex"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d2/d44/classmorph_1_1table_1_1ValueIndex.html">morph::table::ValueIndex</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A group column's value entries, by value: one probe gives the bits of every <span class="tt">eq</span> and <span class="tt">oneOf</span> entry the cell's value matches.  <a href="../../d2/d44/classmorph_1_1table_1_1ValueIndex.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ACompiledFilter" id="r_morph_3A_3Atable_3A_3ACompiledFilter"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d8/d8b/classmorph_1_1table_1_1CompiledFilter.html">morph::table::CompiledFilter</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A filter compiled against a table's columns: every value parsed.  <a href="../../d8/d8b/classmorph_1_1table_1_1CompiledFilter.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ACompiledFilter_3A_3AEntry" id="r_morph_3A_3Atable_3A_3ACompiledFilter_3A_3AEntry"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html">morph::table::CompiledFilter::Entry</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One compiled condition.  <a href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ACompiledFilter_3A_3AColumn" id="r_morph_3A_3Atable_3A_3ACompiledFilter_3A_3AColumn"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html">morph::table::CompiledFilter::Column</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One column's compiled filter.  <a href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3ACompiledFilter_3A_3AGroupColumn" id="r_morph_3A_3Atable_3A_3ACompiledFilter_3A_3AGroupColumn"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html">morph::table::CompiledFilter::GroupColumn</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How one column of a group evaluates its entries: which entry each is, and the value index.  <a href="../../d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ACompiledFilter_3A_3AGroup" id="r_morph_3A_3Atable_3A_3ACompiledFilter_3A_3AGroup"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html">morph::table::CompiledFilter::Group</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One compiled group: per column, the entries that apply to it.  <a href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3ARawEntry" id="r_morph_3A_3Atable_3A_3Adetail_3A_3ARawEntry"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/de5/structmorph_1_1table_1_1detail_1_1RawEntry.html">morph::table::detail::RawEntry</a></td></tr>
@@ -171,15 +194,28 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#a96046fd74330a53f1e1767abae73d519ab1c94ca2fbc3e78fc30069c8d0f01680">All</a>
  }</td></tr>
 <tr class="memdesc:a96046fd74330a53f1e1767abae73d519"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a column's <span class="tt">include</span> entries combine.  <a href="#a96046fd74330a53f1e1767abae73d519">More...</a><br /></td></tr>
+<tr class="memitem:a891b788383e8fbb96f81374b9645625a" id="r_a891b788383e8fbb96f81374b9645625a"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a891b788383e8fbb96f81374b9645625a">morph::table::GroupMode</a> : std::uint8_t { <a class="el" href="#a891b788383e8fbb96f81374b9645625aa168b82d33f8073018c50a4f658a02559">Columns</a>
+, <a class="el" href="#a891b788383e8fbb96f81374b9645625aa95d83e986c620800da3d39ffa4caeaa8">Together</a>
+ }</td></tr>
+<tr class="memdesc:a891b788383e8fbb96f81374b9645625a"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a group's <span class="tt">include</span> entries are found among its columns.  <a href="#a891b788383e8fbb96f81374b9645625a">More...</a><br /></td></tr>
+<tr class="memitem:a06422fcfdddfad7c57c3418ffde61af7" id="r_a06422fcfdddfad7c57c3418ffde61af7"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a06422fcfdddfad7c57c3418ffde61af7">morph::table::Match</a> : std::uint8_t { <a class="el" href="#a06422fcfdddfad7c57c3418ffde61af7abafd7322c6e97d25b6299b5d6fe8920b">No</a>
+, <a class="el" href="#a06422fcfdddfad7c57c3418ffde61af7a93cba07454f06a4a960172bbd6e2a435">Yes</a>
+, <a class="el" href="#a06422fcfdddfad7c57c3418ffde61af7a88183b946cc5f0e8c96b2e66e1c74a7e">Unknown</a>
+ }</td></tr>
+<tr class="memdesc:a06422fcfdddfad7c57c3418ffde61af7"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a filter says of a row whose cells may be unloaded.  <a href="#a06422fcfdddfad7c57c3418ffde61af7">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:a26e9f2dfff1c1d6ec97300849b6c5d35" id="r_a26e9f2dfff1c1d6ec97300849b6c5d35"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d8/d8b/classmorph_1_1table_1_1CompiledFilter.html">CompiledFilter</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a26e9f2dfff1c1d6ec97300849b6c5d35">morph::table::compileFilter</a> (<a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;spec, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services, std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt; groups={})</td></tr>
+<tr class="memdesc:a26e9f2dfff1c1d6ec97300849b6c5d35"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compiles <code class="param">spec</code> against <code class="param">columns</code>.  <br /></td></tr>
 <tr class="memitem:a18476c61e0f0c10480dcfd91a4a7a4ae" id="r_a18476c61e0f0c10480dcfd91a4a7a4ae"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d2/de5/structmorph_1_1table_1_1detail_1_1RawEntry.html">RawEntry</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a18476c61e0f0c10480dcfd91a4a7a4ae">morph::table::detail::readEntry</a> (<a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &amp;entry, std::string_view column)</td></tr>
 <tr class="memdesc:a18476c61e0f0c10480dcfd91a4a7a4ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads which operator an entry sets.  <br /></td></tr>
 <tr class="memitem:aab424f6f6cfa9f2b17f350b29519b310" id="r_aab424f6f6cfa9f2b17f350b29519b310"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aab424f6f6cfa9f2b17f350b29519b310">morph::table::detail::operatorDefined</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">ColumnKind</a> kind, <a class="el" href="../../d8/d8b/classmorph_1_1table_1_1CompiledFilter.html#ab856c78706c848543886e2d3155bfc5f">CompiledFilter::Op</a> op)</td></tr>
 <tr class="memdesc:aab424f6f6cfa9f2b17f350b29519b310"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a column kind defines an operator.  <br /></td></tr>
 <tr class="memitem:a3a3c133c1544add22e3a2b3fbde687a7" id="r_a3a3c133c1544add22e3a2b3fbde687a7"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a3a3c133c1544add22e3a2b3fbde687a7">morph::table::detail::parseOperand</a> (<a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services, std::string_view text, std::size_t slot, <a class="el" href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html">CompiledFilter::Entry</a> &amp;entry)</td></tr>
 <tr class="memdesc:a3a3c133c1544add22e3a2b3fbde687a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Parses one operand for the column's kind into a slot of <code class="param">entry</code>.  <br /></td></tr>
+<tr class="memitem:a9f9465062eccf7fcb0f16b6adc56d705" id="r_a9f9465062eccf7fcb0f16b6adc56d705"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../df/dc8/classmorph_1_1table_1_1ValueSet.html">ValueSet</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9f9465062eccf7fcb0f16b6adc56d705">morph::table::detail::compileValueSet</a> (std::span&lt; std::string const &gt; members, <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services, bool caseSensitive)</td></tr>
+<tr class="memdesc:a9f9465062eccf7fcb0f16b6adc56d705"><td class="mdescLeft">&#160;</td><td class="mdescRight">Parses the members of a <span class="tt">oneOf</span> entry for one column into a set.  <br /></td></tr>
 <tr class="memitem:ad6a8891eaa188cb372718c255d46df8b" id="r_ad6a8891eaa188cb372718c255d46df8b"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html">CompiledFilter::Entry</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad6a8891eaa188cb372718c255d46df8b">morph::table::detail::compileEntry</a> (<a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &amp;entry, <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services)</td></tr>
 <tr class="memdesc:ad6a8891eaa188cb372718c255d46df8b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compiles one entry for one column.  <br /></td></tr>
 <tr class="memitem:a7430c2b7d550d70496544ffb3b522310" id="r_a7430c2b7d550d70496544ffb3b522310"><td class="memItemLeft">std::optional&lt; std::size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7430c2b7d550d70496544ffb3b522310">morph::table::detail::findColumn</a> (std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, std::string_view columnId)</td></tr>
@@ -190,20 +226,28 @@ Functions</h2></td></tr>
 <tr class="memdesc:a77bc5555f605535d754a8fec34fb4997"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compiles entries for one column, appending them to <code class="param">out</code>.  <br /></td></tr>
 <tr class="memitem:ab71d259f758ea8b1cb0dcb38ed1f8a31" id="r_ab71d259f758ea8b1cb0dcb38ed1f8a31"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html">CompiledFilter::Column</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab71d259f758ea8b1cb0dcb38ed1f8a31">morph::table::detail::compileColumnFilter</a> (std::string const &amp;columnId, <a class="el" href="../../da/dd1/structmorph_1_1table_1_1ColumnFilter.html">ColumnFilter</a> const &amp;filter, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services)</td></tr>
 <tr class="memdesc:ab71d259f758ea8b1cb0dcb38ed1f8a31"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compiles the filter on one column.  <br /></td></tr>
-<tr class="memitem:a36d1d16b57905cd75fcd357ddc765d32" id="r_a36d1d16b57905cd75fcd357ddc765d32"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html">CompiledFilter::Group</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a36d1d16b57905cd75fcd357ddc765d32">morph::table::detail::compileGroup</a> (<a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html">GroupFilter</a> const &amp;group, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services)</td></tr>
-<tr class="memdesc:a36d1d16b57905cd75fcd357ddc765d32"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compiles a group: per column, the entries that apply to it.  <br /></td></tr>
-<tr class="memitem:aef7b1ef0fe207b67f2c4d45e44939d94" id="r_aef7b1ef0fe207b67f2c4d45e44939d94"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d8/d8b/classmorph_1_1table_1_1CompiledFilter.html">CompiledFilter</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aef7b1ef0fe207b67f2c4d45e44939d94">morph::table::compileFilter</a> (<a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;spec, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services)</td></tr>
-<tr class="memdesc:aef7b1ef0fe207b67f2c4d45e44939d94"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compiles <code class="param">spec</code> against <code class="param">columns</code>.  <br /></td></tr>
-<tr class="memitem:a01a3418e5abe103ab0872f8a39ea0b61" id="r_a01a3418e5abe103ab0872f8a39ea0b61"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d8/d8b/classmorph_1_1table_1_1CompiledFilter.html">CompiledFilter</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a01a3418e5abe103ab0872f8a39ea0b61">morph::table::compileFilterGuarded</a> (<a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;spec, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services)</td></tr>
-<tr class="memdesc:a01a3418e5abe103ab0872f8a39ea0b61"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#aef7b1ef0fe207b67f2c4d45e44939d94" title="Compiles spec against columns.">compileFilter</a></span>, with an exception from the collator or the date parser returned as <span class="tt">ServiceFailed</span>.  <br /></td></tr>
+<tr class="memitem:a7f8d81cc878526b2c6a411153d363bb7" id="r_a7f8d81cc878526b2c6a411153d363bb7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7f8d81cc878526b2c6a411153d363bb7">morph::table::detail::indexEntry</a> (<a class="el" href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html">CompiledFilter::Entry</a> const &amp;entry, <a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &amp;raw, <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services, std::uint32_t bit, <a class="el" href="../../d2/d44/classmorph_1_1table_1_1ValueIndex.html">ValueIndex</a> &amp;index)</td></tr>
+<tr class="memdesc:a7f8d81cc878526b2c6a411153d363bb7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds a compiled <span class="tt">eq</span> or <span class="tt">oneOf</span> entry's values to a group column's value index.  <br /></td></tr>
+<tr class="memitem:a4347e22ce3426a4d6f640089d03ea6c5" id="r_a4347e22ce3426a4d6f640089d03ea6c5"><td class="memItemLeft">std::expected&lt; void, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4347e22ce3426a4d6f640089d03ea6c5">morph::table::detail::compileGroupSide</a> (std::span&lt; <a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &gt; raw, <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services, std::vector&lt; std::size_t &gt; &amp;appliesTo, std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt; &amp;lastError, std::vector&lt; <a class="el" href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html">CompiledFilter::Entry</a> &gt; &amp;entries, std::vector&lt; std::uint32_t &gt; &amp;bits, <a class="el" href="../../d2/d44/classmorph_1_1table_1_1ValueIndex.html">ValueIndex</a> &amp;index, std::vector&lt; std::size_t &gt; &amp;tested)</td></tr>
+<tr class="memdesc:a4347e22ce3426a4d6f640089d03ea6c5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compiles one side of a group's entries for one column, appending what compiled to <code class="param">entries</code>.  <br /></td></tr>
+<tr class="memitem:a4bf4870f8d6e781b7bec8302033b6a8a" id="r_a4bf4870f8d6e781b7bec8302033b6a8a"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html">CompiledFilter::Group</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4bf4870f8d6e781b7bec8302033b6a8a">morph::table::detail::compileGroup</a> (<a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html">GroupFilter</a> const &amp;group, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services, std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt; groups)</td></tr>
+<tr class="memdesc:a4bf4870f8d6e781b7bec8302033b6a8a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compiles a group: per column, the entries that apply to it, and a value index over them.  <br /></td></tr>
+<tr class="memitem:aa2678cdb0b58f5aec3f518e5c01cef6c" id="r_aa2678cdb0b58f5aec3f518e5c01cef6c"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d8/d8b/classmorph_1_1table_1_1CompiledFilter.html">CompiledFilter</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa2678cdb0b58f5aec3f518e5c01cef6c">morph::table::compileFilterGuarded</a> (<a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;spec, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services, std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt; groups={})</td></tr>
+<tr class="memdesc:aa2678cdb0b58f5aec3f518e5c01cef6c"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#a26e9f2dfff1c1d6ec97300849b6c5d35" title="Compiles spec against columns.">compileFilter</a></span>, with an exception from the collator or the date parser returned as <span class="tt">ServiceFailed</span>.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:af7d243b2aad3ec0c6052323556b7dc01" id="r_af7d243b2aad3ec0c6052323556b7dc01"><td class="memItemLeft">constexpr auto&#160;</td><td class="memItemRight"><a class="el" href="#af7d243b2aad3ec0c6052323556b7dc01">morph::table::detail::kHashSeed</a> = static_cast&lt;std::size_t&gt;(0x9e3779b97f4a7c15ULL)</td></tr>
+<tr class="memdesc:af7d243b2aad3ec0c6052323556b7dc01"><td class="mdescLeft">&#160;</td><td class="mdescRight">The golden-ratio constant a hash combine mixes in, cut to the width of <span class="tt">std::size_t</span>.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Filter specs as data, compiled once and evaluated column at a time. </p>
 <p>A <span class="tt">FilterSpec</span> is plain data in the JSON shape of spec 7 §6, so a document can hold it, a user can save it and a server can receive it. Compiling it against a table's columns parses every value once for its column's kind; evaluating it narrows a candidate list one column at a time.</p>
 <p>Semantics, normative for every client and server:</p><ul>
 <li>the <span class="tt">include</span> entries of a column combine by <span class="tt">combine</span> (<span class="tt">any</span>, the default, or <span class="tt">all</span>); a match on an <span class="tt">exclude</span> entry rejects the row; columns, and groups, combine with each other by AND;</li>
-<li>a group matches a row when its entries match on any of its columns;</li>
+<li>a group counts the columns whose cell satisfies its entries against its quantifier (<span class="tt">any</span> by default), or in <span class="tt">Together</span> mode finds each entry in a column of its own; a match on one of its <span class="tt">exclude</span> entries rejects the row;</li>
 <li>no operator but <span class="tt">isEmpty</span> and <span class="tt">notEmpty</span> matches an empty or invalid cell;</li>
+<li>on an unloaded cell every column filter is unknown, <span class="tt">isEmpty</span>, <span class="tt">notEmpty</span> and <span class="tt">exclude</span> included: a row is rejected when any column filter or group rejects it, otherwise undecided when any is unknown, otherwise admitted, and a group admits a row as soon as one of its columns does;</li>
 <li>text operators compare through the collator's primary-strength fold unless the entry sets <span class="tt">caseSensitive</span>; <span class="tt">%</span> and <span class="tt">_</span> are ordinary characters.</li>
 </ul>
 <p>See <span class="tt">docs/spec/table/engine.md</span>. </p>
@@ -238,11 +282,130 @@ Functions</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00099">99</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a891b788383e8fbb96f81374b9645625a" name="a891b788383e8fbb96f81374b9645625a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a891b788383e8fbb96f81374b9645625a">&#9670;&#160;</a></span>GroupMode</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a891b788383e8fbb96f81374b9645625a">morph::table::GroupMode</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How a group's <span class="tt">include</span> entries are found among its columns. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a891b788383e8fbb96f81374b9645625aa168b82d33f8073018c50a4f658a02559" name="a891b788383e8fbb96f81374b9645625aa168b82d33f8073018c50a4f658a02559"></a>Columns&#160;</td><td class="fielddoc"><p>Count the columns whose cell satisfies the entries, against <span class="tt">match</span>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a891b788383e8fbb96f81374b9645625aa95d83e986c620800da3d39ffa4caeaa8" name="a891b788383e8fbb96f81374b9645625aa95d83e986c620800da3d39ffa4caeaa8"></a>Together&#160;</td><td class="fielddoc"><p>Every entry is found, each in a column of its own. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00120">120</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a06422fcfdddfad7c57c3418ffde61af7" name="a06422fcfdddfad7c57c3418ffde61af7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a06422fcfdddfad7c57c3418ffde61af7">&#9670;&#160;</a></span>Match</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a06422fcfdddfad7c57c3418ffde61af7">morph::table::Match</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What a filter says of a row whose cells may be unloaded. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a06422fcfdddfad7c57c3418ffde61af7abafd7322c6e97d25b6299b5d6fe8920b" name="a06422fcfdddfad7c57c3418ffde61af7abafd7322c6e97d25b6299b5d6fe8920b"></a>No&#160;</td><td class="fielddoc"><p>Rejected by what is loaded. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a06422fcfdddfad7c57c3418ffde61af7a93cba07454f06a4a960172bbd6e2a435" name="a06422fcfdddfad7c57c3418ffde61af7a93cba07454f06a4a960172bbd6e2a435"></a>Yes&#160;</td><td class="fielddoc"><p>Admitted by what is loaded. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a06422fcfdddfad7c57c3418ffde61af7a88183b946cc5f0e8c96b2e66e1c74a7e" name="a06422fcfdddfad7c57c3418ffde61af7a88183b946cc5f0e8c96b2e66e1c74a7e"></a>Unknown&#160;</td><td class="fielddoc"><p>Neither, until an unloaded cell loads: the row is undecided. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00233">233</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a26e9f2dfff1c1d6ec97300849b6c5d35" name="a26e9f2dfff1c1d6ec97300849b6c5d35"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a26e9f2dfff1c1d6ec97300849b6c5d35">&#9670;&#160;</a></span>compileFilter()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::expected&lt; CompiledFilter, TableError &gt; morph::table::compileFilter </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>spec</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>groups</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Compiles <code class="param">spec</code> against <code class="param">columns</code>. </p>
+<p>In a group, an entry whose operator a column's kind does not define, or whose value does not parse for it, does not apply to that column; it is an error only when it applies to none of the group's columns. A quick-search text therefore searches the text columns of a group that also holds numbers. A group with no include and no exclude entry compiles to nothing. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">spec</td><td>The filter. </td></tr>
+    <tr><td class="paramname">columns</td><td>The table's columns. </td></tr>
+    <tr><td class="paramname">services</td><td>The collator (values of text filters are folded with it) and date parser; null members mean their defaults. </td></tr>
+    <tr><td class="paramname">groups</td><td>The table's declared groups, which a group filter's <span class="tt">group</span> names. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The compiled filter, or the first error, naming its column. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01637">1637</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a18476c61e0f0c10480dcfd91a4a7a4ae" name="a18476c61e0f0c10480dcfd91a4a7a4ae"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a18476c61e0f0c10480dcfd91a4a7a4ae">&#9670;&#160;</a></span>readEntry()</h2>
 
@@ -280,7 +443,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The operator and operands, or <span class="tt">InvalidSpec</span> when the entry sets none or several. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00337">337</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01089">1089</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -321,7 +484,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when the operator applies to the kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00382">382</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01139">1139</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -368,10 +531,10 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Parses one operand for the column's kind into a slot of <code class="param">entry</code>. </p>
-<dl class="params"><dt>Parameters</dt><dd>
+<p>A <span class="tt">Measure</span> operand is a decimal, or a decimal, a space and a unit id (<span class="tt">detail::splitMeasureOperand</span>); its unit is live in <span class="tt">services.units</span>, its dimension allowed by the column, and its base amount fits. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">info</td><td>The column. </td></tr>
-    <tr><td class="paramname">services</td><td>Collator (text is folded with it) and date parser. </td></tr>
+    <tr><td class="paramname">services</td><td>Collator (text is folded with it), date parser and units. </td></tr>
     <tr><td class="paramname">text</td><td>The operand text. </td></tr>
     <tr><td class="paramname">slot</td><td>0, or 1 for the upper bound of <span class="tt">between</span>. </td></tr>
     <tr><td class="paramname">entry</td><td>Receives the parsed operand. </td></tr>
@@ -380,7 +543,60 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when the text does not parse for the kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00414">414</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01178">1178</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9f9465062eccf7fcb0f16b6adc56d705" name="a9f9465062eccf7fcb0f16b6adc56d705"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9f9465062eccf7fcb0f16b6adc56d705">&#9670;&#160;</a></span>compileValueSet()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::expected&lt; ValueSet, TableError &gt; morph::table::detail::compileValueSet </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; std::string const &gt;</td>          <td class="paramname"><span class="paramname"><em>members</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>info</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>caseSensitive</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Parses the members of a <span class="tt">oneOf</span> entry for one column into a set. </p>
+<p>Each member parses as <span class="tt">eq</span>'s operand does. On an integer or key column a member that is not a whole number is left out: it can never match, as <span class="tt">eq "1.5"</span> cannot. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">members</td><td>The members, as the filter spec gave them. </td></tr>
+    <tr><td class="paramname">info</td><td>The column. </td></tr>
+    <tr><td class="paramname">services</td><td>Collator (text is folded with it) and date parser. </td></tr>
+    <tr><td class="paramname">caseSensitive</td><td>Text members are kept as given. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The set, or <span class="tt">InvalidValue</span> naming the column when a member does not parse. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01254">1254</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -421,13 +637,13 @@ Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">entry</td><td>The entry. </td></tr>
     <tr><td class="paramname">info</td><td>The column. </td></tr>
-    <tr><td class="paramname">services</td><td>Collator and date parser. </td></tr>
+    <tr><td class="paramname">services</td><td>Collator, date parser and units. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The compiled entry, or the error naming the column. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The compiled entry, or the error naming the column: <span class="tt">SourceContract</span> for a <span class="tt">Measure</span> column without a unit registry, and <span class="tt">InvalidValue</span> for a <span class="tt">between</span> whose two measure operands are of two dimensions. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00467">467</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01307">1307</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -468,7 +684,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its index, or nothing. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00502">502</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01359">1359</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -504,7 +720,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00515">515</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01372">1372</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -557,7 +773,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Nothing, or the first entry's error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00525">525</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01382">1382</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -610,12 +826,159 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The compiled filter, or the first error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00544">544</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01401">1401</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a36d1d16b57905cd75fcd357ddc765d32" name="a36d1d16b57905cd75fcd357ddc765d32"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a36d1d16b57905cd75fcd357ddc765d32">&#9670;&#160;</a></span>compileGroup()</h2>
+<a id="a7f8d81cc878526b2c6a411153d363bb7" name="a7f8d81cc878526b2c6a411153d363bb7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7f8d81cc878526b2c6a411153d363bb7">&#9670;&#160;</a></span>indexEntry()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::table::detail::indexEntry </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html">CompiledFilter::Entry</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>entry</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>raw</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>info</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::uint32_t</td>          <td class="paramname"><span class="paramname"><em>bit</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d2/d44/classmorph_1_1table_1_1ValueIndex.html">ValueIndex</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>index</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Adds a compiled <span class="tt">eq</span> or <span class="tt">oneOf</span> entry's values to a group column's value index. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">entry</td><td>The compiled entry; not case-sensitive. </td></tr>
+    <tr><td class="paramname">raw</td><td>The entry as the spec gave it (a <span class="tt">oneOf</span>'s members are parsed again for the index). </td></tr>
+    <tr><td class="paramname">info</td><td>The column. </td></tr>
+    <tr><td class="paramname">services</td><td>Collator and date parser. </td></tr>
+    <tr><td class="paramname">bit</td><td>The entry's bit. </td></tr>
+    <tr><td class="paramname">index</td><td>The index to add to. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01425">1425</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4347e22ce3426a4d6f640089d03ea6c5" name="a4347e22ce3426a4d6f640089d03ea6c5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4347e22ce3426a4d6f640089d03ea6c5">&#9670;&#160;</a></span>compileGroupSide()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::expected&lt; void, TableError &gt; morph::table::detail::compileGroupSide </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>raw</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>info</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; std::size_t &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>appliesTo</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>lastError</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html">CompiledFilter::Entry</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>entries</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; std::uint32_t &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>bits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d2/d44/classmorph_1_1table_1_1ValueIndex.html">ValueIndex</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>index</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; std::size_t &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>tested</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Compiles one side of a group's entries for one column, appending what compiled to <code class="param">entries</code>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">raw</td><td>The side's entries, as the spec gave them. </td></tr>
+    <tr><td class="paramname">info</td><td>The column. </td></tr>
+    <tr><td class="paramname">services</td><td>Collator and date parser. </td></tr>
+    <tr><td class="paramname">appliesTo</td><td>Per entry, the columns it compiled on so far. </td></tr>
+    <tr><td class="paramname">lastError</td><td>The latest error of an entry that did not apply to a column. </td></tr>
+    <tr><td class="paramname">entries</td><td>Receives the compiled entries. </td></tr>
+    <tr><td class="paramname">bits</td><td>Receives each compiled entry's bit. </td></tr>
+    <tr><td class="paramname">index</td><td>Receives the values of the compiled <span class="tt">eq</span> and <span class="tt">oneOf</span> entries that are not case-sensitive. </td></tr>
+    <tr><td class="paramname">tested</td><td>Receives the place in <code class="param">entries</code> of every other compiled entry. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Nothing, or an error that is not one column's: <span class="tt">InvalidSpec</span> for an entry that sets no operator, or several, and <span class="tt">SourceContract</span> for a column read without what it needs. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01483">1483</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4bf4870f8d6e781b7bec8302033b6a8a" name="a4bf4870f8d6e781b7bec8302033b6a8a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4bf4870f8d6e781b7bec8302033b6a8a">&#9670;&#160;</a></span>compileGroup()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -636,7 +999,12 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>groups</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -646,70 +1014,24 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Compiles a group: per column, the entries that apply to it. </p>
-<dl class="params"><dt>Parameters</dt><dd>
+<p>Compiles a group: per column, the entries that apply to it, and a value index over them. </p>
+<p>Exactly one of <span class="tt">group</span> and <span class="tt">columns</span> names the columns (<span class="tt">InvalidSpec</span>); <span class="tt">group</span> resolves through <code class="param">groups</code> (<span class="tt">UnknownColumn</span> naming it) and a column named twice is <span class="tt">InvalidSpec</span>. <span class="tt">Together</span> takes 0, or 2 to k, include entries and at most 16 columns; <span class="tt">atLeast</span> and <span class="tt">exactly</span> take <span class="tt">0 &lt;= n &lt;= k</span> (<span class="tt">InvalidSpec</span>). More than 32 include entries, or 32 exclude entries, is <span class="tt">LimitExceeded</span>: each side's entries are bits of one 32-bit mask, and the bound is checked here because a filter set on an engine is compiled without a query's limits. In a group, an entry that does not apply to a column (its operator undefined, or its value not parsing, for the column's kind) is left out on that column, and is an error only when it applies to none. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">group</td><td>The group. </td></tr>
     <tr><td class="paramname">columns</td><td>The table's columns. </td></tr>
     <tr><td class="paramname">services</td><td>Collator and date parser. </td></tr>
+    <tr><td class="paramname">groups</td><td>The table's declared groups. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The compiled group, or an error when a column is unknown, an entry is malformed, or an entry applies to none of the group's columns. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The compiled group, or the first error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00567">567</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
-
-</div>
-</div>
-<a id="aef7b1ef0fe207b67f2c4d45e44939d94" name="aef7b1ef0fe207b67f2c4d45e44939d94"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aef7b1ef0fe207b67f2c4d45e44939d94">&#9670;&#160;</a></span>compileFilter()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::expected&lt; CompiledFilter, TableError &gt; morph::table::compileFilter </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>spec</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>&#160;)</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>Compiles <code class="param">spec</code> against <code class="param">columns</code>. </p>
-<p>In a group, an entry whose operator a column's kind does not define, or whose value does not parse for it, does not apply to that column; it is an error only when it applies to none of the group's columns. A quick-search text therefore searches the text columns of a group that also holds numbers. </p><dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">spec</td><td>The filter. </td></tr>
-    <tr><td class="paramname">columns</td><td>The table's columns. </td></tr>
-    <tr><td class="paramname">services</td><td>The collator (values of text filters are folded with it) and date parser; null members mean their defaults. </td></tr>
-  </table>
-  </dd>
-</dl>
-<dl class="section return"><dt>Returns</dt><dd>The compiled filter, or the first error, naming its column. </dd></dl>
-
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00618">618</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01528">1528</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a01a3418e5abe103ab0872f8a39ea0b61" name="a01a3418e5abe103ab0872f8a39ea0b61"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a01a3418e5abe103ab0872f8a39ea0b61">&#9670;&#160;</a></span>compileFilterGuarded()</h2>
+<a id="aa2678cdb0b58f5aec3f518e5c01cef6c" name="aa2678cdb0b58f5aec3f518e5c01cef6c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa2678cdb0b58f5aec3f518e5c01cef6c">&#9670;&#160;</a></span>compileFilterGuarded()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -730,7 +1052,12 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>groups</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -741,17 +1068,45 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p><span class="tt">compileFilter</span>, with an exception from the collator or the date parser returned as <span class="tt">ServiceFailed</span>. </p>
-<p>The one compile step <span class="tt">apply</span>, <span class="tt">Engine</span> and <span class="tt">planQuery</span> share, so a throwing service is an error value in all three. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>The one compile step <span class="tt">apply</span> and <span class="tt">Engine</span> share, so a throwing service is an error value in both. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">spec</td><td>The filter. </td></tr>
     <tr><td class="paramname">columns</td><td>The table's columns. </td></tr>
     <tr><td class="paramname">services</td><td>The collator and date parser; null members mean their defaults. </td></tr>
+    <tr><td class="paramname">groups</td><td>The table's declared groups. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The compiled filter, or the first error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00650">650</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l01671">1671</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="af7d243b2aad3ec0c6052323556b7dc01" name="af7d243b2aad3ec0c6052323556b7dc01"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af7d243b2aad3ec0c6052323556b7dc01">&#9670;&#160;</a></span>kHashSeed</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">auto morph::table::detail::kHashSeed = static_cast&lt;std::size_t&gt;(0x9e3779b97f4a7c15ULL)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The golden-ratio constant a hash combine mixes in, cut to the width of <span class="tt">std::size_t</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00254">254</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

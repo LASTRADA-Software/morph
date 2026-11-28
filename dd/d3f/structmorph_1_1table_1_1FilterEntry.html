@@ -126,6 +126,11 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dd/d3f/structm
 
 <p><code>#include &lt;<a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>&gt;</code></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
+Public Member Functions</h2></td></tr>
+<tr class="memitem:a5023149786dafd441fe70f80d06486fb" id="r_a5023149786dafd441fe70f80d06486fb"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a5023149786dafd441fe70f80d06486fb">operator==</a> (<a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &amp;other) const =default</td></tr>
+<tr class="memdesc:a5023149786dafd441fe70f80d06486fb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Member-wise equality.  <br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a785e0152327c393318f8c451adae6f05" id="r_a785e0152327c393318f8c451adae6f05"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a785e0152327c393318f8c451adae6f05">eq</a></td></tr>
@@ -154,13 +159,50 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:acee9f1e387bf422b03176a877daf419f"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">true</span>: the cell is not empty. Any column.  <br /></td></tr>
 <tr class="memitem:a0a6a36937d3cbebf2be324049968692b" id="r_a0a6a36937d3cbebf2be324049968692b"><td class="memItemLeft">std::optional&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0a6a36937d3cbebf2be324049968692b">caseSensitive</a></td></tr>
 <tr class="memdesc:a0a6a36937d3cbebf2be324049968692b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Text operators compare the text as given rather than folded.  <br /></td></tr>
+<tr class="memitem:a24da8a49cdfa8a70a5dde8c6ff8869c2" id="r_a24da8a49cdfa8a70a5dde8c6ff8869c2"><td class="memItemLeft">std::optional&lt; std::vector&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a24da8a49cdfa8a70a5dde8c6ff8869c2">oneOf</a></td></tr>
+<tr class="memdesc:a24da8a49cdfa8a70a5dde8c6ff8869c2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Matches a cell whose value equals any of these. Each is parsed for the column's kind, as <span class="tt"><a class="el" href="#a785e0152327c393318f8c451adae6f05" title="Equal to (text: at primary strength unless caseSensitive).">eq</a></span>'s operand is.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One filter condition. Exactly one operator member is set. </p>
 <p>Values are exact text, parsed for the column's kind when the filter is compiled: <span class="tt">"1.5"</span> for a decimal, <span class="tt">"2026-10-08"</span> for a date, <span class="tt">"true"</span> for a boolean. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00050">50</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
-</div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a5023149786dafd441fe70f80d06486fb" name="a5023149786dafd441fe70f80d06486fb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5023149786dafd441fe70f80d06486fb">&#9670;&#160;</a></span>operator==()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::table::FilterEntry::operator== </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>other</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel default">default</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Member-wise equality. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">other</td><td>The entry to compare with. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when every member matches. </dd></dl>
+
+</div>
+</div>
+<a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a785e0152327c393318f8c451adae6f05" name="a785e0152327c393318f8c451adae6f05"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a785e0152327c393318f8c451adae6f05">&#9670;&#160;</a></span>eq</h2>
 
@@ -175,7 +217,7 @@ Public Attributes</h2></td></tr>
 
 <p>Equal to (text: at primary strength unless <span class="tt"><a class="el" href="#a0a6a36937d3cbebf2be324049968692b" title="Text operators compare the text as given rather than folded.">caseSensitive</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -193,7 +235,7 @@ Public Attributes</h2></td></tr>
 
 <p>Not equal to. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -211,7 +253,7 @@ Public Attributes</h2></td></tr>
 
 <p>Less than. Numeric, date and date-time columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00056">56</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00067">67</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -229,7 +271,7 @@ Public Attributes</h2></td></tr>
 
 <p>Less than or equal to. Numeric, date and date-time columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00058">58</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00069">69</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -247,7 +289,7 @@ Public Attributes</h2></td></tr>
 
 <p>Greater than. Numeric, date and date-time columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00060">60</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00071">71</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -265,7 +307,7 @@ Public Attributes</h2></td></tr>
 
 <p>Greater than or equal to. Numeric, date and date-time columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00062">62</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -283,7 +325,7 @@ Public Attributes</h2></td></tr>
 
 <p>Between two values, both inclusive. Numeric, date and date-time columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00075">75</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -301,7 +343,7 @@ Public Attributes</h2></td></tr>
 
 <p>Text contains. Text columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -319,7 +361,7 @@ Public Attributes</h2></td></tr>
 
 <p>Text starts with. Text columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00079">79</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -337,7 +379,7 @@ Public Attributes</h2></td></tr>
 
 <p>Text ends with. Text columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00081">81</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -355,7 +397,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt">true</span>: the cell is empty. Any column. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00072">72</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00083">83</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -373,7 +415,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt">true</span>: the cell is not empty. Any column. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00074">74</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00085">85</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -391,7 +433,25 @@ Public Attributes</h2></td></tr>
 
 <p>Text operators compare the text as given rather than folded. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a24da8a49cdfa8a70a5dde8c6ff8869c2" name="a24da8a49cdfa8a70a5dde8c6ff8869c2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a24da8a49cdfa8a70a5dde8c6ff8869c2">&#9670;&#160;</a></span>oneOf</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;std::vector&lt;std::string&gt; &gt; morph::table::FilterEntry::oneOf</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Matches a cell whose value equals any of these. Each is parsed for the column's kind, as <span class="tt"><a class="el" href="#a785e0152327c393318f8c451adae6f05" title="Equal to (text: at primary strength unless caseSensitive).">eq</a></span>'s operand is. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

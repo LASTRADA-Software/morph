@@ -323,6 +323,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ad0aab0ab19d43a29248e8a7a68ddd7ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">The view node kinds of <span class="tt">ui/1</span>.  <br /></td></tr>
 <tr class="memitem:a4f06dbb7d6745e43eefd397f9bbd474e" id="r_a4f06dbb7d6745e43eefd397f9bbd474e"><td class="memItemLeft">MORPH_API std::vector&lt; std::string_view &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4f06dbb7d6745e43eefd397f9bbd474e">morph::ui::partKinds</a> ()</td></tr>
 <tr class="memdesc:a4f06dbb7d6745e43eefd397f9bbd474e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The part kinds of <span class="tt">ui/1</span>: the records inside a node or the head of a document (an action, a menu entry, a tool, a column, a series, …).  <br /></td></tr>
+<tr class="memitem:a9bb35789bb2d339989d94ec6ed9b49b3" id="r_a9bb35789bb2d339989d94ec6ed9b49b3"><td class="memItemLeft">MORPH_API std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9bb35789bb2d339989d94ec6ed9b49b3">morph::ui::tableQueryMembers</a> (std::string_view schemaJson)</td></tr>
+<tr class="memdesc:a9bb35789bb2d339989d94ec6ed9b49b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The top-level members of an action's request schema that hold a table query: each property marked <span class="tt">x-table</span> (<span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#aaf6536d1fafcd9f8f6fc735a97264d35" title="The schema keyword that marks a member of this type.">table::TableQuery::schemaMarker()</a></span>), in name order. A table over the action writes its query into the one member this names.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -373,7 +375,7 @@ Variables</h2></td></tr>
 
 <p>A command list, run as one batch. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00229">229</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00238">238</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -391,7 +393,7 @@ Variables</h2></td></tr>
 
 <p>A shared, immutable view node. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00379">379</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00388">388</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -430,7 +432,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00142">142</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -466,7 +468,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00216">216</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -542,7 +544,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00232">232</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00241">241</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -574,7 +576,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00325">325</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00334">334</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -606,7 +608,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00512">512</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00521">521</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -660,7 +662,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00691">691</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00700">700</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -704,7 +706,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00757">757</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00766">766</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -780,7 +782,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">name</code> is in <code class="param">names</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00772">772</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00781">781</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1076,6 +1078,40 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a9bb35789bb2d339989d94ec6ed9b49b3" name="a9bb35789bb2d339989d94ec6ed9b49b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9bb35789bb2d339989d94ec6ed9b49b3">&#9670;&#160;</a></span>tableQueryMembers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::vector&lt; std::string &gt; morph::ui::tableQueryMembers </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>schemaJson</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The top-level members of an action's request schema that hold a table query: each property marked <span class="tt">x-table</span> (<span class="tt">table::TableQuery::schemaMarker()</span>), in name order. A table over the action writes its query into the one member this names. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">schemaJson</td><td>The schema, as <span class="tt">Catalog::schema</span> answers it. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The members' names; empty when the text is not a schema object or no property is marked. </dd></dl>
+
+</div>
+</div>
 <a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
 <a id="a3dad84fd95ceb27c0a93bd2c55fa5c4b" name="a3dad84fd95ceb27c0a93bd2c55fa5c4b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3dad84fd95ceb27c0a93bd2c55fa5c4b">&#9670;&#160;</a></span>kVocabulary</h2>
@@ -1125,7 +1161,7 @@ Variables</h2></td></tr>
 
 <p>The most steps a guided tour has. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00557">557</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00566">566</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1151,7 +1187,7 @@ Variables</h2></td></tr>
 
 <p>The longest a guided tour's id is, in characters (<span class="tt">[a-z0-9-]</span>, so bytes too). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00560">560</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1177,7 +1213,7 @@ Variables</h2></td></tr>
 
 <p>The key is evaluated in the node's own scope (a dialog's, a row's), not the scope around it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00708">708</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00717">717</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1203,7 +1239,7 @@ Variables</h2></td></tr>
 
 <p>The key is required. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00710">710</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00719">719</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1229,7 +1265,7 @@ Variables</h2></td></tr>
 
 <p>The key's content is a boundary's <span class="tt">error</span>, where <span class="tt">boundary.error</span> and <span class="tt">retry</span> are valid. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00712">712</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00721">721</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1255,7 +1291,7 @@ Variables</h2></td></tr>
 
 <p>The node or part creates a scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00727">727</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00736">736</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1281,7 +1317,7 @@ Variables</h2></td></tr>
 
 <p>The scope it creates is a row scope, where <span class="tt">row</span> is valid. On a part without <span class="tt">kScope</span>, the part's inner keys are read in a row scope of their own that declares nothing: a chart series' per-point keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00730">730</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00739">739</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1307,7 +1343,7 @@ Variables</h2></td></tr>
 
 <p>It carries the input decorations <span class="tt">readonly</span>, <span class="tt">required</span>, <span class="tt">errors</span> and <span class="tt">stale</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00732">732</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00741">741</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1333,7 +1369,7 @@ Variables</h2></td></tr>
 
 <p>It is a part, not a node: it has no common properties. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00734">734</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00743">743</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1359,7 +1395,7 @@ Variables</h2></td></tr>
 
 <p>A command may write its draft with <span class="tt">set</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00736">736</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00745">745</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1385,7 +1421,7 @@ Variables</h2></td></tr>
 
 <p>Any path below its id is an element value (a form's fields). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00738">738</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00747">747</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1413,7 +1449,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p>Why an action bar takes no <span class="tt">gap</span>, and a horizontal <span class="tt">forEach</span> directly in it takes none either. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00753">753</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00762">762</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>

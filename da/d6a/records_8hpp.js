@@ -14,5 +14,6 @@ var records_8hpp =
     [ "morph::record::detail::applyKey", "da/d6a/records_8hpp.html#a2e2265c366bf6810a7576d6f7d1ce7e6", null ],
     [ "morph::record::detail::mutableRecordRegistry", "da/d6a/records_8hpp.html#ab6196702fb6020fb1670bbea5dfbd709", null ],
     [ "morph::record::detail::recordRegistry", "da/d6a/records_8hpp.html#a090439d44e04c1bf913032f128974d6f", null ],
-    [ "morph::record::detail::registerRecordOnce", "da/d6a/records_8hpp.html#ac86457e76a79f8c1bdf14989469778aa", null ]
+    [ "morph::record::detail::registerRecordOnce", "da/d6a/records_8hpp.html#ac86457e76a79f8c1bdf14989469778aa", null ],
+    [ "morph::record::detail::registerTableRecordOnce", "da/d6a/records_8hpp.html#a3d78d6ad4334664b13fee6527049e8e2", null ]
 ];

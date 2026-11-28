@@ -14,5 +14,7 @@ var preferences_8hpp =
     [ "morph::ui::registerPreferences", "df/d07/preferences_8hpp.html#ab2f4a5736d1febc25dd62d9c472d1781", null ],
     [ "morph::ui::kPreferencesModel", "df/d07/preferences_8hpp.html#a3c989af991fd9f4b2ea44b721a5e92b4", null ],
     [ "morph::ui::kMaxPrefNameBytes", "df/d07/preferences_8hpp.html#a4cf19b5b33ae15ccc5d0b8dfdc9fe2fc", null ],
-    [ "morph::ui::kMaxPrefPoints", "df/d07/preferences_8hpp.html#a1e90417709d090eb91c4c9401089d301", null ]
+    [ "morph::ui::kMaxPrefPoints", "df/d07/preferences_8hpp.html#a1e90417709d090eb91c4c9401089d301", null ],
+    [ "morph::ui::kTableStateModel", "df/d07/preferences_8hpp.html#a6c6718ab09454660bd7def4995c1e874", null ],
+    [ "morph::ui::kTableStateScopePrefix", "df/d07/preferences_8hpp.html#a2013ddb94fb59f8664bbfc4cb6cb076e", null ]
 ];

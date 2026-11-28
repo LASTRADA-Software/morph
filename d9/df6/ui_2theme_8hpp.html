@@ -228,6 +228,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a8f7a464b2f76b86e541112e0855a12e7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why a resolved theme names a keyword that is not drawn.  <br /></td></tr>
 <tr class="memitem:a5600ed36fe207a12294566e2e39b839e" id="r_a5600ed36fe207a12294566e2e39b839e"><td class="memItemLeft">MORPH_API std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5600ed36fe207a12294566e2e39b839e">morph::ui::detail::dimensionProblem</a> (<a class="el" href="#a078e0deb3d43df9e845ab42446c3aa55">TokenSet</a> const &amp;resolved)</td></tr>
 <tr class="memdesc:a5600ed36fe207a12294566e2e39b839e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why a resolved theme gives a dimension a negative length where the set takes none.  <br /></td></tr>
+<tr class="memitem:a1f57a25d38571098ea8948bf775756fa" id="r_a1f57a25d38571098ea8948bf775756fa"><td class="memItemLeft">MORPH_API std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1f57a25d38571098ea8948bf775756fa">morph::ui::detail::opacityProblem</a> (<a class="el" href="#a078e0deb3d43df9e845ab42446c3aa55">TokenSet</a> const &amp;resolved)</td></tr>
+<tr class="memdesc:a1f57a25d38571098ea8948bf775756fa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why a resolved theme gives an opacity outside 0 to 1.  <br /></td></tr>
 <tr class="memitem:af16d3c9ee1a98aec7b9b9526e4561d14" id="r_af16d3c9ee1a98aec7b9b9526e4561d14"><td class="memItemLeft">MORPH_API std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af16d3c9ee1a98aec7b9b9526e4561d14">morph::ui::detail::strokeProblem</a> (<a class="el" href="#a078e0deb3d43df9e845ab42446c3aa55">TokenSet</a> const &amp;resolved)</td></tr>
 <tr class="memdesc:af16d3c9ee1a98aec7b9b9526e4561d14"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why a resolved theme strokes an outline in a style that is not drawn.  <br /></td></tr>
 <tr class="memitem:a1ce7229fb6a77b547ff1dea086de7e8d" id="r_a1ce7229fb6a77b547ff1dea086de7e8d"><td class="memItemLeft">MORPH_API std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1ce7229fb6a77b547ff1dea086de7e8d">morph::ui::checkTheme</a> (<a class="el" href="../../d9/dcc/structmorph_1_1ui_1_1ThemeIndex.html">ThemeIndex</a> const &amp;index, <a class="el" href="#a9299a4c42ca59f4c30d103086a7f99e8">TokenFileLookup</a> const &amp;files)</td></tr>
@@ -242,7 +244,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a54dabca67a4754aaf3aeeb6d2a75c264" id="r_a54dabca67a4754aaf3aeeb6d2a75c264"><td class="memItemLeft">MORPH_API <a class="el" href="../../da/d96/structmorph_1_1ui_1_1ThemeValues.html">ThemeValues</a>&#160;</td><td class="memItemRight"><a class="el" href="#a54dabca67a4754aaf3aeeb6d2a75c264">morph::ui::themeValues</a> (<a class="el" href="#a078e0deb3d43df9e845ab42446c3aa55">TokenSet</a> const &amp;resolved={})</td></tr>
 <tr class="memdesc:a54dabca67a4754aaf3aeeb6d2a75c264"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fills the closed <span class="tt">ui-theme/1</span> set from a resolved theme.  <br /></td></tr>
 <tr class="memitem:a2cd897b0d548d7d366753a9d375884d7" id="r_a2cd897b0d548d7d366753a9d375884d7"><td class="memItemLeft">MORPH_API std::vector&lt; <a class="el" href="../../d9/d8a/structmorph_1_1ui_1_1UnreadThemeToken.html">UnreadThemeToken</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2cd897b0d548d7d366753a9d375884d7">morph::ui::unreadThemeTokens</a> (<a class="el" href="../../d9/dcc/structmorph_1_1ui_1_1ThemeIndex.html">ThemeIndex</a> const &amp;index, <a class="el" href="#a9299a4c42ca59f4c30d103086a7f99e8">TokenFileLookup</a> const &amp;files)</td></tr>
-<tr class="memdesc:a2cd897b0d548d7d366753a9d375884d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The tokens of a theme's files that nothing reads: neither a path of <span class="tt"><a class="el" href="#acb50e94599da4541dc77d37098af3d57" title="The closed ui-theme/1 token set, with the MorphUi defaults: the colour roles, the opacity and the spa...">kThemeTokens</a></span> nor reachable from one through aliases, a plain alias or one inside a composite value, followed transitively.  <br /></td></tr>
+<tr class="memdesc:a2cd897b0d548d7d366753a9d375884d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The tokens of a theme's files that nothing reads: neither a path of <span class="tt"><a class="el" href="#a4b7db3af5549b1cf35c185b36b7a62a4" title="The closed ui-theme/1 token set, with the MorphUi defaults: the colour roles, the opacity and the spa...">kThemeTokens</a></span> nor reachable from one through aliases, a plain alias or one inside a composite value, followed transitively.  <br /></td></tr>
 <tr class="memitem:adb209e933aee63599e4fc3047aacd309" id="r_adb209e933aee63599e4fc3047aacd309"><td class="memItemLeft">MORPH_API double&#160;</td><td class="memItemRight"><a class="el" href="#adb209e933aee63599e4fc3047aacd309">morph::ui::detail::luminance</a> (<a class="el" href="../../d9/d7c/structmorph_1_1ui_1_1Rgba.html">Rgba</a> color)</td></tr>
 <tr class="memdesc:adb209e933aee63599e4fc3047aacd309"><td class="mdescLeft">&#160;</td><td class="mdescRight">The WCAG 2 relative luminance of an opaque colour.  <br /></td></tr>
 <tr class="memitem:a65bf302578ee760b20e4493e85534aa6" id="r_a65bf302578ee760b20e4493e85534aa6"><td class="memItemLeft">MORPH_API double&#160;</td><td class="memItemRight"><a class="el" href="#a65bf302578ee760b20e4493e85534aa6">morph::ui::detail::contrastRatio</a> (<a class="el" href="../../d9/d7c/structmorph_1_1ui_1_1Rgba.html">Rgba</a> first, <a class="el" href="../../d9/d7c/structmorph_1_1ui_1_1Rgba.html">Rgba</a> second)</td></tr>
@@ -280,8 +282,10 @@ Variables</h2></td></tr>
 <tr class="memdesc:a7997fffeb54e73bd514ff5ea701f4c14"><td class="mdescLeft">&#160;</td><td class="mdescRight">The keyword tokens of the set.  <br /></td></tr>
 <tr class="memitem:aa9eb5854c42ca9bf3a7cd3497ac1b14b" id="r_aa9eb5854c42ca9bf3a7cd3497ac1b14b"><td class="memItemLeft">constexpr std::array&lt; std::string_view, 8 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa9eb5854c42ca9bf3a7cd3497ac1b14b">morph::ui::detail::kNonNegativePaths</a></td></tr>
 <tr class="memdesc:aa9eb5854c42ca9bf3a7cd3497ac1b14b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The dimension tokens of the set that may not be negative: an inset has no meaning below zero.  <br /></td></tr>
-<tr class="memitem:acb50e94599da4541dc77d37098af3d57" id="r_acb50e94599da4541dc77d37098af3d57"><td class="memItemLeft">constexpr std::array&lt; <a class="el" href="../../dc/dca/structmorph_1_1ui_1_1ThemeTokenSpec.html">ThemeTokenSpec</a>, 88 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acb50e94599da4541dc77d37098af3d57">morph::ui::kThemeTokens</a></td></tr>
-<tr class="memdesc:acb50e94599da4541dc77d37098af3d57"><td class="mdescLeft">&#160;</td><td class="mdescRight">The closed <span class="tt">ui-theme/1</span> token set, with the <span class="tt">MorphUi</span> defaults: the colour roles, the opacity and the spacing scale (<span class="tt">space.0</span> to <span class="tt">space.5</span>, one per spacing step) the built-in components read, and the semantic sets (<span class="tt">ok</span>, <span class="tt">warn</span>, <span class="tt">err</span>, <span class="tt">info</span> with <span class="tt">bg</span>, <span class="tt">border</span> and <span class="tt">dot</span>).  <br /></td></tr>
+<tr class="memitem:a67504f9009d177d9b0ada6a310b47e21" id="r_a67504f9009d177d9b0ada6a310b47e21"><td class="memItemLeft">constexpr std::array&lt; std::string_view, 2 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a67504f9009d177d9b0ada6a310b47e21">morph::ui::detail::kOpacityPaths</a> = {&quot;opacity.stale&quot;, &quot;opacity.muted&quot;}</td></tr>
+<tr class="memdesc:a67504f9009d177d9b0ada6a310b47e21"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number tokens of the set that are opacities: below 0 or above 1 draws nothing a theme could mean.  <br /></td></tr>
+<tr class="memitem:a4b7db3af5549b1cf35c185b36b7a62a4" id="r_a4b7db3af5549b1cf35c185b36b7a62a4"><td class="memItemLeft">constexpr auto&#160;</td><td class="memItemRight"><a class="el" href="#a4b7db3af5549b1cf35c185b36b7a62a4">morph::ui::kThemeTokens</a></td></tr>
+<tr class="memdesc:a4b7db3af5549b1cf35c185b36b7a62a4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The closed <span class="tt">ui-theme/1</span> token set, with the <span class="tt">MorphUi</span> defaults: the colour roles, the opacity and the spacing scale (<span class="tt">space.0</span> to <span class="tt">space.5</span>, one per spacing step) the built-in components read, and the semantic sets (<span class="tt">ok</span>, <span class="tt">warn</span>, <span class="tt">err</span>, <span class="tt">info</span> with <span class="tt">bg</span>, <span class="tt">border</span> and <span class="tt">dot</span>).  <br /></td></tr>
 <tr class="memitem:ad403b4e4dc551660a29a4f7b189a1c05" id="r_ad403b4e4dc551660a29a4f7b189a1c05"><td class="memItemLeft">constexpr std::array&lt; std::string_view, 8 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad403b4e4dc551660a29a4f7b189a1c05">morph::ui::detail::kReadTokenTypes</a></td></tr>
 <tr class="memdesc:ad403b4e4dc551660a29a4f7b189a1c05"><td class="mdescLeft">&#160;</td><td class="mdescRight">The <span class="tt">$type</span>s the set's kinds are read as.  <br /></td></tr>
 </table>
@@ -368,7 +372,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00304">304</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00313">313</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1026,6 +1030,40 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a1f57a25d38571098ea8948bf775756fa" name="a1f57a25d38571098ea8948bf775756fa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1f57a25d38571098ea8948bf775756fa">&#9670;&#160;</a></span>opacityProblem()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::optional&lt; std::string &gt; morph::ui::detail::opacityProblem </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a078e0deb3d43df9e845ab42446c3aa55">TokenSet</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>resolved</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Why a resolved theme gives an opacity outside 0 to 1. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">resolved</td><td>The resolved tokens. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The reason, such as <span class="tt">opacity.muted: must be between 0 and 1</span>, or nothing when every opacity of the set is in range. </dd></dl>
+
+</div>
+</div>
 <a id="af16d3c9ee1a98aec7b9b9526e4561d14" name="af16d3c9ee1a98aec7b9b9526e4561d14"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af16d3c9ee1a98aec7b9b9526e4561d14">&#9670;&#160;</a></span>strokeProblem()</h2>
 
@@ -1218,7 +1256,7 @@ template&lt;typename Read&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>What <code class="param">read</code> returns, or its empty value when the token is absent or of another type. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00605">605</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00622">622</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1802,8 +1840,8 @@ template&lt;typename Read&gt; </div>
 
 </div>
 </div>
-<a id="acb50e94599da4541dc77d37098af3d57" name="acb50e94599da4541dc77d37098af3d57"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#acb50e94599da4541dc77d37098af3d57">&#9670;&#160;</a></span>kThemeTokens</h2>
+<a id="a67504f9009d177d9b0ada6a310b47e21" name="a67504f9009d177d9b0ada6a310b47e21"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a67504f9009d177d9b0ada6a310b47e21">&#9670;&#160;</a></span>kOpacityPaths</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1812,7 +1850,33 @@ template&lt;typename Read&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::array&lt;ThemeTokenSpec, 88&gt; morph::ui::kThemeTokens</td>
+          <td class="memname">std::array&lt;std::string_view, 2&gt; morph::ui::detail::kOpacityPaths = {&quot;opacity.stale&quot;, &quot;opacity.muted&quot;}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The number tokens of the set that are opacities: below 0 or above 1 draws nothing a theme could mean. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00288">288</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4b7db3af5549b1cf35c185b36b7a62a4" name="a4b7db3af5549b1cf35c185b36b7a62a4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4b7db3af5549b1cf35c185b36b7a62a4">&#9670;&#160;</a></span>kThemeTokens</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">auto morph::ui::kThemeTokens</td>
         </tr>
       </table>
   </td>
@@ -1824,7 +1888,7 @@ template&lt;typename Read&gt; </div>
 
 <p>The closed <span class="tt">ui-theme/1</span> token set, with the <span class="tt">MorphUi</span> defaults: the colour roles, the opacity and the spacing scale (<span class="tt">space.0</span> to <span class="tt">space.5</span>, one per spacing step) the built-in components read, and the semantic sets (<span class="tt">ok</span>, <span class="tt">warn</span>, <span class="tt">err</span>, <span class="tt">info</span> with <span class="tt">bg</span>, <span class="tt">border</span> and <span class="tt">dot</span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00352">352</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00361">361</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1852,7 +1916,7 @@ template&lt;typename Read&gt; </div>
 </div><!-- fragment -->
 <p>The <span class="tt">$type</span>s the set's kinds are read as. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00625">625</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00642">642</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>

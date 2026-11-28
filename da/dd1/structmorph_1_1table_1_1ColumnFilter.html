@@ -126,6 +126,11 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('da/dd1/structm
 
 <p><code>#include &lt;<a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>&gt;</code></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
+Public Member Functions</h2></td></tr>
+<tr class="memitem:a04f7c3417a4faca73fd9647922a53764" id="r_a04f7c3417a4faca73fd9647922a53764"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a04f7c3417a4faca73fd9647922a53764">operator==</a> (<a class="el" href="../../da/dd1/structmorph_1_1table_1_1ColumnFilter.html">ColumnFilter</a> const &amp;other) const =default</td></tr>
+<tr class="memdesc:a04f7c3417a4faca73fd9647922a53764"><td class="mdescLeft">&#160;</td><td class="mdescRight">Member-wise equality.  <br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a0232f6d7ae6e18199c9d3faccfe86393" id="r_a0232f6d7ae6e18199c9d3faccfe86393"><td class="memItemLeft"><a class="el" href="../../d1/dd2/filter_8hpp.html#a96046fd74330a53f1e1767abae73d519">Combine</a>&#160;</td><td class="memItemRight"><a class="el" href="#a0232f6d7ae6e18199c9d3faccfe86393">combine</a> = <a class="el" href="../../d1/dd2/filter_8hpp.html#a96046fd74330a53f1e1767abae73d519aed36a1ef76a59ee3f15180e0441188ad">Combine::Any</a></td></tr>
@@ -138,8 +143,43 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The filter on one column. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00086">86</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
-</div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00105">105</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a04f7c3417a4faca73fd9647922a53764" name="a04f7c3417a4faca73fd9647922a53764"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a04f7c3417a4faca73fd9647922a53764">&#9670;&#160;</a></span>operator==()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::table::ColumnFilter::operator== </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/dd1/structmorph_1_1table_1_1ColumnFilter.html">ColumnFilter</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>other</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel default">default</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Member-wise equality. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">other</td><td>The filter to compare with. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when every member matches. </dd></dl>
+
+</div>
+</div>
+<a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a0232f6d7ae6e18199c9d3faccfe86393" name="a0232f6d7ae6e18199c9d3faccfe86393"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0232f6d7ae6e18199c9d3faccfe86393">&#9670;&#160;</a></span>combine</h2>
 
@@ -154,7 +194,7 @@ Public Attributes</h2></td></tr>
 
 <p>How <span class="tt"><a class="el" href="#a3eb9c87ed3b92818f938eefcb64593a9" title="Conditions a row must meet (combined by combine); empty means no condition.">include</a></span> entries combine. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00107">107</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -172,7 +212,7 @@ Public Attributes</h2></td></tr>
 
 <p>Conditions a row must meet (combined by <span class="tt"><a class="el" href="#a0232f6d7ae6e18199c9d3faccfe86393" title="How include entries combine.">combine</a></span>); empty means no condition. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00109">109</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -190,7 +230,7 @@ Public Attributes</h2></td></tr>
 
 <p>Conditions that reject a row when any matches. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00111">111</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

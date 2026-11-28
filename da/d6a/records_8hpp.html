@@ -181,6 +181,9 @@ Functions</h2></td></tr>
 <tr class="memitem:ac86457e76a79f8c1bdf14989469778aa" id="r_ac86457e76a79f8c1bdf14989469778aa"><td class="memTemplParams" colspan="2">template&lt;typename T, typename... Opts&gt; </td></tr>
 <tr class="memitem:ac86457e76a79f8c1bdf14989469778aa template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ac86457e76a79f8c1bdf14989469778aa">morph::record::detail::registerRecordOnce</a> (std::string_view name) noexcept</td></tr>
 <tr class="memdesc:ac86457e76a79f8c1bdf14989469778aa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Static-init helper for <span class="tt"><a class="el" href="#a0830c2ad91fb179514eb8103710496e8" title="Registers a record type under a wire name, with optional key, derivation and privacy options.">BRIDGE_REGISTER_RECORD</a></span>.  <br /></td></tr>
+<tr class="memitem:a3d78d6ad4334664b13fee6527049e8e2" id="r_a3d78d6ad4334664b13fee6527049e8e2"><td class="memTemplParams" colspan="2">template&lt;typename T, typename... Opts&gt; </td></tr>
+<tr class="memitem:a3d78d6ad4334664b13fee6527049e8e2 template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a3d78d6ad4334664b13fee6527049e8e2">morph::record::detail::registerTableRecordOnce</a> (std::string const &amp;name) noexcept</td></tr>
+<tr class="memdesc:a3d78d6ad4334664b13fee6527049e8e2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Static-init helper for <span class="tt">BRIDGE_REGISTER_TABLE</span>: registers a table's record.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The registry of record types: the rows a server can push changes about.</p>
@@ -226,7 +229,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00237">237</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -265,7 +268,7 @@ template&lt;typename K&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True when the raw key type is <span class="tt">std::string</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00107">107</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +313,7 @@ template&lt;typename Class, typename Member&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The glaze JSON key of the member, or empty when glaze does not reflect it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00116">116</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00122">122</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -348,7 +351,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The index, or <span class="tt">glz::reflect&lt;T&gt;::keys.size()</span> when no member is named <span class="tt">id</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00138">138</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -384,7 +387,7 @@ template&lt;typename T, typename... Opts&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00153">153</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00159">159</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -434,7 +437,7 @@ template&lt;typename T, typename... Opts&gt; </div>
 <p>The records declared so far, raw and unvalidated. </p>
 <dl class="section return"><dt>Returns</dt><dd>The entries in registration order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00189">189</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -479,7 +482,52 @@ template&lt;typename T, typename... Opts&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00197">197</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00203">203</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3d78d6ad4334664b13fee6527049e8e2" name="a3d78d6ad4334664b13fee6527049e8e2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3d78d6ad4334664b13fee6527049e8e2">&#9670;&#160;</a></span>registerTableRecordOnce()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename T, typename... Opts&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::record::detail::registerTableRecordOnce </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>name</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Static-init helper for <span class="tt">BRIDGE_REGISTER_TABLE</span>: registers a table's record. </p>
+<p>The record is keyed by <span class="tt">key</span>, the member a <span class="tt">ChangedRow</span> names its row by, and marked <span class="tt">table</span>. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">T</td><td>The table's tag type, <span class="tt"><a class="el" href="../../d5/db6/structmorph_1_1table_1_1TableOf.html" title="A table&#39;s record type: a tag made from the table&#39;s function, distinct for each table.">morph::table::TableOf</a>&lt;fn&gt;</span>. </td></tr>
+    <tr><td class="paramname">Opts</td><td>Any of <span class="tt">privateKeys</span> and <span class="tt">derivedFrom&lt;&gt;</span>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">name</td><td>The record's wire name, <span class="tt">&lt;model type&gt;.&lt;id of the table&gt;</span>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00233">233</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>

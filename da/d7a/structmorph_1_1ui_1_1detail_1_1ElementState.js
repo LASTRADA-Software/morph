@@ -22,7 +22,13 @@ var structmorph_1_1ui_1_1detail_1_1ElementState =
     [ "rows", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a1e5d0c426d2c18cfb40a25d020127438", null ],
     [ "sortBound", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a523ca3ee06ff2a4cf7de5588367c8a13", null ],
     [ "view", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a90b6802c7cbbe5e8e7c9e99e3bfc1cbe", null ],
+    [ "tableRows", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a1d1558411b0825516199ae1ffea6d166", null ],
+    [ "tableWindow", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#ad216c42aca15f1af97d8a1a4929da580", null ],
     [ "form", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a71536346fc591492bee40816ec25796a", null ],
     [ "collection", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a2386249559cbedb11911818a512e2c09", null ],
-    [ "wizard", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a61861dd646bf624c7790632dcccdd9f5", null ]
+    [ "wizard", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a61861dd646bf624c7790632dcccdd9f5", null ],
+    [ "modelTable", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a4f9931cde1a3b952a2faceaa0463e4a7", null ],
+    [ "rowsTable", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a3d8dd92a51dcddfd587c672cd97bfc6f", null ],
+    [ "gridTable", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#acc110d0a7033a2114cb7e0cf04e4d5ad", null ],
+    [ "fieldGrids", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#abaf9f095f46ba49bc210a5a5d8ade744", null ]
 ];

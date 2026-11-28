@@ -122,9 +122,11 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d3/da0/change_
 <div class="contents">
 <div class="textblock"><code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
+<code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;glaze/glaze.hpp&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
+<code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
 </div>
 <p><a href="../../d3/da0/change__types_8hpp_source.html">Go to the source code of this file.</a></p>
@@ -137,6 +139,13 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A change to the state of one model instance.  <a href="../../dd/dbe/structmorph_1_1effects_1_1InstanceChange.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aeffects_3A_3AChanges" id="r_morph_3A_3Aeffects_3A_3AChanges"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html">morph::effects::Changes</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What one successful execute changed.  <a href="../../dc/d63/structmorph_1_1effects_1_1Changes.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aeffects_3A_3AIChangeObserver" id="r_morph_3A_3Aeffects_3A_3AIChangeObserver"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d7f/classmorph_1_1effects_1_1IChangeObserver.html">morph::effects::IChangeObserver</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Something a server tells of every change an execute or a time fact derived, before the change's events are queued: a server-side cache that must drop what the change made wrong.  <a href="../../d6/d7f/classmorph_1_1effects_1_1IChangeObserver.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
+Typedefs</h2></td></tr>
+<tr class="memitem:acb2191107f179829566c1e05fedb460b" id="r_acb2191107f179829566c1e05fedb460b"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#acb2191107f179829566c1e05fedb460b">morph::effects::AnnounceSink</a> = std::function&lt;void(std::string_view record, std::optional&lt;std::vector&lt;glz::raw_json&gt;&gt; keys)&gt;</td></tr>
+<tr class="memdesc:acb2191107f179829566c1e05fedb460b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reports a change to rows of a record that no execute made: what a server gives an attached observer.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -147,7 +156,27 @@ Variables</h2></td></tr>
 <div class="textblock"><p>The plain data a derived change is made of. This header includes nothing of the registry or the forms layer, so the wire types can use it. </p>
 
 <p class="definition">Definition in file <a class="el" href="../../d3/da0/change__types_8hpp_source.html">change_types.hpp</a>.</p>
-</div><a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+</div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
+<a id="acb2191107f179829566c1e05fedb460b" name="acb2191107f179829566c1e05fedb460b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acb2191107f179829566c1e05fedb460b">&#9670;&#160;</a></span>AnnounceSink</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#acb2191107f179829566c1e05fedb460b">morph::effects::AnnounceSink</a> = std::function&lt;void(std::string_view record, std::optional&lt;std::vector&lt;glz::raw_json&gt;&gt; keys)&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Reports a change to rows of a record that no execute made: what a server gives an attached observer. </p>
+<p>The first argument is the record's wire name; the second the changed rows' keys as raw JSON, absent for the whole type. Callable from any thread; it holds the server weakly and does nothing once the server is gone. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d3/da0/change__types_8hpp_source.html#l00060">60</a> of file <a class="el" href="../../d3/da0/change__types_8hpp_source.html">change_types.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
 <a id="a4c70cdce5ca04496d52bb451d30f13b3" name="a4c70cdce5ca04496d52bb451d30f13b3"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4c70cdce5ca04496d52bb451d30f13b3">&#9670;&#160;</a></span>kMaxChangeKeys</h2>
 
@@ -171,7 +200,7 @@ Variables</h2></td></tr>
 <p>The most keys one <span class="tt">RecordChange</span> carries. </p>
 <p>The wire readers refuse a record entry with more keys, so a producer never emits one: a change that would name more rows is reported as a whole-type change (keys absent), which over-notifies but never misses. The bound keeps one peer-supplied list from forcing an unbounded allocation. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/da0/change__types_8hpp_source.html#l00022">22</a> of file <a class="el" href="../../d3/da0/change__types_8hpp_source.html">change_types.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/da0/change__types_8hpp_source.html#l00024">24</a> of file <a class="el" href="../../d3/da0/change__types_8hpp_source.html">change_types.hpp</a>.</p>
 
 </div>
 </div>

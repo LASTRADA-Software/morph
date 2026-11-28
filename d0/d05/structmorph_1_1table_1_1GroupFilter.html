@@ -121,25 +121,92 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/d05/structm
 </div><!--header-->
 <div class="contents">
 
-<p>A filter over several columns: a row matches when the entries match on any of them, which is what a quick-search box needs.  
+<p>A filter over several columns, named by a declared group or listed: in <span class="tt">Columns</span> mode a row passes when the number of columns whose cell satisfies <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span> meets <span class="tt"><a class="el" href="#afa38035d9225cb5596791f1657c967d9" title="Columns mode: how many columns must satisfy include.">match</a></span>; in <span class="tt">Together</span> mode when each <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span> entry matches a column of its own. A match on an <span class="tt"><a class="el" href="#aa7e2b73c4728c92b4c24358d497d35a5" title="Conditions that reject a row when any matches in any of the columns.">exclude</a></span> entry in any column rejects the row.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>&gt;</code></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
+Public Member Functions</h2></td></tr>
+<tr class="memitem:a6aa7105f04d9effb033faab984281d5f" id="r_a6aa7105f04d9effb033faab984281d5f"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a6aa7105f04d9effb033faab984281d5f">operator==</a> (<a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html">GroupFilter</a> const &amp;other) const =default</td></tr>
+<tr class="memdesc:a6aa7105f04d9effb033faab984281d5f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Member-wise equality.  <br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
+<tr class="memitem:a0cec4c8c660688e3288a07d2eac52d3c" id="r_a0cec4c8c660688e3288a07d2eac52d3c"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a0cec4c8c660688e3288a07d2eac52d3c">group</a></td></tr>
+<tr class="memdesc:a0cec4c8c660688e3288a07d2eac52d3c"><td class="mdescLeft">&#160;</td><td class="mdescRight">A declared group's id; or empty, and <span class="tt"><a class="el" href="#a9dc71a3e3fd11a95b250a2216ee45661" title="The columns, when group is empty.">columns</a></span> lists the columns.  <br /></td></tr>
 <tr class="memitem:a9dc71a3e3fd11a95b250a2216ee45661" id="r_a9dc71a3e3fd11a95b250a2216ee45661"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9dc71a3e3fd11a95b250a2216ee45661">columns</a></td></tr>
-<tr class="memdesc:a9dc71a3e3fd11a95b250a2216ee45661"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns searched.  <br /></td></tr>
+<tr class="memdesc:a9dc71a3e3fd11a95b250a2216ee45661"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns, when <span class="tt"><a class="el" href="#a0cec4c8c660688e3288a07d2eac52d3c" title="A declared group&#39;s id; or empty, and columns lists the columns.">group</a></span> is empty.  <br /></td></tr>
+<tr class="memitem:afe3796c6b0db555a5af76415d9d5efbf" id="r_afe3796c6b0db555a5af76415d9d5efbf"><td class="memItemLeft"><a class="el" href="../../d1/dd2/filter_8hpp.html#a891b788383e8fbb96f81374b9645625a">GroupMode</a>&#160;</td><td class="memItemRight"><a class="el" href="#afe3796c6b0db555a5af76415d9d5efbf">mode</a> = <a class="el" href="../../d1/dd2/filter_8hpp.html#a891b788383e8fbb96f81374b9645625aa168b82d33f8073018c50a4f658a02559">GroupMode::Columns</a></td></tr>
+<tr class="memdesc:afe3796c6b0db555a5af76415d9d5efbf"><td class="mdescLeft">&#160;</td><td class="mdescRight">How <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span> entries are found among the columns.  <br /></td></tr>
+<tr class="memitem:afa38035d9225cb5596791f1657c967d9" id="r_afa38035d9225cb5596791f1657c967d9"><td class="memItemLeft"><a class="el" href="../../dd/d06/structmorph_1_1table_1_1ColumnCount.html">ColumnCount</a>&#160;</td><td class="memItemRight"><a class="el" href="#afa38035d9225cb5596791f1657c967d9">match</a></td></tr>
+<tr class="memdesc:afa38035d9225cb5596791f1657c967d9"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">Columns</span> mode: how many columns must satisfy <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span>.  <br /></td></tr>
 <tr class="memitem:a8727c32ec2af8796af027bc943d9a857" id="r_a8727c32ec2af8796af027bc943d9a857"><td class="memItemLeft"><a class="el" href="../../d1/dd2/filter_8hpp.html#a96046fd74330a53f1e1767abae73d519">Combine</a>&#160;</td><td class="memItemRight"><a class="el" href="#a8727c32ec2af8796af027bc943d9a857">combine</a> = <a class="el" href="../../d1/dd2/filter_8hpp.html#a96046fd74330a53f1e1767abae73d519aed36a1ef76a59ee3f15180e0441188ad">Combine::Any</a></td></tr>
-<tr class="memdesc:a8727c32ec2af8796af027bc943d9a857"><td class="mdescLeft">&#160;</td><td class="mdescRight">How <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions.">include</a></span> entries combine on one column.  <br /></td></tr>
+<tr class="memdesc:a8727c32ec2af8796af027bc943d9a857"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">Columns</span> mode: how one column's cell must satisfy <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span>.  <br /></td></tr>
 <tr class="memitem:a53a6039c9d005c9abcea122aae4851ea" id="r_a53a6039c9d005c9abcea122aae4851ea"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea">include</a></td></tr>
-<tr class="memdesc:a53a6039c9d005c9abcea122aae4851ea"><td class="mdescLeft">&#160;</td><td class="mdescRight">The conditions.  <br /></td></tr>
+<tr class="memdesc:a53a6039c9d005c9abcea122aae4851ea"><td class="mdescLeft">&#160;</td><td class="mdescRight">The conditions; empty means the group's <span class="tt"><a class="el" href="#aa7e2b73c4728c92b4c24358d497d35a5" title="Conditions that reject a row when any matches in any of the columns.">exclude</a></span> alone decides.  <br /></td></tr>
+<tr class="memitem:aa7e2b73c4728c92b4c24358d497d35a5" id="r_aa7e2b73c4728c92b4c24358d497d35a5"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa7e2b73c4728c92b4c24358d497d35a5">exclude</a></td></tr>
+<tr class="memdesc:aa7e2b73c4728c92b4c24358d497d35a5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Conditions that reject a row when any matches in any of the columns.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>A filter over several columns: a row matches when the entries match on any of them, which is what a quick-search box needs. </p>
+<div class="textblock"><p>A filter over several columns, named by a declared group or listed: in <span class="tt">Columns</span> mode a row passes when the number of columns whose cell satisfies <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span> meets <span class="tt"><a class="el" href="#afa38035d9225cb5596791f1657c967d9" title="Columns mode: how many columns must satisfy include.">match</a></span>; in <span class="tt">Together</span> mode when each <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span> entry matches a column of its own. A match on an <span class="tt"><a class="el" href="#aa7e2b73c4728c92b4c24358d497d35a5" title="Conditions that reject a row when any matches in any of the columns.">exclude</a></span> entry in any column rejects the row. </p>
+<p>A filter that sets only <span class="tt"><a class="el" href="#a9dc71a3e3fd11a95b250a2216ee45661" title="The columns, when group is empty.">columns</a></span>, <span class="tt"><a class="el" href="#a8727c32ec2af8796af027bc943d9a857" title="Columns mode: how one column&#39;s cell must satisfy include.">combine</a></span> and <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span> is the plain group: the entries match on any of the columns, which is what a quick-search box needs. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00097">97</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
-</div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00193">193</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a6aa7105f04d9effb033faab984281d5f" name="a6aa7105f04d9effb033faab984281d5f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6aa7105f04d9effb033faab984281d5f">&#9670;&#160;</a></span>operator==()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::table::GroupFilter::operator== </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html">GroupFilter</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>other</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel default">default</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Member-wise equality. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">other</td><td>The filter to compare with. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when every member matches. </dd></dl>
+
+</div>
+</div>
+<a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<a id="a0cec4c8c660688e3288a07d2eac52d3c" name="a0cec4c8c660688e3288a07d2eac52d3c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0cec4c8c660688e3288a07d2eac52d3c">&#9670;&#160;</a></span>group</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::table::GroupFilter::group</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A declared group's id; or empty, and <span class="tt"><a class="el" href="#a9dc71a3e3fd11a95b250a2216ee45661" title="The columns, when group is empty.">columns</a></span> lists the columns. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a9dc71a3e3fd11a95b250a2216ee45661" name="a9dc71a3e3fd11a95b250a2216ee45661"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9dc71a3e3fd11a95b250a2216ee45661">&#9670;&#160;</a></span>columns</h2>
 
@@ -152,9 +219,45 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The columns searched. </p>
+<p>The columns, when <span class="tt"><a class="el" href="#a0cec4c8c660688e3288a07d2eac52d3c" title="A declared group&#39;s id; or empty, and columns lists the columns.">group</a></span> is empty. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00099">99</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00197">197</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="afe3796c6b0db555a5af76415d9d5efbf" name="afe3796c6b0db555a5af76415d9d5efbf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afe3796c6b0db555a5af76415d9d5efbf">&#9670;&#160;</a></span>mode</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dd2/filter_8hpp.html#a891b788383e8fbb96f81374b9645625a">GroupMode</a> morph::table::GroupFilter::mode = <a class="el" href="../../d1/dd2/filter_8hpp.html#a891b788383e8fbb96f81374b9645625aa168b82d33f8073018c50a4f658a02559">GroupMode::Columns</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span> entries are found among the columns. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00199">199</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="afa38035d9225cb5596791f1657c967d9" name="afa38035d9225cb5596791f1657c967d9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afa38035d9225cb5596791f1657c967d9">&#9670;&#160;</a></span>match</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dd/d06/structmorph_1_1table_1_1ColumnCount.html">ColumnCount</a> morph::table::GroupFilter::match</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><span class="tt">Columns</span> mode: how many columns must satisfy <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00201">201</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -170,9 +273,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>How <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions.">include</a></span> entries combine on one column. </p>
+<p><span class="tt">Columns</span> mode: how one column's cell must satisfy <span class="tt"><a class="el" href="#a53a6039c9d005c9abcea122aae4851ea" title="The conditions; empty means the group&#39;s exclude alone decides.">include</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00203">203</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -188,9 +291,27 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The conditions. </p>
+<p>The conditions; empty means the group's <span class="tt"><a class="el" href="#aa7e2b73c4728c92b4c24358d497d35a5" title="Conditions that reject a row when any matches in any of the columns.">exclude</a></span> alone decides. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00103">103</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00205">205</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa7e2b73c4728c92b4c24358d497d35a5" name="aa7e2b73c4728c92b4c24358d497d35a5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa7e2b73c4728c92b4c24358d497d35a5">&#9670;&#160;</a></span>exclude</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../dd/d3f/structmorph_1_1table_1_1FilterEntry.html">FilterEntry</a>&gt; morph::table::GroupFilter::exclude</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Conditions that reject a row when any matches in any of the columns. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

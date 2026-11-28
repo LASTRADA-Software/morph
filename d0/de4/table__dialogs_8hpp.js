@@ -1,0 +1,27 @@
+var table__dialogs_8hpp =
+[
+    [ "morph::ui::ChooserColumn", "da/da6/structmorph_1_1ui_1_1ChooserColumn.html", "da/da6/structmorph_1_1ui_1_1ChooserColumn" ],
+    [ "morph::ui::ChooserGroup", "d6/d6e/structmorph_1_1ui_1_1ChooserGroup.html", "d6/d6e/structmorph_1_1ui_1_1ChooserGroup" ],
+    [ "morph::ui::ChooserState", "d1/d1e/structmorph_1_1ui_1_1ChooserState.html", "d1/d1e/structmorph_1_1ui_1_1ChooserState" ],
+    [ "morph::ui::GroupDraft", "d9/d65/structmorph_1_1ui_1_1GroupDraft.html", "d9/d65/structmorph_1_1ui_1_1GroupDraft" ],
+    [ "morph::ui::ColumnChooserView", "d5/d3f/structmorph_1_1ui_1_1ColumnChooserView.html", "d5/d3f/structmorph_1_1ui_1_1ColumnChooserView" ],
+    [ "morph::ui::SetSortColumn", "d3/dd7/structmorph_1_1ui_1_1SetSortColumn.html", "d3/dd7/structmorph_1_1ui_1_1SetSortColumn" ],
+    [ "morph::ui::SetSortDirection", "d0/d9c/structmorph_1_1ui_1_1SetSortDirection.html", "d0/d9c/structmorph_1_1ui_1_1SetSortDirection" ],
+    [ "morph::ui::MoveSortKey", "db/dd7/structmorph_1_1ui_1_1MoveSortKey.html", "db/dd7/structmorph_1_1ui_1_1MoveSortKey" ],
+    [ "morph::ui::RemoveSortKey", "d7/db2/structmorph_1_1ui_1_1RemoveSortKey.html", "d7/db2/structmorph_1_1ui_1_1RemoveSortKey" ],
+    [ "morph::ui::AddSortKey", "de/d6b/structmorph_1_1ui_1_1AddSortKey.html", null ],
+    [ "morph::ui::SortColumnOption", "d5/d96/structmorph_1_1ui_1_1SortColumnOption.html", "d5/d96/structmorph_1_1ui_1_1SortColumnOption" ],
+    [ "morph::ui::SortDialogKey", "de/d51/structmorph_1_1ui_1_1SortDialogKey.html", "de/d51/structmorph_1_1ui_1_1SortDialogKey" ],
+    [ "morph::ui::SortDialogView", "d4/d23/structmorph_1_1ui_1_1SortDialogView.html", "d4/d23/structmorph_1_1ui_1_1SortDialogView" ],
+    [ "morph::ui::ViewNameDialogView", "d5/d16/structmorph_1_1ui_1_1ViewNameDialogView.html", "d5/d16/structmorph_1_1ui_1_1ViewNameDialogView" ],
+    [ "morph::ui::SortEdit", "d0/de4/table__dialogs_8hpp.html#aebbff9266dda10fcf1ae063983212233", null ],
+    [ "morph::ui::chooserState", "d0/de4/table__dialogs_8hpp.html#a75c7560f7c41ebe13a80cf30fbdb3bff", null ],
+    [ "morph::ui::chooserGroupText", "d0/de4/table__dialogs_8hpp.html#a218f44cb229465ac5210f547348f6442", null ],
+    [ "morph::ui::canFormGroup", "d0/de4/table__dialogs_8hpp.html#a4f2e87d83aadf7cc2acf78cf593a8991", null ],
+    [ "morph::ui::columnChooser", "d0/de4/table__dialogs_8hpp.html#a9b4aa3ed6767291b9514d648e8f55ffa", null ],
+    [ "morph::ui::applySortEdit", "d0/de4/table__dialogs_8hpp.html#a4ef8d62664f9fc67e78cccf25a923ed9", null ],
+    [ "morph::ui::sortDialogKeys", "d0/de4/table__dialogs_8hpp.html#a0f5cd3d1be5de6fe0600837841e0c3db", null ],
+    [ "morph::ui::sortDialog", "d0/de4/table__dialogs_8hpp.html#a40e6eb35ddf36facb3df157f34348402", null ],
+    [ "morph::ui::blankViewName", "d0/de4/table__dialogs_8hpp.html#a086f871c6b117b91368307b67e3dc7d6", null ],
+    [ "morph::ui::viewNameDialog", "d0/de4/table__dialogs_8hpp.html#a056d3c555430cd94c15cdd83ff71ff58", null ]
+];

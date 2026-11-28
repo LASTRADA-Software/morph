@@ -223,11 +223,15 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 <tr class="memdesc:a78d8a5bc452f99b64b0e44c27de571b0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The width class of the surface this backend draws on, now: <span class="tt">compact</span>, <span class="tt">medium</span> or <span class="tt">expanded</span> (<span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a89aa196c5dae970e88e32ce861f11346" title="A width in the vocabulary&#39;s units (what fixed(n) counts) as a width class: compact below 80 units,...">widthClassOf</a></span>), what <span class="tt">{"env": "<a class="el" href="#a78d8a5bc452f99b64b0e44c27de571b0" title="The width class of the surface this backend draws on, now: compact, medium or expanded (widthClassOf)...">widthClass</a>"}</span> reads.  <br /></td></tr>
 <tr class="memitem:a82ed4d3c4bcc1d720cd6db5a7824e324" id="r_a82ed4d3c4bcc1d720cd6db5a7824e324"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a82ed4d3c4bcc1d720cd6db5a7824e324">setOnWidthClass</a> (std::function&lt; void(std::string const &amp;)&gt; onWidthClass)=0</td></tr>
 <tr class="memdesc:a82ed4d3c4bcc1d720cd6db5a7824e324"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers the one listener told of each later change of <span class="tt"><a class="el" href="#a78d8a5bc452f99b64b0e44c27de571b0" title="The width class of the surface this backend draws on, now: compact, medium or expanded (widthClassOf)...">widthClass()</a></span>, on the owner and outside any layout pass; a backend reports to the shell mounted on it. It is not called at once: the caller reads <span class="tt"><a class="el" href="#a78d8a5bc452f99b64b0e44c27de571b0" title="The width class of the surface this backend draws on, now: compact, medium or expanded (widthClassOf)...">widthClass()</a></span> for the current class.  <br /></td></tr>
+<tr class="memitem:a2038a94c48eafdfca286cf42087aab4b" id="r_a2038a94c48eafdfca286cf42087aab4b"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#a2038a94c48eafdfca286cf42087aab4b">copyText</a> (std::string_view text)</td></tr>
+<tr class="memdesc:a2038a94c48eafdfca286cf42087aab4b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts text on the system clipboard: Qt Quick's clipboard, the terminal's through an OSC 52 sequence. A backend without a clipboard keeps this default.  <br /></td></tr>
+<tr class="memitem:a23f1a2ba8a65b569bbed8a168b8058dc" id="r_a23f1a2ba8a65b569bbed8a168b8058dc"><td class="memItemLeft">virtual std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a23f1a2ba8a65b569bbed8a168b8058dc">pasteText</a> ()</td></tr>
+<tr class="memdesc:a23f1a2ba8a65b569bbed8a168b8058dc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads the system clipboard's text, what a grid's paste writes into its cells. A backend that cannot read a clipboard keeps this default.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Makes widgets. Each factory appends the new widget to <code class="param">parent</code>, or makes a root when it is null, and never returns null, except <span class="tt"><a class="el" href="#a6528c7bb0bdc2531fe0d2349859a11b8" title="Loads the component a custom node names, if this backend can. The only factory that may return null: ...">createCustom</a></span>, whose null shows a custom node's fallback. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01353">1353</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01765">1765</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a277c320382211edad7639e600c070e76" name="a277c320382211edad7639e600c070e76"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a277c320382211edad7639e600c070e76">&#9670;&#160;</a></span>createText()</h2>
@@ -1659,6 +1663,76 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 </dl>
 
 <p>Implemented in <a class="el" href="../../d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a68ad617309b86656c83951abbab8cf42">morph::qt_quick::Backend</a>, <a class="el" href="../../d2/d8e/classmorph_1_1tui_1_1Backend.html#a25a3ddf0d196b5c586287dc50f122831">morph::tui::Backend</a>, and <a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#afea6ea787b720430633f9f5a7a4cad2a">morph::ui::testing::RecordingBackend</a>.</p>
+
+</div>
+</div>
+<a id="a2038a94c48eafdfca286cf42087aab4b" name="a2038a94c48eafdfca286cf42087aab4b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2038a94c48eafdfca286cf42087aab4b">&#9670;&#160;</a></span>copyText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool morph::ui::IViewBackend::copyText </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>text</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Puts text on the system clipboard: Qt Quick's clipboard, the terminal's through an OSC 52 sequence. A backend without a clipboard keeps this default. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">text</td><td>The text, UTF-8. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether the text was handed to the clipboard. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../d5/df0/classmorph_1_1qt__quick_1_1Backend.html#adde0ea72203067f7dfad04f4d9722b9c">morph::qt_quick::Backend</a>, <a class="el" href="../../d2/d8e/classmorph_1_1tui_1_1Backend.html#aac2537b94a6db1de629824b8aaf8dd59">morph::tui::Backend</a>, and <a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#af11a44d5c900e9facccbc7a73f6dd797">morph::ui::testing::RecordingBackend</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01993">1993</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a23f1a2ba8a65b569bbed8a168b8058dc" name="a23f1a2ba8a65b569bbed8a168b8058dc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a23f1a2ba8a65b569bbed8a168b8058dc">&#9670;&#160;</a></span>pasteText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::optional&lt; std::string &gt; morph::ui::IViewBackend::pasteText </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reads the system clipboard's text, what a grid's paste writes into its cells. A backend that cannot read a clipboard keeps this default. </p>
+<dl class="section return"><dt>Returns</dt><dd>The text, UTF-8; nothing when there is no clipboard or it holds no text. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a74fecb995b7823971293e3148dce48bc">morph::qt_quick::Backend</a>, and <a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#ac0f7aca26c49515b6510878ec994090f">morph::ui::testing::RecordingBackend</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l02001">2001</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>

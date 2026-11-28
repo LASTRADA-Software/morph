@@ -132,6 +132,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One compiled condition.  <a href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html#details">More...</a><br /></td></tr>
 <tr class="memitem:Column" id="r_Column"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html">Column</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One column's compiled filter.  <a href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html#details">More...</a><br /></td></tr>
+<tr class="memitem:GroupColumn" id="r_GroupColumn"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html">GroupColumn</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How one column of a group evaluates its entries: which entry each is, and the value index.  <a href="../../d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html#details">More...</a><br /></td></tr>
 <tr class="memitem:Group" id="r_Group"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html">Group</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One compiled group: per column, the entries that apply to it.  <a href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
@@ -152,6 +154,8 @@ Public Types</h2></td></tr>
 , <b>EndsWith</b>
 , <b>IsEmpty</b>
 , <b>NotEmpty</b>
+, <br />
+&#160;&#160;<b>OneOf</b>
 <br />
  }</td></tr>
 <tr class="memdesc:ab856c78706c848543886e2d3155bfc5f"><td class="mdescLeft">&#160;</td><td class="mdescRight">An operator.  <a href="#ab856c78706c848543886e2d3155bfc5f">More...</a><br /></td></tr>
@@ -166,18 +170,24 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a80d9ae02c76809919405179b50d5ac9a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The compiled column filters, in evaluation order.  <br /></td></tr>
 <tr class="memitem:a1f56ee560579b4fd370b9723f727fed2" id="r_a1f56ee560579b4fd370b9723f727fed2"><td class="memItemLeft">std::span&lt; <a class="el" href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html">Group</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1f56ee560579b4fd370b9723f727fed2">groups</a> () const noexcept</td></tr>
 <tr class="memdesc:a1f56ee560579b4fd370b9723f727fed2"><td class="mdescLeft">&#160;</td><td class="mdescRight">The compiled groups, in evaluation order.  <br /></td></tr>
+<tr class="memitem:ae991a378aafe8591688a8eb19b873479" id="r_ae991a378aafe8591688a8eb19b873479"><td class="memItemLeft"><a class="el" href="../../d1/dd2/filter_8hpp.html#a06422fcfdddfad7c57c3418ffde61af7">Match</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae991a378aafe8591688a8eb19b873479">evaluateRow</a> (std::span&lt; <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const *const &gt; keys, std::uint32_t row) const</td></tr>
+<tr class="memdesc:ae991a378aafe8591688a8eb19b873479"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the whole filter says of a row: <span class="tt">No</span> when any column filter or group says <span class="tt">No</span>, otherwise <span class="tt">Unknown</span> when any says <span class="tt">Unknown</span>, otherwise <span class="tt">Yes</span>.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
 Static Public Member Functions</h2></td></tr>
+<tr class="memitem:a16e19a48a6808e388fd3279acf7dd11a" id="r_a16e19a48a6808e388fd3279acf7dd11a"><td class="memItemLeft">static <a class="el" href="../../d1/dd2/filter_8hpp.html#a06422fcfdddfad7c57c3418ffde61af7">Match</a>&#160;</td><td class="memItemRight"><a class="el" href="#a16e19a48a6808e388fd3279acf7dd11a">evaluate</a> (<a class="el" href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html">Column</a> const &amp;filter, <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const &amp;keys, std::uint32_t row, <a class="el" href="../../de/d91/structmorph_1_1table_1_1FilterCounters.html">FilterCounters</a> *counters=nullptr)</td></tr>
+<tr class="memdesc:a16e19a48a6808e388fd3279acf7dd11a"><td class="mdescLeft">&#160;</td><td class="mdescRight">What one column filter says of a row.  <br /></td></tr>
 <tr class="memitem:ac98277f82291ab5ff82598329d65c591" id="r_ac98277f82291ab5ff82598329d65c591"><td class="memItemLeft">static bool&#160;</td><td class="memItemRight"><a class="el" href="#ac98277f82291ab5ff82598329d65c591">passes</a> (<a class="el" href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html">Column</a> const &amp;filter, <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const &amp;keys, std::uint32_t row)</td></tr>
 <tr class="memdesc:ac98277f82291ab5ff82598329d65c591"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a row passes one column filter.  <br /></td></tr>
-<tr class="memitem:a9544e31968b7c4ea7ce95a23c898f738" id="r_a9544e31968b7c4ea7ce95a23c898f738"><td class="memItemLeft">static bool&#160;</td><td class="memItemRight"><a class="el" href="#a9544e31968b7c4ea7ce95a23c898f738">matches</a> (<a class="el" href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html">Entry</a> const &amp;entry, <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const &amp;keys, std::uint32_t row)</td></tr>
-<tr class="memdesc:a9544e31968b7c4ea7ce95a23c898f738"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether one entry matches one cell.  <br /></td></tr>
+<tr class="memitem:a5d4ded925c0cc72cb53d544be487d3b6" id="r_a5d4ded925c0cc72cb53d544be487d3b6"><td class="memItemLeft">static <a class="el" href="../../d1/dd2/filter_8hpp.html#a06422fcfdddfad7c57c3418ffde61af7">Match</a>&#160;</td><td class="memItemRight"><a class="el" href="#a5d4ded925c0cc72cb53d544be487d3b6">evaluateGroup</a> (<a class="el" href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html">Group</a> const &amp;group, std::span&lt; <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const *const &gt; keys, std::uint32_t row, <a class="el" href="../../de/d91/structmorph_1_1table_1_1FilterCounters.html">FilterCounters</a> *counters=nullptr)</td></tr>
+<tr class="memdesc:a5d4ded925c0cc72cb53d544be487d3b6"><td class="mdescLeft">&#160;</td><td class="mdescRight">What one group says of a row, three-valued over its unloaded cells.  <br /></td></tr>
+<tr class="memitem:a85afcabe822fc34f2c75a2f152e70d24" id="r_a85afcabe822fc34f2c75a2f152e70d24"><td class="memItemLeft">static bool&#160;</td><td class="memItemRight"><a class="el" href="#a85afcabe822fc34f2c75a2f152e70d24">matches</a> (<a class="el" href="../../d3/d5d/structmorph_1_1table_1_1CompiledFilter_1_1Entry.html">Entry</a> const &amp;entry, <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const &amp;keys, std::uint32_t row, <a class="el" href="../../de/d91/structmorph_1_1table_1_1FilterCounters.html">FilterCounters</a> *counters=nullptr)</td></tr>
+<tr class="memdesc:a85afcabe822fc34f2c75a2f152e70d24"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether one entry matches one cell.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A filter compiled against a table's columns: every value parsed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00119">119</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00512">512</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 </div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Member Enumeration Documentation</h2>
 <a id="ab856c78706c848543886e2d3155bfc5f" name="ab856c78706c848543886e2d3155bfc5f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab856c78706c848543886e2d3155bfc5f">&#9670;&#160;</a></span>Op</h2>
@@ -201,7 +211,7 @@ Static Public Member Functions</h2></td></tr>
 
 <p>An operator. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00122">122</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00515">515</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -232,7 +242,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Whether the filter matches every row. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when there is nothing to evaluate. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00175">175</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00611">611</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -262,7 +272,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The column indices whose keys evaluation reads. </p>
 <dl class="section return"><dt>Returns</dt><dd>Sorted, unique column indices. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00179">179</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00615">615</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +302,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The compiled column filters, in evaluation order. </p>
 <dl class="section return"><dt>Returns</dt><dd>The filters. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00198">198</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00634">634</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -322,7 +332,60 @@ Static Public Member Functions</h2></td></tr>
 <p>The compiled groups, in evaluation order. </p>
 <dl class="section return"><dt>Returns</dt><dd>The groups. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00202">202</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00638">638</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a16e19a48a6808e388fd3279acf7dd11a" name="a16e19a48a6808e388fd3279acf7dd11a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a16e19a48a6808e388fd3279acf7dd11a">&#9670;&#160;</a></span>evaluate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dd2/filter_8hpp.html#a06422fcfdddfad7c57c3418ffde61af7">Match</a> morph::table::CompiledFilter::evaluate </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html">Column</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>filter</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>keys</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::uint32_t</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../de/d91/structmorph_1_1table_1_1FilterCounters.html">FilterCounters</a> *</td>          <td class="paramname"><span class="paramname"><em>counters</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What one column filter says of a row. </p>
+<p>An unloaded cell is <span class="tt">Unknown</span> whatever the entries: whether it is empty, and whether an exclude entry matches it, is not known either. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">filter</td><td>The column filter. </td></tr>
+    <tr><td class="paramname">keys</td><td>That column's keys. </td></tr>
+    <tr><td class="paramname">row</td><td>The row. </td></tr>
+    <tr><td class="paramname">counters</td><td>Counts the lookups of value sets when not null. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">Unknown</span> on an unloaded cell, else <span class="tt">Yes</span> when the row passes and <span class="tt">No</span> when it does not. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00649">649</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -367,14 +430,108 @@ Static Public Member Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when the row passes. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when <span class="tt"><a class="el" href="#a16e19a48a6808e388fd3279acf7dd11a" title="What one column filter says of a row.">evaluate</a></span> says <span class="tt">Yes</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00209">209</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00677">677</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a9544e31968b7c4ea7ce95a23c898f738" name="a9544e31968b7c4ea7ce95a23c898f738"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9544e31968b7c4ea7ce95a23c898f738">&#9670;&#160;</a></span>matches()</h2>
+<a id="a5d4ded925c0cc72cb53d544be487d3b6" name="a5d4ded925c0cc72cb53d544be487d3b6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5d4ded925c0cc72cb53d544be487d3b6">&#9670;&#160;</a></span>evaluateGroup()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dd2/filter_8hpp.html#a06422fcfdddfad7c57c3418ffde61af7">Match</a> morph::table::CompiledFilter::evaluateGroup </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html">Group</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>group</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const *const &gt;</td>          <td class="paramname"><span class="paramname"><em>keys</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::uint32_t</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../de/d91/structmorph_1_1table_1_1FilterCounters.html">FilterCounters</a> *</td>          <td class="paramname"><span class="paramname"><em>counters</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What one group says of a row, three-valued over its unloaded cells. </p>
+<p>Each column's cell is read once, and gives the bits of the include entries it matches: for value entries one probe of the column's index, a condition tested per entry. An unloaded cell's column is unknown. In <span class="tt">Columns</span> mode, with y the columns that satisfy, q the unknown ones and r those not read yet, reading stops as soon as the quantifier is decided: <span class="tt">any</span> is <span class="tt">Yes</span> at y ≥ 1 and <span class="tt">No</span> at y + q + r = 0; <span class="tt">all</span> <span class="tt">Yes</span> at y = k and <span class="tt">No</span> at y + q + r &lt; k; <span class="tt">atLeast n</span> <span class="tt">Yes</span> at y ≥ n and <span class="tt">No</span> at y + q + r &lt; n; <span class="tt">exactly n</span> <span class="tt">Yes</span> at y = n with q = r = 0 and <span class="tt">No</span> at y &gt; n or y + q + r &lt; n; otherwise <span class="tt">Unknown</span>. In <span class="tt">Together</span> mode every column is read; a row whose known cells leave an entry unmatched and has no unknown column is <span class="tt">No</span> with no matching tried; otherwise a matching of entries to distinct columns over the known cells is <span class="tt">Yes</span>, and failing that one that counts each unknown column as matching every entry compiled on it is <span class="tt">Unknown</span>, and none is <span class="tt">No</span>. A known cell matching an exclude entry makes the group <span class="tt">No</span>; otherwise an unknown column with exclude entries makes it <span class="tt">Unknown</span>. A group with exclude entries reads every column. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">group</td><td>The group. </td></tr>
+    <tr><td class="paramname">keys</td><td>Key columns by column index; every column of the group must be non-null. </td></tr>
+    <tr><td class="paramname">row</td><td>The row. </td></tr>
+    <tr><td class="paramname">counters</td><td>Counts cell reads, index lookups and augmentations when not null. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The group's answer. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00700">700</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae991a378aafe8591688a8eb19b873479" name="ae991a378aafe8591688a8eb19b873479"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae991a378aafe8591688a8eb19b873479">&#9670;&#160;</a></span>evaluateRow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dd2/filter_8hpp.html#a06422fcfdddfad7c57c3418ffde61af7">Match</a> morph::table::CompiledFilter::evaluateRow </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const *const &gt;</td>          <td class="paramname"><span class="paramname"><em>keys</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::uint32_t</td>          <td class="paramname"><span class="paramname"><em>row</em></span>&#160;) const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What the whole filter says of a row: <span class="tt">No</span> when any column filter or group says <span class="tt">No</span>, otherwise <span class="tt">Unknown</span> when any says <span class="tt">Unknown</span>, otherwise <span class="tt">Yes</span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">keys</td><td>Key columns by column index; every index in <span class="tt"><a class="el" href="#a990e5e4110777408d1a90056a3a83c0b" title="The column indices whose keys evaluation reads.">columnsUsed()</a></span> must be non-null. </td></tr>
+    <tr><td class="paramname">row</td><td>The row. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The row's answer. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00940">940</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a85afcabe822fc34f2c75a2f152e70d24" name="a85afcabe822fc34f2c75a2f152e70d24"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a85afcabe822fc34f2c75a2f152e70d24">&#9670;&#160;</a></span>matches()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -395,7 +552,12 @@ Static Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::uint32_t</td>          <td class="paramname"><span class="paramname"><em>row</em></span>&#160;)</td>
+          <td class="paramtype">std::uint32_t</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../de/d91/structmorph_1_1table_1_1FilterCounters.html">FilterCounters</a> *</td>          <td class="paramname"><span class="paramname"><em>counters</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -411,12 +573,13 @@ Static Public Member Functions</h2></td></tr>
     <tr><td class="paramname">entry</td><td>The entry. </td></tr>
     <tr><td class="paramname">keys</td><td>The column's keys. </td></tr>
     <tr><td class="paramname">row</td><td>The row. </td></tr>
+    <tr><td class="paramname">counters</td><td>Counts a value set's lookup when not null. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> on a match. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00231">231</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00969">969</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

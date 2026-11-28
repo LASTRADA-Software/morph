@@ -14,6 +14,7 @@ var classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore =
     [ "listen", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a25bc55b9dc5f3dd2f6624867185934b5", null ],
     [ "unlisten", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a3d853b96bf43eceb908c2ec7ec7ef38b", null ],
     [ "focus", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a051bf51d0122a3ad5727d38473aaae42", null ],
+    [ "within", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a072aacc1618a074dfa5da185733ef497", null ],
     [ "focused", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a55ece55b5c25e3ff0734fb4b2d1de863", null ],
     [ "dump", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a586c7116b15b0cde7915e67f2fb74f69", null ]
 ];

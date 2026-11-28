@@ -145,11 +145,13 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:af96091a2bc1dbc5d00ee21862376e70e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Comparators for <span class="tt">Custom</span> columns, by the name <span class="tt"><a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html#a19101d56c7db10b0f306c8563f506f69" title="For a Custom column, the name of its comparator in Services::comparators.">ColumnInfo::comparator</a></span> gives.  <br /></td></tr>
 <tr class="memitem:ac2e46e15c1c8160ff7e9925921c7427f" id="r_ac2e46e15c1c8160ff7e9925921c7427f"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../d0/dc8/classmorph_1_1table_1_1ProgressSink.html">ProgressSink</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac2e46e15c1c8160ff7e9925921c7427f">progress</a></td></tr>
 <tr class="memdesc:ac2e46e15c1c8160ff7e9925921c7427f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Optional progress receiver.  <br /></td></tr>
+<tr class="memitem:ab697dd0719cbfa39fb964027068f9581" id="r_ab697dd0719cbfa39fb964027068f9581"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const  &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab697dd0719cbfa39fb964027068f9581">units</a></td></tr>
+<tr class="memdesc:ab697dd0719cbfa39fb964027068f9581"><td class="mdescLeft">&#160;</td><td class="mdescRight">The units a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column's cells and operands name; a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column with none is a <span class="tt">SourceContract</span> error.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The services an engine sorts and filters with. A null member is replaced by its default. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00396">396</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00857">857</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a88686599c602f5e397634b8bed661607" name="a88686599c602f5e397634b8bed661607"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a88686599c602f5e397634b8bed661607">&#9670;&#160;</a></span>collatorOrDefault()</h2>
@@ -177,7 +179,7 @@ Public Attributes</h2></td></tr>
 <p>The collator to use. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt"><a class="el" href="#aca5ff402e1d731b33f47ad6eaa0efe58" title="Text order and matching; null means CodePointCollator.">collator</a></span>, or the shared default. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00408">408</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00872">872</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -207,7 +209,7 @@ Public Attributes</h2></td></tr>
 <p>The date parser to use. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt"><a class="el" href="#a3b125021d62d97be59245851392831bf" title="Date parsing; null means IsoDateParser.">dates</a></span>, or the shared default. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00415">415</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00879">879</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -237,7 +239,7 @@ Public Attributes</h2></td></tr>
 <p>The services one task uses: collator and parser cloned when they are not safe to share, defaults filled in. </p>
 <dl class="section return"><dt>Returns</dt><dd>A copy fit to hand to a worker. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00423">423</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00887">887</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -256,7 +258,7 @@ Public Attributes</h2></td></tr>
 
 <p>Text order and matching; null means <span class="tt"><a class="el" href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html" title="The default collator: code-point order, with ASCII and Latin-1 letters case-folded....">CodePointCollator</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00398">398</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00859">859</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +276,7 @@ Public Attributes</h2></td></tr>
 
 <p>Date parsing; null means <span class="tt"><a class="el" href="../../d8/dcc/classmorph_1_1table_1_1IsoDateParser.html" title="The default date parser: ISO 8601 only, whatever the format.">IsoDateParser</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00400">400</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00861">861</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +294,7 @@ Public Attributes</h2></td></tr>
 
 <p>Comparators for <span class="tt">Custom</span> columns, by the name <span class="tt"><a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html#a19101d56c7db10b0f306c8563f506f69" title="For a Custom column, the name of its comparator in Services::comparators.">ColumnInfo::comparator</a></span> gives. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00402">402</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00863">863</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +312,25 @@ Public Attributes</h2></td></tr>
 
 <p>Optional progress receiver. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00404">404</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00865">865</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab697dd0719cbfa39fb964027068f9581" name="ab697dd0719cbfa39fb964027068f9581"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab697dd0719cbfa39fb964027068f9581">&#9670;&#160;</a></span>units</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;<a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const&gt; morph::table::Services::units</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The units a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column's cells and operands name; a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column with none is a <span class="tt">SourceContract</span> error. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00868">868</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>

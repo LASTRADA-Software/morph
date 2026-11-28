@@ -1,5 +1,6 @@
 var structmorph_1_1table_1_1FilterEntry =
 [
+    [ "operator==", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a5023149786dafd441fe70f80d06486fb", null ],
     [ "eq", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a785e0152327c393318f8c451adae6f05", null ],
     [ "ne", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a4a57e72eaf0673ff98b816e8a80dfad4", null ],
     [ "lt", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a98c76bb27ee2622f17b9320cd3469e5c", null ],
@@ -12,5 +13,6 @@ var structmorph_1_1table_1_1FilterEntry =
     [ "endsWith", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a86b7eed7e483df648cd7f4918e43cf92", null ],
     [ "isEmpty", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a72463ba370ad96cbb4cae25815bec69c", null ],
     [ "notEmpty", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#acee9f1e387bf422b03176a877daf419f", null ],
-    [ "caseSensitive", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a0a6a36937d3cbebf2be324049968692b", null ]
+    [ "caseSensitive", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a0a6a36937d3cbebf2be324049968692b", null ],
+    [ "oneOf", "dd/d3f/structmorph_1_1table_1_1FilterEntry.html#a24da8a49cdfa8a70a5dde8c6ff8869c2", null ]
 ];

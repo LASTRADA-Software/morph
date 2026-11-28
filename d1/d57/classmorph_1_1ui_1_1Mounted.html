@@ -140,9 +140,17 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a863f4b15121d79aff06971b8f2a82298" id="r_a863f4b15121d79aff06971b8f2a82298"><td class="memItemLeft"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a863f4b15121d79aff06971b8f2a82298">root</a> () const noexcept</td></tr>
 <tr class="memdesc:a863f4b15121d79aff06971b8f2a82298"><td class="mdescLeft">&#160;</td><td class="mdescRight">The root node's widget.  <br /></td></tr>
 <tr class="memitem:a8d024812a0c8f292c4812cf27047d959" id="r_a8d024812a0c8f292c4812cf27047d959"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a8d024812a0c8f292c4812cf27047d959">focus</a> (std::string_view focusId)</td></tr>
-<tr class="memdesc:a8d024812a0c8f292c4812cf27047d959"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves keyboard focus to the mounted widget whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#ac2726d4da8d803930b8e7e1f21e0477e" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code>, at any depth, including the content of a <a class="el" href="../../d9/d60/structmorph_1_1ui_1_1Switch.html" title="Shows the case whose key the selector yields; remounts only when that key changes.">Switch</a> case, a <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> page, a <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a> and every row mounted now.  <br /></td></tr>
+<tr class="memdesc:a8d024812a0c8f292c4812cf27047d959"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves keyboard focus to the mounted widget whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#a1bf62c0e202f41d6346e18809d8cd1dd" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code>, at any depth, including the content of a <a class="el" href="../../d9/d60/structmorph_1_1ui_1_1Switch.html" title="Shows the case whose key the selector yields; remounts only when that key changes.">Switch</a> case, a <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> page, a <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a> and every row mounted now.  <br /></td></tr>
 <tr class="memitem:ae25262ed85e8fbf743506fbbf3c989c9" id="r_ae25262ed85e8fbf743506fbbf3c989c9"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ae25262ed85e8fbf743506fbbf3c989c9">placeCursor</a> (std::string_view focusId, std::size_t offset)</td></tr>
-<tr class="memdesc:ae25262ed85e8fbf743506fbbf3c989c9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves the text cursor of the mounted text input whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#ac2726d4da8d803930b8e7e1f21e0477e" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code>, at any depth, to <code class="param">offset</code>, focuses it and asks it to reveal the cursor's line: how a source view puts the cursor where a refusal points.  <br /></td></tr>
+<tr class="memdesc:ae25262ed85e8fbf743506fbbf3c989c9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves the text cursor of the mounted text input whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#a1bf62c0e202f41d6346e18809d8cd1dd" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code>, at any depth, to <code class="param">offset</code>, focuses it and asks it to reveal the cursor's line: how a source view puts the cursor where a refusal points.  <br /></td></tr>
+<tr class="memitem:a08c9b80dd76659071044603dccac7478" id="r_a08c9b80dd76659071044603dccac7478"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a08c9b80dd76659071044603dccac7478">focusNext</a> (std::string_view focusId)</td></tr>
+<tr class="memdesc:a08c9b80dd76659071044603dccac7478"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves keyboard focus to the control after the mounted widget whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#a1bf62c0e202f41d6346e18809d8cd1dd" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code> on the focus chain: the mounted widgets that take focus (a text input, a button, a check box, a select, a menu, a date-time input, a slider, a file picker, a table, a tabs, a badge with <span class="tt">onRemove</span>), shown and enabled with every container around them, in document order.  <br /></td></tr>
+<tr class="memitem:abb37fc33a52a59c85b79a109033029d4" id="r_abb37fc33a52a59c85b79a109033029d4"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#abb37fc33a52a59c85b79a109033029d4">focusPrevious</a> (std::string_view focusId)</td></tr>
+<tr class="memdesc:abb37fc33a52a59c85b79a109033029d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves keyboard focus to the control before the mounted widget whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#a1bf62c0e202f41d6346e18809d8cd1dd" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code> on the focus chain (<span class="tt"><a class="el" href="#a08c9b80dd76659071044603dccac7478" title="Moves keyboard focus to the control after the mounted widget whose Common::focusId is focusId on the ...">focusNext</a></span>).  <br /></td></tr>
+<tr class="memitem:a05af2d5d73ccf87faa8226bcc90ae4f2" id="r_a05af2d5d73ccf87faa8226bcc90ae4f2"><td class="memItemLeft"><a class="el" href="../../db/d1e/structmorph_1_1ui_1_1MountStats.html">MountStats</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a05af2d5d73ccf87faa8226bcc90ae4f2">stats</a> () const noexcept</td></tr>
+<tr class="memdesc:a05af2d5d73ccf87faa8226bcc90ae4f2"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the mount did to the rows of its tables mounted over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span>, the whole mount's.  <br /></td></tr>
+<tr class="memitem:a6de3e861e9e755134a075be664553f17" id="r_a6de3e861e9e755134a075be664553f17"><td class="memItemLeft"><a class="el" href="../../d6/d15/classmorph_1_1ui_1_1ColumnExtents.html">ColumnExtents</a> const *&#160;</td><td class="memItemRight"><a class="el" href="#a6de3e861e9e755134a075be664553f17">columnExtents</a> () const noexcept</td></tr>
+<tr class="memdesc:a6de3e861e9e755134a075be664553f17"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column extents of the table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> mounted last, for tests.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A view tree mounted on a backend: its widgets, built once, and the bindings that keep them current. </p>
@@ -150,11 +158,11 @@ Public Member Functions</h2></td></tr>
 <p>Every widget callback, a drop's <span class="tt">accepts</span> predicate included, runs as a <span class="tt"><a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html#a1acae5e57c1de6a3491dcdef813b42aa" title="Runs a widget callback as one batch. A flush that falls due while it runs, or that a nested event loo...">reactive::Runtime::widgetEvent</a></span> and untracked, so a binding whose setter makes the backend call a handler does not subscribe to what the handler reads. An exception a callback throws is reported (<span class="tt"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#ae3ef51d9e47df3944fd53f9ae7f0f5ee" title="An exception escaped a widget callback; the mount caught it, so it never reaches the backend.">detail::site::kCallbackThrew</a></span>) and goes no further: the backend's call returns normally, a predicate that threw refuses the drop, and what the callback wrote before throwing still flushes.</p>
 <p>An input whose value is a slot is controlled: a text input's text, a checkbox's state, a select's key, a slider's, date-time input's or file picker's value, a collapsible panel's state, a <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> index, a <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a>'s <span class="tt">open</span> and a <a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a>'s selection. After a user's request, and after the flush it caused, a posted turn shows the slot's value if the widget shows anything else: a refused request snaps back, an accepted one costs no setter call, and a transformed one shows the request for that one turn. That holds with no handler too, which makes a slot without one read-only. A constant is not a slot: the widget keeps what the user did to it.</p>
 <p>A mount that throws goes no further than the content it was building, and leaves none of it behind. A node mounted directly, a constant <a class="el" href="../../d9/d60/structmorph_1_1ui_1_1Switch.html" title="Shows the case whose key the selector yields; remounts only when that key changes.">Switch</a> selector, <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> index or <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a> <span class="tt">open</span> included, throws out of the constructor. Content a binding mounts, which a bound selector, index or <span class="tt">open</span> does in an Effect even during the constructor, is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a84634e7a1b59db93ad865b775a9aa41c" title="An exception escaped an Effect; the flush stops.">reactive::detail::site::kEffectThrew</a></span>) instead: a <a class="el" href="../../d9/d60/structmorph_1_1ui_1_1Switch.html" title="Shows the case whose key the selector yields; remounts only when that key changes.">Switch</a> shows nothing for that key, having torn the old case down first; a <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> keeps the previous page shown and selected; a <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a> stays closed. A <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> then calls its <span class="tt">onSelect</span> with the page still shown, and a <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a> its <span class="tt">onDismiss</span>, each as a widget callback and as the last thing the mount does, so the application's state follows the widget and its next pick of the failed tab, or opening of the dialog, mounts again. A <a class="el" href="../../d9/d60/structmorph_1_1ui_1_1Switch.html" title="Shows the case whose key the selector yields; remounts only when that key changes.">Switch</a> selector is equality-gated, so its next change of key mounts again. A <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> index and a <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a> <span class="tt">open</span> are not: while one still names content that failed — no <span class="tt">onSelect</span> or <span class="tt">onDismiss</span> moved it — every run of its binding, a change to any signal the binding reads included, tries that mount again, once per run, reporting each failure and calling <span class="tt">onSelect</span> or <span class="tt">onDismiss</span> again.</p>
-<p>A <a class="el" href="../../d2/d58/structmorph_1_1ui_1_1ForEach.html" title="One widget per row of a keyed collection, updated in place when a row with the same key changes.">ForEach</a> or a <a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a> mounts its rows in an Effect too, one row at a time: a row that fails is reported, leaves nothing behind and is left out, the other rows are mounted and ordered all the same, and the next change of the rows mounts it again. A key repeated in one snapshot is reported (<span class="tt"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a49a7fa8ad8556852b75927e43519a403" title="A ForEach or Table snapshot repeated a key; the later row is refused and the first one kept.">detail::site::kDuplicateKey</a></span>), and only its first row is shown.</p>
+<p>A <a class="el" href="../../d2/d58/structmorph_1_1ui_1_1ForEach.html" title="One widget per row of a keyed collection, updated in place when a row with the same key changes.">ForEach</a> or a <a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a> mounts its rows in an Effect too, one row at a time: a row that fails is reported, leaves nothing behind and is left out, the other rows are mounted and ordered all the same, and the next change of the rows mounts it again. A key repeated in one snapshot is reported (<span class="tt"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a49a7fa8ad8556852b75927e43519a403" title="A ForEach, Table or rows-source snapshot repeated a key; the later row is refused and the first one k...">detail::site::kDuplicateKey</a></span>), and only its first row is shown.</p>
 <p>Bindings run in owner order. The tree's own bindings are at the depth the mount was given; the content of a <a class="el" href="../../d9/d60/structmorph_1_1ui_1_1Switch.html" title="Shows the case whose key the selector yields; remounts only when that key changes.">Switch</a> case, a <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> page or a <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a>, and every <a class="el" href="../../d2/d58/structmorph_1_1ui_1_1ForEach.html" title="One widget per row of a keyed collection, updated in place when a row with the same key changes.">ForEach</a> or <a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a> row, is in a scope one level deeper than the binding that mounted it. So an Effect that removes content runs before the content's own bindings in the same flush, and a binding never evaluates against state its owner is about to take away. A mount placed under an outer scope (a screen's, a row's) takes that scope's depth plus one, so the outer scope's Effects run first too.</p>
 <p>A mount must run to completion: nothing it calls, a backend factory or setter or a binding's evaluation, may destroy this object, its runtime or its backend. <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html" title="A retained widget. A new widget is visible, enabled, content-sized, not draggable and not a drop targ...">Widget</a> callbacks are events, not part of a mount, and may. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l02583">2583</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l01865">1865</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ada5da0596e8c64666d48cd15b92ef2b2" name="ada5da0596e8c64666d48cd15b92ef2b2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ada5da0596e8c64666d48cd15b92ef2b2">&#9670;&#160;</a></span>Mounted()</h2>
@@ -214,7 +222,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l02592">2592</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l01874">1874</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>
@@ -245,7 +253,7 @@ Public Member Functions</h2></td></tr>
 <p>The root node's widget. </p>
 <dl class="section return"><dt>Returns</dt><dd>The widget; valid as long as this object. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l02608">2608</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l01890">1890</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +280,7 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Moves keyboard focus to the mounted widget whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#ac2726d4da8d803930b8e7e1f21e0477e" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code>, at any depth, including the content of a <a class="el" href="../../d9/d60/structmorph_1_1ui_1_1Switch.html" title="Shows the case whose key the selector yields; remounts only when that key changes.">Switch</a> case, a <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> page, a <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a> and every row mounted now. </p>
+<p>Moves keyboard focus to the mounted widget whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#a1bf62c0e202f41d6346e18809d8cd1dd" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code>, at any depth, including the content of a <a class="el" href="../../d9/d60/structmorph_1_1ui_1_1Switch.html" title="Shows the case whose key the selector yields; remounts only when that key changes.">Switch</a> case, a <a class="el" href="../../d0/d49/structmorph_1_1ui_1_1Tabs.html" title="A tab bar over pages.">Tabs</a> page, a <a class="el" href="../../d2/dc0/structmorph_1_1ui_1_1Dialog.html" title="A modal overlay; its content is mounted only while it is open.">Dialog</a> and every row mounted now. </p>
 <p>Of several such widgets, the one mounted first is taken; one whose content has since been unmounted is not found. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">focusId</td><td>The name. </td></tr>
@@ -281,7 +289,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether a mounted widget has that name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l02617">2617</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l01899">1899</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>
@@ -312,7 +320,7 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Moves the text cursor of the mounted text input whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#ac2726d4da8d803930b8e7e1f21e0477e" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code>, at any depth, to <code class="param">offset</code>, focuses it and asks it to reveal the cursor's line: how a source view puts the cursor where a refusal points. </p>
+<p>Moves the text cursor of the mounted text input whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#a1bf62c0e202f41d6346e18809d8cd1dd" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code>, at any depth, to <code class="param">offset</code>, focuses it and asks it to reveal the cursor's line: how a source view puts the cursor where a refusal points. </p>
 <p>Of several such widgets, the one mounted first is taken. An offset inside a UTF-8 sequence moves back to the start of that code point. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">focusId</td><td>The name. </td></tr>
@@ -322,7 +330,139 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether a mounted text input has that name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l02628">2628</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l01910">1910</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a08c9b80dd76659071044603dccac7478" name="a08c9b80dd76659071044603dccac7478"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a08c9b80dd76659071044603dccac7478">&#9670;&#160;</a></span>focusNext()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::Mounted::focusNext </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>focusId</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Moves keyboard focus to the control after the mounted widget whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#a1bf62c0e202f41d6346e18809d8cd1dd" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code> on the focus chain: the mounted widgets that take focus (a text input, a button, a check box, a select, a menu, a date-time input, a slider, a file picker, a table, a tabs, a badge with <span class="tt">onRemove</span>), shown and enabled with every container around them, in document order. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">focusId</td><td>The name. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether a control took focus: <span class="tt">false</span> when no widget has the name, or none comes after it. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l01918">1918</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+
+</div>
+</div>
+<a id="abb37fc33a52a59c85b79a109033029d4" name="abb37fc33a52a59c85b79a109033029d4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abb37fc33a52a59c85b79a109033029d4">&#9670;&#160;</a></span>focusPrevious()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::Mounted::focusPrevious </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>focusId</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Moves keyboard focus to the control before the mounted widget whose <span class="tt"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html#a1bf62c0e202f41d6346e18809d8cd1dd" title="The name a focus request after mount finds the widget by (Mounted::focus), such as a document element...">Common::focusId</a></span> is <code class="param">focusId</code> on the focus chain (<span class="tt"><a class="el" href="#a08c9b80dd76659071044603dccac7478" title="Moves keyboard focus to the control after the mounted widget whose Common::focusId is focusId on the ...">focusNext</a></span>). </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">focusId</td><td>The name. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether a control took focus: <span class="tt">false</span> when no widget has the name, or none comes before it. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l01924">1924</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a05af2d5d73ccf87faa8226bcc90ae4f2" name="a05af2d5d73ccf87faa8226bcc90ae4f2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a05af2d5d73ccf87faa8226bcc90ae4f2">&#9670;&#160;</a></span>stats()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d1e/structmorph_1_1ui_1_1MountStats.html">MountStats</a> const  &amp; morph::ui::Mounted::stats </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What the mount did to the rows of its tables mounted over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span>, the whole mount's. </p>
+<dl class="section return"><dt>Returns</dt><dd>The counters; valid as long as this object. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l01928">1928</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6de3e861e9e755134a075be664553f17" name="a6de3e861e9e755134a075be664553f17"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6de3e861e9e755134a075be664553f17">&#9670;&#160;</a></span>columnExtents()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d6/d15/classmorph_1_1ui_1_1ColumnExtents.html">ColumnExtents</a> const  * morph::ui::Mounted::columnExtents </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The column extents of the table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> mounted last, for tests. </p>
+<dl class="section return"><dt>Returns</dt><dd>They, or null when no such table is mounted. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l01932">1932</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>

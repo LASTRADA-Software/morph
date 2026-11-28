@@ -153,7 +153,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ad29692a3aa55bc959c77327824444567" id="r_ad29692a3aa55bc959c77327824444567"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad29692a3aa55bc959c77327824444567">morph::effects::detail::addInstanceChange</a> (<a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html">Changes</a> &amp;changes, <a class="el" href="../../dd/dbe/structmorph_1_1effects_1_1InstanceChange.html">InstanceChange</a> const &amp;ranOn)</td></tr>
 <tr class="memdesc:ad29692a3aa55bc959c77327824444567"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds the change an execute's instance makes, unless it is already there.  <br /></td></tr>
 <tr class="memitem:acdd3edf535e7f7f54df513a9298bae36" id="r_acdd3edf535e7f7f54df513a9298bae36"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#acdd3edf535e7f7f54df513a9298bae36">morph::effects::detail::addUpdatesChange</a> (<a class="el" href="../../d3/d6b/structmorph_1_1effects_1_1detail_1_1Resolved.html">Resolved</a> const &amp;resolved, std::string_view actionId, std::string const &amp;record, <a class="el" href="#a37bab4c2ba01d709277209e7d68cf5ca">ResultJson</a> const *parsed, <a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html">Changes</a> &amp;changes)</td></tr>
-<tr class="memdesc:acdd3edf535e7f7f54df513a9298bae36"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds the change an <span class="tt"><a class="el" href="../../d5/d2a/structmorph_1_1effects_1_1updates.html" title="Effect: the action edits existing rows of record R, and its result carries them.">updates</a>&lt;R&gt;</span> effect makes: the keys of the <span class="tt">R</span> rows found in the result.  <br /></td></tr>
+<tr class="memdesc:acdd3edf535e7f7f54df513a9298bae36"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds the change an <span class="tt"><a class="el" href="../../d5/d2a/structmorph_1_1effects_1_1updates.html" title="Effect: the action edits existing rows of record R, and its result carries them.">updates</a>&lt;R&gt;</span> effect makes: the keys of the <span class="tt">R</span> rows found in the result, and the keys those rows had before, where the record names a member for them.  <br /></td></tr>
 <tr class="memitem:a2275ac78842a6bd297548021a96f68ed" id="r_a2275ac78842a6bd297548021a96f68ed"><td class="memItemLeft"><a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html">Changes</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2275ac78842a6bd297548021a96f68ed">morph::effects::detail::deriveChangesFrom</a> (<a class="el" href="../../d3/d6b/structmorph_1_1effects_1_1detail_1_1Resolved.html">Resolved</a> const &amp;resolved, std::string_view actionId, std::string_view resultJson, <a class="el" href="../../dd/dbe/structmorph_1_1effects_1_1InstanceChange.html">InstanceChange</a> const &amp;ranOn)</td></tr>
 <tr class="memdesc:a2275ac78842a6bd297548021a96f68ed"><td class="mdescLeft">&#160;</td><td class="mdescRight">See <span class="tt"><a class="el" href="#a679ff44da34495119967d31ec3f53743" title="The changes a successful execute made, from the action&#39;s declared effects and its result.">morph::effects::deriveChanges</a></span>, over given registries.  <br /></td></tr>
 <tr class="memitem:a02e3e64179b3ec48debe0abe679eb1cb" id="r_a02e3e64179b3ec48debe0abe679eb1cb"><td class="memItemLeft"><a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html">Changes</a>&#160;</td><td class="memItemRight"><a class="el" href="#a02e3e64179b3ec48debe0abe679eb1cb">morph::effects::detail::wholeTypeChanges</a> (<a class="el" href="../../d3/d6b/structmorph_1_1effects_1_1detail_1_1Resolved.html">Resolved</a> const &amp;resolved, std::vector&lt; std::string &gt; const &amp;records)</td></tr>
@@ -503,7 +503,7 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Adds the change an <span class="tt">updates&lt;R&gt;</span> effect makes: the keys of the <span class="tt">R</span> rows found in the result. </p>
+<p>Adds the change an <span class="tt">updates&lt;R&gt;</span> effect makes: the keys of the <span class="tt">R</span> rows found in the result, and the keys those rows had before, where the record names a member for them. </p>
 <p>A result that does not parse, or a record without a key, cannot name rows: the whole type is reported, which over-notifies but never misses. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">resolved</td><td>The resolved registries. </td></tr>
@@ -515,7 +515,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00179">179</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00180">180</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -568,7 +568,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The changes. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00205">205</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00209">209</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -609,7 +609,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The changes. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00257">257</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00261">261</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -662,7 +662,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00278">278</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00282">282</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>

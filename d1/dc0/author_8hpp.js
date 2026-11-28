@@ -105,6 +105,7 @@ var author_8hpp =
     [ "morph::ui::author::RegisteredScreen", "d2/dc8/structmorph_1_1ui_1_1author_1_1RegisteredScreen.html", "d2/dc8/structmorph_1_1ui_1_1author_1_1RegisteredScreen" ],
     [ "morph::ui::author::ScreenRegistry", "dc/d7c/classmorph_1_1ui_1_1author_1_1ScreenRegistry.html", "dc/d7c/classmorph_1_1ui_1_1author_1_1ScreenRegistry" ],
     [ "morph::ui::author::Runs", "d4/d58/conceptmorph_1_1ui_1_1author_1_1Runs.html", null ],
+    [ "morph::ui::author::Executes", "d3/d6d/conceptmorph_1_1ui_1_1author_1_1Executes.html", null ],
     [ "morph::ui::author::detail::ScalarLiteral", "dc/dbf/conceptmorph_1_1ui_1_1author_1_1detail_1_1ScalarLiteral.html", null ],
     [ "morph::ui::author::detail::Literal", "d9/d35/conceptmorph_1_1ui_1_1author_1_1detail_1_1Literal.html", null ],
     [ "morph::ui::author::detail::Operand", "d0/de7/conceptmorph_1_1ui_1_1author_1_1detail_1_1Operand.html", null ],

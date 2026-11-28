@@ -1,8 +1,18 @@
 var searchData=
 [
-  ['timerhandle_0',['TimerHandle',['../de/df6/ui_2frontend_8hpp.html#a5d25296274c03a7180c76be3b6277fab',1,'morph::ui']]],
-  ['tokenfilelookup_1',['TokenFileLookup',['../d9/df6/ui_2theme_8hpp.html#a9299a4c42ca59f4c30d103086a7f99e8',1,'morph::ui']]],
-  ['tokenset_2',['TokenSet',['../d9/df6/ui_2theme_8hpp.html#a078e0deb3d43df9e845ab42446c3aa55',1,'morph::ui']]],
-  ['translationprovider_3',['TranslationProvider',['../d8/d22/render_2i18n_8hpp.html#a6022e390d39cf81cd37bba36b5f65283',1,'morph::render']]],
-  ['type_4',['type',['../df/d19/structmorph_1_1model_1_1HandlerResult.html#ad5e7043f0798997df9c66f6432477e94',1,'morph::model::HandlerResult::type'],['../d6/dad/structmorph_1_1model_1_1HandlerResult_3_1_1core_1_1async_1_1Task_3_01R_01_4_01_4.html#a1e700da0ae24555852f1789eda3a35d7',1,'morph::model::HandlerResult&lt;::core::async::Task&lt; R &gt; &gt;::type'],['../d3/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped.html#a2479c59bf3afe17dd5290ceeefaf3ad6',1,'morph::ui::author::detail::Unwrapped::type'],['../d5/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped_3_01std_1_1optional_3_01T_01_4_01_4.html#ae54c3961219e8de468cd8f5170ac5c38',1,'morph::ui::author::detail::Unwrapped&lt; std::optional&lt; T &gt; &gt;::type'],['../d8/d96/structmorph_1_1ui_1_1author_1_1detail_1_1LiteralOf.html#a1bf8527681b95781f016e820a9301ace',1,'morph::ui::author::detail::LiteralOf::type'],['../d5/d64/structmorph_1_1ui_1_1author_1_1detail_1_1LiteralOf_3_01char_0fN_0e_4.html#a35914fca1421fa37216245b4504de219',1,'morph::ui::author::detail::LiteralOf&lt; char[N]&gt;::type'],['../db/df3/structmorph_1_1ui_1_1author_1_1detail_1_1LiteralOf_3_01char_01const_01_5_01_4.html#af27eabfa694d0e9524ebac9b90b44004',1,'morph::ui::author::detail::LiteralOf&lt; char const * &gt;::type'],['../d6/db2/structmorph_1_1ui_1_1author_1_1detail_1_1LiteralOf_3_01std_1_1string__view_01_4.html#ad71f95099b03361c903b3e190527ea44',1,'morph::ui::author::detail::LiteralOf&lt; std::string_view &gt;::type'],['../df/dd4/structmorph_1_1ui_1_1author_1_1detail_1_1ValueOf.html#afb0e96842a5a10df37c2434c56592d4a',1,'morph::ui::author::detail::ValueOf::type'],['../d7/dec/structmorph_1_1ui_1_1author_1_1detail_1_1ValueOf_3_01Handle_3_01T_01_4_01_4.html#a71f87b338ef6f74725916df41a725bcc',1,'morph::ui::author::detail::ValueOf&lt; Handle&lt; T &gt; &gt;::type']]]
+  ['scheduler_0',['Scheduler',['../de/df6/ui_2frontend_8hpp.html#ae1f9176286b88e3eeecdc03f56c7b7e4',1,'morph::ui']]],
+  ['schemalookup_1',['SchemaLookup',['../d4/db6/collection_8hpp.html#a57e0762c4e51b73b619eeaf1f31242de',1,'morph::forms']]],
+  ['schemasbymodel_2',['SchemasByModel',['../d0/dab/bundle_8hpp.html#a1a29de123e21fc804c77937bcb84f2d9',1,'morph::ui']]],
+  ['scopebuilder_3',['ScopeBuilder',['../d1/dc0/author_8hpp.html#a6e7179d971a6c3d0d46f173c2ab78a92',1,'morph::ui::author']]],
+  ['screens_4',['screens',['../d8/d09/structmorph_1_1app_1_1App.html#ac68c7b05321902fefe027defba3b69a3',1,'morph::app::App']]],
+  ['sections_5',['sections',['../d6/d7b/structmorph_1_1forms_1_1SectionGroup.html#ad2c59329c775c0d799947b94e799e288',1,'morph::forms::SectionGroup']]],
+  ['shellfactory_6',['ShellFactory',['../de/d54/qt__quick_2frontend_8hpp.html#a06d7decb8e1a6c2dbc144463354300f7',1,'morph::qt_quick::ShellFactory'],['../d1/dff/tui_2frontend_8hpp.html#a01dc7d4438f2015790afccc7d0e7b2eb',1,'morph::tui::ShellFactory'],['../de/df6/ui_2frontend_8hpp.html#aabd84f51c7dc7db8d12851c954d8b92c',1,'morph::ui::ShellFactory']]],
+  ['signinmapper_7',['SignInMapper',['../d5/d98/shell_8hpp.html#ac1dd96cc1912a843b9450151d4ff88d6',1,'morph::client']]],
+  ['sizeof_8',['SizeOf',['../dc/d6a/classmorph_1_1table_1_1LevelCache.html#af5b3b3a3a5fa52028435f4aa4cea4a82',1,'morph::table::LevelCache']]],
+  ['slotid_9',['SlotId',['../d8/d11/view_8hpp.html#aed6afd4774d6752d919d24c3e08d4065',1,'morph::ui']]],
+  ['sortchain_10',['SortChain',['../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff',1,'morph::table::SortChain'],['../d7/de8/table__config_8hpp.html#adcc5ee00a23d4134876d86c889d6b4c3',1,'morph::ui::SortChain']]],
+  ['sortedit_11',['SortEdit',['../d0/de4/table__dialogs_8hpp.html#aebbff9266dda10fcf1ae063983212233',1,'morph::ui']]],
+  ['sourcerowof_12',['SourceRowOf',['../dd/def/query_8hpp.html#ac7441a3d46db01551dca5addac765e70',1,'morph::table::detail']]],
+  ['steps_13',['steps',['../d6/d94/structmorph_1_1flows_1_1Wizard.html#a0934ffb865cabd73e624f3b77e3a902f',1,'morph::flows::Wizard']]],
+  ['submitter_14',['Submitter',['../dd/d9b/form__session_8hpp.html#ad286f38d482391bf411a830a192ef7b5',1,'morph::forms']]]
 ];

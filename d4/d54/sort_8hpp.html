@@ -134,6 +134,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d4/d54/sort_8h
 <code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;ios&gt;</code><br />
+<code>#include &lt;limits&gt;</code><br />
 <code>#include &lt;locale&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../dd/d57/data__source_8hpp_source.html">morph/table/data_source.hpp</a>&gt;</code><br />
@@ -179,6 +180,7 @@ Enumerations</h2></td></tr>
 <tr class="memitem:a7f7c266c46ef0da5b1bd6cdc4da6d9e0" id="r_a7f7c266c46ef0da5b1bd6cdc4da6d9e0"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a7f7c266c46ef0da5b1bd6cdc4da6d9e0">morph::table::CellState</a> : std::uint8_t { <a class="el" href="#a7f7c266c46ef0da5b1bd6cdc4da6d9e0a3ac705f2acd51a4613f9188c05c91d0d">Valid</a>
 , <a class="el" href="#a7f7c266c46ef0da5b1bd6cdc4da6d9e0ace2c8aed9c2fa0cfbed56cbda4d8bf07">Empty</a>
 , <a class="el" href="#a7f7c266c46ef0da5b1bd6cdc4da6d9e0a4bbb8f967da6d1a610596d7257179c2b">Invalid</a>
+, <a class="el" href="#a7f7c266c46ef0da5b1bd6cdc4da6d9e0aa5ae20aa7fda5bd38bf0dce98e65bd2d">Unloaded</a>
  }</td></tr>
 <tr class="memdesc:a7f7c266c46ef0da5b1bd6cdc4da6d9e0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a cell has a key.  <a href="#a7f7c266c46ef0da5b1bd6cdc4da6d9e0">More...</a><br /></td></tr>
 </table><table class="memberdecls">
@@ -196,10 +198,14 @@ Functions</h2></td></tr>
 <tr class="memdesc:a78f848f8e3ea89d6f64825449991417a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Parses a floating-point number, all of <code class="param">text</code>, through a stream in the classic locale: the fallback of <span class="tt"><a class="el" href="#aef5ebc2d406d9f9882cb5c634b909365" title="Parses a floating-point number, all of text.">parseReal</a></span> for a standard library without floating-point <span class="tt">from_chars</span>.  <br /></td></tr>
 <tr class="memitem:aef5ebc2d406d9f9882cb5c634b909365" id="r_aef5ebc2d406d9f9882cb5c634b909365"><td class="memItemLeft">std::optional&lt; double &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aef5ebc2d406d9f9882cb5c634b909365">morph::table::detail::parseReal</a> (std::string_view text)</td></tr>
 <tr class="memdesc:aef5ebc2d406d9f9882cb5c634b909365"><td class="mdescLeft">&#160;</td><td class="mdescRight">Parses a floating-point number, all of <code class="param">text</code>.  <br /></td></tr>
+<tr class="memitem:a18529694efa47562a9a4a76e0d23871e" id="r_a18529694efa47562a9a4a76e0d23871e"><td class="memItemLeft">std::optional&lt; std::pair&lt; <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a>, std::string_view &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a18529694efa47562a9a4a76e0d23871e">morph::table::detail::splitMeasureOperand</a> (std::string_view text)</td></tr>
+<tr class="memdesc:a18529694efa47562a9a4a76e0d23871e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Splits a measure operand: a decimal, or a decimal, one space and a unit id.  <br /></td></tr>
+<tr class="memitem:a00ff6288cd97cb50c4252336d5e19edc" id="r_a00ff6288cd97cb50c4252336d5e19edc"><td class="memItemLeft">std::int32_t&#160;</td><td class="memItemRight"><a class="el" href="#a00ff6288cd97cb50c4252336d5e19edc">morph::table::detail::dimensionPlace</a> (<a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &amp;registry, std::string_view dimension)</td></tr>
+<tr class="memdesc:a00ff6288cd97cb50c4252336d5e19edc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The place of a dimension in a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column: the index its group sorts at.  <br /></td></tr>
 <tr class="memitem:afc0b811b9f4059e9a19412519725d50a" id="r_afc0b811b9f4059e9a19412519725d50a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#afc0b811b9f4059e9a19412519725d50a">morph::table::buildKeys</a> (<a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html">RowSnapshot</a> const &amp;snapshot, std::size_t column, <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services, std::size_t first, std::size_t last, <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> &amp;out)</td></tr>
 <tr class="memdesc:afc0b811b9f4059e9a19412519725d50a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds the keys of rows <span class="tt">[first, last)</span> of one column into <code class="param">out</code>.  <br /></td></tr>
 <tr class="memitem:a1a867dc794ab9097fc546032fe41bb91" id="r_a1a867dc794ab9097fc546032fe41bb91"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a1a867dc794ab9097fc546032fe41bb91">morph::table::compareKeys</a> (<a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const &amp;keys, std::uint32_t left, std::uint32_t right, <a class="el" href="#a4bf8bff3068017a35668bddb3600b79a">SortDirection</a> dir)</td></tr>
-<tr class="memdesc:a1a867dc794ab9097fc546032fe41bb91"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compares two rows' keys in one column, valid before invalid in either direction.  <br /></td></tr>
+<tr class="memdesc:a1a867dc794ab9097fc546032fe41bb91"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compares two rows' keys in one column: valid cells first, then empty and invalid ones, then unloaded ones, in either direction.  <br /></td></tr>
 <tr class="memitem:ad444bc69959fb15c6d4e666208f5b698" id="r_ad444bc69959fb15c6d4e666208f5b698"><td class="memItemLeft">std::vector&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad444bc69959fb15c6d4e666208f5b698">morph::table::sortRows</a> (std::vector&lt; std::uint32_t &gt; rows, <a class="el" href="../../d4/d45/classmorph_1_1table_1_1RowOrder.html">RowOrder</a> order)</td></tr>
 <tr class="memdesc:ad444bc69959fb15c6d4e666208f5b698"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sorts <code class="param">rows</code> by <code class="param">order</code> in one call.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -214,7 +220,7 @@ Variables</h2></td></tr>
 <div class="textblock"><p>Typed sort keys and the chunked, stoppable merge sort over them. </p>
 <p>Each column a sort or filter uses gets a <span class="tt">KeyColumn</span>: one typed array of keys plus a <span class="tt">CellState</span> per cell, built once from a snapshot. Comparing two rows is then a direct compare of two keys, with no parsing and no allocation. Exact kinds stay exact: integers, dates and booleans compare as <span class="tt">int64</span>, decimals and quantities as <span class="tt">Rational</span> (128-bit cross products); only a <span class="tt">Number</span> column holds a double.</p>
 <p>Ordering rules, normative for every client and server (spec 7 §5):</p><ul>
-<li>an empty or invalid cell sorts after every valid one, in either direction;</li>
+<li>an empty or invalid cell sorts after every valid one, and an unloaded cell after every empty or invalid one, in either direction;</li>
 <li>each key of a chain has its own direction;</li>
 <li>ties break by source row, so the sort is stable.</li>
 </ul>
@@ -236,7 +242,7 @@ Variables</h2></td></tr>
 
 <p>A multi-key sort, most significant key first. Empty means source order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00071">71</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -254,7 +260,7 @@ Variables</h2></td></tr>
 
 <p>A deadline for one step of work; <span class="tt">kNoDeadline</span> runs to completion. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00081">81</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -283,11 +289,11 @@ Variables</h2></td></tr>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a4bf8bff3068017a35668bddb3600b79aacf3fb1ff52ea1eed3347ac5401ee7f0c" name="a4bf8bff3068017a35668bddb3600b79aacf3fb1ff52ea1eed3347ac5401ee7f0c"></a>Ascending&#160;</td><td class="fielddoc"><p>Smallest first. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a4bf8bff3068017a35668bddb3600b79aae3cf5ac19407b1a62c6fccaff675a53b" name="a4bf8bff3068017a35668bddb3600b79aae3cf5ac19407b1a62c6fccaff675a53b"></a>Descending&#160;</td><td class="fielddoc"><p>Largest first. Invalid cells still come last. </p>
+<tr><td class="fieldname"><a id="a4bf8bff3068017a35668bddb3600b79aae3cf5ac19407b1a62c6fccaff675a53b" name="a4bf8bff3068017a35668bddb3600b79aae3cf5ac19407b1a62c6fccaff675a53b"></a>Descending&#160;</td><td class="fielddoc"><p>Largest first. Empty, invalid and unloaded cells still come last. </p>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -319,9 +325,11 @@ Variables</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="a7f7c266c46ef0da5b1bd6cdc4da6d9e0a4bbb8f967da6d1a610596d7257179c2b" name="a7f7c266c46ef0da5b1bd6cdc4da6d9e0a4bbb8f967da6d1a610596d7257179c2b"></a>Invalid&#160;</td><td class="fielddoc"><p>The cell could not be read for its column's kind. </p>
 </td></tr>
+<tr><td class="fieldname"><a id="a7f7c266c46ef0da5b1bd6cdc4da6d9e0aa5ae20aa7fda5bd38bf0dce98e65bd2d" name="a7f7c266c46ef0da5b1bd6cdc4da6d9e0aa5ae20aa7fda5bd38bf0dce98e65bd2d"></a>Unloaded&#160;</td><td class="fielddoc"><p>The cell's value is not loaded yet; it has no key and sorts after every other state. </p>
+</td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00074">74</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -363,7 +371,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when stop is requested or the deadline has passed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00097">97</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00100">100</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -399,7 +407,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The collator; the default outlives every caller. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00104">104</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00107">107</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -435,7 +443,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The parser; the default outlives every caller. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00111">111</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -471,7 +479,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value, or nothing when <code class="param">text</code> is not exactly an integer. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00118">118</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00121">121</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -499,7 +507,7 @@ Variables</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Parses a floating-point number, all of <code class="param">text</code>, through a stream in the classic locale: the fallback of <span class="tt">parseReal</span> for a standard library without floating-point <span class="tt">from_chars</span>. </p>
-<p>The classic locale, not the global one: a filter value is the wire's text, so its decimal point is <span class="tt">.</span> whatever locale the process runs in. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>The classic locale, not the global one: a filter value is the wire's text, so its decimal point is <span class="tt">.</span> whatever locale the process runs in. Infinity is read as <span class="tt">from_chars</span> reads it, <span class="tt">inf</span> or <span class="tt">infinity</span> in any case with an optional <span class="tt">-</span>, which a stream does not do itself; so a filter means the same with either reader. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">text</td><td>The text. </td></tr>
   </table>
@@ -507,7 +515,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value, or nothing when <code class="param">text</code> is not exactly a number or is NaN. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00140">140</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -543,7 +551,90 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value, or nothing when <code class="param">text</code> is not exactly a number or is NaN. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00153">153</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00169">169</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a18529694efa47562a9a4a76e0d23871e" name="a18529694efa47562a9a4a76e0d23871e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a18529694efa47562a9a4a76e0d23871e">&#9670;&#160;</a></span>splitMeasureOperand()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; std::pair&lt; math::Rational, std::string_view &gt; &gt; morph::table::detail::splitMeasureOperand </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>text</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Splits a measure operand: a decimal, or a decimal, one space and a unit id. </p>
+<p>The form a filter operand on a <span class="tt">Measure</span> column has on the wire, whatever the user's locale: <span class="tt">"250 g"</span>, <span class="tt">"0.3 kg"</span>; a decimal with no unit names the ratio's unit <span class="tt">""</span>. The decimal is read by <span class="tt">parseDecimal</span>. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">text</td><td>The operand. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The amount and the unit's id, or nothing when <code class="param">text</code> has another form. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00191">191</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a00ff6288cd97cb50c4252336d5e19edc" name="a00ff6288cd97cb50c4252336d5e19edc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a00ff6288cd97cb50c4252336d5e19edc">&#9670;&#160;</a></span>dimensionPlace()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int32_t morph::table::detail::dimensionPlace </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>info</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>registry</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>dimension</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The place of a dimension in a <span class="tt">Measure</span> column: the index its group sorts at. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">info</td><td>The column. </td></tr>
+    <tr><td class="paramname">registry</td><td>The registry. </td></tr>
+    <tr><td class="paramname">dimension</td><td>The dimension's name. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Its index in <span class="tt">info.dimensions</span>, or in <span class="tt">registry.dimensions()</span> when the column names none; -1 when the column does not allow it. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00214">214</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -613,7 +704,7 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00409">409</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00530">530</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -654,19 +745,19 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Compares two rows' keys in one column, valid before invalid in either direction. </p>
+<p>Compares two rows' keys in one column: valid cells first, then empty and invalid ones, then unloaded ones, in either direction. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">keys</td><td>The column's keys. </td></tr>
     <tr><td class="paramname">left</td><td>One row. </td></tr>
     <tr><td class="paramname">right</td><td>Another row. </td></tr>
-    <tr><td class="paramname">dir</td><td>The key's direction; it does not move invalid cells. </td></tr>
+    <tr><td class="paramname">dir</td><td>The key's direction; it does not move empty, invalid or unloaded cells. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Negative, zero or positive as row <code class="param">left</code> orders before, with, or after <code class="param">right</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00434">434</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00555">555</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -707,7 +798,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The sorted rows. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00648">648</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00791">791</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -734,7 +825,7 @@ Variables</h2></td></tr>
 
 <p>The deadline that never passes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>
@@ -760,7 +851,7 @@ Variables</h2></td></tr>
 
 <p>Elements of work between two looks at the clock and the stop token: often enough to keep an owner step near its budget, rarely enough that the clock read is noise. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00091">91</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d54/sort_8hpp_source.html#l00094">94</a> of file <a class="el" href="../../d4/d54/sort_8hpp_source.html">sort.hpp</a>.</p>
 
 </div>
 </div>

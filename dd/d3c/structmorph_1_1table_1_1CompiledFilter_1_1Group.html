@@ -129,12 +129,26 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dd/d3c/structm
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a8c7b154dc8193c2e7a6737c632178d2d" id="r_a8c7b154dc8193c2e7a6737c632178d2d"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html">Column</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8c7b154dc8193c2e7a6737c632178d2d">columns</a></td></tr>
-<tr class="memdesc:a8c7b154dc8193c2e7a6737c632178d2d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The group's columns, each with the entries that compiled for it.  <br /></td></tr>
+<tr class="memdesc:a8c7b154dc8193c2e7a6737c632178d2d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The group's columns that compiled at least one entry, each with those entries, in the group's order.  <br /></td></tr>
+<tr class="memitem:a3fde473866982f70cd52073a280d2778" id="r_a3fde473866982f70cd52073a280d2778"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html">GroupColumn</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3fde473866982f70cd52073a280d2778">index</a></td></tr>
+<tr class="memdesc:a3fde473866982f70cd52073a280d2778"><td class="mdescLeft">&#160;</td><td class="mdescRight">Per entry of <span class="tt"><a class="el" href="#a8c7b154dc8193c2e7a6737c632178d2d" title="The group&#39;s columns that compiled at least one entry, each with those entries, in the group&#39;s order.">columns</a></span>, its bits and value index.  <br /></td></tr>
+<tr class="memitem:a39c26b236a00725b2bc6c73846dcb7cc" id="r_a39c26b236a00725b2bc6c73846dcb7cc"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a39c26b236a00725b2bc6c73846dcb7cc">k</a> = 0</td></tr>
+<tr class="memdesc:a39c26b236a00725b2bc6c73846dcb7cc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns the group names, whether or not an entry compiled on them.  <br /></td></tr>
+<tr class="memitem:a26a987e8055251e2ef86d42cf8853e12" id="r_a26a987e8055251e2ef86d42cf8853e12"><td class="memItemLeft"><a class="el" href="../../d1/dd2/filter_8hpp.html#a891b788383e8fbb96f81374b9645625a">GroupMode</a>&#160;</td><td class="memItemRight"><a class="el" href="#a26a987e8055251e2ef86d42cf8853e12">mode</a> = <a class="el" href="../../d1/dd2/filter_8hpp.html#a891b788383e8fbb96f81374b9645625aa168b82d33f8073018c50a4f658a02559">GroupMode::Columns</a></td></tr>
+<tr class="memdesc:a26a987e8055251e2ef86d42cf8853e12"><td class="mdescLeft">&#160;</td><td class="mdescRight">How the include entries are found.  <br /></td></tr>
+<tr class="memitem:a4703741b04e506e4b7e229a656416cc3" id="r_a4703741b04e506e4b7e229a656416cc3"><td class="memItemLeft"><a class="el" href="../../dd/d06/structmorph_1_1table_1_1ColumnCount.html">ColumnCount</a>&#160;</td><td class="memItemRight"><a class="el" href="#a4703741b04e506e4b7e229a656416cc3">match</a></td></tr>
+<tr class="memdesc:a4703741b04e506e4b7e229a656416cc3"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">Columns</span> mode's quantifier.  <br /></td></tr>
+<tr class="memitem:ae90ba566f83f430852af01fd2d4aa857" id="r_ae90ba566f83f430852af01fd2d4aa857"><td class="memItemLeft"><a class="el" href="../../d1/dd2/filter_8hpp.html#a96046fd74330a53f1e1767abae73d519">Combine</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae90ba566f83f430852af01fd2d4aa857">combine</a> = <a class="el" href="../../d1/dd2/filter_8hpp.html#a96046fd74330a53f1e1767abae73d519aed36a1ef76a59ee3f15180e0441188ad">Combine::Any</a></td></tr>
+<tr class="memdesc:ae90ba566f83f430852af01fd2d4aa857"><td class="mdescLeft">&#160;</td><td class="mdescRight">How one column's cell satisfies the include entries in <span class="tt">Columns</span> mode.  <br /></td></tr>
+<tr class="memitem:acb7deaf32f6697892aa7ca7552a0ca60" id="r_acb7deaf32f6697892aa7ca7552a0ca60"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#acb7deaf32f6697892aa7ca7552a0ca60">includeCount</a> = 0</td></tr>
+<tr class="memdesc:acb7deaf32f6697892aa7ca7552a0ca60"><td class="mdescLeft">&#160;</td><td class="mdescRight">The group's include entries.  <br /></td></tr>
+<tr class="memitem:a41ff9952ad884db82bc6dc7e5f4cbabf" id="r_a41ff9952ad884db82bc6dc7e5f4cbabf"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a41ff9952ad884db82bc6dc7e5f4cbabf">excludeCount</a> = 0</td></tr>
+<tr class="memdesc:a41ff9952ad884db82bc6dc7e5f4cbabf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The group's exclude entries.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One compiled group: per column, the entries that apply to it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00168">168</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00589">589</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a8c7b154dc8193c2e7a6737c632178d2d" name="a8c7b154dc8193c2e7a6737c632178d2d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8c7b154dc8193c2e7a6737c632178d2d">&#9670;&#160;</a></span>columns</h2>
@@ -148,9 +162,135 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The group's columns, each with the entries that compiled for it. </p>
+<p>The group's columns that compiled at least one entry, each with those entries, in the group's order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00592">592</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3fde473866982f70cd52073a280d2778" name="a3fde473866982f70cd52073a280d2778"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3fde473866982f70cd52073a280d2778">&#9670;&#160;</a></span>index</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html">GroupColumn</a>&gt; morph::table::CompiledFilter::Group::index</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Per entry of <span class="tt"><a class="el" href="#a8c7b154dc8193c2e7a6737c632178d2d" title="The group&#39;s columns that compiled at least one entry, each with those entries, in the group&#39;s order.">columns</a></span>, its bits and value index. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00594">594</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a39c26b236a00725b2bc6c73846dcb7cc" name="a39c26b236a00725b2bc6c73846dcb7cc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a39c26b236a00725b2bc6c73846dcb7cc">&#9670;&#160;</a></span>k</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::CompiledFilter::Group::k = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The columns the group names, whether or not an entry compiled on them. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00596">596</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a26a987e8055251e2ef86d42cf8853e12" name="a26a987e8055251e2ef86d42cf8853e12"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a26a987e8055251e2ef86d42cf8853e12">&#9670;&#160;</a></span>mode</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dd2/filter_8hpp.html#a891b788383e8fbb96f81374b9645625a">GroupMode</a> morph::table::CompiledFilter::Group::mode = <a class="el" href="../../d1/dd2/filter_8hpp.html#a891b788383e8fbb96f81374b9645625aa168b82d33f8073018c50a4f658a02559">GroupMode::Columns</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How the include entries are found. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00598">598</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4703741b04e506e4b7e229a656416cc3" name="a4703741b04e506e4b7e229a656416cc3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4703741b04e506e4b7e229a656416cc3">&#9670;&#160;</a></span>match</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dd/d06/structmorph_1_1table_1_1ColumnCount.html">ColumnCount</a> morph::table::CompiledFilter::Group::match</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><span class="tt">Columns</span> mode's quantifier. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00600">600</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae90ba566f83f430852af01fd2d4aa857" name="ae90ba566f83f430852af01fd2d4aa857"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae90ba566f83f430852af01fd2d4aa857">&#9670;&#160;</a></span>combine</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dd2/filter_8hpp.html#a96046fd74330a53f1e1767abae73d519">Combine</a> morph::table::CompiledFilter::Group::combine = <a class="el" href="../../d1/dd2/filter_8hpp.html#a96046fd74330a53f1e1767abae73d519aed36a1ef76a59ee3f15180e0441188ad">Combine::Any</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How one column's cell satisfies the include entries in <span class="tt">Columns</span> mode. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00602">602</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="acb7deaf32f6697892aa7ca7552a0ca60" name="acb7deaf32f6697892aa7ca7552a0ca60"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acb7deaf32f6697892aa7ca7552a0ca60">&#9670;&#160;</a></span>includeCount</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::CompiledFilter::Group::includeCount = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The group's include entries. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00604">604</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a41ff9952ad884db82bc6dc7e5f4cbabf" name="a41ff9952ad884db82bc6dc7e5f4cbabf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a41ff9952ad884db82bc6dc7e5f4cbabf">&#9670;&#160;</a></span>excludeCount</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::CompiledFilter::Group::excludeCount = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The group's exclude entries. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00606">606</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

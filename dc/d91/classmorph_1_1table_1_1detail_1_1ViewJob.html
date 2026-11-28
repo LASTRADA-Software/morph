@@ -138,8 +138,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a04750bacf8901c56af2a7e250f96da26"><td class="mdescLeft">&#160;</td><td class="mdescRight">Phases done and total, for a progress sink.  <br /></td></tr>
 <tr class="memitem:ae2fcd7533b7b8a9dcd99e5b1fefd1e8c" id="r_ae2fcd7533b7b8a9dcd99e5b1fefd1e8c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ae2fcd7533b7b8a9dcd99e5b1fefd1e8c">done</a> () const noexcept</td></tr>
 <tr class="memdesc:ae2fcd7533b7b8a9dcd99e5b1fefd1e8c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether every phase has run.  <br /></td></tr>
-<tr class="memitem:a555be3b543a4df0241e4bc8e10e2aa9d" id="r_a555be3b543a4df0241e4bc8e10e2aa9d"><td class="memItemLeft">std::optional&lt; std::string &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a555be3b543a4df0241e4bc8e10e2aa9d">failure</a> () const noexcept</td></tr>
-<tr class="memdesc:a555be3b543a4df0241e4bc8e10e2aa9d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the job failed: the message of the exception that ended it.  <br /></td></tr>
+<tr class="memitem:a3f42c0cc7459249ee9e768d75ee004fb" id="r_a3f42c0cc7459249ee9e768d75ee004fb"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a3f42c0cc7459249ee9e768d75ee004fb">failure</a> () const noexcept</td></tr>
+<tr class="memdesc:a3f42c0cc7459249ee9e768d75ee004fb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the job failed.  <br /></td></tr>
 <tr class="memitem:a420f008caddd386f98b19f18d52dbf46" id="r_a420f008caddd386f98b19f18d52dbf46"><td class="memItemLeft"><a class="el" href="../../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html">JobInput</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a420f008caddd386f98b19f18d52dbf46">input</a> () const noexcept</td></tr>
 <tr class="memdesc:a420f008caddd386f98b19f18d52dbf46"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the job reads.  <br /></td></tr>
 <tr class="memitem:abc0c1cbc2ea489dc13285287965fae49" id="r_abc0c1cbc2ea489dc13285287965fae49"><td class="memItemLeft"><a class="el" href="../../de/dbe/structmorph_1_1table_1_1detail_1_1JobResult.html">JobResult</a>&#160;</td><td class="memItemRight"><a class="el" href="#abc0c1cbc2ea489dc13285287965fae49">takeResult</a> ()</td></tr>
@@ -149,7 +149,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>One recomputation of a view, runnable in steps. </p>
 <p>Phases: build missing keys (or patch the keys of dirty rows), then either repair the previous order, or filter and sort, then diff against the previous view. <span class="tt"><a class="el" href="#a551d414fa7a521b4e561efed86cfa022" title="Runs until done, the deadline, or a stop request.">step</a></span> returns at a deadline or a stop request and resumes where it stopped. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00283">283</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00632">632</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ae13c3a2c0894c68729e76202b8d64cec" name="ae13c3a2c0894c68729e76202b8d64cec"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae13c3a2c0894c68729e76202b8d64cec">&#9670;&#160;</a></span>ViewJob()</h2>
@@ -182,7 +182,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00287">287</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00636">636</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -215,7 +215,7 @@ Public Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Runs until done, the deadline, or a stop request. </p>
-<p>An exception from an injected service (a collator, date parser or comparator) ends the job: it is done, with <span class="tt"><a class="el" href="#a555be3b543a4df0241e4bc8e10e2aa9d" title="Why the job failed: the message of the exception that ended it.">failure()</a></span> set. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>An exception from an injected service (a collator, date parser or comparator) ends the job: it is done, with <span class="tt"><a class="el" href="#a3f42c0cc7459249ee9e768d75ee004fb" title="Why the job failed.">failure()</a></span> set to <span class="tt">ServiceFailed</span>. So does an unloaded cell in a base-level column, with <span class="tt">SourceContract</span> naming the column. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">deadline</td><td>When to yield. </td></tr>
     <tr><td class="paramname">stop</td><td>A stop request ends the step. </td></tr>
@@ -224,7 +224,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when the job is done. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00299">299</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00650">650</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -259,7 +259,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00314">314</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00665">665</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -289,7 +289,7 @@ Public Member Functions</h2></td></tr>
 <p>Phases done and total, for a progress sink. </p>
 <dl class="section return"><dt>Returns</dt><dd>(done, total). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00318">318</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00669">669</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -319,12 +319,12 @@ Public Member Functions</h2></td></tr>
 <p>Whether every phase has run. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when done. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00324">324</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00675">675</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a555be3b543a4df0241e4bc8e10e2aa9d" name="a555be3b543a4df0241e4bc8e10e2aa9d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a555be3b543a4df0241e4bc8e10e2aa9d">&#9670;&#160;</a></span>failure()</h2>
+<a id="a3f42c0cc7459249ee9e768d75ee004fb" name="a3f42c0cc7459249ee9e768d75ee004fb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3f42c0cc7459249ee9e768d75ee004fb">&#9670;&#160;</a></span>failure()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -333,7 +333,7 @@ Public Member Functions</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::optional&lt; std::string &gt; const  &amp; morph::table::detail::ViewJob::failure </td>
+          <td class="memname">std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt; const  &amp; morph::table::detail::ViewJob::failure </td>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td> const</td>
@@ -346,10 +346,10 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Why the job failed: the message of the exception that ended it. </p>
-<dl class="section return"><dt>Returns</dt><dd>The message, or nothing when the job did not fail. </dd></dl>
+<p>Why the job failed. </p>
+<dl class="section return"><dt>Returns</dt><dd>The error that ended it, or nothing when the job did not fail. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00328">328</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00679">679</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -379,7 +379,7 @@ Public Member Functions</h2></td></tr>
 <p>What the job reads. </p>
 <dl class="section return"><dt>Returns</dt><dd>The input. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00332">332</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00683">683</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -409,7 +409,7 @@ Public Member Functions</h2></td></tr>
 <p>Moves the result out. Valid once <span class="tt"><a class="el" href="#ae2fcd7533b7b8a9dcd99e5b1fefd1e8c" title="Whether every phase has run.">done()</a></span>; the input stays readable. </p>
 <dl class="section return"><dt>Returns</dt><dd>The result. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00336">336</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00687">687</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>

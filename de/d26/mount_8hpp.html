@@ -124,14 +124,19 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d26/mount_8
 <p><span class="tt"><a class="el" href="../../d1/d57/classmorph_1_1ui_1_1Mounted.html" title="A view tree mounted on a backend: its widgets, built once, and the bindings that keep them current.">morph::ui::Mounted</a></span>: builds a view tree's widgets through a backend once, and keeps them current through reactive bindings.  
 <a href="#details">More...</a></p>
 <div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
+<code>#include &lt;array&gt;</code><br />
+<code>#include &lt;bit&gt;</code><br />
+<code>#include &lt;cmath&gt;</code><br />
 <code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;exception&gt;</code><br />
 <code>#include &lt;format&gt;</code><br />
 <code>#include &lt;functional&gt;</code><br />
+<code>#include &lt;iterator&gt;</code><br />
 <code>#include &lt;limits&gt;</code><br />
 <code>#include &lt;map&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
+<code>#include &lt;morph/export.hpp&gt;</code><br />
 <code>#include &lt;numeric&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;ranges&gt;</code><br />
@@ -146,17 +151,22 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d26/mount_8
 <code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;variant&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
-<code>#include &quot;../attributes.hpp&quot;</code><br />
-<code>#include &quot;<a class="el" href="../../d0/df9/runtime_8hpp_source.html">../reactive/runtime.hpp</a>&quot;</code><br />
-<code>#include &quot;<a class="el" href="../../de/d99/scope_8hpp_source.html">../reactive/scope.hpp</a>&quot;</code><br />
-<code>#include &quot;<a class="el" href="../../dd/d5f/signal_8hpp_source.html">../reactive/signal.hpp</a>&quot;</code><br />
-<code>#include &quot;<a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">../ui/backend.hpp</a>&quot;</code><br />
-<code>#include &quot;<a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>&quot;</code><br />
 </div>
 <p><a href="../../de/d26/mount_8hpp_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AMountStats" id="r_morph_3A_3Aui_3A_3AMountStats"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/d1e/structmorph_1_1ui_1_1MountStats.html">morph::ui::MountStats</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a mount did to the rows of its tables mounted over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span>, for tests.  <a href="../../db/d1e/structmorph_1_1ui_1_1MountStats.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AWindowing" id="r_morph_3A_3Aui_3A_3AWindowing"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d8/df3/structmorph_1_1ui_1_1Windowing.html">morph::ui::Windowing</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which of a table's dimensions are windowed.  <a href="../../d8/df3/structmorph_1_1ui_1_1Windowing.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AColumnExtents" id="r_morph_3A_3Aui_3A_3AColumnExtents"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d15/classmorph_1_1ui_1_1ColumnExtents.html">morph::ui::ColumnExtents</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The widths of a table's visible columns, in layout order, and their running offsets.  <a href="../../d6/d15/classmorph_1_1ui_1_1ColumnExtents.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AColumnWindow" id="r_morph_3A_3Aui_3A_3AColumnWindow"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/d54/structmorph_1_1ui_1_1ColumnWindow.html">morph::ui::ColumnWindow</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns a table realizes: the pinned ones, then those in or near the horizontal viewport.  <a href="../../df/d54/structmorph_1_1ui_1_1ColumnWindow.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ACellSpan" id="r_morph_3A_3Aui_3A_3ACellSpan"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d49/structmorph_1_1ui_1_1CellSpan.html">morph::ui::CellSpan</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A span part as a document or a fixed grid gives it: the cell of <span class="tt"><a class="el" href="../../d6/d49/structmorph_1_1ui_1_1CellSpan.html#aafa05d21d85eaec3fec78348574b681f" title="The spanning cell&#39;s column id.">column</a></span> covering <span class="tt"><a class="el" href="../../d6/d49/structmorph_1_1ui_1_1CellSpan.html#aa3af95de1480b81ea21229abf78f7906" title="How many rows the cell covers, its own included.">rows</a></span> rows downwards and <span class="tt"><a class="el" href="../../d6/d49/structmorph_1_1ui_1_1CellSpan.html#a181c248d53305640338369b2a9af9ac9" title="How many columns the cell covers, its own included.">columns</a></span> columns to the right in the layout, itself included.  <a href="../../d6/d49/structmorph_1_1ui_1_1CellSpan.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3ARowSpanEntry" id="r_morph_3A_3Aui_3A_3Adetail_3A_3ARowSpanEntry"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/d48/structmorph_1_1ui_1_1detail_1_1RowSpanEntry.html">morph::ui::detail::RowSpanEntry</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a table's span resolve knows of one row: whether it is a heading, the spans it asked for and the ones its widget was last told.  <a href="../../db/d48/structmorph_1_1ui_1_1detail_1_1RowSpanEntry.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3AResolvedSpans" id="r_morph_3A_3Aui_3A_3Adetail_3A_3AResolvedSpans"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d4/d9d/structmorph_1_1ui_1_1detail_1_1ResolvedSpans.html">morph::ui::detail::ResolvedSpans</a></td></tr>
@@ -198,19 +208,33 @@ Enumerations</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a7aafbc0619be29431dfa4c3d990f378c" id="r_a7aafbc0619be29431dfa4c3d990f378c"><td class="memItemLeft"><a class="el" href="../../d4/d9d/structmorph_1_1ui_1_1detail_1_1ResolvedSpans.html">ResolvedSpans</a>&#160;</td><td class="memItemRight"><a class="el" href="#a7aafbc0619be29431dfa4c3d990f378c">morph::ui::detail::resolveRowSpans</a> (std::vector&lt; <a class="el" href="../../d9/d78/structmorph_1_1ui_1_1detail_1_1SpanRow.html">SpanRow</a> &gt; const &amp;rows, std::size_t columns)</td></tr>
-<tr class="memdesc:a7aafbc0619be29431dfa4c3d990f378c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Resolves the requested spans of a table's rows, top to bottom, one column at a time.  <br /></td></tr>
-<tr class="memitem:aaa581e549fa2d44eb7ca64d87607aa9c" id="r_aaa581e549fa2d44eb7ca64d87607aa9c"><td class="memItemLeft">std::vector&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aaa581e549fa2d44eb7ca64d87607aa9c">morph::ui::detail::stableTargets</a> (std::vector&lt; std::size_t &gt; const &amp;sequence)</td></tr>
-<tr class="memdesc:aaa581e549fa2d44eb7ca64d87607aa9c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which entries of a permutation lie on one longest increasing run.  <br /></td></tr>
-<tr class="memitem:a637462d7ce3fb8129109e790d6a2a1d0" id="r_a637462d7ce3fb8129109e790d6a2a1d0"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a637462d7ce3fb8129109e790d6a2a1d0">morph::ui::detail::reorderChildren</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> &amp;container, std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; &amp;current, std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;target)</td></tr>
-<tr class="memdesc:a637462d7ce3fb8129109e790d6a2a1d0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Brings a container's children from their current order into the target order with <span class="tt">moveChild</span>, moving only the children outside a longest run already in order.  <br /></td></tr>
+<tr class="memitem:a534a41b278c70347d85e9515f89bf69c" id="r_a534a41b278c70347d85e9515f89bf69c"><td class="memItemLeft">MORPH_API <a class="el" href="../../d8/df3/structmorph_1_1ui_1_1Windowing.html">Windowing</a>&#160;</td><td class="memItemRight"><a class="el" href="#a534a41b278c70347d85e9515f89bf69c">morph::ui::windowingOf</a> (<a class="el" href="../../db/ddd/structmorph_1_1ui_1_1Virtualization.html">Virtualization</a> const &amp;virtualization, std::size_t rows, std::size_t visibleColumns, bool serverMode)</td></tr>
+<tr class="memdesc:a534a41b278c70347d85e9515f89bf69c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which dimensions of a table are windowed: rows from <span class="tt">threshold</span> rows on, or always in server mode; columns above <span class="tt">columnThreshold</span> visible columns; both above <span class="tt">cellThreshold</span> cells.  <br /></td></tr>
+<tr class="memitem:abae543da918bfe8e2b6ad7aa1cfcc9f6" id="r_abae543da918bfe8e2b6ad7aa1cfcc9f6"><td class="memItemLeft">MORPH_API <a class="el" href="../../df/d54/structmorph_1_1ui_1_1ColumnWindow.html">ColumnWindow</a>&#160;</td><td class="memItemRight"><a class="el" href="#abae543da918bfe8e2b6ad7aa1cfcc9f6">morph::ui::columnWindow</a> (<a class="el" href="../../d6/d15/classmorph_1_1ui_1_1ColumnExtents.html">ColumnExtents</a> const &amp;extents, std::size_t pinned, int scrollX, int viewport, std::size_t overscan)</td></tr>
+<tr class="memdesc:abae543da918bfe8e2b6ad7aa1cfcc9f6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column window at a horizontal scroll position: the first <code class="param">pinned</code> columns, then the columns under the viewport and <code class="param">overscan</code> more on each side. Reads no width.  <br /></td></tr>
+<tr class="memitem:ae462920fdc810823be729877d8d48266" id="r_ae462920fdc810823be729877d8d48266"><td class="memItemLeft">MORPH_API void&#160;</td><td class="memItemRight"><a class="el" href="#ae462920fdc810823be729877d8d48266">morph::ui::detail::appendBandRuns</a> (std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt; bands, std::span&lt; std::string const &gt; visible, std::size_t pinned, std::size_t level, std::vector&lt; <a class="el" href="../../d6/d9c/structmorph_1_1ui_1_1BandRun.html">BandRun</a> &gt; &amp;out)</td></tr>
+<tr class="memdesc:ae462920fdc810823be729877d8d48266"><td class="mdescLeft">&#160;</td><td class="mdescRight">Appends the runs of <code class="param">bands</code>, at <code class="param">level</code>, and of their children one level down: one run per maximal run of a band's columns that stand together in <code class="param">visible</code>, split at the pinned edge.  <br /></td></tr>
+<tr class="memitem:ab4bcf368f216f02df772ff05d8d4f410" id="r_ab4bcf368f216f02df772ff05d8d4f410"><td class="memItemLeft">MORPH_API void&#160;</td><td class="memItemRight"><a class="el" href="#ab4bcf368f216f02df772ff05d8d4f410">morph::ui::detail::enclosingBands</a> (std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt; bands, std::string_view columnId, std::vector&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const * &gt; &amp;out)</td></tr>
+<tr class="memdesc:ab4bcf368f216f02df772ff05d8d4f410"><td class="mdescLeft">&#160;</td><td class="mdescRight">Appends the bands that enclose a column, outermost first: the band of <code class="param">bands</code> that names it, then the one of that band's children that does, and so on.  <br /></td></tr>
+<tr class="memitem:a10c234cdc275a5ba65cdb142a005334a" id="r_a10c234cdc275a5ba65cdb142a005334a"><td class="memItemLeft">MORPH_API std::vector&lt; <a class="el" href="../../d6/d9c/structmorph_1_1ui_1_1BandRun.html">BandRun</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a10c234cdc275a5ba65cdb142a005334a">morph::ui::bandRuns</a> (std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt; bands, std::span&lt; std::string const &gt; visible, std::size_t pinned)</td></tr>
+<tr class="memdesc:a10c234cdc275a5ba65cdb142a005334a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The parts a table's header bands are drawn as over a layout: one run per maximal run of a band's columns that stand together, split at the pinned edge.  <br /></td></tr>
+<tr class="memitem:ac93434de38320375098f876f50056f12" id="r_ac93434de38320375098f876f50056f12"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#ac93434de38320375098f876f50056f12">morph::ui::columnUnitShown</a> (std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt; bands, std::string_view columnId, std::string_view unit)</td></tr>
+<tr class="memdesc:ac93434de38320375098f876f50056f12"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a column's header shows its unit under the bands: not when a band enclosing it shows the same one.  <br /></td></tr>
+<tr class="memitem:a44cdc7364cbeb8a16dc4c5dc0c084da1" id="r_a44cdc7364cbeb8a16dc4c5dc0c084da1"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a44cdc7364cbeb8a16dc4c5dc0c084da1">morph::ui::bandedHeaderName</a> (std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt; bands, std::string_view columnId, std::string_view label)</td></tr>
+<tr class="memdesc:a44cdc7364cbeb8a16dc4c5dc0c084da1"><td class="mdescLeft">&#160;</td><td class="mdescRight">A column header's accessible name under the bands: each enclosing band's label, outermost first, then the column's, joined by <span class="tt">", "</span> ("Mass retained, sieve 4 mm").  <br /></td></tr>
+<tr class="memitem:a511c0501c74c26db8d0fe77664894f97" id="r_a511c0501c74c26db8d0fe77664894f97"><td class="memItemLeft">MORPH_API std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a511c0501c74c26db8d0fe77664894f97">morph::ui::cutColumns</a> (<a class="el" href="../../d6/d49/structmorph_1_1ui_1_1CellSpan.html">CellSpan</a> const &amp;span, std::span&lt; std::string const &gt; declared, std::span&lt; std::string const &gt; visible)</td></tr>
+<tr class="memdesc:a511c0501c74c26db8d0fe77664894f97"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many visible columns a span covers once the layout is applied: its column, then each next visible column while it is the next declared one, up to <span class="tt"><a class="el" href="../../d6/d49/structmorph_1_1ui_1_1CellSpan.html#a181c248d53305640338369b2a9af9ac9" title="How many columns the cell covers, its own included.">CellSpan::columns</a></span>. A span across a column the user moved away or hid is cut there.  <br /></td></tr>
+<tr class="memitem:af29b39a866034e694592fc1620371ab3" id="r_af29b39a866034e694592fc1620371ab3"><td class="memItemLeft">MORPH_API <a class="el" href="../../d4/d9d/structmorph_1_1ui_1_1detail_1_1ResolvedSpans.html">ResolvedSpans</a>&#160;</td><td class="memItemRight"><a class="el" href="#af29b39a866034e694592fc1620371ab3">morph::ui::detail::resolveRowSpans</a> (std::vector&lt; <a class="el" href="../../d9/d78/structmorph_1_1ui_1_1detail_1_1SpanRow.html">SpanRow</a> &gt; const &amp;rows, std::size_t columns, std::span&lt; std::optional&lt; std::size_t &gt; const &gt; placeOf={})</td></tr>
+<tr class="memdesc:af29b39a866034e694592fc1620371ab3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Resolves the requested spans of a table's rows, top to bottom, one column at a time.  <br /></td></tr>
+<tr class="memitem:acafd9a81b524df071df352ad5008e4af" id="r_acafd9a81b524df071df352ad5008e4af"><td class="memItemLeft">MORPH_API std::vector&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acafd9a81b524df071df352ad5008e4af">morph::ui::detail::stableTargets</a> (std::vector&lt; std::size_t &gt; const &amp;sequence)</td></tr>
+<tr class="memdesc:acafd9a81b524df071df352ad5008e4af"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which entries of a permutation lie on one longest increasing run.  <br /></td></tr>
+<tr class="memitem:a734be25e7d3c4f0ac1fd7f0d95503158" id="r_a734be25e7d3c4f0ac1fd7f0d95503158"><td class="memItemLeft">MORPH_API void&#160;</td><td class="memItemRight"><a class="el" href="#a734be25e7d3c4f0ac1fd7f0d95503158">morph::ui::detail::reorderChildren</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> &amp;container, std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; &amp;current, std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;target)</td></tr>
+<tr class="memdesc:a734be25e7d3c4f0ac1fd7f0d95503158"><td class="mdescLeft">&#160;</td><td class="mdescRight">Brings a container's children from their current order into the target order with <span class="tt">moveChild</span>, moving only the children outside a longest run already in order.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
 <tr class="memitem:ae3ef51d9e47df3944fd53f9ae7f0f5ee" id="r_ae3ef51d9e47df3944fd53f9ae7f0f5ee"><td class="memItemLeft">constexpr char const  *&#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#ae3ef51d9e47df3944fd53f9ae7f0f5ee">morph::ui::detail::site::kCallbackThrew</a> = &quot;morph::ui: an exception escaped a widget callback&quot;</td></tr>
 <tr class="memdesc:ae3ef51d9e47df3944fd53f9ae7f0f5ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">An exception escaped a widget callback; the mount caught it, so it never reaches the backend.  <br /></td></tr>
-<tr class="memitem:a49a7fa8ad8556852b75927e43519a403" id="r_a49a7fa8ad8556852b75927e43519a403"><td class="memItemLeft">constexpr char const  *&#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a49a7fa8ad8556852b75927e43519a403">morph::ui::detail::site::kDuplicateKey</a> = &quot;morph::ui: duplicate <a class="el" href="../../d2/d58/structmorph_1_1ui_1_1ForEach.html">ForEach</a> key&quot;</td></tr>
-<tr class="memdesc:a49a7fa8ad8556852b75927e43519a403"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <a class="el" href="../../d2/d58/structmorph_1_1ui_1_1ForEach.html" title="One widget per row of a keyed collection, updated in place when a row with the same key changes.">ForEach</a> or <a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a> snapshot repeated a key; the later row is refused and the first one kept.  <br /></td></tr>
 <tr class="memitem:a7d367df8e02d6e3592504769196ffe88" id="r_a7d367df8e02d6e3592504769196ffe88"><td class="memItemLeft">constexpr char const  *&#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a7d367df8e02d6e3592504769196ffe88">morph::ui::detail::site::kRowSpanInvalid</a> = &quot;morph::ui: a <a class="el" href="../../d8/d11/view_8hpp.html#acf831cc5b89c22045d627630e96bf21b">table</a> <a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e">row</a>'s span is not a span of the table&quot;</td></tr>
 <tr class="memdesc:a7d367df8e02d6e3592504769196ffe88"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table row's span names no column, covers no rows, is a heading's, or repeats a column of its row; it is refused and its cell stays in its own row.  <br /></td></tr>
 <tr class="memitem:af6dba1d1b6371b56e6544252bd8f2bb5" id="r_af6dba1d1b6371b56e6544252bd8f2bb5"><td class="memItemLeft">constexpr char const  *&#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#af6dba1d1b6371b56e6544252bd8f2bb5">morph::ui::detail::site::kRowSpanOverrun</a></td></tr>
@@ -240,7 +264,7 @@ Variables</h2></td></tr>
 
 <p>Called for each newly mounted row with its widget and key; a Table tells its widget the row's key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00325">325</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>
@@ -275,13 +299,13 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00163">163</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00344">344</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
-<a id="a7aafbc0619be29431dfa4c3d990f378c" name="a7aafbc0619be29431dfa4c3d990f378c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7aafbc0619be29431dfa4c3d990f378c">&#9670;&#160;</a></span>resolveRowSpans()</h2>
+<a id="a534a41b278c70347d85e9515f89bf69c" name="a534a41b278c70347d85e9515f89bf69c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a534a41b278c70347d85e9515f89bf69c">&#9670;&#160;</a></span>windowingOf()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -290,39 +314,415 @@ Variables</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">ResolvedSpans morph::ui::detail::resolveRowSpans </td>
+          <td class="memname">MORPH_API Windowing morph::ui::windowingOf </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../db/ddd/structmorph_1_1ui_1_1Virtualization.html">Virtualization</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>virtualization</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>visibleColumns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>serverMode</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Which dimensions of a table are windowed: rows from <span class="tt">threshold</span> rows on, or always in server mode; columns above <span class="tt">columnThreshold</span> visible columns; both above <span class="tt">cellThreshold</span> cells. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">virtualization</td><td>The table's limits. </td></tr>
+    <tr><td class="paramname">rows</td><td>The rows of the view. </td></tr>
+    <tr><td class="paramname">visibleColumns</td><td>The columns shown. </td></tr>
+    <tr><td class="paramname">serverMode</td><td>Whether the rows come from a server's pages. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>What is windowed. </dd></dl>
+
+</div>
+</div>
+<a id="abae543da918bfe8e2b6ad7aa1cfcc9f6" name="abae543da918bfe8e2b6ad7aa1cfcc9f6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abae543da918bfe8e2b6ad7aa1cfcc9f6">&#9670;&#160;</a></span>columnWindow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API ColumnWindow morph::ui::columnWindow </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d6/d15/classmorph_1_1ui_1_1ColumnExtents.html">ColumnExtents</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>extents</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>pinned</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>scrollX</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>viewport</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>overscan</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The column window at a horizontal scroll position: the first <code class="param">pinned</code> columns, then the columns under the viewport and <code class="param">overscan</code> more on each side. Reads no width. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">extents</td><td>The visible columns' widths. </td></tr>
+    <tr><td class="paramname">pinned</td><td>How many leading columns stay in the window. </td></tr>
+    <tr><td class="paramname">scrollX</td><td>The scroll offset. </td></tr>
+    <tr><td class="paramname">viewport</td><td>The viewport's width. </td></tr>
+    <tr><td class="paramname">overscan</td><td>Columns kept beyond the viewport on each side. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The window. </dd></dl>
+
+</div>
+</div>
+<a id="ae462920fdc810823be729877d8d48266" name="ae462920fdc810823be729877d8d48266"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae462920fdc810823be729877d8d48266">&#9670;&#160;</a></span>appendBandRuns()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API void morph::ui::detail::appendBandRuns </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>bands</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; std::string const &gt;</td>          <td class="paramname"><span class="paramname"><em>visible</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>pinned</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>level</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../d6/d9c/structmorph_1_1ui_1_1BandRun.html">BandRun</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>out</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Appends the runs of <code class="param">bands</code>, at <code class="param">level</code>, and of their children one level down: one run per maximal run of a band's columns that stand together in <code class="param">visible</code>, split at the pinned edge. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">bands</td><td>The bands of one level. </td></tr>
+    <tr><td class="paramname">visible</td><td>The visible column ids, in layout order. </td></tr>
+    <tr><td class="paramname">pinned</td><td>How many of the leading visible columns are pinned. </td></tr>
+    <tr><td class="paramname">level</td><td>The level of <code class="param">bands</code>, 0 for the outermost. </td></tr>
+    <tr><td class="paramname">out</td><td>The runs found so far; the new ones are appended. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="ab4bcf368f216f02df772ff05d8d4f410" name="ab4bcf368f216f02df772ff05d8d4f410"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab4bcf368f216f02df772ff05d8d4f410">&#9670;&#160;</a></span>enclosingBands()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API void morph::ui::detail::enclosingBands </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>bands</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>columnId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const * &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>out</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Appends the bands that enclose a column, outermost first: the band of <code class="param">bands</code> that names it, then the one of that band's children that does, and so on. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">bands</td><td>The bands of one level. </td></tr>
+    <tr><td class="paramname">columnId</td><td>The column's id. </td></tr>
+    <tr><td class="paramname">out</td><td>The bands found so far; the enclosing ones are appended. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a10c234cdc275a5ba65cdb142a005334a" name="a10c234cdc275a5ba65cdb142a005334a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a10c234cdc275a5ba65cdb142a005334a">&#9670;&#160;</a></span>bandRuns()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::vector&lt; BandRun &gt; morph::ui::bandRuns </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>bands</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; std::string const &gt;</td>          <td class="paramname"><span class="paramname"><em>visible</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>pinned</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The parts a table's header bands are drawn as over a layout: one run per maximal run of a band's columns that stand together, split at the pinned edge. </p>
+<p>A band whose columns the layout keeps side by side gives one run; one whose columns were moved apart gives one per run that stands together, so no run covers a column that is not the band's; a band with no visible column gives none. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">bands</td><td>The bands, outermost first. </td></tr>
+    <tr><td class="paramname">visible</td><td>The visible column ids, in layout order. </td></tr>
+    <tr><td class="paramname">pinned</td><td>How many of the leading visible columns are pinned. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The runs, by level from 0 (the outermost), each level left to right; positions are visible places. </dd></dl>
+
+</div>
+</div>
+<a id="ac93434de38320375098f876f50056f12" name="ac93434de38320375098f876f50056f12"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac93434de38320375098f876f50056f12">&#9670;&#160;</a></span>columnUnitShown()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API bool morph::ui::columnUnitShown </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>bands</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>columnId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>unit</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether a column's header shows its unit under the bands: not when a band enclosing it shows the same one. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">bands</td><td>The bands, outermost first. </td></tr>
+    <tr><td class="paramname">columnId</td><td>The column's id. </td></tr>
+    <tr><td class="paramname">unit</td><td>The column's unit. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when <code class="param">unit</code> is not empty and an enclosing band's unit equals it; <span class="tt">true</span> otherwise. </dd></dl>
+
+</div>
+</div>
+<a id="a44cdc7364cbeb8a16dc4c5dc0c084da1" name="a44cdc7364cbeb8a16dc4c5dc0c084da1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a44cdc7364cbeb8a16dc4c5dc0c084da1">&#9670;&#160;</a></span>bandedHeaderName()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::string morph::ui::bandedHeaderName </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>bands</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>columnId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>label</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A column header's accessible name under the bands: each enclosing band's label, outermost first, then the column's, joined by <span class="tt">", "</span> ("Mass retained, sieve 4 mm"). </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">bands</td><td>The bands, outermost first. </td></tr>
+    <tr><td class="paramname">columnId</td><td>The column's id. </td></tr>
+    <tr><td class="paramname">label</td><td>The column's own name. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The name; <code class="param">label</code> alone for a column under no band. </dd></dl>
+
+</div>
+</div>
+<a id="a511c0501c74c26db8d0fe77664894f97" name="a511c0501c74c26db8d0fe77664894f97"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a511c0501c74c26db8d0fe77664894f97">&#9670;&#160;</a></span>cutColumns()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::size_t morph::ui::cutColumns </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d6/d49/structmorph_1_1ui_1_1CellSpan.html">CellSpan</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>span</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; std::string const &gt;</td>          <td class="paramname"><span class="paramname"><em>declared</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; std::string const &gt;</td>          <td class="paramname"><span class="paramname"><em>visible</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How many visible columns a span covers once the layout is applied: its column, then each next visible column while it is the next declared one, up to <span class="tt">CellSpan::columns</span>. A span across a column the user moved away or hid is cut there. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">span</td><td>The span. </td></tr>
+    <tr><td class="paramname">declared</td><td>Every column id, in declared order. </td></tr>
+    <tr><td class="paramname">visible</td><td>The visible column ids, in layout order. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The count, from 1; 0 when the span's own column is not visible. </dd></dl>
+
+</div>
+</div>
+<a id="af29b39a866034e694592fc1620371ab3" name="af29b39a866034e694592fc1620371ab3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af29b39a866034e694592fc1620371ab3">&#9670;&#160;</a></span>resolveRowSpans()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API ResolvedSpans morph::ui::detail::resolveRowSpans </td>
           <td>(</td>
           <td class="paramtype">std::vector&lt; <a class="el" href="../../d9/d78/structmorph_1_1ui_1_1detail_1_1SpanRow.html">SpanRow</a> &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; std::optional&lt; std::size_t &gt; const &gt;</td>          <td class="paramname"><span class="paramname"><em>placeOf</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
 
 <p>Resolves the requested spans of a table's rows, top to bottom, one column at a time. </p>
-<p>A span is refused, alone, when it names no column, covers 0 rows, belongs to a heading row, repeats a column of its row, starts in a column an earlier span covers, or runs past the last row or over a heading row. The earlier span wins an overlap. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>A span is refused, alone, when it names no column, covers 0 rows or 0 columns, belongs to a heading row, repeats a column of its row, starts in or covers a cell an earlier span covers, or runs past the last row or over a heading row. The earlier span wins an overlap. A span covers <span class="tt">rows</span> rows from its own and <span class="tt">columns</span> visible places from its column's, clipped at the last place; a span whose column is hidden covers nothing and is not refused. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">rows</td><td>The rows in order. </td></tr>
     <tr><td class="paramname">columns</td><td>How many columns the table has. </td></tr>
+    <tr><td class="paramname">placeOf</td><td>Each column's visible place, by index into the table's columns, none for a hidden column; empty: every column at the place of its index. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The effective spans per row and the refusals. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00102">102</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
-
 </div>
 </div>
-<a id="aaa581e549fa2d44eb7ca64d87607aa9c" name="aaa581e549fa2d44eb7ca64d87607aa9c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aaa581e549fa2d44eb7ca64d87607aa9c">&#9670;&#160;</a></span>stableTargets()</h2>
+<a id="acafd9a81b524df071df352ad5008e4af" name="acafd9a81b524df071df352ad5008e4af"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acafd9a81b524df071df352ad5008e4af">&#9670;&#160;</a></span>stableTargets()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -331,7 +731,7 @@ Variables</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::vector&lt; bool &gt; morph::ui::detail::stableTargets </td>
+          <td class="memname">MORPH_API std::vector&lt; bool &gt; morph::ui::detail::stableTargets </td>
           <td>(</td>
           <td class="paramtype">std::vector&lt; std::size_t &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>sequence</em></span></td><td>)</td>
           <td></td>
@@ -339,7 +739,7 @@ Variables</h2></td></tr>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
@@ -353,21 +753,16 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Indexed by target position: whether that widget stays. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00236">236</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
-
 </div>
 </div>
-<a id="a637462d7ce3fb8129109e790d6a2a1d0" name="a637462d7ce3fb8129109e790d6a2a1d0"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a637462d7ce3fb8129109e790d6a2a1d0">&#9670;&#160;</a></span>reorderChildren()</h2>
+<a id="a734be25e7d3c4f0ac1fd7f0d95503158" name="a734be25e7d3c4f0ac1fd7f0d95503158"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a734be25e7d3c4f0ac1fd7f0d95503158">&#9670;&#160;</a></span>reorderChildren()</h2>
 
 <div class="memitem">
 <div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void morph::ui::detail::reorderChildren </td>
+          <td class="memname">MORPH_API void morph::ui::detail::reorderChildren </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>container</em></span>, </td>
         </tr>
@@ -382,11 +777,6 @@ Variables</h2></td></tr>
           <td class="paramtype">std::vector&lt; <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> * &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>target</em></span>&#160;)</td>
         </tr>
       </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
 </div><div class="memdoc">
 
 <p>Brings a container's children from their current order into the target order with <span class="tt">moveChild</span>, moving only the children outside a longest run already in order. </p>
@@ -398,8 +788,6 @@ Variables</h2></td></tr>
   </table>
   </dd>
 </dl>
-
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00266">266</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>

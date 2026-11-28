@@ -125,6 +125,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dd/d57/data__s
 <a href="#details">More...</a></p>
 <div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
 <code>#include &lt;array&gt;</code><br />
+<code>#include &lt;atomic&gt;</code><br />
 <code>#include &lt;chrono&gt;</code><br />
 <code>#include &lt;compare&gt;</code><br />
 <code>#include &lt;cstddef&gt;</code><br />
@@ -135,6 +136,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dd/d57/data__s
 <code>#include &lt;limits&gt;</code><br />
 <code>#include &lt;map&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
+<code>#include &lt;morph/attributes.hpp&gt;</code><br />
 <code>#include &lt;morph/core/callback_scope.hpp&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../d7/d4a/datetime_8hpp_source.html">morph/util/datetime.hpp</a>&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../d9/db8/quantity_8hpp_source.html">morph/util/quantity.hpp</a>&gt;</code><br />
@@ -154,10 +156,22 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dd/d57/data__s
 Classes</h2></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AQuantityCell" id="r_morph_3A_3Atable_3A_3AQuantityCell"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d5/d33/structmorph_1_1table_1_1QuantityCell.html">morph::table::QuantityCell</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A quantity in its own unit, with the factor that converts it to the column's canonical unit.  <a href="../../d5/d33/structmorph_1_1table_1_1QuantityCell.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AUnloaded" id="r_morph_3A_3Atable_3A_3AUnloaded"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/d9c/structmorph_1_1table_1_1Unloaded.html">morph::table::Unloaded</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell whose value is not loaded yet. It is neither a value nor empty.  <a href="../../db/d9c/structmorph_1_1table_1_1Unloaded.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AMeasure" id="r_morph_3A_3Atable_3A_3AMeasure"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html">morph::table::Measure</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">An exact amount in a named unit: a cell of a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column.  <a href="../../d0/dc4/structmorph_1_1table_1_1Measure.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AColumnInfo" id="r_morph_3A_3Atable_3A_3AColumnInfo"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">morph::table::ColumnInfo</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A column's identity and kind.  <a href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ATableError" id="r_morph_3A_3Atable_3A_3ATableError"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">morph::table::TableError</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The error every fallible table call returns.  <a href="../../d2/db3/structmorph_1_1table_1_1TableError.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AUnitInfo" id="r_morph_3A_3Atable_3A_3AUnitInfo"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/dec/structmorph_1_1table_1_1UnitInfo.html">morph::table::UnitInfo</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A unit known to a table: which dimension it measures and how it converts to that dimension's base unit.  <a href="../../d0/dec/structmorph_1_1table_1_1UnitInfo.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3AUnitIdHash" id="r_morph_3A_3Atable_3A_3Adetail_3A_3AUnitIdHash"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d8/d06/structmorph_1_1table_1_1detail_1_1UnitIdHash.html">morph::table::detail::UnitIdHash</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A transparent string hash, so a unit is found by a view and nothing is copied.  <a href="../../d8/d06/structmorph_1_1table_1_1detail_1_1UnitIdHash.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AUnitRegistry" id="r_morph_3A_3Atable_3A_3AUnitRegistry"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">morph::table::UnitRegistry</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The units of a process, immutable once built and safe to read from any thread.  <a href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AUnitRegistryBuilder" id="r_morph_3A_3Atable_3A_3AUnitRegistryBuilder"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d7/dfd/classmorph_1_1table_1_1UnitRegistryBuilder.html">morph::table::UnitRegistryBuilder</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds an immutable <span class="tt"><a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html" title="The units of a process, immutable once built and safe to read from any thread.">UnitRegistry</a></span>, from nothing or as the successor of another.  <a href="../../d7/dfd/classmorph_1_1table_1_1UnitRegistryBuilder.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ATextCollator" id="r_morph_3A_3Atable_3A_3ATextCollator"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../da/d3e/classmorph_1_1table_1_1TextCollator.html">morph::table::TextCollator</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Orders and matches text. The renderer injects the toolkit's collator for the user's locale; <span class="tt"><a class="el" href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html" title="The default collator: code-point order, with ASCII and Latin-1 letters case-folded....">CodePointCollator</a></span> is the default.  <a href="../../da/d3e/classmorph_1_1table_1_1TextCollator.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ACodePointCollator" id="r_morph_3A_3Atable_3A_3ACodePointCollator"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html">morph::table::CodePointCollator</a></td></tr>
@@ -178,6 +192,10 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt"><a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html" title="An immutable view of a table&#39;s rows at one moment.">RowSnapshot</a></span> that stores rows in shared, immutable chunks.  <a href="../../d6/d8f/classmorph_1_1table_1_1TableSnapshot.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ARowChange" id="r_morph_3A_3Atable_3A_3ARowChange"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/dc5/structmorph_1_1table_1_1RowChange.html">morph::table::RowChange</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One change notification.  <a href="../../d0/dc5/structmorph_1_1table_1_1RowChange.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AColumnGroupInfo" id="r_morph_3A_3Atable_3A_3AColumnGroupInfo"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">morph::table::ColumnGroupInfo</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A declared group of columns, filtered together.  <a href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AColumnGroup" id="r_morph_3A_3Atable_3A_3AColumnGroup"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d8/d76/structmorph_1_1table_1_1ColumnGroup.html">morph::table::ColumnGroup</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One group of a typed row's <span class="tt">columnGroups()</span>: how a row type declares its groups, at compile time.  <a href="../../d8/d76/structmorph_1_1table_1_1ColumnGroup.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AChangeListener" id="r_morph_3A_3Atable_3A_3AChangeListener"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../de/d9e/classmorph_1_1table_1_1ChangeListener.html">morph::table::ChangeListener</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Receives a <span class="tt"><a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html" title="The rows of a table, as the engine reads them.">DataSource</a></span>'s change notifications, on the owner thread.  <a href="../../de/d9e/classmorph_1_1table_1_1ChangeListener.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3ADataSource" id="r_morph_3A_3Atable_3A_3ADataSource"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html">morph::table::DataSource</a></td></tr>
@@ -193,9 +211,11 @@ Classes</h2></td></tr>
 Typedefs</h2></td></tr>
 <tr class="memitem:af97faffd94c03b7930290a2e2b103b9a" id="r_af97faffd94c03b7930290a2e2b103b9a"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#af97faffd94c03b7930290a2e2b103b9a">morph::table::RowId</a> = std::variant&lt;std::int64_t, std::string&gt;</td></tr>
 <tr class="memdesc:af97faffd94c03b7930290a2e2b103b9a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's identity: the table's key, stable across reloads.  <br /></td></tr>
-<tr class="memitem:a320af04a37b6ab6e7c2b51afbdb90ec4" id="r_a320af04a37b6ab6e7c2b51afbdb90ec4"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a320af04a37b6ab6e7c2b51afbdb90ec4">morph::table::Cell</a> = std::variant&lt;std::monostate, std::int64_t, <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a>, double, std::string, bool, <a class="el" href="../../d5/d33/structmorph_1_1table_1_1QuantityCell.html">QuantityCell</a>&gt;</td></tr>
-<tr class="memdesc:a320af04a37b6ab6e7c2b51afbdb90ec4"><td class="mdescLeft">&#160;</td><td class="mdescRight">One cell as a data source hands it out.  <br /></td></tr>
-<tr class="memitem:a5f3c16f92b558754df3938aa2bea8dbc" id="r_a5f3c16f92b558754df3938aa2bea8dbc"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a5f3c16f92b558754df3938aa2bea8dbc">morph::table::CellComparator</a> = std::function&lt;std::strong_ordering(<a class="el" href="#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> const&amp;, <a class="el" href="#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> const&amp;)&gt;</td></tr>
+<tr class="memitem:aac9957ffeee41a2aead88c2de17fc07b" id="r_aac9957ffeee41a2aead88c2de17fc07b"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#aac9957ffeee41a2aead88c2de17fc07b">morph::table::UnitId</a> = std::uint32_t</td></tr>
+<tr class="memdesc:aac9957ffeee41a2aead88c2de17fc07b"><td class="mdescLeft">&#160;</td><td class="mdescRight">A unit's number in one <span class="tt"><a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html" title="The units of a process, immutable once built and safe to read from any thread.">UnitRegistry</a></span> lineage: a place in the registry, stable across its successors.  <br /></td></tr>
+<tr class="memitem:a4a7e9135a12a5a0a2cab8b8e91867ef5" id="r_a4a7e9135a12a5a0a2cab8b8e91867ef5"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a4a7e9135a12a5a0a2cab8b8e91867ef5">morph::table::Cell</a></td></tr>
+<tr class="memdesc:a4a7e9135a12a5a0a2cab8b8e91867ef5"><td class="mdescLeft">&#160;</td><td class="mdescRight">One cell as a data source hands it out.  <br /></td></tr>
+<tr class="memitem:a5f3c16f92b558754df3938aa2bea8dbc" id="r_a5f3c16f92b558754df3938aa2bea8dbc"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a5f3c16f92b558754df3938aa2bea8dbc">morph::table::CellComparator</a> = std::function&lt;std::strong_ordering(<a class="el" href="#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> const&amp;, <a class="el" href="#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> const&amp;)&gt;</td></tr>
 <tr class="memdesc:a5f3c16f92b558754df3938aa2bea8dbc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Orders two cells of a <span class="tt">Custom</span> column. Called from the worker, so it must be safe to call concurrently.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
@@ -213,6 +233,7 @@ Enumerations</h2></td></tr>
 , <br />
 &#160;&#160;<a class="el" href="#a68613ff1694dbba96932041fc5dc895ca897356954c2cd3d41b221e3f24f99bba">Key</a>
 , <a class="el" href="#a68613ff1694dbba96932041fc5dc895ca90589c47f06eb971d548591f23c285af">Custom</a>
+, <a class="el" href="#a68613ff1694dbba96932041fc5dc895ca0cbbe0321e0c40dfa77a159ef6bfad6b">Measure</a>
 <br />
  }</td></tr>
 <tr class="memdesc:a68613ff1694dbba96932041fc5dc895c"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a column holds, which decides how its keys are built and compared.  <a href="#a68613ff1694dbba96932041fc5dc895c">More...</a><br /></td></tr>
@@ -226,6 +247,9 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#a9461b7c9496ad6957796a6e7055ca5e0acda1225ffc413bb710a26bb9dc04a90c">ColumnNotReadable</a>
 , <a class="el" href="#a9461b7c9496ad6957796a6e7055ca5e0a453e6aa38d87b28ccae545967c53004f">Unavailable</a>
 , <a class="el" href="#a9461b7c9496ad6957796a6e7055ca5e0a81c60df0c0f22ae1438f9f087d53aa09">ServiceFailed</a>
+, <br />
+&#160;&#160;<a class="el" href="#a9461b7c9496ad6957796a6e7055ca5e0a196b0519865061fbfc3ec261410e0d11">SourceContract</a>
+, <a class="el" href="#a9461b7c9496ad6957796a6e7055ca5e0adf894a1afd8eb282c202ce558145803d">ViewChanged</a>
 <br />
  }</td></tr>
 <tr class="memdesc:a9461b7c9496ad6957796a6e7055ca5e0"><td class="mdescLeft">&#160;</td><td class="mdescRight">What went wrong in a fallible table call.  <a href="#a9461b7c9496ad6957796a6e7055ca5e0">More...</a><br /></td></tr>
@@ -240,8 +264,28 @@ Enumerations</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:ab147e03418dc95364f2e288a0630fa06" id="r_ab147e03418dc95364f2e288a0630fa06"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a>, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab147e03418dc95364f2e288a0630fa06">morph::table::parseDecimal</a> (std::string_view text)</td></tr>
 <tr class="memdesc:ab147e03418dc95364f2e288a0630fa06"><td class="mdescLeft">&#160;</td><td class="mdescRight">Parses exact decimal text (<span class="tt">"-12.50"</span>) into a <span class="tt">Rational</span>.  <br /></td></tr>
-<tr class="memitem:ae0543659b3fcbaf3bd3dc1a6ba8ae8db" id="r_ae0543659b3fcbaf3bd3dc1a6ba8ae8db"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae0543659b3fcbaf3bd3dc1a6ba8ae8db">morph::table::displayText</a> (<a class="el" href="#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> const &amp;cell)</td></tr>
+<tr class="memitem:ab12123cb8717424951142f1595da686e" id="r_ab12123cb8717424951142f1595da686e"><td class="memItemLeft">MORPH_PROCESS_UNIQUE std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#ab12123cb8717424951142f1595da686e">morph::table::detail::nextUnitLineage</a> () noexcept</td></tr>
+<tr class="memdesc:ab12123cb8717424951142f1595da686e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The next registry lineage of the process: one per registry built from nothing.  <br /></td></tr>
+<tr class="memitem:ac7db24932d3b44ea4ab9db5b67ecbd71" id="r_ac7db24932d3b44ea4ab9db5b67ecbd71"><td class="memTemplParams" colspan="2">template&lt;units::UnitEnum E&gt; </td></tr>
+<tr class="memitem:ac7db24932d3b44ea4ab9db5b67ecbd71 template"><td class="memItemLeft">std::expected&lt; void, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac7db24932d3b44ea4ab9db5b67ecbd71">morph::table::addUnitsOf</a> (<a class="el" href="../../d7/dfd/classmorph_1_1table_1_1UnitRegistryBuilder.html">UnitRegistryBuilder</a> &amp;builder, std::span&lt; E const &gt; units, std::string_view(*dimensionOf)(E))</td></tr>
+<tr class="memdesc:ac7db24932d3b44ea4ab9db5b67ecbd71"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds the units of one of morph's compile-time unit enums, as a convenience for an application that has them.  <br /></td></tr>
+<tr class="memitem:ae0543659b3fcbaf3bd3dc1a6ba8ae8db" id="r_ae0543659b3fcbaf3bd3dc1a6ba8ae8db"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae0543659b3fcbaf3bd3dc1a6ba8ae8db">morph::table::displayText</a> (<a class="el" href="#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> const &amp;cell)</td></tr>
 <tr class="memdesc:ae0543659b3fcbaf3bd3dc1a6ba8ae8db"><td class="mdescLeft">&#160;</td><td class="mdescRight">The text a cell shows when it has to be ordered or matched as text.  <br /></td></tr>
+<tr class="memitem:aaa6823d4ba737ec14a99eac2f7834001" id="r_aaa6823d4ba737ec14a99eac2f7834001"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aaa6823d4ba737ec14a99eac2f7834001">morph::table::rowIdBytes</a> (<a class="el" href="#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;key) noexcept</td></tr>
+<tr class="memdesc:aaa6823d4ba737ec14a99eac2f7834001"><td class="mdescLeft">&#160;</td><td class="mdescRight">The bytes a row key owns: what a cache of keys counts against its bound.  <br /></td></tr>
+<tr class="memitem:a8f3a755017154ab405c1f715a56714be" id="r_a8f3a755017154ab405c1f715a56714be"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a8f3a755017154ab405c1f715a56714be">morph::table::cellBytes</a> (<a class="el" href="#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> const &amp;cell) noexcept</td></tr>
+<tr class="memdesc:a8f3a755017154ab405c1f715a56714be"><td class="mdescLeft">&#160;</td><td class="mdescRight">The bytes a cell owns: what a cache of cells counts against its bound.  <br /></td></tr>
+<tr class="memitem:af2f5d6d40e30aef217186b71d573d728" id="r_af2f5d6d40e30aef217186b71d573d728"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d0/dec/structmorph_1_1table_1_1UnitInfo.html">UnitInfo</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af2f5d6d40e30aef217186b71d573d728">morph::table::unitsFor</a> (<a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &amp;registry, std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns)</td></tr>
+<tr class="memdesc:af2f5d6d40e30aef217186b71d573d728"><td class="mdescLeft">&#160;</td><td class="mdescRight">The units a table's description lists: the live units of every dimension a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column of <code class="param">columns</code> allows.  <br /></td></tr>
+<tr class="memitem:add88faa7ae4901be7ffb6c81a84c859f" id="r_add88faa7ae4901be7ffb6c81a84c859f"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#add88faa7ae4901be7ffb6c81a84c859f">morph::table::detail::unitsMissing</a> (<a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info, <a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;services)</td></tr>
+<tr class="memdesc:add88faa7ae4901be7ffb6c81a84c859f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span> column is read without a registry: a broken contract, not a column to guess units for.  <br /></td></tr>
+<tr class="memitem:a10320e4ce150b1a05ff84dc40354c9f9" id="r_a10320e4ce150b1a05ff84dc40354c9f9"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a10320e4ce150b1a05ff84dc40354c9f9">morph::table::detail::checkGroups</a> (std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt; columns, std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt; groups)</td></tr>
+<tr class="memdesc:a10320e4ce150b1a05ff84dc40354c9f9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks a source's declared groups against its columns.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:a2777f88e51ee72840b48401e731e116c" id="r_a2777f88e51ee72840b48401e731e116c"><td class="memItemLeft">constexpr <a class="el" href="#aac9957ffeee41a2aead88c2de17fc07b">UnitId</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2777f88e51ee72840b48401e731e116c">morph::table::kUnknownUnit</a> = std::numeric_limits&lt;<a class="el" href="#aac9957ffeee41a2aead88c2de17fc07b">UnitId</a>&gt;::max()</td></tr>
+<tr class="memdesc:a2777f88e51ee72840b48401e731e116c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number no registry gives a unit: a cell holding it is invalid.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The rows a table engine reads, and the services it is given. </p>
@@ -265,26 +309,50 @@ Functions</h2></td></tr>
 
 <p>A row's identity: the table's key, stable across reloads. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00063">63</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00066">66</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a320af04a37b6ab6e7c2b51afbdb90ec4" name="a320af04a37b6ab6e7c2b51afbdb90ec4"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a320af04a37b6ab6e7c2b51afbdb90ec4">&#9670;&#160;</a></span>Cell</h2>
+<a id="aac9957ffeee41a2aead88c2de17fc07b" name="aac9957ffeee41a2aead88c2de17fc07b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aac9957ffeee41a2aead88c2de17fc07b">&#9670;&#160;</a></span>UnitId</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">using <a class="el" href="#a320af04a37b6ab6e7c2b51afbdb90ec4">morph::table::Cell</a> = std::variant&lt;std::monostate, std::int64_t, math::Rational, double, std::string, bool, QuantityCell&gt;</td>
+          <td class="memname">using <a class="el" href="#aac9957ffeee41a2aead88c2de17fc07b">morph::table::UnitId</a> = std::uint32_t</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>One cell as a data source hands it out. </p>
-<p><span class="tt">std::monostate</span> is an empty cell. A <span class="tt">std::string</span> in a non-text column is parsed for the column's kind when its key is built; text that does not parse is an invalid cell. </p>
+<p>A unit's number in one <span class="tt">UnitRegistry</span> lineage: a place in the registry, stable across its successors. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00083">83</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00100">100</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4a7e9135a12a5a0a2cab8b8e91867ef5" name="a4a7e9135a12a5a0a2cab8b8e91867ef5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4a7e9135a12a5a0a2cab8b8e91867ef5">&#9670;&#160;</a></span>Cell</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#a4a7e9135a12a5a0a2cab8b8e91867ef5">morph::table::Cell</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<b>Initial value:</b><div class="fragment"><div class="line">std::variant&lt;std::monostate, std::int64_t, <a class="code hl_struct" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a>, double, std::string, bool, <a class="code hl_struct" href="../../d5/d33/structmorph_1_1table_1_1QuantityCell.html">QuantityCell</a>,</div>
+<div class="line">                         <a class="code hl_struct" href="../../db/d9c/structmorph_1_1table_1_1Unloaded.html">Unloaded</a>, <a class="code hl_struct" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html">Measure</a>&gt;</div>
+<div class="ttc" id="astructmorph_1_1math_1_1Rational_html"><div class="ttname"><a href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">morph::math::Rational</a></div><div class="ttdoc">Exact rational number with a runtime decimal-precision tag.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/de8/rational_8hpp_source.html#l00527">rational.hpp:527</a></div></div>
+<div class="ttc" id="astructmorph_1_1table_1_1Measure_html"><div class="ttname"><a href="../../d0/dc4/structmorph_1_1table_1_1Measure.html">morph::table::Measure</a></div><div class="ttdoc">An exact amount in a named unit: a cell of a Measure column.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l00109">data_source.hpp:109</a></div></div>
+<div class="ttc" id="astructmorph_1_1table_1_1QuantityCell_html"><div class="ttname"><a href="../../d5/d33/structmorph_1_1table_1_1QuantityCell.html">morph::table::QuantityCell</a></div><div class="ttdoc">A quantity in its own unit, with the factor that converts it to the column&#39;s canonical unit.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l00074">data_source.hpp:74</a></div></div>
+<div class="ttc" id="astructmorph_1_1table_1_1Unloaded_html"><div class="ttname"><a href="../../db/d9c/structmorph_1_1table_1_1Unloaded.html">morph::table::Unloaded</a></div><div class="ttdoc">A cell whose value is not loaded yet. It is neither a value nor empty.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l00093">data_source.hpp:93</a></div></div>
+</div><!-- fragment -->
+<p>One cell as a data source hands it out. </p>
+<p><span class="tt">std::monostate</span> is an empty cell. A <span class="tt">std::string</span> in a non-text column is parsed for the column's kind when its key is built; text that does not parse is an invalid cell. <span class="tt">Unloaded</span> is a cell whose value has not arrived. <span class="tt">Measure</span> is an amount with its unit. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00126">126</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -302,7 +370,7 @@ Functions</h2></td></tr>
 
 <p>Orders two cells of a <span class="tt">Custom</span> column. Called from the worker, so it must be safe to call concurrently. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00392">392</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00853">853</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -349,9 +417,11 @@ Functions</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="a68613ff1694dbba96932041fc5dc895ca90589c47f06eb971d548591f23c285af" name="a68613ff1694dbba96932041fc5dc895ca90589c47f06eb971d548591f23c285af"></a>Custom&#160;</td><td class="fielddoc"><p>Ordered by a named comparator from <span class="tt"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html#af96091a2bc1dbc5d00ee21862376e70e" title="Comparators for Custom columns, by the name ColumnInfo::comparator gives.">Services::comparators</a></span>. </p>
 </td></tr>
+<tr><td class="fieldname"><a id="a68613ff1694dbba96932041fc5dc895ca0cbbe0321e0c40dfa77a159ef6bfad6b" name="a68613ff1694dbba96932041fc5dc895ca0cbbe0321e0c40dfa77a159ef6bfad6b"></a>Measure&#160;</td><td class="fielddoc"><p>An exact amount in a unit each cell names, ordered by dimension and then by base amount. </p>
+</td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00049">49</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00051">51</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -393,9 +463,13 @@ Functions</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="a9461b7c9496ad6957796a6e7055ca5e0a81c60df0c0f22ae1438f9f087d53aa09" name="a9461b7c9496ad6957796a6e7055ca5e0a81c60df0c0f22ae1438f9f087d53aa09"></a>ServiceFailed&#160;</td><td class="fielddoc"><p>An injected service (collator, date parser, comparator) threw. </p>
 </td></tr>
+<tr><td class="fieldname"><a id="a9461b7c9496ad6957796a6e7055ca5e0a196b0519865061fbfc3ec261410e0d11" name="a9461b7c9496ad6957796a6e7055ca5e0a196b0519865061fbfc3ec261410e0d11"></a>SourceContract&#160;</td><td class="fielddoc"><p>The source broke its contract: an unloaded cell in a base-level column. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a9461b7c9496ad6957796a6e7055ca5e0adf894a1afd8eb282c202ce558145803d" name="a9461b7c9496ad6957796a6e7055ca5e0adf894a1afd8eb282c202ce558145803d"></a>ViewChanged&#160;</td><td class="fielddoc"><p>A selection of the view resolved under <span class="tt">Exact</span> after the view's rows changed. </p>
+</td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00103">103</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00155">155</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -431,7 +505,7 @@ Functions</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00700">700</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01216">1216</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -468,7 +542,84 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The exact value, or <span class="tt">InvalidValue</span> when the text is not a decimal or does not fit an <span class="tt">int64</span> numerator. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00132">132</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00186">186</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab12123cb8717424951142f1595da686e" name="ab12123cb8717424951142f1595da686e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab12123cb8717424951142f1595da686e">&#9670;&#160;</a></span>nextUnitLineage()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_PROCESS_UNIQUE std::uint64_t morph::table::detail::nextUnitLineage </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The next registry lineage of the process: one per registry built from nothing. </p>
+<dl class="section return"><dt>Returns</dt><dd>A lineage no registry of the process has had; never 0. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00284">284</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ac7db24932d3b44ea4ab9db5b67ecbd71" name="ac7db24932d3b44ea4ab9db5b67ecbd71"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac7db24932d3b44ea4ab9db5b67ecbd71">&#9670;&#160;</a></span>addUnitsOf()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;units::UnitEnum E&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">std::expected&lt; void, TableError &gt; morph::table::addUnitsOf </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d7/dfd/classmorph_1_1table_1_1UnitRegistryBuilder.html">UnitRegistryBuilder</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>builder</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; E const &gt;</td>          <td class="paramname"><span class="paramname"><em>units</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view(*</td>          <td class="paramname"><span class="paramname"><em>dimensionOf&#160;</em></span>)(E)&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Adds the units of one of morph's compile-time unit enums, as a convenience for an application that has them. </p>
+<p>Within a dimension the base is the unit the builder already holds for it (<span class="tt">UnitRegistryBuilder::baseOf</span>: <span class="tt">""</span> for <span class="tt">ratio</span>), reached through the enumerator of <code class="param">units</code> whose <span class="tt">UnitMeta::id</span> is its id; or else the first enumerator of <code class="param">units</code> in that dimension, added with factor 1. Every other unit's factor is the product of <span class="tt">UnitRelation::fromTo</span> along a path of <span class="tt">UnitTraits&lt;E&gt;::relations</span> to the base, each relation usable in both directions, the reverse taking the reciprocal. A dimension the builder holds units of but no unit of factor 1 has no base to convert to, and none of its units is added. A unit's <span class="tt">symbol</span> is <span class="tt">UnitMeta::display</span> and its <span class="tt">decimals</span> <span class="tt">UnitMeta::defaultDecimals</span>. Every unit that resolves is added, in the order of <code class="param">units</code>; one that does not is left out. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">E</td><td>The unit enum. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">builder</td><td>The builder to add to. </td></tr>
+    <tr><td class="paramname">units</td><td>The enumerators to add. </td></tr>
+    <tr><td class="paramname">dimensionOf</td><td>The dimension of an enumerator. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Nothing, or the first refusal: <span class="tt">InvalidSpec</span> naming a unit with no path to its dimension's base, or what <span class="tt">UnitRegistryBuilder::add</span> refuses. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00519">519</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -484,7 +635,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="memname">std::string morph::table::displayText </td>
           <td>(</td>
-          <td class="paramtype"><a class="el" href="#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>cell</em></span></td><td>)</td>
+          <td class="paramtype"><a class="el" href="#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>cell</em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -502,9 +653,231 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>Its text: the string itself, a number in decimal form (a decimal to its own places, <span class="tt">"12.5"</span>), <span class="tt">true</span> or <span class="tt">false</span>, or empty for an empty cell. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Its text: the string itself, a number in decimal form (a decimal to its own places, <span class="tt">"12.5"</span>; a quantity's or a measure's amount, without its unit, whose symbol is the display layer's), <span class="tt">true</span> or <span class="tt">false</span>, or empty for an empty or an unloaded cell. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00196">196</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00631">631</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aaa6823d4ba737ec14a99eac2f7834001" name="aaa6823d4ba737ec14a99eac2f7834001"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaa6823d4ba737ec14a99eac2f7834001">&#9670;&#160;</a></span>rowIdBytes()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::rowIdBytes </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The bytes a row key owns: what a cache of keys counts against its bound. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>The key. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">sizeof(RowId)</span>, plus a text key's heap buffer and its terminator when the text is not in the string's own small buffer. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00655">655</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8f3a755017154ab405c1f715a56714be" name="a8f3a755017154ab405c1f715a56714be"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8f3a755017154ab405c1f715a56714be">&#9670;&#160;</a></span>cellBytes()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::table::cellBytes </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>cell</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The bytes a cell owns: what a cache of cells counts against its bound. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">cell</td><td>The cell. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">sizeof(Cell)</span>, plus a string's heap buffer and its terminator when the text is not in the string's own small buffer. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00668">668</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af2f5d6d40e30aef217186b71d573d728" name="af2f5d6d40e30aef217186b71d573d728"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af2f5d6d40e30aef217186b71d573d728">&#9670;&#160;</a></span>unitsFor()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; UnitInfo &gt; morph::table::unitsFor </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>registry</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The units a table's description lists: the live units of every dimension a <span class="tt">Measure</span> column of <code class="param">columns</code> allows. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">registry</td><td>The registry. </td></tr>
+    <tr><td class="paramname">columns</td><td>The columns; a <span class="tt">Measure</span> column with no <span class="tt">dimensions</span> allows every dimension of <code class="param">registry</code>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The units, in registry order; none when no column is <span class="tt">Measure</span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00906">906</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="add88faa7ae4901be7ffb6c81a84c859f" name="add88faa7ae4901be7ffb6c81a84c859f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#add88faa7ae4901be7ffb6c81a84c859f">&#9670;&#160;</a></span>unitsMissing()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; TableError &gt; morph::table::detail::unitsMissing </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>info</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>services</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether a <span class="tt">Measure</span> column is read without a registry: a broken contract, not a column to guess units for. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">info</td><td>The column. </td></tr>
+    <tr><td class="paramname">services</td><td>The services it is read with. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">SourceContract</span> naming the column when it is <span class="tt">Measure</span> and <span class="tt">services.units</span> is null; else nothing. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00935">935</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a10320e4ce150b1a05ff84dc40354c9f9" name="a10320e4ce150b1a05ff84dc40354c9f9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a10320e4ce150b1a05ff84dc40354c9f9">&#9670;&#160;</a></span>checkGroups()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; TableError &gt; morph::table::detail::checkGroups </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>groups</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Checks a source's declared groups against its columns. </p>
+<p>Each group has 2 to 16 columns, every one of them a column of the source and all of one kind, and no column is in two groups. Run where the columns are read (<span class="tt">apply</span>, <span class="tt">distinctValues</span>, <span class="tt">Engine::setFilter</span>, a server's reply), since a declaration is the source's contract. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">columns</td><td>The source's columns. </td></tr>
+    <tr><td class="paramname">groups</td><td>Its declared groups. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">SourceContract</span> naming the first group that breaks a rule, or nothing. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01311">1311</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="a2777f88e51ee72840b48401e731e116c" name="a2777f88e51ee72840b48401e731e116c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2777f88e51ee72840b48401e731e116c">&#9670;&#160;</a></span>kUnknownUnit</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">UnitId morph::table::kUnknownUnit = std::numeric_limits&lt;UnitId&gt;::max()</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The number no registry gives a unit: a cell holding it is invalid. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00103">103</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>

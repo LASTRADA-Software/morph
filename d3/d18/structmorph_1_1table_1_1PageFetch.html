@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d3/d18/structm
 </div><!--header-->
 <div class="contents">
 
-<p>A request a <span class="tt"><a class="el" href="../../da/d97/classmorph_1_1table_1_1PageWindow.html" title="The pages a server-mode table holds: those around the visible rows, up to a bound,...">PageWindow</a></span> asks the client to send, tagged with the query it belongs to.  
+<p>A page request a <span class="tt"><a class="el" href="../../da/d97/classmorph_1_1table_1_1PageWindow.html" title="The pages a server-mode table holds around the visible rows, kept current under changes.">PageWindow</a></span> asks the client to send, tagged with the query and the revision it belongs to.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>&gt;</code></p>
@@ -135,13 +135,17 @@ Public Member Functions</h2></td></tr>
 Public Attributes</h2></td></tr>
 <tr class="memitem:aa129ca94830dc82330d8b78e7e4fc7b3" id="r_aa129ca94830dc82330d8b78e7e4fc7b3"><td class="memItemLeft"><a class="el" href="../../d4/d3a/structmorph_1_1table_1_1PageRequest.html">PageRequest</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa129ca94830dc82330d8b78e7e4fc7b3">request</a></td></tr>
 <tr class="memdesc:aa129ca94830dc82330d8b78e7e4fc7b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows to request.  <br /></td></tr>
+<tr class="memitem:a29f7812ab73631f71de215620a798ec4" id="r_a29f7812ab73631f71de215620a798ec4"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a29f7812ab73631f71de215620a798ec4">columns</a></td></tr>
+<tr class="memdesc:a29f7812ab73631f71de215620a798ec4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns to ask for (<span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ab0034b89fdfb7ad52bc5f342294d6b31" title="The columns the reply carries, by id. Absent means every column the caller may read; empty means none...">TableQuery::columns</a></span>). A held page asks only for the columns it lacks; empty asks for every column.  <br /></td></tr>
 <tr class="memitem:a438502a7fae22416d9522854284a48cf" id="r_a438502a7fae22416d9522854284a48cf"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#a438502a7fae22416d9522854284a48cf">query</a> = 0</td></tr>
-<tr class="memdesc:a438502a7fae22416d9522854284a48cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The window's query when the fetch was made (<span class="tt"><a class="el" href="../../da/d97/classmorph_1_1table_1_1PageWindow.html#a7d0cc95159cfabcec442805f9cb18e74" title="The current query, which reset advances.">PageWindow::query</a></span>).  <br /></td></tr>
+<tr class="memdesc:a438502a7fae22416d9522854284a48cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The window's query when the fetch was made (<span class="tt"><a class="el" href="../../de/d71/classmorph_1_1table_1_1detail_1_1WindowCore.html#a464edb99f21657467b2cce9199862a73">PageWindow::query</a></span>).  <br /></td></tr>
+<tr class="memitem:a8b448f7419ec91815be3d67cf514b8a1" id="r_a8b448f7419ec91815be3d67cf514b8a1"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#a8b448f7419ec91815be3d67cf514b8a1">revision</a> = 0</td></tr>
+<tr class="memdesc:a8b448f7419ec91815be3d67cf514b8a1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The window's revision when the fetch was made (<span class="tt"><a class="el" href="../../de/d71/classmorph_1_1table_1_1detail_1_1WindowCore.html#a813e67313e44c1b3456e18552d552dac">PageWindow::revision</a></span>).  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>A request a <span class="tt"><a class="el" href="../../da/d97/classmorph_1_1table_1_1PageWindow.html" title="The pages a server-mode table holds: those around the visible rows, up to a bound,...">PageWindow</a></span> asks the client to send, tagged with the query it belongs to. </p>
+<div class="textblock"><p>A page request a <span class="tt"><a class="el" href="../../da/d97/classmorph_1_1table_1_1PageWindow.html" title="The pages a server-mode table holds around the visible rows, kept current under changes.">PageWindow</a></span> asks the client to send, tagged with the query and the revision it belongs to. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00916">916</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01527">1527</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ac832517339acce63c80b3a75353421cc" name="ac832517339acce63c80b3a75353421cc"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac832517339acce63c80b3a75353421cc">&#9670;&#160;</a></span>operator==()</h2>
@@ -173,7 +177,7 @@ Public Attributes</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when request and query match. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when request, columns, query and revision match. </dd></dl>
 
 </div>
 </div>
@@ -192,7 +196,25 @@ Public Attributes</h2></td></tr>
 
 <p>The rows to request. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00918">918</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01529">1529</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a29f7812ab73631f71de215620a798ec4" name="a29f7812ab73631f71de215620a798ec4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a29f7812ab73631f71de215620a798ec4">&#9670;&#160;</a></span>columns</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; morph::table::PageFetch::columns</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The columns to ask for (<span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ab0034b89fdfb7ad52bc5f342294d6b31" title="The columns the reply carries, by id. Absent means every column the caller may read; empty means none...">TableQuery::columns</a></span>). A held page asks only for the columns it lacks; empty asks for every column. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01532">1532</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -208,9 +230,27 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The window's query when the fetch was made (<span class="tt"><a class="el" href="../../da/d97/classmorph_1_1table_1_1PageWindow.html#a7d0cc95159cfabcec442805f9cb18e74" title="The current query, which reset advances.">PageWindow::query</a></span>). </p>
+<p>The window's query when the fetch was made (<span class="tt"><a class="el" href="../../de/d71/classmorph_1_1table_1_1detail_1_1WindowCore.html#a464edb99f21657467b2cce9199862a73">PageWindow::query</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00920">920</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01534">1534</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8b448f7419ec91815be3d67cf514b8a1" name="a8b448f7419ec91815be3d67cf514b8a1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8b448f7419ec91815be3d67cf514b8a1">&#9670;&#160;</a></span>revision</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint64_t morph::table::PageFetch::revision = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The window's revision when the fetch was made (<span class="tt"><a class="el" href="../../de/d71/classmorph_1_1table_1_1detail_1_1WindowCore.html#a813e67313e44c1b3456e18552d552dac">PageWindow::revision</a></span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01536">1536</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

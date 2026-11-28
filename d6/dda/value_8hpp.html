@@ -135,6 +135,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d6/dda/value_8
 <code>#include &lt;limits&gt;</code><br />
 <code>#include &lt;map&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
+<code>#include &lt;morph/export.hpp&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
@@ -166,6 +167,8 @@ Typedefs</h2></td></tr>
 <tr class="memdesc:a5bc161239292773472a840de4f8ffe7e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A list value.  <br /></td></tr>
 <tr class="memitem:ade1dc8b22e49b1bbed77487cdc498767" id="r_ade1dc8b22e49b1bbed77487cdc498767"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#ade1dc8b22e49b1bbed77487cdc498767">morph::ui::ValueRecord</a> = std::map&lt;std::string, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>, std::less&lt;&gt;&gt;</td></tr>
 <tr class="memdesc:ade1dc8b22e49b1bbed77487cdc498767"><td class="mdescLeft">&#160;</td><td class="mdescRight">A record value: field name to value, ordered by name.  <br /></td></tr>
+<tr class="memitem:a642b8849712340f11669132476652c9c" id="r_a642b8849712340f11669132476652c9c"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a642b8849712340f11669132476652c9c">morph::ui::detail::FractionReader</a> = <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> (*)(double number)</td></tr>
+<tr class="memdesc:a642b8849712340f11669132476652c9c"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a structural read makes of a JSON number with a fraction or an exponent; null refuses it.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
@@ -219,6 +222,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:a8a6c823d6a7452936e9826d66c5a3c8b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads the wire form of a decimal or quantity: an object of exactly <span class="tt">num</span>, <span class="tt">den</span>, <span class="tt">dp</span> (and <span class="tt">unit</span>).  <br /></td></tr>
 <tr class="memitem:a748ea2ca99eb85845055ba99a0259f30" id="r_a748ea2ca99eb85845055ba99a0259f30"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a748ea2ca99eb85845055ba99a0259f30">morph::ui::valueFromJson</a> (<a class="el" href="#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;json)</td></tr>
 <tr class="memdesc:a748ea2ca99eb85845055ba99a0259f30"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a value from its JSON form, structurally.  <br /></td></tr>
+<tr class="memitem:a303a4e92992d03a17415fe3a6dd4c33a" id="r_a303a4e92992d03a17415fe3a6dd4c33a"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a303a4e92992d03a17415fe3a6dd4c33a">morph::ui::detail::structuralFromJson</a> (<a class="el" href="#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;json, <a class="el" href="#a642b8849712340f11669132476652c9c">FractionReader</a> fraction)</td></tr>
+<tr class="memdesc:a303a4e92992d03a17415fe3a6dd4c33a"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#a748ea2ca99eb85845055ba99a0259f30" title="Reads a value from its JSON form, structurally.">valueFromJson</a></span> and <span class="tt"><a class="el" href="#a01938b740d5048cab0352322f2e4abc7" title="Reads a value from its JSON form as valueFromJson does, except that a number with a fraction or an ex...">tableValueFromJson</a></span>, which differ only in <code class="param">fraction</code>.  <br /></td></tr>
+<tr class="memitem:a01938b740d5048cab0352322f2e4abc7" id="r_a01938b740d5048cab0352322f2e4abc7"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a01938b740d5048cab0352322f2e4abc7">morph::ui::detail::tableValueFromJson</a> (<a class="el" href="#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;json)</td></tr>
+<tr class="memdesc:a01938b740d5048cab0352322f2e4abc7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a value from its JSON form as <span class="tt"><a class="el" href="#a748ea2ca99eb85845055ba99a0259f30" title="Reads a value from its JSON form, structurally.">valueFromJson</a></span> does, except that a number with a fraction or an exponent is kept: it becomes the decimal its shortest round-trip text in fixed notation spells (<span class="tt">std::to_chars</span> with <span class="tt">std::chars_format::fixed</span>, read by <span class="tt"><a class="el" href="../../dd/d57/data__source_8hpp.html#ab147e03418dc95364f2e288a0630fa06" title="Parses exact decimal text (&quot;-12.50&quot;) into a Rational.">table::parseDecimal</a></span>), so <span class="tt">0.0001</span> is the decimal 0.0001 with 4 places; where no decimal holds it (more than 18 places, a numerator past int64) it becomes its shortest text, such as <span class="tt">1e+300</span>.  <br /></td></tr>
 <tr class="memitem:a3dde09a1cece40dd7d60977efda0fc95" id="r_a3dde09a1cece40dd7d60977efda0fc95"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3dde09a1cece40dd7d60977efda0fc95">morph::ui::valueFromJson</a> (<a class="el" href="#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;json, <a class="el" href="../../df/d58/structmorph_1_1ui_1_1Type.html">Type</a> const &amp;type)</td></tr>
 <tr class="memdesc:a3dde09a1cece40dd7d60977efda0fc95"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a value from its JSON form as a value of <code class="param">type</code>.  <br /></td></tr>
 <tr class="memitem:a3508d4c1e3b7ae6e859435e1b05dc806" id="r_a3508d4c1e3b7ae6e859435e1b05dc806"><td class="memItemLeft"><a class="el" href="#a289786f075a2eb48cac06ad898fc421b">Json</a>&#160;</td><td class="memItemRight"><a class="el" href="#a3508d4c1e3b7ae6e859435e1b05dc806">morph::ui::valueToJson</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
@@ -253,7 +260,7 @@ Variables</h2></td></tr>
 
 <p>The JSON tree the document layer reads and writes: glaze's generic value in its integer-preserving mode, so an integer is never read through a double. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00035">35</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00036">36</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -271,7 +278,7 @@ Variables</h2></td></tr>
 
 <p>A list value. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00126">126</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00127">127</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -289,7 +296,25 @@ Variables</h2></td></tr>
 
 <p>A record value: field name to value, ordered by name. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00129">129</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00130">130</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a642b8849712340f11669132476652c9c" name="a642b8849712340f11669132476652c9c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a642b8849712340f11669132476652c9c">&#9670;&#160;</a></span>FractionReader</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#a642b8849712340f11669132476652c9c">morph::ui::detail::FractionReader</a> = Value (*)(double number)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What a structural read makes of a JSON number with a fraction or an exponent; null refuses it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00578">578</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -336,7 +361,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00132">132</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -384,7 +409,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00294">294</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00297">297</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -426,7 +451,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">base + "/" + escaped(token)</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00069">69</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -467,7 +492,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">base + "/" + index</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -503,7 +528,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">null</span>, <span class="tt">bool</span>, <span class="tt">int</span>, <span class="tt">string</span>, <span class="tt">decimal</span>, <span class="tt">quantity</span>, <span class="tt">timestamp</span>, <span class="tt">list</span> or <span class="tt">record</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00147">147</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -544,7 +569,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The type, or the reason it does not parse. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00419">419</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00422">422</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -580,7 +605,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The type, or the reason it does not parse. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00479">479</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00482">482</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -616,7 +641,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The integer; <span class="tt">std::nullopt</span> when it is not an integer or does not fit int64. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00496">496</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00499">499</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -652,7 +677,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value when <code class="param">object</code> has that shape; <span class="tt">std::nullopt</span> when it is some other record; the reason when it has the shape and a bad member. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00512">512</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00515">515</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -688,7 +713,82 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value, or the reason it is refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00570">570</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00651">651</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a303a4e92992d03a17415fe3a6dd4c33a" name="a303a4e92992d03a17415fe3a6dd4c33a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a303a4e92992d03a17415fe3a6dd4c33a">&#9670;&#160;</a></span>structuralFromJson()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::expected&lt; Value, std::string &gt; morph::ui::detail::structuralFromJson </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>json</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a642b8849712340f11669132476652c9c">FractionReader</a></td>          <td class="paramname"><span class="paramname"><em>fraction</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p><span class="tt">valueFromJson</span> and <span class="tt">tableValueFromJson</span>, which differ only in <code class="param">fraction</code>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">json</td><td>The JSON value. </td></tr>
+    <tr><td class="paramname">fraction</td><td>What a number with a fraction or an exponent becomes; null refuses it, since an exact value is never written as a double. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The value, or the reason it is refused. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00586">586</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a01938b740d5048cab0352322f2e4abc7" name="a01938b740d5048cab0352322f2e4abc7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a01938b740d5048cab0352322f2e4abc7">&#9670;&#160;</a></span>tableValueFromJson()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::expected&lt; Value, std::string &gt; morph::ui::detail::tableValueFromJson </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>json</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reads a value from its JSON form as <span class="tt">valueFromJson</span> does, except that a number with a fraction or an exponent is kept: it becomes the decimal its shortest round-trip text in fixed notation spells (<span class="tt">std::to_chars</span> with <span class="tt">std::chars_format::fixed</span>, read by <span class="tt">table::parseDecimal</span>), so <span class="tt">0.0001</span> is the decimal 0.0001 with 4 places; where no decimal holds it (more than 18 places, a numerator past int64) it becomes its shortest text, such as <span class="tt">1e+300</span>. </p>
+<p>The reply of a query cache entry that holds a record opaquely, a table's page, is read so: its <span class="tt">Number</span> cells are such numbers, and the strict rule would refuse the whole page. Every other reply keeps the strict rule. Defined in the library, beside the cache that reads it, so this header needs no table header. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">json</td><td>The JSON value. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The value, or the reason it is refused. </dd></dl>
 
 </div>
 </div>
@@ -729,7 +829,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value, or the reason it is refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00625">625</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00663">663</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -765,7 +865,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The JSON value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00668">668</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00706">706</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -801,7 +901,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True when some point of the text is inside more than <span class="tt">kMaxJsonDepth</span> objects and arrays. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00721">721</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00759">759</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -837,7 +937,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The tree, or the reason the text is not JSON or nests deeper than <span class="tt">kMaxJsonDepth</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00752">752</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00790">790</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>
@@ -865,7 +965,7 @@ Variables</h2></td></tr>
 <p>The deepest a document's JSON may nest, counting each object and array as one level. </p>
 <p>Documents written by hand or by the builders nest a dozen levels or so. The bound is checked before the JSON parser runs, because the parser and every later pass over the tree descend recursively, and a hostile document nested a few hundred levels deep overflows a 1 MB thread stack before anything else can refuse it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00714">714</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d6/dda/value_8hpp_source.html#l00752">752</a> of file <a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>.</p>
 
 </div>
 </div>

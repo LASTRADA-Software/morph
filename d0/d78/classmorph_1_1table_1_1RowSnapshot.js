@@ -6,6 +6,7 @@ var classmorph_1_1table_1_1RowSnapshot =
     [ "rowId", "d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a374f8c5c016078d9ba5a170668641fac", null ],
     [ "cell", "d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a1fcea8cd9316368f1416e76fbb2ec196", null ],
     [ "readColumn", "d0/d78/classmorph_1_1table_1_1RowSnapshot.html#acb113bf1278cc664abb1463b462feed5", null ],
+    [ "identity", "d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a579273232a741ae71a4c4d46b07eb8b0", null ],
     [ "operator=", "d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a7fb4fdb91bf628f058b1e33e5cdd8f66", null ],
     [ "operator=", "d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a1bdeabaa7884cfecac9cacc781449938", null ]
 ];

@@ -156,6 +156,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:afa41f91973a4cf36cb090445998ca07c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The host item's width class: its width in <span class="tt">Theme.unitWidth</span>s, classed by <span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a89aa196c5dae970e88e32ce861f11346" title="A width in the vocabulary&#39;s units (what fixed(n) counts) as a width class: compact below 80 units,...">ui::widthClassOf</a></span>.  <br /></td></tr>
 <tr class="memitem:a68ad617309b86656c83951abbab8cf42" id="r_a68ad617309b86656c83951abbab8cf42"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a68ad617309b86656c83951abbab8cf42">setOnWidthClass</a> (std::function&lt; void(std::string const &amp;)&gt; onWidthClass) override</td></tr>
 <tr class="memdesc:a68ad617309b86656c83951abbab8cf42"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers the one listener told of each later change of <span class="tt"><a class="el" href="#afa41f91973a4cf36cb090445998ca07c" title="The host item&#39;s width class: its width in Theme.unitWidths, classed by ui::widthClassOf.">widthClass()</a></span>, on the owner and outside any layout pass; a backend reports to the shell mounted on it. It is not called at once: the caller reads <span class="tt"><a class="el" href="#afa41f91973a4cf36cb090445998ca07c" title="The host item&#39;s width class: its width in Theme.unitWidths, classed by ui::widthClassOf.">widthClass()</a></span> for the current class.     <br /></td></tr>
+<tr class="memitem:adde0ea72203067f7dfad04f4d9722b9c" id="r_adde0ea72203067f7dfad04f4d9722b9c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#adde0ea72203067f7dfad04f4d9722b9c">copyText</a> (std::string_view text) override</td></tr>
+<tr class="memdesc:adde0ea72203067f7dfad04f4d9722b9c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts text on the system clipboard, <span class="tt">QGuiApplication::clipboard()</span>.  <br /></td></tr>
+<tr class="memitem:a74fecb995b7823971293e3148dce48bc" id="r_a74fecb995b7823971293e3148dce48bc"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a74fecb995b7823971293e3148dce48bc">pasteText</a> () override</td></tr>
+<tr class="memdesc:a74fecb995b7823971293e3148dce48bc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads the system clipboard's text, <span class="tt">QGuiApplication::clipboard()</span>.  <br /></td></tr>
 <tr class="memitem:af52d2f06f31dda620055849bed27ceb7" id="r_af52d2f06f31dda620055849bed27ceb7"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../de/d89/classmorph_1_1ui_1_1TextWidget.html">ui::TextWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af52d2f06f31dda620055849bed27ceb7">createText</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *parent) override</td></tr>
 <tr class="memdesc:af52d2f06f31dda620055849bed27ceb7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes read-only text.     <br /></td></tr>
 <tr class="memitem:ad1cb8ce9e6bba4e013afecee23775a34" id="r_ad1cb8ce9e6bba4e013afecee23775a34"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html">ui::ButtonWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad1cb8ce9e6bba4e013afecee23775a34">createButton</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *parent) override</td></tr>
@@ -245,7 +249,7 @@ Static Public Member Functions</h2></td></tr>
 <div class="textblock"><p><span class="tt"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html" title="Makes widgets. Each factory appends the new widget to parent, or makes a root when it is null,...">ui::IViewBackend</a></span> over Qt Quick: each widget is a Qt Quick item made from its kind's <span class="tt">MorphUi</span> component, or from the component the restyle map names for that kind. </p>
 <p>Every root a mount makes is appended to a column the backend adds to the host item, so several roots share it top to bottom. Neither copyable nor movable. It belongs to the thread of its engine, and every widget it makes is destroyed before it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d5b/qt__quick_2backend_8hpp_source.html#l00046">46</a> of file <a class="el" href="../../d7/d5b/qt__quick_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d5b/qt__quick_2backend_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../d7/d5b/qt__quick_2backend_8hpp_source.html">backend.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a7b31dc5725321a729acd704ffd1c009b" name="a7b31dc5725321a729acd704ffd1c009b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a7b31dc5725321a729acd704ffd1c009b">&#9670;&#160;</a></span>Backend()</h2>
@@ -421,6 +425,72 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 
 <p>Implements <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a82ed4d3c4bcc1d720cd6db5a7824e324">morph::ui::IViewBackend</a>.</p>
+
+</div>
+</div>
+<a id="adde0ea72203067f7dfad04f4d9722b9c" name="adde0ea72203067f7dfad04f4d9722b9c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adde0ea72203067f7dfad04f4d9722b9c">&#9670;&#160;</a></span>copyText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::qt_quick::Backend::copyText </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>text</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Puts text on the system clipboard, <span class="tt">QGuiApplication::clipboard()</span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">text</td><td>The text, UTF-8. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>True when the application has a clipboard. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a2038a94c48eafdfca286cf42087aab4b">morph::ui::IViewBackend</a>.</p>
+
+</div>
+</div>
+<a id="a74fecb995b7823971293e3148dce48bc" name="a74fecb995b7823971293e3148dce48bc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a74fecb995b7823971293e3148dce48bc">&#9670;&#160;</a></span>pasteText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; std::string &gt; morph::qt_quick::Backend::pasteText </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reads the system clipboard's text, <span class="tt">QGuiApplication::clipboard()</span>. </p>
+<dl class="section return"><dt>Returns</dt><dd>The text, UTF-8; nothing when the application has no clipboard or it holds no text. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23f1a2ba8a65b569bbed8a168b8058dc">morph::ui::IViewBackend</a>.</p>
 
 </div>
 </div>

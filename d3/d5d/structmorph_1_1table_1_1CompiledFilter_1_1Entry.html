@@ -135,18 +135,22 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ac4b89e03f11c99f4122fd5329b1ed871" id="r_ac4b89e03f11c99f4122fd5329b1ed871"><td class="memItemLeft">std::array&lt; std::int64_t, 2 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac4b89e03f11c99f4122fd5329b1ed871">ints</a> {}</td></tr>
 <tr class="memdesc:ac4b89e03f11c99f4122fd5329b1ed871"><td class="mdescLeft">&#160;</td><td class="mdescRight">Integer operands (dates, date-times, booleans).  <br /></td></tr>
 <tr class="memitem:a9ab073ebe5a6bb971ede90e10a0ef35f" id="r_a9ab073ebe5a6bb971ede90e10a0ef35f"><td class="memItemLeft">std::array&lt; <a class="el" href="../../d2/d5c/structmorph_1_1math_1_1Rational.html">math::Rational</a>, 2 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9ab073ebe5a6bb971ede90e10a0ef35f">exact</a> {}</td></tr>
-<tr class="memdesc:a9ab073ebe5a6bb971ede90e10a0ef35f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Exact operands (integers, keys, decimals, quantities).  <br /></td></tr>
+<tr class="memdesc:a9ab073ebe5a6bb971ede90e10a0ef35f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Exact operands (integers, keys, decimals, quantities; a measure's base amount).  <br /></td></tr>
+<tr class="memitem:a569059f37db64b1813eda2f7e3e9fdc2" id="r_a569059f37db64b1813eda2f7e3e9fdc2"><td class="memItemLeft">std::array&lt; std::uint32_t, 2 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a569059f37db64b1813eda2f7e3e9fdc2">places</a> {}</td></tr>
+<tr class="memdesc:a569059f37db64b1813eda2f7e3e9fdc2"><td class="mdescLeft">&#160;</td><td class="mdescRight">A measure operand's dimension place in the column; <span class="tt">Between</span>'s two are equal.  <br /></td></tr>
 <tr class="memitem:ad2c334f00417e09cd6caaf2b553978d1" id="r_ad2c334f00417e09cd6caaf2b553978d1"><td class="memItemLeft">std::array&lt; double, 2 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad2c334f00417e09cd6caaf2b553978d1">reals</a> {}</td></tr>
 <tr class="memdesc:ad2c334f00417e09cd6caaf2b553978d1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Floating-point operands (<span class="tt">Number</span>).  <br /></td></tr>
 <tr class="memitem:ab615cd4291003eacdcdd721c2bdf448c" id="r_ab615cd4291003eacdcdd721c2bdf448c"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ab615cd4291003eacdcdd721c2bdf448c">text</a></td></tr>
 <tr class="memdesc:ab615cd4291003eacdcdd721c2bdf448c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Text operand: folded, or raw when <span class="tt"><a class="el" href="#a35ca4e7e84a98426c5f37a933e7b4762" title="Text operators compare raw text.">caseSensitive</a></span>.  <br /></td></tr>
 <tr class="memitem:ab15611b55ed6a0c9acb11d71eff9c1ec" id="r_ab15611b55ed6a0c9acb11d71eff9c1ec"><td class="memItemLeft">std::array&lt; std::string, 2 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab15611b55ed6a0c9acb11d71eff9c1ec">operands</a></td></tr>
-<tr class="memdesc:ab15611b55ed6a0c9acb11d71eff9c1ec"><td class="mdescLeft">&#160;</td><td class="mdescRight">The operands as the filter spec gave them (<span class="tt">Between</span> uses both); empty for <span class="tt">IsEmpty</span> and <span class="tt">NotEmpty</span>.  <br /></td></tr>
+<tr class="memdesc:ab15611b55ed6a0c9acb11d71eff9c1ec"><td class="mdescLeft">&#160;</td><td class="mdescRight">The operands as the filter spec gave them (<span class="tt">Between</span> uses both); empty for <span class="tt">IsEmpty</span>, <span class="tt">NotEmpty</span> and <span class="tt">OneOf</span>.  <br /></td></tr>
+<tr class="memitem:a34b0f4d93474dd156639a01789d6c478" id="r_a34b0f4d93474dd156639a01789d6c478"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../df/dc8/classmorph_1_1table_1_1ValueSet.html">ValueSet</a> const  &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a34b0f4d93474dd156639a01789d6c478">set</a></td></tr>
+<tr class="memdesc:a34b0f4d93474dd156639a01789d6c478"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">OneOf</span>'s members, parsed for the column; null for every other operator.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One compiled condition. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00138">138</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00532">532</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a5fe95a2e2cfa4a7bd27534171280bf57" name="a5fe95a2e2cfa4a7bd27534171280bf57"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5fe95a2e2cfa4a7bd27534171280bf57">&#9670;&#160;</a></span>op</h2>
@@ -162,7 +166,7 @@ Public Attributes</h2></td></tr>
 
 <p>The operator. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00140">140</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00534">534</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -180,7 +184,7 @@ Public Attributes</h2></td></tr>
 
 <p>Text operators compare raw text. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00142">142</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00536">536</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -198,7 +202,7 @@ Public Attributes</h2></td></tr>
 
 <p>Integer operands (dates, date-times, booleans). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00538">538</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -214,9 +218,27 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Exact operands (integers, keys, decimals, quantities). </p>
+<p>Exact operands (integers, keys, decimals, quantities; a measure's base amount). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00146">146</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00540">540</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a569059f37db64b1813eda2f7e3e9fdc2" name="a569059f37db64b1813eda2f7e3e9fdc2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a569059f37db64b1813eda2f7e3e9fdc2">&#9670;&#160;</a></span>places</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::array&lt;std::uint32_t, 2&gt; morph::table::CompiledFilter::Entry::places {}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A measure operand's dimension place in the column; <span class="tt">Between</span>'s two are equal. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00542">542</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -234,7 +256,7 @@ Public Attributes</h2></td></tr>
 
 <p>Floating-point operands (<span class="tt">Number</span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00544">544</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -252,7 +274,7 @@ Public Attributes</h2></td></tr>
 
 <p>Text operand: folded, or raw when <span class="tt"><a class="el" href="#a35ca4e7e84a98426c5f37a933e7b4762" title="Text operators compare raw text.">caseSensitive</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00546">546</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -268,9 +290,27 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The operands as the filter spec gave them (<span class="tt">Between</span> uses both); empty for <span class="tt">IsEmpty</span> and <span class="tt">NotEmpty</span>. </p>
+<p>The operands as the filter spec gave them (<span class="tt">Between</span> uses both); empty for <span class="tt">IsEmpty</span>, <span class="tt">NotEmpty</span> and <span class="tt">OneOf</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00152">152</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00549">549</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a34b0f4d93474dd156639a01789d6c478" name="a34b0f4d93474dd156639a01789d6c478"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a34b0f4d93474dd156639a01789d6c478">&#9670;&#160;</a></span>set</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;<a class="el" href="../../df/dc8/classmorph_1_1table_1_1ValueSet.html">ValueSet</a> const&gt; morph::table::CompiledFilter::Entry::set</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><span class="tt">OneOf</span>'s members, parsed for the column; null for every other operator. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00551">551</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

@@ -1,8 +1,13 @@
 var classmorph_1_1ui_1_1Session =
 [
     [ "Session", "df/d20/classmorph_1_1ui_1_1Session.html#aad71e52a845dd6748f22ee7a9e1d12e8", null ],
+    [ "addRunObserver", "df/d20/classmorph_1_1ui_1_1Session.html#a33a1c8d7f9240aba1d9d3fc6d85e7b1f", null ],
+    [ "removeRunObserver", "df/d20/classmorph_1_1ui_1_1Session.html#a5335d52ef69a8093226b78ccbe83f36f", null ],
+    [ "runObservers", "df/d20/classmorph_1_1ui_1_1Session.html#a9ca193d112645989ae5de74fc9698f7a", null ],
+    [ "nextRunId", "df/d20/classmorph_1_1ui_1_1Session.html#a47aa9a07731d6eb02135830110a8cec2", null ],
     [ "runtime", "df/d20/classmorph_1_1ui_1_1Session.html#aea10c9fccc7e79d86178a79209ad931e", null ],
     [ "options", "df/d20/classmorph_1_1ui_1_1Session.html#a8bbbaeef938005e85c039cc2b2c3a808", null ],
+    [ "tableStates", "df/d20/classmorph_1_1ui_1_1Session.html#a3bb95e6bf8c25fbaaece08426fb7edd0", null ],
     [ "setPermitted", "df/d20/classmorph_1_1ui_1_1Session.html#a42fe016063e96da2b30601424bd2d1d9", null ],
     [ "can", "df/d20/classmorph_1_1ui_1_1Session.html#ac8c22206e89080c3a9dfcffd6c7c2fa3", null ],
     [ "setContextOffered", "df/d20/classmorph_1_1ui_1_1Session.html#a4672e6f9a6fef0e327c585f5cfb9e07b", null ],
@@ -36,6 +41,7 @@ var classmorph_1_1ui_1_1Session =
     [ "backendChanged", "df/d20/classmorph_1_1ui_1_1Session.html#aeefff92eac995b68a0009bd381c37f22", null ],
     [ "attachScreen", "df/d20/classmorph_1_1ui_1_1Session.html#a97446299853d8c608f0c7d455f0b00de", null ],
     [ "detachScreen", "df/d20/classmorph_1_1ui_1_1Session.html#a905b9074abc8f1eb529c8bdf2f9be2be", null ],
+    [ "tableSaveFailed", "df/d20/classmorph_1_1ui_1_1Session.html#af4d4b1174fe5c4679c432b8dd9d569e6", null ],
     [ "prefetch", "df/d20/classmorph_1_1ui_1_1Session.html#a1471e5b20261e932331861bab05504c5", null ],
     [ "cacheSize", "df/d20/classmorph_1_1ui_1_1Session.html#aaac1cbcb43cd8bb9c5bdc2dafb832077", null ],
     [ "privateToken", "df/d20/classmorph_1_1ui_1_1Session.html#a5d10c04a93864907a78c5b06de12cf78", null ],
@@ -53,9 +59,12 @@ var classmorph_1_1ui_1_1Session =
     [ "forgetQuery", "df/d20/classmorph_1_1ui_1_1Session.html#a19ad2e9929f7e170297d382672bbb064", null ],
     [ "actionSucceeded", "df/d20/classmorph_1_1ui_1_1Session.html#a7bcb4848f324038c77973a7dc5ab7103", null ],
     [ "reconnected", "df/d20/classmorph_1_1ui_1_1Session.html#a3c03b7fa3e8260dcce635aa2b34647d4", null ],
+    [ "onReconnected", "df/d20/classmorph_1_1ui_1_1Session.html#a8cfbc58256cb07e1ca2fc4e8d2a3ae86", null ],
     [ "watchSet", "df/d20/classmorph_1_1ui_1_1Session.html#a6fb2cf7771c05f53a16ce05be8ea496a", null ],
     [ "addExtraWatch", "df/d20/classmorph_1_1ui_1_1Session.html#af14032e19eab407d5550ca4a2690e610", null ],
     [ "removeExtraWatch", "df/d20/classmorph_1_1ui_1_1Session.html#ac3a8390eb7374af586d7e845fa97f41e", null ],
     [ "deliverEvent", "df/d20/classmorph_1_1ui_1_1Session.html#a5ff483a6980bd495a7ee4fae53c8bc80", null ],
-    [ "applyChanges", "df/d20/classmorph_1_1ui_1_1Session.html#ada3da49c7e36630c8153fc56f22b58e1", null ]
+    [ "applyChanges", "df/d20/classmorph_1_1ui_1_1Session.html#ada3da49c7e36630c8153fc56f22b58e1", null ],
+    [ "read", "df/d20/classmorph_1_1ui_1_1Session.html#a48329fcceb830b34e13f9007fc89ffd2", null ],
+    [ "watchRecord", "df/d20/classmorph_1_1ui_1_1Session.html#af5f6e55db3128f03b16e81a8cfe2bdc6", null ]
 ];

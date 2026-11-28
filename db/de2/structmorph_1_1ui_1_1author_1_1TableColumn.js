@@ -10,5 +10,6 @@ var structmorph_1_1ui_1_1author_1_1TableColumn =
     [ "sortable", "db/de2/structmorph_1_1ui_1_1author_1_1TableColumn.html#a2996c9227088e9a96be532f243cdd574", null ],
     [ "sortBy", "db/de2/structmorph_1_1ui_1_1author_1_1TableColumn.html#a45ee7a238efa8726083a705c9674daec", null ],
     [ "wrap", "db/de2/structmorph_1_1ui_1_1author_1_1TableColumn.html#a991809514438d9558edd8d82cba5ecae", null ],
-    [ "shrink", "db/de2/structmorph_1_1ui_1_1author_1_1TableColumn.html#a4a0756cb1948ecfdd704956df81384d1", null ]
+    [ "shrink", "db/de2/structmorph_1_1ui_1_1author_1_1TableColumn.html#a4a0756cb1948ecfdd704956df81384d1", null ],
+    [ "filterable", "db/de2/structmorph_1_1ui_1_1author_1_1TableColumn.html#a486bf2944e924844e47f22f3d01120d7", null ]
 ];

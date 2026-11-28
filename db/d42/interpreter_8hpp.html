@@ -126,6 +126,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('db/d42/interpr
 <div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
 <code>#include &lt;charconv&gt;</code><br />
 <code>#include &lt;chrono&gt;</code><br />
+<code>#include &lt;core/async/StopToken.hpp&gt;</code><br />
 <code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;deque&gt;</code><br />
@@ -138,7 +139,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('db/d42/interpr
 <code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;morph/core/completion.hpp&gt;</code><br />
 <code>#include &lt;morph/export.hpp&gt;</code><br />
-<code>#include &lt;<a class="el" href="../../d0/df9/runtime_8hpp_source.html">morph/reactive/runtime.hpp</a>&gt;</code><br />
+<code>#include &lt;<a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">morph/reactive/runtime.hpp</a>&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../d1/dc9/reactive_2scheduler_8hpp_source.html">morph/reactive/scheduler.hpp</a>&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../de/d99/scope_8hpp_source.html">morph/reactive/scope.hpp</a>&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../dd/d5f/signal_8hpp_source.html">morph/reactive/signal.hpp</a>&gt;</code><br />
@@ -194,6 +195,16 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What running a host command (<span class="tt">host/1</span>) did.  <a href="../../d3/d01/structmorph_1_1ui_1_1HostCommandResult.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AHostCommands" id="r_morph_3A_3Aui_3A_3AHostCommands"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dd/d6a/structmorph_1_1ui_1_1HostCommands.html">morph::ui::HostCommands</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The client's host commands, as a session runs them (spec 6 §14).  <a href="../../dd/d6a/structmorph_1_1ui_1_1HostCommands.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AWatchHolder" id="r_morph_3A_3Aui_3A_3AWatchHolder"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d0/d70/classmorph_1_1ui_1_1WatchHolder.html">morph::ui::WatchHolder</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A watch of one record that no cache entry holds, made by <span class="tt"><a class="el" href="../../df/d20/classmorph_1_1ui_1_1Session.html#af5f6e55db3128f03b16e81a8cfe2bdc6" title="Watches a record without a cache entry, for as long as a copy of the returned holder lives.">Session::watchRecord</a></span>.  <a href="../../d0/d70/classmorph_1_1ui_1_1WatchHolder.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ARunStarted" id="r_morph_3A_3Aui_3A_3ARunStarted"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d9b/structmorph_1_1ui_1_1RunStarted.html">morph::ui::RunStarted</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A mutation's run as it is sent.  <a href="../../dc/d9b/structmorph_1_1ui_1_1RunStarted.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ARunSettled" id="r_morph_3A_3Aui_3A_3ARunSettled"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/da5/structmorph_1_1ui_1_1RunSettled.html">morph::ui::RunSettled</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A mutation's run as it settles.  <a href="../../d0/da5/structmorph_1_1ui_1_1RunSettled.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ATableInput" id="r_morph_3A_3Aui_3A_3ATableInput"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d2a/structmorph_1_1ui_1_1TableInput.html">morph::ui::TableInput</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A top-level member of an action's input that names rows of a table.  <a href="../../dc/d2a/structmorph_1_1ui_1_1TableInput.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ARunObserver" id="r_morph_3A_3Aui_3A_3ARunObserver"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d3/db2/classmorph_1_1ui_1_1RunObserver.html">morph::ui::RunObserver</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hears every mutation run of a session: what a model-backed table marks its rows by, and offers again.  <a href="../../d3/db2/classmorph_1_1ui_1_1RunObserver.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ASession" id="r_morph_3A_3Aui_3A_3ASession"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../df/d20/classmorph_1_1ui_1_1Session.html">morph::ui::Session</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What screens of one client session share (spec 5 §5, §12b): the query cache, the mounted queries, the principal's permitted actions, the formatting facts and the client's <span class="tt">env</span>, <span class="tt">session</span> and <span class="tt">host</span> values.  <a href="../../df/d20/classmorph_1_1ui_1_1Session.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ABorrowedModel" id="r_morph_3A_3Aui_3A_3ABorrowedModel"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/df1/structmorph_1_1ui_1_1BorrowedModel.html">morph::ui::BorrowedModel</a></td></tr>
@@ -310,6 +321,11 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#acd38e4a7196e4cfc2575a5fe285eb2c6a5d5fbe880f62680a14a5e3979a19c861">Discarded</a>
  }</td></tr>
 <tr class="memdesc:acd38e4a7196e4cfc2575a5fe285eb2c6"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a mutation's reply was used.  <a href="#acd38e4a7196e4cfc2575a5fe285eb2c6">More...</a><br /></td></tr>
+<tr class="memitem:a01d2afdd81cda2605505c60146d5830c" id="r_a01d2afdd81cda2605505c60146d5830c"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a01d2afdd81cda2605505c60146d5830c">morph::ui::TableInputKind</a> : std::uint8_t { <a class="el" href="#a01d2afdd81cda2605505c60146d5830ca6ff9dd0d34f65181173c1e4bc39939de">Selection</a>
+, <a class="el" href="#a01d2afdd81cda2605505c60146d5830caa70367aa7cb74e510f4f9413ccf059d3">Row</a>
+, <a class="el" href="#a01d2afdd81cda2605505c60146d5830ca99c70e0e153c79f30dea22de6dc20229">CellEdit</a>
+ }</td></tr>
+<tr class="memdesc:a01d2afdd81cda2605505c60146d5830c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether an action's input names rows of a table as a selection, as one row, or as the row a cell edit changes.  <a href="#a01d2afdd81cda2605505c60146d5830c">More...</a><br /></td></tr>
 <tr class="memitem:abe97254c3686576e50bb010c37413af6" id="r_abe97254c3686576e50bb010c37413af6"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#abe97254c3686576e50bb010c37413af6">morph::ui::HeadToolKind</a> : std::uint8_t { <a class="el" href="#abe97254c3686576e50bb010c37413af6a13348442cc6a27032d2b4aa28b75a5d3">Search</a>
 , <a class="el" href="#abe97254c3686576e50bb010c37413af6ae0626222614bdee31951d84c64e5e9ff">Select</a>
  }</td></tr>
@@ -326,6 +342,8 @@ Enumerations</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:adbde540b3813ca52a9752a2297953104" id="r_adbde540b3813ca52a9752a2297953104"><td class="memItemLeft">MORPH_API std::shared_ptr&lt; <a class="el" href="../../da/d9b/classmorph_1_1ui_1_1TableStates.html">TableStates</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#adbde540b3813ca52a9752a2297953104">morph::ui::detail::makeTableStates</a> (<a class="el" href="../../df/d20/classmorph_1_1ui_1_1Session.html">Session</a> &amp;session, <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html">reactive::Runtime</a> const &amp;runtime, <a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html">SessionOptions</a> const &amp;options)</td></tr>
+<tr class="memdesc:adbde540b3813ca52a9752a2297953104"><td class="mdescLeft">&#160;</td><td class="mdescRight">The table states of a session built with <code class="param">options:</code> over <span class="tt">tableState</span>, debounced by <span class="tt">tableStateDebounce</span> on <span class="tt">scheduler</span>. A save that does not end <span class="tt">Saved</span> is said in the status line of every mounted table whose key it names; a <span class="tt"><a class="el" href="../../d0/db9/classmorph_1_1ui_1_1PreferencesTableStateStore.html" title="A table-state store over the server&#39;s morph.tableState model, so table state lives in the application...">PreferencesTableStateStore</a></span> is given the session's scheduler and <span class="tt">tableStateTimeout</span> to wait on before it sends a save the server refused as busy again.  <br /></td></tr>
 <tr class="memitem:a379c06074a98491c271bd093676fd85f" id="r_a379c06074a98491c271bd093676fd85f"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a379c06074a98491c271bd093676fd85f">morph::ui::detail::failureText</a> (std::exception_ptr const &amp;error)</td></tr>
 <tr class="memdesc:a379c06074a98491c271bd093676fd85f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The text of a failure.  <br /></td></tr>
 <tr class="memitem:ac088c7333b7c593ec1dd3db49c76f81d" id="r_ac088c7333b7c593ec1dd3db49c76f81d"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#ac088c7333b7c593ec1dd3db49c76f81d">morph::ui::detail::defaultErrorKind</a> (std::exception_ptr const &amp;error)</td></tr>
@@ -342,6 +360,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ae630eff3e853c5aca435dbcd74d1256b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows of a keyed record a value holds, at each of the record's paths.  <br /></td></tr>
 <tr class="memitem:a39f918f9d50341009b56df078ae9b8fc" id="r_a39f918f9d50341009b56df078ae9b8fc"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a39f918f9d50341009b56df078ae9b8fc">morph::ui::detail::patchHeldRows</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value, std::vector&lt; std::string &gt; const &amp;paths, std::string_view keyField, <a class="el" href="#afcb4d5d0f21900606ab6bd8ee90a3bc7">RowsByKey</a> const &amp;rows)</td></tr>
 <tr class="memdesc:a39f918f9d50341009b56df078ae9b8fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Merges new rows into a value at each of the record's paths.  <br /></td></tr>
+<tr class="memitem:abd64aae62ded3e3369dc290135a82070" id="r_abd64aae62ded3e3369dc290135a82070"><td class="memItemLeft">MORPH_API std::vector&lt; <a class="el" href="../../dc/d2a/structmorph_1_1ui_1_1TableInput.html">TableInput</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abd64aae62ded3e3369dc290135a82070">morph::ui::tableInputsOf</a> (std::string_view schemaJson)</td></tr>
+<tr class="memdesc:abd64aae62ded3e3369dc290135a82070"><td class="mdescLeft">&#160;</td><td class="mdescRight">The members of an action's input schema that name rows of a table.  <br /></td></tr>
 <tr class="memitem:afdca65a76fc93b47c58820b812dae86c" id="r_afdca65a76fc93b47c58820b812dae86c"><td class="memItemLeft">MORPH_API <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#afdca65a76fc93b47c58820b812dae86c">morph::ui::detail::evalIn</a> (<a class="el" href="../../de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html">RtScope</a> const &amp;scope, <a class="el" href="#ac688fc48fbdd94d382ee3860b43d0907">Bindings</a> const *bindings, <a class="el" href="../../d8/d0e/expression_8hpp.html#afd2a5cd1f335b4767cfc15f779a912d5">ExprPtr</a> const &amp;expr)</td></tr>
 <tr class="memdesc:afdca65a76fc93b47c58820b812dae86c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Evaluates an expression in a scope.  <br /></td></tr>
 <tr class="memitem:ad7d772cfd7722d4d1c420daa58e5c1fb" id="r_ad7d772cfd7722d4d1c420daa58e5c1fb"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#ad7d772cfd7722d4d1c420daa58e5c1fb">morph::ui::detail::engaged</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
@@ -385,6 +405,8 @@ Variables</h2></td></tr>
 <tr class="memdesc:aebc25a37be046be9a7d590742ec3064e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The inline cap a session has unless it is given another: 1 MiB.  <br /></td></tr>
 <tr class="memitem:ae1e54e8866c65852b7bac732d1f3d9ad" id="r_ae1e54e8866c65852b7bac732d1f3d9ad"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ae1e54e8866c65852b7bac732d1f3d9ad">morph::ui::kMaxInlineFileBytes</a> = ((std::size_t{8} * 1024 * 1024) - (std::size_t{64} * 1024)) * 3 / 4</td></tr>
 <tr class="memdesc:ae1e54e8866c65852b7bac732d1f3d9ad"><td class="mdescLeft">&#160;</td><td class="mdescRight">The largest inline cap a session takes: base64 grows bytes by 4/3, and 64 KiB of an envelope are left for the rest of the body, so the encoded file still fits <span class="tt">wire::kMaxEnvelopeBytes</span> (8 MiB).  <br /></td></tr>
+<tr class="memitem:a31f9aaeb52dcc60f38cf3ab4eacfbbe7" id="r_a31f9aaeb52dcc60f38cf3ab4eacfbbe7"><td class="memItemLeft">constexpr std::chrono::seconds&#160;</td><td class="memItemRight"><a class="el" href="#a31f9aaeb52dcc60f38cf3ab4eacfbbe7">morph::ui::kStatusMessageHold</a> {6}</td></tr>
+<tr class="memdesc:a31f9aaeb52dcc60f38cf3ab4eacfbbe7"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long a table's status-line message stays, unless the next gesture on the table clears it first.  <br /></td></tr>
 <tr class="memitem:a274e58773d2fecb277b3de5c4c62c6a9" id="r_a274e58773d2fecb277b3de5c4c62c6a9"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a274e58773d2fecb277b3de5c4c62c6a9">morph::ui::detail::kGroupHeadingField</a> = &quot;\x1Fgroup&quot;</td></tr>
 <tr class="memdesc:a274e58773d2fecb277b3de5c4c62c6a9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The field of a table's heading entry that holds the heading row's key; the rest of the entry is the run record its heading reads. A data row with this field would be taken for a heading.  <br /></td></tr>
 <tr class="memitem:aa145390415cb3c86f0cef9a63320ee34" id="r_aa145390415cb3c86f0cef9a63320ee34"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aa145390415cb3c86f0cef9a63320ee34">morph::ui::detail::kCommandLogSize</a> = 256</td></tr>
@@ -413,7 +435,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p>Evaluates an action body without running it: the model's type id, the action id and the JSON body in, the query's value out (spec 5 §7). <span class="tt">ui::evaluatorOver</span> builds one over the UI service's <span class="tt">ui-evaluate</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00149">149</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00169">169</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -431,7 +453,7 @@ Variables</h2></td></tr>
 
 <p>Sends a <span class="tt">watch</span> or <span class="tt">unwatch</span> request for a session's cache (spec 8 §7): the kind, and the <span class="tt">WatchBody</span> as JSON. <span class="tt">ui::watcherOver</span> builds one over a remote source's exchange. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00369">369</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00389">389</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -449,7 +471,7 @@ Variables</h2></td></tr>
 
 <p>New rows by the canonical text of their key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00529">529</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00603">603</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -467,7 +489,7 @@ Variables</h2></td></tr>
 
 <p>The host names limited to some documents, each with the ids of the documents that may name it. A name not listed is in scope for every document. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00586">586</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00660">660</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -485,7 +507,7 @@ Variables</h2></td></tr>
 
 <p>The names bound at one place, innermost last. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01119">1119</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01381">1381</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -503,7 +525,7 @@ Variables</h2></td></tr>
 
 <p>One run of a mutation, as a command sees it: whether it succeeded, and the reply. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01591">1591</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01885">1885</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -521,7 +543,7 @@ Variables</h2></td></tr>
 
 <p>Called once when a command finishes: whether it succeeded. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01709">1709</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02005">2005</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -539,7 +561,7 @@ Variables</h2></td></tr>
 
 <p>A list of lowered <span class="tt">actionButton</span> parts, in document order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01748">1748</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02044">2044</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -572,7 +594,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00420">420</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00494">494</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -604,7 +626,41 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00557">557</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00631">631</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a01d2afdd81cda2605505c60146d5830c" name="a01d2afdd81cda2605505c60146d5830c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a01d2afdd81cda2605505c60146d5830c">&#9670;&#160;</a></span>TableInputKind</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a01d2afdd81cda2605505c60146d5830c">morph::ui::TableInputKind</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether an action's input names rows of a table as a selection, as one row, or as the row a cell edit changes. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a01d2afdd81cda2605505c60146d5830ca6ff9dd0d34f65181173c1e4bc39939de" name="a01d2afdd81cda2605505c60146d5830ca6ff9dd0d34f65181173c1e4bc39939de"></a>Selection&#160;</td><td class="fielddoc"><p>A <span class="tt"><a class="el" href="../../dd/d57/structmorph_1_1table_1_1RowSelection.html" title="What a user selected in one table: exactly some keys, or every row of a view less some keys.">table::RowSelection</a></span>: its schema property carries <span class="tt">x-selectionOf</span>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a01d2afdd81cda2605505c60146d5830caa70367aa7cb74e510f4f9413ccf059d3" name="a01d2afdd81cda2605505c60146d5830caa70367aa7cb74e510f4f9413ccf059d3"></a>Row&#160;</td><td class="fielddoc"><p>A <span class="tt"><a class="el" href="../../d0/d76/structmorph_1_1table_1_1RowRef.html" title="One row of a table, as an action&#39;s input names it. Its JSON is the key itself; its schema property ca...">table::RowRef</a></span>: its schema property carries <span class="tt">x-rowOf</span>. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a01d2afdd81cda2605505c60146d5830ca99c70e0e153c79f30dea22de6dc20229" name="a01d2afdd81cda2605505c60146d5830ca99c70e0e153c79f30dea22de6dc20229"></a>CellEdit&#160;</td><td class="fielddoc"><p>A <span class="tt"><a class="el" href="../../da/d60/structmorph_1_1table_1_1CellEdit.html" title="One cell&#39;s change on a model&#39;s table: the row and the new value of one member. Its schema carries x-c...">table::CellEdit</a></span> or <span class="tt"><a class="el" href="../../de/dd5/structmorph_1_1table_1_1RowEdit.html" title="Several members of one row of a model&#39;s table changed together. Values is the application&#39;s struct of...">table::RowEdit</a></span> action: its schema root carries <span class="tt">x-cellEditOf</span> or <span class="tt">x-rowEditOf</span>, and its member <span class="tt">key</span> names the row. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00727">727</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -636,7 +692,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01689">1689</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01985">1985</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -670,7 +726,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02304">2304</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02730">2730</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -702,11 +758,56 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02314">2314</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02740">2740</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="adbde540b3813ca52a9752a2297953104" name="adbde540b3813ca52a9752a2297953104"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adbde540b3813ca52a9752a2297953104">&#9670;&#160;</a></span>makeTableStates()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::shared_ptr&lt; TableStates &gt; morph::ui::detail::makeTableStates </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../df/d20/classmorph_1_1ui_1_1Session.html">Session</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>session</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html">reactive::Runtime</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>runtime</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html">SessionOptions</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>options</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The table states of a session built with <code class="param">options:</code> over <span class="tt">tableState</span>, debounced by <span class="tt">tableStateDebounce</span> on <span class="tt">scheduler</span>. A save that does not end <span class="tt">Saved</span> is said in the status line of every mounted table whose key it names; a <span class="tt">PreferencesTableStateStore</span> is given the session's scheduler and <span class="tt">tableStateTimeout</span> to wait on before it sends a save the server refused as busy again. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">session</td><td>The session the states belong to; its screens hear a failed save. </td></tr>
+    <tr><td class="paramname">runtime</td><td>The session's runtime, whose owner the states answer on. </td></tr>
+    <tr><td class="paramname">options</td><td>The session's options. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>They; <span class="tt">nullptr</span> without a <span class="tt">tableState</span>. </dd></dl>
+
+</div>
+</div>
 <a id="a379c06074a98491c271bd093676fd85f" name="a379c06074a98491c271bd093676fd85f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a379c06074a98491c271bd093676fd85f">&#9670;&#160;</a></span>failureText()</h2>
 
@@ -1031,6 +1132,40 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The new value, or nothing when no row matched. </dd></dl>
+
+</div>
+</div>
+<a id="abd64aae62ded3e3369dc290135a82070" name="abd64aae62ded3e3369dc290135a82070"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abd64aae62ded3e3369dc290135a82070">&#9670;&#160;</a></span>tableInputsOf()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::vector&lt; TableInput &gt; morph::ui::tableInputsOf </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>schemaJson</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The members of an action's input schema that name rows of a table. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">schemaJson</td><td>The action's input schema. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Each top-level property carrying <span class="tt">x-selectionOf</span> or <span class="tt">x-rowOf</span>, by member name, and the member <span class="tt">key</span> of an edit action whose root carries <span class="tt">x-cellEditOf</span> or <span class="tt">x-rowEditOf</span>; none for a schema that does not read. </dd></dl>
 
 </div>
 </div>
@@ -1728,7 +1863,7 @@ Variables</h2></td></tr>
 
 <p>The inline cap a session has unless it is given another: 1 MiB. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00228">228</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00248">248</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1754,7 +1889,33 @@ Variables</h2></td></tr>
 
 <p>The largest inline cap a session takes: base64 grows bytes by 4/3, and 64 KiB of an envelope are left for the rest of the body, so the encoded file still fits <span class="tt">wire::kMaxEnvelopeBytes</span> (8 MiB). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00232">232</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00252">252</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a31f9aaeb52dcc60f38cf3ab4eacfbbe7" name="a31f9aaeb52dcc60f38cf3ab4eacfbbe7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a31f9aaeb52dcc60f38cf3ab4eacfbbe7">&#9670;&#160;</a></span>kStatusMessageHold</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::seconds morph::ui::kStatusMessageHold {6}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How long a table's status-line message stays, unless the next gesture on the table clears it first. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00454">454</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1780,7 +1941,7 @@ Variables</h2></td></tr>
 
 <p>The field of a table's heading entry that holds the heading row's key; the rest of the entry is the run record its heading reads. A data row with this field would be taken for a heading. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01169">1169</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01435">1435</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1806,7 +1967,7 @@ Variables</h2></td></tr>
 
 <p>How many command lists the inspector's log keeps. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01806">1806</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02102">2102</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1832,7 +1993,7 @@ Variables</h2></td></tr>
 
 <p>How often, in lowered nodes, the inspector's node list drops the nodes whose scope is gone. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01809">1809</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02105">2105</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

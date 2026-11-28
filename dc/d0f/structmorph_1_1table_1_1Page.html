@@ -126,6 +126,13 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dc/d0f/structm
 
 <p><code>#include &lt;<a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>&gt;</code></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
+Static Public Member Functions</h2></td></tr>
+<tr class="memitem:a4f208d2d626c74e730d9367a442aa230" id="r_a4f208d2d626c74e730d9367a442aa230"><td class="memItemLeft">static constexpr std::array&lt; std::string_view, 2 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4f208d2d626c74e730d9367a442aa230">openMembers</a> () noexcept</td></tr>
+<tr class="memdesc:a4f208d2d626c74e730d9367a442aa230"><td class="mdescLeft">&#160;</td><td class="mdescRight">The members that open a query cache entry holding the page: while either is set, a row the page does not hold may come to belong to it, so every change of its record marks the entry. A member the page does not have is skipped.  <br /></td></tr>
+<tr class="memitem:a076b0e0ef98359b2b571d1a527ab930c" id="r_a076b0e0ef98359b2b571d1a527ab930c"><td class="memItemLeft">static constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a076b0e0ef98359b2b571d1a527ab930c">partialMember</a> () noexcept</td></tr>
+<tr class="memdesc:a076b0e0ef98359b2b571d1a527ab930c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The member that makes a query cache entry holding the page partial: while it is set, a merge by key would leave it describing rows it no longer indexes, so an <span class="tt">updates</span> effect marks the entry instead.  <br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a9fe2a578ac35bd44b26236bb45bfa608" id="r_a9fe2a578ac35bd44b26236bb45bfa608"><td class="memItemLeft">std::vector&lt; Row &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608">rows</a></td></tr>
@@ -136,19 +143,100 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a2ce721ec2b08c8221540890e079ee591"><td class="mdescLeft">&#160;</td><td class="mdescRight">The view row of <span class="tt"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608" title="The rows, in view order.">rows</a>[0]</span>.  <br /></td></tr>
 <tr class="memitem:ad46f69cf703523f6559bce4b8c39c648" id="r_ad46f69cf703523f6559bce4b8c39c648"><td class="memItemLeft"><a class="el" href="../../dd/def/query_8hpp.html#af7533bbb6d6d95677aff5b0274ed17ad">TotalKind</a>&#160;</td><td class="memItemRight"><a class="el" href="#ad46f69cf703523f6559bce4b8c39c648">totalKind</a> = <a class="el" href="../../dd/def/query_8hpp.html#af7533bbb6d6d95677aff5b0274ed17ada1649aed298f99d587e2eb30c1db5946b">TotalKind::Exact</a></td></tr>
 <tr class="memdesc:ad46f69cf703523f6559bce4b8c39c648"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether <span class="tt"><a class="el" href="#a36b7fc18dfb3a24bdaa6be759f2e500d" title="Rows in the whole filtered view, or a lower bound (see totalKind); absent when the server did not cou...">total</a></span> is the count or a lower bound; meaningful only when <span class="tt"><a class="el" href="#a36b7fc18dfb3a24bdaa6be759f2e500d" title="Rows in the whole filtered view, or a lower bound (see totalKind); absent when the server did not cou...">total</a></span> is present.  <br /></td></tr>
+<tr class="memitem:a6451b05a44be0e5ad9205b50df60f360" id="r_a6451b05a44be0e5ad9205b50df60f360"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d4/d35/structmorph_1_1table_1_1UnloadedRow.html">UnloadedRow</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6451b05a44be0e5ad9205b50df60f360">unloadedRows</a></td></tr>
+<tr class="memdesc:a6451b05a44be0e5ad9205b50df60f360"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows of this reply that have unloaded levels, ascending by index. A row not listed is fully loaded; the members of a listed row at those levels hold whatever the server left, and are not read.  <br /></td></tr>
+<tr class="memitem:a7354f8f8b6676c3668b332a6a7f65ebe" id="r_a7354f8f8b6676c3668b332a6a7f65ebe"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a7354f8f8b6676c3668b332a6a7f65ebe">undecided</a> = 0</td></tr>
+<tr class="memdesc:a7354f8f8b6676c3668b332a6a7f65ebe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows the filter can neither admit nor reject until a level loads. They are in no page.  <br /></td></tr>
+<tr class="memitem:a5a5f1937d7389c4b8f4cb9e72a2d5fd0" id="r_a5a5f1937d7389c4b8f4cb9e72a2d5fd0"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5a5f1937d7389c4b8f4cb9e72a2d5fd0">awaiting</a></td></tr>
+<tr class="memdesc:a5a5f1937d7389c4b8f4cb9e72a2d5fd0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The order levels with a load wanted or in flight for at least one row. Not empty means the order and the membership of the view may change without any row being edited.  <br /></td></tr>
+<tr class="memitem:aaa6df078112441910da3adc207e777b3" id="r_aaa6df078112441910da3adc207e777b3"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aaa6df078112441910da3adc207e777b3">failed</a></td></tr>
+<tr class="memdesc:aaa6df078112441910da3adc207e777b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The order levels whose load failed for at least one row, and is not being tried again yet.  <br /></td></tr>
+<tr class="memitem:a592fb492d8f7ea6ee0b11ee64b4a31da" id="r_a592fb492d8f7ea6ee0b11ee64b4a31da"><td class="memItemLeft">std::vector&lt; std::int64_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a592fb492d8f7ea6ee0b11ee64b4a31da">indices</a></td></tr>
+<tr class="memdesc:a592fb492d8f7ea6ee0b11ee64b4a31da"><td class="mdescLeft">&#160;</td><td class="mdescRight">A keyed reply only: the view row of each of <span class="tt"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608" title="The rows, in view order.">rows</a></span>.  <br /></td></tr>
+<tr class="memitem:ab3dacf732c616021b48ef9ae7e0c7b1a" id="r_ab3dacf732c616021b48ef9ae7e0c7b1a"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d4/d3e/structmorph_1_1table_1_1DistinctValues.html">DistinctValues</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab3dacf732c616021b48ef9ae7e0c7b1a">distinct</a></td></tr>
+<tr class="memdesc:ab3dacf732c616021b48ef9ae7e0c7b1a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A distinct-values reply only: the values; the page then has no rows.  <br /></td></tr>
+<tr class="memitem:ad6be90c41b5329ca472a5ee146147bdf" id="r_ad6be90c41b5329ca472a5ee146147bdf"><td class="memItemLeft">std::vector&lt; std::int64_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad6be90c41b5329ca472a5ee146147bdf">unmatched</a></td></tr>
+<tr class="memdesc:ad6be90c41b5329ca472a5ee146147bdf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The indices, into <span class="tt"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608" title="The rows, in view order.">rows</a></span>, of the retained rows (<span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ac8dd72c20f7a82a8e0c4e8ce2e812616" title="Rows the view keeps although the filter rejects them: the rows the session&#39;s own actions changed....">TableQuery::retain</a></span>) the filter rejects, ascending. Left out of the JSON when empty.  <br /></td></tr>
+<tr class="memitem:a90443641014b3911a144ca96cff53742" id="r_a90443641014b3911a144ca96cff53742"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a90443641014b3911a144ca96cff53742">viewRevision</a></td></tr>
+<tr class="memdesc:a90443641014b3911a144ca96cff53742"><td class="mdescLeft">&#160;</td><td class="mdescRight">The view's membership (<span class="tt"><a class="el" href="../../d3/d3a/classmorph_1_1table_1_1MembershipDigest.html#ad6dd6fc11ca0dfcc739ca469bba26989" title="The digest as text.">MembershipDigest::text</a></span>): two pages with the same one are of views of the same rows, whatever their sort. Empty on a distinct-values reply, and then left out of the JSON.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Row&gt;<br />
 struct morph::table::Page&lt; Row &gt;</div><p>One page of a list action's reply. </p>
-<dl class="tparams"><dt>Template Parameters</dt><dd>
+<p>The members from <span class="tt"><a class="el" href="#a6451b05a44be0e5ad9205b50df60f360" title="The rows of this reply that have unloaded levels, ascending by index. A row not listed is fully loade...">unloadedRows</a></span> to <span class="tt"><a class="el" href="#aaa6df078112441910da3adc207e777b3" title="The order levels whose load failed for at least one row, and is not being tried again yet.">failed</a></span> say which of its cells are still coming, and <span class="tt"><a class="el" href="#a592fb492d8f7ea6ee0b11ee64b4a31da" title="A keyed reply only: the view row of each of rows.">indices</a></span> places a keyed reply's rows in the view. An absent <span class="tt"><a class="el" href="#a36b7fc18dfb3a24bdaa6be759f2e500d" title="Rows in the whole filtered view, or a lower bound (see totalKind); absent when the server did not cou...">total</a></span> and an empty <span class="tt"><a class="el" href="#aaa6df078112441910da3adc207e777b3" title="The order levels whose load failed for at least one row, and is not being tried again yet.">failed</a></span> or <span class="tt"><a class="el" href="#a592fb492d8f7ea6ee0b11ee64b4a31da" title="A keyed reply only: the view row of each of rows.">indices</a></span> are left out of the JSON written; a page read without the members after <span class="tt"><a class="el" href="#ad46f69cf703523f6559bce4b8c39c648" title="Whether total is the count or a lower bound; meaningful only when total is present.">totalKind</a></span> is a fully loaded page that is not a keyed reply. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">Row</td><td>The row type. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00089">89</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
-</div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00208">208</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a4f208d2d626c74e730d9367a442aa230" name="a4f208d2d626c74e730d9367a442aa230"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4f208d2d626c74e730d9367a442aa230">&#9670;&#160;</a></span>openMembers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::array&lt; std::string_view, 2 &gt; <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::openMembers </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The members that open a query cache entry holding the page: while either is set, a row the page does not hold may come to belong to it, so every change of its record marks the entry. A member the page does not have is skipped. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt"><a class="el" href="#a5a5f1937d7389c4b8f4cb9e72a2d5fd0" title="The order levels with a load wanted or in flight for at least one row. Not empty means the order and ...">awaiting</a></span> and <span class="tt"><a class="el" href="#ab3dacf732c616021b48ef9ae7e0c7b1a" title="A distinct-values reply only: the values; the page then has no rows.">distinct</a></span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00243">243</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a076b0e0ef98359b2b571d1a527ab930c" name="a076b0e0ef98359b2b571d1a527ab930c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a076b0e0ef98359b2b571d1a527ab930c">&#9670;&#160;</a></span>partialMember()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::string_view <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::partialMember </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The member that makes a query cache entry holding the page partial: while it is set, a merge by key would leave it describing rows it no longer indexes, so an <span class="tt">updates</span> effect marks the entry instead. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt"><a class="el" href="#a6451b05a44be0e5ad9205b50df60f360" title="The rows of this reply that have unloaded levels, ascending by index. A row not listed is fully loade...">unloadedRows</a></span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00250">250</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a9fe2a578ac35bd44b26236bb45bfa608" name="a9fe2a578ac35bd44b26236bb45bfa608"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9fe2a578ac35bd44b26236bb45bfa608">&#9670;&#160;</a></span>rows</h2>
 
@@ -165,7 +253,7 @@ template&lt;typename Row&gt; </div>
 
 <p>The rows, in view order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00091">91</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00210">210</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -185,7 +273,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Rows in the whole filtered view, or a lower bound (see <span class="tt"><a class="el" href="#ad46f69cf703523f6559bce4b8c39c648" title="Whether total is the count or a lower bound; meaningful only when total is present.">totalKind</a></span>); absent when the server did not count them. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00094">94</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00213">213</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -205,7 +293,7 @@ template&lt;typename Row&gt; </div>
 
 <p>The view row of <span class="tt"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608" title="The rows, in view order.">rows</a>[0]</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00096">96</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00215">215</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -225,7 +313,167 @@ template&lt;typename Row&gt; </div>
 
 <p>Whether <span class="tt"><a class="el" href="#a36b7fc18dfb3a24bdaa6be759f2e500d" title="Rows in the whole filtered view, or a lower bound (see totalKind); absent when the server did not cou...">total</a></span> is the count or a lower bound; meaningful only when <span class="tt"><a class="el" href="#a36b7fc18dfb3a24bdaa6be759f2e500d" title="Rows in the whole filtered view, or a lower bound (see totalKind); absent when the server did not cou...">total</a></span> is present. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00098">98</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00217">217</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6451b05a44be0e5ad9205b50df60f360" name="a6451b05a44be0e5ad9205b50df60f360"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6451b05a44be0e5ad9205b50df60f360">&#9670;&#160;</a></span>unloadedRows</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../d4/d35/structmorph_1_1table_1_1UnloadedRow.html">UnloadedRow</a>&gt; <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::unloadedRows</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The rows of this reply that have unloaded levels, ascending by index. A row not listed is fully loaded; the members of a listed row at those levels hold whatever the server left, and are not read. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00220">220</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a7354f8f8b6676c3668b332a6a7f65ebe" name="a7354f8f8b6676c3668b332a6a7f65ebe"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7354f8f8b6676c3668b332a6a7f65ebe">&#9670;&#160;</a></span>undecided</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int64_t <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::undecided = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Rows the filter can neither admit nor reject until a level loads. They are in no page. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00222">222</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5a5f1937d7389c4b8f4cb9e72a2d5fd0" name="a5a5f1937d7389c4b8f4cb9e72a2d5fd0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5a5f1937d7389c4b8f4cb9e72a2d5fd0">&#9670;&#160;</a></span>awaiting</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::awaiting</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The order levels with a load wanted or in flight for at least one row. Not empty means the order and the membership of the view may change without any row being edited. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aaa6df078112441910da3adc207e777b3" name="aaa6df078112441910da3adc207e777b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaa6df078112441910da3adc207e777b3">&#9670;&#160;</a></span>failed</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::failed</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The order levels whose load failed for at least one row, and is not being tried again yet. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00227">227</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a592fb492d8f7ea6ee0b11ee64b4a31da" name="a592fb492d8f7ea6ee0b11ee64b4a31da"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a592fb492d8f7ea6ee0b11ee64b4a31da">&#9670;&#160;</a></span>indices</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::int64_t&gt; <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::indices</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A keyed reply only: the view row of each of <span class="tt"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608" title="The rows, in view order.">rows</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00229">229</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab3dacf732c616021b48ef9ae7e0c7b1a" name="ab3dacf732c616021b48ef9ae7e0c7b1a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab3dacf732c616021b48ef9ae7e0c7b1a">&#9670;&#160;</a></span>distinct</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="../../d4/d3e/structmorph_1_1table_1_1DistinctValues.html">DistinctValues</a>&gt; <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::distinct</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A distinct-values reply only: the values; the page then has no rows. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00231">231</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad6be90c41b5329ca472a5ee146147bdf" name="ad6be90c41b5329ca472a5ee146147bdf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad6be90c41b5329ca472a5ee146147bdf">&#9670;&#160;</a></span>unmatched</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::int64_t&gt; <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::unmatched</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The indices, into <span class="tt"><a class="el" href="#a9fe2a578ac35bd44b26236bb45bfa608" title="The rows, in view order.">rows</a></span>, of the retained rows (<span class="tt"><a class="el" href="../../d6/db9/structmorph_1_1table_1_1TableQuery.html#ac8dd72c20f7a82a8e0c4e8ce2e812616" title="Rows the view keeps although the filter rejects them: the rows the session&#39;s own actions changed....">TableQuery::retain</a></span>) the filter rejects, ascending. Left out of the JSON when empty. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00234">234</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a90443641014b3911a144ca96cff53742" name="a90443641014b3911a144ca96cff53742"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a90443641014b3911a144ca96cff53742">&#9670;&#160;</a></span>viewRevision</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string <a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html">morph::table::Page</a>&lt; Row &gt;::viewRevision</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The view's membership (<span class="tt"><a class="el" href="../../d3/d3a/classmorph_1_1table_1_1MembershipDigest.html#ad6dd6fc11ca0dfcc739ca469bba26989" title="The digest as text.">MembershipDigest::text</a></span>): two pages with the same one are of views of the same rows, whatever their sort. Empty on a distinct-values reply, and then left out of the JSON. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00237">237</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

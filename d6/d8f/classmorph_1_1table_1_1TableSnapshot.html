@@ -145,22 +145,25 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a7030aa402cec38067101795be7104099"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number of columns.  <br /></td></tr>
 <tr class="memitem:a8b6cdb84a1f74516f0c539d6cade65d7" id="r_a8b6cdb84a1f74516f0c539d6cade65d7"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a>&#160;</td><td class="memItemRight"><a class="el" href="#a8b6cdb84a1f74516f0c539d6cade65d7">rowId</a> (std::size_t row) const override</td></tr>
 <tr class="memdesc:a8b6cdb84a1f74516f0c539d6cade65d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's key.  <br /></td></tr>
-<tr class="memitem:a5602a0158e408feff12082bce63649d1" id="r_a5602a0158e408feff12082bce63649d1"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#a5602a0158e408feff12082bce63649d1">cell</a> (std::size_t row, std::size_t column) const override</td></tr>
+<tr class="memitem:a5602a0158e408feff12082bce63649d1" id="r_a5602a0158e408feff12082bce63649d1"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#a5602a0158e408feff12082bce63649d1">cell</a> (std::size_t row, std::size_t column) const override</td></tr>
 <tr class="memdesc:a5602a0158e408feff12082bce63649d1"><td class="mdescLeft">&#160;</td><td class="mdescRight">One cell.  <br /></td></tr>
 <tr class="memitem:a455b5dd8303adf8fed41b33327a0bf6d" id="r_a455b5dd8303adf8fed41b33327a0bf6d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a455b5dd8303adf8fed41b33327a0bf6d">readColumn</a> (std::size_t column, <a class="el" href="../../d6/d45/classmorph_1_1table_1_1ColumnSink.html">ColumnSink</a> &amp;sink, std::size_t first, std::size_t last) const override</td></tr>
 <tr class="memdesc:a455b5dd8303adf8fed41b33327a0bf6d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hands rows <span class="tt">[first, last)</span> of <code class="param">column</code> to <code class="param">sink</code>, one run per chunk.  <br /></td></tr>
-<tr class="memitem:a000f2f731c78c1ef5259658728a17a78" id="r_a000f2f731c78c1ef5259658728a17a78"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="#aa086cb9ffe26e7bc385b98215498fcd6">TableSnapshot</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a000f2f731c78c1ef5259658728a17a78">withRow</a> (std::size_t row, std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> &gt; cells) const</td></tr>
+<tr class="memitem:a000f2f731c78c1ef5259658728a17a78" id="r_a000f2f731c78c1ef5259658728a17a78"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="#aa086cb9ffe26e7bc385b98215498fcd6">TableSnapshot</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a000f2f731c78c1ef5259658728a17a78">withRow</a> (std::size_t row, std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> &gt; cells) const</td></tr>
 <tr class="memdesc:a000f2f731c78c1ef5259658728a17a78"><td class="mdescLeft">&#160;</td><td class="mdescRight">A copy of this snapshot with one row's cells replaced. Only that row's chunk is copied.  <br /></td></tr>
-<tr class="memitem:a731dfe3dccf02fb0fcb00ebe47db7246" id="r_a731dfe3dccf02fb0fcb00ebe47db7246"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="#aa086cb9ffe26e7bc385b98215498fcd6">TableSnapshot</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a731dfe3dccf02fb0fcb00ebe47db7246">withInserted</a> (std::size_t row, <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> key, std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> &gt; cells) const</td></tr>
+<tr class="memitem:a731dfe3dccf02fb0fcb00ebe47db7246" id="r_a731dfe3dccf02fb0fcb00ebe47db7246"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="#aa086cb9ffe26e7bc385b98215498fcd6">TableSnapshot</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a731dfe3dccf02fb0fcb00ebe47db7246">withInserted</a> (std::size_t row, <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> key, std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> &gt; cells) const</td></tr>
 <tr class="memdesc:a731dfe3dccf02fb0fcb00ebe47db7246"><td class="mdescLeft">&#160;</td><td class="mdescRight">A copy with a row inserted before <code class="param">row</code>. Chunks before it are shared.  <br /></td></tr>
 <tr class="memitem:a644c6fb5cb7e143f959c8f327dad9bcb" id="r_a644c6fb5cb7e143f959c8f327dad9bcb"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="#aa086cb9ffe26e7bc385b98215498fcd6">TableSnapshot</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a644c6fb5cb7e143f959c8f327dad9bcb">withRemoved</a> (std::size_t row) const</td></tr>
 <tr class="memdesc:a644c6fb5cb7e143f959c8f327dad9bcb"><td class="mdescLeft">&#160;</td><td class="mdescRight">A copy with row <code class="param">row</code> removed. Chunks before it are shared.  <br /></td></tr>
 <tr class="memitem:a67524e17c8c3d331114788bb300cff44" id="r_a67524e17c8c3d331114788bb300cff44"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a67524e17c8c3d331114788bb300cff44">sharesChunk</a> (<a class="el" href="#aa086cb9ffe26e7bc385b98215498fcd6">TableSnapshot</a> const &amp;other, std::size_t row) const noexcept</td></tr>
 <tr class="memdesc:a67524e17c8c3d331114788bb300cff44"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether this snapshot and <code class="param">other</code> share the chunk holding <code class="param">row</code>.  <br /></td></tr>
+<tr class="inherit_header pub_methods_classmorph_1_1table_1_1RowSnapshot"><td colspan="2">Public Member Functions inherited from <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html">morph::table::RowSnapshot</a></td></tr>
+<tr class="memitem:a579273232a741ae71a4c4d46b07eb8b0 pub_methods_classmorph_1_1table_1_1RowSnapshot" id="r_a579273232a741ae71a4c4d46b07eb8b0"><td class="memItemLeft">virtual void const *&#160;</td><td class="memItemRight"><a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a579273232a741ae71a4c4d46b07eb8b0">identity</a> () const</td></tr>
+<tr class="memdesc:a579273232a741ae71a4c4d46b07eb8b0 pub_methods_classmorph_1_1table_1_1RowSnapshot"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the rows are, as an address: two snapshots with one identity hold the same rows.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
 Static Public Member Functions</h2></td></tr>
-<tr class="memitem:a8a0401853844b00272b1e3ed66a80097" id="r_a8a0401853844b00272b1e3ed66a80097"><td class="memItemLeft">static std::shared_ptr&lt; <a class="el" href="#aa086cb9ffe26e7bc385b98215498fcd6">TableSnapshot</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8a0401853844b00272b1e3ed66a80097">fromRows</a> (std::size_t columnCount, std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> &gt; ids, std::vector&lt; std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> &gt; &gt; rows)</td></tr>
+<tr class="memitem:a8a0401853844b00272b1e3ed66a80097" id="r_a8a0401853844b00272b1e3ed66a80097"><td class="memItemLeft">static std::shared_ptr&lt; <a class="el" href="#aa086cb9ffe26e7bc385b98215498fcd6">TableSnapshot</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8a0401853844b00272b1e3ed66a80097">fromRows</a> (std::size_t columnCount, std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> &gt; ids, std::vector&lt; std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> &gt; &gt; rows)</td></tr>
 <tr class="memdesc:a8a0401853844b00272b1e3ed66a80097"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds a snapshot from rows.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-static-attribs" class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
@@ -186,7 +189,7 @@ Additional Inherited Members</h2></td></tr>
 <div class="textblock"><p>A <span class="tt"><a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html" title="An immutable view of a table&#39;s rows at one moment.">RowSnapshot</a></span> that stores rows in shared, immutable chunks. </p>
 <p>Changing one row produces a new snapshot that shares every chunk but the one holding the row, so a stream of updates against a table a worker is still reading costs one chunk copy per update, not one table copy. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00513">513</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01029">1029</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="aa086cb9ffe26e7bc385b98215498fcd6" name="aa086cb9ffe26e7bc385b98215498fcd6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa086cb9ffe26e7bc385b98215498fcd6">&#9670;&#160;</a></span>TableSnapshot()</h2>
@@ -219,7 +222,7 @@ Additional Inherited Members</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00521">521</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01037">1037</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -246,7 +249,7 @@ Additional Inherited Members</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::vector&lt; std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> &gt; &gt;</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>&#160;)</td>
+          <td class="paramtype">std::vector&lt; std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> &gt; &gt;</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -267,7 +270,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The snapshot. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00529">529</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01045">1045</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -299,7 +302,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#acc7423bfd8cab484be50b5974427d423">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00538">538</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01054">1054</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -329,7 +332,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The number of columns. </p>
 <dl class="section return"><dt>Returns</dt><dd>Column count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00542">542</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01058">1058</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -367,7 +370,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a374f8c5c016078d9ba5a170668641fac">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00547">547</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01063">1063</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -381,7 +384,7 @@ Additional Inherited Members</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> morph::table::TableSnapshot::cell </td>
+          <td class="memname"><a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> morph::table::TableSnapshot::cell </td>
           <td>(</td>
           <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
         </tr>
@@ -410,7 +413,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a1fcea8cd9316368f1416e76fbb2ec196">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00555">555</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01071">1071</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -464,7 +467,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#acb113bf1278cc664abb1463b462feed5">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00564">564</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01080">1080</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -485,7 +488,7 @@ Additional Inherited Members</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>cells</em></span>&#160;) const</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>cells</em></span>&#160;) const</td>
         </tr>
       </table>
   </td>
@@ -505,7 +508,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The new snapshot. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00579">579</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01095">1095</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -531,7 +534,7 @@ Additional Inherited Members</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>cells</em></span>&#160;) const</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>cells</em></span>&#160;) const</td>
         </tr>
       </table>
   </td>
@@ -552,7 +555,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The new snapshot. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00595">595</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01111">1111</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -588,7 +591,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The new snapshot. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00608">608</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01124">1124</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -629,7 +632,7 @@ Additional Inherited Members</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when the chunk is the same object. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00621">621</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01137">1137</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>
@@ -656,7 +659,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Rows per chunk: small enough that copying one is cheap, large enough that a column read hands long runs. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00517">517</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01033">1033</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>

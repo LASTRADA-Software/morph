@@ -20,8 +20,10 @@ var searchData=
   ['signal_2ehpp_17',['signal.hpp',['../dd/d5f/signal_8hpp.html',1,'']]],
   ['sort_2ehpp_18',['sort.hpp',['../d4/d54/sort_8hpp.html',1,'']]],
   ['source_2ehpp_19',['source.hpp',['../d2/d2e/source_8hpp.html',1,'']]],
-  ['step_5fexecutor_2ehpp_20',['step_executor.hpp',['../d0/d53/step__executor_8hpp.html',1,'']]],
-  ['store_2ehpp_21',['store.hpp',['../d1/deb/store_8hpp.html',1,'']]],
-  ['strand_2ehpp_22',['strand.hpp',['../de/dc1/strand_8hpp.html',1,'']]],
-  ['subscription_5fregistry_2ehpp_23',['subscription_registry.hpp',['../d0/dd4/subscription__registry_8hpp.html',1,'']]]
+  ['state_5fstore_2ehpp_20',['state_store.hpp',['../d5/d36/state__store_8hpp.html',1,'']]],
+  ['step_5fexecutor_2ehpp_21',['step_executor.hpp',['../d0/d53/step__executor_8hpp.html',1,'']]],
+  ['store_2ehpp_22',['store.hpp',['../d1/deb/store_8hpp.html',1,'']]],
+  ['strand_2ehpp_23',['strand.hpp',['../de/dc1/strand_8hpp.html',1,'']]],
+  ['stretch_5fcolumns_2ehpp_24',['stretch_columns.hpp',['../d4/d95/stretch__columns_8hpp.html',1,'']]],
+  ['subscription_5fregistry_2ehpp_25',['subscription_registry.hpp',['../d0/dd4/subscription__registry_8hpp.html',1,'']]]
 ];

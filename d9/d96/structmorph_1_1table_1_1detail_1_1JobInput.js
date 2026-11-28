@@ -13,7 +13,9 @@ var structmorph_1_1table_1_1detail_1_1JobInput =
     [ "indicesStable", "d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a00524fe431bd2d12bff902a3b3efc51d", null ],
     [ "dirty", "d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a57fe691f07d3edbbebfdcc692a9166bc", null ],
     [ "previousTrueView", "d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a48ea50fb1e530b47e833f1e5a2d624a3", null ],
+    [ "previousUndecided", "d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#acf5e38a708cc8acad97f43ab4ab42132", null ],
     [ "repair", "d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a4563b35857b43289bb2545c59b794f3c", null ],
     [ "allChanged", "d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a8c92bd7e9dbeee6e3c2ae63478dbd48b", null ],
-    [ "resetThreshold", "d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a1f29c81b21d578661a69b21ff1ad2f0f", null ]
+    [ "resetThreshold", "d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a1f29c81b21d578661a69b21ff1ad2f0f", null ],
+    [ "retained", "d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a39b6ebea298188530e4a9094af3ae2fb", null ]
 ];

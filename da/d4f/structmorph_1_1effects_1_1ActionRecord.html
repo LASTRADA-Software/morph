@@ -133,12 +133,15 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:aee4e7721672dc43c5f0e9d0671a33c8b" id="r_aee4e7721672dc43c5f0e9d0671a33c8b"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aee4e7721672dc43c5f0e9d0671a33c8b">keyField</a></td></tr>
 <tr class="memdesc:aee4e7721672dc43c5f0e9d0671a33c8b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The record's key field, empty for a keyless record.  <br /></td></tr>
 <tr class="memitem:a6e70dbc3de94d16268c064c62cdceeff" id="r_a6e70dbc3de94d16268c064c62cdceeff"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6e70dbc3de94d16268c064c62cdceeff">paths</a></td></tr>
-<tr class="memdesc:a6e70dbc3de94d16268c064c62cdceeff"><td class="mdescLeft">&#160;</td><td class="mdescRight">The JSON paths at which the result holds the record; <span class="tt">""</span> is the result itself.  <br /></td></tr>
+<tr class="memdesc:a6e70dbc3de94d16268c064c62cdceeff"><td class="mdescLeft">&#160;</td><td class="mdescRight">The JSON paths at which the result holds the record; <span class="tt">""</span> is the result itself. Empty when <span class="tt"><a class="el" href="#a34bddd920dcc317d9fd860357675da17">opaque</a></span>.  <br /></td></tr>
+<tr class="memitem:a34bddd920dcc317d9fd860357675da17" id="r_a34bddd920dcc317d9fd860357675da17"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a34bddd920dcc317d9fd860357675da17">opaque</a> = false</td></tr>
+<tr class="memitem:ac3041d28aaa097251570909522068542" id="r_ac3041d28aaa097251570909522068542"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac3041d28aaa097251570909522068542">open</a></td></tr>
+<tr class="memitem:acb39edec49d24c450e80f738b6ee260a" id="r_acb39edec49d24c450e80f738b6ee260a"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acb39edec49d24c450e80f738b6ee260a">partial</a></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A record an action's result holds, and where. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="af5eb8ab5eaaeb4c68ae232312128264c" name="af5eb8ab5eaaeb4c68ae232312128264c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af5eb8ab5eaaeb4c68ae232312128264c">&#9670;&#160;</a></span>record</h2>
@@ -154,7 +157,7 @@ Public Attributes</h2></td></tr>
 
 <p>The record's wire name. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00116">116</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00135">135</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -172,7 +175,7 @@ Public Attributes</h2></td></tr>
 
 <p>The record's key field, empty for a keyless record. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00118">118</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00137">137</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -188,9 +191,60 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The JSON paths at which the result holds the record; <span class="tt">""</span> is the result itself. </p>
+<p>The JSON paths at which the result holds the record; <span class="tt">""</span> is the result itself. Empty when <span class="tt"><a class="el" href="#a34bddd920dcc317d9fd860357675da17">opaque</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00120">120</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00139">139</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a34bddd920dcc317d9fd860357675da17" name="a34bddd920dcc317d9fd860357675da17"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a34bddd920dcc317d9fd860357675da17">&#9670;&#160;</a></span>opaque</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::effects::ActionRecord::opaque = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>True when the result holds the record at no path a key can be read at, as a table's page holds its table's record: the action holds it for watch admission, and no reader finds its rows in the value. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00142">142</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ac3041d28aaa097251570909522068542" name="ac3041d28aaa097251570909522068542"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac3041d28aaa097251570909522068542">&#9670;&#160;</a></span>open</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; morph::effects::ActionRecord::open</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The paths of the members that open an entry holding the result: those a holder of the record's rows names in its <span class="tt">openMembers()</span>. While any is set, a row the result does not hold may come to belong to it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00145">145</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="acb39edec49d24c450e80f738b6ee260a" name="acb39edec49d24c450e80f738b6ee260a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acb39edec49d24c450e80f738b6ee260a">&#9670;&#160;</a></span>partial</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; morph::effects::ActionRecord::partial</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The paths of the members that make an entry holding the result partial: the one each holder of the record's rows names as its <span class="tt">partialMember()</span>. While any is set, a merge by key would leave them describing other rows. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>

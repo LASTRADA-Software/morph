@@ -8,6 +8,7 @@ var value_8hpp =
     [ "morph::ui::Json", "d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b", null ],
     [ "morph::ui::ValueList", "d6/dda/value_8hpp.html#a5bc161239292773472a840de4f8ffe7e", null ],
     [ "morph::ui::ValueRecord", "d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767", null ],
+    [ "morph::ui::detail::FractionReader", "d6/dda/value_8hpp.html#a642b8849712340f11669132476652c9c", null ],
     [ "morph::ui::ValueKind", "d6/dda/value_8hpp.html#a74142016692a252e33837a004cc227fb", [
       [ "Null", "d6/dda/value_8hpp.html#a74142016692a252e33837a004cc227fbabbb93ef26e3c101ff11cdd21cab08a94", null ],
       [ "Bool", "d6/dda/value_8hpp.html#a74142016692a252e33837a004cc227fbac26f15e86e3de4c398a8273272aba034", null ],
@@ -39,6 +40,8 @@ var value_8hpp =
     [ "morph::ui::detail::jsonInt", "d6/dda/value_8hpp.html#ae17a8d6aeb774cdfa58e3e892d943e4f", null ],
     [ "morph::ui::detail::exactFromJson", "d6/dda/value_8hpp.html#a8a6c823d6a7452936e9826d66c5a3c8b", null ],
     [ "morph::ui::valueFromJson", "d6/dda/value_8hpp.html#a748ea2ca99eb85845055ba99a0259f30", null ],
+    [ "morph::ui::detail::structuralFromJson", "d6/dda/value_8hpp.html#a303a4e92992d03a17415fe3a6dd4c33a", null ],
+    [ "morph::ui::detail::tableValueFromJson", "d6/dda/value_8hpp.html#a01938b740d5048cab0352322f2e4abc7", null ],
     [ "morph::ui::valueFromJson", "d6/dda/value_8hpp.html#a3dde09a1cece40dd7d60977efda0fc95", null ],
     [ "morph::ui::valueToJson", "d6/dda/value_8hpp.html#a3508d4c1e3b7ae6e859435e1b05dc806", null ],
     [ "morph::ui::detail::nestsTooDeep", "d6/dda/value_8hpp.html#abc5f920c1bfbbdaa9a16acd19e579fe9", null ],

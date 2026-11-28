@@ -142,19 +142,95 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a3a728cab139c85cc77e94fc2278a4181"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the table draws its selection as a leading column of check boxes.  <br /></td></tr>
 <tr class="memitem:a33ca148a2439c6b8e241bc17c60b8952" id="r_a33ca148a2439c6b8e241bc17c60b8952"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a33ca148a2439c6b8e241bc17c60b8952">selectAllLabel</a> = std::string{&quot;Select all&quot;}</td></tr>
 <tr class="memdesc:a33ca148a2439c6b8e241bc17c60b8952"><td class="mdescLeft">&#160;</td><td class="mdescRight">The accessible name of the select column's header box.  <br /></td></tr>
-<tr class="memitem:a31e5169a287c711ddf922837c1960f40" id="r_a31e5169a287c711ddf922837c1960f40"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::optional&lt; <a class="el" href="../../d6/dab/structmorph_1_1ui_1_1TableSort.html">TableSort</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a31e5169a287c711ddf922837c1960f40">sort</a></td></tr>
-<tr class="memdesc:a31e5169a287c711ddf922837c1960f40"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column whose header shows the sort, and its direction.  <br /></td></tr>
-<tr class="memitem:a0a9450d50ad5d66a4196554692bd9094" id="r_a0a9450d50ad5d66a4196554692bd9094"><td class="memItemLeft">std::function&lt; void(std::size_t)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0a9450d50ad5d66a4196554692bd9094">onSort</a></td></tr>
-<tr class="memdesc:a0a9450d50ad5d66a4196554692bd9094"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with a sortable column's index when the user asks to sort by it.  <br /></td></tr>
+<tr class="memitem:af655895adb88d8a909d884f0ae4104af" id="r_af655895adb88d8a909d884f0ae4104af"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::vector&lt; <a class="el" href="../../d6/dab/structmorph_1_1ui_1_1TableSort.html">TableSort</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af655895adb88d8a909d884f0ae4104af">sort</a></td></tr>
+<tr class="memdesc:af655895adb88d8a909d884f0ae4104af"><td class="mdescLeft">&#160;</td><td class="mdescRight">The sort chain the headers show, most significant key first.  <br /></td></tr>
+<tr class="memitem:adb1a98af60911c02fb3433de4af60656" id="r_adb1a98af60911c02fb3433de4af60656"><td class="memItemLeft">std::function&lt; void(std::size_t, <a class="el" href="../../d8/d11/view_8hpp.html#af32b92b6bd33e889ccc6726414c9b665">HeaderClick</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#adb1a98af60911c02fb3433de4af60656">onSort</a></td></tr>
+<tr class="memdesc:adb1a98af60911c02fb3433de4af60656"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with a sortable column's index when the user asks to sort by it, and whether <span class="tt">Shift</span> was held.  <br /></td></tr>
+<tr class="memitem:afa8c0fee6d5025a87d078a1ba2e4fc3f" id="r_afa8c0fee6d5025a87d078a1ba2e4fc3f"><td class="memItemLeft">std::function&lt; std::vector&lt; <a class="el" href="../../d6/d3f/structmorph_1_1ui_1_1MenuEntry.html">MenuEntry</a> &gt;(std::optional&lt; std::size_t &gt;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#afa8c0fee6d5025a87d078a1ba2e4fc3f">menu</a></td></tr>
+<tr class="memdesc:afa8c0fee6d5025a87d078a1ba2e4fc3f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The entries of a header's menu, given its column, or of the table's menu, given none.  <br /></td></tr>
+<tr class="memitem:a2f719271c5acb4eee266caf201b10b6a" id="r_a2f719271c5acb4eee266caf201b10b6a"><td class="memItemLeft">std::function&lt; void(std::optional&lt; std::size_t &gt;, std::vector&lt; std::size_t &gt;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2f719271c5acb4eee266caf201b10b6a">onMenu</a></td></tr>
+<tr class="memdesc:a2f719271c5acb4eee266caf201b10b6a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the menu's column (none for the table's menu) and the chosen entry's path.  <br /></td></tr>
+<tr class="memitem:a2d7c2a050927ba11f450de08e2f1d0c1" id="r_a2d7c2a050927ba11f450de08e2f1d0c1"><td class="memItemLeft">std::function&lt; void(std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>, std::size_t position)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2d7c2a050927ba11f450de08e2f1d0c1">onColumnMove</a></td></tr>
+<tr class="memdesc:a2d7c2a050927ba11f450de08e2f1d0c1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with a column the user moved and its new place among the visible columns.  <br /></td></tr>
+<tr class="memitem:afce53307c590eb4edbeee181ed58421a" id="r_afce53307c590eb4edbeee181ed58421a"><td class="memItemLeft">std::function&lt; void(std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>, std::optional&lt; int &gt; units)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#afce53307c590eb4edbeee181ed58421a">onColumnResize</a></td></tr>
+<tr class="memdesc:afce53307c590eb4edbeee181ed58421a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with a column the user resized and its width in units, or none to restore its declared width.  <br /></td></tr>
+<tr class="memitem:a947ccd52fa19661c08a183d0c3b67e41" id="r_a947ccd52fa19661c08a183d0c3b67e41"><td class="memItemLeft">std::function&lt; void(std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a947ccd52fa19661c08a183d0c3b67e41">onFilter</a></td></tr>
+<tr class="memdesc:a947ccd52fa19661c08a183d0c3b67e41"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with a filterable column's index when the user presses its filter button.  <br /></td></tr>
+<tr class="memitem:a61acdb3bda1aedff13deeb1140769cad" id="r_a61acdb3bda1aedff13deeb1140769cad"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::vector&lt; std::size_t &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a61acdb3bda1aedff13deeb1140769cad">filtered</a></td></tr>
+<tr class="memdesc:a61acdb3bda1aedff13deeb1140769cad"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns that have a filter.  <br /></td></tr>
+<tr class="memitem:a186b02457e61a5dfc24543bfa7fa5283" id="r_a186b02457e61a5dfc24543bfa7fa5283"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::vector&lt; <a class="el" href="../../d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html">TableColumnGroup</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a186b02457e61a5dfc24543bfa7fa5283">columnGroups</a></td></tr>
+<tr class="memdesc:a186b02457e61a5dfc24543bfa7fa5283"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column groups whose header row is drawn over their columns.  <br /></td></tr>
+<tr class="memitem:adb2e113e3eafbfd991f2e43a48588c06" id="r_adb2e113e3eafbfd991f2e43a48588c06"><td class="memItemLeft">std::function&lt; void(std::size_t group)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#adb2e113e3eafbfd991f2e43a48588c06">onGroupFilter</a></td></tr>
+<tr class="memdesc:adb2e113e3eafbfd991f2e43a48588c06"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with a group's index when the user presses its filter button.  <br /></td></tr>
+<tr class="memitem:a6e8783655b6b7252ee411431ef9f2ad2" id="r_a6e8783655b6b7252ee411431ef9f2ad2"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6e8783655b6b7252ee411431ef9f2ad2">bands</a></td></tr>
+<tr class="memdesc:a6e8783655b6b7252ee411431ef9f2ad2"><td class="mdescLeft">&#160;</td><td class="mdescRight">The header bands over the columns (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a34ecd9c5d5537550a7dd9f3d86b493ff" title="The header bands over the columns, outermost first, nested at most table::kMaxBandLevels levels; set ...">Table::bands</a></span>).  <br /></td></tr>
+<tr class="memitem:a5841f7d93932bc395748e9f3b4c5a8cc" id="r_a5841f7d93932bc395748e9f3b4c5a8cc"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5841f7d93932bc395748e9f3b4c5a8cc">onCopy</a></td></tr>
+<tr class="memdesc:a5841f7d93932bc395748e9f3b4c5a8cc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called when the user asks to copy (<span class="tt">Ctrl+C</span> on the focused table).  <br /></td></tr>
 <tr class="memitem:adff212bb27017abb46102bdbf8eb26f2" id="r_adff212bb27017abb46102bdbf8eb26f2"><td class="memItemLeft">std::function&lt; void(<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#adff212bb27017abb46102bdbf8eb26f2">onActivate</a></td></tr>
 <tr class="memdesc:adff212bb27017abb46102bdbf8eb26f2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with a row's key when the user activates it.  <br /></td></tr>
 <tr class="memitem:a37ea142c9d018b1396424465a9083a3b" id="r_a37ea142c9d018b1396424465a9083a3b"><td class="memItemLeft"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html">Common</a>&#160;</td><td class="memItemRight"><a class="el" href="#a37ea142c9d018b1396424465a9083a3b">common</a> {}</td></tr>
 <tr class="memdesc:a37ea142c9d018b1396424465a9083a3b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Visibility, enablement, layout, drag-and-drop of the table.  <br /></td></tr>
+<tr class="memitem:ae12897ec258c84773c9574143762a991" id="r_ae12897ec258c84773c9574143762a991"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html">TableSource</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae12897ec258c84773c9574143762a991">source</a></td></tr>
+<tr class="memdesc:ae12897ec258c84773c9574143762a991"><td class="mdescLeft">&#160;</td><td class="mdescRight">When set, the table's rows come by view index from the source, and the rows a builder is given are ignored.  <br /></td></tr>
+<tr class="memitem:abcf07405738586c88aad8517d1f43b59" id="r_abcf07405738586c88aad8517d1f43b59"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; <a class="el" href="../../dc/d94/structmorph_1_1ui_1_1TableStatus.html">TableStatus</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abcf07405738586c88aad8517d1f43b59">status</a></td></tr>
+<tr class="memdesc:abcf07405738586c88aad8517d1f43b59"><td class="mdescLeft">&#160;</td><td class="mdescRight">The status line; the default takes no space.  <br /></td></tr>
+<tr class="memitem:ae1b3a64562bc8ceed45de6c6fcb0eec6" id="r_ae1b3a64562bc8ceed45de6c6fcb0eec6"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae1b3a64562bc8ceed45de6c6fcb0eec6">onRetry</a></td></tr>
+<tr class="memdesc:ae1b3a64562bc8ceed45de6c6fcb0eec6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called when the user chooses the status line's "Retry".  <br /></td></tr>
+<tr class="memitem:a469681a7b36f3bf220b0106644fd6ed0" id="r_a469681a7b36f3bf220b0106644fd6ed0"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; <a class="el" href="../../de/dc4/structmorph_1_1ui_1_1TableArrangement.html">TableArrangement</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a469681a7b36f3bf220b0106644fd6ed0">arrangement</a></td></tr>
+<tr class="memdesc:a469681a7b36f3bf220b0106644fd6ed0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which columns show, their order, the pinned count and the user's widths.  <br /></td></tr>
+<tr class="memitem:ab53928889215b9cd64f71f1fa37e9456" id="r_ab53928889215b9cd64f71f1fa37e9456"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::optional&lt; <a class="el" href="../../d0/df9/structmorph_1_1ui_1_1TableHighlight.html">TableHighlight</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab53928889215b9cd64f71f1fa37e9456">highlight</a></td></tr>
+<tr class="memdesc:ab53928889215b9cd64f71f1fa37e9456"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row a linked chart highlights; disengaged for none.  <br /></td></tr>
+<tr class="memitem:a91d8556da2a90fea957064de20b56083" id="r_a91d8556da2a90fea957064de20b56083"><td class="memItemLeft">std::function&lt; void(std::size_t anchorRow, std::size_t focusRow, <a class="el" href="../../d8/d11/view_8hpp.html#a79cb82b263e10ec8a972604eb7085106">SelectionChange</a> change)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a91d8556da2a90fea957064de20b56083">onSelectRange</a></td></tr>
+<tr class="memdesc:a91d8556da2a90fea957064de20b56083"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with a range gesture the backend cannot resolve itself, as two view rows and the kind of change.  <br /></td></tr>
+<tr class="memitem:aa4b2b0a6ade452e885f310b15809635d" id="r_aa4b2b0a6ade452e885f310b15809635d"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::optional&lt; <a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa4b2b0a6ade452e885f310b15809635d">focus</a></td></tr>
+<tr class="memdesc:aa4b2b0a6ade452e885f310b15809635d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The focused cell; disengaged leaves focus where the user put it.  <br /></td></tr>
+<tr class="memitem:a5e7dbb679dc2c085215f6a7f0c030c40" id="r_a5e7dbb679dc2c085215f6a7f0c030c40"><td class="memItemLeft">std::function&lt; void(std::optional&lt; <a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a> &gt;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5e7dbb679dc2c085215f6a7f0c030c40">onFocusCell</a></td></tr>
+<tr class="memdesc:a5e7dbb679dc2c085215f6a7f0c030c40"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the cell the user's keys moved focus to, once its row is fetched.  <br /></td></tr>
+<tr class="memitem:ab48fd2228107bcb37f626c98c59a8dfd" id="r_ab48fd2228107bcb37f626c98c59a8dfd"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab48fd2228107bcb37f626c98c59a8dfd">onSelectAll</a></td></tr>
+<tr class="memdesc:ab48fd2228107bcb37f626c98c59a8dfd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called, in place of <span class="tt"><a class="el" href="#ad9a4a4eba1a24f61762c9d3230bc4707" title="Called with the keys the user selected and what kind of change it was.">onSelectionChange</a></span>, when the user asks a <span class="tt">Multiple</span> table to select every row (<span class="tt">Ctrl+A</span>): the handler selects the whole view, rows the backend does not hold included. Empty: the backend selects the rows it holds and reports them through <span class="tt"><a class="el" href="#ad9a4a4eba1a24f61762c9d3230bc4707" title="Called with the keys the user selected and what kind of change it was.">onSelectionChange</a></span>.  <br /></td></tr>
+<tr class="memitem:a267b423a0962b93d4111989031ecaf05" id="r_a267b423a0962b93d4111989031ecaf05"><td class="memItemLeft">std::function&lt; std::vector&lt; <a class="el" href="../../d4/dac/structmorph_1_1ui_1_1MenuItem.html">MenuItem</a> &gt;(<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const  &amp;<a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e">row</a>, std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a267b423a0962b93d4111989031ecaf05">cellMenu</a></td></tr>
+<tr class="memdesc:a267b423a0962b93d4111989031ecaf05"><td class="mdescLeft">&#160;</td><td class="mdescRight">The entries of a cell's menu, given its row's key and its column; empty for no cell menu.  <br /></td></tr>
+<tr class="memitem:a582c2d2112b2f261a14ec22374dc0977" id="r_a582c2d2112b2f261a14ec22374dc0977"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a582c2d2112b2f261a14ec22374dc0977">cellMenuKeys</a></td></tr>
+<tr class="memdesc:a582c2d2112b2f261a14ec22374dc0977"><td class="mdescLeft">&#160;</td><td class="mdescRight">The chords <span class="tt"><a class="el" href="#a267b423a0962b93d4111989031ecaf05" title="The entries of a cell&#39;s menu, given its row&#39;s key and its column; empty for no cell menu.">cellMenu</a></span>'s entries may declare; any other key never asks for a cell's entries.  <br /></td></tr>
+<tr class="memitem:af3efeadcd142e74bbc47a1d75a644e74" id="r_af3efeadcd142e74bbc47a1d75a644e74"><td class="memItemLeft">std::function&lt; std::vector&lt; <a class="el" href="../../d4/dac/structmorph_1_1ui_1_1MenuItem.html">MenuItem</a> &gt;(std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#af3efeadcd142e74bbc47a1d75a644e74">headerEntries</a></td></tr>
+<tr class="memdesc:af3efeadcd142e74bbc47a1d75a644e74"><td class="mdescLeft">&#160;</td><td class="mdescRight">The caller's entries of a header's menu, given its column, shown after <span class="tt"><a class="el" href="#afa8c0fee6d5025a87d078a1ba2e4fc3f" title="The entries of a header&#39;s menu, given its column, or of the table&#39;s menu, given none.">menu</a></span>'s own.  <br /></td></tr>
+<tr class="memitem:a771135cf5df4d90d5d820533de69c7df" id="r_a771135cf5df4d90d5d820533de69c7df"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a771135cf5df4d90d5d820533de69c7df">headerEnabled</a> = true</td></tr>
+<tr class="memdesc:a771135cf5df4d90d5d820533de69c7df"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the header's sort, filter and arrangement entries are enabled.  <br /></td></tr>
+<tr class="memitem:a9463d70db9d6f95608a2fcd4fbc649a7" id="r_a9463d70db9d6f95608a2fcd4fbc649a7"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::optional&lt; std::vector&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt; &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9463d70db9d6f95608a2fcd4fbc649a7">selectionView</a></td></tr>
+<tr class="memdesc:a9463d70db9d6f95608a2fcd4fbc649a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Engaged: the selection is every row of the view less these keys, which the mount gives the backend through <span class="tt">setSelectionView</span> on each change; when it disengages the mount sets <span class="tt"><a class="el" href="#adcd6f6dd1b98f575376ee5b6cabb8dc6" title="The selected rows&#39; keys.">selection</a></span> again.  <br /></td></tr>
+<tr class="memitem:a8c4cf7fe3ca6c8909ee631419819edc8" id="r_a8c4cf7fe3ca6c8909ee631419819edc8"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; <a class="el" href="../../d9/d5b/structmorph_1_1ui_1_1KeyMoves.html">KeyMoves</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8c4cf7fe3ca6c8909ee631419819edc8">keyMoves</a></td></tr>
+<tr class="memdesc:a8c4cf7fe3ca6c8909ee631419819edc8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows an action gave new keys: the mount's focus and highlighted row follow a row from its old key to its new one, and focus the change that removed the old key already moved to the row at its index is taken back to the new key. A table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> only.  <br /></td></tr>
+<tr class="memitem:a0f77c1290c4f6863acb8f6812eda5a82" id="r_a0f77c1290c4f6863acb8f6812eda5a82"><td class="memItemLeft">std::function&lt; void(std::string entryId)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0f77c1290c4f6863acb8f6812eda5a82">onStatusEntry</a></td></tr>
+<tr class="memdesc:a0f77c1290c4f6863acb8f6812eda5a82"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the id of the status line's entry the user chose.  <br /></td></tr>
+<tr class="memitem:a7750fc58d772fd8d3700e9e6c10589e1" id="r_a7750fc58d772fd8d3700e9e6c10589e1"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::optional&lt; <a class="el" href="../../d2/d9f/structmorph_1_1ui_1_1GridFocus.html">GridFocus</a> &gt; &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7750fc58d772fd8d3700e9e6c10589e1">gridFocus</a></td></tr>
+<tr class="memdesc:a7750fc58d772fd8d3700e9e6c10589e1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Engaged: the table's focus is a grid's (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a272a4ebc4daee008befd8e77d19186ac" title="Engaged: the table&#39;s focus is a grid&#39;s. The mount shows the cell it names, at its key&#39;s view position...">Table::gridFocus</a></span>).  <br /></td></tr>
+<tr class="memitem:abf068a3640902f77c2f83ade7dab8828" id="r_abf068a3640902f77c2f83ade7dab8828"><td class="memItemLeft">std::function&lt; void(<a class="el" href="../../d2/d9f/structmorph_1_1ui_1_1GridFocus.html">GridFocus</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#abf068a3640902f77c2f83ade7dab8828">onGridFocus</a></td></tr>
+<tr class="memdesc:abf068a3640902f77c2f83ade7dab8828"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the cell a click or a <span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010" title="A key that moves a table&#39;s focused cell, which the mount resolves over rows and columns it may not ha...">FocusMove</a></span> resolves to, while <span class="tt"><a class="el" href="#a7750fc58d772fd8d3700e9e6c10589e1" title="Engaged: the table&#39;s focus is a grid&#39;s (Table::gridFocus).">gridFocus</a></span> is engaged.  <br /></td></tr>
+<tr class="memitem:a2f2386d228bf87bf48b261c428617f96" id="r_a2f2386d228bf87bf48b261c428617f96"><td class="memItemLeft">std::function&lt; void(<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2f2386d228bf87bf48b261c428617f96">onActivateCell</a></td></tr>
+<tr class="memdesc:a2f2386d228bf87bf48b261c428617f96"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the cell the user double-clicked.  <br /></td></tr>
+<tr class="memitem:af2924039445fd25746f4e01bca4e5fb9" id="r_af2924039445fd25746f4e01bca4e5fb9"><td class="memItemLeft">std::function&lt; void(<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#af2924039445fd25746f4e01bca4e5fb9">onClickCell</a></td></tr>
+<tr class="memdesc:af2924039445fd25746f4e01bca4e5fb9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the cell the user clicked once (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a45821056a373e0d896170e63899f977b" title="Called with the cell the user clicked once, after the click moved focus (a fetched row&#39;s only).">Table::onClickCell</a></span>).  <br /></td></tr>
+<tr class="memitem:a5f92eaac8cde00a1b1a8d68cd3bf9361" id="r_a5f92eaac8cde00a1b1a8d68cd3bf9361"><td class="memItemLeft">std::function&lt; void()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5f92eaac8cde00a1b1a8d68cd3bf9361">onFocusOut</a></td></tr>
+<tr class="memdesc:a5f92eaac8cde00a1b1a8d68cd3bf9361"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called when focus leaves the table and everything inside it.  <br /></td></tr>
+<tr class="memitem:a9bca912e36c46cd2e6ab729a225b2c7b" id="r_a9bca912e36c46cd2e6ab729a225b2c7b"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::optional&lt; <a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a> &gt; &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9bca912e36c46cd2e6ab729a225b2c7b">editing</a></td></tr>
+<tr class="memdesc:a9bca912e36c46cd2e6ab729a225b2c7b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Engaged: the cell whose editor is open, or none (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a6792ae95ac82b87445eff814157b076f" title="Engaged: the cell whose editor is open, or none. While it names a cell, the mount builds editor for i...">Table::editing</a></span>).  <br /></td></tr>
+<tr class="memitem:aa1350afcfe64f84a862807c2ca64a4ba" id="r_aa1350afcfe64f84a862807c2ca64a4ba"><td class="memItemLeft">std::function&lt; <a class="el" href="../../d8/d11/view_8hpp.html#abe522dc03ec89569730174a647f1da39">Node</a>(<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a> const  &amp;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa1350afcfe64f84a862807c2ca64a4ba">editor</a></td></tr>
+<tr class="memdesc:aa1350afcfe64f84a862807c2ca64a4ba"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds the editor of the cell <span class="tt"><a class="el" href="#a9bca912e36c46cd2e6ab729a225b2c7b" title="Engaged: the cell whose editor is open, or none (Table::editing).">editing</a></span> names.  <br /></td></tr>
+<tr class="memitem:a411148ace1c664eaeaaef1dd70afc276" id="r_a411148ace1c664eaeaaef1dd70afc276"><td class="memItemLeft">std::function&lt; <a class="el" href="../../d8/d11/view_8hpp.html#afed2f34bf39fe2750f63cffe1927a750">KeyOutcome</a>(std::string const  &amp;chord)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a411148ace1c664eaeaaef1dd70afc276">onKey</a></td></tr>
+<tr class="memdesc:a411148ace1c664eaeaaef1dd70afc276"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with each chord of <span class="tt"><a class="el" href="#aed2148e3398877c2ee5ccea1faf1b4b3" title="The chords onKey takes.">keyChords</a></span> pressed while focus is in the table.  <br /></td></tr>
+<tr class="memitem:aed2148e3398877c2ee5ccea1faf1b4b3" id="r_aed2148e3398877c2ee5ccea1faf1b4b3"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::vector&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aed2148e3398877c2ee5ccea1faf1b4b3">keyChords</a></td></tr>
+<tr class="memdesc:aed2148e3398877c2ee5ccea1faf1b4b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The chords <span class="tt"><a class="el" href="#a411148ace1c664eaeaaef1dd70afc276" title="Called with each chord of keyChords pressed while focus is in the table.">onKey</a></span> takes.  <br /></td></tr>
+<tr class="memitem:af0ebec9be0d4d090e57cc68d6fa81de4" id="r_af0ebec9be0d4d090e57cc68d6fa81de4"><td class="memItemLeft">std::function&lt; void(std::string)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#af0ebec9be0d4d090e57cc68d6fa81de4">onText</a></td></tr>
+<tr class="memdesc:af0ebec9be0d4d090e57cc68d6fa81de4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with printable text typed while a cell has focus and no editor is open.  <br /></td></tr>
+<tr class="memitem:a4894c97f024fd4cc4c91db5895cd49e9" id="r_a4894c97f024fd4cc4c91db5895cd49e9"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::optional&lt; <a class="el" href="../../df/d8f/structmorph_1_1ui_1_1CellRange.html">CellRange</a> &gt; &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4894c97f024fd4cc4c91db5895cd49e9">cellSelection</a></td></tr>
+<tr class="memdesc:a4894c97f024fd4cc4c91db5895cd49e9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Engaged: the table selects cells, and this is the selected rectangle (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#ad16a85daa4c88a4e8a1d0a6650f1740e" title="Engaged: the table selects cells, not rows, and this is the selected rectangle, or none....">Table::cellSelection</a></span>).  <br /></td></tr>
+<tr class="memitem:a854df3499838e90de1fe113661353b84" id="r_a854df3499838e90de1fe113661353b84"><td class="memItemLeft">std::function&lt; void(std::optional&lt; <a class="el" href="../../df/d8f/structmorph_1_1ui_1_1CellRange.html">CellRange</a> &gt;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a854df3499838e90de1fe113661353b84">onCellSelect</a></td></tr>
+<tr class="memdesc:a854df3499838e90de1fe113661353b84"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the rectangle the user selected (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a59bf56e1b3d4bef363af3bd81ff98493" title="Called, while cellSelection is engaged, with the rectangle the user selected: a drag from cell to cel...">Table::onCellSelect</a></span>).  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Everything about a <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#acf831cc5b89c22045d627630e96bf21b" title="A table of keyed rows: one Row of cells per row, under the column headers.">table</a></span> beyond its columns and rows. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02030">2030</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02626">2626</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a01a82e7dc72b5b8ae9b47ae2cf395942" name="a01a82e7dc72b5b8ae9b47ae2cf395942"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a01a82e7dc72b5b8ae9b47ae2cf395942">&#9670;&#160;</a></span>showHeader</h2>
@@ -170,7 +246,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the header row is drawn. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02032">2032</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02628">2628</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -188,7 +264,7 @@ Public Attributes</h2></td></tr>
 
 <p>The row count and margin above which a row's widget is realized only near the visible range. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02034">2034</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02630">2630</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -206,7 +282,7 @@ Public Attributes</h2></td></tr>
 
 <p>How many rows the user can select. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02036">2036</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02632">2632</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -224,7 +300,7 @@ Public Attributes</h2></td></tr>
 
 <p>The selected rows' keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02038">2038</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02634">2634</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -242,7 +318,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the keys the user selected and what kind of change it was. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02040">2040</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02636">2636</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -260,7 +336,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the table draws its selection as a leading column of check boxes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02042">2042</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02638">2638</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -278,43 +354,223 @@ Public Attributes</h2></td></tr>
 
 <p>The accessible name of the select column's header box. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02044">2044</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02640">2640</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a31e5169a287c711ddf922837c1960f40" name="a31e5169a287c711ddf922837c1960f40"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a31e5169a287c711ddf922837c1960f40">&#9670;&#160;</a></span>sort</h2>
+<a id="af655895adb88d8a909d884f0ae4104af" name="af655895adb88d8a909d884f0ae4104af"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af655895adb88d8a909d884f0ae4104af">&#9670;&#160;</a></span>sort</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::optional&lt;<a class="el" href="../../d6/dab/structmorph_1_1ui_1_1TableSort.html">TableSort</a>&gt; &gt; morph::ui::TableOptions::sort</td>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::vector&lt;<a class="el" href="../../d6/dab/structmorph_1_1ui_1_1TableSort.html">TableSort</a>&gt; &gt; morph::ui::TableOptions::sort</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>The column whose header shows the sort, and its direction. </p>
+<p>The sort chain the headers show, most significant key first. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02046">2046</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02642">2642</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a0a9450d50ad5d66a4196554692bd9094" name="a0a9450d50ad5d66a4196554692bd9094"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a0a9450d50ad5d66a4196554692bd9094">&#9670;&#160;</a></span>onSort</h2>
+<a id="adb1a98af60911c02fb3433de4af60656" name="adb1a98af60911c02fb3433de4af60656"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adb1a98af60911c02fb3433de4af60656">&#9670;&#160;</a></span>onSort</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::function&lt;void(std::size_t)&gt; morph::ui::TableOptions::onSort</td>
+          <td class="memname">std::function&lt;void(std::size_t, <a class="el" href="../../d8/d11/view_8hpp.html#af32b92b6bd33e889ccc6726414c9b665">HeaderClick</a>)&gt; morph::ui::TableOptions::onSort</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Called with a sortable column's index when the user asks to sort by it. </p>
+<p>Called with a sortable column's index when the user asks to sort by it, and whether <span class="tt">Shift</span> was held. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02048">2048</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02644">2644</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="afa8c0fee6d5025a87d078a1ba2e4fc3f" name="afa8c0fee6d5025a87d078a1ba2e4fc3f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afa8c0fee6d5025a87d078a1ba2e4fc3f">&#9670;&#160;</a></span>menu</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;std::vector&lt;<a class="el" href="../../d6/d3f/structmorph_1_1ui_1_1MenuEntry.html">MenuEntry</a>&gt;(std::optional&lt;std::size_t&gt;)&gt; morph::ui::TableOptions::menu</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The entries of a header's menu, given its column, or of the table's menu, given none. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02646">2646</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2f719271c5acb4eee266caf201b10b6a" name="a2f719271c5acb4eee266caf201b10b6a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2f719271c5acb4eee266caf201b10b6a">&#9670;&#160;</a></span>onMenu</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::optional&lt;std::size_t&gt;, std::vector&lt;std::size_t&gt;)&gt; morph::ui::TableOptions::onMenu</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with the menu's column (none for the table's menu) and the chosen entry's path. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02648">2648</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2d7c2a050927ba11f450de08e2f1d0c1" name="a2d7c2a050927ba11f450de08e2f1d0c1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2d7c2a050927ba11f450de08e2f1d0c1">&#9670;&#160;</a></span>onColumnMove</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>, std::size_t position)&gt; morph::ui::TableOptions::onColumnMove</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with a column the user moved and its new place among the visible columns. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02650">2650</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="afce53307c590eb4edbeee181ed58421a" name="afce53307c590eb4edbeee181ed58421a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afce53307c590eb4edbeee181ed58421a">&#9670;&#160;</a></span>onColumnResize</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>, std::optional&lt;int&gt; units)&gt; morph::ui::TableOptions::onColumnResize</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with a column the user resized and its width in units, or none to restore its declared width. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02652">2652</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a947ccd52fa19661c08a183d0c3b67e41" name="a947ccd52fa19661c08a183d0c3b67e41"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a947ccd52fa19661c08a183d0c3b67e41">&#9670;&#160;</a></span>onFilter</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt; morph::ui::TableOptions::onFilter</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with a filterable column's index when the user presses its filter button. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02654">2654</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a61acdb3bda1aedff13deeb1140769cad" name="a61acdb3bda1aedff13deeb1140769cad"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a61acdb3bda1aedff13deeb1140769cad">&#9670;&#160;</a></span>filtered</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::vector&lt;std::size_t&gt; &gt; morph::ui::TableOptions::filtered</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The columns that have a filter. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02656">2656</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a186b02457e61a5dfc24543bfa7fa5283" name="a186b02457e61a5dfc24543bfa7fa5283"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a186b02457e61a5dfc24543bfa7fa5283">&#9670;&#160;</a></span>columnGroups</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::vector&lt;<a class="el" href="../../d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html">TableColumnGroup</a>&gt; &gt; morph::ui::TableOptions::columnGroups</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The column groups whose header row is drawn over their columns. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02658">2658</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="adb2e113e3eafbfd991f2e43a48588c06" name="adb2e113e3eafbfd991f2e43a48588c06"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adb2e113e3eafbfd991f2e43a48588c06">&#9670;&#160;</a></span>onGroupFilter</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::size_t group)&gt; morph::ui::TableOptions::onGroupFilter</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with a group's index when the user presses its filter button. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02660">2660</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6e8783655b6b7252ee411431ef9f2ad2" name="a6e8783655b6b7252ee411431ef9f2ad2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6e8783655b6b7252ee411431ef9f2ad2">&#9670;&#160;</a></span>bands</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../d3/d25/structmorph_1_1table_1_1BandInfo.html">table::BandInfo</a>&gt; morph::ui::TableOptions::bands</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The header bands over the columns (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a34ecd9c5d5537550a7dd9f3d86b493ff" title="The header bands over the columns, outermost first, nested at most table::kMaxBandLevels levels; set ...">Table::bands</a></span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02662">2662</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5841f7d93932bc395748e9f3b4c5a8cc" name="a5841f7d93932bc395748e9f3b4c5a8cc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5841f7d93932bc395748e9f3b4c5a8cc">&#9670;&#160;</a></span>onCopy</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void()&gt; morph::ui::TableOptions::onCopy</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called when the user asks to copy (<span class="tt">Ctrl+C</span> on the focused table). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02664">2664</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -332,7 +588,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with a row's key when the user activates it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02050">2050</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02666">2666</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -350,7 +606,511 @@ Public Attributes</h2></td></tr>
 
 <p>Visibility, enablement, layout, drag-and-drop of the table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02052">2052</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02668">2668</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae12897ec258c84773c9574143762a991" name="ae12897ec258c84773c9574143762a991"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae12897ec258c84773c9574143762a991">&#9670;&#160;</a></span>source</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html">TableSource</a>&gt; morph::ui::TableOptions::source</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>When set, the table's rows come by view index from the source, and the rows a builder is given are ignored. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02671">2671</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="abcf07405738586c88aad8517d1f43b59" name="abcf07405738586c88aad8517d1f43b59"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abcf07405738586c88aad8517d1f43b59">&#9670;&#160;</a></span>status</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;<a class="el" href="../../dc/d94/structmorph_1_1ui_1_1TableStatus.html">TableStatus</a>&gt; morph::ui::TableOptions::status</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The status line; the default takes no space. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02673">2673</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae1b3a64562bc8ceed45de6c6fcb0eec6" name="ae1b3a64562bc8ceed45de6c6fcb0eec6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae1b3a64562bc8ceed45de6c6fcb0eec6">&#9670;&#160;</a></span>onRetry</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void()&gt; morph::ui::TableOptions::onRetry</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called when the user chooses the status line's "Retry". </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02675">2675</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a469681a7b36f3bf220b0106644fd6ed0" name="a469681a7b36f3bf220b0106644fd6ed0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a469681a7b36f3bf220b0106644fd6ed0">&#9670;&#160;</a></span>arrangement</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;<a class="el" href="../../de/dc4/structmorph_1_1ui_1_1TableArrangement.html">TableArrangement</a>&gt; morph::ui::TableOptions::arrangement</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Which columns show, their order, the pinned count and the user's widths. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02677">2677</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab53928889215b9cd64f71f1fa37e9456" name="ab53928889215b9cd64f71f1fa37e9456"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab53928889215b9cd64f71f1fa37e9456">&#9670;&#160;</a></span>highlight</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::optional&lt;<a class="el" href="../../d0/df9/structmorph_1_1ui_1_1TableHighlight.html">TableHighlight</a>&gt; &gt; morph::ui::TableOptions::highlight</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The row a linked chart highlights; disengaged for none. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02679">2679</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a91d8556da2a90fea957064de20b56083" name="a91d8556da2a90fea957064de20b56083"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a91d8556da2a90fea957064de20b56083">&#9670;&#160;</a></span>onSelectRange</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::size_t anchorRow, std::size_t focusRow, <a class="el" href="../../d8/d11/view_8hpp.html#a79cb82b263e10ec8a972604eb7085106">SelectionChange</a> change)&gt; morph::ui::TableOptions::onSelectRange</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with a range gesture the backend cannot resolve itself, as two view rows and the kind of change. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02681">2681</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa4b2b0a6ade452e885f310b15809635d" name="aa4b2b0a6ade452e885f310b15809635d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa4b2b0a6ade452e885f310b15809635d">&#9670;&#160;</a></span>focus</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::optional&lt;<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a>&gt; &gt; morph::ui::TableOptions::focus</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The focused cell; disengaged leaves focus where the user put it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02683">2683</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5e7dbb679dc2c085215f6a7f0c030c40" name="a5e7dbb679dc2c085215f6a7f0c030c40"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5e7dbb679dc2c085215f6a7f0c030c40">&#9670;&#160;</a></span>onFocusCell</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::optional&lt;<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a>&gt;)&gt; morph::ui::TableOptions::onFocusCell</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with the cell the user's keys moved focus to, once its row is fetched. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02685">2685</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab48fd2228107bcb37f626c98c59a8dfd" name="ab48fd2228107bcb37f626c98c59a8dfd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab48fd2228107bcb37f626c98c59a8dfd">&#9670;&#160;</a></span>onSelectAll</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void()&gt; morph::ui::TableOptions::onSelectAll</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called, in place of <span class="tt"><a class="el" href="#ad9a4a4eba1a24f61762c9d3230bc4707" title="Called with the keys the user selected and what kind of change it was.">onSelectionChange</a></span>, when the user asks a <span class="tt">Multiple</span> table to select every row (<span class="tt">Ctrl+A</span>): the handler selects the whole view, rows the backend does not hold included. Empty: the backend selects the rows it holds and reports them through <span class="tt"><a class="el" href="#ad9a4a4eba1a24f61762c9d3230bc4707" title="Called with the keys the user selected and what kind of change it was.">onSelectionChange</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02689">2689</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a267b423a0962b93d4111989031ecaf05" name="a267b423a0962b93d4111989031ecaf05"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a267b423a0962b93d4111989031ecaf05">&#9670;&#160;</a></span>cellMenu</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;std::vector&lt;<a class="el" href="../../d4/dac/structmorph_1_1ui_1_1MenuItem.html">MenuItem</a>&gt;(<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const&amp; <a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e">row</a>, std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt; morph::ui::TableOptions::cellMenu</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The entries of a cell's menu, given its row's key and its column; empty for no cell menu. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02691">2691</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a582c2d2112b2f261a14ec22374dc0977" name="a582c2d2112b2f261a14ec22374dc0977"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a582c2d2112b2f261a14ec22374dc0977">&#9670;&#160;</a></span>cellMenuKeys</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; morph::ui::TableOptions::cellMenuKeys</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The chords <span class="tt"><a class="el" href="#a267b423a0962b93d4111989031ecaf05" title="The entries of a cell&#39;s menu, given its row&#39;s key and its column; empty for no cell menu.">cellMenu</a></span>'s entries may declare; any other key never asks for a cell's entries. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02693">2693</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af3efeadcd142e74bbc47a1d75a644e74" name="af3efeadcd142e74bbc47a1d75a644e74"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af3efeadcd142e74bbc47a1d75a644e74">&#9670;&#160;</a></span>headerEntries</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;std::vector&lt;<a class="el" href="../../d4/dac/structmorph_1_1ui_1_1MenuItem.html">MenuItem</a>&gt;(std::size_t <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a>)&gt; morph::ui::TableOptions::headerEntries</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The caller's entries of a header's menu, given its column, shown after <span class="tt"><a class="el" href="#afa8c0fee6d5025a87d078a1ba2e4fc3f" title="The entries of a header&#39;s menu, given its column, or of the table&#39;s menu, given none.">menu</a></span>'s own. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02695">2695</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a771135cf5df4d90d5d820533de69c7df" name="a771135cf5df4d90d5d820533de69c7df"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a771135cf5df4d90d5d820533de69c7df">&#9670;&#160;</a></span>headerEnabled</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;bool&gt; morph::ui::TableOptions::headerEnabled = true</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the header's sort, filter and arrangement entries are enabled. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02697">2697</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9463d70db9d6f95608a2fcd4fbc649a7" name="a9463d70db9d6f95608a2fcd4fbc649a7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9463d70db9d6f95608a2fcd4fbc649a7">&#9670;&#160;</a></span>selectionView</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::optional&lt;std::vector&lt;<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a>&gt; &gt; &gt; morph::ui::TableOptions::selectionView</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Engaged: the selection is every row of the view less these keys, which the mount gives the backend through <span class="tt">setSelectionView</span> on each change; when it disengages the mount sets <span class="tt"><a class="el" href="#adcd6f6dd1b98f575376ee5b6cabb8dc6" title="The selected rows&#39; keys.">selection</a></span> again. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02700">2700</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8c4cf7fe3ca6c8909ee631419819edc8" name="a8c4cf7fe3ca6c8909ee631419819edc8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8c4cf7fe3ca6c8909ee631419819edc8">&#9670;&#160;</a></span>keyMoves</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;<a class="el" href="../../d9/d5b/structmorph_1_1ui_1_1KeyMoves.html">KeyMoves</a>&gt; morph::ui::TableOptions::keyMoves</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Rows an action gave new keys: the mount's focus and highlighted row follow a row from its old key to its new one, and focus the change that removed the old key already moved to the row at its index is taken back to the new key. A table over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span> only. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02704">2704</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a0f77c1290c4f6863acb8f6812eda5a82" name="a0f77c1290c4f6863acb8f6812eda5a82"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0f77c1290c4f6863acb8f6812eda5a82">&#9670;&#160;</a></span>onStatusEntry</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::string entryId)&gt; morph::ui::TableOptions::onStatusEntry</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with the id of the status line's entry the user chose. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02706">2706</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a7750fc58d772fd8d3700e9e6c10589e1" name="a7750fc58d772fd8d3700e9e6c10589e1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7750fc58d772fd8d3700e9e6c10589e1">&#9670;&#160;</a></span>gridFocus</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::optional&lt;<a class="el" href="../../d2/d9f/structmorph_1_1ui_1_1GridFocus.html">GridFocus</a>&gt; &gt; &gt; morph::ui::TableOptions::gridFocus</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Engaged: the table's focus is a grid's (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a272a4ebc4daee008befd8e77d19186ac" title="Engaged: the table&#39;s focus is a grid&#39;s. The mount shows the cell it names, at its key&#39;s view position...">Table::gridFocus</a></span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02708">2708</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="abf068a3640902f77c2f83ade7dab8828" name="abf068a3640902f77c2f83ade7dab8828"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abf068a3640902f77c2f83ade7dab8828">&#9670;&#160;</a></span>onGridFocus</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(<a class="el" href="../../d2/d9f/structmorph_1_1ui_1_1GridFocus.html">GridFocus</a>)&gt; morph::ui::TableOptions::onGridFocus</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with the cell a click or a <span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010" title="A key that moves a table&#39;s focused cell, which the mount resolves over rows and columns it may not ha...">FocusMove</a></span> resolves to, while <span class="tt"><a class="el" href="#a7750fc58d772fd8d3700e9e6c10589e1" title="Engaged: the table&#39;s focus is a grid&#39;s (Table::gridFocus).">gridFocus</a></span> is engaged. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02710">2710</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2f2386d228bf87bf48b261c428617f96" name="a2f2386d228bf87bf48b261c428617f96"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2f2386d228bf87bf48b261c428617f96">&#9670;&#160;</a></span>onActivateCell</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a>)&gt; morph::ui::TableOptions::onActivateCell</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with the cell the user double-clicked. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02712">2712</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af2924039445fd25746f4e01bca4e5fb9" name="af2924039445fd25746f4e01bca4e5fb9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af2924039445fd25746f4e01bca4e5fb9">&#9670;&#160;</a></span>onClickCell</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a>)&gt; morph::ui::TableOptions::onClickCell</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with the cell the user clicked once (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a45821056a373e0d896170e63899f977b" title="Called with the cell the user clicked once, after the click moved focus (a fetched row&#39;s only).">Table::onClickCell</a></span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02714">2714</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5f92eaac8cde00a1b1a8d68cd3bf9361" name="a5f92eaac8cde00a1b1a8d68cd3bf9361"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5f92eaac8cde00a1b1a8d68cd3bf9361">&#9670;&#160;</a></span>onFocusOut</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void()&gt; morph::ui::TableOptions::onFocusOut</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called when focus leaves the table and everything inside it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02716">2716</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9bca912e36c46cd2e6ab729a225b2c7b" name="a9bca912e36c46cd2e6ab729a225b2c7b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9bca912e36c46cd2e6ab729a225b2c7b">&#9670;&#160;</a></span>editing</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::optional&lt;<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a>&gt; &gt; &gt; morph::ui::TableOptions::editing</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Engaged: the cell whose editor is open, or none (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a6792ae95ac82b87445eff814157b076f" title="Engaged: the cell whose editor is open, or none. While it names a cell, the mount builds editor for i...">Table::editing</a></span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02718">2718</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa1350afcfe64f84a862807c2ca64a4ba" name="aa1350afcfe64f84a862807c2ca64a4ba"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa1350afcfe64f84a862807c2ca64a4ba">&#9670;&#160;</a></span>editor</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;<a class="el" href="../../d8/d11/view_8hpp.html#abe522dc03ec89569730174a647f1da39">Node</a>(<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a> const&amp;)&gt; morph::ui::TableOptions::editor</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Builds the editor of the cell <span class="tt"><a class="el" href="#a9bca912e36c46cd2e6ab729a225b2c7b" title="Engaged: the cell whose editor is open, or none (Table::editing).">editing</a></span> names. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02720">2720</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a411148ace1c664eaeaaef1dd70afc276" name="a411148ace1c664eaeaaef1dd70afc276"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a411148ace1c664eaeaaef1dd70afc276">&#9670;&#160;</a></span>onKey</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;<a class="el" href="../../d8/d11/view_8hpp.html#afed2f34bf39fe2750f63cffe1927a750">KeyOutcome</a>(std::string const&amp; chord)&gt; morph::ui::TableOptions::onKey</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with each chord of <span class="tt"><a class="el" href="#aed2148e3398877c2ee5ccea1faf1b4b3" title="The chords onKey takes.">keyChords</a></span> pressed while focus is in the table. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02722">2722</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aed2148e3398877c2ee5ccea1faf1b4b3" name="aed2148e3398877c2ee5ccea1faf1b4b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aed2148e3398877c2ee5ccea1faf1b4b3">&#9670;&#160;</a></span>keyChords</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::vector&lt;std::string&gt; &gt; morph::ui::TableOptions::keyChords</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The chords <span class="tt"><a class="el" href="#a411148ace1c664eaeaaef1dd70afc276" title="Called with each chord of keyChords pressed while focus is in the table.">onKey</a></span> takes. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02724">2724</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af0ebec9be0d4d090e57cc68d6fa81de4" name="af0ebec9be0d4d090e57cc68d6fa81de4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af0ebec9be0d4d090e57cc68d6fa81de4">&#9670;&#160;</a></span>onText</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::string)&gt; morph::ui::TableOptions::onText</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with printable text typed while a cell has focus and no editor is open. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02726">2726</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4894c97f024fd4cc4c91db5895cd49e9" name="a4894c97f024fd4cc4c91db5895cd49e9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4894c97f024fd4cc4c91db5895cd49e9">&#9670;&#160;</a></span>cellSelection</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::optional&lt;<a class="el" href="../../df/d8f/structmorph_1_1ui_1_1CellRange.html">CellRange</a>&gt; &gt; &gt; morph::ui::TableOptions::cellSelection</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Engaged: the table selects cells, and this is the selected rectangle (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#ad16a85daa4c88a4e8a1d0a6650f1740e" title="Engaged: the table selects cells, not rows, and this is the selected rectangle, or none....">Table::cellSelection</a></span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02728">2728</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a854df3499838e90de1fe113661353b84" name="a854df3499838e90de1fe113661353b84"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a854df3499838e90de1fe113661353b84">&#9670;&#160;</a></span>onCellSelect</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::optional&lt;<a class="el" href="../../df/d8f/structmorph_1_1ui_1_1CellRange.html">CellRange</a>&gt;)&gt; morph::ui::TableOptions::onCellSelect</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with the rectangle the user selected (<span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#a59bf56e1b3d4bef363af3bd81ff98493" title="Called, while cellSelection is engaged, with the rectangle the user selected: a drag from cell to cel...">Table::onCellSelect</a></span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02730">2730</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

@@ -170,6 +170,16 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a4d9536c1e205a47257dd49867b896746"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads an element value. A tracked read.  <br /></td></tr>
 <tr class="memitem:a2b92458d1dee06d571d82462e1ea86ee" id="r_a2b92458d1dee06d571d82462e1ea86ee"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2b92458d1dee06d571d82462e1ea86ee">inputValue</a> (<a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> const &amp;element) const</td></tr>
 <tr class="memdesc:a2b92458d1dee06d571d82462e1ea86ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">The current value of an input, checkbox or select: what <span class="tt">required</span> tests.  <br /></td></tr>
+<tr class="memitem:a94e86ba08e89404918cfe0949a07142a" id="r_a94e86ba08e89404918cfe0949a07142a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a94e86ba08e89404918cfe0949a07142a">tableMessage</a> (<a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> &amp;table, std::string text)</td></tr>
+<tr class="memdesc:a94e86ba08e89404918cfe0949a07142a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows <code class="param">text</code> as the table's status-line message for <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#a31f9aaeb52dcc60f38cf3ab4eacfbbe7" title="How long a table&#39;s status-line message stays, unless the next gesture on the table clears it first.">kStatusMessageHold</a></span>, on the session's scheduler (without one, until the table's next gesture); an empty <code class="param">text</code> clears the message and notifies nothing. Under <span class="tt">status: false</span> a non-empty text goes to <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#ae3e4d55314c80499677bdba59b7da892" title="Shows a transient message.">InterpreterHost::notify</a></span> as a warning instead.  <br /></td></tr>
+<tr class="memitem:ae6b4ed10cbf8386ddc9e79c7fbea6a0a" id="r_ae6b4ed10cbf8386ddc9e79c7fbea6a0a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae6b4ed10cbf8386ddc9e79c7fbea6a0a">tableMessage</a> (<a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> &amp;table, std::string text, std::vector&lt; std::pair&lt; <a class="el" href="../../d5/da7/structmorph_1_1ui_1_1StatusEntry.html">StatusEntry</a>, std::function&lt; void()&gt; &gt; &gt; entries)</td></tr>
+<tr class="memdesc:ae6b4ed10cbf8386ddc9e79c7fbea6a0a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows <code class="param">text</code> as a model-backed table's status-line message, as the overload above does, with the choices it offers after it; choosing one clears the message and runs what it was given with. The choices go with the message: when it is cleared or replaced, or its hold ends. Under <span class="tt">status: false</span> the text goes to the host and no choice is offered.  <br /></td></tr>
+<tr class="memitem:a3b8e95cdcb67475363f3a5d456b2ff74" id="r_a3b8e95cdcb67475363f3a5d456b2ff74"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a3b8e95cdcb67475363f3a5d456b2ff74">tableSaveFailed</a> (<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;key, <a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> const &amp;result)</td></tr>
+<tr class="memdesc:a3b8e95cdcb67475363f3a5d456b2ff74"><td class="mdescLeft">&#160;</td><td class="mdescRight">Says a table state's failed save in the status line of every table of the screen mounted with its key.  <br /></td></tr>
+<tr class="memitem:ab2eebd6c71ddee3a57f5c26724e4969c" id="r_ab2eebd6c71ddee3a57f5c26724e4969c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab2eebd6c71ddee3a57f5c26724e4969c">tablePoints</a> (<a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> &amp;table)</td></tr>
+<tr class="memdesc:ab2eebd6c71ddee3a57f5c26724e4969c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows a model-backed table's state at the <span class="tt">columns</span> and <span class="tt">saved</span> points that name it: a <span class="tt">columns</span> point reads the column layout (<span class="tt"><a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html" title="A column layout as it is stored: {&quot;order&quot;, &quot;hidden&quot;, &quot;pinned&quot;, &quot;widths&quot;, &quot;groups&quot;,...">table::ColumnLayoutValue</a></span> as a record), a <span class="tt">saved</span> point the saved view's name.  <br /></td></tr>
+<tr class="memitem:a09eef9e903cb3a1070cec70e04d033a6" id="r_a09eef9e903cb3a1070cec70e04d033a6"><td class="memItemLeft">std::optional&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a09eef9e903cb3a1070cec70e04d033a6">tablePoint</a> (<a class="el" href="../../d6/d95/structmorph_1_1ui_1_1CustomizePoint.html">CustomizePoint</a> const &amp;point, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
+<tr class="memdesc:a09eef9e903cb3a1070cec70e04d033a6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes a choice for a <span class="tt">columns</span> or <span class="tt">saved</span> point into the state of the model-backed table it names, which saves it as any change of the table's arrangement is saved.  <br /></td></tr>
 <tr class="memitem:a9d265851166191eb62e29b503238a183" id="r_a9d265851166191eb62e29b503238a183"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a9d265851166191eb62e29b503238a183">runList</a> (<a class="el" href="../../dd/d39/document_8hpp.html#a6fe69a3d9daee6fa69dda107c09687e7">Commands</a> const &amp;commands, <a class="el" href="../../d7/dbd/structmorph_1_1ui_1_1detail_1_1CommandCtx.html">CommandCtx</a> const &amp;ctx, <a class="el" href="../../db/d42/interpreter_8hpp.html#a82972b9a51cae8a658d17961a41c62fa">Done</a> done)</td></tr>
 <tr class="memdesc:a9d265851166191eb62e29b503238a183"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs a command list: each command in order in one batch; done when every command in it is.  <br /></td></tr>
 <tr class="memitem:a105e8e54b2186f36c3e3d5c22539b3fb" id="r_a105e8e54b2186f36c3e3d5c22539b3fb"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a105e8e54b2186f36c3e3d5c22539b3fb">runOne</a> (<a class="el" href="../../d9/d50/structmorph_1_1ui_1_1Command.html">Command</a> const &amp;command, <a class="el" href="../../d7/dbd/structmorph_1_1ui_1_1detail_1_1CommandCtx.html">CommandCtx</a> const &amp;ctx, <a class="el" href="../../db/d42/interpreter_8hpp.html#a82972b9a51cae8a658d17961a41c62fa">Done</a> done)</td></tr>
@@ -203,6 +213,8 @@ Public Member Functions</h2></td></tr>
 Static Public Member Functions</h2></td></tr>
 <tr class="memitem:a824bbb804556bdca7a8252244554048c" id="r_a824bbb804556bdca7a8252244554048c"><td class="memItemLeft">static bool&#160;</td><td class="memItemRight"><a class="el" href="#a824bbb804556bdca7a8252244554048c">touchedWithin</a> (<a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> const &amp;element)</td></tr>
 <tr class="memdesc:a824bbb804556bdca7a8252244554048c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether <code class="param">element</code> is a group with an element inside it the user touched: a group has no value of its own to touch, so its errors show under the <span class="tt">touched</span> policy once any of its inputs is.  <br /></td></tr>
+<tr class="memitem:a40f9d44edf52fdd767c8aaed5b37c3a3" id="r_a40f9d44edf52fdd767c8aaed5b37c3a3"><td class="memItemLeft">static std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a40f9d44edf52fdd767c8aaed5b37c3a3">tableRowScopes</a> (<a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> const &amp;table)</td></tr>
+<tr class="memdesc:a40f9d44edf52fdd767c8aaed5b37c3a3"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many entries a model-backed table's index of row scopes holds, for tests: one per realized row whose scope <span class="tt">onActivate</span> can run in.  <br /></td></tr>
 <tr class="memitem:a1d8a8fae030573ee7434d7f12d085b42" id="r_a1d8a8fae030573ee7434d7f12d085b42"><td class="memItemLeft">static <a class="el" href="../../d8/d11/view_8hpp.html#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#a1d8a8fae030573ee7434d7f12d085b42">actionBarOf</a> (<a class="el" href="../../db/d42/interpreter_8hpp.html#aab64f809e95347d45245abacf4fcce84">ActionModels</a> actions)</td></tr>
 <tr class="memdesc:a1d8a8fae030573ee7434d7f12d085b42"><td class="mdescLeft">&#160;</td><td class="mdescRight">An overlay's actions as the action bar its footer shows: a button per action, test id <span class="tt">action_&lt;id&gt;</span>, shown and enabled as the action is.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -218,6 +230,10 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:aebff6fbaeb01e8efb0af9ce0c658e45f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The diagnostic callback.  <br /></td></tr>
 <tr class="memitem:a07c6e10d4901212548c0a6f84685a07f" id="r_a07c6e10d4901212548c0a6f84685a07f"><td class="memItemLeft">std::function&lt; bool(std::string_view)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a07c6e10d4901212548c0a6f84685a07f">focusElement</a></td></tr>
 <tr class="memdesc:a07c6e10d4901212548c0a6f84685a07f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves focus to a mounted element by its id; empty until the screen is mounted, and again once it is unmounting.  <br /></td></tr>
+<tr class="memitem:a9767302404e0a14d36e37d3c9b50bc7c" id="r_a9767302404e0a14d36e37d3c9b50bc7c"><td class="memItemLeft">std::function&lt; bool(std::string_view)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9767302404e0a14d36e37d3c9b50bc7c">clipboard</a></td></tr>
+<tr class="memdesc:a9767302404e0a14d36e37d3c9b50bc7c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts text on the clipboard through the backend's <span class="tt"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a2038a94c48eafdfca286cf42087aab4b" title="Puts text on the system clipboard: Qt Quick&#39;s clipboard, the terminal&#39;s through an OSC 52 sequence....">IViewBackend::copyText</a></span>, returning whether it did; empty until the screen is mounted, and again once it is unmounting.  <br /></td></tr>
+<tr class="memitem:aaf1069b9a7e4c7179531103f753af010" id="r_aaf1069b9a7e4c7179531103f753af010"><td class="memItemLeft">std::function&lt; std::optional&lt; std::string &gt;()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aaf1069b9a7e4c7179531103f753af010">pasteboard</a></td></tr>
+<tr class="memdesc:aaf1069b9a7e4c7179531103f753af010"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads the clipboard's text through the backend's <span class="tt"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23f1a2ba8a65b569bbed8a168b8058dc" title="Reads the system clipboard&#39;s text, what a grid&#39;s paste writes into its cells. A backend that cannot r...">IViewBackend::pasteText</a></span>; empty until the screen is mounted, and again once it is unmounting.  <br /></td></tr>
 <tr class="memitem:ae2d76df1996e38f5e80e158c79b05822" id="r_ae2d76df1996e38f5e80e158c79b05822"><td class="memItemLeft">std::map&lt; std::string, <a class="el" href="../../d0/df1/structmorph_1_1ui_1_1BorrowedModel.html">BorrowedModel</a>, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae2d76df1996e38f5e80e158c79b05822">borrowed</a></td></tr>
 <tr class="memdesc:ae2d76df1996e38f5e80e158c79b05822"><td class="mdescLeft">&#160;</td><td class="mdescRight">The models the opener lends.  <br /></td></tr>
 <tr class="memitem:aa458956c90533eaa0692dc85606a7933" id="r_aa458956c90533eaa0692dc85606a7933"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aa458956c90533eaa0692dc85606a7933">depth</a></td></tr>
@@ -246,6 +262,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a8d4b5902967aebb4442efb52597ddf98"><td class="mdescLeft">&#160;</td><td class="mdescRight">Every node lowered, in lowering order; an entry whose scope is gone is pruned as more are added.  <br /></td></tr>
 <tr class="memitem:afb7ac4dff69d4899d13602cb752af377" id="r_afb7ac4dff69d4899d13602cb752af377"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html">RtScope</a> * &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afb7ac4dff69d4899d13602cb752af377">scopes</a></td></tr>
 <tr class="memdesc:afb7ac4dff69d4899d13602cb752af377"><td class="mdescLeft">&#160;</td><td class="mdescRight">The screen's live scopes, in creation order.  <br /></td></tr>
+<tr class="memitem:a69f0acddd8021c5a2eb4a4c355df1fe6" id="r_a69f0acddd8021c5a2eb4a4c355df1fe6"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> * &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a69f0acddd8021c5a2eb4a4c355df1fe6">modelTables</a></td></tr>
+<tr class="memdesc:a69f0acddd8021c5a2eb4a4c355df1fe6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The elements of the screen's tables that keep a persisted state, model-backed or over <span class="tt">rows</span>, while each lives: what a failed save of a table state is said in.  <br /></td></tr>
 <tr class="memitem:abd1b8f6c0018b8073d825ac0732ceee0" id="r_abd1b8f6c0018b8073d825ac0732ceee0"><td class="memItemLeft">std::deque&lt; <a class="el" href="../../d7/db0/structmorph_1_1ui_1_1CommandLogEntry.html">CommandLogEntry</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abd1b8f6c0018b8073d825ac0732ceee0">commandLog</a></td></tr>
 <tr class="memdesc:abd1b8f6c0018b8073d825ac0732ceee0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The latest command lists run, oldest first, at most <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#aa145390415cb3c86f0cef9a63320ee34" title="How many command lists the inspector&#39;s log keeps.">kCommandLogSize</a></span>.  <br /></td></tr>
 <tr class="memitem:ac0ce4188565fc11f730fe9bd999066be" id="r_ac0ce4188565fc11f730fe9bd999066be"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ac0ce4188565fc11f730fe9bd999066be">inspecting</a> = false</td></tr>
@@ -254,7 +272,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One mounted screen's interpreter: its document, diagnostics, slots and preferences, and the code that declares scopes, lowers nodes and runs commands. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01854">1854</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02150">2150</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="adca8122c70e654294546d27f29e36b10" name="adca8122c70e654294546d27f29e36b10"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#adca8122c70e654294546d27f29e36b10">&#9670;&#160;</a></span>FormSubmitter</h2>
@@ -272,7 +290,7 @@ Public Attributes</h2></td></tr>
 </div><!-- fragment -->
 <p>What a form session submits through; the same type as <span class="tt"><a class="el" href="../../dd/d9b/form__session_8hpp.html#ad286f38d482391bf411a830a192ef7b5" title="Executes a form&#39;s action: the action type and its JSON body in, the JSON reply out.">forms::Submitter</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02093">2093</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02438">2438</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -350,7 +368,7 @@ Public Attributes</h2></td></tr>
 
 <p>Takes the screen off the session, so a later backend switch does not run its <span class="tt">onBackendChange</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01870">1870</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02166">2166</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -406,7 +424,7 @@ Public Attributes</h2></td></tr>
 <p>The document. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01878">1878</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02174">2174</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -436,7 +454,7 @@ Public Attributes</h2></td></tr>
 <p>The runtime. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01882">1882</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02178">2178</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -496,7 +514,7 @@ Public Attributes</h2></td></tr>
 <p>The next slot id: the interpreter numbers every bound property of the document. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01891">1891</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02187">2187</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -676,6 +694,200 @@ Public Attributes</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value. </dd></dl>
+
+</div>
+</div>
+<a id="a94e86ba08e89404918cfe0949a07142a" name="a94e86ba08e89404918cfe0949a07142a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a94e86ba08e89404918cfe0949a07142a">&#9670;&#160;</a></span>tableMessage() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::detail::ScreenCore::tableMessage </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>text</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Shows <code class="param">text</code> as the table's status-line message for <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#a31f9aaeb52dcc60f38cf3ab4eacfbbe7" title="How long a table&#39;s status-line message stays, unless the next gesture on the table clears it first.">kStatusMessageHold</a></span>, on the session's scheduler (without one, until the table's next gesture); an empty <code class="param">text</code> clears the message and notifies nothing. Under <span class="tt">status: false</span> a non-empty text goes to <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#ae3e4d55314c80499677bdba59b7da892" title="Shows a transient message.">InterpreterHost::notify</a></span> as a warning instead. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table's element; one that is neither a model-backed table nor one over <span class="tt">rows</span> is left alone. </td></tr>
+    <tr><td class="paramname">text</td><td>The message, or empty. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="ae6b4ed10cbf8386ddc9e79c7fbea6a0a" name="ae6b4ed10cbf8386ddc9e79c7fbea6a0a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae6b4ed10cbf8386ddc9e79c7fbea6a0a">&#9670;&#160;</a></span>tableMessage() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::detail::ScreenCore::tableMessage </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string</td>          <td class="paramname"><span class="paramname"><em>text</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; std::pair&lt; <a class="el" href="../../d5/da7/structmorph_1_1ui_1_1StatusEntry.html">StatusEntry</a>, std::function&lt; void()&gt; &gt; &gt;</td>          <td class="paramname"><span class="paramname"><em>entries</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Shows <code class="param">text</code> as a model-backed table's status-line message, as the overload above does, with the choices it offers after it; choosing one clears the message and runs what it was given with. The choices go with the message: when it is cleared or replaced, or its hold ends. Under <span class="tt">status: false</span> the text goes to the host and no choice is offered. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table's element; for one that is not a model-backed table the choices are not offered. </td></tr>
+    <tr><td class="paramname">text</td><td>The message; not empty. </td></tr>
+    <tr><td class="paramname">entries</td><td>Each choice, by its id and label, with what choosing it runs. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a3b8e95cdcb67475363f3a5d456b2ff74" name="a3b8e95cdcb67475363f3a5d456b2ff74"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3b8e95cdcb67475363f3a5d456b2ff74">&#9670;&#160;</a></span>tableSaveFailed()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::detail::ScreenCore::tableSaveFailed </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>result</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Says a table state's failed save in the status line of every table of the screen mounted with its key. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>The state's key. </td></tr>
+    <tr><td class="paramname">result</td><td>What the store answered. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a40f9d44edf52fdd767c8aaed5b37c3a3" name="a40f9d44edf52fdd767c8aaed5b37c3a3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a40f9d44edf52fdd767c8aaed5b37c3a3">&#9670;&#160;</a></span>tableRowScopes()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::detail::ScreenCore::tableRowScopes </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How many entries a model-backed table's index of row scopes holds, for tests: one per realized row whose scope <span class="tt">onActivate</span> can run in. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table's element. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The entries; 0 for an element that is not a model-backed table. </dd></dl>
+
+</div>
+</div>
+<a id="ab2eebd6c71ddee3a57f5c26724e4969c" name="ab2eebd6c71ddee3a57f5c26724e4969c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab2eebd6c71ddee3a57f5c26724e4969c">&#9670;&#160;</a></span>tablePoints()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::detail::ScreenCore::tablePoints </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Shows a model-backed table's state at the <span class="tt">columns</span> and <span class="tt">saved</span> points that name it: a <span class="tt">columns</span> point reads the column layout (<span class="tt"><a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html" title="A column layout as it is stored: {&quot;order&quot;, &quot;hidden&quot;, &quot;pinned&quot;, &quot;widths&quot;, &quot;groups&quot;,...">table::ColumnLayoutValue</a></span> as a record), a <span class="tt">saved</span> point the saved view's name. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table's element. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a09eef9e903cb3a1070cec70e04d033a6" name="a09eef9e903cb3a1070cec70e04d033a6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a09eef9e903cb3a1070cec70e04d033a6">&#9670;&#160;</a></span>tablePoint()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; bool &gt; morph::ui::detail::ScreenCore::tablePoint </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d6/d95/structmorph_1_1ui_1_1CustomizePoint.html">CustomizePoint</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>point</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Writes a choice for a <span class="tt">columns</span> or <span class="tt">saved</span> point into the state of the model-backed table it names, which saves it as any change of the table's arrangement is saved. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">point</td><td>The point. </td></tr>
+    <tr><td class="paramname">value</td><td>The choice: a layout record for <span class="tt">columns</span>, a name or <span class="tt">null</span> for <span class="tt">saved</span>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Nothing when the point names no mounted model-backed table; otherwise whether the choice was taken (a value that does not read as the point's part is refused). </dd></dl>
 
 </div>
 </div>
@@ -1212,7 +1424,7 @@ Public Attributes</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02054">2054</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02396">2396</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1270,7 +1482,7 @@ Public Attributes</h2></td></tr>
 
 <p>The session. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02020">2020</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02356">2356</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1288,7 +1500,7 @@ Public Attributes</h2></td></tr>
 
 <p>The dispatcher. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02022">2022</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02358">2358</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1306,7 +1518,7 @@ Public Attributes</h2></td></tr>
 
 <p>The host; may be <span class="tt">nullptr</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02024">2024</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02360">2360</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1324,7 +1536,7 @@ Public Attributes</h2></td></tr>
 
 <p>The diagnostic callback. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02026">2026</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02362">2362</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1342,7 +1554,43 @@ Public Attributes</h2></td></tr>
 
 <p>Moves focus to a mounted element by its id; empty until the screen is mounted, and again once it is unmounting. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02029">2029</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02365">2365</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9767302404e0a14d36e37d3c9b50bc7c" name="a9767302404e0a14d36e37d3c9b50bc7c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9767302404e0a14d36e37d3c9b50bc7c">&#9670;&#160;</a></span>clipboard</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;bool(std::string_view)&gt; morph::ui::detail::ScreenCore::clipboard</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Puts text on the clipboard through the backend's <span class="tt"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a2038a94c48eafdfca286cf42087aab4b" title="Puts text on the system clipboard: Qt Quick&#39;s clipboard, the terminal&#39;s through an OSC 52 sequence....">IViewBackend::copyText</a></span>, returning whether it did; empty until the screen is mounted, and again once it is unmounting. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02368">2368</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aaf1069b9a7e4c7179531103f753af010" name="aaf1069b9a7e4c7179531103f753af010"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaf1069b9a7e4c7179531103f753af010">&#9670;&#160;</a></span>pasteboard</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;std::optional&lt;std::string&gt;()&gt; morph::ui::detail::ScreenCore::pasteboard</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Reads the clipboard's text through the backend's <span class="tt"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23f1a2ba8a65b569bbed8a168b8058dc" title="Reads the system clipboard&#39;s text, what a grid&#39;s paste writes into its cells. A backend that cannot r...">IViewBackend::pasteText</a></span>; empty until the screen is mounted, and again once it is unmounting. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02371">2371</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1360,7 +1608,7 @@ Public Attributes</h2></td></tr>
 
 <p>The models the opener lends. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02031">2031</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02373">2373</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1378,7 +1626,7 @@ Public Attributes</h2></td></tr>
 
 <p>The screen scope's reactive depth. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02033">2033</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02375">2375</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1396,7 +1644,7 @@ Public Attributes</h2></td></tr>
 
 <p>The diagnostics reported, in order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02035">2035</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02377">2377</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1414,7 +1662,7 @@ Public Attributes</h2></td></tr>
 
 <p>The paths and reasons already reported. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02037">2037</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02379">2379</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1432,7 +1680,7 @@ Public Attributes</h2></td></tr>
 
 <p>The sheet whose regions are being lowered, while they are. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02039">2039</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02381">2381</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1450,7 +1698,7 @@ Public Attributes</h2></td></tr>
 
 <p>The customization choices, by point. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02041">2041</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02383">2383</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1468,7 +1716,7 @@ Public Attributes</h2></td></tr>
 
 <p>The points' defaults. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02043">2043</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02385">2385</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1486,7 +1734,7 @@ Public Attributes</h2></td></tr>
 
 <p>The screen's <span class="tt"><a class="el" href="#a1f4d8660d28caaad7e27e9281e744b7f" title="The screen&#39;s submitted.">submitted</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02045">2045</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02387">2387</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1504,7 +1752,7 @@ Public Attributes</h2></td></tr>
 
 <p>The open dialogs and drawers, the mutation runs and the transfers in flight, across every scope of the screen: what a close waits for (spec 6 §3). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02048">2048</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02390">2390</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1522,7 +1770,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether this screen records what the inspector reads: its session's <span class="tt">developmentTools</span>, read once. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02050">2050</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02392">2392</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1540,7 +1788,7 @@ Public Attributes</h2></td></tr>
 
 <p>The document's own scope, once mounted. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02056">2056</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02398">2398</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1558,7 +1806,7 @@ Public Attributes</h2></td></tr>
 
 <p>The states of the own scope of the screen this one replaces, by name (<span class="tt"><a class="el" href="../../d3/d5c/structmorph_1_1ui_1_1MountOptions.html#a769d42c9428eb0a1e7f215c21d6a7403" title="The screen this mount replaces, such as one whose document changed; nullptr for a fresh mount....">MountOptions::keepStateOf</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02065">2065</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02407">2407</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1576,7 +1824,7 @@ Public Attributes</h2></td></tr>
 
 <p>Every node lowered, in lowering order; an entry whose scope is gone is pruned as more are added. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02076">2076</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02418">2418</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1594,7 +1842,25 @@ Public Attributes</h2></td></tr>
 
 <p>The screen's live scopes, in creation order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02078">2078</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02420">2420</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a69f0acddd8021c5a2eb4a4c355df1fe6" name="a69f0acddd8021c5a2eb4a4c355df1fe6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a69f0acddd8021c5a2eb4a4c355df1fe6">&#9670;&#160;</a></span>modelTables</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html">ElementState</a>*&gt; morph::ui::detail::ScreenCore::modelTables</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The elements of the screen's tables that keep a persisted state, model-backed or over <span class="tt">rows</span>, while each lives: what a failed save of a table state is said in. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02423">2423</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1612,7 +1878,7 @@ Public Attributes</h2></td></tr>
 
 <p>The latest command lists run, oldest first, at most <span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#aa145390415cb3c86f0cef9a63320ee34" title="How many command lists the inspector&#39;s log keeps.">kCommandLogSize</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02080">2080</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02425">2425</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1630,7 +1896,7 @@ Public Attributes</h2></td></tr>
 
 <p>Set while the inspector evaluates, so that an expression error it meets is not reported. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02082">2082</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02427">2427</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

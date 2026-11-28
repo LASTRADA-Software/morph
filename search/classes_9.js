@@ -1,5 +1,6 @@
 var searchData=
 [
   ['jobinput_0',['JobInput',['../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html',1,'morph::table::detail']]],
-  ['jobresult_1',['JobResult',['../de/dbe/structmorph_1_1table_1_1detail_1_1JobResult.html',1,'morph::table::detail']]]
+  ['jobresult_1',['JobResult',['../de/dbe/structmorph_1_1table_1_1detail_1_1JobResult.html',1,'morph::table::detail']]],
+  ['jsondecimal_2',['JsonDecimal',['../db/dfc/structmorph_1_1ui_1_1detail_1_1JsonDecimal.html',1,'morph::ui::detail']]]
 ];

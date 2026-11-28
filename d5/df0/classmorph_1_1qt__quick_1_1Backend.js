@@ -5,6 +5,8 @@ var classmorph_1_1qt__quick_1_1Backend =
     [ "createCustom", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a410dca2d1bf22d65bb14655de56d3a5c", null ],
     [ "widthClass", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#afa41f91973a4cf36cb090445998ca07c", null ],
     [ "setOnWidthClass", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a68ad617309b86656c83951abbab8cf42", null ],
+    [ "copyText", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#adde0ea72203067f7dfad04f4d9722b9c", null ],
+    [ "pasteText", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a74fecb995b7823971293e3148dce48bc", null ],
     [ "createText", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#af52d2f06f31dda620055849bed27ceb7", null ],
     [ "createButton", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#ad1cb8ce9e6bba4e013afecee23775a34", null ],
     [ "createTextInput", "d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a4e9583389160a0c1c71970ff3eaa48a7", null ],

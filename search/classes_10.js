@@ -19,10 +19,10 @@ var searchData=
   ['queryhandle_16',['QueryHandle',['../d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html',1,'morph::ui::author']]],
   ['querylimits_17',['QueryLimits',['../de/d29/structmorph_1_1table_1_1QueryLimits.html',1,'morph::table']]],
   ['queryoptions_18',['QueryOptions',['../d9/dc5/structmorph_1_1reactive_1_1QueryOptions.html',1,'morph::reactive::QueryOptions'],['../d7/d92/structmorph_1_1ui_1_1author_1_1QueryOptions.html',1,'morph::ui::author::QueryOptions']]],
-  ['queryplan_19',['QueryPlan',['../d2/d26/structmorph_1_1table_1_1QueryPlan.html',1,'morph::table']]],
-  ['queryread_20',['QueryRead',['../d8/d7e/structmorph_1_1ui_1_1AppRoot_1_1QueryRead.html',1,'morph::ui::AppRoot']]],
-  ['queryref_21',['QueryRef',['../de/d5a/classmorph_1_1ui_1_1author_1_1QueryRef.html',1,'morph::ui::author']]],
-  ['queryruntime_22',['QueryRuntime',['../d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html',1,'morph::ui::detail']]],
+  ['queryread_19',['QueryRead',['../d8/d7e/structmorph_1_1ui_1_1AppRoot_1_1QueryRead.html',1,'morph::ui::AppRoot']]],
+  ['queryref_20',['QueryRef',['../de/d5a/classmorph_1_1ui_1_1author_1_1QueryRef.html',1,'morph::ui::author']]],
+  ['queryruntime_21',['QueryRuntime',['../d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html',1,'morph::ui::detail']]],
+  ['querytable_22',['QueryTable',['../d0/d78/structmorph_1_1table_1_1QueryTable.html',1,'morph::table']]],
   ['queueingdispatcher_23',['QueueingDispatcher',['../de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html',1,'morph::ui']]],
   ['queueitem_24',['QueueItem',['../d0/df8/structmorph_1_1offline_1_1QueueItem.html',1,'morph::offline']]]
 ];

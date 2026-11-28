@@ -182,6 +182,10 @@ Variables</h2></td></tr>
 <tr class="memdesc:a4cf19b5b33ae15ccc5d0b8dfdc9fe2fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest application, scope or point name a preferences request may carry, in bytes.  <br /></td></tr>
 <tr class="memitem:a1e90417709d090eb91c4c9401089d301" id="r_a1e90417709d090eb91c4c9401089d301"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a1e90417709d090eb91c4c9401089d301">morph::ui::kMaxPrefPoints</a> = 256</td></tr>
 <tr class="memdesc:a1e90417709d090eb91c4c9401089d301"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most points one <span class="tt">load</span> may ask for.  <br /></td></tr>
+<tr class="memitem:a6c6718ab09454660bd7def4995c1e874" id="r_a6c6718ab09454660bd7def4995c1e874"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a6c6718ab09454660bd7def4995c1e874">morph::ui::kTableStateModel</a> = &quot;morph.tableState&quot;</td></tr>
+<tr class="memdesc:a6c6718ab09454660bd7def4995c1e874"><td class="mdescLeft">&#160;</td><td class="mdescRight">The type id the table-state model is registered under, and the application of the entry that keeps each person's table-state quota. The preferences model refuses it as an <span class="tt">app</span>.  <br /></td></tr>
+<tr class="memitem:a2013ddb94fb59f8664bbfc4cb6cb076e" id="r_a2013ddb94fb59f8664bbfc4cb6cb076e"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a2013ddb94fb59f8664bbfc4cb6cb076e">morph::ui::kTableStateScopePrefix</a> = &quot;morph.table&quot;</td></tr>
+<tr class="memdesc:a2013ddb94fb59f8664bbfc4cb6cb076e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The start of every scope table state writes under. The preferences model refuses a scope that starts with it.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Per-person storage of customization choices (spec 5 §12b, spec 6 §8): the <span class="tt">IPreferencesStore</span> seam, the framework's in-memory store, and the server's preferences model, which keys every entry by the person the verified session names. </p>
@@ -237,7 +241,7 @@ Variables</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d07/preferences_8hpp_source.html#l00336">336</a> of file <a class="el" href="../../df/d07/preferences_8hpp_source.html">preferences.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d07/preferences_8hpp_source.html#l00359">359</a> of file <a class="el" href="../../df/d07/preferences_8hpp_source.html">preferences.hpp</a>.</p>
 
 </div>
 </div>
@@ -317,6 +321,58 @@ Variables</h2></td></tr>
 <p>The most points one <span class="tt">load</span> may ask for. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../df/d07/preferences_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../df/d07/preferences_8hpp_source.html">preferences.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6c6718ab09454660bd7def4995c1e874" name="a6c6718ab09454660bd7def4995c1e874"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6c6718ab09454660bd7def4995c1e874">&#9670;&#160;</a></span>kTableStateModel</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string_view morph::ui::kTableStateModel = &quot;morph.tableState&quot;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The type id the table-state model is registered under, and the application of the entry that keeps each person's table-state quota. The preferences model refuses it as an <span class="tt">app</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../df/d07/preferences_8hpp_source.html#l00148">148</a> of file <a class="el" href="../../df/d07/preferences_8hpp_source.html">preferences.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2013ddb94fb59f8664bbfc4cb6cb076e" name="a2013ddb94fb59f8664bbfc4cb6cb076e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2013ddb94fb59f8664bbfc4cb6cb076e">&#9670;&#160;</a></span>kTableStateScopePrefix</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string_view morph::ui::kTableStateScopePrefix = &quot;morph.table&quot;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The start of every scope table state writes under. The preferences model refuses a scope that starts with it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../df/d07/preferences_8hpp_source.html#l00152">152</a> of file <a class="el" href="../../df/d07/preferences_8hpp_source.html">preferences.hpp</a>.</p>
 
 </div>
 </div>

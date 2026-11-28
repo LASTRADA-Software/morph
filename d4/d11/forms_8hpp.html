@@ -136,6 +136,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d4/d11/forms_8
 <code>#include &lt;<a class="el" href="../../d7/d7f/fixed__string_8hpp_source.html">morph/detail/fixed_string.hpp</a>&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../df/d31/reflected__member_8hpp_source.html">morph/detail/reflected_member.hpp</a>&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
+<code>#include &lt;span&gt;</code><br />
 <code>#include &lt;stdexcept&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
@@ -304,7 +305,7 @@ requires (std::same_as&lt;detail::ConditionActionType&lt;Cond0&gt;, detail::Cond
 <tr class="memdesc:a0d45e4d3d8a0f1f02298bdbe65d417ed"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds a <span class="tt">ComputeList</span> from one or more <span class="tt">computed(...)</span> declarations.  <br /></td></tr>
 <tr class="memitem:aa016aa6c3ca8641dbd3447046b287430" id="r_aa016aa6c3ca8641dbd3447046b287430"><td class="memTemplParams" colspan="2">template&lt;typename A&gt; </td></tr>
 <tr class="memitem:aa016aa6c3ca8641dbd3447046b287430 template"><td class="memItemLeft">constexpr void&#160;</td><td class="memItemRight"><a class="el" href="#aa016aa6c3ca8641dbd3447046b287430">morph::forms::recomputeAll</a> (A &amp;action)</td></tr>
-<tr class="memdesc:aa016aa6c3ca8641dbd3447046b287430"><td class="mdescLeft">&#160;</td><td class="mdescRight">Recomputes every entry of <span class="tt">A::computedFields</span> in place on <code class="param">action</code>.  <br /></td></tr>
+<tr class="memdesc:aa016aa6c3ca8641dbd3447046b287430"><td class="mdescLeft">&#160;</td><td class="mdescRight">Recomputes every entry of <span class="tt">A::computedFields</span> in place on <code class="param">action</code>, after every nested aggregate of it (each element of a <span class="tt">std::vector</span> member, a nested struct member, either inside an engaged <span class="tt">std::optional</span>, recursively: <span class="tt">detail::forEachNested</span>), so an entry over the rows reads them recomputed. A derived member (<span class="tt"><a class="el" href="../../df/db5/structmorph_1_1forms_1_1FieldMeta.html#ad435d2e167d060d5bcd8cb44efbcf5c8" title="A derived member when true: a value the model sets when it executes the action, from the domain&#39;s dat...">FieldMeta::derived</a></span>) is never touched.  <br /></td></tr>
 <tr class="memitem:a3b81894e5b0752e560c4d21726af2731" id="r_a3b81894e5b0752e560c4d21726af2731"><td class="memTemplParams" colspan="2">template&lt;auto MemberPtr&gt; </td></tr>
 <tr class="memitem:a3b81894e5b0752e560c4d21726af2731 template"><td class="memItemLeft"><a class="el" href="../../df/db5/structmorph_1_1forms_1_1FieldMeta.html">FieldMeta</a>&#160;</td><td class="memItemRight"><a class="el" href="#a3b81894e5b0752e560c4d21726af2731">morph::forms::describe</a> (std::string_view label={}, std::string_view help={}) noexcept</td></tr>
 <tr class="memdesc:a3b81894e5b0752e560c4d21726af2731"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds a <span class="tt"><a class="el" href="../../df/db5/structmorph_1_1forms_1_1FieldMeta.html" title="Per-field presentation overrides and scalar bounds: label, help, placeholder, read-only,...">FieldMeta</a></span> for the member named by <code class="param">MemberPtr</code>, so the wire key is never restated as a string.  <br /></td></tr>
@@ -357,20 +358,21 @@ Variables</h2></td></tr>
 <li><b><span class="tt">x-rules</span></b> — for an action declaring a <span class="tt">static constexpr formRules</span> (<span class="tt">morph::forms::ruleList(...)</span>): a closed, typed cross-field rule vocabulary (<span class="tt">requiredWhen</span>, comparisons, membership, presentation, and the compound <span class="tt">andOf</span>/<span class="tt">orOf</span>/<span class="tt">notOf</span> conditions that nest a condition tree to any depth) evaluated identically by the schema, the client, and the server. See <span class="tt"><a class="el" href="#ab963bfbc90c50cc1cbfe03ea21bdba4e" title="Whether every validation rule in A::formRules holds for action. Presentation rules (visibleWhen / rea...">morph::forms::allRulesSatisfied</a></span> below and docs/spec/forms/forms.md.</li>
 <li><b><span class="tt">minimum</span> / <span class="tt">maximum</span> / <span class="tt">multipleOf</span></b> — for a field whose <span class="tt">fieldMetadata</span> entry declares them (<span class="tt"><a class="el" href="../../df/db5/structmorph_1_1forms_1_1FieldMeta.html" title="Per-field presentation overrides and scalar bounds: label, help, placeholder, read-only,...">morph::forms::FieldMeta</a></span>): a per-field scalar bound, stamped on the property node as the standard JSON-Schema keys of those names. <span class="tt">multipleOf: 1</span> is how "whole number" is spelled. <span class="tt"><a class="el" href="#a9cf203c8a58f1739c806a087c222b8b7" title="Whether every numeric member of action satisfies the minimum/maximum/multipleOf its A::fieldMetadata ...">morph::forms::allFieldBoundsSatisfied</a></span> evaluates the same declaration in C++, so an action's <span class="tt">validate()</span> enforces exactly what the client was served. Bounds are per <em>field</em>, unlike <span class="tt">UnitTraits::bounds</span>, which is per unit.</li>
 <li><b><span class="tt">ExtUnits</span> / <span class="tt">x-displayDecimals</span></b> — for a <em>non-<span class="tt">Quantity</span></em> field whose <span class="tt">FieldMeta</span> declares <span class="tt">unit</span> / <span class="tt">decimals</span>: the display unit (in the same <span class="tt">ExtUnits</span> shape a <span class="tt">Quantity</span> carries) and the fraction digits a renderer shows and accepts. Presentation only — the member keeps its plain JSON encoding.</li>
-<li><b><span class="tt">x-computed</span> / <span class="tt">x-readonly</span></b> — for a member listed as the destination of an action's <span class="tt">computedFields</span> declaration: the field is derived from sibling inputs (named in <span class="tt">x-computed.inputs</span>) and must not be rendered as an editable control (<span class="tt">x-readonly: true</span>). See <span class="tt"><a class="el" href="#a04c972217f11f853d00b73780cb78f2f" title="Builds one computed-field declaration binding a destination member to its declared input members and ...">morph::forms::computed</a></span>, <span class="tt"><a class="el" href="#a0d45e4d3d8a0f1f02298bdbe65d417ed" title="Builds a ComputeList from one or more computed(...) declarations.">morph::forms::computeList</a></span>, and <span class="tt"><a class="el" href="#aa016aa6c3ca8641dbd3447046b287430" title="Recomputes every entry of A::computedFields in place on action.">morph::forms::recomputeAll</a></span>.</li>
+<li><b><span class="tt">x-computed</span> / <span class="tt">x-readonly</span></b> — for a member listed as the destination of an action's <span class="tt">computedFields</span> declaration: the field is derived from sibling inputs (named in <span class="tt">x-computed.inputs</span>) and must not be rendered as an editable control (<span class="tt">x-readonly: true</span>). See <span class="tt"><a class="el" href="#a04c972217f11f853d00b73780cb78f2f" title="Builds one computed-field declaration binding a destination member to its declared input members and ...">morph::forms::computed</a></span>, <span class="tt"><a class="el" href="#a0d45e4d3d8a0f1f02298bdbe65d417ed" title="Builds a ComputeList from one or more computed(...) declarations.">morph::forms::computeList</a></span>, and <span class="tt"><a class="el" href="#aa016aa6c3ca8641dbd3447046b287430" title="Recomputes every entry of A::computedFields in place on action, after every nested aggregate of it (e...">morph::forms::recomputeAll</a></span>.</li>
+<li><b><span class="tt">x-derived</span> / <span class="tt">x-readonly</span></b> — for a member its type's <span class="tt">fieldMetadata</span> marks <span class="tt">derived()</span> (<span class="tt"><a class="el" href="../../dd/da5/derive_8hpp.html" title="Derived values: members the model sets from the domain&#39;s data (derived(), x-derived),...">forms/derive.hpp</a></span>): a value the model sets from the domain's data, read-only in a form, left out of <span class="tt">required</span>, untouched by <span class="tt">recomputeAll</span> and cleared by the server dispatch path before the model runs.</li>
 </ul>
 <p><span class="tt"><a class="el" href="../../db/dec/structmorph_1_1time_1_1Timestamp.html" title="An optionally-empty timestamp field.">morph::time::Timestamp</a></span> members need no extension keys: their schema carries the standard <span class="tt">"format": "date-time"</span> annotation.</p>
-<p><b>Nested aggregates (recursive, cycle-safe).</b> A member whose type is itself a reflectable aggregate — a plain nested struct, or <span class="tt">std::vector&lt;Sub&gt;</span> — gets its own members annotated too: <span class="tt">x-order</span>, title/<span class="tt">FieldMeta</span>, <span class="tt">required</span>, and the <span class="tt">Quantity</span>/<span class="tt">Choice</span>/widget/ ranged-bounds rules above, applied against the nested type's own reflection. Unlike the top level, this recurses into the type graph, to whatever depth it has: there is no depth limit, and a self- or mutually-referential type is described rather than rejected — glaze emits a finite <span class="tt">$ref</span>-cyclic schema for it, and the runtime <span class="tt">$defs</span> visited set walks that once. Computed fields/<span class="tt">formLayout</span>/<span class="tt">fieldSpans</span>/<span class="tt">formRules</span> remain top-level-only regardless of depth. See docs/spec/forms/forms.md, "Nested aggregates (recursive, cycle-safe)", and <span class="tt">detail::annotateNestedAggregateRef</span>.</p>
+<p><b>Nested aggregates (recursive, cycle-safe).</b> A member whose type is itself a reflectable aggregate — a plain nested struct, or <span class="tt">std::vector&lt;Sub&gt;</span> — gets its own members annotated too: <span class="tt">x-order</span>, title/<span class="tt">FieldMeta</span>, <span class="tt">required</span>, and the <span class="tt">Quantity</span>/<span class="tt">Choice</span>/widget/ ranged-bounds rules above, applied against the nested type's own reflection. Unlike the top level, this recurses into the type graph, to whatever depth it has: there is no depth limit, and a self- or mutually-referential type is described rather than rejected — glaze emits a finite <span class="tt">$ref</span>-cyclic schema for it, and the runtime <span class="tt">$defs</span> visited set walks that once. A nested type's own <span class="tt">computedFields</span> are written as the top level's are, and recomputed in every nested value by <span class="tt">recomputeAll</span>; <span class="tt">formLayout</span>/<span class="tt">fieldSpans</span>/<span class="tt">formRules</span> remain top-level-only regardless of depth. See docs/spec/forms/forms.md, "Nested aggregates (recursive, cycle-safe)", and <span class="tt">detail::annotateNestedAggregateRef</span>.</p>
 <dl class="section user"><dt>Declaring optional fields</dt><dd>Required is the default. An action opts individual fields out with a static member list: <div class="fragment"><div class="line"><span class="keyword">struct </span>RecordMeasurement {</div>
 <div class="line">    std::int64_t sampleId = 0;</div>
 <div class="line">    Density density{};</div>
 <div class="line">    Moisture moisture{};   <span class="comment">// may stay empty</span></div>
 <div class="line"> </div>
 <div class="line">    <span class="keyword">static</span> <span class="keyword">constexpr</span> std::array optionalFields{std::string_view{<span class="stringliteral">&quot;moisture&quot;</span>}};</div>
-<div class="line">    [[nodiscard]] <span class="keywordtype">bool</span> <a class="code hl_function" href="../../dd/def/query_8hpp.html#a14818ea1b784ca6e51b4e9e0e3621a68">validate</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> <a class="code hl_function" href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a>(*<span class="keyword">this</span>); }</div>
+<div class="line">    [[nodiscard]] <span class="keywordtype">bool</span> <a class="code hl_function" href="../../dd/def/query_8hpp.html#ae93ef5c4abccbddcfd26a0a68797030b">validate</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> <a class="code hl_function" href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a>(*<span class="keyword">this</span>); }</div>
 <div class="line">};</div>
-<div class="ttc" id="aforms_8hpp_html_a189f23031917866a3f217aa288506601"><div class="ttname"><a href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a></div><div class="ttdeci">constexpr bool allRequiredEngaged(const A &amp;action) noexcept</div><div class="ttdoc">Whether every required empty-capable member of action is engaged (has a value).</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l03677">forms.hpp:3677</a></div></div>
-<div class="ttc" id="aquery_8hpp_html_a14818ea1b784ca6e51b4e9e0e3621a68"><div class="ttname"><a href="../../dd/def/query_8hpp.html#a14818ea1b784ca6e51b4e9e0e3621a68">morph::table::validate</a></div><div class="ttdeci">std::expected&lt; TableQuery, TableError &gt; validate(TableQuery query, std::span&lt; ColumnInfo const &gt; columns, QueryLimits const &amp;limits={}, std::function&lt; bool(std::string_view)&gt; const &amp;mayRead={})</div><div class="ttdoc">Checks query against the table&#39;s columns and limits.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/def/query_8hpp_source.html#l00228">query.hpp:228</a></div></div>
+<div class="ttc" id="aforms_8hpp_html_a189f23031917866a3f217aa288506601"><div class="ttname"><a href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a></div><div class="ttdeci">constexpr bool allRequiredEngaged(const A &amp;action) noexcept</div><div class="ttdoc">Whether every required empty-capable member of action is engaged (has a value).</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l03972">forms.hpp:3972</a></div></div>
+<div class="ttc" id="aquery_8hpp_html_ae93ef5c4abccbddcfd26a0a68797030b"><div class="ttname"><a href="../../dd/def/query_8hpp.html#ae93ef5c4abccbddcfd26a0a68797030b">morph::table::validate</a></div><div class="ttdeci">MORPH_API std::expected&lt; TableQuery, TableError &gt; validate(TableQuery query, std::span&lt; ColumnInfo const &gt; columns, QueryLimits const &amp;limits={}, std::function&lt; bool(std::string_view)&gt; const &amp;mayRead={}, std::span&lt; ColumnGroupInfo const &gt; groups={})</div><div class="ttdoc">Checks query against the table&#39;s columns and limits.</div></div>
 </div><!-- fragment --></dd></dl>
 <dl class="section user"><dt>Declaring computed fields</dt><dd>A derived, read-only field is declared with a <span class="tt">static constexpr</span> map from a destination member to its declared input members and a pure derivation: <div class="fragment"><div class="line"><span class="keyword">struct </span>LineItem {</div>
 <div class="line">    Quantity&lt;Units, 2&gt; qty;</div>
@@ -384,8 +386,8 @@ Variables</h2></td></tr>
 <div class="line">        <a class="code hl_function" href="#a04c972217f11f853d00b73780cb78f2f">morph::forms::computed&lt;&amp;LineItem::total, &amp;LineItem::qty, &amp;LineItem::price&gt;</a>(</div>
 <div class="line">            [](<span class="keyword">const</span> <span class="keyword">auto</span>&amp; s) { <span class="keywordflow">return</span> s.qty * s.price; }));</div>
 <div class="line">};</div>
-<div class="ttc" id="aforms_8hpp_html_a04c972217f11f853d00b73780cb78f2f"><div class="ttname"><a href="#a04c972217f11f853d00b73780cb78f2f">morph::forms::computed</a></div><div class="ttdeci">consteval auto computed(Fn fn) noexcept</div><div class="ttdoc">Builds one computed-field declaration binding a destination member to its declared input members and ...</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l03455">forms.hpp:3455</a></div></div>
-<div class="ttc" id="aforms_8hpp_html_a0d45e4d3d8a0f1f02298bdbe65d417ed"><div class="ttname"><a href="#a0d45e4d3d8a0f1f02298bdbe65d417ed">morph::forms::computeList</a></div><div class="ttdeci">consteval auto computeList(Fields... fields) noexcept</div><div class="ttdoc">Builds a ComputeList from one or more computed(...) declarations.</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l03468">forms.hpp:3468</a></div></div>
+<div class="ttc" id="aforms_8hpp_html_a04c972217f11f853d00b73780cb78f2f"><div class="ttname"><a href="#a04c972217f11f853d00b73780cb78f2f">morph::forms::computed</a></div><div class="ttdeci">consteval auto computed(Fn fn) noexcept</div><div class="ttdoc">Builds one computed-field declaration binding a destination member to its declared input members and ...</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l03671">forms.hpp:3671</a></div></div>
+<div class="ttc" id="aforms_8hpp_html_a0d45e4d3d8a0f1f02298bdbe65d417ed"><div class="ttname"><a href="#a0d45e4d3d8a0f1f02298bdbe65d417ed">morph::forms::computeList</a></div><div class="ttdeci">consteval auto computeList(Fields... fields) noexcept</div><div class="ttdoc">Builds a ComputeList from one or more computed(...) declarations.</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l03684">forms.hpp:3684</a></div></div>
 </div><!-- fragment --> <span class="tt">schemaJson&lt;A&gt;()</span> then emits <span class="tt">x-computed</span>/<span class="tt">x-readonly</span> on <span class="tt">total</span> and excludes it from <span class="tt">required</span>; <span class="tt">recomputeAll&lt;A&gt;(action)</span> is the single evaluator the reactive <span class="tt">set&lt;&gt;</span> path and every dispatch path call to overwrite it authoritatively &ndash; see <span class="tt">bridge.md</span>/<span class="tt">registry.md</span>.</dd></dl>
 <dl class="section user"><dt>Readiness helper</dt><dd><span class="tt">allRequiredEngaged(action)</span> returns <span class="tt">true</span> when every <em>required</em> empty-capable member (<span class="tt">Quantity</span>, <span class="tt">Choice</span>, <span class="tt">Timestamp</span> — anything with a <span class="tt">hasValue()</span>) is engaged. Wire it up as the action's <span class="tt">validate()</span> (the existing <span class="tt">ActionValidator</span> machinery picks that method up automatically) so the same declaration drives the schema's <span class="tt">required</span> array, the client-side submit gate, and the fielded-action readiness check. Non-quantity members are not checked — a plain <span class="tt">int64_t</span> cannot express "not filled in"; use a <span class="tt">Quantity</span> (or a custom <span class="tt">validate()</span>) when that distinction matters. That exclusion covers <span class="tt">std::string</span> too: a <span class="tt">std::string</span> member exposes <span class="tt">empty()</span>, not <span class="tt">hasValue()</span>, so a "this text
 field must be non-empty" rule is a custom <span class="tt">validate()</span> body, never something this helper reports on.</dd></dl>
@@ -435,7 +437,7 @@ requires EngageableField&lt;V&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The condition node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l00973">973</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01056">1056</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -481,7 +483,7 @@ requires EngageableField&lt;V&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The condition node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01017">1017</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01100">1100</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -532,7 +534,7 @@ requires detail::ComparableField&lt;V&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule/condition node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01080">1080</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01163">1163</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -583,7 +585,7 @@ requires detail::ComparableField&lt;V&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule/condition node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01139">1139</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01222">1222</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -634,7 +636,7 @@ requires detail::ComparableField&lt;V&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule/condition node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01198">1198</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01281">1281</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -685,7 +687,7 @@ requires detail::ComparableField&lt;V&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule/condition node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01257">1257</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01340">1340</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -737,7 +739,7 @@ requires ComparableAgainstLiteral&lt;V, L&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The condition node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01412">1412</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01495">1495</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -790,7 +792,7 @@ requires ComparableAgainstLiteral&lt;V, detail::LiteralString&lt;N&gt;&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The condition node, with the literal stored inline. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01436">1436</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01519">1519</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -842,7 +844,7 @@ requires EngageableField&lt;V&gt; &amp;&amp; std::same_as&lt;detail::ConditionAc
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01490">1490</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01573">1573</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -888,7 +890,7 @@ requires (EngageableField&lt;Vs&gt; &amp;&amp; ...)</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01541">1541</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01624">1624</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -934,7 +936,7 @@ requires (EngageableField&lt;Vs&gt; &amp;&amp; ...)</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01592">1592</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01675">1675</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -980,7 +982,7 @@ requires (EngageableField&lt;Vs&gt; &amp;&amp; ...)</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01643">1643</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01726">1726</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1032,7 +1034,7 @@ requires std::same_as&lt;detail::ConditionActionType&lt;Cond&gt;, A&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01699">1699</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01782">1782</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1084,7 +1086,7 @@ requires std::same_as&lt;detail::ConditionActionType&lt;Cond&gt;, A&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The rule node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01754">1754</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01837">1837</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1136,7 +1138,7 @@ requires (std::same_as&lt;detail::ConditionActionType&lt;Cond0&gt;, detail::Cond
 <dl class="section return"><dt>Returns</dt><dd>The compound condition node.</dd></dl>
 <p>The action type is recovered from <span class="tt">Cond0</span> alone, so every other operand is required to agree with it here rather than failing deep inside <span class="tt">std::tuple</span>'s instantiation: <span class="tt">andOf(engaged(&amp;C::x), engaged(&amp;B::y))</span> produced 153 lines whose first error was inside <span class="tt">&lt;type_traits&gt;</span> and which named the caller's own <span class="tt">formRules</span> line only near the end. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01816">1816</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01899">1899</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1187,7 +1189,7 @@ requires (std::same_as&lt;detail::ConditionActionType&lt;Cond0&gt;, detail::Cond
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The compound condition node. Constrained exactly as <span class="tt">andOf</span> is, and for the same reasons. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01871">1871</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01954">1954</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1231,7 +1233,7 @@ template&lt;Condition Cond&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The compound condition node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01917">1917</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l02000">2000</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1275,7 +1277,7 @@ template&lt;typename... Rules&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The composed <span class="tt">RuleList&lt;Rules...&gt;</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01938">1938</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l02021">2021</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1319,7 +1321,7 @@ template&lt;typename A&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when every validation rule holds (or there are none). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01998">1998</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l02081">2081</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1368,7 +1370,7 @@ template&lt;auto Dst, auto... Inputs, typename Fn&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A <span class="tt">detail::ComputedField&lt;Dst, Fn, Inputs...&gt;</span> value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03455">3455</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03671">3671</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1412,7 +1414,7 @@ template&lt;typename... Fields&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A <span class="tt">detail::ComputeList&lt;Fields...&gt;</span> value. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03468">3468</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03684">3684</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1441,8 +1443,8 @@ template&lt;typename A&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Recomputes every entry of <span class="tt">A::computedFields</span> in place on <code class="param">action</code>. </p>
-<p>A no-op for actions with no <span class="tt">computedFields</span> declaration &ndash; backward compatible with every existing action type. For an action that does declare <span class="tt">computedFields</span>, every entry is evaluated in declaration order via <span class="tt">detail::recomputeOne</span> (see that function for the per-entry semantics: empty-input propagation and declared-precision retagging). Called from the reactive <span class="tt">set&lt;&gt;</span> path (<span class="tt"><a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a></span>, live/non-authoritative) and from every dispatch site (<span class="tt"><a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a></span>, <span class="tt"><a class="el" href="../../d1/da2/registry_8hpp_source.html">registry.hpp</a></span>, authoritative) so the value the client displays and the value the server stores are derived from the identical function over identically-reconciled inputs. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
+<p>Recomputes every entry of <span class="tt">A::computedFields</span> in place on <code class="param">action</code>, after every nested aggregate of it (each element of a <span class="tt">std::vector</span> member, a nested struct member, either inside an engaged <span class="tt">std::optional</span>, recursively: <span class="tt">detail::forEachNested</span>), so an entry over the rows reads them recomputed. A derived member (<span class="tt">FieldMeta::derived</span>) is never touched. </p>
+<p>A no-op for actions with no <span class="tt">computedFields</span> declaration at any depth. For an action that does declare <span class="tt">computedFields</span>, every entry is evaluated in declaration order via <span class="tt">detail::recomputeOne</span> (see that function for the per-entry semantics: empty-input propagation and declared-precision retagging). Called from the reactive <span class="tt">set&lt;&gt;</span> path (<span class="tt"><a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a></span>, live/non-authoritative) and from every dispatch site (<span class="tt"><a class="el" href="../../d6/d1e/bridge_8hpp_source.html">bridge.hpp</a></span>, <span class="tt"><a class="el" href="../../d1/da2/registry_8hpp_source.html">registry.hpp</a></span>, authoritative) so the value the client displays and the value the server stores are derived from the identical function over identically-reconciled inputs. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">A</td><td>Action type (a reflectable aggregate). </td></tr>
   </table>
@@ -1455,7 +1457,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03486">3486</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03779">3779</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1500,7 +1502,7 @@ template&lt;auto MemberPtr&gt; </div>
 <div class="line">    <a class="code hl_function" href="#a3b81894e5b0752e560c4d21726af2731">morph::forms::describe&lt;&amp;RecordMeasurement::sampleId&gt;</a>(<span class="stringliteral">&quot;Sample&quot;</span>, <span class="stringliteral">&quot;Which logged sample…&quot;</span>),</div>
 <div class="line">    <a class="code hl_function" href="#a3b81894e5b0752e560c4d21726af2731">morph::forms::describe&lt;&amp;RecordMeasurement::moisture&gt;</a>().withReadOnly(),</div>
 <div class="line">};</div>
-<div class="ttc" id="aforms_8hpp_html_a3b81894e5b0752e560c4d21726af2731"><div class="ttname"><a href="#a3b81894e5b0752e560c4d21726af2731">morph::forms::describe</a></div><div class="ttdeci">FieldMeta describe(std::string_view label={}, std::string_view help={}) noexcept</div><div class="ttdoc">Builds a FieldMeta for the member named by MemberPtr, so the wire key is never restated as a string.</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l03526">forms.hpp:3526</a></div></div>
+<div class="ttc" id="aforms_8hpp_html_a3b81894e5b0752e560c4d21726af2731"><div class="ttname"><a href="#a3b81894e5b0752e560c4d21726af2731">morph::forms::describe</a></div><div class="ttdeci">FieldMeta describe(std::string_view label={}, std::string_view help={}) noexcept</div><div class="ttdoc">Builds a FieldMeta for the member named by MemberPtr, so the wire key is never restated as a string.</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l03820">forms.hpp:3820</a></div></div>
 </div><!-- fragment --> The plain <span class="tt">FieldMeta{.field = "sampleId", ...}</span> literal form has no such restriction and stays a single in-class <span class="tt">static constexpr</span> array. </dd></dl>
 <dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
@@ -1517,7 +1519,7 @@ template&lt;auto MemberPtr&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>A <span class="tt">FieldMeta</span> naming <code class="param">MemberPtr's</code> wire key, with <code class="param">label</code> and <code class="param">help</code> set. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03526">3526</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03820">3820</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1561,7 +1563,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03556">3556</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03850">3850</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1605,7 +1607,7 @@ template&lt;typename A&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The wire name of the first out-of-bounds <span class="tt">Quantity</span> member encountered (in declaration order), or <span class="tt">std::nullopt</span> when every <span class="tt">Quantity</span> member is within its declared bounds (or the unit declares none). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03619">3619</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03913">3913</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1654,7 +1656,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03651">3651</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03945">3945</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1684,7 +1686,7 @@ template&lt;typename A&gt; </div>
 </div><div class="memdoc">
 
 <p>Whether every required empty-capable member of <code class="param">action</code> is engaged (has a value). </p>
-<p>Empty-capable covers <span class="tt">Quantity</span>, <span class="tt">Choice</span>, <span class="tt">Timestamp</span>, and any user type satisfying <span class="tt">EmptyCapableField</span>. Required means: not a <span class="tt">std::optional&lt;...&gt;</span> member, not listed in <span class="tt">A::optionalFields</span>, and not the destination of a <span class="tt">A::computedFields</span> entry (a computed field is never something the user must fill &ndash; see <span class="tt"><a class="el" href="#aa016aa6c3ca8641dbd3447046b287430" title="Recomputes every entry of A::computedFields in place on action.">morph::forms::recomputeAll</a></span>). Intended as the body of the action's <span class="tt">validate()</span>.</p>
+<p>Empty-capable covers <span class="tt">Quantity</span>, <span class="tt">Choice</span>, <span class="tt">Timestamp</span>, and any user type satisfying <span class="tt">EmptyCapableField</span>. Required means: not a <span class="tt">std::optional&lt;...&gt;</span> member, not listed in <span class="tt">A::optionalFields</span>, not the destination of a <span class="tt">A::computedFields</span> entry (a computed field is never something the user must fill &ndash; see <span class="tt"><a class="el" href="#aa016aa6c3ca8641dbd3447046b287430" title="Recomputes every entry of A::computedFields in place on action, after every nested aggregate of it (e...">morph::forms::recomputeAll</a></span>), and not a derived member (<span class="tt">FieldMeta::derived</span>, which the model sets). Intended as the body of the action's <span class="tt">validate()</span>.</p>
 <p>The walk is flat: only <code class="param">action's</code> own top-level members are inspected, never a nested aggregate's, a <span class="tt">std::vector&lt;Sub&gt;</span>'s, or the value inside a <span class="tt">std::optional&lt;Sub&gt;</span>. A member whose type has no <span class="tt">hasValue()</span> &ndash; a <span class="tt">std::string</span>, a plain integer, a nested struct &ndash; is skipped entirely, so an action needing "this string is non-empty" or "this nested value is
 itself valid" writes that in its own <span class="tt">validate()</span> alongside this call. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
@@ -1700,7 +1702,7 @@ itself valid" writes that in its own <span class="tt">validate()</span> alongsid
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when no required empty-capable field is empty. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03677">3677</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03972">3972</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1732,6 +1734,7 @@ template&lt;typename A&gt; </div>
 <p>Whether every numeric member of <code class="param">action</code> satisfies the <span class="tt">minimum</span>/<span class="tt">maximum</span>/<span class="tt">multipleOf</span> its <span class="tt">A::fieldMetadata</span> entry declares. </p>
 <p>The evaluating half of the per-field bounds vocabulary: <span class="tt">schemaJson&lt;A&gt;()</span> serves the same three declarations as JSON-Schema keys, so a client can gate on them, and this is what the server checks — one declaration, two consumers, no second source of truth (<span class="tt">examples/IMPLEMENTATION.md</span> rule 3). Intended as (part of) the action's <span class="tt">validate()</span>, which puts it on every dispatch path <span class="tt">ActionValidator&lt;A&gt;::ready</span> already guards.</p>
 <p><b>An unengaged <span class="tt">EmptyCapableField</span> is vacuously satisfied</b>, exactly as the <span class="tt">formRules</span> comparison kinds are: a form still being filled in must not fail a bound on a field that has no value yet, and whether the field has to be filled at all is <span class="tt">required</span>/<span class="tt">allRequiredEngaged</span>'s question. A field with no empty state is always checked.</p>
+<p><b>A derived member is not checked</b> (<span class="tt">FieldMeta::derived</span>): every execution path clears it before the validator runs, and the model sets it afterwards, so a bound on it describes the model's value, which this check never sees.</p>
 <p>Bounds are read from these member kinds and no others: <span class="tt">Quantity</span> (its engaged <span class="tt">math::Rational</span>, in the canonical unit), a bare <span class="tt">math::Rational</span>, and an integral member satisfying <span class="tt">detail::BoundCheckableInteger</span>. A declaration on a member of any other type — a <span class="tt">std::string</span>, a <span class="tt">bool</span>, a <span class="tt">std::uint64_t</span> — is inert here; the schema still advertises it. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">A</td><td>Action type (a reflectable aggregate). </td></tr>
@@ -1746,7 +1749,7 @@ template&lt;typename A&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when no declared bound is violated, and trivially <span class="tt">true</span> for an action that declares no <span class="tt">fieldMetadata</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03722">3722</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04023">4023</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1790,7 +1793,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03763">3763</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04064">4064</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1834,7 +1837,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03782">3782</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04083">4083</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1885,7 +1888,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l03834">3834</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04135">4135</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1913,7 +1916,7 @@ template&lt;typename A&gt; </div>
 <p>The largest N such that <em>every</em> integer in <span class="tt">[0, N]</span> is exactly representable as an IEEE-754 double: 2^53. </p>
 <p>Not "the largest value a double holds exactly" — 2^60 is exact too. What stops at 2^53 is the <em>contiguous</em> range: past it, consecutive integers start sharing a representation, so an integer bound above it cannot be relied on to survive <span class="tt">JSON.parse</span> intact and needs an exact companion the renderer can read instead. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01321">1321</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01404">1404</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1939,7 +1942,7 @@ template&lt;typename A&gt; </div>
 
 <p>Signed spelling of <span class="tt">kExactDoubleLimit</span>, for the negative bound. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01324">1324</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l01407">1407</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>

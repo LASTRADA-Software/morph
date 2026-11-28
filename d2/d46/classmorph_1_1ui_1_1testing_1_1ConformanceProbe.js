@@ -15,7 +15,7 @@ var classmorph_1_1ui_1_1testing_1_1ConformanceProbe =
     [ "dismiss", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a94eb049d3c87d78053e32583e7eeca00", null ],
     [ "selectRows", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a1c4eecec7151c1fa2d7dfe89ce5d64e8", null ],
     [ "clickRow", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a797ca2bb17667f8d7e648e95464e4936", null ],
-    [ "clickHeader", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a771794f60c627e84008d32898dd8a13a", null ],
+    [ "clickHeader", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a112d60ed170b90543a294b365583e4b6", null ],
     [ "selectedRows", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a220996b523fb123eb2841cf4778c8af6", null ],
     [ "moveCursor", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a20fa7e5d841aea70d010035e97418a56", null ],
     [ "cursorOf", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#abbf6ab8b783d44e9be88ffa085b52ac7", null ],
@@ -27,5 +27,14 @@ var classmorph_1_1ui_1_1testing_1_1ConformanceProbe =
     [ "descriptionOf", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#abda4835f07425d40af80a100aec47714", null ],
     [ "boundsOf", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a26efd279f0b1470fd1bbef23b136afe3", null ],
     [ "textExtentOf", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#ac650420799b6f5ca1ce254a3140c0ab3", null ],
-    [ "targetOf", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#aaf2bed3dfcba29648bd8f5e1b6935d17", null ]
+    [ "targetOf", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#aaf2bed3dfcba29648bd8f5e1b6935d17", null ],
+    [ "headerMenu", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#af2099887d243f9fdd58aa7fd9bff072a", null ],
+    [ "chooseHeaderMenuEntry", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a10715aef6b6d48a31c05100faccb7aa5", null ],
+    [ "moveColumn", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a00983c6e2ab0296b085cfeacb8150859", null ],
+    [ "headerText", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a5d312a0d6fbf0eea2a99147f53a393fe", null ],
+    [ "headerName", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a4125c8fd3b6d00602da921de4c923b3b", null ],
+    [ "headerDescription", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#abbfa5986bb6823f46702436d978e473c", null ],
+    [ "pressFilter", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a394ab815bc824bde5240568c0a9c6d5f", null ],
+    [ "pressGroupFilter", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#accd5c0d288356894981995a3336bf7e9", null ],
+    [ "clipboardText", "d2/d46/classmorph_1_1ui_1_1testing_1_1ConformanceProbe.html#a2cc313b2e8fc271e60e0dab0085b4bc0", null ]
 ];

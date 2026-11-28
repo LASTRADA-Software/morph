@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dd/deb/structm
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a114453044857e1baf79035edec098bd2" id="r_a114453044857e1baf79035edec098bd2"><td class="memItemLeft"><a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">exec::IExecutor</a> *&#160;</td><td class="memItemRight"><a class="el" href="#a114453044857e1baf79035edec098bd2">owner</a> = nullptr</td></tr>
-<tr class="memdesc:a114453044857e1baf79035edec098bd2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where results are applied. Null: every computation runs inside the call that asks for it (what <span class="tt"><a class="el" href="../../dd/def/query_8hpp.html#af23cf9408f25405db2ffae265d0b835c" title="Runs query over source in the calling thread: the reference implementation of server mode.">table::apply</a></span> uses on a server).  <br /></td></tr>
+<tr class="memdesc:a114453044857e1baf79035edec098bd2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where results are applied. Null: every computation runs inside the call that asks for it (what <span class="tt"><a class="el" href="../../dd/def/query_8hpp.html#a1b6fd79251eb1ced023af999695b556e" title="Runs query over source in the calling thread: the reference implementation of server mode.">table::apply</a></span> uses on a server).  <br /></td></tr>
 <tr class="memitem:af450e166892e8dbd892468e736703eb0" id="r_af450e166892e8dbd892468e736703eb0"><td class="memItemLeft"><a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">exec::IExecutor</a> *&#160;</td><td class="memItemRight"><a class="el" href="#af450e166892e8dbd892468e736703eb0">worker</a> = nullptr</td></tr>
 <tr class="memdesc:af450e166892e8dbd892468e736703eb0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where jobs run off the owner. Null: jobs run in frame-budgeted steps posted to <span class="tt"><a class="el" href="#a114453044857e1baf79035edec098bd2" title="Where results are applied. Null: every computation runs inside the call that asks for it (what table:...">owner</a></span>. Must outlive every job the engine starts.  <br /></td></tr>
 <tr class="memitem:a12c72c900c5118110511afbfe1f5b457" id="r_a12c72c900c5118110511afbfe1f5b457"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a12c72c900c5118110511afbfe1f5b457">smallTable</a> = 2000</td></tr>
@@ -150,7 +150,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>How an engine runs and what it is given. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00079">79</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a114453044857e1baf79035edec098bd2" name="a114453044857e1baf79035edec098bd2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a114453044857e1baf79035edec098bd2">&#9670;&#160;</a></span>owner</h2>
@@ -164,9 +164,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Where results are applied. Null: every computation runs inside the call that asks for it (what <span class="tt"><a class="el" href="../../dd/def/query_8hpp.html#af23cf9408f25405db2ffae265d0b835c" title="Runs query over source in the calling thread: the reference implementation of server mode.">table::apply</a></span> uses on a server). </p>
+<p>Where results are applied. Null: every computation runs inside the call that asks for it (what <span class="tt"><a class="el" href="../../dd/def/query_8hpp.html#a1b6fd79251eb1ced023af999695b556e" title="Runs query over source in the calling thread: the reference implementation of server mode.">table::apply</a></span> uses on a server). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00079">79</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -184,7 +184,7 @@ Public Attributes</h2></td></tr>
 
 <p>Where jobs run off the owner. Null: jobs run in frame-budgeted steps posted to <span class="tt"><a class="el" href="#a114453044857e1baf79035edec098bd2" title="Where results are applied. Null: every computation runs inside the call that asks for it (what table:...">owner</a></span>. Must outlive every job the engine starts. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00085">85</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -202,7 +202,7 @@ Public Attributes</h2></td></tr>
 
 <p>Tables with fewer rows compute on the owner in one step. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -220,7 +220,7 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt"><a class="el" href="../../d8/d7d/structmorph_1_1table_1_1ViewChange.html" title="The operations that turn one view order into another.">ViewChange</a></span> with more operations than this is one <span class="tt">Reset</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00086">86</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00089">89</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -238,7 +238,7 @@ Public Attributes</h2></td></tr>
 
 <p>The longest an owner step runs when there is no worker. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00091">91</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -256,7 +256,7 @@ Public Attributes</h2></td></tr>
 
 <p>Collator, date parser, comparators and progress sink. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00093">93</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +274,7 @@ Public Attributes</h2></td></tr>
 
 <p>What an updated row that would move does. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00095">95</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +292,7 @@ Public Attributes</h2></td></tr>
 
 <p>The quiet interval after which deferred rows move. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00094">94</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00097">97</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +310,7 @@ Public Attributes</h2></td></tr>
 
 <p>Runs a callback on the owner after a delay; the engine uses it for the settle interval. Empty: deferred rows move only on <span class="tt">settleNow()</span> or <span class="tt">endEdit()</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00098">98</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>

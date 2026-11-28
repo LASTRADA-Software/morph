@@ -14,6 +14,11 @@ var classmorph_1_1ui_1_1detail_1_1ScreenCore =
     [ "initState", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#ae5445b2fc47d90d86a7cb0aeaf92628c", null ],
     [ "elementValue", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a4d9536c1e205a47257dd49867b896746", null ],
     [ "inputValue", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a2b92458d1dee06d571d82462e1ea86ee", null ],
+    [ "tableMessage", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a94e86ba08e89404918cfe0949a07142a", null ],
+    [ "tableMessage", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#ae6b4ed10cbf8386ddc9e79c7fbea6a0a", null ],
+    [ "tableSaveFailed", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a3b8e95cdcb67475363f3a5d456b2ff74", null ],
+    [ "tablePoints", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#ab2eebd6c71ddee3a57f5c26724e4969c", null ],
+    [ "tablePoint", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a09eef9e903cb3a1070cec70e04d033a6", null ],
     [ "runList", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a9d265851166191eb62e29b503238a183", null ],
     [ "runOne", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a105e8e54b2186f36c3e3d5c22539b3fb", null ],
     [ "runEvent", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a1518e227276e358136b73299fdf7fa4f", null ],
@@ -33,6 +38,8 @@ var classmorph_1_1ui_1_1detail_1_1ScreenCore =
     [ "host", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a275559bda77cd6b29bf442fe456b8aa9", null ],
     [ "onDiagnostic", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#aebff6fbaeb01e8efb0af9ce0c658e45f", null ],
     [ "focusElement", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a07c6e10d4901212548c0a6f84685a07f", null ],
+    [ "clipboard", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a9767302404e0a14d36e37d3c9b50bc7c", null ],
+    [ "pasteboard", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#aaf1069b9a7e4c7179531103f753af010", null ],
     [ "borrowed", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#ae2d76df1996e38f5e80e158c79b05822", null ],
     [ "depth", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#aa458956c90533eaa0692dc85606a7933", null ],
     [ "diagnostics", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a954f9e97b670f79c28b637ae3ce6ab9b", null ],
@@ -47,6 +54,7 @@ var classmorph_1_1ui_1_1detail_1_1ScreenCore =
     [ "keptStates", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#af2dbc9bafee49235fd38c86cbfee16ec", null ],
     [ "loweredNodes", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a8d4b5902967aebb4442efb52597ddf98", null ],
     [ "scopes", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#afb7ac4dff69d4899d13602cb752af377", null ],
+    [ "modelTables", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#a69f0acddd8021c5a2eb4a4c355df1fe6", null ],
     [ "commandLog", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#abd1b8f6c0018b8073d825ac0732ceee0", null ],
     [ "inspecting", "d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html#ac0ce4188565fc11f730fe9bd999066be", null ]
 ];

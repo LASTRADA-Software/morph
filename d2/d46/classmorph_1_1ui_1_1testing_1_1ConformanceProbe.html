@@ -167,8 +167,8 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 <tr class="memdesc:a1c4eecec7151c1fa2d7dfe89ce5d64e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Selects rows of a table as a user would, so that the user's selection is exactly these rows.  <br /></td></tr>
 <tr class="memitem:a797ca2bb17667f8d7e648e95464e4936" id="r_a797ca2bb17667f8d7e648e95464e4936"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a797ca2bb17667f8d7e648e95464e4936">clickRow</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;table, std::size_t row, <a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a42ee56ec5cb1813818e8b2acefe407f2">RowClick</a> click)=0</td></tr>
 <tr class="memdesc:a797ca2bb17667f8d7e648e95464e4936"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clicks a row of a table as a user would, with the modifiers <code class="param">click</code> stands for: none, Ctrl, or Shift.  <br /></td></tr>
-<tr class="memitem:a771794f60c627e84008d32898dd8a13a" id="r_a771794f60c627e84008d32898dd8a13a"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a771794f60c627e84008d32898dd8a13a">clickHeader</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;table, std::size_t column)=0</td></tr>
-<tr class="memdesc:a771794f60c627e84008d32898dd8a13a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clicks a column's header of a table as a user would.  <br /></td></tr>
+<tr class="memitem:a112d60ed170b90543a294b365583e4b6" id="r_a112d60ed170b90543a294b365583e4b6"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a112d60ed170b90543a294b365583e4b6">clickHeader</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;table, std::size_t column, <a class="el" href="../../d8/d11/view_8hpp.html#af32b92b6bd33e889ccc6726414c9b665">HeaderClick</a> click=<a class="el" href="../../d8/d11/view_8hpp.html#af32b92b6bd33e889ccc6726414c9b665a4cd8413207629a963225f4314b53adcd">HeaderClick::Plain</a>)=0</td></tr>
+<tr class="memdesc:a112d60ed170b90543a294b365583e4b6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clicks a column's header of a table as a user would, with <span class="tt">Shift</span> held for <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#af32b92b6bd33e889ccc6726414c9b665a825a3d98017bab11815ad2817201324c" title="Shift held: add the column to the sort chain, or flip its direction where it is in it.">HeaderClick::Shift</a></span>.  <br /></td></tr>
 <tr class="memitem:a220996b523fb123eb2841cf4778c8af6" id="r_a220996b523fb123eb2841cf4778c8af6"><td class="memItemLeft">virtual std::vector&lt; std::size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a220996b523fb123eb2841cf4778c8af6">selectedRows</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;table)=0</td></tr>
 <tr class="memdesc:a220996b523fb123eb2841cf4778c8af6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows a table shows as selected.  <br /></td></tr>
 <tr class="memitem:a20fa7e5d841aea70d010035e97418a56" id="r_a20fa7e5d841aea70d010035e97418a56"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a20fa7e5d841aea70d010035e97418a56">moveCursor</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;field, std::size_t position)=0</td></tr>
@@ -193,6 +193,24 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 <tr class="memdesc:ac650420799b6f5ca1ce254a3140c0ab3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a text's lines are drawn: the box around them, in the units <span class="tt"><a class="el" href="#a26efd279f0b1470fd1bbef23b136afe3" title="Where a widget is drawn, for the layout cases (layoutConformanceCases). A backend that lays nothing o...">boundsOf</a></span> uses, from the top left of the window or screen. For the layout cases that place a text within its own width.  <br /></td></tr>
 <tr class="memitem:aaf2bed3dfcba29648bd8f5e1b6935d17" id="r_aaf2bed3dfcba29648bd8f5e1b6935d17"><td class="memItemLeft">virtual <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const *&#160;</td><td class="memItemRight"><a class="el" href="#aaf2bed3dfcba29648bd8f5e1b6935d17">targetOf</a> (<a class="el" href="../../d0/d56/classmorph_1_1ui_1_1SpotlightWidget.html">SpotlightWidget</a> const &amp;spotlight)</td></tr>
 <tr class="memdesc:aaf2bed3dfcba29648bd8f5e1b6935d17"><td class="mdescLeft">&#160;</td><td class="mdescRight">The widget a spotlight rings now, for the spotlight cases (<span class="tt"><a class="el" href="../../d8/d3e/backend__conformance_8hpp.html#a9af71d53ec8ba762ed204ded1ffdc171" title="The spotlight&#39;s cases, which every backend that runs guided tours passes. They are their own list,...">spotlightConformanceCases</a></span>).  <br /></td></tr>
+<tr class="memitem:af2099887d243f9fdd58aa7fd9bff072a" id="r_af2099887d243f9fdd58aa7fd9bff072a"><td class="memItemLeft">virtual std::vector&lt; <a class="el" href="../../d6/d3f/structmorph_1_1ui_1_1MenuEntry.html">MenuEntry</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af2099887d243f9fdd58aa7fd9bff072a">headerMenu</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;table, std::optional&lt; std::size_t &gt; column)</td></tr>
+<tr class="memdesc:af2099887d243f9fdd58aa7fd9bff072a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Opens a header's menu, or the table's menu, as a user would (a right click on the header, or the <span class="tt">⋯</span> button), reads its entries, and closes it.  <br /></td></tr>
+<tr class="memitem:a10715aef6b6d48a31c05100faccb7aa5" id="r_a10715aef6b6d48a31c05100faccb7aa5"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a10715aef6b6d48a31c05100faccb7aa5">chooseHeaderMenuEntry</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;table, std::optional&lt; std::size_t &gt; column, std::vector&lt; std::size_t &gt; const &amp;path)</td></tr>
+<tr class="memdesc:a10715aef6b6d48a31c05100faccb7aa5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Opens a header's menu, or the table's menu, and chooses an entry as a user would, opening each submenu on the path first.  <br /></td></tr>
+<tr class="memitem:a00983c6e2ab0296b085cfeacb8150859" id="r_a00983c6e2ab0296b085cfeacb8150859"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a00983c6e2ab0296b085cfeacb8150859">moveColumn</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;table, std::size_t column, std::size_t position)</td></tr>
+<tr class="memdesc:a00983c6e2ab0296b085cfeacb8150859"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves a column as a user would: dragging its header, or the keys on a focused header.  <br /></td></tr>
+<tr class="memitem:a5d312a0d6fbf0eea2a99147f53a393fe" id="r_a5d312a0d6fbf0eea2a99147f53a393fe"><td class="memItemLeft">virtual std::string&#160;</td><td class="memItemRight"><a class="el" href="#a5d312a0d6fbf0eea2a99147f53a393fe">headerText</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;table, std::size_t column)</td></tr>
+<tr class="memdesc:a5d312a0d6fbf0eea2a99147f53a393fe"><td class="mdescLeft">&#160;</td><td class="mdescRight">The text a column's header draws: its label and its sort mark.  <br /></td></tr>
+<tr class="memitem:a4125c8fd3b6d00602da921de4c923b3b" id="r_a4125c8fd3b6d00602da921de4c923b3b"><td class="memItemLeft">virtual std::string&#160;</td><td class="memItemRight"><a class="el" href="#a4125c8fd3b6d00602da921de4c923b3b">headerName</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;table, std::size_t column)</td></tr>
+<tr class="memdesc:a4125c8fd3b6d00602da921de4c923b3b"><td class="mdescLeft">&#160;</td><td class="mdescRight">What assistive technology reads as a column header's name.  <br /></td></tr>
+<tr class="memitem:abbfa5986bb6823f46702436d978e473c" id="r_abbfa5986bb6823f46702436d978e473c"><td class="memItemLeft">virtual std::string&#160;</td><td class="memItemRight"><a class="el" href="#abbfa5986bb6823f46702436d978e473c">headerDescription</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;table, std::size_t column)</td></tr>
+<tr class="memdesc:abbfa5986bb6823f46702436d978e473c"><td class="mdescLeft">&#160;</td><td class="mdescRight">What assistive technology reads as a column header's description.  <br /></td></tr>
+<tr class="memitem:a394ab815bc824bde5240568c0a9c6d5f" id="r_a394ab815bc824bde5240568c0a9c6d5f"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a394ab815bc824bde5240568c0a9c6d5f">pressFilter</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;table, std::size_t column)</td></tr>
+<tr class="memdesc:a394ab815bc824bde5240568c0a9c6d5f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Presses a filterable column's filter button in its header, as a user would.  <br /></td></tr>
+<tr class="memitem:accd5c0d288356894981995a3336bf7e9" id="r_accd5c0d288356894981995a3336bf7e9"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#accd5c0d288356894981995a3336bf7e9">pressGroupFilter</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;table, std::size_t group)</td></tr>
+<tr class="memdesc:accd5c0d288356894981995a3336bf7e9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Presses a column group's filter button in the group row, as a user would.  <br /></td></tr>
+<tr class="memitem:a2cc313b2e8fc271e60e0dab0085b4bc0" id="r_a2cc313b2e8fc271e60e0dab0085b4bc0"><td class="memItemLeft">virtual std::string&#160;</td><td class="memItemRight"><a class="el" href="#a2cc313b2e8fc271e60e0dab0085b4bc0">clipboardText</a> ()</td></tr>
+<tr class="memdesc:a2cc313b2e8fc271e60e0dab0085b4bc0"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the backend's <span class="tt"><a class="el" href="../../d7/de8/table__config_8hpp.html#a5b817204c4def7a81026d8d9ec4b7c60" title="Writes rows as clipboard text.">copyText</a></span> last put on the clipboard, read back from where it wrote it.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>How the conformance cases read and drive one backend under test. </p>
@@ -696,8 +714,8 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 
 </div>
 </div>
-<a id="a771794f60c627e84008d32898dd8a13a" name="a771794f60c627e84008d32898dd8a13a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a771794f60c627e84008d32898dd8a13a">&#9670;&#160;</a></span>clickHeader()</h2>
+<a id="a112d60ed170b90543a294b365583e4b6" name="a112d60ed170b90543a294b365583e4b6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a112d60ed170b90543a294b365583e4b6">&#9670;&#160;</a></span>clickHeader()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -713,7 +731,12 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;)</td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>column</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d8/d11/view_8hpp.html#af32b92b6bd33e889ccc6726414c9b665">HeaderClick</a></td>          <td class="paramname"><span class="paramname"><em>click</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="../../d8/d11/view_8hpp.html#af32b92b6bd33e889ccc6726414c9b665a4cd8413207629a963225f4314b53adcd">HeaderClick::Plain</a></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -723,11 +746,12 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Clicks a column's header of a table as a user would. </p>
+<p>Clicks a column's header of a table as a user would, with <span class="tt">Shift</span> held for <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#af32b92b6bd33e889ccc6726414c9b665a825a3d98017bab11815ad2817201324c" title="Shift held: add the column to the sort chain, or flip its direction where it is in it.">HeaderClick::Shift</a></span>. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">table</td><td>The table. </td></tr>
     <tr><td class="paramname">column</td><td>The column's index among the table's columns. </td></tr>
+    <tr><td class="paramname">click</td><td>Whether <span class="tt">Shift</span> is held. </td></tr>
   </table>
   </dd>
 </dl>
@@ -1058,7 +1082,7 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The description; <span class="tt">nullopt</span> when the probe reads none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00201">201</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00203">203</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
 
 </div>
 </div>
@@ -1094,7 +1118,7 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its bounds, in the backend's own units; <span class="tt">nullopt</span> when the probe reads no geometry. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00211">211</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00213">213</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
 
 </div>
 </div>
@@ -1130,7 +1154,7 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The box; <span class="tt">nullopt</span> when the probe reads none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00220">220</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00222">222</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
 
 </div>
 </div>
@@ -1166,7 +1190,373 @@ virtual void&#160;</td><td class="memItemRight"><b>settle</b> ()=0</td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The widget, or null when it rings none or the probe reads none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00228">228</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af2099887d243f9fdd58aa7fd9bff072a" name="af2099887d243f9fdd58aa7fd9bff072a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af2099887d243f9fdd58aa7fd9bff072a">&#9670;&#160;</a></span>headerMenu()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::vector&lt; <a class="el" href="../../d6/d3f/structmorph_1_1ui_1_1MenuEntry.html">MenuEntry</a> &gt; morph::ui::testing::ConformanceProbe::headerMenu </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; std::size_t &gt;</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Opens a header's menu, or the table's menu, as a user would (a right click on the header, or the <span class="tt">⋯</span> button), reads its entries, and closes it. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table. </td></tr>
+    <tr><td class="paramname">column</td><td>The column, or none for the table's menu. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The entries of the top level; none when the probe reads none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00240">240</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a10715aef6b6d48a31c05100faccb7aa5" name="a10715aef6b6d48a31c05100faccb7aa5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a10715aef6b6d48a31c05100faccb7aa5">&#9670;&#160;</a></span>chooseHeaderMenuEntry()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::testing::ConformanceProbe::chooseHeaderMenuEntry </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; std::size_t &gt;</td>          <td class="paramname"><span class="paramname"><em>column</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; std::size_t &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>path</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Opens a header's menu, or the table's menu, and chooses an entry as a user would, opening each submenu on the path first. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table. </td></tr>
+    <tr><td class="paramname">column</td><td>The column, or none for the table's menu. </td></tr>
+    <tr><td class="paramname">path</td><td>The entry's index at each level, from the top. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00251">251</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a00983c6e2ab0296b085cfeacb8150859" name="a00983c6e2ab0296b085cfeacb8150859"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a00983c6e2ab0296b085cfeacb8150859">&#9670;&#160;</a></span>moveColumn()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::testing::ConformanceProbe::moveColumn </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>column</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>position</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Moves a column as a user would: dragging its header, or the keys on a focused header. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's index among the table's columns. </td></tr>
+    <tr><td class="paramname">position</td><td>Its new place among the visible columns. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00263">263</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5d312a0d6fbf0eea2a99147f53a393fe" name="a5d312a0d6fbf0eea2a99147f53a393fe"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5d312a0d6fbf0eea2a99147f53a393fe">&#9670;&#160;</a></span>headerText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::string morph::ui::testing::ConformanceProbe::headerText </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The text a column's header draws: its label and its sort mark. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's index among the table's columns. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The text; empty when the probe reads none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00273">273</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4125c8fd3b6d00602da921de4c923b3b" name="a4125c8fd3b6d00602da921de4c923b3b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4125c8fd3b6d00602da921de4c923b3b">&#9670;&#160;</a></span>headerName()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::string morph::ui::testing::ConformanceProbe::headerName </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What assistive technology reads as a column header's name. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's index among the table's columns. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The name; empty when the probe reads none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00283">283</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="abbfa5986bb6823f46702436d978e473c" name="abbfa5986bb6823f46702436d978e473c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abbfa5986bb6823f46702436d978e473c">&#9670;&#160;</a></span>headerDescription()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::string morph::ui::testing::ConformanceProbe::headerDescription </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What assistive technology reads as a column header's description. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's index among the table's columns. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The description; empty when it has none or the probe reads none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00293">293</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a394ab815bc824bde5240568c0a9c6d5f" name="a394ab815bc824bde5240568c0a9c6d5f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a394ab815bc824bde5240568c0a9c6d5f">&#9670;&#160;</a></span>pressFilter()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::testing::ConformanceProbe::pressFilter </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Presses a filterable column's filter button in its header, as a user would. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's index among the table's columns. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00302">302</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="accd5c0d288356894981995a3336bf7e9" name="accd5c0d288356894981995a3336bf7e9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#accd5c0d288356894981995a3336bf7e9">&#9670;&#160;</a></span>pressGroupFilter()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::testing::ConformanceProbe::pressGroupFilter </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>group</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Presses a column group's filter button in the group row, as a user would. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">table</td><td>The table. </td></tr>
+    <tr><td class="paramname">group</td><td>The group's index among the table's column groups. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00310">310</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2cc313b2e8fc271e60e0dab0085b4bc0" name="a2cc313b2e8fc271e60e0dab0085b4bc0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2cc313b2e8fc271e60e0dab0085b4bc0">&#9670;&#160;</a></span>clipboardText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::string morph::ui::testing::ConformanceProbe::clipboardText </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What the backend's <span class="tt"><a class="el" href="../../d7/de8/table__config_8hpp.html#a5b817204c4def7a81026d8d9ec4b7c60" title="Writes rows as clipboard text.">copyText</a></span> last put on the clipboard, read back from where it wrote it. </p>
+<dl class="section return"><dt>Returns</dt><dd>The text; empty before any, or when the probe reads none. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l00317">317</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
 
 </div>
 </div>

@@ -183,6 +183,12 @@ Macros</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
+<tr class="memitem:a47a231dd36b491eeac4890c93063c61f" id="r_a47a231dd36b491eeac4890c93063c61f"><td class="memTemplParams" colspan="2">template&lt;auto Function&gt; </td></tr>
+<tr class="memitem:a47a231dd36b491eeac4890c93063c61f template"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a47a231dd36b491eeac4890c93063c61f">morph::effects::updatesTable</a> = <a class="el" href="../../d5/d2a/structmorph_1_1effects_1_1updates.html">updates</a>&lt;<a class="el" href="../../d5/db6/structmorph_1_1table_1_1TableOf.html">::morph::table::TableOf</a>&lt;Function&gt;&gt;</td></tr>
+<tr class="memdesc:a47a231dd36b491eeac4890c93063c61f"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html" title="One effect of an action, with its record resolved to a wire name.">Effect</a>: the action edits rows of a table, and its result carries their keys in a <span class="tt"><a class="el" href="../../d6/db6/structmorph_1_1table_1_1ChangedRows.html" title="The rows of one table that an action changed: the slot an updatesTable&lt;Function&gt; effect reads.">morph::table::ChangedRows</a>&lt;Function&gt;</span>.  <br /></td></tr>
+<tr class="memitem:a8fcbf435a577476de20f6b5b72da85a7" id="r_a8fcbf435a577476de20f6b5b72da85a7"><td class="memTemplParams" colspan="2">template&lt;auto Function&gt; </td></tr>
+<tr class="memitem:a8fcbf435a577476de20f6b5b72da85a7 template"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a8fcbf435a577476de20f6b5b72da85a7">morph::effects::changesTable</a> = <a class="el" href="../../d6/d2b/structmorph_1_1effects_1_1changes.html">changes</a>&lt;<a class="el" href="../../d5/db6/structmorph_1_1table_1_1TableOf.html">::morph::table::TableOf</a>&lt;Function&gt;&gt;</td></tr>
+<tr class="memdesc:a8fcbf435a577476de20f6b5b72da85a7"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../da/dae/structmorph_1_1effects_1_1Effect.html" title="One effect of an action, with its record resolved to a wire name.">Effect</a>: the action may change any row of a table: a whole-table change.  <br /></td></tr>
 <tr class="memitem:a901ec8a8737d064f44ea9663acc4c57e" id="r_a901ec8a8737d064f44ea9663acc4c57e"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#a901ec8a8737d064f44ea9663acc4c57e">morph::effects::detail::EffectsMap</a> = std::map&lt;std::string, std::vector&lt;std::vector&lt;<a class="el" href="../../d8/d83/structmorph_1_1effects_1_1detail_1_1DeclaredEffect.html">DeclaredEffect</a>&gt;&gt;, std::less&lt;&gt;&gt;</td></tr>
 <tr class="memdesc:a901ec8a8737d064f44ea9663acc4c57e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Every distinct effects declaration, by action id. More than one for an id is a conflict.  <br /></td></tr>
 <tr class="memitem:aa4b41bd61d6fdd06526bb95d5ffa8265" id="r_aa4b41bd61d6fdd06526bb95d5ffa8265"><td class="memItemLeft">using&#160;</td><td class="memItemRight"><a class="el" href="#aa4b41bd61d6fdd06526bb95d5ffa8265">morph::effects::detail::AddedEffectsMap</a> = std::map&lt;std::string, std::vector&lt;<a class="el" href="../../d8/d83/structmorph_1_1effects_1_1detail_1_1DeclaredEffect.html">DeclaredEffect</a>&gt;, std::less&lt;&gt;&gt;</td></tr>
@@ -281,7 +287,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00748">748</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00811">811</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -323,7 +329,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00772">772</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00835">835</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -359,11 +365,63 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00795">795</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00858">858</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
+<a id="a47a231dd36b491eeac4890c93063c61f" name="a47a231dd36b491eeac4890c93063c61f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a47a231dd36b491eeac4890c93063c61f">&#9670;&#160;</a></span>updatesTable</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;auto Function&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#a47a231dd36b491eeac4890c93063c61f">morph::effects::updatesTable</a> = updates&lt;<a class="el" href="../../d5/db6/structmorph_1_1table_1_1TableOf.html">::morph::table::TableOf</a>&lt;Function&gt;&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Effect: the action edits rows of a table, and its result carries their keys in a <span class="tt"><a class="el" href="../../d6/db6/structmorph_1_1table_1_1ChangedRows.html" title="The rows of one table that an action changed: the slot an updatesTable&lt;Function&gt; effect reads.">morph::table::ChangedRows</a>&lt;Function&gt;</span>. </p>
+<dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">Function</td><td>The table's function, as <span class="tt">BRIDGE_REGISTER_TABLE</span> names it. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00097">97</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8fcbf435a577476de20f6b5b72da85a7" name="a8fcbf435a577476de20f6b5b72da85a7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8fcbf435a577476de20f6b5b72da85a7">&#9670;&#160;</a></span>changesTable</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;auto Function&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="#a8fcbf435a577476de20f6b5b72da85a7">morph::effects::changesTable</a> = changes&lt;<a class="el" href="../../d5/db6/structmorph_1_1table_1_1TableOf.html">::morph::table::TableOf</a>&lt;Function&gt;&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Effect: the action may change any row of a table: a whole-table change. </p>
+<dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">Function</td><td>The table's function, as <span class="tt">BRIDGE_REGISTER_TABLE</span> names it. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00102">102</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a901ec8a8737d064f44ea9663acc4c57e" name="a901ec8a8737d064f44ea9663acc4c57e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a901ec8a8737d064f44ea9663acc4c57e">&#9670;&#160;</a></span>EffectsMap</h2>
 
@@ -378,7 +436,7 @@ Functions</h2></td></tr>
 
 <p>Every distinct effects declaration, by action id. More than one for an id is a conflict. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00162">162</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00190">190</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -397,7 +455,7 @@ Functions</h2></td></tr>
 <p>The effects added to each action by the code that composes its module with others, by action id. </p>
 <p>Apart from <span class="tt">EffectsMap</span>: an addition is never in conflict with a base declaration, it is unioned with it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -434,7 +492,7 @@ Functions</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00092">92</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00111">111</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -481,7 +539,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00253">253</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -527,7 +585,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00249">249</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -586,7 +644,7 @@ template&lt;typename Action, typename... E&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00271">271</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00299">299</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -646,7 +704,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00291">291</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00319">319</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -686,7 +744,7 @@ template&lt;typename Model, typename Action, typename... Records&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00303">303</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00331">331</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -745,7 +803,7 @@ template&lt;typename Action, typename... E&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00332">332</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00360">360</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -786,7 +844,7 @@ template&lt;typename Action, typename... E&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True when <code class="param">path</code> is at or below <code class="param">prefix</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00403">403</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00431">431</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -825,9 +883,9 @@ template&lt;typename Action, typename... E&gt; </div>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>True when name, key, sources and privacy all match. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>True when name, key, sources, privacy and tableness all match. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00414">414</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00442">442</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -873,7 +931,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00424">424</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00452">452</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -944,7 +1002,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00470">470</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00498">498</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1015,7 +1073,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00669">669</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00732">732</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1091,7 +1149,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00694">694</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00757">757</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1127,7 +1185,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00701">701</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00764">764</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1169,7 +1227,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00710">710</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00773">773</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1211,7 +1269,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00718">718</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00781">781</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>
@@ -1253,7 +1311,7 @@ template&lt;typename Action, typename... E&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00726">726</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d83/effects_8hpp_source.html#l00789">789</a> of file <a class="el" href="../../d0/d83/effects_8hpp_source.html">effects.hpp</a>.</p>
 
 </div>
 </div>

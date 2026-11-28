@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d5/dc1/classmo
 <p>The owner of a signal graph: every node takes one, and every operation runs on its owner.  
  <a href="#details">More...</a></p>
 
-<p><code>#include &lt;<a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>&gt;</code></p>
+<p><code>#include &lt;<a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>&gt;</code></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
@@ -162,7 +162,7 @@ Public Member Functions</h2></td></tr>
 <p>Writes are batched. When the outermost batch ends with effects queued, the runtime posts <b>one</b> flush to the owner; no <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> ever runs inside <span class="tt">set()</span>. Destroying a <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a> while nodes made from it are alive is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a38f2012abb892d04a4775a7325861d1a" title="A Runtime was destroyed while nodes made from it were alive.">detail::site::kRuntimeOutlived</a></span>); the nodes stay valid and any flush does nothing.</p>
 <p>Off the owner, <span class="tt"><a class="el" href="#a6e5cf9ef5166e77299d3d9f25aba66e8" title="Runs fn as one batch: every write inside it is one flush.">batch</a></span>, <span class="tt"><a class="el" href="#a1acae5e57c1de6a3491dcdef813b42aa" title="Runs a widget callback as one batch. A flush that falls due while it runs, or that a nested event loo...">widgetEvent</a></span> and <span class="tt"><a class="el" href="#ab885f39c3928d3bf72081f601806f612" title="Runs fn with tracking off: reads inside it subscribe nothing.">untracked</a></span> are reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083" title="An operation ran off the Runtime&#39;s owner; it is dropped.">detail::site::kOffOwner</a></span>) and refused: the body still runs, because the caller may need what it returns, but the runtime's state (batch depth, widget-event depth, tracking frame) is left alone, and each graph operation inside the body is checked, reported and refused on its own. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a3f6507885c3f0401024d46dee3003e3e" name="a3f6507885c3f0401024d46dee3003e3e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3f6507885c3f0401024d46dee3003e3e">&#9670;&#160;</a></span>Runtime()</h2>
@@ -204,7 +204,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -233,7 +233,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Reports <span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a38f2012abb892d04a4775a7325861d1a" title="A Runtime was destroyed while nodes made from it were alive.">detail::site::kRuntimeOutlived</a></span> when nodes made from it are still alive, then detaches the core, so a flush still posted does nothing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -278,7 +278,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whatever <code class="param">fn</code> returns. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00104">104</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00104">104</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -322,7 +322,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whatever <code class="param">fn</code> returns. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00122">122</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00122">122</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -366,7 +366,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whatever <code class="param">fn</code> returns. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -396,7 +396,7 @@ template&lt;typename F&gt; </div>
 <p>The owner executor. </p>
 <dl class="section return"><dt>Returns</dt><dd>The executor passed at construction. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00146">146</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00146">146</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -426,7 +426,7 @@ template&lt;typename F&gt; </div>
 <p>Whether a flush is posted and has not run yet. </p>
 <dl class="section return"><dt>Returns</dt><dd>True between the first write that queued an <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> and the flush. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -456,7 +456,7 @@ template&lt;typename F&gt; </div>
 <p>What the runtime has counted so far. Read it on the owner. </p>
 <dl class="section return"><dt>Returns</dt><dd>The counts. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00154">154</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00154">154</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
@@ -486,12 +486,12 @@ template&lt;typename F&gt; </div>
 <p>The shared core every node holds. </p>
 <dl class="section return"><dt>Returns</dt><dd>The core. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/df9/runtime_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a>.</p>
 
 </div>
 </div>
 <hr/>The documentation for this class was generated from the following file:<ul>
-<li>morph/reactive/<a class="el" href="../../d0/df9/runtime_8hpp_source.html">runtime.hpp</a></li>
+<li>morph/reactive/<a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">runtime.hpp</a></li>
 </ul>
 </div><!-- contents -->
 </div><!-- doc-content -->

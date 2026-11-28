@@ -128,6 +128,14 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('df/d20/classmo
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
+<tr class="memitem:a33a1c8d7f9240aba1d9d3fc6d85e7b1f" id="r_a33a1c8d7f9240aba1d9d3fc6d85e7b1f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a33a1c8d7f9240aba1d9d3fc6d85e7b1f">addRunObserver</a> (<a class="el" href="../../d3/db2/classmorph_1_1ui_1_1RunObserver.html">RunObserver</a> *observer)</td></tr>
+<tr class="memdesc:a33a1c8d7f9240aba1d9d3fc6d85e7b1f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds an observer of every mutation run; it must be removed before it goes.  <br /></td></tr>
+<tr class="memitem:a5335d52ef69a8093226b78ccbe83f36f" id="r_a5335d52ef69a8093226b78ccbe83f36f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5335d52ef69a8093226b78ccbe83f36f">removeRunObserver</a> (<a class="el" href="../../d3/db2/classmorph_1_1ui_1_1RunObserver.html">RunObserver</a> *observer)</td></tr>
+<tr class="memdesc:a5335d52ef69a8093226b78ccbe83f36f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Removes an observer added with <span class="tt"><a class="el" href="#a33a1c8d7f9240aba1d9d3fc6d85e7b1f" title="Adds an observer of every mutation run; it must be removed before it goes.">addRunObserver</a></span>.  <br /></td></tr>
+<tr class="memitem:a9ca193d112645989ae5de74fc9698f7a" id="r_a9ca193d112645989ae5de74fc9698f7a"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d3/db2/classmorph_1_1ui_1_1RunObserver.html">RunObserver</a> * &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9ca193d112645989ae5de74fc9698f7a">runObservers</a> () const</td></tr>
+<tr class="memdesc:a9ca193d112645989ae5de74fc9698f7a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The observers of mutation runs, in the order they were added.  <br /></td></tr>
+<tr class="memitem:a47aa9a07731d6eb02135830110a8cec2" id="r_a47aa9a07731d6eb02135830110a8cec2"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#a47aa9a07731d6eb02135830110a8cec2">nextRunId</a> () noexcept</td></tr>
+<tr class="memdesc:a47aa9a07731d6eb02135830110a8cec2"><td class="mdescLeft">&#160;</td><td class="mdescRight">The next run id: one counter for the whole session, so two mutations never share one.  <br /></td></tr>
 <tr class="memitem:aad71e52a845dd6748f22ee7a9e1d12e8" id="r_aad71e52a845dd6748f22ee7a9e1d12e8"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#aad71e52a845dd6748f22ee7a9e1d12e8">Session</a> (<a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html">reactive::Runtime</a> &amp;runtime, <a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html">SessionOptions</a> options={})</td></tr>
 <tr class="memdesc:aad71e52a845dd6748f22ee7a9e1d12e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">An empty session.  <br /></td></tr>
 <tr class="memitem:a8a7a8d14b3da1f12b158283068257936" id="r_a8a7a8d14b3da1f12b158283068257936"><td class="memItemLeft"><a id="a8a7a8d14b3da1f12b158283068257936" name="a8a7a8d14b3da1f12b158283068257936"></a>
@@ -142,6 +150,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:aea10c9fccc7e79d86178a79209ad931e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The runtime.  <br /></td></tr>
 <tr class="memitem:a8bbbaeef938005e85c039cc2b2c3a808" id="r_a8bbbaeef938005e85c039cc2b2c3a808"><td class="memItemLeft"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html">SessionOptions</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a8bbbaeef938005e85c039cc2b2c3a808">options</a> () const noexcept</td></tr>
 <tr class="memdesc:a8bbbaeef938005e85c039cc2b2c3a808"><td class="mdescLeft">&#160;</td><td class="mdescRight">The options.  <br /></td></tr>
+<tr class="memitem:a3bb95e6bf8c25fbaaece08426fb7edd0" id="r_a3bb95e6bf8c25fbaaece08426fb7edd0"><td class="memItemLeft"><a class="el" href="../../da/d9b/classmorph_1_1ui_1_1TableStates.html">TableStates</a> *&#160;</td><td class="memItemRight"><a class="el" href="#a3bb95e6bf8c25fbaaece08426fb7edd0">tableStates</a> () const noexcept</td></tr>
+<tr class="memdesc:a3bb95e6bf8c25fbaaece08426fb7edd0"><td class="mdescLeft">&#160;</td><td class="mdescRight">The table states the session keeps, loads and saves through <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a1223f291f683854e74a3aa97b9d68c49" title="Where every table&#39;s persisted state is loaded from and saved to; with none, a table keeps its state f...">SessionOptions::tableState</a></span>.  <br /></td></tr>
 <tr class="memitem:a42fe016063e96da2b30601424bd2d1d9" id="r_a42fe016063e96da2b30601424bd2d1d9"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a42fe016063e96da2b30601424bd2d1d9">setPermitted</a> (std::set&lt; std::string, std::less&lt;&gt; &gt; permitted)</td></tr>
 <tr class="memdesc:a42fe016063e96da2b30601424bd2d1d9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the action ids the principal may run, as the catalog reply lists them; <span class="tt">{"<a class="el" href="#ac8c22206e89080c3a9dfcffd6c7c2fa3" title="Whether the principal may run an action, or the client can run a host command now....">can</a>": ...}</span> follows them.  <br /></td></tr>
 <tr class="memitem:ac8c22206e89080c3a9dfcffd6c7c2fa3" id="r_ac8c22206e89080c3a9dfcffd6c7c2fa3"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ac8c22206e89080c3a9dfcffd6c7c2fa3">can</a> (std::string_view action) const</td></tr>
@@ -209,6 +219,8 @@ void&#160;</td><td class="memItemRight"><b>clear</b> ()</td></tr>
 <tr class="memdesc:a97446299853d8c608f0c7d455f0b00de"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers a mounted screen or app document, whose <span class="tt">onBackendChange</span> a backend switch runs.  <br /></td></tr>
 <tr class="memitem:a905b9074abc8f1eb529c8bdf2f9be2be" id="r_a905b9074abc8f1eb529c8bdf2f9be2be"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a905b9074abc8f1eb529c8bdf2f9be2be">detachScreen</a> (<a class="el" href="../../d8/da5/classmorph_1_1ui_1_1detail_1_1ScreenCore.html">detail::ScreenCore</a> &amp;screen)</td></tr>
 <tr class="memdesc:a905b9074abc8f1eb529c8bdf2f9be2be"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forgets a screen or app document.  <br /></td></tr>
+<tr class="memitem:af4d4b1174fe5c4679c432b8dd9d569e6" id="r_af4d4b1174fe5c4679c432b8dd9d569e6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af4d4b1174fe5c4679c432b8dd9d569e6">tableSaveFailed</a> (<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;key, <a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> const &amp;result)</td></tr>
+<tr class="memdesc:af4d4b1174fe5c4679c432b8dd9d569e6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tells every screen of the session that a table state's save did not end <span class="tt">Saved</span>, so each table mounted with that key says it in its status line.  <br /></td></tr>
 <tr class="memitem:a1471e5b20261e932331861bab05504c5" id="r_a1471e5b20261e932331861bab05504c5"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1471e5b20261e932331861bab05504c5">prefetch</a> (std::shared_ptr&lt; <a class="el" href="../../d0/dca/classmorph_1_1ui_1_1ModelChannel.html">ModelChannel</a> &gt; const &amp;channel, std::string const &amp;token, std::string const &amp;typeId, std::string const &amp;action, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;body)</td></tr>
 <tr class="memdesc:a1471e5b20261e932331861bab05504c5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Starts a query's request before its screen mounts, so the screen mounts on a warm cache.  <br /></td></tr>
 <tr class="memitem:aaac1cbcb43cd8bb9c5bdc2dafb832077" id="r_aaac1cbcb43cd8bb9c5bdc2dafb832077"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aaac1cbcb43cd8bb9c5bdc2dafb832077">cacheSize</a> () const noexcept</td></tr>
@@ -244,6 +256,8 @@ void&#160;</td><td class="memItemRight"><b>clear</b> ()</td></tr>
 <tr class="memitem:a3c03b7fa3e8260dcce635aa2b34647d4" id="r_a3c03b7fa3e8260dcce635aa2b34647d4"><td class="memItemLeft"><a id="a3c03b7fa3e8260dcce635aa2b34647d4" name="a3c03b7fa3e8260dcce635aa2b34647d4"></a>
 void&#160;</td><td class="memItemRight"><b>reconnected</b> ()</td></tr>
 <tr class="memdesc:a3c03b7fa3e8260dcce635aa2b34647d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The connection to the server was made again (spec 8 §7, "Reconnect"): sends the whole watch set with <span class="tt">replace: true</span>, then marks every entry but an <span class="tt"><a class="el" href="../../d8/d0e/expression_8hpp.html#a44b6b7bce3881e4c19594de28faba604" title="Evaluates an expression.">evaluate</a></span> one stale. A mounted entry refetches, and one whose fetch is in flight fetches once more when that fetch settles, so a change missed while the connection was down is read again. <br /></td></tr>
+<tr class="memitem:a8cfbc58256cb07e1ca2fc4e8d2a3ae86" id="r_a8cfbc58256cb07e1ca2fc4e8d2a3ae86"><td class="memItemLeft">std::shared_ptr&lt; void &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8cfbc58256cb07e1ca2fc4e8d2a3ae86">onReconnected</a> (std::function&lt; void()&gt; handler)</td></tr>
+<tr class="memdesc:a8cfbc58256cb07e1ca2fc4e8d2a3ae86"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hears every reconnect and <span class="tt">resync</span>, after the watch set is sent and the cache marked: what a reader that holds rows outside the cache and watches no record (a page window over an action that holds none) refetches by.  <br /></td></tr>
 <tr class="memitem:a6fb2cf7771c05f53a16ce05be8ea496a" id="r_a6fb2cf7771c05f53a16ce05be8ea496a"><td class="memItemLeft"><a class="el" href="../../d6/d4f/structmorph_1_1wire_1_1WatchBody.html">wire::WatchBody</a>&#160;</td><td class="memItemRight"><a class="el" href="#a6fb2cf7771c05f53a16ce05be8ea496a">watchSet</a> () const</td></tr>
 <tr class="memdesc:a6fb2cf7771c05f53a16ce05be8ea496a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The topics the cache holds now: every record an entry holds, every extra watch, and the keyed shared instance of every entry whose action holds no record. What <span class="tt"><a class="el" href="#a3c03b7fa3e8260dcce635aa2b34647d4" title="The connection to the server was made again (spec 8 §7, &quot;Reconnect&quot;): sends the whole watch set with ...">reconnected</a></span> sends.  <br /></td></tr>
 <tr class="memitem:af14032e19eab407d5550ca4a2690e610" id="r_af14032e19eab407d5550ca4a2690e610"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af14032e19eab407d5550ca4a2690e610">addExtraWatch</a> (std::string const &amp;record)</td></tr>
@@ -254,6 +268,10 @@ void&#160;</td><td class="memItemRight"><b>reconnected</b> ()</td></tr>
 <tr class="memdesc:a5ff483a6980bd495a7ee4fae53c8bc80"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies a server event to the cache (spec 8 §9).  <br /></td></tr>
 <tr class="memitem:ada3da49c7e36630c8153fc56f22b58e1" id="r_ada3da49c7e36630c8153fc56f22b58e1"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ada3da49c7e36630c8153fc56f22b58e1">applyChanges</a> (<a class="el" href="../../d4/de9/structmorph_1_1wire_1_1ChangesBody.html">wire::ChangesBody</a> const &amp;changes)</td></tr>
 <tr class="memdesc:ada3da49c7e36630c8153fc56f22b58e1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies a <span class="tt">changes</span> event's payload to the cache, in one reactive batch.  <br /></td></tr>
+<tr class="memitem:a48329fcceb830b34e13f9007fc89ffd2" id="r_a48329fcceb830b34e13f9007fc89ffd2"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">async::Completion</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a48329fcceb830b34e13f9007fc89ffd2">read</a> (std::shared_ptr&lt; <a class="el" href="../../d0/dca/classmorph_1_1ui_1_1ModelChannel.html">ModelChannel</a> &gt; const &amp;channel, std::string const &amp;actionId, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;body, ::core::async::StopToken const &amp;stop={})</td></tr>
+<tr class="memdesc:a48329fcceb830b34e13f9007fc89ffd2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs a read action and settles with its reply's JSON text, making no cache entry and reading none.  <br /></td></tr>
+<tr class="memitem:af5f6e55db3128f03b16e81a8cfe2bdc6" id="r_af5f6e55db3128f03b16e81a8cfe2bdc6"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">async::Completion</a>&lt; <a class="el" href="../../d0/d70/classmorph_1_1ui_1_1WatchHolder.html">WatchHolder</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af5f6e55db3128f03b16e81a8cfe2bdc6">watchRecord</a> (std::string const &amp;record, std::function&lt; void(<a class="el" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html">effects::RecordChange</a> const &amp;)&gt; handler)</td></tr>
+<tr class="memdesc:af5f6e55db3128f03b16e81a8cfe2bdc6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Watches a record without a cache entry, for as long as a copy of the returned holder lives.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
 Static Public Member Functions</h2></td></tr>
@@ -266,7 +284,7 @@ Static Public Member Functions</h2></td></tr>
 <div class="textblock"><p>What screens of one client session share (spec 5 §5, §12b): the query cache, the mounted queries, the principal's permitted actions, the formatting facts and the client's <span class="tt">env</span>, <span class="tt">session</span> and <span class="tt">host</span> values. </p>
 <p>It belongs to the runtime's owner, outlives every screen mounted on it, and is cleared by <span class="tt">signOut</span> and on a principal change. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00593">593</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00768">768</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="aad71e52a845dd6748f22ee7a9e1d12e8" name="aad71e52a845dd6748f22ee7a9e1d12e8"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aad71e52a845dd6748f22ee7a9e1d12e8">&#9670;&#160;</a></span>Session()</h2>
@@ -310,11 +328,141 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00599">599</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00790">790</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a33a1c8d7f9240aba1d9d3fc6d85e7b1f" name="a33a1c8d7f9240aba1d9d3fc6d85e7b1f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a33a1c8d7f9240aba1d9d3fc6d85e7b1f">&#9670;&#160;</a></span>addRunObserver()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::Session::addRunObserver </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d3/db2/classmorph_1_1ui_1_1RunObserver.html">RunObserver</a> *</td>          <td class="paramname"><span class="paramname"><em>observer</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Adds an observer of every mutation run; it must be removed before it goes. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">observer</td><td>The observer. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00772">772</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5335d52ef69a8093226b78ccbe83f36f" name="a5335d52ef69a8093226b78ccbe83f36f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5335d52ef69a8093226b78ccbe83f36f">&#9670;&#160;</a></span>removeRunObserver()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::Session::removeRunObserver </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d3/db2/classmorph_1_1ui_1_1RunObserver.html">RunObserver</a> *</td>          <td class="paramname"><span class="paramname"><em>observer</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Removes an observer added with <span class="tt"><a class="el" href="#a33a1c8d7f9240aba1d9d3fc6d85e7b1f" title="Adds an observer of every mutation run; it must be removed before it goes.">addRunObserver</a></span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">observer</td><td>The observer. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00776">776</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9ca193d112645989ae5de74fc9698f7a" name="a9ca193d112645989ae5de74fc9698f7a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9ca193d112645989ae5de74fc9698f7a">&#9670;&#160;</a></span>runObservers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="../../d3/db2/classmorph_1_1ui_1_1RunObserver.html">RunObserver</a> * &gt; morph::ui::Session::runObservers </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The observers of mutation runs, in the order they were added. </p>
+<dl class="section return"><dt>Returns</dt><dd>A copy, so an observer may remove itself while it is told. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00780">780</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a47aa9a07731d6eb02135830110a8cec2" name="a47aa9a07731d6eb02135830110a8cec2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a47aa9a07731d6eb02135830110a8cec2">&#9670;&#160;</a></span>nextRunId()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint64_t morph::ui::Session::nextRunId </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The next run id: one counter for the whole session, so two mutations never share one. </p>
+<dl class="section return"><dt>Returns</dt><dd>The id. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00784">784</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
 <a id="aea10c9fccc7e79d86178a79209ad931e" name="aea10c9fccc7e79d86178a79209ad931e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aea10c9fccc7e79d86178a79209ad931e">&#9670;&#160;</a></span>runtime()</h2>
 
@@ -341,7 +489,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The runtime. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00619">619</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00811">811</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -371,7 +519,37 @@ Static Public Member Functions</h2></td></tr>
 <p>The options. </p>
 <dl class="section return"><dt>Returns</dt><dd>They. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00623">623</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00815">815</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3bb95e6bf8c25fbaaece08426fb7edd0" name="a3bb95e6bf8c25fbaaece08426fb7edd0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3bb95e6bf8c25fbaaece08426fb7edd0">&#9670;&#160;</a></span>tableStates()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../da/d9b/classmorph_1_1ui_1_1TableStates.html">TableStates</a> * morph::ui::Session::tableStates </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The table states the session keeps, loads and saves through <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a1223f291f683854e74a3aa97b9d68c49" title="Where every table&#39;s persisted state is loaded from and saved to; with none, a table keeps its state f...">SessionOptions::tableState</a></span>. </p>
+<dl class="section return"><dt>Returns</dt><dd>They; <span class="tt">nullptr</span> when the session has no store. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00819">819</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -406,7 +584,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00627">627</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00823">823</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -475,7 +653,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00640">640</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00836">836</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -510,7 +688,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00645">645</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00841">841</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -546,7 +724,7 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether a handler accepted it; <span class="tt">false</span> with none installed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00650">650</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00846">846</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -581,7 +759,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00654">654</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00850">850</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -670,7 +848,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The session's own facts, shared. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>They. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00670">670</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00866">866</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -734,7 +912,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The tag chosen with <span class="tt"><a class="el" href="#af7933006c605c08893aeeda7256cd07f" title="Chooses the number, money and date facts apart from the language. The choice stays through later setL...">setFormatLocale</a></span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>It; empty when the facts follow the language. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00680">680</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00876">876</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -789,7 +967,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The formatting facts. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>They. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00689">689</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00885">885</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -819,7 +997,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The formatting facts as a shared handle, for what holds views into them past a later change. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>They. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00694">694</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00890">890</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -849,7 +1027,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The formatting facts, read without tracking: what a value set once at mount reads. </p>
 <dl class="section return"><dt>Returns</dt><dd>They. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00698">698</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00894">894</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -914,7 +1092,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00711">711</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00907">907</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1029,7 +1207,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00730">730</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00926">926</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1064,7 +1242,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00734">734</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00930">930</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1124,7 +1302,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00745">745</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00941">941</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1260,7 +1438,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The app document's scope, which <span class="tt">{"ref": "app.name"}</span> reads and <span class="tt">{"set": "app.name"}</span> writes; set by <span class="tt"><a class="el" href="../../da/d2a/classmorph_1_1ui_1_1Interpreter.html#abe4c07095a0a366095fa3529b3f1fef0" title="Mounts the app document as the session&#39;s root scope (spec 6 §5).">Interpreter::mountApp</a></span> for as long as the <span class="tt"><a class="el" href="../../dd/d83/classmorph_1_1ui_1_1AppRoot.html" title="The app document mounted as the root scope every screen of the session shares (spec 6 §5).">AppRoot</a></span> lives. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or <span class="tt">nullptr</span> when no app document is mounted. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00773">773</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00969">969</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1295,7 +1473,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00777">777</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00973">973</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1355,7 +1533,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00791">791</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00987">987</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1390,7 +1568,37 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00795">795</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00991">991</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af4d4b1174fe5c4679c432b8dd9d569e6" name="af4d4b1174fe5c4679c432b8dd9d569e6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af4d4b1174fe5c4679c432b8dd9d569e6">&#9670;&#160;</a></span>tableSaveFailed()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::Session::tableSaveFailed </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>result</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Tells every screen of the session that a table state's save did not end <span class="tt">Saved</span>, so each table mounted with that key says it in its status line. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>The state's key. </td></tr>
+    <tr><td class="paramname">result</td><td>What the store answered. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -1468,7 +1676,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The number of entries in the cache. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00808">808</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01010">1010</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1498,7 +1706,7 @@ Static Public Member Functions</h2></td></tr>
 <p>A fresh instance token for a private alias: what the cache key holds for its instance. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, unique in the session. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00812">812</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01014">1014</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1528,7 +1736,7 @@ Static Public Member Functions</h2></td></tr>
 <p>Whether the newest write to a document source was made by a user event (spec 5 §6, <span class="tt">source: "user"</span>). </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00816">816</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01018">1018</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1557,7 +1765,7 @@ Static Public Member Functions</h2></td></tr>
 
 <p>Records a write to a document source. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00819">819</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01021">1021</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1895,7 +2103,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00874">874</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01076">1076</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1930,7 +2138,7 @@ Static Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00878">878</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01080">1080</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1979,6 +2187,40 @@ Static Public Member Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
+
+</div>
+</div>
+<a id="a8cfbc58256cb07e1ca2fc4e8d2a3ae86" name="a8cfbc58256cb07e1ca2fc4e8d2a3ae86"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8cfbc58256cb07e1ca2fc4e8d2a3ae86">&#9670;&#160;</a></span>onReconnected()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt; void &gt; morph::ui::Session::onReconnected </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void()&gt;</td>          <td class="paramname"><span class="paramname"><em>handler</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Hears every reconnect and <span class="tt">resync</span>, after the watch set is sent and the cache marked: what a reader that holds rows outside the cache and watches no record (a page window over an action that holds none) refetches by. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">handler</td><td>What hears it, on the runtime's owner. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The holder: the handler is called while a copy of it lives. </dd></dl>
 
 </div>
 </div>
@@ -2141,6 +2383,96 @@ Static Public Member Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
+
+</div>
+</div>
+<a id="a48329fcceb830b34e13f9007fc89ffd2" name="a48329fcceb830b34e13f9007fc89ffd2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a48329fcceb830b34e13f9007fc89ffd2">&#9670;&#160;</a></span>read()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">async::Completion</a>&lt; std::string &gt; morph::ui::Session::read </td>
+          <td>(</td>
+          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="../../d0/dca/classmorph_1_1ui_1_1ModelChannel.html">ModelChannel</a> &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>channel</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>actionId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>body</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">::core::async::StopToken const &amp;</td>          <td class="paramname"><span class="paramname"><em>stop</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Runs a read action and settles with its reply's JSON text, making no cache entry and reading none. </p>
+<p>A page window's fetches go through it. The reply is not read into a <span class="tt"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html" title="The document&#39;s typed value (spec 5 §3): what every expression evaluates to.">Value</a></span>: a page's <span class="tt">Number</span> cells are JSON numbers with fractions or exponents, which a <span class="tt"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html" title="The document&#39;s typed value (spec 5 §3): what every expression evaluates to.">Value</a></span> cannot hold, so the caller decodes the text against the table's description (<span class="tt"><a class="el" href="../../d4/dcc/description_8hpp.html#ad8e04e738a9cc4c7bb13a93de32449ff" title="Reads a generic page against its table&#39;s description.">table::readGenericPage</a></span>). No effects are applied: a read has none, and the caller's own change events reach it as anyone's do. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">channel</td><td>The alias's channel; <span class="tt">nullptr</span> fails the read at once. </td></tr>
+    <tr><td class="paramname">actionId</td><td>The action. </td></tr>
+    <tr><td class="paramname">body</td><td>The body, sent as its canonical JSON. </td></tr>
+    <tr><td class="paramname">stop</td><td>The caller's cancel: passed to the channel as <span class="tt"><a class="el" href="../../df/dd1/structmorph_1_1ui_1_1CallOptions.html#aa6e68893c944398ca72cb5f0160440e5" title="The caller&#39;s cancel: a stop request sends the wire&#39;s cancel for the call where the server takes one,...">CallOptions::stop</a></span>, so the wire's <span class="tt">cancel</span> goes out where the server takes one; the read then settles cancelled and its reply is dropped. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The reply's JSON text, byte for byte as the channel returned it, delivered on the runtime's owner; or the call's failure, or <span class="tt">core::async::OperationCancelled</span> after a stop. </dd></dl>
+
+</div>
+</div>
+<a id="af5f6e55db3128f03b16e81a8cfe2bdc6" name="af5f6e55db3128f03b16e81a8cfe2bdc6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af5f6e55db3128f03b16e81a8cfe2bdc6">&#9670;&#160;</a></span>watchRecord()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">async::Completion</a>&lt; <a class="el" href="../../d0/d70/classmorph_1_1ui_1_1WatchHolder.html">WatchHolder</a> &gt; morph::ui::Session::watchRecord </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>record</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; void(<a class="el" href="../../d2/dd4/structmorph_1_1effects_1_1RecordChange.html">effects::RecordChange</a> const &amp;)&gt;</td>          <td class="paramname"><span class="paramname"><em>handler</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Watches a record without a cache entry, for as long as a copy of the returned holder lives. </p>
+<p>The record is counted in the watch set as an entry's records are, so a count that leaves zero sends a <span class="tt">watch</span> at once. <code class="param">handler</code> hears, on the runtime's owner, each <span class="tt">changes</span> event that names the record (after the cache's entries are marked), and a whole-type change (<span class="tt">keys</span> absent) on reconnect and on <span class="tt">resync</span>. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">record</td><td>The record's wire name. </td></tr>
+    <tr><td class="paramname">handler</td><td>What hears its changes. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The holder, once the server has the watch: when the <span class="tt">watch</span> this call sent, or the one in flight for the record, is answered (whatever the answer, since a refused topic only sends no events); at once when the record was already watched and answered, or the session has no watcher. </dd></dl>
 
 </div>
 </div>

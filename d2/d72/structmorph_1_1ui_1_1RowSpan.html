@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/d72/structm
 </div><!--header-->
 <div class="contents">
 
-<p>A table cell that covers rows below its own: the cell of <a class="el" href="#ac6c432d82a9e16f681fd9f3c9512119a" title="column">column</a> in the row that gives it, extended down over <a class="el" href="#a5151ec4cff8b5f8c58d9637960819831" title="rows">rows</a> rows counting that row.  
+<p>A table cell that covers cells below and beside its own: the cell of <a class="el" href="#ac6c432d82a9e16f681fd9f3c9512119a" title="column">column</a> in the row that gives it, extended down over <a class="el" href="#a5151ec4cff8b5f8c58d9637960819831" title="rows">rows</a> rows counting that row, and right over <a class="el" href="#a16a94bc6967959c89372999cd5fc4172" title="columns">columns</a> visible columns counting its own.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>&gt;</code></p>
@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d2/d72/structm
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a72983c15de78ff2abe3b1ae57b5be9c6" id="r_a72983c15de78ff2abe3b1ae57b5be9c6"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a72983c15de78ff2abe3b1ae57b5be9c6">operator==</a> (<a class="el" href="../../d2/d72/structmorph_1_1ui_1_1RowSpan.html">RowSpan</a> const &amp;other) const noexcept=default</td></tr>
-<tr class="memdesc:a72983c15de78ff2abe3b1ae57b5be9c6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether two spans name the same column and count.  <br /></td></tr>
+<tr class="memdesc:a72983c15de78ff2abe3b1ae57b5be9c6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether two spans name the same column and counts of rows and columns.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
@@ -137,11 +137,13 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:ac6c432d82a9e16f681fd9f3c9512119a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column's index in the table's columns; the select column is not one.  <br /></td></tr>
 <tr class="memitem:a5151ec4cff8b5f8c58d9637960819831" id="r_a5151ec4cff8b5f8c58d9637960819831"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a5151ec4cff8b5f8c58d9637960819831">rows</a> = 1</td></tr>
 <tr class="memdesc:a5151ec4cff8b5f8c58d9637960819831"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many rows the cell covers, the row that gives it included; 1 covers nothing.  <br /></td></tr>
+<tr class="memitem:a16a94bc6967959c89372999cd5fc4172" id="r_a16a94bc6967959c89372999cd5fc4172"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a16a94bc6967959c89372999cd5fc4172">columns</a> = 1</td></tr>
+<tr class="memdesc:a16a94bc6967959c89372999cd5fc4172"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many columns the cell covers by visible position, its own included; 1 covers nothing beside it. The giver cuts it where a column the span names was moved away or hidden (<span class="tt"><a class="el" href="../../de/d26/mount_8hpp.html#a511c0501c74c26db8d0fe77664894f97" title="How many visible columns a span covers once the layout is applied: its column, then each next visible...">cutColumns</a></span>).  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>A table cell that covers rows below its own: the cell of <a class="el" href="#ac6c432d82a9e16f681fd9f3c9512119a" title="column">column</a> in the row that gives it, extended down over <a class="el" href="#a5151ec4cff8b5f8c58d9637960819831" title="rows">rows</a> rows counting that row. </p>
+<div class="textblock"><p>A table cell that covers cells below and beside its own: the cell of <a class="el" href="#ac6c432d82a9e16f681fd9f3c9512119a" title="column">column</a> in the row that gives it, extended down over <a class="el" href="#a5151ec4cff8b5f8c58d9637960819831" title="rows">rows</a> rows counting that row, and right over <a class="el" href="#a16a94bc6967959c89372999cd5fc4172" title="columns">columns</a> visible columns counting its own. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00834">834</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00918">918</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a72983c15de78ff2abe3b1ae57b5be9c6" name="a72983c15de78ff2abe3b1ae57b5be9c6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a72983c15de78ff2abe3b1ae57b5be9c6">&#9670;&#160;</a></span>operator==()</h2>
@@ -166,7 +168,7 @@ Public Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Whether two spans name the same column and count. </p>
+<p>Whether two spans name the same column and counts of rows and columns. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">other</td><td>The other span. </td></tr>
@@ -192,7 +194,7 @@ Public Attributes</h2></td></tr>
 
 <p>The column's index in the table's columns; the select column is not one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00836">836</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00920">920</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -210,7 +212,25 @@ Public Attributes</h2></td></tr>
 
 <p>How many rows the cell covers, the row that gives it included; 1 covers nothing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00838">838</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00922">922</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a16a94bc6967959c89372999cd5fc4172" name="a16a94bc6967959c89372999cd5fc4172"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a16a94bc6967959c89372999cd5fc4172">&#9670;&#160;</a></span>columns</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::RowSpan::columns = 1</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How many columns the cell covers by visible position, its own included; 1 covers nothing beside it. The giver cuts it where a column the span names was moved away or hidden (<span class="tt"><a class="el" href="../../de/d26/mount_8hpp.html#a511c0501c74c26db8d0fe77664894f97" title="How many visible columns a span covers once the layout is applied: its column, then each next visible...">cutColumns</a></span>). </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00925">925</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

@@ -15,6 +15,8 @@ var effects_8hpp =
     [ "BRIDGE_REGISTER_EFFECTS", "d0/d83/effects_8hpp.html#a59ad50411c077010fbc3bd4feab8ceef", null ],
     [ "BRIDGE_REGISTER_CHANGES_AT", "d0/d83/effects_8hpp.html#a48219a6fdd6dbcf4a097b7a4563e3938", null ],
     [ "BRIDGE_ADD_EFFECTS", "d0/d83/effects_8hpp.html#a9182418d8ae5d7ad70fc7cee1792e063", null ],
+    [ "morph::effects::updatesTable", "d0/d83/effects_8hpp.html#a47a231dd36b491eeac4890c93063c61f", null ],
+    [ "morph::effects::changesTable", "d0/d83/effects_8hpp.html#a8fcbf435a577476de20f6b5b72da85a7", null ],
     [ "morph::effects::detail::EffectsMap", "d0/d83/effects_8hpp.html#a901ec8a8737d064f44ea9663acc4c57e", null ],
     [ "morph::effects::detail::AddedEffectsMap", "d0/d83/effects_8hpp.html#aa4b41bd61d6fdd06526bb95d5ffa8265", null ],
     [ "morph::effects::Kind", "d0/d83/effects_8hpp.html#a95c1d46008a561c5a4aff6df16f1e063", [

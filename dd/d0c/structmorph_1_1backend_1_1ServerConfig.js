@@ -9,5 +9,7 @@ var structmorph_1_1backend_1_1ServerConfig =
     [ "services", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a603c136c3365d4db231069a4a8f3b208", null ],
     [ "coalesceWindow", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#af49a7940b3ae7345a58bb499dff8c50f", null ],
     [ "clock", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a4698a11b840e667b5290edce7f0dcd74", null ],
-    [ "clockRecheck", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#afdb64d7513a7e63c970e06d51d266c70", null ]
+    [ "clockRecheck", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#afdb64d7513a7e63c970e06d51d266c70", null ],
+    [ "tableWork", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#aaff41afae5c428d9382f8fb97df45243", null ],
+    [ "views", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a4faed56d26f1e7162bebd2909250f984", null ]
 ];

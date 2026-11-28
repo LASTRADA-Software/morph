@@ -8,12 +8,13 @@ var searchData=
   ['keyedrow_5',['KeyedRow',['../db/db0/structmorph_1_1ui_1_1detail_1_1KeyedRow.html',1,'morph::ui::detail']]],
   ['keyedrows_6',['KeyedRows',['../db/d17/structmorph_1_1ui_1_1detail_1_1KeyedRows.html',1,'morph::ui::detail']]],
   ['keyless_7',['keyless',['../d8/dd2/structmorph_1_1record_1_1keyless.html',1,'morph::record']]],
-  ['keyoption_8',['KeyOption',['../d5/d1b/structmorph_1_1record_1_1detail_1_1KeyOption.html',1,'morph::record::detail']]],
-  ['keyspec_9',['KeySpec',['../dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html',1,'morph::ui::detail']]],
-  ['keyvalue_10',['KeyValue',['../dc/df0/structmorph_1_1ui_1_1KeyValue.html',1,'morph::ui']]],
-  ['keyvalueitem_11',['KeyValueItem',['../d4/d73/structmorph_1_1ui_1_1KeyValueItem.html',1,'morph::ui']]],
-  ['keyvalueoptions_12',['KeyValueOptions',['../d5/daf/structmorph_1_1ui_1_1author_1_1KeyValueOptions.html',1,'morph::ui::author']]],
-  ['keyvaluewidget_13',['KeyValueWidget',['../dd/df9/classmorph_1_1ui_1_1KeyValueWidget.html',1,'morph::ui']]],
-  ['keywordspec_14',['KeywordSpec',['../de/dd1/structmorph_1_1ui_1_1detail_1_1KeywordSpec.html',1,'morph::ui::detail']]],
-  ['kindspec_15',['KindSpec',['../df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html',1,'morph::ui::detail']]]
+  ['keymoves_8',['KeyMoves',['../d9/d5b/structmorph_1_1ui_1_1KeyMoves.html',1,'morph::ui']]],
+  ['keyoption_9',['KeyOption',['../d5/d1b/structmorph_1_1record_1_1detail_1_1KeyOption.html',1,'morph::record::detail']]],
+  ['keyspec_10',['KeySpec',['../dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html',1,'morph::ui::detail']]],
+  ['keyvalue_11',['KeyValue',['../dc/df0/structmorph_1_1ui_1_1KeyValue.html',1,'morph::ui']]],
+  ['keyvalueitem_12',['KeyValueItem',['../d4/d73/structmorph_1_1ui_1_1KeyValueItem.html',1,'morph::ui']]],
+  ['keyvalueoptions_13',['KeyValueOptions',['../d5/daf/structmorph_1_1ui_1_1author_1_1KeyValueOptions.html',1,'morph::ui::author']]],
+  ['keyvaluewidget_14',['KeyValueWidget',['../dd/df9/classmorph_1_1ui_1_1KeyValueWidget.html',1,'morph::ui']]],
+  ['keywordspec_15',['KeywordSpec',['../de/dd1/structmorph_1_1ui_1_1detail_1_1KeywordSpec.html',1,'morph::ui::detail']]],
+  ['kindspec_16',['KindSpec',['../df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html',1,'morph::ui::detail']]]
 ];

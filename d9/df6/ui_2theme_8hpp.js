@@ -39,6 +39,7 @@ var ui_2theme_8hpp =
     [ "morph::ui::resolveTheme", "d9/df6/ui_2theme_8hpp.html#a1f01c88c614b698af9208c6197d0a611", null ],
     [ "morph::ui::detail::keywordProblem", "d9/df6/ui_2theme_8hpp.html#a8f7a464b2f76b86e541112e0855a12e7", null ],
     [ "morph::ui::detail::dimensionProblem", "d9/df6/ui_2theme_8hpp.html#a5600ed36fe207a12294566e2e39b839e", null ],
+    [ "morph::ui::detail::opacityProblem", "d9/df6/ui_2theme_8hpp.html#a1f57a25d38571098ea8948bf775756fa", null ],
     [ "morph::ui::detail::strokeProblem", "d9/df6/ui_2theme_8hpp.html#af16d3c9ee1a98aec7b9b9526e4561d14", null ],
     [ "morph::ui::checkTheme", "d9/df6/ui_2theme_8hpp.html#a1ce7229fb6a77b547ff1dea086de7e8d", null ],
     [ "morph::ui::detail::shadowOf", "d9/df6/ui_2theme_8hpp.html#a6376db23503b2f2d137616684104a163", null ],
@@ -63,6 +64,7 @@ var ui_2theme_8hpp =
     [ "morph::ui::detail::kStrokePaths", "d9/df6/ui_2theme_8hpp.html#ad8be691d43fca331519abf88e02ba596", null ],
     [ "morph::ui::detail::kKeywords", "d9/df6/ui_2theme_8hpp.html#a7997fffeb54e73bd514ff5ea701f4c14", null ],
     [ "morph::ui::detail::kNonNegativePaths", "d9/df6/ui_2theme_8hpp.html#aa9eb5854c42ca9bf3a7cd3497ac1b14b", null ],
-    [ "morph::ui::kThemeTokens", "d9/df6/ui_2theme_8hpp.html#acb50e94599da4541dc77d37098af3d57", null ],
+    [ "morph::ui::detail::kOpacityPaths", "d9/df6/ui_2theme_8hpp.html#a67504f9009d177d9b0ada6a310b47e21", null ],
+    [ "morph::ui::kThemeTokens", "d9/df6/ui_2theme_8hpp.html#a4b7db3af5549b1cf35c185b36b7a62a4", null ],
     [ "morph::ui::detail::kReadTokenTypes", "d9/df6/ui_2theme_8hpp.html#ad403b4e4dc551660a29a4f7b189a1c05", null ]
 ];

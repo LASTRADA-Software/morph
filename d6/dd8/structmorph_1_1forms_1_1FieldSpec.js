@@ -12,7 +12,9 @@ var structmorph_1_1forms_1_1FieldSpec =
     [ "blankAs", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a3cded581326172d0cea9f2abc67ef372", null ],
     [ "readOnly", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a7e081212724af23f67fbeeba9676c1de", null ],
     [ "hidden", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#ac0d225a2b959f29fdd085c3261fec6e0", null ],
+    [ "computed", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a3951dbc3ee64bc3af0d045371e709589", null ],
     [ "computedInputs", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#aef3d60fd5ab083b0ff0ba5e34c5437ae", null ],
+    [ "derived", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#afc7b343e6d50a4761c31ad9e620001a6", null ],
     [ "minimum", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a97b85a5dacb6cfefc08fcc9bf2716163", null ],
     [ "maximum", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#aa177f0ca2604f234eb24f3fbc20aec43", null ],
     [ "multipleOf", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a6b31c2c518659dc059288fdc5cce40ca", null ],
@@ -35,6 +37,8 @@ var structmorph_1_1forms_1_1FieldSpec =
     [ "sliderMax", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a681c825987795330a69c4c560ec860df", null ],
     [ "sliderStep", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#aeaa2777366b4d79a116a5edaf78be57c", null ],
     [ "itemType", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a3a964fa707f7629b8904946e1b672f09", null ],
+    [ "minItems", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#af29ca246713c8f714dbd603d3d7329eb", null ],
+    [ "maxItems", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#ab98273a856649f98deee570ace230fa1", null ],
     [ "children", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#ad8da77f65b968a8244b39717dcaaeac2", null ],
     [ "truncated", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#a8fd5f0c1bd39530f8fd214e312628f0d", null ],
     [ "bytes", "d6/dd8/structmorph_1_1forms_1_1FieldSpec.html#aaab1a412c3e44db2a0b29faaa059f26c", null ]

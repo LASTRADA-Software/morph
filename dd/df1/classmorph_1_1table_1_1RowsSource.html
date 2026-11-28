@@ -137,10 +137,12 @@ Inheritance diagram for morph::table::RowsSource&lt; Row &gt;:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a741ff480f2706061e1ddcff58175f40c" id="r_a741ff480f2706061e1ddcff58175f40c"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a741ff480f2706061e1ddcff58175f40c">RowsSource</a> (std::shared_ptr&lt; std::vector&lt; Row &gt; const &gt; rows, <a class="el" href="../../dd/def/query_8hpp.html#a3ee261e11b4ade0112817b39cf5d94cb">RowKey</a>&lt; Row &gt; key, std::map&lt; std::string, <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">ColumnKind</a>, std::less&lt;&gt; &gt; const &amp;kinds={}, std::map&lt; std::string, std::string, std::less&lt;&gt; &gt; const &amp;comparators={})</td></tr>
-<tr class="memdesc:a741ff480f2706061e1ddcff58175f40c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds the source.  <br /></td></tr>
+<tr class="memitem:aff0ce0ef2cbd474edb6c16e62f23b7be" id="r_aff0ce0ef2cbd474edb6c16e62f23b7be"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#aff0ce0ef2cbd474edb6c16e62f23b7be">RowsSource</a> (std::shared_ptr&lt; std::vector&lt; Row &gt; const &gt; rows, <a class="el" href="../../dd/def/query_8hpp.html#a3ee261e11b4ade0112817b39cf5d94cb">RowKey</a>&lt; Row &gt; key, std::map&lt; std::string, <a class="el" href="../../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895c">ColumnKind</a>, std::less&lt;&gt; &gt; const &amp;kinds={}, std::map&lt; std::string, std::string, std::less&lt;&gt; &gt; const &amp;comparators={}, <a class="el" href="../../dd/def/query_8hpp.html#a28fcf21bcd445d2acb1a472fb037e6e0">LevelLoaded</a>&lt; Row &gt; loaded={}, std::shared_ptr&lt; <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &gt; units=nullptr)</td></tr>
+<tr class="memdesc:aff0ce0ef2cbd474edb6c16e62f23b7be"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds the source.  <br /></td></tr>
 <tr class="memitem:a0acc7bc2a9e93caf75ba9fe2f8d274ce" id="r_a0acc7bc2a9e93caf75ba9fe2f8d274ce"><td class="memItemLeft">std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0acc7bc2a9e93caf75ba9fe2f8d274ce">columns</a> () const override</td></tr>
 <tr class="memdesc:a0acc7bc2a9e93caf75ba9fe2f8d274ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns.  <br /></td></tr>
+<tr class="memitem:a32db1e8b974b6704a1934415a2ce5670" id="r_a32db1e8b974b6704a1934415a2ce5670"><td class="memItemLeft">std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a32db1e8b974b6704a1934415a2ce5670">groups</a> () const override</td></tr>
+<tr class="memdesc:a32db1e8b974b6704a1934415a2ce5670"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row type's declared groups.  <br /></td></tr>
 <tr class="memitem:ac403333b587077abde65f6cbb99c733c" id="r_ac403333b587077abde65f6cbb99c733c"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html">RowSnapshot</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac403333b587077abde65f6cbb99c733c">snapshot</a> () const override</td></tr>
 <tr class="memdesc:ac403333b587077abde65f6cbb99c733c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The current rows; a pointer copy.  <br /></td></tr>
 <tr class="memitem:a18c11a86078bd862645f4b719017e99d" id="r_a18c11a86078bd862645f4b719017e99d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a18c11a86078bd862645f4b719017e99d">subscribe</a> (<a class="el" href="../../de/d9e/classmorph_1_1table_1_1ChangeListener.html">ChangeListener</a> &amp;listener) override</td></tr>
@@ -153,17 +155,17 @@ Public Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Row&gt;<br />
 class morph::table::RowsSource&lt; Row &gt;</div><p>A <span class="tt"><a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html" title="The rows of a table, as the engine reads them.">DataSource</a></span> over typed rows: one column per key glaze writes, its kind inferred from the value's type. </p>
-<p><span class="tt">bool</span> is <span class="tt">Bool</span>; other integers <span class="tt">Integer</span> (an unsigned value above <span class="tt">INT64_MAX</span> is an invalid cell); floating point <span class="tt">Number</span>; <span class="tt">Rational</span> <span class="tt">Decimal</span>; a <span class="tt">Quantity</span> <span class="tt">Quantity</span>; <span class="tt">DateTime</span> and <span class="tt">Timestamp</span> <span class="tt">DateTime</span>; a type glaze writes as one of its members (<span class="tt">Ranged</span>, <span class="tt">Choice</span>, <span class="tt">Tagged</span>) that member's kind; everything else <span class="tt">Text</span> (an enum by its glaze name). A <span class="tt">std::optional</span> member's empty state, or anything glaze writes as <span class="tt">null</span>, is an empty cell. A row with a <span class="tt">glz::meta</span> has the columns its meta names. <span class="tt"><a class="el" href="#ad33f15c135bbe818d643ccac7ffb8f8d" title="Replaces the rows and notifies Reset.">setRows</a></span> replaces the rows and notifies <span class="tt">Reset</span>. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
+<p><span class="tt">bool</span> is <span class="tt">Bool</span>; other integers <span class="tt">Integer</span> (an unsigned value above <span class="tt">INT64_MAX</span> is an invalid cell); floating point <span class="tt">Number</span>; <span class="tt">Rational</span> <span class="tt">Decimal</span>; a <span class="tt">Quantity</span> <span class="tt">Quantity</span>; a <span class="tt"><a class="el" href="../../da/d40/structmorph_1_1table_1_1MeasureValue.html" title="A typed row&#39;s amount in a named unit: the member type of a Measure column.">MeasureValue</a></span> <span class="tt"><a class="el" href="../../d0/dc4/structmorph_1_1table_1_1Measure.html" title="An exact amount in a named unit: a cell of a Measure column.">Measure</a></span>, its unit id resolved through the source's registry; <span class="tt">DateTime</span> and <span class="tt">Timestamp</span> <span class="tt">DateTime</span>; a type glaze writes as one of its members (<span class="tt">Ranged</span>, <span class="tt">Choice</span>, <span class="tt">Tagged</span>) that member's kind; everything else <span class="tt">Text</span> (an enum by its glaze name). A <span class="tt">std::optional</span> member's empty state, or anything glaze writes as <span class="tt">null</span>, is an empty cell. A row with a <span class="tt">glz::meta</span> has the columns its meta names. A row type's <span class="tt">columnLevels()</span> gives its columns their levels, and a cell of a column whose level the <span class="tt"><a class="el" href="../../dd/def/query_8hpp.html#a28fcf21bcd445d2acb1a472fb037e6e0" title="Whether level is loaded for row: how a typed table says which of its cells are unloaded....">LevelLoaded</a></span> predicate refuses for its row is <span class="tt"><a class="el" href="../../db/d9c/structmorph_1_1table_1_1Unloaded.html" title="A cell whose value is not loaded yet. It is neither a value nor empty.">Unloaded</a></span>. A row type's <span class="tt">columnGroups()</span> are the source's <span class="tt"><a class="el" href="#a32db1e8b974b6704a1934415a2ce5670" title="The row type&#39;s declared groups.">groups()</a></span>, each labelled by its id. <span class="tt"><a class="el" href="#ad33f15c135bbe818d643ccac7ffb8f8d" title="Replaces the rows and notifies Reset.">setRows</a></span> replaces the rows and notifies <span class="tt">Reset</span>. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">Row</td><td>A glaze-reflectable aggregate. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00822">822</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01313">1313</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a741ff480f2706061e1ddcff58175f40c" name="a741ff480f2706061e1ddcff58175f40c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a741ff480f2706061e1ddcff58175f40c">&#9670;&#160;</a></span>RowsSource()</h2>
+<a id="aff0ce0ef2cbd474edb6c16e62f23b7be" name="aff0ce0ef2cbd474edb6c16e62f23b7be"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aff0ce0ef2cbd474edb6c16e62f23b7be">&#9670;&#160;</a></span>RowsSource()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -191,7 +193,17 @@ template&lt;typename Row&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::map&lt; std::string, std::string, std::less&lt;&gt; &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>comparators</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
+          <td class="paramtype">std::map&lt; std::string, std::string, std::less&lt;&gt; &gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>comparators</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../dd/def/query_8hpp.html#a28fcf21bcd445d2acb1a472fb037e6e0">LevelLoaded</a>&lt; Row &gt;</td>          <td class="paramname"><span class="paramname"><em>loaded</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>units</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -208,11 +220,19 @@ template&lt;typename Row&gt; </div>
     <tr><td class="paramname">key</td><td>The key projection. </td></tr>
     <tr><td class="paramname">kinds</td><td>Column kinds that replace the inferred ones, by column id (for example <span class="tt">Date</span> for an <span class="tt">int64</span> of epoch days). </td></tr>
     <tr><td class="paramname">comparators</td><td>Comparator names by column id, from <span class="tt"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html#af96091a2bc1dbc5d00ee21862376e70e" title="Comparators for Custom columns, by the name ColumnInfo::comparator gives.">Services::comparators</a></span>; a column named here is <span class="tt">Custom</span>. </td></tr>
+    <tr><td class="paramname">loaded</td><td>Whether a level is loaded for a row; empty means every level is. </td></tr>
+    <tr><td class="paramname">units</td><td>The registry a <span class="tt"><a class="el" href="../../da/d40/structmorph_1_1table_1_1MeasureValue.html" title="A typed row&#39;s amount in a named unit: the member type of a Measure column.">MeasureValue</a></span> member's unit id is resolved through: the one the source's keys are built with (<span class="tt"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html#ab697dd0719cbfa39fb964027068f9581" title="The units a Measure column&#39;s cells and operands name; a Measure column with none is a SourceContract ...">Services::units</a></span>). Null resolves none, so every measure is invalid. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when <span class="tt">Row::columnLevels()</span> names no column. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00831">831</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01326">1326</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -247,7 +267,41 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#a400cf26b24189c1757ee0646679655be">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00851">851</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01355">1355</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a32db1e8b974b6704a1934415a2ce5670" name="a32db1e8b974b6704a1934415a2ce5670"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a32db1e8b974b6704a1934415a2ce5670">&#9670;&#160;</a></span>groups()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const  &gt; <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html">morph::table::RowsSource</a>&lt; Row &gt;::groups </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The row type's declared groups. </p>
+<dl class="section return"><dt>Returns</dt><dd>One per <span class="tt">Row::columnGroups()</span> entry, labelled by its id; none when the row type declares none. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#a0698dc4dccbbac45cf057a82359a0860">morph::table::DataSource</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01359">1359</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -281,7 +335,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#aa505ca2c4569af8c95687acc1b09fe6e">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00855">855</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01363">1363</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -320,7 +374,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#ae85220d392336bdbe83386a4bc95df66">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00859">859</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01367">1367</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -359,7 +413,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../db/d7d/classmorph_1_1table_1_1DataSource.html#ad3c901aa7a9854a03fdb48bb51a7babb">morph::table::DataSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00863">863</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01371">1371</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -396,7 +450,7 @@ template&lt;typename Row&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00867">867</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01375">1375</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

@@ -37,5 +37,7 @@ var classmorph_1_1ui_1_1IViewBackend =
     [ "createPageRegion", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a3a863d33e9484a1377ef94b95e00ebf4", null ],
     [ "createCustom", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a6528c7bb0bdc2531fe0d2349859a11b8", null ],
     [ "widthClass", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a78d8a5bc452f99b64b0e44c27de571b0", null ],
-    [ "setOnWidthClass", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a82ed4d3c4bcc1d720cd6db5a7824e324", null ]
+    [ "setOnWidthClass", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a82ed4d3c4bcc1d720cd6db5a7824e324", null ],
+    [ "copyText", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a2038a94c48eafdfca286cf42087aab4b", null ],
+    [ "pasteText", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23f1a2ba8a65b569bbed8a168b8058dc", null ]
 ];

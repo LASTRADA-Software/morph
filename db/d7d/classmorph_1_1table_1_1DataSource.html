@@ -131,8 +131,13 @@ Inheritance diagram for morph::table::DataSource:</div>
  <div class="center">
   <img src="../../db/d7d/classmorph_1_1table_1_1DataSource.png" usemap="#morph_3A_3Atable_3A_3ADataSource_map" alt=""/>
   <map id="morph_3A_3Atable_3A_3ADataSource_map" name="morph_3A_3Atable_3A_3ADataSource_map">
-<area href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html" title="A DataSource over typed rows: one column per key glaze writes, its kind inferred from the value&#39;s typ..." alt="morph::table::RowsSource&lt; Row &gt;" shape="rect" coords="0,56,205,80"/>
-<area href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html" title="A DataSource over rows held in memory, for tests, servers and sources that cannot share their own sto..." alt="morph::table::VectorSource" shape="rect" coords="215,56,420,80"/>
+<area href="../../d3/d44/classmorph_1_1table_1_1LeveledSource.html" title="One request&#39;s immutable view of a table: base-level columns from the table&#39;s source,..." alt="morph::table::LeveledSource" shape="rect" coords="0,56,206,80"/>
+<area href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html" title="A DataSource over typed rows: one column per key glaze writes, its kind inferred from the value&#39;s typ..." alt="morph::table::RowsSource&lt; Row &gt;" shape="rect" coords="216,56,422,80"/>
+<area href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html" title="A DataSource over rows held in memory, for tests, servers and sources that cannot share their own sto..." alt="morph::table::VectorSource" shape="rect" coords="432,56,638,80"/>
+<area href="../../d8/de2/classmorph_1_1table_1_1detail_1_1PinnedSource.html" title="A source holding one snapshot: what a reply is built from off the owner&#39;s thread." alt="morph::table::detail::PinnedSource" shape="rect" coords="648,56,854,80"/>
+<area href="../../da/de2/classmorph_1_1table_1_1detail_1_1ScopedSource.html" title="A scope&#39;s view of a shared source: the rows whose key the scope holds, sharing every cell." alt="morph::table::detail::ScopedSource" shape="rect" coords="864,56,1070,80"/>
+<area href="../../d5/df0/classmorph_1_1ui_1_1FormRowsSource.html" title="The rows of a form&#39;s ObjectArray field as a table::DataSource, in the array&#39;s order." alt="morph::ui::FormRowsSource" shape="rect" coords="1080,56,1286,80"/>
+<area href="../../dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html" title="A table::DataSource over a document&#39;s list of values: what a rows table sorts and filters through the..." alt="morph::ui::ValueRowsSource" shape="rect" coords="1296,56,1502,80"/>
   </map>
 </div></div>
 <table class="memberdecls">
@@ -146,12 +151,14 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ae85220d392336bdbe83386a4bc95df66"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers <code class="param">listener</code> for change notifications.  <br /></td></tr>
 <tr class="memitem:ad3c901aa7a9854a03fdb48bb51a7babb" id="r_ad3c901aa7a9854a03fdb48bb51a7babb"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ad3c901aa7a9854a03fdb48bb51a7babb">unsubscribe</a> (<a class="el" href="../../de/d9e/classmorph_1_1table_1_1ChangeListener.html">ChangeListener</a> &amp;listener)=0</td></tr>
 <tr class="memdesc:ad3c901aa7a9854a03fdb48bb51a7babb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Removes <code class="param">listener</code>.  <br /></td></tr>
+<tr class="memitem:a0698dc4dccbbac45cf057a82359a0860" id="r_a0698dc4dccbbac45cf057a82359a0860"><td class="memItemLeft">virtual std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0698dc4dccbbac45cf057a82359a0860">groups</a> () const</td></tr>
+<tr class="memdesc:a0698dc4dccbbac45cf057a82359a0860"><td class="mdescLeft">&#160;</td><td class="mdescRight">The table's declared column groups: what a <span class="tt"><a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html" title="A filter over several columns, named by a declared group or listed: in Columns mode a row passes when...">GroupFilter</a></span> naming a <span class="tt">group</span> resolves through.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The rows of a table, as the engine reads them. </p>
 <p>Owner-affine: every member is called on the owner thread. The engine reads cells only from <span class="tt"><a class="el" href="#aa505ca2c4569af8c95687acc1b09fe6e" title="The current rows as an immutable snapshot. Taking one is cheap.">snapshot()</a></span>, which it may hand to a worker. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l00732">732</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01275">1275</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a400cf26b24189c1757ee0646679655be" name="a400cf26b24189c1757ee0646679655be"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a400cf26b24189c1757ee0646679655be">&#9670;&#160;</a></span>columns()</h2>
@@ -179,7 +186,7 @@ Public Member Functions</h2></td></tr>
 <p>The table's columns. </p>
 <dl class="section return"><dt>Returns</dt><dd>The columns, in source order. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html#a0acc7bc2a9e93caf75ba9fe2f8d274ce">morph::table::RowsSource&lt; Row &gt;</a>, and <a class="el" href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html#a81fc0197bd3c0c4cc8078f1708b5d516">morph::table::VectorSource</a>.</p>
+<p>Implemented in <a class="el" href="../../d8/de2/classmorph_1_1table_1_1detail_1_1PinnedSource.html#a479c4022b142cd35c0764e43f4813022">morph::table::detail::PinnedSource</a>, <a class="el" href="../../da/de2/classmorph_1_1table_1_1detail_1_1ScopedSource.html#a55279ebb250e9f555de91d2f88fb7944">morph::table::detail::ScopedSource</a>, <a class="el" href="../../d3/d44/classmorph_1_1table_1_1LeveledSource.html#a6231b19144e7836c65d8c9c41729df7d">morph::table::LeveledSource</a>, <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html#a0acc7bc2a9e93caf75ba9fe2f8d274ce">morph::table::RowsSource&lt; Row &gt;</a>, <a class="el" href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html#a81fc0197bd3c0c4cc8078f1708b5d516">morph::table::VectorSource</a>, <a class="el" href="../../d5/df0/classmorph_1_1ui_1_1FormRowsSource.html#abf0fc37c545ec039d0ff1914cca075c7">morph::ui::FormRowsSource</a>, and <a class="el" href="../../dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#ad87b5c2af05c1bee19ed15a2a65504f4">morph::ui::ValueRowsSource</a>.</p>
 
 </div>
 </div>
@@ -209,7 +216,7 @@ Public Member Functions</h2></td></tr>
 <p>The current rows as an immutable snapshot. Taking one is cheap. </p>
 <dl class="section return"><dt>Returns</dt><dd>The snapshot. </dd></dl>
 
-<p>Implemented in <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html#ac403333b587077abde65f6cbb99c733c">morph::table::RowsSource&lt; Row &gt;</a>, and <a class="el" href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html#a56582ead81726ca14fb9b3d53707ffa0">morph::table::VectorSource</a>.</p>
+<p>Implemented in <a class="el" href="../../d8/de2/classmorph_1_1table_1_1detail_1_1PinnedSource.html#a5eb2639138db8a7304bd9bea2f16b011">morph::table::detail::PinnedSource</a>, <a class="el" href="../../da/de2/classmorph_1_1table_1_1detail_1_1ScopedSource.html#a5da27868fd04634942fa73e5d96373cc">morph::table::detail::ScopedSource</a>, <a class="el" href="../../d3/d44/classmorph_1_1table_1_1LeveledSource.html#aeb78df31bf0c4c392fc071eee89b4b72">morph::table::LeveledSource</a>, <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html#ac403333b587077abde65f6cbb99c733c">morph::table::RowsSource&lt; Row &gt;</a>, <a class="el" href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html#a56582ead81726ca14fb9b3d53707ffa0">morph::table::VectorSource</a>, <a class="el" href="../../d5/df0/classmorph_1_1ui_1_1FormRowsSource.html#ad5fd00db11f39f1c5f6c6255fc4324df">morph::ui::FormRowsSource</a>, and <a class="el" href="../../dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#aed18228374508a7396e1f65c84aa4efe">morph::ui::ValueRowsSource</a>.</p>
 
 </div>
 </div>
@@ -244,7 +251,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p>Implemented in <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html#a18c11a86078bd862645f4b719017e99d">morph::table::RowsSource&lt; Row &gt;</a>, and <a class="el" href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html#ad744d2acf892c073922dc7d84a6047d1">morph::table::VectorSource</a>.</p>
+<p>Implemented in <a class="el" href="../../d8/de2/classmorph_1_1table_1_1detail_1_1PinnedSource.html#ac25b8b3f132c82d8fff99f621d6d11c4">morph::table::detail::PinnedSource</a>, <a class="el" href="../../da/de2/classmorph_1_1table_1_1detail_1_1ScopedSource.html#a44ccdea9b95126aaf7925ef9890967cb">morph::table::detail::ScopedSource</a>, <a class="el" href="../../d3/d44/classmorph_1_1table_1_1LeveledSource.html#a4b69c920b514a72ea98093d6b92770c8">morph::table::LeveledSource</a>, <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html#a18c11a86078bd862645f4b719017e99d">morph::table::RowsSource&lt; Row &gt;</a>, <a class="el" href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html#ad744d2acf892c073922dc7d84a6047d1">morph::table::VectorSource</a>, <a class="el" href="../../d5/df0/classmorph_1_1ui_1_1FormRowsSource.html#aba6ba4c5883b68f5a98209676580e12a">morph::ui::FormRowsSource</a>, and <a class="el" href="../../dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a7bb59de8e23d0a9b0e91b1ceca9faab6">morph::ui::ValueRowsSource</a>.</p>
 
 </div>
 </div>
@@ -279,7 +286,39 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p>Implemented in <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html#a278bf4cbf626a57c23c3e1a69a336566">morph::table::RowsSource&lt; Row &gt;</a>, and <a class="el" href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html#a9897a1bc29ebde73ca6d27cc803275cd">morph::table::VectorSource</a>.</p>
+<p>Implemented in <a class="el" href="../../d8/de2/classmorph_1_1table_1_1detail_1_1PinnedSource.html#af50e9b56ee228f25c47ff33eec0cf366">morph::table::detail::PinnedSource</a>, <a class="el" href="../../da/de2/classmorph_1_1table_1_1detail_1_1ScopedSource.html#a9cbdc949227f9bdf071d17387b62eaee">morph::table::detail::ScopedSource</a>, <a class="el" href="../../d3/d44/classmorph_1_1table_1_1LeveledSource.html#a9ee897963fc1ad720447390b162c2937">morph::table::LeveledSource</a>, <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html#a278bf4cbf626a57c23c3e1a69a336566">morph::table::RowsSource&lt; Row &gt;</a>, <a class="el" href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html#a9897a1bc29ebde73ca6d27cc803275cd">morph::table::VectorSource</a>, <a class="el" href="../../d5/df0/classmorph_1_1ui_1_1FormRowsSource.html#ad7c71982a07310d806302d7dc9922315">morph::ui::FormRowsSource</a>, and <a class="el" href="../../dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#a7d7d755d31330b62237017a98efe2638">morph::ui::ValueRowsSource</a>.</p>
+
+</div>
+</div>
+<a id="a0698dc4dccbbac45cf057a82359a0860" name="a0698dc4dccbbac45cf057a82359a0860"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0698dc4dccbbac45cf057a82359a0860">&#9670;&#160;</a></span>groups()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::span&lt; <a class="el" href="../../d0/df5/structmorph_1_1table_1_1ColumnGroupInfo.html">ColumnGroupInfo</a> const  &gt; morph::table::DataSource::groups </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The table's declared column groups: what a <span class="tt"><a class="el" href="../../d0/d05/structmorph_1_1table_1_1GroupFilter.html" title="A filter over several columns, named by a declared group or listed: in Columns mode a row passes when...">GroupFilter</a></span> naming a <span class="tt">group</span> resolves through. </p>
+<dl class="section return"><dt>Returns</dt><dd>The groups; none unless the source declares some. </dd></dl>
+
+<p>Reimplemented in <a class="el" href="../../d8/de2/classmorph_1_1table_1_1detail_1_1PinnedSource.html#a260992d238f2b2743f1a4d577303a462">morph::table::detail::PinnedSource</a>, <a class="el" href="../../da/de2/classmorph_1_1table_1_1detail_1_1ScopedSource.html#a96df3b01b8d20ce189ba20e13924d48a">morph::table::detail::ScopedSource</a>, <a class="el" href="../../d3/d44/classmorph_1_1table_1_1LeveledSource.html#af975425e992b21108988e6552d8f4aa2">morph::table::LeveledSource</a>, <a class="el" href="../../dd/df1/classmorph_1_1table_1_1RowsSource.html#a32db1e8b974b6704a1934415a2ce5670">morph::table::RowsSource&lt; Row &gt;</a>, <a class="el" href="../../d6/d96/classmorph_1_1table_1_1VectorSource.html#a3b87c7d9538befbec82ae4808716c4f2">morph::table::VectorSource</a>, and <a class="el" href="../../dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#ad35a5becbb5ed259184235829675c7dc">morph::ui::ValueRowsSource</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d57/data__source_8hpp_source.html#l01297">1297</a> of file <a class="el" href="../../dd/d57/data__source_8hpp_source.html">data_source.hpp</a>.</p>
 
 </div>
 </div>

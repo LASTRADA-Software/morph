@@ -131,7 +131,9 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d46/engine_
 <code>#include &lt;exception&gt;</code><br />
 <code>#include &lt;expected&gt;</code><br />
 <code>#include &lt;functional&gt;</code><br />
+<code>#include &lt;iterator&gt;</code><br />
 <code>#include &lt;limits&gt;</code><br />
+<code>#include &lt;map&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;morph/core/callback_scope.hpp&gt;</code><br />
 <code>#include &lt;morph/core/executor.hpp&gt;</code><br />
@@ -144,6 +146,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d46/engine_
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;span&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
+<code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;unordered_map&gt;</code><br />
 <code>#include &lt;unordered_set&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
@@ -157,8 +160,12 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How an engine runs and what it is given.  <a href="../../dd/deb/structmorph_1_1table_1_1EngineOptions.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AEngineStats" id="r_morph_3A_3Atable_3A_3AEngineStats"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/d18/structmorph_1_1table_1_1EngineStats.html">morph::table::EngineStats</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Counters for tests, benchmarks and profiler plots.  <a href="../../de/d18/structmorph_1_1table_1_1EngineStats.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3AColumnLayoutValue" id="r_morph_3A_3Atable_3A_3AColumnLayoutValue"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html">morph::table::ColumnLayoutValue</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A column layout as it is stored: <span class="tt">{"<a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html#a42d5b5b639088f39da3563fd1955f2aa" title="The columns in display order.">order</a>", "<a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html#acc4c764f6cbcfe4351936c58ba0644e4" title="The hidden columns, in display order.">hidden</a>", "<a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html#a43af29af030e8edbf4aa54c469df8159" title="How many of the first visible columns are pinned.">pinned</a>", "<a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html#a8f56df12dedc1fb00d596789a2846426" title="Column widths in units, by column id; every width is above zero.">widths</a>", "<a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html#a790bc812fba1093c78bd15a01f9af887" title="The groups the user formed.">groups</a>", "<a class="el" href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html#a0a55039eb22694b69859b4304c49f76c" title="Display units: by column id, a unit id per dimension.">units</a>"}</span>.  <a href="../../d2/d82/structmorph_1_1table_1_1ColumnLayoutValue.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3AColumnLayout" id="r_morph_3A_3Atable_3A_3AColumnLayout"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d0/d8c/classmorph_1_1table_1_1ColumnLayout.html">morph::table::ColumnLayout</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Column order and visibility, kept apart from the engine's view.  <a href="../../d0/d8c/classmorph_1_1table_1_1ColumnLayout.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Column order, visibility, widths and pinning, kept apart from the engine's view.  <a href="../../d0/d8c/classmorph_1_1table_1_1ColumnLayout.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3ARetainedOrder" id="r_morph_3A_3Atable_3A_3Adetail_3A_3ARetainedOrder"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d8/de1/structmorph_1_1table_1_1detail_1_1RetainedOrder.html">morph::table::detail::RetainedOrder</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A view with retained rows merged in, as <span class="tt"><a class="el" href="#a77a18503467c76a589457cc0553a5166" title="Merges the retained rows a base order lacks into it, each at the place the sort gives it.">mergeRetainedOrder</a></span> returns it.  <a href="../../d8/de1/structmorph_1_1table_1_1detail_1_1RetainedOrder.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3AJobInput" id="r_morph_3A_3Atable_3A_3Adetail_3A_3AJobInput"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html">morph::table::detail::JobInput</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Everything one view job reads. Immutable once the job starts.  <a href="../../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Atable_3A_3Adetail_3A_3AJobResult" id="r_morph_3A_3Atable_3A_3Adetail_3A_3AJobResult"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/dbe/structmorph_1_1table_1_1detail_1_1JobResult.html">morph::table::detail::JobResult</a></td></tr>
@@ -174,6 +181,15 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#aa4d02472cb32db2690e4da3c9fcb5e8fa4ed71db54748b36eeb398876b0c747ac">Deferred</a>
  }</td></tr>
 <tr class="memdesc:aa4d02472cb32db2690e4da3c9fcb5e8f"><td class="mdescLeft">&#160;</td><td class="mdescRight">What an updated row that would move does.  <a href="#aa4d02472cb32db2690e4da3c9fcb5e8f">More...</a><br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
+Functions</h2></td></tr>
+<tr class="memitem:a77a18503467c76a589457cc0553a5166" id="r_a77a18503467c76a589457cc0553a5166"><td class="memItemLeft"><a class="el" href="../../d8/de1/structmorph_1_1table_1_1detail_1_1RetainedOrder.html">RetainedOrder</a>&#160;</td><td class="memItemRight"><a class="el" href="#a77a18503467c76a589457cc0553a5166">morph::table::detail::mergeRetainedOrder</a> (std::span&lt; std::uint32_t const &gt; baseOrder, std::span&lt; std::uint32_t const &gt; retainedRows, std::function&lt; bool(std::uint32_t, std::uint32_t)&gt; const &amp;before, std::function&lt; <a class="el" href="../../d1/dd2/filter_8hpp.html#a06422fcfdddfad7c57c3418ffde61af7">Match</a>(std::uint32_t)&gt; const &amp;match)</td></tr>
+<tr class="memdesc:a77a18503467c76a589457cc0553a5166"><td class="mdescLeft">&#160;</td><td class="mdescRight">Merges the retained rows a base order lacks into it, each at the place the sort gives it.  <br /></td></tr>
+<tr class="memitem:aaacb0b277fc59968b9d26f31e3a1b58a" id="r_aaacb0b277fc59968b9d26f31e3a1b58a"><td class="memItemLeft"><a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a>&#160;</td><td class="memItemRight"><a class="el" href="#aaacb0b277fc59968b9d26f31e3a1b58a">morph::table::detail::unloadedInBaseLevel</a> (<a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;info)</td></tr>
+<tr class="memdesc:aaacb0b277fc59968b9d26f31e3a1b58a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The error of an unloaded cell in a base-level column: no level names that cell, so no load would resolve it, and a view or a values list built on it would never settle.  <br /></td></tr>
+<tr class="memitem:a79749f5e92637d77864458cb7bc78aa8" id="r_a79749f5e92637d77864458cb7bc78aa8"><td class="memItemLeft"><a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a>&#160;</td><td class="memItemRight"><a class="el" href="#a79749f5e92637d77864458cb7bc78aa8">morph::table::detail::serviceFailed</a> (std::string const &amp;what)</td></tr>
+<tr class="memdesc:a79749f5e92637d77864458cb7bc78aa8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The error of a job an injected service failed.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The table engine: sort, filter and view mapping, on and off the owner. </p>
@@ -213,7 +229,133 @@ Enumerations</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a77a18503467c76a589457cc0553a5166" name="a77a18503467c76a589457cc0553a5166"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a77a18503467c76a589457cc0553a5166">&#9670;&#160;</a></span>mergeRetainedOrder()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">RetainedOrder morph::table::detail::mergeRetainedOrder </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; std::uint32_t const &gt;</td>          <td class="paramname"><span class="paramname"><em>baseOrder</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::span&lt; std::uint32_t const &gt;</td>          <td class="paramname"><span class="paramname"><em>retainedRows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; bool(std::uint32_t, std::uint32_t)&gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>before</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; <a class="el" href="../../d1/dd2/filter_8hpp.html#a06422fcfdddfad7c57c3418ffde61af7">Match</a>(std::uint32_t)&gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>match</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Merges the retained rows a base order lacks into it, each at the place the sort gives it. </p>
+<p>The base order must be sorted by <code class="param">before</code>, which is a strict total order (ties to the lower source row, as <span class="tt">RowOrder</span> breaks them), so the result is the order the sort gives the base rows and the admitted rows together. Every admitted row is in the result whatever its match. Costs the scan of <code class="param">baseOrder</code> for the retained rows it holds, and a binary search of it for each admitted row. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">baseOrder</td><td>The view without retained rows: source rows, sorted by <code class="param">before</code>. </td></tr>
+    <tr><td class="paramname">retainedRows</td><td>The retained rows, as source rows; a row named twice is admitted once. </td></tr>
+    <tr><td class="paramname">before</td><td>Whether one source row orders before another. </td></tr>
+    <tr><td class="paramname">match</td><td>What the filter says of a source row. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The merged order, the unmatched view rows, the admitted rows and how many of those were undecided. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00498">498</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aaacb0b277fc59968b9d26f31e3a1b58a" name="aaacb0b277fc59968b9d26f31e3a1b58a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaacb0b277fc59968b9d26f31e3a1b58a">&#9670;&#160;</a></span>unloadedInBaseLevel()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">TableError morph::table::detail::unloadedInBaseLevel </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>info</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The error of an unloaded cell in a base-level column: no level names that cell, so no load would resolve it, and a view or a values list built on it would never settle. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">info</td><td>The column. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">SourceContract</span> error naming the column. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00613">613</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a79749f5e92637d77864458cb7bc78aa8" name="a79749f5e92637d77864458cb7bc78aa8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a79749f5e92637d77864458cb7bc78aa8">&#9670;&#160;</a></span>serviceFailed()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">TableError morph::table::detail::serviceFailed </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>what</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The error of a job an injected service failed. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">what</td><td>The message of the exception the service threw. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">ServiceFailed</span> error. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00622">622</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>

@@ -137,13 +137,15 @@ Inheritance diagram for morph::table::RowsSnapshot&lt; Row &gt;:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:ad4fe825ec28db29acbdf64042e3348a4" id="r_ad4fe825ec28db29acbdf64042e3348a4"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#ad4fe825ec28db29acbdf64042e3348a4">RowsSnapshot</a> (std::shared_ptr&lt; std::vector&lt; Row &gt; const &gt; rows, <a class="el" href="../../dd/def/query_8hpp.html#a3ee261e11b4ade0112817b39cf5d94cb">RowKey</a>&lt; Row &gt; key, std::shared_ptr&lt; std::vector&lt; <a class="el" href="../../dd/def/query_8hpp.html#a648c6a63266564266b1221320fe92c0c">detail::CellReader</a>&lt; Row &gt; &gt; const &gt; readers)</td></tr>
-<tr class="memdesc:ad4fe825ec28db29acbdf64042e3348a4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Wraps <code class="param">rows</code>.  <br /></td></tr>
+<tr class="memitem:aa968fb0bf4082f62624ed5d1a4ff74e3" id="r_aa968fb0bf4082f62624ed5d1a4ff74e3"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#aa968fb0bf4082f62624ed5d1a4ff74e3">RowsSnapshot</a> (std::shared_ptr&lt; std::vector&lt; Row &gt; const &gt; rows, <a class="el" href="../../dd/def/query_8hpp.html#a3ee261e11b4ade0112817b39cf5d94cb">RowKey</a>&lt; Row &gt; key, std::shared_ptr&lt; std::vector&lt; <a class="el" href="../../dd/def/query_8hpp.html#afa5180b073d689ccb5b83c71f8b66ffd">detail::CellReader</a>&lt; Row &gt; &gt; const &gt; readers, std::shared_ptr&lt; std::vector&lt; std::string &gt; const &gt; levels=nullptr, <a class="el" href="../../dd/def/query_8hpp.html#a28fcf21bcd445d2acb1a472fb037e6e0">LevelLoaded</a>&lt; Row &gt; loaded={}, std::shared_ptr&lt; <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &gt; units=nullptr)</td></tr>
+<tr class="memdesc:aa968fb0bf4082f62624ed5d1a4ff74e3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Wraps <code class="param">rows</code>.  <br /></td></tr>
 <tr class="memitem:af40851f888305191f8f10e99865f23df" id="r_af40851f888305191f8f10e99865f23df"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#af40851f888305191f8f10e99865f23df">rowCount</a> () const override</td></tr>
 <tr class="memdesc:af40851f888305191f8f10e99865f23df"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number of rows.  <br /></td></tr>
+<tr class="memitem:a3004b6a6e1b45444f597139c9b2e1e81" id="r_a3004b6a6e1b45444f597139c9b2e1e81"><td class="memItemLeft">void const *&#160;</td><td class="memItemRight"><a class="el" href="#a3004b6a6e1b45444f597139c9b2e1e81">identity</a> () const override</td></tr>
+<tr class="memdesc:a3004b6a6e1b45444f597139c9b2e1e81"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows vector's address without a level predicate, so a source rebuilt over the same vector has the same identity; this snapshot's address with one, whose cells the predicate also decides.  <br /></td></tr>
 <tr class="memitem:a2a8ff1c5a817bb72968f8343241d5f44" id="r_a2a8ff1c5a817bb72968f8343241d5f44"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2a8ff1c5a817bb72968f8343241d5f44">rowId</a> (std::size_t row) const override</td></tr>
 <tr class="memdesc:a2a8ff1c5a817bb72968f8343241d5f44"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's key.  <br /></td></tr>
-<tr class="memitem:a443461b2ebae50db593e015e02e47be4" id="r_a443461b2ebae50db593e015e02e47be4"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#a443461b2ebae50db593e015e02e47be4">cell</a> (std::size_t row, std::size_t column) const override</td></tr>
+<tr class="memitem:a443461b2ebae50db593e015e02e47be4" id="r_a443461b2ebae50db593e015e02e47be4"><td class="memItemLeft"><a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a>&#160;</td><td class="memItemRight"><a class="el" href="#a443461b2ebae50db593e015e02e47be4">cell</a> (std::size_t row, std::size_t column) const override</td></tr>
 <tr class="memdesc:a443461b2ebae50db593e015e02e47be4"><td class="mdescLeft">&#160;</td><td class="mdescRight">One cell.  <br /></td></tr>
 <tr class="memitem:ac39f04bd798f9f08058105dffb8aadae" id="r_ac39f04bd798f9f08058105dffb8aadae"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac39f04bd798f9f08058105dffb8aadae">readColumn</a> (std::size_t column, <a class="el" href="../../d6/d45/classmorph_1_1table_1_1ColumnSink.html">ColumnSink</a> &amp;sink, std::size_t first, std::size_t last) const override</td></tr>
 <tr class="memdesc:ac39f04bd798f9f08058105dffb8aadae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hands rows <span class="tt">[first, last)</span> of <code class="param">column</code> to <code class="param">sink</code> in runs.  <br /></td></tr>
@@ -165,17 +167,17 @@ Additional Inherited Members</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Row&gt;<br />
 class morph::table::RowsSnapshot&lt; Row &gt;</div><p>A snapshot over a shared, immutable vector of typed rows. </p>
-<dl class="tparams"><dt>Template Parameters</dt><dd>
+<p>A cell of a column whose level <code class="param">loaded</code> refuses for its row is <span class="tt"><a class="el" href="../../db/d9c/structmorph_1_1table_1_1Unloaded.html" title="A cell whose value is not loaded yet. It is neither a value nor empty.">Unloaded</a></span>; the member is not read. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">Row</td><td>A glaze-reflectable aggregate. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00755">755</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01208">1208</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="ad4fe825ec28db29acbdf64042e3348a4" name="ad4fe825ec28db29acbdf64042e3348a4"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ad4fe825ec28db29acbdf64042e3348a4">&#9670;&#160;</a></span>RowsSnapshot()</h2>
+<a id="aa968fb0bf4082f62624ed5d1a4ff74e3" name="aa968fb0bf4082f62624ed5d1a4ff74e3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa968fb0bf4082f62624ed5d1a4ff74e3">&#9670;&#160;</a></span>RowsSnapshot()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -198,7 +200,22 @@ template&lt;typename Row&gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::shared_ptr&lt; std::vector&lt; <a class="el" href="../../dd/def/query_8hpp.html#a648c6a63266564266b1221320fe92c0c">detail::CellReader</a>&lt; Row &gt; &gt; const &gt;</td>          <td class="paramname"><span class="paramname"><em>readers</em></span>&#160;)</td>
+          <td class="paramtype">std::shared_ptr&lt; std::vector&lt; <a class="el" href="../../dd/def/query_8hpp.html#afa5180b073d689ccb5b83c71f8b66ffd">detail::CellReader</a>&lt; Row &gt; &gt; const &gt;</td>          <td class="paramname"><span class="paramname"><em>readers</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::shared_ptr&lt; std::vector&lt; std::string &gt; const &gt;</td>          <td class="paramname"><span class="paramname"><em>levels</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../dd/def/query_8hpp.html#a28fcf21bcd445d2acb1a472fb037e6e0">LevelLoaded</a>&lt; Row &gt;</td>          <td class="paramname"><span class="paramname"><em>loaded</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="../../df/d21/classmorph_1_1table_1_1UnitRegistry.html">UnitRegistry</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>units</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -214,11 +231,14 @@ template&lt;typename Row&gt; </div>
     <tr><td class="paramname">rows</td><td>The rows; shared, never modified. </td></tr>
     <tr><td class="paramname">key</td><td>The key projection. </td></tr>
     <tr><td class="paramname">readers</td><td>One cell reader per column. </td></tr>
+    <tr><td class="paramname">levels</td><td>Each column's level, by column index; null when no column has one. </td></tr>
+    <tr><td class="paramname">loaded</td><td>Whether a level is loaded for a row; empty when every level is. </td></tr>
+    <tr><td class="paramname">units</td><td>The registry a measure member's unit id is resolved through; null resolves none. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00761">761</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01217">1217</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -253,7 +273,41 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#acc7423bfd8cab484be50b5974427d423">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00767">767</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01230">1230</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3004b6a6e1b45444f597139c9b2e1e81" name="a3004b6a6e1b45444f597139c9b2e1e81"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3004b6a6e1b45444f597139c9b2e1e81">&#9670;&#160;</a></span>identity()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Row&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void const  * <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html">morph::table::RowsSnapshot</a>&lt; Row &gt;::identity </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The rows vector's address without a level predicate, so a source rebuilt over the same vector has the same identity; this snapshot's address with one, whose cells the predicate also decides. </p>
+<dl class="section return"><dt>Returns</dt><dd>The identity. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a579273232a741ae71a4c4d46b07eb8b0">morph::table::RowSnapshot</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01235">1235</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -293,7 +347,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a374f8c5c016078d9ba5a170668641fac">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00772">772</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01242">1242</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -309,7 +363,7 @@ template&lt;typename Row&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="../../dd/d57/data__source_8hpp.html#a320af04a37b6ab6e7c2b51afbdb90ec4">Cell</a> <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html">morph::table::RowsSnapshot</a>&lt; Row &gt;::cell </td>
+          <td class="memname"><a class="el" href="../../dd/d57/data__source_8hpp.html#a4a7e9135a12a5a0a2cab8b8e91867ef5">Cell</a> <a class="el" href="../../db/d95/classmorph_1_1table_1_1RowsSnapshot.html">morph::table::RowsSnapshot</a>&lt; Row &gt;::cell </td>
           <td>(</td>
           <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
         </tr>
@@ -338,7 +392,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Implements <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#a1fcea8cd9316368f1416e76fbb2ec196">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00778">778</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01248">1248</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -394,7 +448,7 @@ template&lt;typename Row&gt; </div>
 
 <p>Reimplemented from <a class="el" href="../../d0/d78/classmorph_1_1table_1_1RowSnapshot.html#acb113bf1278cc664abb1463b462feed5">morph::table::RowSnapshot</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00787">787</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01262">1262</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

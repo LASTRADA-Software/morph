@@ -187,6 +187,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a0cc5b9e555c3d996f74102fa3c926e7a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether <code class="param">text</code> is a well-formed content hash.  <br /></td></tr>
 <tr class="memitem:a6ee99c2d7378ecff58bf4154d7b824cd" id="r_a6ee99c2d7378ecff58bf4154d7b824cd"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6ee99c2d7378ecff58bf4154d7b824cd">morph::ui::detail::mustUnderstand</a> (<a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;json, std::string_view where)</td></tr>
 <tr class="memdesc:a6ee99c2d7378ecff58bf4154d7b824cd"><td class="mdescLeft">&#160;</td><td class="mdescRight">The must-understand key (<span class="tt">!name</span>) of one object, if it has one.  <br /></td></tr>
+<tr class="memitem:a8da56a0d4b1746586b064bde0b98b8c7" id="r_a8da56a0d4b1746586b064bde0b98b8c7"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a8da56a0d4b1746586b064bde0b98b8c7">morph::ui::detail::joinedLabel</a> (std::initializer_list&lt; std::string_view &gt; words)</td></tr>
+<tr class="memdesc:a8da56a0d4b1746586b064bde0b98b8c7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Words joined by single spaces, for a refusal's reason.  <br /></td></tr>
 <tr class="memitem:aa5f6aa7757b6d1a247667f9a8124064d" id="r_aa5f6aa7757b6d1a247667f9a8124064d"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa5f6aa7757b6d1a247667f9a8124064d">morph::ui::detail::mustUnderstandIn</a> (<a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;root, std::string_view what, std::initializer_list&lt; std::string_view &gt; arrays, std::initializer_list&lt; std::string_view &gt; maps)</td></tr>
 <tr class="memdesc:aa5f6aa7757b6d1a247667f9a8124064d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The must-understand keys of a message: its top level, every element of its listed arrays and every value of its listed maps.  <br /></td></tr>
 <tr class="memitem:adfde3dda11183f832f17b6629869c8a6" id="r_adfde3dda11183f832f17b6629869c8a6"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
@@ -449,6 +451,42 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a8da56a0d4b1746586b064bde0b98b8c7" name="a8da56a0d4b1746586b064bde0b98b8c7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8da56a0d4b1746586b064bde0b98b8c7">&#9670;&#160;</a></span>joinedLabel()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::detail::joinedLabel </td>
+          <td>(</td>
+          <td class="paramtype">std::initializer_list&lt; std::string_view &gt;</td>          <td class="paramname"><span class="paramname"><em>words</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Words joined by single spaces, for a refusal's reason. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">words</td><td>The words. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The words, space separated. Built by appending: concatenating <span class="tt">std::string{}</span> temporaries with <span class="tt">+</span> makes GCC at -O3 report a <span class="tt">-Wrestrict</span> overlap inside the standard library that cannot happen. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00416">416</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+
+</div>
+</div>
 <a id="aa5f6aa7757b6d1a247667f9a8124064d" name="aa5f6aa7757b6d1a247667f9a8124064d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa5f6aa7757b6d1a247667f9a8124064d">&#9670;&#160;</a></span>mustUnderstandIn()</h2>
 
@@ -498,7 +536,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Why the message is refused, or nothing. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00420">420</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00437">437</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -559,7 +597,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The message, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00466">466</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00483">483</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -603,7 +641,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The JSON text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00488">488</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00505">505</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -644,7 +682,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Why it is refused, or nothing. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00500">500</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00517">517</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -697,7 +735,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Why the list is refused, or nothing. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00514">514</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00531">531</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -744,7 +782,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Why the map is refused, or nothing. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00532">532</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00549">549</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -780,7 +818,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The JSON text. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00552">552</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -816,7 +854,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The manifest, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00561">561</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00578">578</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -852,7 +890,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The request, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00603">603</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00620">620</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -888,7 +926,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The reply, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00636">636</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00653">653</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -924,7 +962,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The reply, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00662">662</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00679">679</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -960,7 +998,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The request, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00683">683</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00700">700</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -996,7 +1034,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The reply, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00701">701</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00718">718</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -1032,7 +1070,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The reply, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00712">712</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00729">729</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -1068,7 +1106,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The request, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00743">743</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00760">760</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -1104,7 +1142,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether it has that shape. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00764">764</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00781">781</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>
@@ -1140,7 +1178,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The reply, or why it was refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00797">797</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dab/bundle_8hpp_source.html#l00814">814</a> of file <a class="el" href="../../d0/dab/bundle_8hpp_source.html">bundle.hpp</a>.</p>
 
 </div>
 </div>

@@ -134,6 +134,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a147a8fa317601cddce03c87a4285cecc"><td class="mdescLeft">&#160;</td><td class="mdescRight">A full order for the chain, to cache, or null.  <br /></td></tr>
 <tr class="memitem:a7440b4487fa4d0581a512b5152efb255" id="r_a7440b4487fa4d0581a512b5152efb255"><td class="memItemLeft">std::vector&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7440b4487fa4d0581a512b5152efb255">view</a></td></tr>
 <tr class="memdesc:a7440b4487fa4d0581a512b5152efb255"><td class="mdescLeft">&#160;</td><td class="mdescRight">The sorted, filtered view.  <br /></td></tr>
+<tr class="memitem:aa088434d1db6bcc88339c89147fe3382" id="r_aa088434d1db6bcc88339c89147fe3382"><td class="memItemLeft">std::vector&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa088434d1db6bcc88339c89147fe3382">undecided</a></td></tr>
+<tr class="memdesc:aa088434d1db6bcc88339c89147fe3382"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows the filter could neither admit nor reject, source rows ascending. They are in no view.  <br /></td></tr>
 <tr class="memitem:ad9512f66ad3807a4392ef079863c2528" id="r_ad9512f66ad3807a4392ef079863c2528"><td class="memItemLeft"><a class="el" href="../../d8/d7d/structmorph_1_1table_1_1ViewChange.html">ViewChange</a>&#160;</td><td class="memItemRight"><a class="el" href="#ad9512f66ad3807a4392ef079863c2528">change</a></td></tr>
 <tr class="memdesc:ad9512f66ad3807a4392ef079863c2528"><td class="mdescLeft">&#160;</td><td class="mdescRight">From <span class="tt"><a class="el" href="../../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a7d802868c139f5e7083357e673d5ab3d" title="The displayed view the change is computed against.">JobInput::previousView</a></span> to <span class="tt"><a class="el" href="#a7440b4487fa4d0581a512b5152efb255" title="The sorted, filtered view.">view</a></span>.  <br /></td></tr>
 <tr class="memitem:a7a3d8616842aab1d7a3a12dedbab155a" id="r_a7a3d8616842aab1d7a3a12dedbab155a"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a7a3d8616842aab1d7a3a12dedbab155a">fullSort</a> = false</td></tr>
@@ -142,13 +144,17 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:af379f2a0dd7de08ec8e270399f4cb72f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Only the filter's survivors were sorted.  <br /></td></tr>
 <tr class="memitem:afef142673ef7b526b3722c1bbea87f57" id="r_afef142673ef7b526b3722c1bbea87f57"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#afef142673ef7b526b3722c1bbea87f57">repaired</a> = false</td></tr>
 <tr class="memdesc:afef142673ef7b526b3722c1bbea87f57"><td class="mdescLeft">&#160;</td><td class="mdescRight">Updated rows were merged into the previous order.  <br /></td></tr>
+<tr class="memitem:aa89d22d33c8d381e6efebf4161bb0737" id="r_aa89d22d33c8d381e6efebf4161bb0737"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aa89d22d33c8d381e6efebf4161bb0737">filtered</a> = false</td></tr>
+<tr class="memdesc:aa89d22d33c8d381e6efebf4161bb0737"><td class="mdescLeft">&#160;</td><td class="mdescRight">A filter ran over a candidate list.  <br /></td></tr>
 <tr class="memitem:a4d00f6c7d5720ad73903c389b789bdee" id="r_a4d00f6c7d5720ad73903c389b789bdee"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a4d00f6c7d5720ad73903c389b789bdee">keyBuilds</a> = 0</td></tr>
 <tr class="memdesc:a4d00f6c7d5720ad73903c389b789bdee"><td class="mdescLeft">&#160;</td><td class="mdescRight">Key columns built from scratch.  <br /></td></tr>
+<tr class="memitem:ad57feec35cd550656e8dc9c0ec7ab58e" id="r_ad57feec35cd550656e8dc9c0ec7ab58e"><td class="memItemLeft">std::vector&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad57feec35cd550656e8dc9c0ec7ab58e">unmatched</a></td></tr>
+<tr class="memdesc:ad57feec35cd550656e8dc9c0ec7ab58e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The retained rows in <span class="tt"><a class="el" href="#a7440b4487fa4d0581a512b5152efb255" title="The sorted, filtered view.">view</a></span> the filter rejects, source rows ascending.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a finished job hands back to the owner. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00258">258</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00584">584</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a89549d44e0bad26ff75569579534f189" name="a89549d44e0bad26ff75569579534f189"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a89549d44e0bad26ff75569579534f189">&#9670;&#160;</a></span>keys</h2>
@@ -164,7 +170,7 @@ Public Attributes</h2></td></tr>
 
 <p>Key columns by column index, for <span class="tt"><a class="el" href="../../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#ad6730ae7e51f8c684a683b275aae54ce" title="The rows.">JobInput::snapshot</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00260">260</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00586">586</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -182,7 +188,7 @@ Public Attributes</h2></td></tr>
 
 <p>A full order for the chain, to cache, or null. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00588">588</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -200,7 +206,25 @@ Public Attributes</h2></td></tr>
 
 <p>The sorted, filtered view. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00264">264</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00590">590</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa088434d1db6bcc88339c89147fe3382" name="aa088434d1db6bcc88339c89147fe3382"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa088434d1db6bcc88339c89147fe3382">&#9670;&#160;</a></span>undecided</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::uint32_t&gt; morph::table::detail::JobResult::undecided</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The rows the filter could neither admit nor reject, source rows ascending. They are in no view. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00592">592</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -218,7 +242,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d9/d96/structmorph_1_1table_1_1detail_1_1JobInput.html#a7d802868c139f5e7083357e673d5ab3d" title="The displayed view the change is computed against.">JobInput::previousView</a></span> to <span class="tt"><a class="el" href="#a7440b4487fa4d0581a512b5152efb255" title="The sorted, filtered view.">view</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00266">266</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00594">594</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,7 +260,7 @@ Public Attributes</h2></td></tr>
 
 <p>Every source row was sorted. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00268">268</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00596">596</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -254,7 +278,7 @@ Public Attributes</h2></td></tr>
 
 <p>Only the filter's survivors were sorted. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00598">598</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +296,25 @@ Public Attributes</h2></td></tr>
 
 <p>Updated rows were merged into the previous order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00272">272</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00600">600</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa89d22d33c8d381e6efebf4161bb0737" name="aa89d22d33c8d381e6efebf4161bb0737"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa89d22d33c8d381e6efebf4161bb0737">&#9670;&#160;</a></span>filtered</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::table::detail::JobResult::filtered = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>A filter ran over a candidate list. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00602">602</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -290,7 +332,25 @@ Public Attributes</h2></td></tr>
 
 <p>Key columns built from scratch. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00274">274</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00604">604</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad57feec35cd550656e8dc9c0ec7ab58e" name="ad57feec35cd550656e8dc9c0ec7ab58e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad57feec35cd550656e8dc9c0ec7ab58e">&#9670;&#160;</a></span>unmatched</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::uint32_t&gt; morph::table::detail::JobResult::unmatched</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The retained rows in <span class="tt"><a class="el" href="#a7440b4487fa4d0581a512b5152efb255" title="The sorted, filtered view.">view</a></span> the filter rejects, source rows ascending. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00606">606</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>

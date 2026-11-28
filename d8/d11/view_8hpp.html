@@ -128,6 +128,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d8/d11/view_8h
 <code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;functional&gt;</code><br />
+<code>#include &lt;map&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;stdexcept&gt;</code><br />
@@ -136,8 +137,9 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d8/d11/view_8h
 <code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;variant&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
-<code>#include &quot;<a class="el" href="../../d0/df9/runtime_8hpp_source.html">../reactive/runtime.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../dc/d29/reactive_2runtime_8hpp_source.html">../reactive/runtime.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../dd/d5f/signal_8hpp_source.html">../reactive/signal.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../d9/dbe/bands_8hpp_source.html">../table/bands.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d7/d4a/datetime_8hpp_source.html">../util/datetime.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d9/dd9/alignment_8hpp_source.html">alignment.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d4/d51/badge__style_8hpp_source.html">badge_style.hpp</a>&quot;</code><br />
@@ -148,6 +150,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d8/d11/view_8h
 <code>#include &quot;<a class="el" href="../../dd/d2f/input__emphasis_8hpp_source.html">input_emphasis.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../db/d17/page__layout_8hpp_source.html">page_layout.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d1/d86/text__align_8hpp_source.html">text_align.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../d6/dda/value_8hpp_source.html">value.hpp</a>&quot;</code><br />
 </div>
 <p><a href="../../d8/d11/view_8hpp_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
@@ -163,6 +166,10 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A node property: a constant, or a slot — a reactive read, with a stable id when it was given one.  <a href="../../db/d73/classmorph_1_1ui_1_1Prop.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ATableSort" id="r_morph_3A_3Aui_3A_3ATableSort"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/dab/structmorph_1_1ui_1_1TableSort.html">morph::ui::TableSort</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column a table's header marks as sorting the rows, and its direction.  <a href="../../d6/dab/structmorph_1_1ui_1_1TableSort.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ATableColumnGroup" id="r_morph_3A_3Aui_3A_3ATableColumnGroup"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html">morph::ui::TableColumnGroup</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A column group's header, drawn over its columns while they stand side by side in the layout.  <a href="../../d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AMenuEntry" id="r_morph_3A_3Aui_3A_3AMenuEntry"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d3f/structmorph_1_1ui_1_1MenuEntry.html">morph::ui::MenuEntry</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One entry of a menu as a <span class="tt"><a class="el" href="../../d4/dfc/classmorph_1_1ui_1_1MenuWidget.html" title="A menu of commands, with nested submenus.">MenuWidget</a></span> shows it.  <a href="../../d6/d3f/structmorph_1_1ui_1_1MenuEntry.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ASizing" id="r_morph_3A_3Aui_3A_3ASizing"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d1/d89/structmorph_1_1ui_1_1Sizing.html">morph::ui::Sizing</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How much space a widget asks for along one dimension, in backend units (a character cell on the TUI).  <a href="../../d1/d89/structmorph_1_1ui_1_1Sizing.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ALayoutHints" id="r_morph_3A_3Aui_3A_3ALayoutHints"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d30/structmorph_1_1ui_1_1LayoutHints.html">morph::ui::LayoutHints</a></td></tr>
@@ -198,7 +205,7 @@ Classes</h2></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AColumn" id="r_morph_3A_3Aui_3A_3AColumn"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d1/d05/structmorph_1_1ui_1_1Column.html">morph::ui::Column</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Children stacked top to bottom.  <a href="../../d1/d05/structmorph_1_1ui_1_1Column.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ARowSpan" id="r_morph_3A_3Aui_3A_3ARowSpan"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/d72/structmorph_1_1ui_1_1RowSpan.html">morph::ui::RowSpan</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table cell that covers rows below its own: the cell of <a class="el" href="../../d2/d72/structmorph_1_1ui_1_1RowSpan.html#ac6c432d82a9e16f681fd9f3c9512119a" title="column">column</a> in the row that gives it, extended down over <a class="el" href="../../d2/d72/structmorph_1_1ui_1_1RowSpan.html#a5151ec4cff8b5f8c58d9637960819831" title="rows">rows</a> rows counting that row.  <a href="../../d2/d72/structmorph_1_1ui_1_1RowSpan.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table cell that covers cells below and beside its own: the cell of <a class="el" href="../../d2/d72/structmorph_1_1ui_1_1RowSpan.html#ac6c432d82a9e16f681fd9f3c9512119a" title="column">column</a> in the row that gives it, extended down over <a class="el" href="../../d2/d72/structmorph_1_1ui_1_1RowSpan.html#a5151ec4cff8b5f8c58d9637960819831" title="rows">rows</a> rows counting that row, and right over <a class="el" href="../../d2/d72/structmorph_1_1ui_1_1RowSpan.html#a16a94bc6967959c89372999cd5fc4172" title="columns">columns</a> visible columns counting its own.  <a href="../../d2/d72/structmorph_1_1ui_1_1RowSpan.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ARow" id="r_morph_3A_3Aui_3A_3ARow"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d7/da8/structmorph_1_1ui_1_1Row.html">morph::ui::Row</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Children laid out left to right.  <a href="../../d7/da8/structmorph_1_1ui_1_1Row.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AGridCell" id="r_morph_3A_3Aui_3A_3AGridCell"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/d66/structmorph_1_1ui_1_1GridCell.html">morph::ui::GridCell</a></td></tr>
@@ -235,8 +242,40 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The typed model behind <span class="tt"><a class="el" href="#a85c5613ad529665babdb9bf7026d81bc" title="One widget per row of a keyed collection read through a binding (a Query&#39;s value() included).">forEach</a>&lt;RowT&gt;</span> and <span class="tt"><a class="el" href="#acf831cc5b89c22045d627630e96bf21b" title="A table of keyed rows: one Row of cells per row, under the column headers.">table</a>&lt;RowT&gt;</span>.  <a href="../../df/d32/classmorph_1_1ui_1_1detail_1_1TypedForEach.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AVirtualization" id="r_morph_3A_3Aui_3A_3AVirtualization"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/ddd/structmorph_1_1ui_1_1Virtualization.html">morph::ui::Virtualization</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">When a keyed row list realizes a widget only for the rows in or near the visible range, instead of for every row regardless of scroll position. A row's own reactive state (its signal, rebuilt from the session on every change) is unaffected either way and is never released while its key exists; this setting only decides whether a row's mounted widget is also kept alive off-screen.  <a href="../../db/ddd/structmorph_1_1ui_1_1Virtualization.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ATableArrangement" id="r_morph_3A_3Aui_3A_3ATableArrangement"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/dc4/structmorph_1_1ui_1_1TableArrangement.html">morph::ui::TableArrangement</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which of a table's columns show, in which order, how many are pinned, and the widths the user set.  <a href="../../de/dc4/structmorph_1_1ui_1_1TableArrangement.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ABandRun" id="r_morph_3A_3Aui_3A_3ABandRun"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d9c/structmorph_1_1ui_1_1BandRun.html">morph::ui::BandRun</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One part of a header band as the backend draws it: a run of the band's columns that stand together in the layout, on one side of the pinned edge.  <a href="../../d6/d9c/structmorph_1_1ui_1_1BandRun.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ATableHighlight" id="r_morph_3A_3Aui_3A_3ATableHighlight"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/df9/structmorph_1_1ui_1_1TableHighlight.html">morph::ui::TableHighlight</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row a linked chart highlights: its key, and the view row the server has it at.  <a href="../../d0/df9/structmorph_1_1ui_1_1TableHighlight.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ACellRef" id="r_morph_3A_3Aui_3A_3ACellRef"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">morph::ui::CellRef</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell by its row's key and its column's id.  <a href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ACellRange" id="r_morph_3A_3Aui_3A_3ACellRange"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/d8f/structmorph_1_1ui_1_1CellRange.html">morph::ui::CellRange</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A rectangle of cells by its two corners: the rows between the corners' keys' view positions and the columns between their ids' places in the layout, both ends included. A sort or a column move keeps the corners, so the rectangle they span may change, as a spreadsheet's does.  <a href="../../df/d8f/structmorph_1_1ui_1_1CellRange.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AGridFocus" id="r_morph_3A_3Aui_3A_3AGridFocus"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9f/structmorph_1_1ui_1_1GridFocus.html">morph::ui::GridFocus</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A grid's focused cell as the mount shows it: a row by key, or by view position while the row there is not fetched yet, and a column by id.  <a href="../../d2/d9f/structmorph_1_1ui_1_1GridFocus.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AForEach" id="r_morph_3A_3Aui_3A_3AForEach"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/d58/structmorph_1_1ui_1_1ForEach.html">morph::ui::ForEach</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One widget per row of a keyed collection, updated in place when a row with the same key changes.  <a href="../../d2/d58/structmorph_1_1ui_1_1ForEach.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ACellAccent" id="r_morph_3A_3Aui_3A_3ACellAccent"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/d6f/structmorph_1_1ui_1_1CellAccent.html">morph::ui::CellAccent</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a table cell shows beside its text: its tone, its tooltip, and whether its value could not be read.  <a href="../../d2/d6f/structmorph_1_1ui_1_1CellAccent.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AAccentedCell" id="r_morph_3A_3Aui_3A_3AAccentedCell"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/de4/structmorph_1_1ui_1_1AccentedCell.html">morph::ui::AccentedCell</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table cell with an accent: a node a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html#a2635fb3cfc08f2c683cf002a4f6b3c64" title="One cell&#39;s view for the column at an index into Table::columns (which holds every column and does not...">TableSource::cellView</a></span> or <span class="tt">defaultCellView</span> returns. <a class="el" href="../../d1/d57/classmorph_1_1ui_1_1Mounted.html" title="A view tree mounted on a backend: its widgets, built once, and the bindings that keep them current.">Mounted</a> as a cell of a source table, its content is the cell and its accent is bound in the cell's own scope and told to <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a0424fbace744cd65e32f6b002942d4f7" title="Sets what a cell shows beside its text; called after the row&#39;s key, on every change,...">TableWidget::setCellAccent</a></span>; mounted anywhere else, its content is mounted and the accent is not read.  <a href="../../db/de4/structmorph_1_1ui_1_1AccentedCell.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ACellMarks" id="r_morph_3A_3Aui_3A_3ACellMarks"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/d44/structmorph_1_1ui_1_1CellMarks.html">morph::ui::CellMarks</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What marks one cell of an editable table: read-only, changed since the record was loaded, not encoding, being saved, or being recomputed.  <a href="../../d2/d44/structmorph_1_1ui_1_1CellMarks.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AMarkedCell" id="r_morph_3A_3Aui_3A_3AMarkedCell"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d5/d34/structmorph_1_1ui_1_1MarkedCell.html">morph::ui::MarkedCell</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table cell with marks: a node a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html#a2635fb3cfc08f2c683cf002a4f6b3c64" title="One cell&#39;s view for the column at an index into Table::columns (which holds every column and does not...">TableSource::cellView</a></span> returns. <a class="el" href="../../d1/d57/classmorph_1_1ui_1_1Mounted.html" title="A view tree mounted on a backend: its widgets, built once, and the bindings that keep them current.">Mounted</a> as a cell of a source table, its content is the cell and its marks are bound in the cell's own scope and told to <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a527c9164ff1792edb6c39b6cad1b94bb" title="Sets a cell&#39;s marks; called after the row&#39;s key, on every change, and whenever a cell is attached to ...">TableWidget::setCellMarks</a></span> on every change and whenever the cell is attached to a row; mounted anywhere else, its content is mounted and the marks are not read. Its content may be an <span class="tt"><a class="el" href="../../db/de4/structmorph_1_1ui_1_1AccentedCell.html" title="A table cell with an accent: a node a TableSource::cellView or defaultCellView returns....">AccentedCell</a></span>, whose accent is bound in the same scope.  <a href="../../d5/d34/structmorph_1_1ui_1_1MarkedCell.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ARowMarks" id="r_morph_3A_3Aui_3A_3ARowMarks"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d0a/structmorph_1_1ui_1_1RowMarks.html">morph::ui::RowMarks</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What marks a whole row: it is being worked on, it is locked by someone else, or it is kept in view although it no longer matches the filter. A row's marks do not vary by cell, so its row look carries them.  <a href="../../dc/d0a/structmorph_1_1ui_1_1RowMarks.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AKeyMoves" id="r_morph_3A_3Aui_3A_3AKeyMoves"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/d5b/structmorph_1_1ui_1_1KeyMoves.html">morph::ui::KeyMoves</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows whose keys an action changed, for the mount to move what it holds by key: its focus and its highlighted row. A generation the mount has applied is not applied again.  <a href="../../d9/d5b/structmorph_1_1ui_1_1KeyMoves.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ATableRowLook" id="r_morph_3A_3Aui_3A_3ATableRowLook"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/dd7/structmorph_1_1ui_1_1TableRowLook.html">morph::ui::TableRowLook</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's own parts beyond its cells, for a table mounted over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span>: built once per realized row key, bound in the row's scope. Nothing per cell is carried here.  <a href="../../d2/dd7/structmorph_1_1ui_1_1TableRowLook.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ATableSource" id="r_morph_3A_3Aui_3A_3ATableSource"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html">morph::ui::TableSource</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a table's rows come from when they come by view index: the rows, and cells as the mount builds them.  <a href="../../da/d37/structmorph_1_1ui_1_1TableSource.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AStatusEntry" id="r_morph_3A_3Aui_3A_3AStatusEntry"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d5/da7/structmorph_1_1ui_1_1StatusEntry.html">morph::ui::StatusEntry</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A choice the status line offers beside its text, as a button the user may choose.  <a href="../../d5/da7/structmorph_1_1ui_1_1StatusEntry.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3ATableStatus" id="r_morph_3A_3Aui_3A_3ATableStatus"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d94/structmorph_1_1ui_1_1TableStatus.html">morph::ui::TableStatus</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table's status line: its counts, the state of its fetches and levels, and the latest message.  <a href="../../dc/d94/structmorph_1_1ui_1_1TableStatus.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ATableColumn" id="r_morph_3A_3Aui_3A_3ATableColumn"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/ddf/structmorph_1_1ui_1_1TableColumn.html">morph::ui::TableColumn</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One column of a <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html" title="Keyed rows of cells under column headers. Each row&#39;s view is a Row whose children are the cells,...">Table</a></span>.  <a href="../../df/ddf/structmorph_1_1ui_1_1TableColumn.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ATable" id="r_morph_3A_3Aui_3A_3ATable"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html">morph::ui::Table</a></td></tr>
@@ -413,6 +452,21 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#a47d65c67ab9868b92ac5a9147779ba9fae3cf5ac19407b1a62c6fccaff675a53b">Descending</a>
  }</td></tr>
 <tr class="memdesc:a47d65c67ab9868b92ac5a9147779ba9f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which way a table is sorted by a column.  <a href="#a47d65c67ab9868b92ac5a9147779ba9f">More...</a><br /></td></tr>
+<tr class="memitem:af32b92b6bd33e889ccc6726414c9b665" id="r_af32b92b6bd33e889ccc6726414c9b665"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#af32b92b6bd33e889ccc6726414c9b665">morph::ui::HeaderClick</a> : std::uint8_t { <a class="el" href="#af32b92b6bd33e889ccc6726414c9b665a4cd8413207629a963225f4314b53adcd">Plain</a>
+, <a class="el" href="#af32b92b6bd33e889ccc6726414c9b665a825a3d98017bab11815ad2817201324c">Shift</a>
+ }</td></tr>
+<tr class="memdesc:af32b92b6bd33e889ccc6726414c9b665"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a click on a sortable header, or <span class="tt">Enter</span> or <span class="tt">Space</span> on a focused one, was modified.  <a href="#af32b92b6bd33e889ccc6726414c9b665">More...</a><br /></td></tr>
+<tr class="memitem:afed2f34bf39fe2750f63cffe1927a750" id="r_afed2f34bf39fe2750f63cffe1927a750"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#afed2f34bf39fe2750f63cffe1927a750">morph::ui::KeyOutcome</a> : std::uint8_t { <a class="el" href="#afed2f34bf39fe2750f63cffe1927a750a827211270de454ea3e0df8f57995efed">Handled</a>
+, <a class="el" href="#afed2f34bf39fe2750f63cffe1927a750ad96143ba1b15645919cea00ec9d1be62">Ignored</a>
+, <a class="el" href="#afed2f34bf39fe2750f63cffe1927a750a05f4155fe893b3b637bad5b7e6e20c0a">FocusNext</a>
+, <a class="el" href="#afed2f34bf39fe2750f63cffe1927a750aa0dd6308c50522ccc6d31686bcd9073e">FocusPrevious</a>
+ }</td></tr>
+<tr class="memdesc:afed2f34bf39fe2750f63cffe1927a750"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a table's key handler did with a chord.  <a href="#afed2f34bf39fe2750f63cffe1927a750">More...</a><br /></td></tr>
+<tr class="memitem:a71205b58489fd1c7702014195e702007" id="r_a71205b58489fd1c7702014195e702007"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a71205b58489fd1c7702014195e702007">morph::ui::CellLoad</a> : std::uint8_t { <a class="el" href="#a71205b58489fd1c7702014195e702007a7381d487d18845b379422325c0a768d6">Loaded</a>
+, <a class="el" href="#a71205b58489fd1c7702014195e702007aa5ae20aa7fda5bd38bf0dce98e65bd2d">Unloaded</a>
+, <a class="el" href="#a71205b58489fd1c7702014195e702007ad7c8c85bf79bbe1b7188497c32c3b0ca">Failed</a>
+ }</td></tr>
+<tr class="memdesc:a71205b58489fd1c7702014195e702007"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a cell's value is here, for a table mounted over a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span>: read from the row's <span class="tt"><a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a0a264ebfefafd8b4256a2341cc7ce2c8" title="The levels not loaded for the row at a view index, and which of them failed.">TableRows::unloadedLevels</a></span> and the level of the cell's column.  <a href="#a71205b58489fd1c7702014195e702007">More...</a><br /></td></tr>
 <tr class="memitem:a4895b959624a0e401159d80a03c07cd7" id="r_a4895b959624a0e401159d80a03c07cd7"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a4895b959624a0e401159d80a03c07cd7">morph::ui::CaptionPlacement</a> : std::uint8_t { <a class="el" href="#a4895b959624a0e401159d80a03c07cd7a4457981bf51ac9aea27bc33c2455b74a">Beside</a>
 , <a class="el" href="#a4895b959624a0e401159d80a03c07cd7a5b469fd01889ec12f1e84c6e66829fc1">Above</a>
  }</td></tr>
@@ -423,6 +477,10 @@ Functions</h2></td></tr>
 <tr class="memitem:afe853c762b44f650b9af349a90268916" id="r_afe853c762b44f650b9af349a90268916"><td class="memTemplParams" colspan="2">template&lt;typename F&gt; </td></tr>
 <tr class="memitem:afe853c762b44f650b9af349a90268916 template"><td class="memItemLeft"><a class="el" href="../../d7/d69/structmorph_1_1ui_1_1SlotBinding.html">SlotBinding</a>&lt; std::decay_t&lt; F &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afe853c762b44f650b9af349a90268916">morph::ui::slot</a> (<a class="el" href="#aed6afd4774d6752d919d24c3e08d4065">SlotId</a> slotId, F &amp;&amp;read)</td></tr>
 <tr class="memdesc:afe853c762b44f650b9af349a90268916"><td class="mdescLeft">&#160;</td><td class="mdescRight">A slot with an id.  <br /></td></tr>
+<tr class="memitem:a3e67928cef1d0a65b4f03b08c4625d4a" id="r_a3e67928cef1d0a65b4f03b08c4625d4a"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a3e67928cef1d0a65b4f03b08c4625d4a">morph::ui::sortMarkText</a> (<a class="el" href="#a47d65c67ab9868b92ac5a9147779ba9f">SortDirection</a> direction, std::size_t place, std::size_t count)</td></tr>
+<tr class="memdesc:a3e67928cef1d0a65b4f03b08c4625d4a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The mark a header draws after its label for one key of the sort chain.  <br /></td></tr>
+<tr class="memitem:a91476d97bb87956f4f02e0e274c1c355" id="r_a91476d97bb87956f4f02e0e274c1c355"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a91476d97bb87956f4f02e0e274c1c355">morph::ui::sortDescription</a> (<a class="el" href="#a47d65c67ab9868b92ac5a9147779ba9f">SortDirection</a> direction, std::size_t place, std::size_t count)</td></tr>
+<tr class="memdesc:a91476d97bb87956f4f02e0e274c1c355"><td class="mdescLeft">&#160;</td><td class="mdescRight">A sorted header's accessible description, for one key of the sort chain; both backends set it from this and nothing else.  <br /></td></tr>
 <tr class="memitem:afc8c00853770fef86dfc343e8bbc9472" id="r_afc8c00853770fef86dfc343e8bbc9472"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#afc8c00853770fef86dfc343e8bbc9472">morph::ui::spansText</a> (std::vector&lt; <a class="el" href="../../d7/d59/structmorph_1_1ui_1_1TextSpan.html">TextSpan</a> &gt; const &amp;spans)</td></tr>
 <tr class="memdesc:afc8c00853770fef86dfc343e8bbc9472"><td class="mdescLeft">&#160;</td><td class="mdescRight">The characters a list of runs shows, joined in order: what assistive technology and a probe read.  <br /></td></tr>
 <tr class="memitem:ab2af508a04a46458578e47351c7010f5" id="r_ab2af508a04a46458578e47351c7010f5"><td class="memItemLeft">constexpr int&#160;</td><td class="memItemRight"><a class="el" href="#ab2af508a04a46458578e47351c7010f5">morph::ui::spacingStep</a> (int value) noexcept</td></tr>
@@ -434,6 +492,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:af3ac51f2206acd9b65bd704485a54838"><td class="mdescLeft">&#160;</td><td class="mdescRight">Wraps one node aggregate into a shared node.  <br /></td></tr>
 <tr class="memitem:aad8adfeaad75b31095ad25cdff3b0888" id="r_aad8adfeaad75b31095ad25cdff3b0888"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#aad8adfeaad75b31095ad25cdff3b0888">morph::ui::text</a> (<a class="el" href="../../dd/dfe/structmorph_1_1ui_1_1Text.html">Text</a> spec)</td></tr>
 <tr class="memdesc:aad8adfeaad75b31095ad25cdff3b0888"><td class="mdescLeft">&#160;</td><td class="mdescRight">Static or bound text.  <br /></td></tr>
+<tr class="memitem:aa492cdfdf9294a4785127547cb7e3edc" id="r_aa492cdfdf9294a4785127547cb7e3edc"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa492cdfdf9294a4785127547cb7e3edc">morph::ui::accentedCell</a> (<a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a> content, <a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; <a class="el" href="../../d2/d6f/structmorph_1_1ui_1_1CellAccent.html">CellAccent</a> &gt; accent)</td></tr>
+<tr class="memdesc:aa492cdfdf9294a4785127547cb7e3edc"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table cell with an accent.  <br /></td></tr>
+<tr class="memitem:a748ab76de97cee0a31059b33b15e984d" id="r_a748ab76de97cee0a31059b33b15e984d"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#a748ab76de97cee0a31059b33b15e984d">morph::ui::markedCell</a> (<a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a> content, <a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; <a class="el" href="../../d2/d44/structmorph_1_1ui_1_1CellMarks.html">CellMarks</a> &gt; marks)</td></tr>
+<tr class="memdesc:a748ab76de97cee0a31059b33b15e984d"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table cell with marks.  <br /></td></tr>
 <tr class="memitem:afd941e96ab56172a812420bc0b3c8183" id="r_afd941e96ab56172a812420bc0b3c8183"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#afd941e96ab56172a812420bc0b3c8183">morph::ui::button</a> (<a class="el" href="../../d2/d47/structmorph_1_1ui_1_1Button.html">Button</a> spec)</td></tr>
 <tr class="memdesc:afd941e96ab56172a812420bc0b3c8183"><td class="mdescLeft">&#160;</td><td class="mdescRight">A push button.  <br /></td></tr>
 <tr class="memitem:a2c8c9dbe2077ddffbb7285e93497ccc4" id="r_a2c8c9dbe2077ddffbb7285e93497ccc4"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2c8c9dbe2077ddffbb7285e93497ccc4">morph::ui::textInput</a> (<a class="el" href="../../d3/dbc/structmorph_1_1ui_1_1TextInput.html">TextInput</a> spec)</td></tr>
@@ -446,6 +508,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:a7604d06fa5802c96e31050ee7ec2a1e3"><td class="mdescLeft">&#160;</td><td class="mdescRight">A list of commands.  <br /></td></tr>
 <tr class="memitem:a2e0b69fba76cbc2b3df8ba03895cf808" id="r_a2e0b69fba76cbc2b3df8ba03895cf808"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2e0b69fba76cbc2b3df8ba03895cf808">morph::ui::column</a> (<a class="el" href="../../d1/d05/structmorph_1_1ui_1_1Column.html">Column</a> spec)</td></tr>
 <tr class="memdesc:a2e0b69fba76cbc2b3df8ba03895cf808"><td class="mdescLeft">&#160;</td><td class="mdescRight">Children stacked top to bottom.  <br /></td></tr>
+<tr class="memitem:a9dfcf54def2093f777be33dd1714b57a" id="r_a9dfcf54def2093f777be33dd1714b57a"><td class="memItemLeft"><a class="el" href="../../dc/d30/structmorph_1_1ui_1_1LayoutHints.html">LayoutHints</a>&#160;</td><td class="memItemRight"><a class="el" href="#a9dfcf54def2093f777be33dd1714b57a">morph::ui::wrappedTableLayout</a> (<a class="el" href="../../dc/d30/structmorph_1_1ui_1_1LayoutHints.html">LayoutHints</a> placed)</td></tr>
+<tr class="memdesc:a9dfcf54def2093f777be33dd1714b57a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The layout of a table inside the column that takes its place, which holds the table's own layout. The table fills the column across, and along it unless its height is fixed or a stretch: a share of a row is the column's to take (a column's child takes none), and a row offers to fill its height to the column, not to the table inside it, so a content height stretches within the column, which is as tall as the table is or as its row makes it. Placement in the parent (<span class="tt">alignSelf</span>, <span class="tt">bleed</span>) is the column's alone.  <br /></td></tr>
+<tr class="memitem:af05727e849ff23b6801fb6b391eff468" id="r_af05727e849ff23b6801fb6b391eff468"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#af05727e849ff23b6801fb6b391eff468">morph::ui::besideTable</a> (<a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html">Common</a> &amp;placed, std::vector&lt; <a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a> &gt; beside, std::function&lt; <a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>()&gt; const &amp;table)</td></tr>
+<tr class="memdesc:af05727e849ff23b6801fb6b391eff468"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table with other nodes under it, in a column that takes the table's place: the column takes the table's visibility and layout, the table <span class="tt"><a class="el" href="#a9dfcf54def2093f777be33dd1714b57a" title="The layout of a table inside the column that takes its place, which holds the table&#39;s own layout....">wrappedTableLayout</a></span> within it, and every other common property stays on the table alone, so its test id and the element id a focus request finds name the table. The column has no gap, so a node that draws nothing in place (a dialog) adds no space.  <br /></td></tr>
 <tr class="memitem:ac8be7e558ce139d1bfaaaeebc458bc9e" id="r_ac8be7e558ce139d1bfaaaeebc458bc9e"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#ac8be7e558ce139d1bfaaaeebc458bc9e">morph::ui::row</a> (<a class="el" href="../../d7/da8/structmorph_1_1ui_1_1Row.html">Row</a> spec)</td></tr>
 <tr class="memdesc:ac8be7e558ce139d1bfaaaeebc458bc9e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Children laid out left to right.  <br /></td></tr>
 <tr class="memitem:a1b3c921ce2a6f18f482f6022a88ef42d" id="r_a1b3c921ce2a6f18f482f6022a88ef42d"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#a1b3c921ce2a6f18f482f6022a88ef42d">morph::ui::grid</a> (<a class="el" href="../../de/d85/structmorph_1_1ui_1_1Grid.html">Grid</a> spec)</td></tr>
@@ -516,6 +582,8 @@ requires std::is_enum_v&lt;E&gt;</td></tr>
 <tr class="memitem:a4400bff106cad6dffe2a86cacdfe12dc" id="r_a4400bff106cad6dffe2a86cacdfe12dc"><td class="memTemplParams" colspan="2">template&lt;typename RowT&gt; </td></tr>
 <tr class="memitem:a4400bff106cad6dffe2a86cacdfe12dc template"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#a4400bff106cad6dffe2a86cacdfe12dc">morph::ui::table</a> (std::vector&lt; <a class="el" href="../../df/ddf/structmorph_1_1ui_1_1TableColumn.html">TableColumn</a> &gt; columns, std::function&lt; std::vector&lt; RowT &gt;()&gt; rows, std::function&lt; <a class="el" href="#aced394ae55a9af2d993a520a69c2fde2">Key</a>(RowT const &amp;)&gt; keyOf, std::function&lt; <a class="el" href="../../da/d6d/structmorph_1_1ui_1_1TableRowView.html">TableRowView</a>(<a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; RowT &gt; const &amp;)&gt; rowView, <a class="el" href="../../d7/d25/structmorph_1_1ui_1_1TableOptions.html">TableOptions</a> options={})</td></tr>
 <tr class="memdesc:a4400bff106cad6dffe2a86cacdfe12dc"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table of keyed rows whose row view gives each row its tone as well as its cells.  <br /></td></tr>
+<tr class="memitem:aa2891f2aa027a3b632ce82c1436e8c60" id="r_aa2891f2aa027a3b632ce82c1436e8c60"><td class="memItemLeft"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa2891f2aa027a3b632ce82c1436e8c60">morph::ui::table</a> (std::vector&lt; <a class="el" href="../../df/ddf/structmorph_1_1ui_1_1TableColumn.html">TableColumn</a> &gt; columns, <a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html">TableSource</a> source, <a class="el" href="../../d7/d25/structmorph_1_1ui_1_1TableOptions.html">TableOptions</a> options={})</td></tr>
+<tr class="memdesc:aa2891f2aa027a3b632ce82c1436e8c60"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table whose rows come by view index from a <span class="tt"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html" title="Where a table&#39;s rows come from when they come by view index: the rows, and cells as the mount builds ...">TableSource</a></span>: the mount realizes the rows in and near view, builds each cell from its column's view, and keeps a row's widget when the row moves.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -542,7 +610,7 @@ Variables</h2></td></tr>
 
 <p>A widget event handler taking no arguments. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00039">39</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00042">42</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -561,7 +629,7 @@ Variables</h2></td></tr>
 <p>The identity of a Switch case, a Select option, a ForEach or Table row and a drag payload. </p>
 <p>Never a floating-point number: morph ids can exceed 2^53. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00044">44</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -580,7 +648,7 @@ Variables</h2></td></tr>
 <p>The stable identity of a slot: a bound property a renderer can refer to by number. </p>
 <p>Whoever builds the tree assigns slot ids; the interpreter numbers every bound property of a document, and a code-generating renderer names the value it reads after it (<span class="tt">v.s17</span>). <span class="tt">Mounted</span> does not use them. A slot made from a bare callable has no id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00051">51</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -598,7 +666,7 @@ Variables</h2></td></tr>
 
 <p>A view-tree node: immutable, shared data. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00564">564</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00647">647</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -653,7 +721,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00240">240</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00243">243</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -687,7 +755,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00265">265</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -721,7 +789,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00269">269</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00272">272</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -753,7 +821,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00279">279</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -785,7 +853,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00282">282</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -817,7 +885,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00288">288</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00291">291</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -849,7 +917,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00294">294</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00297">297</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -887,7 +955,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00300">300</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00303">303</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -919,7 +987,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00309">309</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00312">312</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -955,7 +1023,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00315">315</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00318">318</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -989,7 +1057,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00323">323</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00326">326</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1023,7 +1091,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00330">330</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00333">333</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1055,7 +1123,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00337">337</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00340">340</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1089,7 +1157,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00343">343</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00346">346</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1121,7 +1189,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00352">352</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00355">355</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1153,7 +1221,109 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00359">359</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00362">362</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af32b92b6bd33e889ccc6726414c9b665" name="af32b92b6bd33e889ccc6726414c9b665"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af32b92b6bd33e889ccc6726414c9b665">&#9670;&#160;</a></span>HeaderClick</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#af32b92b6bd33e889ccc6726414c9b665">morph::ui::HeaderClick</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How a click on a sortable header, or <span class="tt">Enter</span> or <span class="tt">Space</span> on a focused one, was modified. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="af32b92b6bd33e889ccc6726414c9b665a4cd8413207629a963225f4314b53adcd" name="af32b92b6bd33e889ccc6726414c9b665a4cd8413207629a963225f4314b53adcd"></a>Plain&#160;</td><td class="fielddoc"><p>No modifier: sort by the column alone. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="af32b92b6bd33e889ccc6726414c9b665a825a3d98017bab11815ad2817201324c" name="af32b92b6bd33e889ccc6726414c9b665a825a3d98017bab11815ad2817201324c"></a>Shift&#160;</td><td class="fielddoc"><p><span class="tt">Shift</span> held: add the column to the sort chain, or flip its direction where it is in it. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00380">380</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="afed2f34bf39fe2750f63cffe1927a750" name="afed2f34bf39fe2750f63cffe1927a750"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afed2f34bf39fe2750f63cffe1927a750">&#9670;&#160;</a></span>KeyOutcome</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#afed2f34bf39fe2750f63cffe1927a750">morph::ui::KeyOutcome</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>What a table's key handler did with a chord. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="afed2f34bf39fe2750f63cffe1927a750a827211270de454ea3e0df8f57995efed" name="afed2f34bf39fe2750f63cffe1927a750a827211270de454ea3e0df8f57995efed"></a>Handled&#160;</td><td class="fielddoc"><p>The table took the key. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="afed2f34bf39fe2750f63cffe1927a750ad96143ba1b15645919cea00ec9d1be62" name="afed2f34bf39fe2750f63cffe1927a750ad96143ba1b15645919cea00ec9d1be62"></a>Ignored&#160;</td><td class="fielddoc"><p>The table did not take it. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="afed2f34bf39fe2750f63cffe1927a750a05f4155fe893b3b637bad5b7e6e20c0a" name="afed2f34bf39fe2750f63cffe1927a750a05f4155fe893b3b637bad5b7e6e20c0a"></a>FocusNext&#160;</td><td class="fielddoc"><p>Focus leaves the table for the next control of the focus chain. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="afed2f34bf39fe2750f63cffe1927a750aa0dd6308c50522ccc6d31686bcd9073e" name="afed2f34bf39fe2750f63cffe1927a750aa0dd6308c50522ccc6d31686bcd9073e"></a>FocusPrevious&#160;</td><td class="fielddoc"><p>Focus leaves the table for the previous control of the focus chain. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01396">1396</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a71205b58489fd1c7702014195e702007" name="a71205b58489fd1c7702014195e702007"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a71205b58489fd1c7702014195e702007">&#9670;&#160;</a></span>CellLoad</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a71205b58489fd1c7702014195e702007">morph::ui::CellLoad</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether a cell's value is here, for a table mounted over a <span class="tt">TableSource</span>: read from the row's <span class="tt">TableRows::unloadedLevels</span> and the level of the cell's column. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a71205b58489fd1c7702014195e702007a7381d487d18845b379422325c0a768d6" name="a71205b58489fd1c7702014195e702007a7381d487d18845b379422325c0a768d6"></a>Loaded&#160;</td><td class="fielddoc"><p>The value is here, or the column has no level. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a71205b58489fd1c7702014195e702007aa5ae20aa7fda5bd38bf0dce98e65bd2d" name="a71205b58489fd1c7702014195e702007aa5ae20aa7fda5bd38bf0dce98e65bd2d"></a>Unloaded&#160;</td><td class="fielddoc"><p>The column's level has not loaded for the row: a placeholder of a fixed width. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a71205b58489fd1c7702014195e702007ad7c8c85bf79bbe1b7188497c32c3b0ca" name="a71205b58489fd1c7702014195e702007ad7c8c85bf79bbe1b7188497c32c3b0ca"></a>Failed&#160;</td><td class="fielddoc"><p>The column's level failed to load for the row: an error mark of the same width. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01425">1425</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1185,7 +1355,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01572">1572</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02105">2105</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1235,7 +1405,101 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>What a <span class="tt">Prop</span> takes as a slot with <code class="param">slotId</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00069">69</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00072">72</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3e67928cef1d0a65b4f03b08c4625d4a" name="a3e67928cef1d0a65b4f03b08c4625d4a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3e67928cef1d0a65b4f03b08c4625d4a">&#9670;&#160;</a></span>sortMarkText()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::sortMarkText </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a47d65c67ab9868b92ac5a9147779ba9f">SortDirection</a></td>          <td class="paramname"><span class="paramname"><em>direction</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>place</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>count</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The mark a header draws after its label for one key of the sort chain. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">direction</td><td>The key's direction. </td></tr>
+    <tr><td class="paramname">place</td><td>The key's place in the chain, from 1. </td></tr>
+    <tr><td class="paramname">count</td><td>How many keys the chain holds. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">" ▲"</span> or <span class="tt">" ▼"</span> for a chain of one key, else the arrow followed by <code class="param">place</code>, such as <span class="tt">" ▲2"</span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00391">391</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a91476d97bb87956f4f02e0e274c1c355" name="a91476d97bb87956f4f02e0e274c1c355"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a91476d97bb87956f4f02e0e274c1c355">&#9670;&#160;</a></span>sortDescription()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::sortDescription </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a47d65c67ab9868b92ac5a9147779ba9f">SortDirection</a></td>          <td class="paramname"><span class="paramname"><em>direction</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>place</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>count</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A sorted header's accessible description, for one key of the sort chain; both backends set it from this and nothing else. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">direction</td><td>The key's direction. </td></tr>
+    <tr><td class="paramname">place</td><td>The key's place in the chain, from 1. </td></tr>
+    <tr><td class="paramname">count</td><td>How many keys the chain holds. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">"sorted ascending"</span> or <span class="tt">"sorted descending"</span> for a chain of one key, else, for example, <span class="tt">"sorted ascending, key 2 of 3"</span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00406">406</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1271,7 +1535,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Their text, joined. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00553">553</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00636">636</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1307,7 +1571,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><code class="param">value</code> clamped to <span class="tt">[0, kMaxSpacingStep]</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00770">770</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00853">853</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1343,7 +1607,7 @@ template&lt;typename F&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>It, with both steps in <span class="tt">[0, kMaxSpacingStep]</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00799">799</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00882">882</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1387,7 +1651,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The shared node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01766">1766</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02299">2299</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1423,7 +1687,101 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01775">1775</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02308">2308</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa492cdfdf9294a4785127547cb7e3edc" name="aa492cdfdf9294a4785127547cb7e3edc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa492cdfdf9294a4785127547cb7e3edc">&#9670;&#160;</a></span>accentedCell()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">Node morph::ui::accentedCell </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a></td>          <td class="paramname"><span class="paramname"><em>content</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; <a class="el" href="../../d2/d6f/structmorph_1_1ui_1_1CellAccent.html">CellAccent</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>accent</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A table cell with an accent. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">content</td><td>The cell's content; must not be null. </td></tr>
+    <tr><td class="paramname">accent</td><td>The accent. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when <code class="param">content</code> is null. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02315">2315</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a748ab76de97cee0a31059b33b15e984d" name="a748ab76de97cee0a31059b33b15e984d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a748ab76de97cee0a31059b33b15e984d">&#9670;&#160;</a></span>markedCell()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">Node morph::ui::markedCell </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a></td>          <td class="paramname"><span class="paramname"><em>content</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; <a class="el" href="../../d2/d44/structmorph_1_1ui_1_1CellMarks.html">CellMarks</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>marks</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A table cell with marks. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">content</td><td>The cell's content; must not be null. </td></tr>
+    <tr><td class="paramname">marks</td><td>The marks. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when <code class="param">content</code> is null. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02327">2327</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1459,7 +1817,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01780">1780</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02337">2337</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1495,7 +1853,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01785">1785</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02342">2342</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1531,7 +1889,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01790">1790</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02347">2347</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1567,7 +1925,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01795">1795</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02352">2352</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1603,7 +1961,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01800">1800</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02357">2357</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1639,7 +1997,90 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01805">1805</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02362">2362</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9dfcf54def2093f777be33dd1714b57a" name="a9dfcf54def2093f777be33dd1714b57a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9dfcf54def2093f777be33dd1714b57a">&#9670;&#160;</a></span>wrappedTableLayout()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">LayoutHints morph::ui::wrappedTableLayout </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/d30/structmorph_1_1ui_1_1LayoutHints.html">LayoutHints</a></td>          <td class="paramname"><span class="paramname"><em>placed</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The layout of a table inside the column that takes its place, which holds the table's own layout. The table fills the column across, and along it unless its height is fixed or a stretch: a share of a row is the column's to take (a column's child takes none), and a row offers to fill its height to the column, not to the table inside it, so a content height stretches within the column, which is as tall as the table is or as its row makes it. Placement in the parent (<span class="tt">alignSelf</span>, <span class="tt">bleed</span>) is the column's alone. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">placed</td><td>The table's own layout. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The layout the table takes inside the column. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02371">2371</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="af05727e849ff23b6801fb6b391eff468" name="af05727e849ff23b6801fb6b391eff468"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af05727e849ff23b6801fb6b391eff468">&#9670;&#160;</a></span>besideTable()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">Node morph::ui::besideTable </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html">Common</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>placed</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>beside</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; <a class="el" href="#abe522dc03ec89569730174a647f1da39">Node</a>()&gt; const &amp;</td>          <td class="paramname"><span class="paramname"><em>table</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A table with other nodes under it, in a column that takes the table's place: the column takes the table's visibility and layout, the table <span class="tt">wrappedTableLayout</span> within it, and every other common property stays on the table alone, so its test id and the element id a focus request finds name the table. The column has no gap, so a node that draws nothing in place (a dialog) adds no space. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">placed</td><td>The table's common properties; its layout becomes the one inside the column. </td></tr>
+    <tr><td class="paramname">beside</td><td>The nodes under the table, in order. </td></tr>
+    <tr><td class="paramname">table</td><td>Makes the table, after <code class="param">placed</code> is changed. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The column. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02391">2391</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1675,7 +2116,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01810">1810</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02406">2406</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1711,7 +2152,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01815">1815</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02411">2411</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1747,7 +2188,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01820">1820</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02416">2416</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1783,7 +2224,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01825">1825</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02421">2421</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1819,7 +2260,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01830">1830</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02426">2426</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1855,7 +2296,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01835">1835</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02431">2431</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1891,7 +2332,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01840">1840</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02436">2436</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1927,7 +2368,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01845">1845</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02441">2441</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1963,7 +2404,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01850">1850</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02446">2446</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -1999,7 +2440,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01855">1855</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02451">2451</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2035,7 +2476,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01860">1860</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02456">2456</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2071,7 +2512,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01865">1865</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02461">2461</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2107,7 +2548,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01870">1870</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02466">2466</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2143,7 +2584,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01875">1875</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02471">2471</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2179,7 +2620,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01880">1880</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02476">2476</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2215,7 +2656,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01885">1885</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02481">2481</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2251,7 +2692,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01890">1890</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02486">2486</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2287,7 +2728,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01895">1895</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02491">2491</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2323,7 +2764,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01900">1900</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02496">2496</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2359,7 +2800,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01905">1905</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02501">2501</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2395,7 +2836,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01910">1910</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02506">2506</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2431,7 +2872,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01915">1915</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02511">2511</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2467,7 +2908,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01920">1920</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02516">2516</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2503,7 +2944,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01925">1925</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02521">2521</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2539,7 +2980,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01930">1930</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02526">2526</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2575,7 +3016,7 @@ template&lt;typename Kind&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01935">1935</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02531">2531</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2617,7 +3058,7 @@ template&lt;typename Kind&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01942">1942</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02538">2538</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2679,7 +3120,7 @@ requires std::is_enum_v&lt;E&gt;</div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01961">1961</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02557">2557</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2770,7 +3211,7 @@ template&lt;typename RowT&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01995">1995</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02591">2591</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -2861,12 +3302,12 @@ template&lt;typename RowT&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02022">2022</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02618">2618</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
 <a id="acf831cc5b89c22045d627630e96bf21b" name="acf831cc5b89c22045d627630e96bf21b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#acf831cc5b89c22045d627630e96bf21b">&#9670;&#160;</a></span>table() <span class="overload">[1/2]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#acf831cc5b89c22045d627630e96bf21b">&#9670;&#160;</a></span>table() <span class="overload">[1/3]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -2934,12 +3375,12 @@ template&lt;typename RowT&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02087">2087</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02765">2765</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
 <a id="a4400bff106cad6dffe2a86cacdfe12dc" name="a4400bff106cad6dffe2a86cacdfe12dc"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a4400bff106cad6dffe2a86cacdfe12dc">&#9670;&#160;</a></span>table() <span class="overload">[2/2]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a4400bff106cad6dffe2a86cacdfe12dc">&#9670;&#160;</a></span>table() <span class="overload">[2/3]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -3007,7 +3448,60 @@ template&lt;typename RowT&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02115">2115</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02793">2793</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aa2891f2aa027a3b632ce82c1436e8c60" name="aa2891f2aa027a3b632ce82c1436e8c60"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa2891f2aa027a3b632ce82c1436e8c60">&#9670;&#160;</a></span>table() <span class="overload">[3/3]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">Node morph::ui::table </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="../../df/ddf/structmorph_1_1ui_1_1TableColumn.html">TableColumn</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../da/d37/structmorph_1_1ui_1_1TableSource.html">TableSource</a></td>          <td class="paramname"><span class="paramname"><em>source</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d7/d25/structmorph_1_1ui_1_1TableOptions.html">TableOptions</a></td>          <td class="paramname"><span class="paramname"><em>options</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A table whose rows come by view index from a <span class="tt">TableSource</span>: the mount realizes the rows in and near view, builds each cell from its column's view, and keeps a row's widget when the row moves. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">columns</td><td>The columns, in order. </td></tr>
+    <tr><td class="paramname">source</td><td>The rows, the cells and the row's own parts. </td></tr>
+    <tr><td class="paramname">options</td><td>Selection, sorting, the status line and <span class="tt">Common</span>; its <span class="tt">source</span> is replaced by <code class="param">source</code>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The node. </dd></dl>
+<dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname">std::invalid_argument</td><td>when <code class="param">source</code> has no rows or no cell view. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02879">2879</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -3034,7 +3528,7 @@ template&lt;typename RowT&gt; </div>
 
 <p>The largest spacing step: a <span class="tt">gap</span> or <span class="tt">padding</span> names a step from 0 (none) to this, which each backend maps to its own distance (the theme's <span class="tt">space.&lt;step&gt;</span> on Qt Quick, cells on the terminal). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00765">765</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00848">848</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

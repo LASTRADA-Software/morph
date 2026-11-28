@@ -160,14 +160,14 @@ requires detail::Literal&lt;L&gt;</td></tr>
 requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt;</td></tr>
 <tr class="memitem:a4d04e3e97deea861d318b15d0b143e1b template"><td class="memItemLeft"><a class="el" href="../../d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html">QueryHandle</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a4d04e3e97deea861d318b15d0b143e1b">query</a> (std::string const &amp;name, <a class="el" href="../../d3/d2c/classmorph_1_1ui_1_1author_1_1ModelHandle.html">ModelHandle</a>&lt; Model &gt; const &amp;model, <a class="el" href="../../df/d42/classmorph_1_1ui_1_1author_1_1Body.html">Body</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt; const &amp;body={}, <a class="el" href="../../d7/d92/structmorph_1_1ui_1_1author_1_1QueryOptions.html">QueryOptions</a> const &amp;options={})</td></tr>
 <tr class="memdesc:a4d04e3e97deea861d318b15d0b143e1b"><td class="mdescLeft">&#160;</td><td class="mdescRight">A query (spec 5 §5).  <br /></td></tr>
-<tr class="memitem:ad91b00a47c4936b4faf3bf77fd8c1106" id="r_ad91b00a47c4936b4faf3bf77fd8c1106"><td class="memTemplParams" colspan="2">template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>, typename Model&gt; <br />
-requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt;</td></tr>
-<tr class="memitem:ad91b00a47c4936b4faf3bf77fd8c1106 template"><td class="memItemLeft"><a class="el" href="../../d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html">QueryHandle</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad91b00a47c4936b4faf3bf77fd8c1106">evaluate</a> (std::string const &amp;name, <a class="el" href="../../d3/d2c/classmorph_1_1ui_1_1author_1_1ModelHandle.html">ModelHandle</a>&lt; Model &gt; const &amp;model, <a class="el" href="../../df/d42/classmorph_1_1ui_1_1author_1_1Body.html">Body</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt; const &amp;body={}, <a class="el" href="../../d7/d92/structmorph_1_1ui_1_1author_1_1QueryOptions.html">QueryOptions</a> const &amp;options={})</td></tr>
-<tr class="memdesc:ad91b00a47c4936b4faf3bf77fd8c1106"><td class="mdescLeft">&#160;</td><td class="mdescRight">A query that evaluates an action without running it: the server returns its calculated fields and field errors (spec 5 §7).  <br /></td></tr>
-<tr class="memitem:a0498d841433b8bd706675625c4b53ad2" id="r_a0498d841433b8bd706675625c4b53ad2"><td class="memTemplParams" colspan="2">template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>, typename Model&gt; <br />
-requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt;</td></tr>
-<tr class="memitem:a0498d841433b8bd706675625c4b53ad2 template"><td class="memItemLeft"><a class="el" href="../../da/d55/classmorph_1_1ui_1_1author_1_1MutationHandle.html">MutationHandle</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0498d841433b8bd706675625c4b53ad2">mutation</a> (std::string const &amp;name, <a class="el" href="../../d3/d2c/classmorph_1_1ui_1_1author_1_1ModelHandle.html">ModelHandle</a>&lt; Model &gt; const &amp;model, <a class="el" href="../../d1/df1/structmorph_1_1ui_1_1author_1_1MutationOptions.html">MutationOptions</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt; const &amp;options={})</td></tr>
-<tr class="memdesc:a0498d841433b8bd706675625c4b53ad2"><td class="mdescLeft">&#160;</td><td class="mdescRight">A mutation (spec 5 §5).  <br /></td></tr>
+<tr class="memitem:a83a7a2b8f5575edf3ccc6f48e6cc991e" id="r_a83a7a2b8f5575edf3ccc6f48e6cc991e"><td class="memTemplParams" colspan="2">template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>, typename Model&gt; <br />
+requires Executes&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt;</td></tr>
+<tr class="memitem:a83a7a2b8f5575edf3ccc6f48e6cc991e template"><td class="memItemLeft"><a class="el" href="../../d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html">QueryHandle</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a83a7a2b8f5575edf3ccc6f48e6cc991e">evaluate</a> (std::string const &amp;name, <a class="el" href="../../d3/d2c/classmorph_1_1ui_1_1author_1_1ModelHandle.html">ModelHandle</a>&lt; Model &gt; const &amp;model, <a class="el" href="../../df/d42/classmorph_1_1ui_1_1author_1_1Body.html">Body</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt; const &amp;body={}, <a class="el" href="../../d7/d92/structmorph_1_1ui_1_1author_1_1QueryOptions.html">QueryOptions</a> const &amp;options={})</td></tr>
+<tr class="memdesc:a83a7a2b8f5575edf3ccc6f48e6cc991e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A query that evaluates an action without running it: the server returns its calculated fields and field errors (spec 5 §7).  <br /></td></tr>
+<tr class="memitem:a073bd0c61538ca95b9f8a2fdaa5b1c58" id="r_a073bd0c61538ca95b9f8a2fdaa5b1c58"><td class="memTemplParams" colspan="2">template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>, typename Model&gt; <br />
+requires Executes&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt;</td></tr>
+<tr class="memitem:a073bd0c61538ca95b9f8a2fdaa5b1c58 template"><td class="memItemLeft"><a class="el" href="../../da/d55/classmorph_1_1ui_1_1author_1_1MutationHandle.html">MutationHandle</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a073bd0c61538ca95b9f8a2fdaa5b1c58">mutation</a> (std::string const &amp;name, <a class="el" href="../../d3/d2c/classmorph_1_1ui_1_1author_1_1ModelHandle.html">ModelHandle</a>&lt; Model &gt; const &amp;model, <a class="el" href="../../d1/df1/structmorph_1_1ui_1_1author_1_1MutationOptions.html">MutationOptions</a>&lt; <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a> &gt; const &amp;options={})</td></tr>
+<tr class="memdesc:a073bd0c61538ca95b9f8a2fdaa5b1c58"><td class="mdescLeft">&#160;</td><td class="mdescRight">A mutation (spec 5 §5).  <br /></td></tr>
 <tr class="memitem:a5ec9bf99f5f543818d91097e9f092370" id="r_a5ec9bf99f5f543818d91097e9f092370"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5ec9bf99f5f543818d91097e9f092370">watch</a> (<a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a> const &amp;watched, <a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html">Commands</a> const &amp;commands, <a class="el" href="../../d1/dc0/author_8hpp.html#a41c4c2be9ab5803e49a0e828cc594bbe">Source</a> source=<a class="el" href="../../d1/dc0/author_8hpp.html#a41c4c2be9ab5803e49a0e828cc594bbeaed36a1ef76a59ee3f15180e0441188ad">Source::Any</a>)</td></tr>
 <tr class="memdesc:a5ec9bf99f5f543818d91097e9f092370"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cascade: commands that run when a value changes (spec 5 §6).  <br /></td></tr>
 <tr class="memitem:ab20e4f514723e9f36a93c22763aecc40" id="r_ab20e4f514723e9f36a93c22763aecc40"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab20e4f514723e9f36a93c22763aecc40">check</a> (<a class="el" href="../../d7/daf/structmorph_1_1ui_1_1author_1_1CheckOptions.html">CheckOptions</a> const &amp;options)</td></tr>
@@ -187,7 +187,7 @@ Protected Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A scope's declarations (spec 5 §3): model aliases, state, <span class="tt"><a class="el" href="#a504ed79b50d1335c4c95616f2c05f83a" title="A derived value (let).">let</a></span>, queries, mutations, watches and checks. A row, a dialog, a drawer and a <span class="tt">switch</span> case declare theirs on the scope their builder hands over. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02291">2291</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02306">2306</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a4968775d9f42187e9583ab7520fcb78e" name="a4968775d9f42187e9583ab7520fcb78e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4968775d9f42187e9583ab7520fcb78e">&#9670;&#160;</a></span>model()</h2>
@@ -234,7 +234,7 @@ template&lt;typename Model&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The alias's handle. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02302">2302</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02317">2317</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -278,7 +278,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The read of the state. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02318">2318</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02333">2333</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -327,7 +327,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The read of the state. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02328">2328</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02343">2343</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -377,7 +377,7 @@ requires detail::Literal&lt;L&gt;</div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The read of the state. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02339">2339</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02354">2354</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -426,7 +426,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The read of the name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02349">2349</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02364">2364</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -489,18 +489,18 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The query's handle. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02364">2364</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02379">2379</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
-<a id="ad91b00a47c4936b4faf3bf77fd8c1106" name="ad91b00a47c4936b4faf3bf77fd8c1106"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ad91b00a47c4936b4faf3bf77fd8c1106">&#9670;&#160;</a></span>evaluate()</h2>
+<a id="a83a7a2b8f5575edf3ccc6f48e6cc991e" name="a83a7a2b8f5575edf3ccc6f48e6cc991e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a83a7a2b8f5575edf3ccc6f48e6cc991e">&#9670;&#160;</a></span>evaluate()</h2>
 
 <div class="memitem">
 <div class="memproto">
 <div class="memtemplate">
 template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>, typename Model&gt; <br />
-requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt;</div>
+requires Executes&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt;</div>
 <table class="mlabels">
   <tr>
   <td class="mlabels-left">
@@ -552,18 +552,18 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The query's handle. Its value is the action body as the server reconciled it, computed fields filled, with <span class="tt">errors</span> and <span class="tt">ready</span> beside the fields. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02382">2382</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02397">2397</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a0498d841433b8bd706675625c4b53ad2" name="a0498d841433b8bd706675625c4b53ad2"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a0498d841433b8bd706675625c4b53ad2">&#9670;&#160;</a></span>mutation()</h2>
+<a id="a073bd0c61538ca95b9f8a2fdaa5b1c58" name="a073bd0c61538ca95b9f8a2fdaa5b1c58"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a073bd0c61538ca95b9f8a2fdaa5b1c58">&#9670;&#160;</a></span>mutation()</h2>
 
 <div class="memitem">
 <div class="memproto">
 <div class="memtemplate">
 template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>, typename Model&gt; <br />
-requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt;</div>
+requires Executes&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt;</div>
 <table class="mlabels">
   <tr>
   <td class="mlabels-left">
@@ -609,7 +609,7 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The mutation's handle. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02397">2397</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02412">2412</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -655,7 +655,7 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02416">2416</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02431">2431</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -690,7 +690,7 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02428">2428</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02443">2443</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -720,7 +720,7 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
 <p>Whether the scope declares nothing. </p>
 <dl class="section return"><dt>Returns</dt><dd>True when it declares nothing. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02451">2451</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02466">2466</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -755,7 +755,7 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02460">2460</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02475">2475</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -785,7 +785,7 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
 <p>The catalog facts of the models and actions the scope names. </p>
 <dl class="section return"><dt>Returns</dt><dd>The facts. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02476">2476</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02491">2491</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -815,7 +815,7 @@ requires Runs&lt;Model, <a class="el" href="../../d8/d11/view_8hpp.html#a27496ba
 <p>The catalog facts, for a scope that records more. </p>
 <dl class="section return"><dt>Returns</dt><dd>The facts. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02481">2481</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02496">2496</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
