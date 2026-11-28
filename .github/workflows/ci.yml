@@ -66,26 +66,7 @@ env:
   # to hold every job's build. The Windows job overrides it, since MSVC has no
   # equivalent.
   MORPH_DEBUG_INFO: lines
-  # Attributes every pace-cc invocation to this one job, so the
-  # "pace-cc stats" steps below can report *this* build's hit rate.
-  # Without it they call `--show-stats` bare, which reads the whole
-  # invocations log -- a self-hosted runner's lifetime totals across every job
-  # it has ever run. A run of `Linux / all optional features (clang)` that
-  # compiled 609 translation units reported "80.0% of 9157 cacheable": roughly
-  # fifteen jobs' worth, of which this job was 6.6%. The step exists to say
-  # whether the build was cached and structurally could not, which is the
-  # failure AGENTS.md puts first -- a hit rate says nothing until you know how
-  # many compilations it was offered.
-  #
-  # A group id rather than `--zero-stats`: zeroing is a process-wide truncation
-  # of a log this runner's other concurrent jobs are also writing to, so it
-  # would race them and destroy their numbers as well as the history. The id is
-  # explicitly not part of the cache key (see `pace-cc --help`,
-  # PACE_PREFETCH_GROUP), so this partitions the *statistics* and never
-  # the cache itself -- jobs still read each other's entries.
-  PACE_PREFETCH_GROUP: "${{ github.run_id }}-${{ github.job }}"
-  # A UTF-8 locale on every runner. The hosted image sets one and the
-  # self-hosted Docker runners do not; under "C", Qt warns that it switched to
+  # A UTF-8 locale on every runner: under "C", Qt warns that it switched to
   # C.UTF-8, and the ladder's render smokes fail on any Qt warning.
   LC_ALL: C.UTF-8
   LANG: C.UTF-8
@@ -223,93 +204,10 @@ jobs:
         if: endsWith(matrix.preset, '-debug')
         run: ctest --preset ${{ matrix.preset }}
 
-  # Picks a self-hosted lastrada-docker runner for the Linux legs when one is
-  # registered, online, and idle; falls back to the GitHub-hosted label
-  # otherwise. The runners are ORGANISATION-level (one fleet serves morph,
-  # Pace and Lightweight), so this queries the org endpoint -- the
-  # repo endpoint returns zero for them and every run would silently go
-  # GitHub-hosted with no error anywhere.
-  #
-  # GITHUB_TOKEN can't call the runners API, so this needs
-  # RUNNER_STATUS_TOKEN: a PAT with organisation self-hosted-runner read
-  # access (admin:org, or fine-grained "Self-hosted runners: Read-only" on
-  # LASTRADA-Software), stored as a repo secret. Forked-repo PRs don't get
-  # repo secrets at all (the token comes through empty), which this treats
-  # the same as "no runner online": fall back to GitHub-hosted. A failed
-  # curl, or a 200 response whose body is missing or the wrong shape for
-  # `.runners`, are treated the same way. See
-  # .github/self-hosted-runner/README.md for the fleet itself.
-  probe-self-hosted:
-    name: Probe self-hosted runner
-    runs-on: ubuntu-24.04
-    outputs:
-      runs_on: ${{ steps.probe.outputs.runs_on }}
-    steps:
-      - name: Check for an idle lastrada-docker runner
-        id: probe
-        env:
-          RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
-        run: |
-          set -euo pipefail
-          fallback='["ubuntu-24.04"]'
-
-          if [ -z "${RUNNER_STATUS_TOKEN}" ]; then
-            echo "No RUNNER_STATUS_TOKEN (e.g. a forked-repo PR) -- using GitHub-hosted."
-            echo "runs_on=${fallback}" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          runners=$(curl -fsSL \
-            -H "Authorization: Bearer ${RUNNER_STATUS_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/orgs/LASTRADA-Software/actions/runners") || {
-              echo "Runners API call failed -- using GitHub-hosted."
-              echo "runs_on=${fallback}" >> "$GITHUB_OUTPUT"
-              exit 0
-            }
-
-          online=$(echo "${runners}" | jq '[(.runners // [])[] |
-            select(.status == "online" and .busy == false and
-                   (.labels | map(.name) | contains(["lastrada-docker"])))] | length') || {
-              echo "Malformed runners response -- using GitHub-hosted."
-              echo "runs_on=${fallback}" >> "$GITHUB_OUTPUT"
-              exit 0
-            }
-
-          if ! [[ "${online}" =~ ^[0-9]+$ ]]; then
-            online=0
-          fi
-
-          if [ "${online}" -gt 0 ]; then
-            echo "Found an idle lastrada-docker runner -- using self-hosted."
-            echo 'runs_on=["self-hosted", "Linux", "X64", "lastrada-docker"]' >> "$GITHUB_OUTPUT"
-          else
-            echo "No idle lastrada-docker runner -- using GitHub-hosted."
-            echo "runs_on=${fallback}" >> "$GITHUB_OUTPUT"
-          fi
-
   # ── Linux: GCC and Clang plain builds ────────────────────────────────
   linux-compilers:
     name: Linux / ${{ matrix.preset }}
-    needs: probe-self-hosted
-    runs-on: ${{ fromJSON(needs.probe-self-hosted.outputs.runs_on) }}
-    env:
-      # Only set on the self-hosted path: host.docker.internal does not
-      # resolve on a GitHub-hosted VM (it is not a Docker container), and an
-      # address that is merely unreachable rather than refusing the
-      # connection stalls pace-cc's TCP connect for up to ~2m30s per
-      # matrix leg (CompileCache.cmake's own measured worst case) instead of
-      # failing fast -- so this must stay empty on that path, not just
-      # "wrong but harmless".
-      PACE_ADDR: ${{ contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted') && 'host.docker.internal:6674' || '' }}
-      # PACE_AUTO_INSTALL is a plain CMake option(), not something
-      # CompileCache.cmake reads from the environment the way it does
-      # PACE_ADDR -- an env var of this name is silently ignored, only
-      # -DPACE_AUTO_INSTALL=ON on the cmake command line reaches it
-      # (confirmed live: PACE_ADDR landed in CMakeCache.txt from the
-      # environment, PACE_AUTO_INSTALL stayed OFF). This is that flag,
-      # precomputed once so every Configure step below can just splice it in.
-      MORPH_PACE_AUTO_INSTALL_FLAG: ${{ contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted') && '-DPACE_AUTO_INSTALL=ON' || '' }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -376,33 +274,25 @@ jobs:
           test -s /tmp/llvm.sh
           sudo bash /tmp/llvm.sh ${{ env.CLANG_VERSION }}
 
-      # Skipped on the self-hosted path, which caches through pace-cc:
-      # CompileCache.cmake only auto-installs pace-cc when no other
-      # launcher is on PATH, so installing sccache there would disable it.
       - name: Set up sccache
-        if: "!contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
         uses: ./.github/actions/sccache-setup
 
       # No -DCMAKE_..._COMPILER_LAUNCHER=sccache here on purpose: leaving the
       # launcher unset lets cmake/CompileCache.cmake's own auto-detection run,
-      # which prefers pace-cc (this job's PACE_ADDR, set above, only
-      # when running self-hosted) and falls back to the sccache install steps
-      # above when no daemon answers -- e.g. this exact job on the
-      # GitHub-hosted fallback runner, which never gets a PACE_ADDR to
-      # begin with. Setting the launcher explicitly, as every other Linux job
-      # still does, would make CompileCache.cmake bail out before it ever
+      # which prefers pace-cc when a daemon answers and otherwise picks the
+      # sccache set up above. Setting the launcher explicitly, as every other
+      # Linux job does, would make CompileCache.cmake bail out before it ever
       # probes for pace-cc (see that file's own comment).
       - name: Configure (gcc)
         if: startsWith(matrix.preset, 'gcc-')
-        run: cmake --preset ${{ matrix.preset }} $MORPH_PACE_AUTO_INSTALL_FLAG
+        run: cmake --preset ${{ matrix.preset }}
 
       - name: Configure (clang)
         if: startsWith(matrix.preset, 'clang-')
         run: |
           cmake --preset ${{ matrix.preset }} \
             -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
-            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} \
-            $MORPH_PACE_AUTO_INSTALL_FLAG
+            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }}
 
       # One compile per CPU, not ninja's default of two more. The heaviest
       # translation units peak at 2.5-3.4 GB each, so six at once outgrow a
@@ -427,55 +317,12 @@ jobs:
       # unfalsifiable: a thrashing cache and a working one look identical
       # from the outside, and only the build-step duration hints at which
       # one you have. `|| true` so a stats failure never fails the job.
-      #
-      # Guarded the same way as the Set up sccache step above:
-      # sccache is never installed on the self-hosted path (pace-cc is
-      # used there instead), so `sccache --show-stats` would just fail
-      # "command not found" there.
       - name: sccache stats
-        if: "always() && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
+        if: always()
         run: sccache --show-stats || true
 
-      # Cache statistics for this leg. The `sccache stats` step is skipped
-      # whenever the probe put this job on the self-hosted fleet, because
-      # sccache is not the launcher there -- pace-cc is. Nothing replaced
-      # it, so those legs ran with no cache reporting at all: exactly the
-      # "unfalsifiable" state the sccache step's own comment warns about, where
-      # a thrashing cache and a working one look identical from the outside and
-      # only the build duration hints at which one you have.
-      #
-      # The line that matters is
-      #     unavailable : N  (x% of all compiles -- CACHE NOT REACHED)
-      # which is how a daemon that is configured but never answering shows up.
-      # Configure still prints "Enabling pace-cc at ..." in that case and
-      # the build simply takes as long as a cold one, so no other signal in the
-      # job would reveal it.
-      #
-      # Mirror of the sccache step's condition, so exactly one of the two runs.
-      # `|| true` for the same reason it has one: a stats failure must never
-      # fail the job.
-      - name: pace-cc stats
-        if: "always() && contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
-        run: |
-          FC="$(command -v pace-cc || true)"
-          if [ -z "$FC" ]; then
-            FC="$(ls -t "$HOME"/.cache/pace-cc/*/*/pace-cc 2>/dev/null | head -1 || true)"
-          fi
-          if [ -z "$FC" ]; then
-            echo "::warning::pace-cc not found on a self-hosted runner -- the build ran uncached."
-            exit 0
-          fi
-          echo "launcher: $FC   PACE_ADDR=${PACE_ADDR:-<unset>}"
-          # This job's own numbers, not the runner's lifetime totals. The
-          # bare form is kept underneath because the whole-runner view is
-          # what shows eviction pressure across jobs, which a single job's
-          # slice cannot.
-          "$FC" --show-stats --prefetch-group "$PACE_PREFETCH_GROUP" || true
-          echo "--- whole runner, all jobs (context for the above) ---"
-          "$FC" --show-stats || true
-
       - name: Upload the sccache entries this build used
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
         uses: ./.github/actions/sccache-upload
         with:
           name: ${{ github.job }}-${{ strategy.job-index }}
@@ -483,16 +330,7 @@ jobs:
   # ── Linux: sanitizers + coverage (all clang) ─────────────────────────
   linux-sanitizers:
     name: Linux / ${{ matrix.preset }}
-    needs: probe-self-hosted
-    runs-on: ${{ fromJSON(needs.probe-self-hosted.outputs.runs_on) }}
-    env:
-      # See linux-compilers' identical env block for why PACE_ADDR is
-      # conditional, and why PACE_AUTO_INSTALL has to be a -D flag
-      # (MORPH_PACE_AUTO_INSTALL_FLAG) rather than an env var of that
-      # name -- CompileCache.cmake declares it as a plain option(), which
-      # CMake never reads from the environment.
-      PACE_ADDR: ${{ contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted') && 'host.docker.internal:6674' || '' }}
-      MORPH_PACE_AUTO_INSTALL_FLAG: ${{ contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted') && '-DPACE_AUTO_INSTALL=ON' || '' }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -521,11 +359,7 @@ jobs:
           test -s /tmp/llvm.sh
           sudo bash /tmp/llvm.sh ${{ env.CLANG_VERSION }}
 
-      # Skipped on the self-hosted path, which caches through pace-cc:
-      # CompileCache.cmake only auto-installs pace-cc when no other
-      # launcher is on PATH, so installing sccache there would disable it.
       - name: Set up sccache
-        if: "!contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
         uses: ./.github/actions/sccache-setup
 
       # morph::net and the SQLite offline queue are opt-in, but they are also
@@ -538,7 +372,7 @@ jobs:
       # loop executor are where a terminal application's threading lives.
       #
       # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: see linux-compilers' Configure
-      # steps for why leaving it unset is what lets pace-cc be selected.
+      # steps for why the launcher is left to CompileCache.cmake.
       - name: Configure
         run: |
           cmake --preset ${{ matrix.preset }} \
@@ -547,14 +381,12 @@ jobs:
             -DMORPH_BUILD_TUI=ON \
             -DMORPH_BUILD_OFFLINE_SQLITE=ON \
             -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
-            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} \
-            $MORPH_PACE_AUTO_INSTALL_FLAG
+            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }}
 
       # Sanitizer-instrumented compiles and links of the heaviest test files go past the runner's 16 GB and 3 GB of
       # swap at one job per CPU, and the runner is lost with no compiler error. Extra swap costs nothing unless it
-      # is needed; the Build step prints the swap used. A self-hosted runner sizes its own memory.
+      # is needed; the Build step prints the swap used.
       - name: Add swap for the build's heaviest compiles
-        if: runner.environment == 'github-hosted'
         run: |
           sudo fallocate -l 12G /mnt/build-swap
           sudo chmod 600 /mnt/build-swap
@@ -669,61 +501,20 @@ jobs:
         if: "!cancelled()"
         run: ctest --preset ${{ matrix.preset }} --parallel "$(nproc)" -L tui --no-tests=error --output-on-failure
 
-      # Cache statistics for this leg. The `sccache stats` step is skipped
-      # whenever the probe put this job on the self-hosted fleet, because
-      # sccache is not the launcher there -- pace-cc is. Nothing replaced
-      # it, so those legs ran with no cache reporting at all: exactly the
-      # "unfalsifiable" state the sccache step's own comment warns about, where
-      # a thrashing cache and a working one look identical from the outside and
-      # only the build duration hints at which one you have.
-      #
-      # The line that matters is
-      #     unavailable : N  (x% of all compiles -- CACHE NOT REACHED)
-      # which is how a daemon that is configured but never answering shows up.
-      # Configure still prints "Enabling pace-cc at ..." in that case and
-      # the build simply takes as long as a cold one, so no other signal in the
-      # job would reveal it.
-      #
-      # Mirror of the sccache step's condition, so exactly one of the two runs.
-      # `|| true` for the same reason it has one: a stats failure must never
-      # fail the job.
-      - name: pace-cc stats
-        if: "always() && contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
-        run: |
-          FC="$(command -v pace-cc || true)"
-          if [ -z "$FC" ]; then
-            FC="$(ls -t "$HOME"/.cache/pace-cc/*/*/pace-cc 2>/dev/null | head -1 || true)"
-          fi
-          if [ -z "$FC" ]; then
-            echo "::warning::pace-cc not found on a self-hosted runner -- the build ran uncached."
-            exit 0
-          fi
-          echo "launcher: $FC   PACE_ADDR=${PACE_ADDR:-<unset>}"
-          # This job's own numbers, not the runner's lifetime totals. The
-          # bare form is kept underneath because the whole-runner view is
-          # what shows eviction pressure across jobs, which a single job's
-          # slice cannot.
-          "$FC" --show-stats --prefetch-group "$PACE_PREFETCH_GROUP" || true
-          echo "--- whole runner, all jobs (context for the above) ---"
-          "$FC" --show-stats || true
-
       - name: sccache stats
-        if: "always() && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
+        if: always()
         run: sccache --show-stats || true
 
       - name: Upload the sccache entries this build used
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
         uses: ./.github/actions/sccache-upload
         with:
           name: ${{ github.job }}-${{ strategy.job-index }}
 
   # ── Linux: coverage (clang, ladder + Qt) ─────────────────────────────
   #
-  # Split out of linux-sanitizers (which used to carry this as a 4th
-  # clang-coverage matrix leg) so plain asan/tsan/ubsan can move onto the
-  # self-hosted probe while this leg -- the one that builds the full
-  # ladder stack (ODBC/SQLite/yaml-cpp/zip) and Qt, and uploads to
-  # Codecov -- stays pinned to ubuntu-24.04.
+  # A job of its own rather than a linux-sanitizers leg: it builds the full
+  # ladder stack (ODBC/SQLite/yaml-cpp/zip) and Qt, and uploads to Codecov.
   linux-coverage:
     name: Linux / clang-coverage
     runs-on: ubuntu-24.04
@@ -995,16 +786,7 @@ jobs:
   # ── Linux: application ladder testkit (path-filtered) ─────────────────
   ladder-tests:
     name: Application ladder
-    needs: probe-self-hosted
-    runs-on: ${{ fromJSON(needs.probe-self-hosted.outputs.runs_on) }}
-    env:
-      # See linux-compilers' identical env block for why PACE_ADDR is
-      # conditional, and why PACE_AUTO_INSTALL has to be a -D flag
-      # (MORPH_PACE_AUTO_INSTALL_FLAG) rather than an env var of that
-      # name -- CompileCache.cmake declares it as a plain option(), which
-      # CMake never reads from the environment.
-      PACE_ADDR: ${{ contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted') && 'host.docker.internal:6674' || '' }}
-      MORPH_PACE_AUTO_INSTALL_FLAG: ${{ contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted') && '-DPACE_AUTO_INSTALL=ON' || '' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1177,10 +959,10 @@ jobs:
           sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
           sudo apt-get update -q
           # libsqlite3-dev: Lightweight's own CMakeLists.txt does
-          # find_package(SQLite3) as a system CONFIG package. GitHub-hosted
-          # ubuntu-24.04 ships it preinstalled; a bare self-hosted image does
-          # not, so configure fails with "Could NOT find SQLite3" the moment
-          # MORPH_BUILD_LADDER=ON pulls Lightweight in without it.
+          # find_package(SQLite3) as a system CONFIG package. ubuntu-24.04
+          # ships it preinstalled; installing it explicitly keeps configure
+          # from failing with "Could NOT find SQLite3" the moment
+          # MORPH_BUILD_LADDER=ON pulls Lightweight in.
           # unixodbc-dev + libsqliteodbc: the application ladder fetches the
           # Lightweight ORM, whose CMake runs
           # `pkg_check_modules(ODBC REQUIRED odbc)`, and whose ladder fixtures
@@ -1210,16 +992,12 @@ jobs:
           modules: qtwebsockets qtmultimedia
           cache: true
 
-      # Skipped on the self-hosted path, which caches through pace-cc:
-      # CompileCache.cmake only auto-installs pace-cc when no other
-      # launcher is on PATH, so installing sccache there would disable it.
       - name: Set up sccache
-        if: "steps.filter.outputs.run == 'true' && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
+        if: steps.filter.outputs.run == 'true'
         uses: ./.github/actions/sccache-setup
 
       # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: see linux-compilers'
-      # Configure steps for why leaving it unset is what lets pace-cc
-      # be selected.
+      # Configure steps for why the launcher is left to CompileCache.cmake.
       # Bank is rung 2, so -DMORPH_LADDER_RUNGS=all already adds it through the
       # rung loop; -DMORPH_BUILD_BANK_EXAMPLE=ON asks for it explicitly as
       # well, and the root adds examples/bank itself only when the ladder is
@@ -1244,14 +1022,13 @@ jobs:
             -DMORPH_BUILD_QT_QUICK=ON \
             -DMORPH_BUILD_LADDER=ON \
             -DMORPH_LADDER_RUNGS=all \
-            -DMORPH_BUILD_BANK_EXAMPLE=ON \
-            $MORPH_PACE_AUTO_INSTALL_FLAG
+            -DMORPH_BUILD_BANK_EXAMPLE=ON
 
       # The build ends by linking the largest test binaries, debug information and all, several at once; past the
       # runner's 16 GB and 3 GB of swap that ends in exit 143 with no compiler error. Extra swap costs nothing unless
-      # it is needed; the Build step prints the swap used. A self-hosted runner sizes its own memory.
+      # it is needed; the Build step prints the swap used.
       - name: Add swap for the build's heaviest links
-        if: steps.filter.outputs.run == 'true' && runner.environment == 'github-hosted'
+        if: steps.filter.outputs.run == 'true'
         run: |
           sudo fallocate -l 12G /mnt/build-swap
           sudo chmod 600 /mnt/build-swap
@@ -1396,53 +1173,12 @@ jobs:
       # unfalsifiable: a thrashing cache and a working one look identical
       # from the outside, and only the build-step duration hints at which
       # one you have. `|| true` so a stats failure never fails the job.
-      #
-      # Guarded the same way as the Set up sccache step above:
-      # sccache is never installed on the self-hosted path.
       - name: sccache stats
-        if: "always() && steps.filter.outputs.run == 'true' && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
+        if: always() && steps.filter.outputs.run == 'true'
         run: sccache --show-stats || true
 
-      # Cache statistics for this leg. The `sccache stats` step is skipped
-      # whenever the probe put this job on the self-hosted fleet, because
-      # sccache is not the launcher there -- pace-cc is. Nothing replaced
-      # it, so those legs ran with no cache reporting at all: exactly the
-      # "unfalsifiable" state the sccache step's own comment warns about, where
-      # a thrashing cache and a working one look identical from the outside and
-      # only the build duration hints at which one you have.
-      #
-      # The line that matters is
-      #     unavailable : N  (x% of all compiles -- CACHE NOT REACHED)
-      # which is how a daemon that is configured but never answering shows up.
-      # Configure still prints "Enabling pace-cc at ..." in that case and
-      # the build simply takes as long as a cold one, so no other signal in the
-      # job would reveal it.
-      #
-      # Mirror of the sccache step's condition, so exactly one of the two runs.
-      # `|| true` for the same reason it has one: a stats failure must never
-      # fail the job.
-      - name: pace-cc stats
-        if: "always() && steps.filter.outputs.run == 'true' && contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
-        run: |
-          FC="$(command -v pace-cc || true)"
-          if [ -z "$FC" ]; then
-            FC="$(ls -t "$HOME"/.cache/pace-cc/*/*/pace-cc 2>/dev/null | head -1 || true)"
-          fi
-          if [ -z "$FC" ]; then
-            echo "::warning::pace-cc not found on a self-hosted runner -- the build ran uncached."
-            exit 0
-          fi
-          echo "launcher: $FC   PACE_ADDR=${PACE_ADDR:-<unset>}"
-          # This job's own numbers, not the runner's lifetime totals. The
-          # bare form is kept underneath because the whole-runner view is
-          # what shows eviction pressure across jobs, which a single job's
-          # slice cannot.
-          "$FC" --show-stats --prefetch-group "$PACE_PREFETCH_GROUP" || true
-          echo "--- whole runner, all jobs (context for the above) ---"
-          "$FC" --show-stats || true
-
       - name: Upload the sccache entries this build used
-        if: "steps.filter.outputs.run == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
+        if: steps.filter.outputs.run == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
         uses: ./.github/actions/sccache-upload
         with:
           name: ${{ github.job }}-${{ strategy.job-index }}
@@ -1471,16 +1207,7 @@ jobs:
   # design and ASan's shadow-memory overhead compounds that.
   ladder-sanitizers:
     name: Application ladder / ASan+UBSan
-    needs: probe-self-hosted
-    runs-on: ${{ fromJSON(needs.probe-self-hosted.outputs.runs_on) }}
-    env:
-      # See linux-compilers' identical env block for why PACE_ADDR is
-      # conditional, and why PACE_AUTO_INSTALL has to be a -D flag
-      # (MORPH_PACE_AUTO_INSTALL_FLAG) rather than an env var of that
-      # name -- CompileCache.cmake declares it as a plain option(), which
-      # CMake never reads from the environment.
-      PACE_ADDR: ${{ contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted') && 'host.docker.internal:6674' || '' }}
-      MORPH_PACE_AUTO_INSTALL_FLAG: ${{ contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted') && '-DPACE_AUTO_INSTALL=ON' || '' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1563,16 +1290,12 @@ jobs:
           modules: qtwebsockets qtmultimedia
           cache: true
 
-      # Skipped on the self-hosted path, which caches through pace-cc:
-      # CompileCache.cmake only auto-installs pace-cc when no other
-      # launcher is on PATH, so installing sccache there would disable it.
       - name: Set up sccache
-        if: "steps.filter.outputs.run == 'true' && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
+        if: steps.filter.outputs.run == 'true'
         uses: ./.github/actions/sccache-setup
 
       # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: see linux-compilers'
-      # Configure steps for why leaving it unset is what lets pace-cc
-      # be selected.
+      # Configure steps for why the launcher is left to CompileCache.cmake.
       # MORPH_BUILD_UNIT_TESTS=OFF: this job runs the ladder and the Qt
       # transport suites only, and morph_tests and morph_table_tests were a
       # third of its compiles. "Linux / clang-asan" builds and runs them under
@@ -1586,8 +1309,7 @@ jobs:
             -DMORPH_LADDER_RUNGS=all \
             -DMORPH_BUILD_UNIT_TESTS=OFF \
             -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
-            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} \
-            $MORPH_PACE_AUTO_INSTALL_FLAG
+            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }}
 
       # QT_QPA_PLATFORM=offscreen at build time as well as test time: Catch2's
       # catch_discover_tests() runs each Qt-linked test binary once during the
@@ -1685,53 +1407,12 @@ jobs:
       # unfalsifiable: a thrashing cache and a working one look identical
       # from the outside, and only the build-step duration hints at which
       # one you have. `|| true` so a stats failure never fails the job.
-      #
-      # Guarded the same way as the Set up sccache step above:
-      # sccache is never installed on the self-hosted path.
       - name: sccache stats
-        if: "always() && steps.filter.outputs.run == 'true' && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
+        if: always() && steps.filter.outputs.run == 'true'
         run: sccache --show-stats || true
 
-      # Cache statistics for this leg. The `sccache stats` step is skipped
-      # whenever the probe put this job on the self-hosted fleet, because
-      # sccache is not the launcher there -- pace-cc is. Nothing replaced
-      # it, so those legs ran with no cache reporting at all: exactly the
-      # "unfalsifiable" state the sccache step's own comment warns about, where
-      # a thrashing cache and a working one look identical from the outside and
-      # only the build duration hints at which one you have.
-      #
-      # The line that matters is
-      #     unavailable : N  (x% of all compiles -- CACHE NOT REACHED)
-      # which is how a daemon that is configured but never answering shows up.
-      # Configure still prints "Enabling pace-cc at ..." in that case and
-      # the build simply takes as long as a cold one, so no other signal in the
-      # job would reveal it.
-      #
-      # Mirror of the sccache step's condition, so exactly one of the two runs.
-      # `|| true` for the same reason it has one: a stats failure must never
-      # fail the job.
-      - name: pace-cc stats
-        if: "always() && steps.filter.outputs.run == 'true' && contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
-        run: |
-          FC="$(command -v pace-cc || true)"
-          if [ -z "$FC" ]; then
-            FC="$(ls -t "$HOME"/.cache/pace-cc/*/*/pace-cc 2>/dev/null | head -1 || true)"
-          fi
-          if [ -z "$FC" ]; then
-            echo "::warning::pace-cc not found on a self-hosted runner -- the build ran uncached."
-            exit 0
-          fi
-          echo "launcher: $FC   PACE_ADDR=${PACE_ADDR:-<unset>}"
-          # This job's own numbers, not the runner's lifetime totals. The
-          # bare form is kept underneath because the whole-runner view is
-          # what shows eviction pressure across jobs, which a single job's
-          # slice cannot.
-          "$FC" --show-stats --prefetch-group "$PACE_PREFETCH_GROUP" || true
-          echo "--- whole runner, all jobs (context for the above) ---"
-          "$FC" --show-stats || true
-
       - name: Upload the sccache entries this build used
-        if: "steps.filter.outputs.run == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && !contains(needs.probe-self-hosted.outputs.runs_on, 'self-hosted')"
+        if: steps.filter.outputs.run == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
         uses: ./.github/actions/sccache-upload
         with:
           name: ${{ github.job }}-${{ strategy.job-index }}
