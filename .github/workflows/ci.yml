@@ -1714,6 +1714,12 @@ jobs:
           else
             BASE_SHA="${{ github.event.before }}"
           fi
+          # A push that rewrote the branch names a `before` that is no longer in its history, and the first push of a
+          # branch names all zeros; neither can be diffed against, so the push is checked against its parent instead.
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "Base ${BASE_SHA} is not in this checkout; checking the push against HEAD^"
+            BASE_SHA="$(git rev-parse HEAD^)"
+          fi
           # The left-hand side of the pipeline below is *expected* to fail:
           # `find` exits non-zero when one of its two search roots is absent,
           # and `head -1` closing the pipe SIGPIPEs it. The `-z` test is what
