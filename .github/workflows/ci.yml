@@ -208,6 +208,12 @@ jobs:
   linux-compilers:
     name: Linux / ${{ matrix.preset }}
     runs-on: ubuntu-24.04
+    # `packages: read` so the job can pull the shared CI image, a private
+    # package; a job-level block replaces the file's floor, so `contents: read`
+    # is restated for checkout.
+    permissions:
+      contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -229,70 +235,93 @@ jobs:
           key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
           restore-keys: cpm-${{ runner.os }}-
 
-      - name: Install GCC 15 and ninja
-        if: startsWith(matrix.preset, 'gcc-')
+      # Configure, Build and Test run inside the shared CI image, which carries
+      # clang 22, gcc 14 and 15, ninja, catch2, libsqlite3 and the pace-cc
+      # launcher with a compile-cache seed warmed from master. It is a
+      # `docker run`, not a job `container:`, so the cache restore and the other
+      # host actions stay on the host; the workspace is mounted at its host path,
+      # which is also the path the seed was warmed at, so the seeded compile
+      # commands match. It runs as the runner's own user so the checkout stays
+      # the runner's, and `--init` reaps orphaned children.
+      #
+      # A local pace-kv serves a copy of the seed store for this leg's group, so
+      # the image's store is not modified. The container has its own network
+      # namespace, so its 127.0.0.1:6674 is private. Configure finds pace-cc on
+      # PATH and pace-kv at its default address. The probe waits until a compile
+      # is served, because the configure-time check gives the daemon 2 s and a
+      # seed this size can take longer than that to open.
+      - name: Start the shared CI image and its seeded compile cache
+        env:
+          IMAGE: ghcr.io/lastrada-software/cpp-ci:latest
+          SEED: ${{ startsWith(matrix.preset, 'gcc-') && 'gcc' || 'clang' }}
+          GHCR_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y software-properties-common
-          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
-          sudo apt-get update -q
-          sudo apt-get install -y gcc-15 g++-15 ninja-build catch2
-          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-15 15
-          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-15 15
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if ! docker pull --quiet "$IMAGE"; then
+            echo "::error title=shared CI image::cannot pull ${IMAGE}. It is a private package: its 'Manage Actions access' must list this repository, and a pull request from a fork cannot read it."
+            exit 1
+          fi
+          docker run -d --init --name ci-image \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
+            "$IMAGE" sleep infinity
+          docker exec ci-image bash -euo pipefail -c '
+            mkdir -p "$HOME"
+            cp "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" /tmp/seed.cow
+            ls -l /tmp/seed.cow
+            gcc --version | head -n1
+            clang++-22 --version | head -n1'
+          docker exec -d ci-image bash -c \
+            'pace-kv --bind=127.0.0.1 --port=6674 --storage=/tmp/seed.cow --storage-shards=1 --log-level=warn > /tmp/pace-kv.log 2>&1'
+          docker exec ci-image bash -euo pipefail -c '
+            mkdir -p /tmp/probe && cd /tmp/probe
+            printf "int ciReady() { return 0; }\n" > ready.cpp
+            for attempt in $(seq 24); do
+              if PACE_SOURCE_DIR=/tmp/probe PACE_BINARY_DIR=/tmp/probe PACE_VERBOSE=1 \
+                  PACE_NO_STATS=1 PACE_TIMEOUT=30s timeout 60 \
+                  pace-cc clang++-22 -c ready.cpp -o ready.o 2> err \
+                && grep -qE "pace-cc: (HIT|MISS) key=" err; then
+                echo "pace-kv is serving (attempt $attempt)"; exit 0
+              fi
+              sleep 5
+            done
+            cat err /tmp/pace-kv.log; exit 1'
+          # The prefix the steps below run their commands through; the variables
+          # named here are passed from the step environment into the image.
+          echo "IN_IMAGE=docker exec -e MORPH_TEST_LOG_LEVEL -e TSAN_OPTIONS ci-image" >> "$GITHUB_ENV"
 
-      - name: Install Clang ${{ env.CLANG_VERSION }} from apt.llvm.org
-        if: startsWith(matrix.preset, 'clang-')
+      # Configure is retried when it comes out with caching off. Its pace-kv
+      # probe allows 2 s, and a seed store just opened can miss that once after
+      # the start step's own probe was served: CMake then only reports it and
+      # the leg would build uncached. Each attempt gets a fresh build tree so
+      # the retry probes again rather than reading the tree's held answer.
+      #
+      # The launcher flags are left unset: setting one makes CompileCache.cmake
+      # skip pace-cc. The compiler flags are exactly those the seed was warmed
+      # with, because a differing flag changes every cache key.
+      - name: Configure
+        env:
+          PRESET: ${{ matrix.preset }}
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y ninja-build catch2
-          # Download, check, then execute -- not
-          # `wget -qO- https://apt.llvm.org/llvm.sh | sudo bash`.
-          # `wget -q` writes no error document, so on an HTTP 4xx/5xx it exits
-          # 8 having written zero bytes. `bash` then reads an empty script,
-          # does nothing, and exits 0 -- and GitHub runs `run:` under `bash -e`
-          # without pipefail, so the pipeline's status is bash's, not wget's.
-          # That step reports success having installed no compiler, and the leg
-          # goes red several steps later at Configure, naming a missing
-          # compiler rather than the download that never happened.
-          #
-          # Measured against apt.llvm.org itself, on a path that 404s:
-          #
-          #     $ curl -sSL -o llvm.sh https://apt.llvm.org/does-not-exist.sh
-          #     exit=0   564 bytes of error page
-          #     $ curl -sSL --fail -o llvm.sh https://apt.llvm.org/does-not-exist.sh
-          #     curl: (22) The requested URL returned error: 404
-          #     exit=22
-          #
-          # Same three lines as the sccache-setup action's install step, so the
-          # repository has one download idiom rather than two: `--fail` so the
-          # download reports its own failure, a file so nothing downstream runs
-          # when it does, and `test -s` for the 200-with-empty-body case that
-          # `--fail` cannot see. This is not a retry policy and it does not make
-          # an apt.llvm.org outage less likely -- it makes the step that failed
-          # be the step the log names.
-          curl -sSL --fail -o /tmp/llvm.sh https://apt.llvm.org/llvm.sh
-          test -s /tmp/llvm.sh
-          sudo bash /tmp/llvm.sh ${{ env.CLANG_VERSION }}
-
-      - name: Set up sccache
-        uses: ./.github/actions/sccache-setup
-
-      # No -DCMAKE_..._COMPILER_LAUNCHER=sccache here on purpose: leaving the
-      # launcher unset lets cmake/CompileCache.cmake's own auto-detection run,
-      # which prefers pace-cc when a daemon answers and otherwise picks the
-      # sccache set up above. Setting the launcher explicitly, as every other
-      # Linux job does, would make CompileCache.cmake bail out before it ever
-      # probes for pace-cc (see that file's own comment).
-      - name: Configure (gcc)
-        if: startsWith(matrix.preset, 'gcc-')
-        run: cmake --preset ${{ matrix.preset }}
-
-      - name: Configure (clang)
-        if: startsWith(matrix.preset, 'clang-')
-        run: |
-          cmake --preset ${{ matrix.preset }} \
-            -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
-            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }}
+          set -euo pipefail
+          case "$PRESET" in
+            gcc-*)   cc=gcc-15;   cxx=g++-15 ;;
+            clang-*) cc=clang-${{ env.CLANG_VERSION }}; cxx=clang++-${{ env.CLANG_VERSION }} ;;
+            *) echo "::error::no compiler for preset $PRESET"; exit 1 ;;
+          esac
+          log="$RUNNER_TEMP/configure.log"
+          for attempt in 1 2 3; do
+            ${IN_IMAGE} cmake --preset "$PRESET" \
+              -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" 2>&1 | tee "$log"
+            if ! grep -q "caching disabled" "$log"; then
+              exit 0
+            fi
+            echo "::warning::configure attempt $attempt came out with caching disabled; retrying"
+            rm -rf "build/$PRESET"
+            sleep 5
+          done
+          echo "::warning::the compile cache stayed disabled; this leg builds uncached"
 
       # One compile per CPU, not ninja's default of two more. The heaviest
       # translation units peak at 2.5-3.4 GB each, so six at once outgrow a
@@ -300,7 +329,7 @@ jobs:
       # communication" rather than a compiler error. Every Linux build step
       # below passes the same --parallel for the same reason.
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
+        run: ${IN_IMAGE} cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
 
       # Release legs run the suite too: these are the only builds with NDEBUG
       # defined, so code on those paths runs nowhere else.
@@ -311,26 +340,24 @@ jobs:
       # under ASan, ran 56 minutes one at a time. Tests that share a resource
       # say so with RESOURCE_LOCK (the ladder's database) or RUN_SERIAL.
       - name: Test
-        run: ctest --preset ${{ matrix.preset }} --parallel "$(nproc)"
+        run: ${IN_IMAGE} ctest --preset ${{ matrix.preset }} --parallel "$(nproc)"
 
-      # Cumulative hit/miss for this leg. Without it the cache is
-      # unfalsifiable: a thrashing cache and a working one look identical
-      # from the outside, and only the build-step duration hints at which
-      # one you have. `|| true` so a stats failure never fails the job.
-      - name: sccache stats
+      # Cumulative hit/miss for this leg, read from inside the image where the
+      # cache daemon runs. Without it the cache is unfalsifiable: a seed that
+      # never hits and one that does look identical from the outside.
+      - name: Report pace-cc effectiveness
         if: always()
-        run: sccache --show-stats || true
-
-      - name: Upload the sccache entries this build used
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
-        uses: ./.github/actions/sccache-upload
-        with:
-          name: ${{ github.job }}-${{ strategy.job-index }}
-
+        run: ${IN_IMAGE} pace-cc --show-stats || true
   # ── Linux: sanitizers + coverage (all clang) ─────────────────────────
   linux-sanitizers:
     name: Linux / ${{ matrix.preset }}
     runs-on: ubuntu-24.04
+    # `packages: read` so the job can pull the shared CI image, a private
+    # package; a job-level block replaces the file's floor, so `contents: read`
+    # is restated for checkout.
+    permissions:
+      contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -348,19 +375,61 @@ jobs:
           key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
           restore-keys: cpm-${{ runner.os }}-
 
-      - name: Install Clang ${{ env.CLANG_VERSION }} from apt.llvm.org
+      # Configure, Build and Test run inside the shared CI image, which carries
+      # clang 22, gcc 14 and 15, ninja, catch2, libsqlite3 and the pace-cc
+      # launcher with a compile-cache seed warmed from master. It is a
+      # `docker run`, not a job `container:`, so the cache restore and the other
+      # host actions stay on the host; the workspace is mounted at its host path,
+      # which is also the path the seed was warmed at, so the seeded compile
+      # commands match. It runs as the runner's own user so the checkout stays
+      # the runner's, and `--init` reaps orphaned children.
+      #
+      # A local pace-kv serves a copy of the seed store for this leg's group, so
+      # the image's store is not modified. The container has its own network
+      # namespace, so its 127.0.0.1:6674 is private. Configure finds pace-cc on
+      # PATH and pace-kv at its default address. The probe waits until a compile
+      # is served, because the configure-time check gives the daemon 2 s and a
+      # seed this size can take longer than that to open.
+      - name: Start the shared CI image and its seeded compile cache
+        env:
+          IMAGE: ghcr.io/lastrada-software/cpp-ci:latest
+          SEED: sanitizers
+          GHCR_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y ninja-build catch2 libsqlite3-dev
-          # --fail, a file, and a non-empty check -- never `wget -qO- | sudo
-          # bash`: see linux-compilers' identical install step for why the piped
-          # form reports success having installed nothing.
-          curl -sSL --fail -o /tmp/llvm.sh https://apt.llvm.org/llvm.sh
-          test -s /tmp/llvm.sh
-          sudo bash /tmp/llvm.sh ${{ env.CLANG_VERSION }}
-
-      - name: Set up sccache
-        uses: ./.github/actions/sccache-setup
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if ! docker pull --quiet "$IMAGE"; then
+            echo "::error title=shared CI image::cannot pull ${IMAGE}. It is a private package: its 'Manage Actions access' must list this repository, and a pull request from a fork cannot read it."
+            exit 1
+          fi
+          docker run -d --init --name ci-image \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
+            "$IMAGE" sleep infinity
+          docker exec ci-image bash -euo pipefail -c '
+            mkdir -p "$HOME"
+            cp "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" /tmp/seed.cow
+            ls -l /tmp/seed.cow
+            gcc --version | head -n1
+            clang++-22 --version | head -n1'
+          docker exec -d ci-image bash -c \
+            'pace-kv --bind=127.0.0.1 --port=6674 --storage=/tmp/seed.cow --storage-shards=1 --log-level=warn > /tmp/pace-kv.log 2>&1'
+          docker exec ci-image bash -euo pipefail -c '
+            mkdir -p /tmp/probe && cd /tmp/probe
+            printf "int ciReady() { return 0; }\n" > ready.cpp
+            for attempt in $(seq 24); do
+              if PACE_SOURCE_DIR=/tmp/probe PACE_BINARY_DIR=/tmp/probe PACE_VERBOSE=1 \
+                  PACE_NO_STATS=1 PACE_TIMEOUT=30s timeout 60 \
+                  pace-cc clang++-22 -c ready.cpp -o ready.o 2> err \
+                && grep -qE "pace-cc: (HIT|MISS) key=" err; then
+                echo "pace-kv is serving (attempt $attempt)"; exit 0
+              fi
+              sleep 5
+            done
+            cat err /tmp/pace-kv.log; exit 1'
+          # The prefix the steps below run their commands through; the variables
+          # named here are passed from the step environment into the image.
+          echo "IN_IMAGE=docker exec -e MORPH_TEST_LOG_LEVEL -e TSAN_OPTIONS ci-image" >> "$GITHUB_ENV"
 
       # morph::net and the SQLite offline queue are opt-in, but they are also
       # where the memory/threading/UB risk actually lives (raw sockets, an I/O
@@ -371,17 +440,35 @@ jobs:
       # morph::tui is built too: its event pump, its posted redraws and its
       # loop executor are where a terminal application's threading lives.
       #
-      # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: see linux-compilers' Configure
-      # steps for why the launcher is left to CompileCache.cmake.
+      # Configure is retried when it comes out with caching off. Its pace-kv
+      # probe allows 2 s, and a seed store just opened can miss that once after
+      # the start step's own probe was served: CMake then only reports it and
+      # the leg would build uncached. Each attempt gets a fresh build tree so
+      # the retry probes again rather than reading the tree's held answer.
+      #
+      # The launcher flags are left unset: setting one makes CompileCache.cmake
+      # skip pace-cc. The compiler flags are exactly those the seed was warmed
+      # with, because a differing flag changes every cache key.
       - name: Configure
         run: |
-          cmake --preset ${{ matrix.preset }} \
-            -DMORPH_LINK_JOBS=1 \
-            -DMORPH_BUILD_NET=ON \
-            -DMORPH_BUILD_TUI=ON \
-            -DMORPH_BUILD_OFFLINE_SQLITE=ON \
-            -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
-            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }}
+          set -euo pipefail
+          log="$RUNNER_TEMP/configure.log"
+          for attempt in 1 2 3; do
+            ${IN_IMAGE} cmake --preset ${{ matrix.preset }} \
+              -DMORPH_LINK_JOBS=1 \
+              -DMORPH_BUILD_NET=ON \
+              -DMORPH_BUILD_TUI=ON \
+              -DMORPH_BUILD_OFFLINE_SQLITE=ON \
+              -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
+              -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} 2>&1 | tee "$log"
+            if ! grep -q "caching disabled" "$log"; then
+              exit 0
+            fi
+            echo "::warning::configure attempt $attempt came out with caching disabled; retrying"
+            rm -rf "build/${{ matrix.preset }}"
+            sleep 5
+          done
+          echo "::warning::the compile cache stayed disabled; this leg builds uncached"
 
       # Sanitizer-instrumented compiles and links of the heaviest test files go past the runner's 16 GB and 3 GB of
       # swap at one job per CPU, and the runner is lost with no compiler error. Extra swap costs nothing unless it
@@ -396,7 +483,7 @@ jobs:
 
       - name: Build
         run: |
-          cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
+          ${IN_IMAGE} cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
           free -m
           grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
@@ -427,7 +514,7 @@ jobs:
             clang-ubsan) mode=ubsan ;;
             *) echo "::error::no sanitizer mode for preset ${{ matrix.preset }}"; exit 1 ;;
           esac
-          bash scripts/check_sanitizer_instrumentation.sh build/${{ matrix.preset }} "$mode"
+          ${IN_IMAGE} bash scripts/check_sanitizer_instrumentation.sh build/${{ matrix.preset }} "$mode"
 
       - name: Test
         env:
@@ -491,7 +578,7 @@ jobs:
           if [ "${{ matrix.preset }}" = "clang-asan" ] || [ "${{ matrix.preset }}" = "clang-tsan" ]; then
             EXCLUDE_ARGS+=(-E "OomInjector|morph#108")
           fi
-          ctest --preset ${{ matrix.preset }} --parallel "$(nproc)" "${EXCLUDE_ARGS[@]}"
+          ${IN_IMAGE} ctest --preset ${{ matrix.preset }} --parallel "$(nproc)" "${EXCLUDE_ARGS[@]}"
 
       # The tui suite ran at all. The step above passes just as well when
       # MORPH_BUILD_TUI was dropped from the configure, or quietly turned off,
@@ -499,18 +586,11 @@ jobs:
       # tui cases, and `--no-tests=error` turns "selected nothing" red.
       - name: The tui suite was built and ran
         if: "!cancelled()"
-        run: ctest --preset ${{ matrix.preset }} --parallel "$(nproc)" -L tui --no-tests=error --output-on-failure
+        run: ${IN_IMAGE} ctest --preset ${{ matrix.preset }} --parallel "$(nproc)" -L tui --no-tests=error --output-on-failure
 
-      - name: sccache stats
+      - name: Report pace-cc effectiveness
         if: always()
-        run: sccache --show-stats || true
-
-      - name: Upload the sccache entries this build used
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
-        uses: ./.github/actions/sccache-upload
-        with:
-          name: ${{ github.job }}-${{ strategy.job-index }}
-
+        run: ${IN_IMAGE} pace-cc --show-stats || true
   # ── Linux: coverage (clang, ladder + Qt) ─────────────────────────────
   #
   # A job of its own rather than a linux-sanitizers leg: it builds the full
@@ -536,8 +616,9 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y ninja-build catch2 libsqlite3-dev
           # --fail, a file, and a non-empty check -- never `wget -qO- | sudo
-          # bash`: see linux-compilers' identical install step for why the piped
-          # form reports success having installed nothing.
+          # bash`: `run:` is `bash -e` without pipefail, so the pipeline's status
+          # is bash's, and a failed download leaves bash an empty script that
+          # exits 0 -- success having installed nothing.
           curl -sSL --fail -o /tmp/llvm.sh https://apt.llvm.org/llvm.sh
           test -s /tmp/llvm.sh
           sudo bash /tmp/llvm.sh ${{ env.CLANG_VERSION }}
@@ -996,8 +1077,8 @@ jobs:
         if: steps.filter.outputs.run == 'true'
         uses: ./.github/actions/sccache-setup
 
-      # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: see linux-compilers'
-      # Configure steps for why the launcher is left to CompileCache.cmake.
+      # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: an explicit launcher makes
+      # CompileCache.cmake skip its own detection, which prefers pace-cc.
       # Bank is rung 2, so -DMORPH_LADDER_RUNGS=all already adds it through the
       # rung loop; -DMORPH_BUILD_BANK_EXAMPLE=ON asks for it explicitly as
       # well, and the root adds examples/bank itself only when the ladder is
@@ -1273,7 +1354,7 @@ jobs:
           sudo apt-get install -y ninja-build catch2 libsqlite3-dev \
             unixodbc-dev libsqliteodbc libyaml-cpp-dev libzip-dev libgl1-mesa-dev libpulse0
           # --fail, a file, and a non-empty check -- never `wget -qO- | sudo
-          # bash`: see linux-compilers' identical install step for why the piped
+          # bash`: see linux-coverage's identical install step for why the piped
           # form reports success having installed nothing.
           curl -sSL --fail -o /tmp/llvm.sh https://apt.llvm.org/llvm.sh
           test -s /tmp/llvm.sh
@@ -1294,8 +1375,8 @@ jobs:
         if: steps.filter.outputs.run == 'true'
         uses: ./.github/actions/sccache-setup
 
-      # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: see linux-compilers'
-      # Configure steps for why the launcher is left to CompileCache.cmake.
+      # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: an explicit launcher makes
+      # CompileCache.cmake skip its own detection, which prefers pace-cc.
       # MORPH_BUILD_UNIT_TESTS=OFF: this job runs the ladder and the Qt
       # transport suites only, and morph_tests and morph_table_tests were a
       # third of its compiles. "Linux / clang-asan" builds and runs them under
@@ -1443,7 +1524,7 @@ jobs:
       - name: Install clang-format ${{ env.CLANG_VERSION }}
         run: |
           # --fail, a file, and a non-empty check -- never `wget -qO- | sudo
-          # bash`: see linux-compilers' identical install step for why the piped
+          # bash`: see linux-coverage's identical install step for why the piped
           # form reports success having installed nothing.
           curl -sSL --fail -o /tmp/llvm.sh https://apt.llvm.org/llvm.sh
           test -s /tmp/llvm.sh
@@ -1574,7 +1655,7 @@ jobs:
             libgl1-mesa-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
             libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0
           # --fail, a file, and a non-empty check -- never `wget -qO- | sudo
-          # bash`: see linux-compilers' identical install step for why the piped
+          # bash`: see linux-coverage's identical install step for why the piped
           # form reports success having installed nothing.
           curl -sSL --fail -o /tmp/llvm.sh https://apt.llvm.org/llvm.sh
           test -s /tmp/llvm.sh
