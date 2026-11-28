@@ -423,7 +423,9 @@ TEST_CASE("interpreter baseline: U5 a collection of 20,000", "[.benchmark][basel
 // reloaded list with one row renamed answered, to settled. docs/spec/table/table.md, "Performance". Run on a
 // Release build:
 //
-//   morph_ui_table_tests "interpreter bench: a collection of 20\,000 rows*"   (Catch2 reads an unescaped comma as a list)
+//   morph_ui_table_tests "interpreter bench: a collection of 20\,000 rows*"
+//
+// The comma is escaped because Catch2 reads an unescaped one as a list of test names.
 TEST_CASE("interpreter bench: a collection of 20,000 rows: mount, sort, one row edited", "[.benchmark][interpreter]") {
     constexpr std::size_t kRows = 20'000;
     bench::WideTableSource const source{{.rows = kRows, .columns = 30, .seed = 1}};
