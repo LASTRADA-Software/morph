@@ -268,8 +268,14 @@ jobs:
             "$IMAGE" sleep infinity
           docker exec ci-image bash -euo pipefail -c '
             mkdir -p "$HOME"
-            cp "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" /tmp/seed.cow
-            ls -l /tmp/seed.cow
+            # An image published before this group was first warmed has no seed for
+            # it: the leg then builds against an empty store, cold, rather than failing.
+            if [ -f "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" ]; then
+              cp "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" /tmp/seed.cow
+              ls -l /tmp/seed.cow
+            else
+              echo "::warning title=compile-cache seed::the image has no morph/'"$SEED"'.cow; this leg builds cold"
+            fi
             gcc --version | head -n1
             clang++-22 --version | head -n1'
           docker exec -d ci-image bash -c \
@@ -408,8 +414,14 @@ jobs:
             "$IMAGE" sleep infinity
           docker exec ci-image bash -euo pipefail -c '
             mkdir -p "$HOME"
-            cp "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" /tmp/seed.cow
-            ls -l /tmp/seed.cow
+            # An image published before this group was first warmed has no seed for
+            # it: the leg then builds against an empty store, cold, rather than failing.
+            if [ -f "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" ]; then
+              cp "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" /tmp/seed.cow
+              ls -l /tmp/seed.cow
+            else
+              echo "::warning title=compile-cache seed::the image has no morph/'"$SEED"'.cow; this leg builds cold"
+            fi
             gcc --version | head -n1
             clang++-22 --version | head -n1'
           docker exec -d ci-image bash -c \
