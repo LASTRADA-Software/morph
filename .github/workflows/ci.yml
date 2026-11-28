@@ -542,6 +542,7 @@ jobs:
       - name: Configure
         run: |
           cmake --preset ${{ matrix.preset }} \
+            -DMORPH_LINK_JOBS=1 \
             -DMORPH_BUILD_NET=ON \
             -DMORPH_BUILD_TUI=ON \
             -DMORPH_BUILD_OFFLINE_SQLITE=ON \
@@ -549,8 +550,23 @@ jobs:
             -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} \
             $MORPH_PACE_AUTO_INSTALL_FLAG
 
+      # Sanitizer-instrumented compiles and links of the heaviest test files go past the runner's 16 GB and 3 GB of
+      # swap at one job per CPU, and the runner is lost with no compiler error. Extra swap costs nothing unless it
+      # is needed; the Build step prints the swap used. A self-hosted runner sizes its own memory.
+      - name: Add swap for the build's heaviest compiles
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -m
+
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
+        run: |
+          cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
+          free -m
+          grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
       # A sanitizer job whose binaries are not instrumented runs the whole suite
       # and learns nothing, while reporting success. Asserting this over one
@@ -780,6 +796,7 @@ jobs:
       - name: Configure
         run: |
           cmake --preset clang-coverage \
+            -DMORPH_LINK_JOBS=1 \
             -DMORPH_BUILD_NET=ON \
             -DMORPH_BUILD_OFFLINE_SQLITE=ON \
             -DMORPH_BUILD_QT=ON \
@@ -789,6 +806,17 @@ jobs:
             -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      # The instrumented link of morph_tests alone peaks near 13.5 GB, so Configure allows one link at a time
+      # (MORPH_LINK_JOBS=1), and the compiles that run beside it need more than the runner's 16 GB and 3 GB of swap.
+      # Extra swap costs nothing unless it is needed; the Build step prints the swap used.
+      - name: Add swap for the build's heaviest compiles
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -m
 
       # QT_QPA_PLATFORM=offscreen here too, not just on Test below: Catch2's
       # catch_discover_tests() runs each Qt-linked test binary once at BUILD
@@ -800,15 +828,22 @@ jobs:
       - name: Build
         env:
           QT_QPA_PLATFORM: offscreen
-        run: cmake --build --preset clang-coverage --parallel "$(nproc)"
+        run: |
+          cmake --build --preset clang-coverage --parallel "$(nproc)"
+          free -m
+          grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
       - name: Test
         env:
           # Required for the ladder tests, which open real Qt widgets/sockets
           # on a runner with no display.
           QT_QPA_PLATFORM: offscreen
+        # %4m, not %p: each test process writes a profile the size of its
+        # binary's counters, and one file per process over every Catch2 case
+        # fills the runner's disk. The merge pool keeps at most four files per
+        # binary and merges into them, under a lock, as processes exit.
         run: |
-          LLVM_PROFILE_FILE="build/clang-coverage/%p.profraw" ctest --preset clang-coverage --parallel "$(nproc)" -LE stress
+          LLVM_PROFILE_FILE="build/clang-coverage/%4m.profraw" ctest --preset clang-coverage --parallel "$(nproc)" -LE stress
 
       # Deliberately left on the implicit `success()`, unlike the three test
       # steps that carry `!cancelled()` (ladder-tests' scenario corpus,
@@ -905,6 +940,7 @@ jobs:
       - name: Configure (gcc-debug with MORPH_BUILD_QT=ON)
         run: |
           cmake --preset gcc-debug \
+            -DMORPH_LINK_JOBS=1 \
             -DMORPH_BUILD_QT=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
@@ -1203,12 +1239,25 @@ jobs:
         if: steps.filter.outputs.run == 'true'
         run: |
           cmake --preset gcc-debug \
+            -DMORPH_LINK_JOBS=1 \
             -DMORPH_BUILD_QT=ON \
             -DMORPH_BUILD_QT_QUICK=ON \
             -DMORPH_BUILD_LADDER=ON \
             -DMORPH_LADDER_RUNGS=all \
             -DMORPH_BUILD_BANK_EXAMPLE=ON \
             $MORPH_PACE_AUTO_INSTALL_FLAG
+
+      # The build ends by linking the largest test binaries, debug information and all, several at once; past the
+      # runner's 16 GB and 3 GB of swap that ends in exit 143 with no compiler error. Extra swap costs nothing unless
+      # it is needed; the Build step prints the swap used. A self-hosted runner sizes its own memory.
+      - name: Add swap for the build's heaviest links
+        if: steps.filter.outputs.run == 'true' && runner.environment == 'github-hosted'
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -m
 
       # QT_QPA_PLATFORM=offscreen here too, not just on Test below: Catch2's
       # catch_discover_tests() runs each Qt-linked test binary once at BUILD
@@ -1235,6 +1284,8 @@ jobs:
           # this job cannot cover this half -- it reads the source tree, not the
           # configure.
           cmake --build --preset gcc-debug --target ladder_bank_server --parallel "$(nproc)"
+          free -m
+          grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
       # ── moc output that climbs out of the build tree ─────────────────
       # Same gate as linux-qt above, and for the same reason -- see its
@@ -1750,6 +1801,29 @@ jobs:
           name: clang-format-report
           path: clang-format-report.txt
           if-no-files-found: ignore
+
+  # ── Table tests in WebAssembly, under Node ────────────────────────────
+  # The table module is header-only and builds without Qt: its tests run
+  # single-threaded under Node, so the count gates and the fixture's pinned
+  # digest are checked on a third standard library and a 32-bit target. The
+  # cases that need threads are tagged [threads] and left out.
+  table-wasm:
+    name: Table tests (WebAssembly, Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y ninja-build
+      - uses: mymindstorm/setup-emsdk@v14
+        with: { version: 4.0.7 }
+      - name: Configure
+        run: emcmake cmake -S . -B build-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DMORPH_BUILD_TESTS=ON -DMORPH_BUILD_EXAMPLES=OFF
+      - name: Build
+        run: cmake --build build-wasm --target morph_table_tests
+      - name: Run
+        run: node build-wasm/tests/morph_table_tests.js "~[threads]"
 
   # ── actionlint (the workflows themselves) ─────────────────────────────
   # The workflows are thousands of lines of YAML and embedded bash that no
