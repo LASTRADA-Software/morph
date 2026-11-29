@@ -1,5 +1,7 @@
 var NAVTREEINDEX16 =
 {
+"d4/d6b/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1KeptState.html#afc201df20a1ea67575ac9a65a6365cc1":[3,0,0,28,2,52,0,1],
+"d4/d6b/structmorph_1_1ui_1_1testing_1_1detail_1_1HandlerLife.html":[3,0,0,28,3,0,42],
 "d4/d6b/structmorph_1_1ui_1_1testing_1_1detail_1_1HandlerLife.html#a53835f34bdf0c1584189c0c451f085d8":[3,0,0,28,3,0,42,1],
 "d4/d6b/structmorph_1_1ui_1_1testing_1_1detail_1_1HandlerLife.html#a58421fe274e7854f07985c291a630102":[3,0,0,28,3,0,42,0],
 "d4/d6c/structmorph_1_1ui_1_1chat_1_1TurnPart.html":[3,0,0,28,1,45],
@@ -247,7 +249,5 @@ var NAVTREEINDEX16 =
 "d4/da4/classmorph_1_1ui_1_1GridController.html#a6e8f2dfc92ba2f75e750698d7407c4ce":[3,0,0,28,179,27],
 "d4/da4/classmorph_1_1ui_1_1GridController.html#a806fc91076eb59a7fc4d4efa97470b6f":[1,0,0,1,178,20],
 "d4/da4/classmorph_1_1ui_1_1GridController.html#a806fc91076eb59a7fc4d4efa97470b6f":[3,0,0,28,179,20],
-"d4/da4/classmorph_1_1ui_1_1GridController.html#a877456e558af0cdb90b2f629c567e10e":[1,0,0,1,178,18],
-"d4/da4/classmorph_1_1ui_1_1GridController.html#a877456e558af0cdb90b2f629c567e10e":[3,0,0,28,179,18],
-"d4/da4/classmorph_1_1ui_1_1GridController.html#a8c7b12180ccb9a22a765f1720c4c0fdb":[1,0,0,1,178,9]
+"d4/da4/classmorph_1_1ui_1_1GridController.html#a877456e558af0cdb90b2f629c567e10e":[1,0,0,1,178,18]
 };

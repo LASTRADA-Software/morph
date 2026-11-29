@@ -1,5 +1,7 @@
 var NAVTREEINDEX34 =
 {
+"d8/d11/view_8hpp.html#a9d01587a3c42b6527cd565009f5e618b":[1,0,0,1,626],
+"d8/d11/view_8hpp.html#a9d01587a3c42b6527cd565009f5e618bac3bf447eabe632720a3aa1a7ce401274":[1,0,0,1,626,0],
 "d8/d11/view_8hpp.html#a9d01587a3c42b6527cd565009f5e618bac3bf447eabe632720a3aa1a7ce401274":[4,0,0,15,75,103,0],
 "d8/d11/view_8hpp.html#a9d01587a3c42b6527cd565009f5e618bac9cc8cce247e49bae79f15173ce97354":[1,0,0,1,626,1],
 "d8/d11/view_8hpp.html#a9d01587a3c42b6527cd565009f5e618bac9cc8cce247e49bae79f15173ce97354":[4,0,0,15,75,103,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX34 =
 "d8/d49/structmorph_1_1ui_1_1TourControllerOptions.html#a08e7f003964dc13f15277e54c2f68f32":[1,0,0,1,471,0],
 "d8/d49/structmorph_1_1ui_1_1TourControllerOptions.html#a08e7f003964dc13f15277e54c2f68f32":[3,0,0,28,472,0],
 "d8/d49/structmorph_1_1ui_1_1TourControllerOptions.html#a0909d41298320324a65b1237950a8610":[1,0,0,1,471,1],
-"d8/d49/structmorph_1_1ui_1_1TourControllerOptions.html#a0909d41298320324a65b1237950a8610":[3,0,0,28,472,1],
-"d8/d4a/conceptmorph_1_1units_1_1HasUnitRelations.html":[2,0,5,1],
-"d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html":[3,0,0,28,0,11]
+"d8/d49/structmorph_1_1ui_1_1TourControllerOptions.html#a0909d41298320324a65b1237950a8610":[3,0,0,28,472,1]
 };

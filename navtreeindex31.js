@@ -1,5 +1,7 @@
 var NAVTREEINDEX31 =
 {
+"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#aa2c1085e3ac71ff4722cf815a8e62a9e":[3,0,0,28,96,3],
+"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#ad409a89f23ae048c60326e70b2e9cf6a":[1,0,0,1,95,0],
 "d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#ad409a89f23ae048c60326e70b2e9cf6a":[3,0,0,28,96,0],
 "d7/d8c/structmorph_1_1ui_1_1LoadWarning.html":[1,0,0,1,233],
 "d7/d8c/structmorph_1_1ui_1_1LoadWarning.html":[3,0,0,28,234],
@@ -247,7 +249,5 @@ var NAVTREEINDEX31 =
 "d7/de8/table__config_8hpp.html#a1b586b97c91d640313484b699c965be1a5d5b78699e57104f2fa03bbdf7b9197b":[4,0,0,15,60,30,0],
 "d7/de8/table__config_8hpp.html#a1b586b97c91d640313484b699c965be1a92711ef5b0215a076fef4a3abbfc2258":[1,0,0,1,608,1],
 "d7/de8/table__config_8hpp.html#a1b586b97c91d640313484b699c965be1a92711ef5b0215a076fef4a3abbfc2258":[4,0,0,15,60,30,1],
-"d7/de8/table__config_8hpp.html#a1c38de4358d75552c05b182e082d39db":[1,0,0,1,0,168],
-"d7/de8/table__config_8hpp.html#a1cff56621b1746cb5983ff1a43bc7b51":[1,0,0,1,804],
-"d7/de8/table__config_8hpp.html#a2053af2d8917878390c3bb50eb6be002":[1,0,0,1,803]
+"d7/de8/table__config_8hpp.html#a1c38de4358d75552c05b182e082d39db":[1,0,0,1,0,168]
 };

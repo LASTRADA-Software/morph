@@ -1,5 +1,7 @@
 var NAVTREEINDEX50 =
 {
+"dc/d91/classmorph_1_1table_1_1detail_1_1ViewJob.html#a7cd7e00f24a7de50c9b22cec98b68f7c":[3,0,0,24,0,43,2],
+"dc/d91/classmorph_1_1table_1_1detail_1_1ViewJob.html#abc0c1cbc2ea489dc13285287965fae49":[3,0,0,24,0,43,7],
 "dc/d91/classmorph_1_1table_1_1detail_1_1ViewJob.html#ae13c3a2c0894c68729e76202b8d64cec":[3,0,0,24,0,43,0],
 "dc/d91/classmorph_1_1table_1_1detail_1_1ViewJob.html#ae2fcd7533b7b8a9dcd99e5b1fefd1e8c":[3,0,0,24,0,43,4],
 "dc/d94/structmorph_1_1ui_1_1TableStatus.html":[1,0,0,1,448],
@@ -247,7 +249,5 @@ var NAVTREEINDEX50 =
 "dc/dcb/classmorph_1_1ui_1_1Widget.html#ae7647f2e8d57d47de8d1297a4c5669a9":[1,0,0,1,506,12],
 "dc/dcb/classmorph_1_1ui_1_1Widget.html#ae7647f2e8d57d47de8d1297a4c5669a9":[3,0,0,28,507,12],
 "dc/dcb/classmorph_1_1ui_1_1Widget.html#af3fb3928f22d76f329204f4cb68ca712":[1,0,0,1,506,4],
-"dc/dcb/classmorph_1_1ui_1_1Widget.html#af3fb3928f22d76f329204f4cb68ca712":[3,0,0,28,507,4],
-"dc/dcb/classmorph_1_1ui_1_1Widget.html#afdcb8157e305d47a05f01a6133d4471d":[1,0,0,1,506,0],
-"dc/dcb/classmorph_1_1ui_1_1Widget.html#afdcb8157e305d47a05f01a6133d4471d":[3,0,0,28,507,0]
+"dc/dcb/classmorph_1_1ui_1_1Widget.html#af3fb3928f22d76f329204f4cb68ca712":[3,0,0,28,507,4]
 };

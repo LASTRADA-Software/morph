@@ -1,5 +1,7 @@
 var NAVTREEINDEX62 =
 {
+"df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#a13bd11e64ae39c41d84201ea18f58eab":[3,0,0,28,0,62,15],
+"df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#a15059d5d175759e431c143300f747731":[3,0,0,28,0,62,23],
 "df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#a177b719ef96e58fc283302c0f90cb5ce":[3,0,0,28,0,62,13],
 "df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#a199239977d329a77e28c7ad9ac9418b1":[3,0,0,28,0,62,2],
 "df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#a1d26cc58e0a262d3267f8c12a40091a1":[3,0,0,28,0,62,14],
@@ -247,7 +249,5 @@ var NAVTREEINDEX62 =
 "df/d4e/structmorph_1_1journal_1_1IActionLog.html#ac49e1e4a818057762c752994295549db":[3,0,0,11,2,0],
 "df/d4e/structmorph_1_1journal_1_1IActionLog.html#af9aad4a907dc5a79613a57c01c12615a":[3,0,0,11,2,6],
 "df/d52/structmorph_1_1detail_1_1FixedString.html":[3,0,0,6,0],
-"df/d52/structmorph_1_1detail_1_1FixedString.html#a178bff48b89383d6e9ac0992fa7d410b":[3,0,0,6,0,2],
-"df/d52/structmorph_1_1detail_1_1FixedString.html#a819e611e1acf25c5e0b8824a52d7e403":[3,0,0,6,0,0],
-"df/d52/structmorph_1_1detail_1_1FixedString.html#aca5e4e24c878f8399dd3c86759549d77":[3,0,0,6,0,1]
+"df/d52/structmorph_1_1detail_1_1FixedString.html#a178bff48b89383d6e9ac0992fa7d410b":[3,0,0,6,0,2]
 };

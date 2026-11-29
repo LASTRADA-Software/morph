@@ -134,6 +134,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ae136aea8d2ac7c920f2a32336a3d39b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where <code class="param">widget</code> is drawn; zero, with the case failed, when the probe reads no geometry.  <br /></td></tr>
 <tr class="memitem:a786927a6a42242892356b5f93a92df08" id="r_a786927a6a42242892356b5f93a92df08"><td class="memItemLeft"><a class="el" href="../../d4/dd8/structmorph_1_1ui_1_1testing_1_1WidgetBounds.html">WidgetBounds</a>&#160;</td><td class="memItemRight"><a class="el" href="#a786927a6a42242892356b5f93a92df08">textOf</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const &amp;text)</td></tr>
 <tr class="memdesc:a786927a6a42242892356b5f93a92df08"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where <code class="param">text</code> draws its lines; zero, with the case failed, when the probe reads none.  <br /></td></tr>
+<tr class="memitem:a3d3600e1cfe2047ea64a61df3efdb269" id="r_a3d3600e1cfe2047ea64a61df3efdb269"><td class="memItemLeft"><a class="el" href="../../d4/dd8/structmorph_1_1ui_1_1testing_1_1WidgetBounds.html">WidgetBounds</a>&#160;</td><td class="memItemRight"><a class="el" href="#a3d3600e1cfe2047ea64a61df3efdb269">of</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const *widget)</td></tr>
+<tr class="memdesc:a3d3600e1cfe2047ea64a61df3efdb269"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where <code class="param">widget</code> is drawn; zero, with the case failed, when the probe found no widget there or reads no geometry. A case measures what the probe reported, and a backend under test can report nothing.  <br /></td></tr>
+<tr class="memitem:a2a72a341d48f715fd50aa13a0b8659da" id="r_a2a72a341d48f715fd50aa13a0b8659da"><td class="memItemLeft"><a class="el" href="../../d4/dd8/structmorph_1_1ui_1_1testing_1_1WidgetBounds.html">WidgetBounds</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2a72a341d48f715fd50aa13a0b8659da">textOf</a> (<a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const *text)</td></tr>
+<tr class="memdesc:a2a72a341d48f715fd50aa13a0b8659da"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where <code class="param">text</code> draws its lines; zero, with the case failed, when the probe found no widget there or reads none.  <br /></td></tr>
 <tr class="memitem:a7e01a2b727e2714ae708635ad24cac75" id="r_a7e01a2b727e2714ae708635ad24cac75"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7e01a2b727e2714ae708635ad24cac75">near</a> (std::string_view what, double expected, double actual)</td></tr>
 <tr class="memdesc:a7e01a2b727e2714ae708635ad24cac75"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../d0/d7d/classmorph_1_1ui_1_1testing_1_1detail_1_1Checks.html" title="Collects a case&#39;s checks and keeps the first failure, so a case reads top to bottom.">Checks</a> that a length is what it should be, within one unit.  <br /></td></tr>
 </table>
@@ -184,7 +188,7 @@ Public Member Functions</h2></td></tr>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ae136aea8d2ac7c920f2a32336a3d39b5" name="ae136aea8d2ac7c920f2a32336a3d39b5"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae136aea8d2ac7c920f2a32336a3d39b5">&#9670;&#160;</a></span>of()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#ae136aea8d2ac7c920f2a32336a3d39b5">&#9670;&#160;</a></span>of() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -220,7 +224,7 @@ Public Member Functions</h2></td></tr>
 </div>
 </div>
 <a id="a786927a6a42242892356b5f93a92df08" name="a786927a6a42242892356b5f93a92df08"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a786927a6a42242892356b5f93a92df08">&#9670;&#160;</a></span>textOf()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a786927a6a42242892356b5f93a92df08">&#9670;&#160;</a></span>textOf() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -252,6 +256,78 @@ Public Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>The box around its lines. </dd></dl>
 
 <p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l01926">1926</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a3d3600e1cfe2047ea64a61df3efdb269" name="a3d3600e1cfe2047ea64a61df3efdb269"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3d3600e1cfe2047ea64a61df3efdb269">&#9670;&#160;</a></span>of() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d4/dd8/structmorph_1_1ui_1_1testing_1_1WidgetBounds.html">WidgetBounds</a> morph::ui::testing::detail::Geometry::of </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const *</td>          <td class="paramname"><span class="paramname"><em>widget</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Where <code class="param">widget</code> is drawn; zero, with the case failed, when the probe found no widget there or reads no geometry. A case measures what the probe reported, and a backend under test can report nothing. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">widget</td><td>The widget, or null when the probe found none. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Its bounds. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l01936">1936</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2a72a341d48f715fd50aa13a0b8659da" name="a2a72a341d48f715fd50aa13a0b8659da"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2a72a341d48f715fd50aa13a0b8659da">&#9670;&#160;</a></span>textOf() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d4/dd8/structmorph_1_1ui_1_1testing_1_1WidgetBounds.html">WidgetBounds</a> morph::ui::testing::detail::Geometry::textOf </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">Widget</a> const *</td>          <td class="paramname"><span class="paramname"><em>text</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Where <code class="param">text</code> draws its lines; zero, with the case failed, when the probe found no widget there or reads none. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">text</td><td>The text, or null when the probe found none. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The box around its lines. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l01945">1945</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
 
 </div>
 </div>
@@ -297,7 +373,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l01936">1936</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html#l01954">1954</a> of file <a class="el" href="../../d8/d3e/backend__conformance_8hpp_source.html">backend_conformance.hpp</a>.</p>
 
 </div>
 </div>

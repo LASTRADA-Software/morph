@@ -73,6 +73,7 @@ var backend__conformance_8hpp =
     [ "morph::ui::testing::detail::sizedText", "d8/d3e/backend__conformance_8hpp.html#a45dc348de0ce06af7ed91a7b6d28928f", null ],
     [ "morph::ui::testing::detail::insideColumn", "d8/d3e/backend__conformance_8hpp.html#add4587cc9e67e5d735d43f102e05bd75", null ],
     [ "morph::ui::testing::detail::insideRow", "d8/d3e/backend__conformance_8hpp.html#ae5ff554f704b25e8cbadfa241a126ae8", null ],
+    [ "morph::ui::testing::detail::containerOf", "d8/d3e/backend__conformance_8hpp.html#a3e7d27d312160faa57194b6f8502337f", null ],
     [ "morph::ui::testing::detail::measured", "d8/d3e/backend__conformance_8hpp.html#ab6a235095ff58116003bb4fa38430f4a", null ],
     [ "morph::ui::testing::detail::maximumCapsStretchShare", "d8/d3e/backend__conformance_8hpp.html#a39276c9c9c8973cecc8609275b519a03", null ],
     [ "morph::ui::testing::detail::textAlignEnd", "d8/d3e/backend__conformance_8hpp.html#a2336148c45d3c4f30b40f31c87632fd7", null ],

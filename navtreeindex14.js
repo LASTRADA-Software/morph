@@ -1,5 +1,7 @@
 var NAVTREEINDEX14 =
 {
+"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#a4fa81fe82e699e10f39524f3d024006c":[3,0,0,10,78,1],
+"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#ac60b11017d4213459323e5206a6c11c7":[3,0,0,10,78,5],
 "d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#af207b73f31cc7208d3e0b4cc6443b3c9":[3,0,0,10,78,4],
 "d4/d02/structmorph_1_1ui_1_1Document.html":[1,0,0,1,125],
 "d4/d02/structmorph_1_1ui_1_1Document.html":[3,0,0,28,126],
@@ -247,7 +249,5 @@ var NAVTREEINDEX14 =
 "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#ae2e0de3d0e1107efca7f5c86a8c4e295":[3,0,0,2,14,3],
 "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#aea58c1a59ee9e1a5adf77c2a9495ffd1":[3,0,0,2,14,13],
 "d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#af575c96f8350bdf7745cf45662314bc4":[3,0,0,2,14,12],
-"d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#afc930b32ca7c97e14a41bd9d78f39454":[3,0,0,2,14,16],
-"d4/d11/forms_8hpp.html":[4,0,0,3,8],
-"d4/d11/forms_8hpp_source.html":[4,0,0,3,8]
+"d4/d10/classmorph_1_1backend_1_1SimulatedRemoteBackend.html#afc930b32ca7c97e14a41bd9d78f39454":[3,0,0,2,14,16]
 };

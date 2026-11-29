@@ -1,5 +1,7 @@
 var NAVTREEINDEX30 =
 {
+"d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html#a2d6bfb7aa7357991bb1e91360b713d4a":[3,0,0,28,67,0],
+"d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html#a8827bd4d95c135bf06b361e794d1ad95":[1,0,0,1,66,2],
 "d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html#a8827bd4d95c135bf06b361e794d1ad95":[3,0,0,28,67,2],
 "d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html#af4d4e142611219fef5b4e6020cc975e3":[1,0,0,1,66,1],
 "d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html#af4d4e142611219fef5b4e6020cc975e3":[3,0,0,28,67,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX30 =
 "d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a9ccadc99f0776e30ed55c689ce4ba457":[3,0,0,28,96,8],
 "d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a9f6fad39fc98dcec22117e61a4058a77":[1,0,0,1,95,7],
 "d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a9f6fad39fc98dcec22117e61a4058a77":[3,0,0,28,96,7],
-"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#aa2c1085e3ac71ff4722cf815a8e62a9e":[1,0,0,1,95,3],
-"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#aa2c1085e3ac71ff4722cf815a8e62a9e":[3,0,0,28,96,3],
-"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#ad409a89f23ae048c60326e70b2e9cf6a":[1,0,0,1,95,0]
+"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#aa2c1085e3ac71ff4722cf815a8e62a9e":[1,0,0,1,95,3]
 };

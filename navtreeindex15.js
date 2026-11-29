@@ -1,5 +1,7 @@
 var NAVTREEINDEX15 =
 {
+"d4/d11/forms_8hpp.html":[4,0,0,3,8],
+"d4/d11/forms_8hpp_source.html":[4,0,0,3,8],
 "d4/d13/structmorph_1_1table_1_1LevelInput.html":[3,0,0,24,54],
 "d4/d13/structmorph_1_1table_1_1LevelInput.html#aaa12abd269d35d1a4cca8d30a6d4f28c":[3,0,0,24,54,0],
 "d4/d13/structmorph_1_1table_1_1LevelInput.html#aec3bdbb42ef12050c0336d8a840a0bd5":[3,0,0,24,54,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX15 =
 "d4/d6b/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1KeptState.html":[3,0,0,28,2,52,0],
 "d4/d6b/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1KeptState.html#af7829506094c92a8ac09e6ec095e7e9c":[1,0,0,1,0,50,0,0],
 "d4/d6b/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1KeptState.html#af7829506094c92a8ac09e6ec095e7e9c":[3,0,0,28,2,52,0,0],
-"d4/d6b/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1KeptState.html#afc201df20a1ea67575ac9a65a6365cc1":[1,0,0,1,0,50,0,1],
-"d4/d6b/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1KeptState.html#afc201df20a1ea67575ac9a65a6365cc1":[3,0,0,28,2,52,0,1],
-"d4/d6b/structmorph_1_1ui_1_1testing_1_1detail_1_1HandlerLife.html":[3,0,0,28,3,0,42]
+"d4/d6b/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1KeptState.html#afc201df20a1ea67575ac9a65a6365cc1":[1,0,0,1,0,50,0,1]
 };
