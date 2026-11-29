@@ -124,11 +124,16 @@ TEST_CASE("bookmarks screens: show archived lists the archived bookmarks again",
     createBookmark(harness, "https://example.org/a", 1);
     int const table = harness.find("Table", "bookmarks").value();
     std::vector<morph::ui::Key> selected;
-    for (int const row : harness.backend().children(table)) {
-        if (harness.backend().hasProp(row, "rowKey")) {
-            selected.emplace_back(std::stoll(harness.backend().prop(row, "rowKey")));
+    // The count and the rows are separate updates, so the row is waited for before it is selected.
+    REQUIRE(harness.waitFor([&] {
+        selected.clear();
+        for (int const row : harness.backend().children(table)) {
+            if (harness.backend().hasProp(row, "rowKey")) {
+                selected.emplace_back(std::stoll(harness.backend().prop(row, "rowKey")));
+            }
         }
-    }
+        return selected.size() == 1;
+    }));
     harness.backend().selectRows(table, selected);
     harness.click("archiveSelected");
     REQUIRE(harness.waitForText("count", "0 bookmarks"));
