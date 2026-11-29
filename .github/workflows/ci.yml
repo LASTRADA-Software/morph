@@ -248,12 +248,22 @@ jobs:
             -RedirectStandardOutput "$env:RUNNER_TEMP\pace-kv.out" -RedirectStandardError "$env:RUNNER_TEMP\pace-kv.log" `
             -ArgumentList '--bind=127.0.0.1', '--port=6674', "--storage=$dir\seed.cow", '--storage-shards=1',
                           '--storage-durability=fsync', '--storage-max-disk=3g', '--max-memory=1g', '--log-level=warn'
-          for ($i = 0; $i -lt 60; $i++) {
-            $client = [Net.Sockets.TcpClient]::new()
-            try { $client.Connect('127.0.0.1', 6674); Write-Host "pace-kv is listening"; exit 0 } catch { Start-Sleep 2 } finally { $client.Dispose() }
+          # An open port is not an answer: a compile through pace-cc must report
+          # a HIT or a MISS, which only a serving pace-kv gives.
+          $probe = "$env:RUNNER_TEMP\pace-probe"
+          New-Item -ItemType Directory -Force $probe | Out-Null
+          Set-Content "$probe\ready.cpp" "int ciReady() { return 0; }"
+          $env:PACE_SOURCE_DIR = $probe; $env:PACE_BINARY_DIR = $probe
+          $env:PACE_VERBOSE = '1'; $env:PACE_NO_STATS = '1'; $env:PACE_TIMEOUT = '30s'
+          for ($i = 1; $i -le 24; $i++) {
+            $out = & pace-cc cl /nologo /c "$probe\ready.cpp" "/Fo$probe\ready.obj" 2>&1 | Out-String
+            if ($out -match 'pace-cc: (HIT|MISS) key=') { Write-Host "pace-kv is serving (attempt $i)"; exit 0 }
+            Start-Sleep 5
           }
-          Get-Content "$env:RUNNER_TEMP\pace-kv.log"
-          Write-Host "::error::pace-kv did not start"
+          Write-Host $out
+          Get-Process pace-kv -ErrorAction SilentlyContinue | Format-Table Id, StartTime
+          Get-Content "$env:RUNNER_TEMP\pace-kv.log", "$env:RUNNER_TEMP\pace-kv.out" -ErrorAction SilentlyContinue
+          Write-Host "::error::pace-kv never served a compile"
           exit 1
 
       # Retried when it comes out without pace-cc: CompileCache.cmake's probe
@@ -262,15 +272,19 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          tasklist //FI "IMAGENAME eq pace-kv.exe"
           for attempt in 1 2 3; do
+            if [ "$attempt" -gt 1 ]; then
+              echo "::warning::configure attempt $((attempt - 1)) came out without pace-cc; retrying"
+              rm -rf "build/${{ matrix.preset }}"
+              sleep 5
+            fi
             cmake --preset ${{ matrix.preset }} 2>&1 | tee "$RUNNER_TEMP/configure.log"
             rc=${PIPESTATUS[0]}
             if [ "$rc" -ne 0 ]; then exit "$rc"; fi
             if grep -q "Enabling pace-cc" "$RUNNER_TEMP/configure.log"; then exit 0; fi
-            echo "::warning::configure attempt $attempt came out without pace-cc; retrying"
-            rm -rf "build/${{ matrix.preset }}"
-            sleep 5
           done
+          cat "$RUNNER_TEMP/pace-kv.log" || true
           echo "::warning::pace-cc stayed off; this leg builds uncached"
 
       - name: Build
