@@ -306,6 +306,11 @@ jobs:
       # The launcher flags are left unset: setting one makes CompileCache.cmake
       # skip pace-cc. The compiler flags are exactly those the seed was warmed
       # with, because a differing flag changes every cache key.
+      #
+      # One link at a time: with the compiles served from the seed, the debug
+      # test binaries' links are the heaviest step left, and two at
+      # once beside pace-kv lose the runner. Linking is never cached, so this
+      # changes no cache key.
       - name: Configure
         env:
           PRESET: ${{ matrix.preset }}
@@ -319,6 +324,7 @@ jobs:
           log="$RUNNER_TEMP/configure.log"
           for attempt in 1 2 3; do
             ${IN_IMAGE} cmake --preset "$PRESET" \
+              -DMORPH_LINK_JOBS=1 \
               -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" 2>&1 | tee "$log"
             if ! grep -q "caching disabled" "$log"; then
               exit 0
