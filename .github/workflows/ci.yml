@@ -2235,8 +2235,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0  # need history for the self-test's changed-paths diff below
 
       # CPM's source cache (CMakeLists.txt defaults CPM_SOURCE_CACHE to
       # .cache/cpm): restored, a configure clones nothing; missed, it clones
@@ -2258,42 +2256,6 @@ jobs:
           sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
           sudo apt-get update -q
           sudo apt-get install -y gcc-15 g++-15 ninja-build
-
-      # The self-test builds morph from scratch once per mutation, nine times,
-      # which is most of this job. It tests the checker, so a pull request runs
-      # it only when the checker, its self-test, or what they read and mutate
-      # changed: the build and install rules (CMakeLists.txt, cmake/) and the
-      # three headers the mutations name. A master push always runs it, so a
-      # header the mutations name cannot drift away unnoticed. The check itself
-      # (the two steps after it) runs on every pull request.
-      - name: Does this change reach the install/export checker?
-        id: selftest
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          base="${{ github.event.pull_request.base.sha }}"
-          if [ -z "$base" ] || ! git cat-file -e "$base" 2>/dev/null; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          pattern='^(CMakeLists\.txt|cmake/|scripts/(test_)?check_install_export\.sh|\.github/workflows/ci\.yml|include/morph/detail/(fixed_string|selftest_not_standalone)\.hpp|include/morph/util/rational\.hpp)'
-          if git diff --name-only "$base" HEAD | grep -qE "$pattern"; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      # See scripts/test_check_install_export.sh's own comment: a gate nobody
-      # tests reports green whether or not it still detects anything, and this
-      # one guards a defect whose whole character was reporting success.
-      - name: Self-test the install/export checker
-        if: steps.selftest.outputs.run == 'true'
-        env:
-          CC: gcc-15
-          CXX: g++-15
-        run: bash scripts/test_check_install_export.sh
 
       # The check itself: install to a scratch prefix, then configure, build
       # and run a consumer project outside the tree against morph::morph and

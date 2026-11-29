@@ -11,6 +11,10 @@ name: Nightly slow checks
 # A third job, `tracy-capture`, is not a copy of anything in ci.yml: it is
 # the check that morph's profiler zones fire under a real capture. See its
 # own comment.
+#
+# A fourth, `install-export-selftest`, tests the checker behind ci.yml's
+# find_package(morph CONFIG) job rather than any change: it builds morph from
+# scratch once per mutation, which takes well over an hour.
 
 on:
   schedule:
@@ -387,6 +391,58 @@ jobs:
           path: /tmp/failure-excerpt-tracy-capture.txt
           retention-days: 7
 
+  # ── Install/export checker self-test ──────────────────────────────────
+  # See scripts/test_check_install_export.sh's own comment: a gate nobody tests
+  # reports green whether or not it still detects anything, and this one
+  # guards a defect whose whole character was reporting success. It tests the
+  # checker, not a change, so it runs here; ci.yml runs the check itself on
+  # every pull request.
+  install-export-selftest:
+    name: Install/export checker self-test (nightly)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      # GCC 15: the default logger needs a standard library with <print>, and
+      # ubuntu-24.04 ships GCC 13.
+      - name: Install GCC 15 and ninja
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y software-properties-common
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          sudo apt-get update -q
+          sudo apt-get install -y gcc-15 g++-15 ninja-build
+
+      - name: Self-test the install/export checker
+        env:
+          CC: gcc-15
+          CXX: g++-15
+        run: bash scripts/test_check_install_export.sh
+
+      - name: Capture a failure excerpt for the issue filer
+        if: failure()
+        run: |
+          {
+            echo "Job: Install/export checker self-test (nightly)"
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+          } > /tmp/failure-excerpt-install-export-selftest.txt
+
+      - name: Upload failure excerpt
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-excerpt-install-export-selftest
+          path: /tmp/failure-excerpt-install-export-selftest.txt
+          retention-days: 7
+
   # ── Reconcile GitHub issues against tonight's result ──────────────────
   #
   # Runs regardless of the jobs above (`if: always()`), because a
@@ -408,7 +464,7 @@ jobs:
   # same auth every workflow already has; no new secret.
   reconcile-issues:
     name: File or close issues for tonight's result
-    needs: [valgrind, linux-all-features, tracy-capture]
+    needs: [valgrind, linux-all-features, tracy-capture, install-export-selftest]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -443,6 +499,9 @@ jobs:
           gh label create "nightly-check:tracy-capture" --repo "$REPO" \
             --description "Auto-filed by nightly-slow-checks.yml for the Tracy capture leg" \
             --color BFDADC 2>/dev/null || true
+          gh label create "nightly-check:install-export-selftest" --repo "$REPO" \
+            --description "Auto-filed by nightly-slow-checks.yml for the install/export checker self-test" \
+            --color BFDADC 2>/dev/null || true
 
       - name: Reconcile
         env:
@@ -453,6 +512,7 @@ jobs:
           VALGRIND_RESULT: ${{ needs.valgrind.result }}
           ALL_FEATURES_RESULT: ${{ needs.linux-all-features.result }}
           TRACY_CAPTURE_RESULT: ${{ needs.tracy-capture.result }}
+          INSTALL_EXPORT_SELFTEST_RESULT: ${{ needs.install-export-selftest.result }}
         run: |
           set -euo pipefail
 
@@ -535,3 +595,5 @@ jobs:
             "/tmp/excerpts/failure-excerpt-all-features-clang.txt"
           reconcile_one "nightly-check:tracy-capture" "Tracy capture" "$TRACY_CAPTURE_RESULT" \
             "/tmp/excerpts/failure-excerpt-tracy-capture.txt"
+          reconcile_one "nightly-check:install-export-selftest" "Install/export checker self-test" \
+            "$INSTALL_EXPORT_SELFTEST_RESULT" "/tmp/excerpts/failure-excerpt-install-export-selftest.txt"
