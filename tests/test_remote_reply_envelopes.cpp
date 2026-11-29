@@ -14,7 +14,7 @@
 // of them is read the reply: it takes the one field it needs and lets the rest
 // go unexamined. A mutation run measures what that costs -- the
 // `reply(...)` call itself can be deleted at twenty sites in `remote.hpp`
-// and `morph_tests` stayed green, because no case at those sites asserts on
+// and the unit tests stayed green, because no case at those sites asserts on
 // the envelope the deleted call would have produced.
 //
 // So this file reads the reply, once per kind, on both the accepting and the

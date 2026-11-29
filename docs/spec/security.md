@@ -255,8 +255,8 @@ not apply to morph's own suite: several test files (`test_session_auth.cpp`,
 `test_security_fixes.cpp`, `test_policy_hardening.cpp`,
 `test_register_authorization.cpp`) deliberately exercise the reference
 `hmacSha256` through its default argument, and `tests/CMakeLists.txt` undoes
-the inherited definition for the `morph_tests` target alone (a `-U` in that
-target's compile options, which CMake expands after the interface `-D`).
+the inherited definition for the unit-test targets alone (a `-U` in their
+compile options, which CMake expands after the interface `-D`).
 `MORPH_BUILD_TESTS=ON` and `MORPH_REQUIRE_VETTED_HMAC=ON` therefore compose:
 CI builds and tests exactly that combination, which is what keeps the option
 from rotting. The guard's own correctness — that it blocks the default, still

@@ -20,7 +20,7 @@
 //
 // Types here are prefixed CF (Conformance Fixture) and kept at file scope
 // (not inside an anonymous namespace) -- every test .cpp in this directory
-// links into one morph_tests binary, and file-scope, non-anonymous-
+// links into one test binary, and file-scope, non-anonymous-
 // namespaced types risk ODR collisions across translation units
 // (test_quantity_forms.cpp reserves the QF prefix for the same reason).
 

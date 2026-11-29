@@ -78,7 +78,7 @@ using EB_Value = glz::generic_u64;
 //
 // Stands in for a real "AddCustomField persists to a metadata table" — a single
 // process-wide registry is enough to answer the schema/decode/journal question
-// without building actual persistence. Thread-safe because morph_tests runs
+// without building actual persistence. Thread-safe because the unit-test binary runs
 // Catch2 test cases that may share global state across the binary.
 class EB_CustomFieldRegistry {
 public:
@@ -402,7 +402,7 @@ TEST_CASE("Extension-bag spike: journal replay reconstructs a custom field's rec
     // A fresh registry/dispatcher pair, not the process-wide singletons
     // replay() defaults to — this test's PE_-sibling
     // (test_journal_payload_evolution.cpp's PEFixture) does the same, so no
-    // test leans on whatever else morph_tests has registered.
+    // test leans on whatever else the binary has registered.
     morph::model::detail::ModelRegistryFactory registry;
     morph::model::detail::ActionDispatcher dispatcher;
     registry.registerModel<EB_ContactModel>("EB_ContactModel");

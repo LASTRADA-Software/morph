@@ -600,7 +600,9 @@ TEST_CASE("net_backlog_holds_events_and_drain_sends_resync", "[push][channel]") 
     }
     // Every execute has run, and then every reply has been handed to the transport once none is in flight. The
     // drain alone is not enough: it can find nothing in flight before the server has read every request.
-    REQUIRE(::morph::testing::waitUntil([] { return pnBigRuns.load() == kReplies; }));
+    // 128 replies of 128 KiB each outlast the default budget under ThreadSanitizer, so this wait gets the drain's.
+    REQUIRE(::morph::testing::waitUntil([] { return pnBigRuns.load() == kReplies; },
+                                        ::morph::testing::WaitBudget{std::chrono::seconds{20}}));
     REQUIRE(::morph::testing::awaitAnswer([&](auto& owner) { return server->drainedWithin(20s, owner); }));
     server->post(cid, ::morph::wire::encode(::morph::wire::makeEvent("changes", R"({"held":true})")));
 

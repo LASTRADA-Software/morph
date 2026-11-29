@@ -77,14 +77,18 @@ TEST_CASE("samples, expanded: selecting rows drives the bulk bar, and changing p
     screen.click("action_apply");
     CHECK(screen.waitFor([&screen] { return !screen.shows("Panel", "bulk"); }));
     // Two STAT tags now: the first sample's and the one just changed. A priority mounts a tag per look and shows one,
-    // so the error-toned one counts.
-    CHECK(screen.waitFor([&screen] { return !screen.backend().all("Badge").empty(); }));
-    std::size_t stat = 0;
-    for (int const badge : screen.backend().all("Badge")) {
-        stat +=
-            screen.backend().prop(badge, "text") == "STAT" && screen.backend().prop(badge, "tone") == "Err" ? 1U : 0U;
-    }
-    CHECK(stat == 2);
+    // so the error-toned one counts. The changed row's tag arrives after the bar closes, so the count is waited for.
+    auto const statTags = [&screen] {
+        std::size_t stat = 0;
+        for (int const badge : screen.backend().all("Badge")) {
+            stat += screen.backend().prop(badge, "text") == "STAT" && screen.backend().prop(badge, "tone") == "Err"
+                        ? 1U
+                        : 0U;
+        }
+        return stat;
+    };
+    CHECK(screen.waitFor([&statTags] { return statTags() == 2; }));
+    CHECK(statTags() == 2);
     // The header box is Ctrl+A: it selects the table's whole view, every page, so all 38 samples the filters leave
     // are selected while 25 show.
     CHECK(screen.backend().press(table, "Ctrl+A"));

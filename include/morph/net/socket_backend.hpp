@@ -24,6 +24,7 @@
 #include <morph/core/logger.hpp>
 #include <morph/core/profiler.hpp>
 #include <morph/core/wire.hpp>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -90,14 +91,16 @@ struct SocketBackendConfig {
 /// socket, timer and probe the application builds on that loop.
 ///
 /// Cross-thread surface: `execute`, `bindModel`, `promoteModel`, `request`,
-/// `deregisterModel`, `cancelPending`, `setSession`, `setReconnectHandler`,
-/// `setConnectHandler` and `setEventHandler` post to the loop and return, so
-/// calls from one thread take effect in the order they were made;
+/// `deregisterModel`, `cancelPending`, `setSession`, `setReconnectHandler` and
+/// `setConnectHandler` post to the loop and return, so calls from one thread
+/// take effect in the order they were made; `setEventHandler` installs the
+/// handler before it returns;
 /// `waitForConnected` posts a waiter and blocks the
 /// caller, never the loop; the synchronous control verbs (`registerModel`,
 /// `registerModelWithContext`, `assignPrimary`, `listInstances`) issue the same
 /// posted request and wait for its reply, never on the loop's own thread.
-/// Every field is touched only on the loop, except the `connected` flag.
+/// Every field is touched only on the loop, except the `connected` flag and
+/// the event handler, which is held under a mutex.
 ///
 /// @par TLS
 /// Not supported. `serverUrl` must be `ws://`; `wss://` throws from the
@@ -525,9 +528,13 @@ public:
     /// @brief Installs the handler each server-initiated event is posted to.
     ///        See `IBackend::setEventHandler`.
     ///
-    /// Stored on the loop. An `event` envelope is recognised by its kind
-    /// before any reply matching, so whatever its `callId`, it never settles a
-    /// call. Events are posted to @p exec in the order they arrived.
+    /// Installed before this returns, so every event read after it reaches
+    /// @p handler: a caller may install it and at once ask the server for
+    /// events. Callable from any thread: the handler is held under a mutex,
+    /// and an event already being delivered keeps the handler it was read
+    /// with. An `event` envelope is recognised by its kind before any reply
+    /// matching, so whatever its `callId`, it never settles a call. Events are
+    /// posted to @p exec in the order they arrived.
     /// @param handler Callable posted to @p exec once per event. Pass
     ///                `nullptr` to clear.
     /// @param exec    Executor the handler is posted to. Borrowed: it must
@@ -535,13 +542,11 @@ public:
     ///                @p handler is.
     void setEventHandler(std::function<void(::morph::wire::EventBody)> handler,
                          ::morph::exec::IExecutor* exec) override {
-        _loop->post([core = _core, handler = std::move(handler), exec]() mutable {
-            core->note("SocketBackend::setEventHandler");
-            core->eventHandler =
-                handler ? std::make_shared<std::function<void(::morph::wire::EventBody)>>(std::move(handler))
-                        : nullptr;
-            core->eventExec = exec;
-        });
+        auto installed =
+            handler ? std::make_shared<std::function<void(::morph::wire::EventBody)>>(std::move(handler)) : nullptr;
+        std::scoped_lock const lock{_core->eventMutex};
+        _core->eventHandler = std::move(installed);
+        _core->eventExec = exec;
     }
 
     /// @brief Installs the session stamped onto every control envelope this
@@ -1079,7 +1084,10 @@ private:
             reconnectHandler = nullptr;
             connectHandler = nullptr;
             disconnectHandler = nullptr;
-            eventHandler = nullptr;
+            {
+                std::scoped_lock const lock{eventMutex};
+                eventHandler = nullptr;
+            }
             cancelAll(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
         }
 
@@ -1104,8 +1112,15 @@ private:
             // By kind first: an event's `callId` is not a reply's, so it must
             // never reach the tables below.
             if (::morph::backend::detail::routeEvent(env, [this](::morph::wire::EventBody event) {
-                    if (eventHandler && eventExec != nullptr) {
-                        eventExec->post([handler = eventHandler, event = std::move(event)]() mutable {
+                    std::shared_ptr<std::function<void(::morph::wire::EventBody)>> handler;
+                    ::morph::exec::IExecutor* exec = nullptr;
+                    {
+                        std::scoped_lock const lock{eventMutex};
+                        handler = eventHandler;
+                        exec = eventExec;
+                    }
+                    if (handler && exec != nullptr) {
+                        exec->post([handler = std::move(handler), event = std::move(event)]() mutable {
                             (*handler)(std::move(event));
                         });
                     }
@@ -1286,6 +1301,9 @@ private:
         std::function<void()> connectHandler;
         /// Run on the loop when an established connection drops; cleared by `close()`.
         std::function<void()> disconnectHandler;
+        /// Guards `eventHandler` and `eventExec`, which `setEventHandler`
+        /// writes from any thread while the loop reads them.
+        std::mutex eventMutex;
         /// Posted to `eventExec` for each `event` envelope; cleared by `close()`.
         /// Shared, so each posted delivery holds it without copying it.
         std::shared_ptr<std::function<void(::morph::wire::EventBody)>> eventHandler;

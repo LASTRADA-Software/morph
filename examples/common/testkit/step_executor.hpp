@@ -20,7 +20,7 @@
 /// design: same name, same API, same rationale. It is duplicated rather than
 /// shared for exactly the reason `strand_interleaver.hpp`'s
 /// `DeterministicExecutor` is duplicated from that same header --
-/// `tests/test_support.hpp` is a private header for `morph_tests`' own
+/// `tests/test_support.hpp` is a private header for the library's own unit-test
 /// translation units and has no reachable include path from `examples/`.
 /// That reachability gap, not the absence of the semantics, is why a ladder
 /// async-job test has to reach for this copy instead of spinning a real pool.

@@ -70,9 +70,9 @@ MANIFEST="$OUT/coverage_objects.txt"
 # has succeeded, every time. That makes the profile set for *this* run exactly
 # "everything written since the last successful `coverage.sh`", which is a
 # bound with no reliance on wall-clock time or on the caller remembering a
-# separate clean step: a workspace that runs `coverage.sh` at all, including a
-# persistent self-hosted-runner workspace across many CI runs, can never carry
-# a `.profraw` forward past the run that consumed it. `check_coverage_profiles.sh`
+# separate clean step: a workspace that runs `coverage.sh` at all, however
+# many times it is reused, can never carry a `.profraw` forward past the run
+# that consumed it. `check_coverage_profiles.sh`
 # holds this as a gate of its own, on the same terms as the two neighbouring
 # ones below -- a separate script because a gate nobody tests reports green
 # whether or not it still detects anything, and

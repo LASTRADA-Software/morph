@@ -499,7 +499,7 @@ Open framework facts every WASM client must respect (verified):
   `morph::exec::ThreadPoolExecutor` — and running just that test under
   `clang-tsan` in a CI leg of its own. No current rung has such a test, so
   there is no TSan leg over ladder code; the library's own TSan coverage
-  (`linux-sanitizers`, `morph_tests`) is separate and unaffected.
+  (`linux-sanitizers`, the `morph_*_tests` unit suites) is separate and unaffected.
 
 - **Coverage wiring.** The `clang-coverage` CI leg builds the full ladder
   (`-DMORPH_BUILD_QT=ON -DMORPH_BUILD_LADDER=ON -DMORPH_LADDER_RUNGS=all`)
@@ -511,10 +511,10 @@ Open framework facts every WASM client must respect (verified):
   `include/morph`'s own targets use; the instrumentation is a link option
   too, so every executable that links an instrumented library needs it.
   `scripts/coverage.sh` merges multiple instrumented binaries into one report
-  via llvm-cov's `-object` flag: one `TEST_EXE` positional (the library's
-  `morph_tests`) plus an `OBJECT_ARGS` array populated with every other test
-  binary that exists in the build (`ladder_common_tests` and each
-  `ladder_<rung>_tests`, each guarded by `if [ -x "$BINARY" ]` so the script
+  via llvm-cov's `-object` flag: an `OBJECT_ARGS` array populated from `coverage_objects.txt` (the library's
+  `morph_*_tests` unit suites) plus every other test binary that exists in the build
+  (`ladder_common_tests` and each `ladder_<rung>_tests`, each guarded by
+  `if [ -x "$BINARY" ]` so the script
   keeps working for a configure that did not build that rung), and adds
   `examples/common` and each rung's `include`, `src` and `screens` to the
   positional source-path filter alongside `include/morph`. AUTOMOC's

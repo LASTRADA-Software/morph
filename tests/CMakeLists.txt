@@ -91,117 +91,91 @@ if(EMSCRIPTEN)
     return()
 endif()
 
-add_executable(morph_tests
+# Core suite: executors, completions, bridge, registry, actions, security and policy.
+set(MORPH_CORE_TEST_SOURCES
     oom_injector.cpp
     test_oom_injector.cpp
     test_executor.cpp
     test_executor_scope.cpp
     test_io_loop.cpp
     test_example.cpp
+    test_cov_c_effects.cpp
+    test_cov_c_observability.cpp
+    test_executor_extra.cpp
+    test_strand.cpp
+    test_completion.cpp
+    test_completion_extra.cpp
+    test_completion_multi_handler.cpp
+    test_completion_promise.cpp
+    test_completion_value_contract.cpp
+    test_completion_owner.cpp
+    test_storage_owner.cpp
+    test_coroutine_client.cpp
+    test_coroutine_model.cpp
+    test_model.cpp
+    test_post_commit_tail.cpp
+    test_logger.cpp
+    test_observability.cpp
+    test_profiler.cpp
+    test_backend_extra.cpp
+    test_backend_registration_surface.cpp
+    test_registry_extra.cpp
+    test_registry_duplicates.cpp
+    test_registration_phase.cpp
+    test_registry_schema_forgery.cpp
+    test_registration_qualified_types.cpp
+    test_registration_same_line.cpp
+    test_principal.cpp
+    test_bridge_local.cpp
+    test_bridge_pending_calls.cpp
+    test_bridge_execute_json.cpp
+    test_bridge_raw.cpp
+    raw_dispatch_models.cpp
+    test_action_validation.cpp
+    test_action_guard.cpp
+    test_security_fixes.cpp
+    test_bridge_lifetime.cpp
+    test_bridge_bind_paths.cpp
+    test_bridge_tracking.cpp
+    test_bridge_owner.cpp
+    test_core_branch_gaps.cpp
+    test_client_execute_deadline.cpp
+    test_timeout_scheduler.cpp
+    test_dispatch_di.cpp
+    test_handler_binding.cpp
+    test_switch_backend.cpp
+    test_bridge_fixes.cpp
+    test_completion_branches.cpp
+    test_issues.cpp
+    test_concurrency_invariants.cpp
+    test_coverage_gaps.cpp
+    test_coverage_extra.cpp
+    test_shared_instances.cpp
+    test_strong_id_keys.cpp
+    test_session_auth.cpp
+    test_policy_hardening.cpp
+    test_register_authorization.cpp
+    test_register_session.cpp
+    test_control_byte_escaping.cpp
+    test_opaque_model_ids.cpp
+    test_graceful_shutdown.cpp
+    test_pinned_facts.cpp
+    test_version.cpp
+    test_callback_scope.cpp
+    test_cancellation_policy.cpp
+    test_file_io_ops.cpp
+    test_extension_bag_spike.cpp
+    test_action_refusal.cpp
+)
+# Runtime suite: push, chat, remote, wire, offline queue, journal and reactive state.
+set(MORPH_RUNTIME_TEST_SOURCES
     test_push_records.cpp
     test_push_effects.cpp
-    test_cov_c_effects.cpp
-    test_cov_c_forms_values.cpp
-    test_cov_h_forms_rules.cpp
-    test_cov_h_forms_values.cpp
-    test_cov_h_rational.cpp
-    test_cov_h_views_columns.cpp
-    test_cov_c_forms_session.cpp
-    test_cov_f_forms_session.cpp
-    test_cov_c_observability.cpp
-    test_cov_c_ui_document_mutations.cpp
-    test_cov_c_ui_document_grids.cpp
-    test_cov_c_ui_document_tables.cpp
-    test_cov_c_ui_interpreter_inputs.cpp
     test_push_watch_table.cpp
     test_push_catalog.cpp
     test_push_channel.cpp
     test_push_watch.cpp
     test_push_cache.cpp
-    test_ui_interpreter_cache.cpp
-    ui_table_model_support.cpp
-    test_ui_table_model_window_rows.cpp
-    test_ui_table_model_table_catalog.cpp
-    test_ui_table_model_model_table.cpp
-    test_ui_table_model_value_rows.cpp
-    test_ui_table_model_action_table.cpp
-    test_ui_table_model_filter_menu.cpp
-    test_ui_table_model_copy_collection.cpp
-    test_ui_table_model_view_selection.cpp
-    test_ui_table_model_row_changes.cpp
-    test_ui_table_model_model_cells.cpp
-    test_ui_table_model_cell_walk.cpp
-    test_ui_table_model_cell_reads.cpp
-    test_ui_table_model_cell_edits.cpp
-    test_ui_table_model_cell_errors.cpp
-    test_ui_grid.cpp
-    test_ui_cov_grid_form_rows.cpp
-    test_ui_cov_grid_keys.cpp
-    test_ui_cov_expression.cpp
-    test_ui_cov_h_expression.cpp
-    test_ui_cov_h_theme.cpp
-    test_ui_cov_h_page_layout.cpp
-    test_ui_cov_h_navigator.cpp
-    test_ui_cov_h_table_dialogs.cpp
-    test_ui_cov_h_table_state.cpp
-    test_ui_cov_h_interp_download.cpp
-    test_ui_cov_h_interp_lowering.cpp
-    test_ui_cov_interp_lowering.cpp
-    test_ui_cov_interp_elements.cpp
-    test_ui_cov_grid_unknown.cpp
-    test_ui_cov_j_grid_source.cpp
-    test_ui_cov_j_page_mount.cpp
-    test_ui_cov_j_mount_labels.cpp
-    test_ui_cov_j_filter_pages.cpp
-    test_ui_cov_j_explorer_search.cpp
-    test_ui_cov_j_custom_checks.cpp
-    test_ui_cov_j_workspace_head.cpp
-    test_ui_cov_j_filter_menu.cpp
-    test_ui_cov_j_controller.cpp
-    test_ui_cov_j_custom_source.cpp
-    test_ui_cov_j_mount_keys.cpp
-    test_ui_cov_j_explorer.cpp
-    test_ui_cov_grid_paste.cpp
-    test_ui_cov_grid_rows.cpp
-    test_ui_cov_interp_rows.cpp
-    test_ui_cov_grid_model.cpp
-    test_ui_cov_grid_fixed.cpp
-    test_ui_cov_interp_collections.cpp
-    test_ui_cov_interp_forms.cpp
-    test_ui_cov_mount_extents.cpp
-    test_ui_cov_interp_fixed_grid.cpp
-    test_ui_cov_d_form_grid.cpp
-    test_ui_cov_d_fixed_grid.cpp
-    test_ui_cov_d_custom_screen_checks.cpp
-    test_ui_cov_d_custom_screen_words.cpp
-    test_ui_cov_d_shell_parts.cpp
-    test_ui_cov_d_chat_tools.cpp
-    test_ui_cov_d_workspace.cpp
-    test_ui_cov_d_rows_bound.cpp
-    test_ui_cov_g_action_table_view.cpp
-    test_ui_cov_g_document_loader.cpp
-    test_ui_cov_g_table_points.cpp
-    test_ui_cov_g_menu_walk.cpp
-    test_ui_cov_g_rows_decorators.cpp
-    test_ui_cov_g_model_grid.cpp
-    test_ui_cov_g_element_values.cpp
-    test_ui_cov_g_model_table_binds.cpp
-    test_ui_cov_g_host_commands.cpp
-    test_ui_cov_g_typed_table.cpp
-    test_ui_cov_g_filter_menu.cpp
-    test_ui_cov_g_window_fetch.cpp
-    test_ui_cov_g_model_grid_values.cpp
-    test_ui_cov_g_grid_controller.cpp
-    test_ui_cov_g_form_grid_rows.cpp
-    test_ui_cov_g_fixed_grid_source.cpp
-    test_ui_cov_d_rows_state.cpp
-    test_ui_cov_d_chart.cpp
-    test_ui_cov_d_grid_groups.cpp
-    test_ui_cov_d_host.cpp
-    test_ui_cov_d_shell_frame.cpp
-    test_ui_cov_d_grid_bound.cpp
-    forms/test_forms_derive.cpp
-    test_ui_table_state.cpp
     test_push_agent.cpp
     test_mcp_transport.cpp
     test_chat_settle.cpp
@@ -221,64 +195,17 @@ add_executable(morph_tests
     test_push_documents.cpp
     test_push_refresh_keys.cpp
     push_records_late.cpp
-    test_executor_extra.cpp
-    test_strand.cpp
-    test_completion.cpp
-    test_completion_extra.cpp
-    test_completion_multi_handler.cpp
-    test_completion_promise.cpp
-    test_completion_value_contract.cpp
-    test_completion_owner.cpp
-    test_storage_owner.cpp
-    test_coroutine_client.cpp
-    test_coroutine_model.cpp
     test_async_delay.cpp
-    test_model.cpp
-    test_post_commit_tail.cpp
-    test_logger.cpp
-    test_observability.cpp
-    test_profiler.cpp
-    test_backend_extra.cpp
-    test_backend_registration_surface.cpp
-    test_registry_extra.cpp
-    test_registry_duplicates.cpp
-    test_registration_phase.cpp
-    test_registry_schema_forgery.cpp
-    test_registration_qualified_types.cpp
-    test_registration_same_line.cpp
-    test_principal.cpp
-    test_bridge_local.cpp
     test_bridge_remote.cpp
-    test_bridge_pending_calls.cpp
-    test_bridge_execute_json.cpp
-    test_bridge_raw.cpp
-    raw_dispatch_models.cpp
-    test_bridge_pending_calls.cpp
     test_remote_extra.cpp
     test_remote_server_strand.cpp
     test_remote_connection_scope.cpp
     test_remote_cancel.cpp
     test_remote_step_interleaving.cpp
     test_remote_execute_ordering.cpp
-    test_action_validation.cpp
-    test_action_guard.cpp
     test_action_wire_rejection.cpp
-    test_security_fixes.cpp
-    test_bridge_lifetime.cpp
-    test_bridge_bind_paths.cpp
-    test_bridge_tracking.cpp
-    test_bridge_owner.cpp
-    test_core_branch_gaps.cpp
-    test_client_execute_deadline.cpp
-    test_timeout_scheduler.cpp
-    test_dispatch_di.cpp
-    test_handler_binding.cpp
-    test_switch_backend.cpp
     test_async_registration.cpp
     test_network_monitor.cpp
-    test_forms_boolean_anyof_wire.cpp
-    test_forms_dom_access.cpp
-    test_forms_exact_bounds.cpp
     test_offline_queue.cpp
     test_file_offline_queue.cpp
     test_replay_ledger.cpp
@@ -286,17 +213,9 @@ add_executable(morph_tests
     test_reconnect_coordinator.cpp
     test_offline_integration.cpp
     test_conflict_resolution.cpp
-    test_bridge_fixes.cpp
-    test_completion_branches.cpp
-    test_issues.cpp
-    test_concurrency_invariants.cpp
     test_subscription.cpp
-    test_coverage_gaps.cpp
-    test_coverage_extra.cpp
     test_coverage_push95.cpp
     test_server_limits.cpp
-    test_shared_instances.cpp
-    test_strong_id_keys.cpp
     test_wire_encode_fault.cpp
     test_wire_hardening.cpp
     test_wire_omitted_fields.cpp
@@ -310,6 +229,31 @@ add_executable(morph_tests
     test_journal_format_versioning.cpp
     test_journal_payload_evolution.cpp
     test_outbox.cpp
+    test_reactive_signal.cpp
+    test_reactive_computed.cpp
+    test_reactive_misuse.cpp
+    test_reactive_scope.cpp
+    test_reactive_store.cpp
+    test_reactive_scheduler.cpp
+    test_reactive_query.cpp
+    test_reactive_mutation.cpp
+    test_reactive_control_bridge.cpp
+    test_remote_envelope_service.cpp
+    test_async_ask_defaults.cpp
+)
+
+# Forms suite: the forms engine, rules, rational and quantity values, and rendering.
+set(MORPH_FORMS_TEST_SOURCES
+    test_cov_c_forms_values.cpp
+    test_cov_h_forms_rules.cpp
+    test_cov_h_forms_values.cpp
+    test_cov_h_rational.cpp
+    test_cov_c_forms_session.cpp
+    test_cov_f_forms_session.cpp
+    forms/test_forms_derive.cpp
+    test_forms_boolean_anyof_wire.cpp
+    test_forms_dom_access.cpp
+    test_forms_exact_bounds.cpp
     test_rational_checked.cpp
     test_rational_wire_policy.cpp
     test_rational.cpp
@@ -358,33 +302,200 @@ add_executable(morph_tests
     test_forms_engine_wizard.cpp
     test_forms_engine_collection_view.cpp
     test_forms_engine_wizard_view.cpp
-    test_session_auth.cpp
-    test_policy_hardening.cpp
-    test_register_authorization.cpp
-    test_register_session.cpp
-    test_control_byte_escaping.cpp
-    test_opaque_model_ids.cpp
-    test_graceful_shutdown.cpp
-    test_pinned_facts.cpp
-    test_version.cpp
-    test_callback_scope.cpp
-    test_reactive_signal.cpp
-    test_reactive_computed.cpp
-    test_reactive_misuse.cpp
-    test_reactive_scope.cpp
-    test_reactive_store.cpp
-    test_reactive_scheduler.cpp
-    test_reactive_query.cpp
-    test_reactive_mutation.cpp
-    test_reactive_control_bridge.cpp
+)
+
+# UI document suite: the document, expressions, interpreter, authoring and mounting.
+set(MORPH_UI_DOCUMENT_TEST_SOURCES
+    test_cov_h_views_columns.cpp
+    test_cov_c_ui_document_mutations.cpp
+    test_cov_c_ui_interpreter_inputs.cpp
+    test_ui_interpreter_cache.cpp
+    test_ui_cov_expression.cpp
+    test_ui_cov_h_expression.cpp
+    test_ui_cov_h_theme.cpp
+    test_ui_cov_h_page_layout.cpp
+    test_ui_cov_h_interp_download.cpp
+    test_ui_cov_h_interp_lowering.cpp
+    test_ui_cov_interp_lowering.cpp
+    test_ui_cov_interp_elements.cpp
+    test_ui_cov_interp_rows.cpp
+    test_ui_cov_interp_collections.cpp
+    test_ui_cov_interp_forms.cpp
+    test_ui_cov_mount_extents.cpp
+    test_ui_cov_g_document_loader.cpp
+    test_ui_cov_g_menu_walk.cpp
+    test_ui_cov_g_rows_decorators.cpp
+    test_ui_cov_g_element_values.cpp
+    test_ui_cov_g_filter_menu.cpp
+    test_ui_cov_g_window_fetch.cpp
     test_ui_view.cpp
-    test_ui_recording_backend.cpp
     test_ui_mount.cpp
     test_ui_controlled.cpp
     test_ui_structure.cpp
     test_ui_foreach.cpp
-    test_ui_table.cpp
     test_ui_cell_format.cpp
+    test_ui_conformance.cpp
+    test_ui_chart_bars.cpp
+    test_ui_value.cpp
+    test_ui_include_order.cpp
+    test_ui_messages.cpp
+    test_ui_expression.cpp
+    test_ui_date_pattern.cpp
+    test_ui_document.cpp
+    test_ui_interpreter_control.cpp
+    test_ui_interpreter_relations.cpp
+    test_ui_interpreter_calculation.cpp
+    test_ui_interpreter_permissions.cpp
+    test_ui_interpreter_forms.cpp
+    test_ui_bound_decimals.cpp
+    test_ui_interpreter_commands.cpp
+    test_ui_document_page.cpp
+    test_ui_interpreter_chart.cpp
+    test_ui_chart_scale.cpp
+    test_ui_stretch_columns.cpp
+    test_ui_document_rules.cpp
+    test_ui_interpreter_gallery.cpp
+    test_ui_interpreter_edges.cpp
+    test_ui_interpreter_reports.cpp
+    test_ui_expression_edges.cpp
+    test_ui_theme_values.cpp
+    test_ui_author.cpp
+    test_ui_author_forms.cpp
+    test_ui_width_class.cpp
+    test_ui_theme.cpp
+    test_ui_evaluate.cpp
+    test_ui_interpreter_detail.cpp
+)
+# UI shell suite: the shell, host, custom screens, tours, workspace, services and recording backend.
+set(MORPH_UI_SHELL_TEST_SOURCES
+    test_ui_cov_h_navigator.cpp
+    test_ui_cov_j_page_mount.cpp
+    test_ui_cov_j_mount_labels.cpp
+    test_ui_cov_j_filter_pages.cpp
+    test_ui_cov_j_explorer_search.cpp
+    test_ui_cov_j_custom_checks.cpp
+    test_ui_cov_j_workspace_head.cpp
+    test_ui_cov_j_filter_menu.cpp
+    test_ui_cov_j_controller.cpp
+    test_ui_cov_j_custom_source.cpp
+    test_ui_cov_j_mount_keys.cpp
+    test_ui_cov_j_explorer.cpp
+    test_ui_cov_d_custom_screen_checks.cpp
+    test_ui_cov_d_custom_screen_words.cpp
+    test_ui_cov_d_shell_parts.cpp
+    test_ui_cov_d_chat_tools.cpp
+    test_ui_cov_d_workspace.cpp
+    test_ui_cov_d_rows_bound.cpp
+    test_ui_cov_g_host_commands.cpp
+    test_ui_cov_d_rows_state.cpp
+    test_ui_cov_d_chart.cpp
+    test_ui_cov_d_host.cpp
+    test_ui_cov_d_shell_frame.cpp
+    test_ui_recording_backend.cpp
+    test_ui_frontend.cpp
+    test_ui_cov_e_conformance_faults.cpp
+    test_ui_cov_e_recording_backend.cpp
+    test_ui_cov_e_interpreter.cpp
+    test_ui_cov_f_interpreter.cpp
+    test_ui_spotlight_recording.cpp
+    test_ui_common.cpp
+    test_ui_custom.cpp
+    test_ui_shell_frame.cpp
+    test_ui_shell_tours.cpp
+    test_ui_shell_parts.cpp
+    test_ui_explorer.cpp
+    test_ui_workspace.cpp
+    test_ui_workspace_start.cpp
+    test_ui_field.cpp
+    test_ui_kinds.cpp
+    test_ui_step_detail.cpp
+    test_ui_bundle.cpp
+    test_ui_service.cpp
+    test_ui_queueing_dispatcher.cpp
+    test_ui_service_client.cpp
+    test_ui_app_root.cpp
+    test_ui_backend_switch.cpp
+    test_ui_file_store.cpp
+    test_ui_file.cpp
+    test_ui_route.cpp
+    test_ui_host.cpp
+    test_ui_dev_reload.cpp
+    test_ui_inspector.cpp
+    test_ui_route_history.cpp
+    test_ui_preferences.cpp
+    test_ui_preference_sync.cpp
+    test_ui_custom_screen_rules.cpp
+    test_ui_custom_screen_checks.cpp
+    test_ui_custom_screens.cpp
+    test_ui_json_source.cpp
+    test_ui_json_patch.cpp
+    test_ui_host_drafts.cpp
+    test_ui_workspace_in_place.cpp
+    test_ui_navigator_custom.cpp
+    test_ui_custom_screen_sync.cpp
+    test_ui_custom_screen_chrome.cpp
+    test_ui_custom_screen_controller.cpp
+    test_ui_custom_screen_versions.cpp
+    test_ui_host_vocabulary.cpp
+    test_ui_tours_document.cpp
+    test_ui_tours_registry.cpp
+    test_ui_tours_controller.cpp
+    test_ui_tour_card.cpp
+    test_ui_tour_registry.cpp
+    test_ui_tours_runtime.cpp
+    test_ui_tour_sync.cpp
+    test_ui_tours_edges.cpp
+    test_ui_spotlight_edges.cpp
+    test_ui_catalogue.cpp
+    test_ui_texts.cpp
+)
+
+# UI table suite: the table model, grid and table interpreter coverage, and the interpreter benchmarks.
+set(MORPH_UI_TABLE_TEST_SOURCES
+    test_cov_c_ui_document_grids.cpp
+    test_cov_c_ui_document_tables.cpp
+    ui_table_model_support.cpp
+    test_ui_table_model_window_rows.cpp
+    test_ui_table_model_table_catalog.cpp
+    test_ui_table_model_model_table.cpp
+    test_ui_table_model_value_rows.cpp
+    test_ui_table_model_action_table.cpp
+    test_ui_table_model_filter_menu.cpp
+    test_ui_table_model_copy_collection.cpp
+    test_ui_table_model_view_selection.cpp
+    test_ui_table_model_row_changes.cpp
+    test_ui_table_model_model_cells.cpp
+    test_ui_table_model_cell_walk.cpp
+    test_ui_table_model_cell_reads.cpp
+    test_ui_table_model_cell_edits.cpp
+    test_ui_table_model_cell_errors.cpp
+    test_ui_grid.cpp
+    test_ui_cov_grid_form_rows.cpp
+    test_ui_cov_grid_keys.cpp
+    test_ui_cov_h_table_dialogs.cpp
+    test_ui_cov_h_table_state.cpp
+    test_ui_cov_grid_unknown.cpp
+    test_ui_cov_j_grid_source.cpp
+    test_ui_cov_grid_paste.cpp
+    test_ui_cov_grid_rows.cpp
+    test_ui_cov_grid_model.cpp
+    test_ui_cov_grid_fixed.cpp
+    test_ui_cov_interp_fixed_grid.cpp
+    test_ui_cov_d_form_grid.cpp
+    test_ui_cov_d_fixed_grid.cpp
+    test_ui_cov_g_action_table_view.cpp
+    test_ui_cov_g_table_points.cpp
+    test_ui_cov_g_model_grid.cpp
+    test_ui_cov_g_model_table_binds.cpp
+    test_ui_cov_g_typed_table.cpp
+    test_ui_cov_g_model_grid_values.cpp
+    test_ui_cov_g_grid_controller.cpp
+    test_ui_cov_g_form_grid_rows.cpp
+    test_ui_cov_g_fixed_grid_source.cpp
+    test_ui_cov_d_grid_groups.cpp
+    test_ui_cov_d_grid_bound.cpp
+    test_ui_table_state.cpp
+    test_ui_table.cpp
     test_ui_cov_table_cell_format.cpp
     test_ui_cov_table_config.cpp
     test_ui_cov_table_filter_menu.cpp
@@ -413,206 +524,130 @@ add_executable(morph_tests
     test_ui_table_config.cpp
     bench_interpreter.cpp
     bench_mount.cpp
-    test_ui_frontend.cpp
-    test_ui_conformance.cpp
-    test_ui_cov_e_conformance_faults.cpp
-    test_ui_cov_e_recording_backend.cpp
-    test_ui_cov_e_interpreter.cpp
-    test_ui_cov_f_interpreter.cpp
-    test_ui_spotlight_recording.cpp
-    test_ui_common.cpp
-    test_ui_custom.cpp
-    test_ui_shell_frame.cpp
-    test_ui_shell_tours.cpp
-    test_ui_shell_parts.cpp
-    test_ui_explorer.cpp
-    test_ui_workspace.cpp
-    test_ui_workspace_start.cpp
-    test_ui_field.cpp
-    test_ui_kinds.cpp
-    test_ui_step_detail.cpp
-    test_ui_chart_bars.cpp
     test_ui_table_row_span.cpp
-    test_ui_value.cpp
-    test_ui_include_order.cpp
-    test_ui_messages.cpp
-    test_ui_expression.cpp
-    test_ui_date_pattern.cpp
-    test_ui_document.cpp
-    test_ui_interpreter_control.cpp
-    test_ui_interpreter_relations.cpp
-    test_ui_interpreter_calculation.cpp
     test_ui_interpreter_models.cpp
-    test_ui_interpreter_permissions.cpp
-    test_ui_interpreter_forms.cpp
-    test_ui_bound_decimals.cpp
-    test_ui_interpreter_commands.cpp
-    test_ui_document_page.cpp
     test_ui_interpreter_table.cpp
-    test_ui_interpreter_chart.cpp
-    test_ui_chart_scale.cpp
-    test_ui_stretch_columns.cpp
-    test_ui_document_rules.cpp
-    test_ui_interpreter_gallery.cpp
-    test_ui_interpreter_edges.cpp
-    test_ui_interpreter_reports.cpp
-    test_ui_expression_edges.cpp
-    test_ui_theme_values.cpp
-    test_ui_author.cpp
-    test_ui_author_forms.cpp
-    test_ui_width_class.cpp
-    test_cancellation_policy.cpp
-    test_file_io_ops.cpp
-    test_extension_bag_spike.cpp
-    test_remote_envelope_service.cpp
-    test_ui_bundle.cpp
-    test_ui_service.cpp
-    test_ui_queueing_dispatcher.cpp
-    test_ui_service_client.cpp
-    test_ui_app_root.cpp
-    test_ui_backend_switch.cpp
-    test_ui_theme.cpp
-    test_ui_evaluate.cpp
-    test_ui_file_store.cpp
-    test_ui_file.cpp
-    test_ui_route.cpp
-    test_ui_host.cpp
-    test_ui_dev_reload.cpp
-    test_ui_inspector.cpp
-    test_ui_interpreter_detail.cpp
-    test_async_ask_defaults.cpp
-    test_ui_route_history.cpp
-    test_ui_preferences.cpp
-    test_ui_preference_sync.cpp
-    test_ui_custom_screen_rules.cpp
-    test_ui_custom_screen_checks.cpp
-    test_ui_custom_screens.cpp
-    test_ui_json_source.cpp
-    test_ui_json_patch.cpp
-    test_ui_host_drafts.cpp
-    test_ui_workspace_in_place.cpp
-    test_ui_navigator_custom.cpp
-    test_ui_custom_screen_sync.cpp
-    test_ui_custom_screen_chrome.cpp
-    test_ui_custom_screen_controller.cpp
-    test_ui_custom_screen_versions.cpp
-    test_ui_host_vocabulary.cpp
-    test_ui_tours_document.cpp
-    test_ui_tours_registry.cpp
-    test_ui_tours_controller.cpp
-    test_ui_tour_card.cpp
-    test_ui_tour_registry.cpp
-    test_ui_tours_runtime.cpp
-    test_ui_tour_sync.cpp
-    test_ui_tours_edges.cpp
-    test_ui_spotlight_edges.cpp
-    test_ui_catalogue.cpp
-    test_ui_texts.cpp
     test_ui_locale_table.cpp
-    test_action_refusal.cpp
 )
 
-target_link_libraries(morph_tests
-    PRIVATE
-        morph::morph
-        morph_test_main
-        "$<LINK_LIBRARY:WHOLE_ARCHIVE,morph_wide_table_model>"
-)
+# One unit-test executable per source list. Linking every file into a single binary peaks past 13 GB under the
+# coverage build; several binaries keep each link a fraction of that and let an edit relink only its own suite. Every
+# setting a suite needs is applied here, to every binary alike, so none can miss one: a binary only pays for the
+# definitions its files do not read.
+function(morph_add_unit_test_binary target)
+    add_executable(${target} ${ARGN})
 
-apply_warnings(morph_tests)
+    target_link_libraries(${target}
+        PRIVATE
+            morph::morph
+            morph_test_main
+            "$<LINK_LIBRARY:WHOLE_ARCHIVE,morph_wide_table_model>"
+    )
 
-# Several individual test files (schema/rule template instantiation over many
-# action/form types, e.g. test_quantity_forms.cpp) have independently pushed
-# their .obj's COFF section count past the 32-bit SN_LOFF format's limit
-# under MSVC Debug (no /Og folding, full /Zi debug info), aborting with C1128
-# ("number of sections exceeded object file format limit") -- three separate
-# unrelated branches hit this on that one file alone, each adding only a
-# little more template-instantiation weight. Rather than chase this file by
-# file as it recurs, /bigobj is applied to the whole target: harmless on
-# Release and on other compilers, and it costs nothing on the files that
-# don't need it.
-target_compile_options(morph_tests PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/bigobj>
-)
+    apply_warnings(${target})
 
-# Forwards CMakeLists.txt's project(VERSION ...) into tests/test_version.cpp
-# so it can static_assert the checked-in include/morph/version.hpp constants
-# never drift from the build system's declared version.
-target_compile_definitions(morph_tests PRIVATE
-    MORPH_CMAKE_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
-    MORPH_CMAKE_VERSION_MINOR=${PROJECT_VERSION_MINOR}
-    MORPH_CMAKE_VERSION_PATCH=${PROJECT_VERSION_PATCH}
-)
 
-# The shared forms corpora. Each is one file with several readers -- this
-# suite (the compiled evaluators and the forms engine) and the QML suite --
-# all pointed at it from CMake so none can quietly grow its own copy.
-target_compile_definitions(morph_tests PRIVATE
-    MORPH_FORMS_RULE_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/data/rule_corpus.json"
-    MORPH_FORMS_INSTANCE_BOUNDS="${CMAKE_CURRENT_SOURCE_DIR}/data/instance_bounds.json"
-    MORPH_FORMS_BODY_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/data/body_corpus.json")
+    # Several individual test files (schema/rule template instantiation over many
+    # action/form types, e.g. test_quantity_forms.cpp) have independently pushed
+    # their .obj's COFF section count past the 32-bit SN_LOFF format's limit
+    # under MSVC Debug (no /Og folding, full /Zi debug info), aborting with C1128
+    # ("number of sections exceeded object file format limit") -- three separate
+    # unrelated branches hit this on that one file alone, each adding only a
+    # little more template-instantiation weight. Rather than chase this file by
+    # file as it recurs, /bigobj is applied to the whole target: harmless on
+    # Release and on other compilers, and it costs nothing on the files that
+    # don't need it.
+    target_compile_options(${target} PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/bigobj>
+    )
 
-# The UI document corpora: JSON files, so another implementation of the
-# document and expr/1 can run the same cases.
-target_compile_definitions(morph_tests PRIVATE
-    MORPH_UI_MESSAGES_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/messages.json"
-    MORPH_UI_EXPRESSIONS_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/expressions.json"
-    MORPH_UI_DOCUMENTS_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/documents.json")
+    # Forwards CMakeLists.txt's project(VERSION ...) into tests/test_version.cpp
+    # so it can static_assert the checked-in include/morph/version.hpp constants
+    # never drift from the build system's declared version.
+    target_compile_definitions(${target} PRIVATE
+        MORPH_CMAKE_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+        MORPH_CMAKE_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+        MORPH_CMAKE_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+    )
 
-# The shipped surfaces of the Qt Quick theme, which the contrast check reads.
-target_compile_definitions(morph_tests PRIVATE
-    MORPH_PAPER_THEME_QML="${CMAKE_SOURCE_DIR}/src/qt_quick/qml/Theme.qml")
+    # The shared forms corpora. Each is one file with several readers -- this
+    # suite (the compiled evaluators and the forms engine) and the QML suite --
+    # all pointed at it from CMake so none can quietly grow its own copy.
+    target_compile_definitions(${target} PRIVATE
+        MORPH_FORMS_RULE_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/data/rule_corpus.json"
+        MORPH_FORMS_INSTANCE_BOUNDS="${CMAKE_CURRENT_SOURCE_DIR}/data/instance_bounds.json"
+        MORPH_FORMS_BODY_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/data/body_corpus.json")
 
-# The authoring goldens: builder output checked against JSON files.
-target_compile_definitions(morph_tests PRIVATE MORPH_UI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/golden")
+    # The UI document corpora: JSON files, so another implementation of the
+    # document and expr/1 can run the same cases.
+    target_compile_definitions(${target} PRIVATE
+        MORPH_UI_MESSAGES_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/messages.json"
+        MORPH_UI_EXPRESSIONS_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/expressions.json"
+        MORPH_UI_DOCUMENTS_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/ui/corpus/documents.json")
 
-target_include_directories(morph_tests PRIVATE ${CMAKE_BINARY_DIR}/generated)
+    # The shipped surfaces of the Qt Quick theme, which the contrast check reads.
+    target_compile_definitions(${target} PRIVATE
+        MORPH_PAPER_THEME_QML="${CMAKE_SOURCE_DIR}/src/qt_quick/qml/Theme.qml")
 
-# MORPH_REQUIRE_VETTED_HMAC is a *deployment* switch aimed at application call
-# sites; it rides in on morph::morph's INTERFACE compile definitions. morph's
-# own suite deliberately exercises the reference hmacSha256 through its default
-# argument (test_session_auth.cpp, test_security_fixes.cpp,
-# test_policy_hardening.cpp, test_register_authorization.cpp), so the inherited
-# definition is undefined again for this target only. Without this, configuring
-# the documented `-DMORPH_REQUIRE_VETTED_HMAC=ON` would fail to build unless
-# tests were also switched off — which would leave the option itself untested.
-# The guard's own correctness is proven independently by the three try_compile
-# probes below, which set/omit the macro per probe regardless of the option.
-#
-# COMPILE_OPTIONS rather than COMPILE_DEFINITIONS: CMake's compile rule expands
-# <DEFINES> before <FLAGS>, so a `-U` in the flags reliably wins over the `-D`
-# inherited from the interface target.
-if(MORPH_REQUIRE_VETTED_HMAC)
-    target_compile_options(morph_tests PRIVATE
-        "$<IF:$<CXX_COMPILER_ID:MSVC>,/UMORPH_REQUIRE_VETTED_HMAC,-UMORPH_REQUIRE_VETTED_HMAC>")
-endif()
+    # The authoring goldens: builder output checked against JSON files.
+    target_compile_definitions(${target} PRIVATE MORPH_UI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/golden")
 
-# /w14062 (enabled project-wide) only fires when an enum switch has no
-# `default`; test_pinned_facts.cpp's exhaustive enum-cardinality switches keep
-# a `default:` (so GCC/Clang's -Wswitch-default does not fire), which would
-# otherwise exempt them from MSVC's check. /w14061 fires even with a default
-# present. Scoped to this one file rather than project-wide -- see the plan's
-# Global Constraints for why.
-set_source_files_properties(test_pinned_facts.cpp PROPERTIES
-    COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/w14061>"
-)
+    target_include_directories(${target} PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
-if(DEFINED AF_SANITIZER)
-    apply_sanitizers(morph_tests ${AF_SANITIZER})
-endif()
-if(AF_COVERAGE)
-    apply_coverage(morph_tests)
-endif()
+    # MORPH_REQUIRE_VETTED_HMAC is a *deployment* switch aimed at application call
+    # sites; it rides in on morph::morph's INTERFACE compile definitions. morph's
+    # own suite deliberately exercises the reference hmacSha256 through its default
+    # argument (test_session_auth.cpp, test_security_fixes.cpp,
+    # test_policy_hardening.cpp, test_register_authorization.cpp), so the inherited
+    # definition is undefined again for this target only. Without this, configuring
+    # the documented `-DMORPH_REQUIRE_VETTED_HMAC=ON` would fail to build unless
+    # tests were also switched off — which would leave the option itself untested.
+    # The guard's own correctness is proven independently by the three try_compile
+    # probes below, which set/omit the macro per probe regardless of the option.
+    #
+    # COMPILE_OPTIONS rather than COMPILE_DEFINITIONS: CMake's compile rule expands
+    # <DEFINES> before <FLAGS>, so a `-U` in the flags reliably wins over the `-D`
+    # inherited from the interface target.
+    if(MORPH_REQUIRE_VETTED_HMAC)
+        target_compile_options(${target} PRIVATE
+            "$<IF:$<CXX_COMPILER_ID:MSVC>,/UMORPH_REQUIRE_VETTED_HMAC,-UMORPH_REQUIRE_VETTED_HMAC>")
+    endif()
 
-include(Catch)
-# Every test is sub-second in practice; cap each at 120s so a hung/deadlocked
-# test fails fast instead of stalling the whole CI job (observed: a single test
-# hanging blocked a Windows runner for over half an hour).
-#
-# The one case that needed more, the strand race test tagged `[slow]`, went
-# with morph's own strand when morph moved to core-cpp's `KeyedStrands`, which
-# carries its own race tests.
-catch_discover_tests(morph_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120)
+    # /w14062 (enabled project-wide) only fires when an enum switch has no
+    # `default`; test_pinned_facts.cpp's exhaustive enum-cardinality switches keep
+    # a `default:` (so GCC/Clang's -Wswitch-default does not fire), which would
+    # otherwise exempt them from MSVC's check. /w14061 fires even with a default
+    # present. Scoped to this one file rather than project-wide -- see the plan's
+    # Global Constraints for why.
+    set_source_files_properties(test_pinned_facts.cpp PROPERTIES
+        COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/w14061>"
+    )
+
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(${target} ${AF_SANITIZER})
+    endif()
+    if(AF_COVERAGE)
+        apply_coverage(${target})
+    endif()
+
+    include(Catch)
+    # Every test is sub-second in practice; cap each at 120s so a hung/deadlocked
+    # test fails fast instead of stalling the whole CI job (observed: a single test
+    # hanging blocked a Windows runner for over half an hour).
+    #
+    # The one case that needed more, the strand race test tagged `[slow]`, went
+    # with morph's own strand when morph moved to core-cpp's `KeyedStrands`, which
+    # carries its own race tests.
+    catch_discover_tests(${target} DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120)
+endfunction()
+
+morph_add_unit_test_binary(morph_core_tests ${MORPH_CORE_TEST_SOURCES})
+morph_add_unit_test_binary(morph_runtime_tests ${MORPH_RUNTIME_TEST_SOURCES})
+morph_add_unit_test_binary(morph_forms_tests ${MORPH_FORMS_TEST_SOURCES})
+morph_add_unit_test_binary(morph_ui_document_tests ${MORPH_UI_DOCUMENT_TEST_SOURCES})
+morph_add_unit_test_binary(morph_ui_shell_tests ${MORPH_UI_SHELL_TEST_SOURCES})
+morph_add_unit_test_binary(morph_ui_table_tests ${MORPH_UI_TABLE_TEST_SOURCES})
+
 
 # ── Two-binary journal-path skew test ───────────────────────────────────────
 # The executable form of the journal's data-at-rest contract: an

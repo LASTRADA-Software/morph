@@ -44,11 +44,17 @@ public:
             rig.server->pool.post([this, &started] {
                 started.count_down();
                 _released.wait(false);
+                _left.count_down();
             });
         }
         started.wait();
     }
-    ~ServerHold() { release(); }
+    // Waits for every held task to leave, not only to be told: a woken task reads _released once more, and the hold
+    // must still be alive when it does.
+    ~ServerHold() {
+        release();
+        _left.wait();
+    }
     ServerHold(ServerHold const&) = delete;
     ServerHold& operator=(ServerHold const&) = delete;
     ServerHold(ServerHold&&) = delete;
@@ -63,6 +69,7 @@ private:
     // The size of the test server's pool.
     static constexpr std::ptrdiff_t kThreads = 2;
     std::atomic<bool> _released{false};
+    std::latch _left{kThreads};
 };
 
 }  // namespace

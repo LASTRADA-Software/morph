@@ -781,7 +781,7 @@ endif()
 #
 # The classifier is the repository's own naming convention, which every test
 # executable already follows: an EXECUTABLE whose name ends in `_tests`
-# (morph_tests, morph_net_tests, morph_qt_tests, morph_offline_sqlite_tests,
+# (morph_core_tests, morph_ui_table_tests, morph_net_tests, morph_qt_tests, morph_offline_sqlite_tests,
 # morph_net_qt_interop_tests, ladder_common_tests, ladder_<rung>_tests) is a
 # test binary. Deriving it from the name rather than from a per-call flag is
 # the same move: a new test executable is registered by
@@ -922,7 +922,7 @@ function(morph_write_coverage_object_manifest)
         return()
     endif()
     get_property(_morph_cov_objects GLOBAL PROPERTY MORPH_COVERAGE_TEST_OBJECTS)
-    if(NOT _morph_cov_objects AND TARGET morph_tests)
+    if(NOT _morph_cov_objects AND TARGET morph_core_tests)
         message(FATAL_ERROR
             "morph: coverage: AF_COVERAGE is ON and the test suite is being "
             "built, but no target was registered as a coverage object. "
@@ -973,7 +973,7 @@ function(apply_bigobj target)
     # folding, full /Zi debug info), aborting with C1128 ("number of
     # sections exceeded object file format limit"). Several unrelated
     # targets have hit this independently as they grew (morph_forms_demo,
-    # lab_forms_demo_module, morph_tests) -- call this on any target built
+    # lab_forms_demo_module, the morph_*_tests unit suites) -- call this on any target built
     # from demo/example/ladder sources instead of waiting for it to recur.
     # /bigobj switches to the extended section-count format; harmless on
     # Release and on other compilers.

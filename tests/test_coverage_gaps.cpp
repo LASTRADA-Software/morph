@@ -355,7 +355,7 @@ TEST_CASE("Default logger sink lambda body is invoked", "[coverage][logger]") {
     // This one line reaching the real stderr is the assertion: the default sink
     // has no seam to observe it through, so exercising its body means letting it
     // write. Worded to say so, because it is the only log record a default
-    // `morph_tests` run emits and would otherwise read as a stray error.
+    // unit-test run emits and would otherwise read as a stray error.
     morph::log::logError("default-sink-coverage: expected, proves the default sink body ran");
 }
 

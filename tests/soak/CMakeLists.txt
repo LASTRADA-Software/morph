@@ -1,6 +1,6 @@
 # Opt-in soak tests: switchBackend/reconnect churn over many cycles, checking
 # resource stability rather than a single-shot outcome. Built only under
-# -DMORPH_BUILD_LOAD_TESTS=ON; never part of the default `morph_tests` target
+# -DMORPH_BUILD_LOAD_TESTS=ON; never part of the default unit-test targets
 # or the fast ctest sweep. See docs/spec/testing_strategy.md.
 #
 # Task 4 adds a second source file (test_soak_reconnect_churn.cpp) to this

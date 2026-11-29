@@ -7,7 +7,7 @@
 // See docs/spec/testing_strategy.md and docs/spec/core/backend.md.
 //
 // Opt-in: built only under -DMORPH_BUILD_LOAD_TESTS=ON (see tests/soak/CMakeLists.txt),
-// never part of the default `morph_tests` target or the fast ctest sweep.
+// never part of the default unit-test targets or the fast ctest sweep.
 //
 // Scale: default cycle counts are small enough to run in a few seconds so this
 // still works as a CI smoke check. For an actual multi-hour soak run, override:

@@ -90,9 +90,12 @@ TEST_CASE("results, expanded: undoing the change, then editing a result asks for
     GalleryScreen screen{kScreen, "expanded"};
     screen.click("action_undo");
     CHECK(screen.waitFor([&screen] { return screen.prop("Dialog", "change", "open") == "false"; }));
-    CHECK(screen.backend().prop(resultInput(screen, "Impurity B result, S-26-104170"), "text") == "0.12");
+    // The dialog closes before the restored values reach the inputs, so the values are waited for in their own right.
+    CHECK(screen.waitFor([&screen] {
+        return screen.backend().prop(resultInput(screen, "Impurity B result, S-26-104170"), "text") == "0.12";
+    }));
     CHECK(screen.backend().prop(resultInput(screen, "Total impurities result, S-26-104170"), "text") == "0.15");
-    CHECK_FALSE(hasBadge(screen, "Out of spec: above 0.20"));
+    CHECK(screen.waitFor([&screen] { return !hasBadge(screen, "Out of spec: above 0.20"); }));
     CHECK(screen.text("oos") == "");
     CHECK(screen.prop("Button", "submit", "enabled") == "true");
 

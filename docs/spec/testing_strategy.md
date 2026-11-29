@@ -642,8 +642,9 @@ installs morph, nothing notices. A consumer following the standard CMake
 workflow then gets a prefix holding
 someone else's dependency and none of the library they meant to install.
 
-**CI-enforced** by a dedicated job (`install-export` in `ci.yml`), which
-self-tests the checker first, then runs it. The checker installs morph to a
+**CI-enforced** nightly by the `install-export` job in
+`nightly-slow-checks.yml`, beside `install-export-selftest`, which tests the
+checker itself. The checker installs morph to a
 scratch prefix and *compiles and runs* a consumer project outside the tree —
 `find_package(morph CONFIG REQUIRED COMPONENTS net)` plus
 `target_link_libraries(consumer PRIVATE morph::morph morph::net)` over one

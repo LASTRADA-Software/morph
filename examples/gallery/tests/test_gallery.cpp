@@ -77,7 +77,8 @@ TEST_CASE("gallery: mounts without a problem, and its query's rows reach the scr
     ScreenHarness harness{gallery::localApp(), std::string{gallery::kHomeScreen}, mode};
     CHECK(harness.mounted() == std::vector<std::string>{std::string{gallery::kHomeScreen}});
     CHECK(harness.waitForText("count", "3 facts"));
-    CHECK(harness.backend().find("Text", "text", "Renderers").has_value());
+    // The count and the rows are separate updates, so the row is waited for in its own right.
+    CHECK(harness.waitFor([&harness] { return harness.backend().find("Text", "text", "Renderers").has_value(); }));
     CHECK(harness.problems().empty());
     for (std::string const& problem : harness.problems()) {
         UNSCOPED_INFO(problem);

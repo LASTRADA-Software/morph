@@ -1929,6 +1929,24 @@ public:
         return bounds.value_or(WidgetBounds{});
     }
 
+    /// @brief Where @p widget is drawn; zero, with the case failed, when the probe found no widget there or reads
+    ///        no geometry. A case measures what the probe reported, and a backend under test can report nothing.
+    /// @param widget The widget, or null when the probe found none.
+    /// @return Its bounds.
+    [[nodiscard]] WidgetBounds of(Widget const* widget) {
+        _checks->that(widget != nullptr, "the probe reports no widget where the case expects one");
+        return widget == nullptr ? WidgetBounds{} : of(*widget);
+    }
+
+    /// @brief Where @p text draws its lines; zero, with the case failed, when the probe found no widget there or
+    ///        reads none.
+    /// @param text The text, or null when the probe found none.
+    /// @return The box around its lines.
+    [[nodiscard]] WidgetBounds textOf(Widget const* text) {
+        _checks->that(text != nullptr, "the probe reports no widget where the case expects one");
+        return text == nullptr ? WidgetBounds{} : textOf(*text);
+    }
+
     /// @brief Checks that a length is what it should be, within one unit.
     /// @param what     What is measured, for the message.
     /// @param expected The length it should be.
@@ -1973,6 +1991,13 @@ struct Measured {
     std::vector<Widget*> children;
 };
 
+/// @brief @p widget as a container; null when the probe found no widget there or it holds no children.
+/// @param widget The widget, or null.
+/// @return The container, or null.
+[[nodiscard]] inline ContainerWidget const* containerOf(Widget const* widget) {
+    return widget == nullptr ? nullptr : asContainer(*widget);
+}
+
 /// @brief The container a case measures, inside the root `insideColumn` or `insideRow` made.
 /// @param probe The backend under test.
 /// @param view  The mount.
@@ -2001,8 +2026,8 @@ struct Measured {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the row holds two children");
     if (children.size() == 2) {
-        geometry.near("the capped stretch child's width", 20, geometry.of(*children.at(0)).width);
-        geometry.near("its stretch sibling's width", 40, geometry.of(*children.at(1)).width);
+        geometry.near("the capped stretch child's width", 20, geometry.of(children.at(0)).width);
+        geometry.near("its stretch sibling's width", 40, geometry.of(children.at(1)).width);
     }
     return checks.result();
 }
@@ -2024,13 +2049,13 @@ struct Measured {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the column holds two texts");
     if (children.size() == 2) {
-        WidgetBounds const box = geometry.of(*children.at(0));
-        WidgetBounds const ink = geometry.textOf(*children.at(0));
+        WidgetBounds const box = geometry.of(children.at(0));
+        WidgetBounds const ink = geometry.textOf(children.at(0));
         geometry.near("the end-aligned text's right edge", box.x + 20, ink.x + ink.width);
         checks.that(ink.x - box.x > 15, "the end-aligned text starts " + std::to_string(ink.x - box.x) +
                                             " units in, not near the end of its 20 units");
-        WidgetBounds const startBox = geometry.of(*children.at(1));
-        WidgetBounds const startInk = geometry.textOf(*children.at(1));
+        WidgetBounds const startBox = geometry.of(children.at(1));
+        WidgetBounds const startInk = geometry.textOf(children.at(1));
         geometry.near("the start-aligned text's left edge", startBox.x, startInk.x);
     }
     return checks.result();
@@ -2050,8 +2075,8 @@ struct Measured {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the row holds two children");
     if (children.size() == 2) {
-        geometry.near("the percent child's width", 15, geometry.of(*children.at(0)).width);
-        geometry.near("its stretch sibling's width", 45, geometry.of(*children.at(1)).width);
+        geometry.near("the percent child's width", 15, geometry.of(children.at(0)).width);
+        geometry.near("its stretch sibling's width", 45, geometry.of(children.at(1)).width);
     }
     return checks.result();
 }
@@ -2070,8 +2095,8 @@ struct Measured {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the row holds two children");
     if (children.size() == 2) {
-        geometry.near("the capped percent child's width", 10, geometry.of(*children.at(0)).width);
-        geometry.near("its stretch sibling's width", 50, geometry.of(*children.at(1)).width);
+        geometry.near("the capped percent child's width", 10, geometry.of(children.at(0)).width);
+        geometry.near("its stretch sibling's width", 50, geometry.of(children.at(1)).width);
     }
     return checks.result();
 }
@@ -2107,7 +2132,7 @@ struct Measured {
         std::vector<double> widths;
         widths.reserve(panes.size());
         for (Widget const* const pane : panes) {
-            widths.push_back(geometry.of(*pane).width);
+            widths.push_back(geometry.of(pane).width);
         }
         return widths;
     };
@@ -2144,7 +2169,7 @@ struct Measured {
     std::vector<Widget*> const panes = measured(probe, *view).children;
     checks.that(panes.size() == 2, "the splitter holds two panes");
     if (panes.size() == 2) {
-        geometry.near("a pane capped at 8", 8, geometry.of(*panes.at(0)).width);
+        geometry.near("a pane capped at 8", 8, geometry.of(panes.at(0)).width);
     }
     return checks.result();
 }
@@ -2168,10 +2193,10 @@ struct Measured {
                 "both columns hold two children");
     if (padded.children.size() == 2 && plain.children.size() == 2 && padded.container != nullptr &&
         plain.container != nullptr) {
-        WidgetBounds const box = geometry.of(*padded.container);
-        WidgetBounds const first = geometry.of(*padded.children.at(0));
-        WidgetBounds const bareBox = geometry.of(*plain.container);
-        WidgetBounds const bareFirst = geometry.of(*plain.children.at(0));
+        WidgetBounds const box = geometry.of(padded.container);
+        WidgetBounds const first = geometry.of(padded.children.at(0));
+        WidgetBounds const bareBox = geometry.of(plain.container);
+        WidgetBounds const bareFirst = geometry.of(plain.children.at(0));
         checks.that(first.x > box.x, "a padded column's child starts inside its left edge");
         checks.that(bareFirst.x == bareBox.x, "an unpadded column's child starts at its left edge");
         checks.that(bareFirst.y == bareBox.y, "an unpadded column's child starts at its top edge");
@@ -2198,10 +2223,10 @@ struct Measured {
                        atEnds.container != nullptr;
     checks.that(found, "both columns hold one child");
     if (found) {
-        WidgetBounds const sideBox = geometry.of(*atSides.container);
-        WidgetBounds const sideChild = geometry.of(*atSides.children.at(0));
-        WidgetBounds const endBox = geometry.of(*atEnds.container);
-        WidgetBounds const endChild = geometry.of(*atEnds.children.at(0));
+        WidgetBounds const sideBox = geometry.of(atSides.container);
+        WidgetBounds const sideChild = geometry.of(atSides.children.at(0));
+        WidgetBounds const endBox = geometry.of(atEnds.container);
+        WidgetBounds const endChild = geometry.of(atEnds.children.at(0));
         checks.that(sideChild.y == sideBox.y, "a column padded [0, 4] starts its child at its top edge");
         checks.that(sideChild.x > sideBox.x, "a column padded [0, 4] starts its child inside its left edge");
         checks.that(endChild.x == endBox.x, "a column padded [4, 0] starts its child at its left edge");
@@ -2224,9 +2249,9 @@ struct Measured {
     Measured const found = measured(probe, view);
     checks.that(found.container != nullptr && found.children.size() == 2, "the column holds two children");
     if (found.container != nullptr && found.children.size() == 2) {
-        WidgetBounds const box = geometry.of(*found.container);
-        WidgetBounds const inset = geometry.of(*found.children.at(0));
-        WidgetBounds const bleeding = geometry.of(*found.children.at(1));
+        WidgetBounds const box = geometry.of(found.container);
+        WidgetBounds const inset = geometry.of(found.children.at(0));
+        WidgetBounds const bleeding = geometry.of(found.children.at(1));
         checks.that(inset.x > box.x, "the sibling stays inside the column's padding");
         geometry.near("the bleeding child's left edge, against the column's", box.x, bleeding.x);
         geometry.near("the bleeding child's width, against the column's", box.width, bleeding.width);
@@ -2248,13 +2273,13 @@ struct Measured {
     Checks checks;
     Geometry geometry{probe, checks};
     Measured const found = measured(probe, view);
-    ContainerWidget const* const held = found.children.size() == 1 ? asContainer(*found.children.at(0)) : nullptr;
+    ContainerWidget const* const held = found.children.size() == 1 ? containerOf(found.children.at(0)) : nullptr;
     checks.that(found.container != nullptr && held != nullptr && probe.childCount(*held) == 2,
                 "the panel holds a column of two children");
     if (found.container != nullptr && held != nullptr && probe.childCount(*held) == 2) {
-        WidgetBounds const frame = geometry.of(*found.container);
-        WidgetBounds const bleeding = geometry.of(*probe.childAt(*held, 0));
-        WidgetBounds const inside = geometry.of(*probe.childAt(*held, 1));
+        WidgetBounds const frame = geometry.of(found.container);
+        WidgetBounds const bleeding = geometry.of(probe.childAt(*held, 0));
+        WidgetBounds const inside = geometry.of(probe.childAt(*held, 1));
         // The frame's border is a cell or a pixel or two; the padding is several cells.
         checks.that(bleeding.x >= frame.x && bleeding.x - frame.x <= 1.0,
                     "the bleeding child starts at the frame's inner left edge, not past the padding: it is " +
@@ -2289,16 +2314,16 @@ struct Measured {
         probe.settle();
         Geometry geometry{probe, checks};
         Measured const found = measured(probe, view);
-        ContainerWidget const* const page = found.children.empty() ? nullptr : asContainer(*found.children.at(0));
+        ContainerWidget const* const page = found.children.empty() ? nullptr : containerOf(found.children.at(0));
         ContainerWidget const* const held =
-            page != nullptr && probe.childCount(*page) == 1 ? asContainer(*probe.childAt(*page, 0)) : nullptr;
+            page != nullptr && probe.childCount(*page) == 1 ? containerOf(probe.childAt(*page, 0)) : nullptr;
         std::string const where = scrolls ? " (a page that scrolls)" : "";
         checks.that(found.container != nullptr && held != nullptr && probe.childCount(*held) >= 2,
                     "the tabs node holds a page with a column of children" + where);
         if (found.container != nullptr && held != nullptr && probe.childCount(*held) >= 2) {
-            WidgetBounds const node = geometry.of(*found.container);
-            WidgetBounds const bleeding = geometry.of(*probe.childAt(*held, 0));
-            WidgetBounds const inside = geometry.of(*probe.childAt(*held, 1));
+            WidgetBounds const node = geometry.of(found.container);
+            WidgetBounds const bleeding = geometry.of(probe.childAt(*held, 0));
+            WidgetBounds const inside = geometry.of(probe.childAt(*held, 1));
             geometry.near("the bleeding child's left edge, against the tabs node's" + where, node.x, bleeding.x);
             geometry.near("the bleeding child's width, against the tabs node's" + where, node.width, bleeding.width);
             checks.that(inside.x - node.x >= 1.5, "the sibling stays inside the page inset" + where + ": it is " +
@@ -2321,7 +2346,7 @@ struct Measured {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the row holds two children");
     if (children.size() == 2) {
-        geometry.near("a content text with minWidth 30", 30, geometry.of(*children.at(0)).width);
+        geometry.near("a content text with minWidth 30", 30, geometry.of(children.at(0)).width);
     }
     return checks.result();
 }
@@ -2340,9 +2365,9 @@ struct Measured {
     std::vector<Widget*> const& children = inside.children;
     checks.that(children.size() == 1, "the column holds one child");
     if (children.size() == 1) {
-        WidgetBounds const outer = geometry.of(*inside.container);
+        WidgetBounds const outer = geometry.of(inside.container);
         geometry.near("the column's width", 70, outer.width);
-        WidgetBounds const card = geometry.of(*children.at(0));
+        WidgetBounds const card = geometry.of(children.at(0));
         geometry.near("a stretch child with maxWidth 44 across a 70-unit column", 44, card.width);
         geometry.near("its left edge, at the column's start", outer.x, card.x);
     }
@@ -2364,8 +2389,8 @@ struct Measured {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the column holds two children");
     if (children.size() == 2) {
-        geometry.near("the capped stretch child's height", 5, geometry.of(*children.at(0)).height);
-        geometry.near("its stretch sibling's height", 15, geometry.of(*children.at(1)).height);
+        geometry.near("the capped stretch child's height", 5, geometry.of(children.at(0)).height);
+        geometry.near("its stretch sibling's height", 15, geometry.of(children.at(1)).height);
     }
     return checks.result();
 }
@@ -2383,8 +2408,8 @@ struct Measured {
     Measured const inside = measured(probe, view);
     checks.that(inside.children.size() == 1, "the row holds one child");
     if (inside.children.size() == 1) {
-        WidgetBounds const outer = geometry.of(*inside.container);
-        WidgetBounds const text = geometry.of(*inside.children.at(0));
+        WidgetBounds const outer = geometry.of(inside.container);
+        WidgetBounds const text = geometry.of(inside.children.at(0));
         geometry.near("the text's height", 1, text.height);
         geometry.near("the text's offset down the row", 1, text.y - outer.y);
     }
@@ -2408,9 +2433,9 @@ struct Measured {
         if (inside.children.size() != 3) {
             continue;
         }
-        WidgetBounds const outer = geometry.of(*inside.container);
-        WidgetBounds const first = geometry.of(*inside.children.at(0));
-        WidgetBounds const last = geometry.of(*inside.children.at(2));
+        WidgetBounds const outer = geometry.of(inside.container);
+        WidgetBounds const first = geometry.of(inside.children.at(0));
+        WidgetBounds const last = geometry.of(inside.children.at(2));
         geometry.near(justify == Justify::End ? "end: the last child's end" : "between: the last child's end",
                       outer.y + outer.height, last.y + last.height);
         if (justify == Justify::Between) {
@@ -2443,8 +2468,8 @@ struct Measured {
         if (inside.children.size() != 1) {
             continue;
         }
-        WidgetBounds const outer = geometry.of(*inside.container);
-        WidgetBounds const placed = geometry.of(*inside.children.at(0));
+        WidgetBounds const outer = geometry.of(inside.container);
+        WidgetBounds const placed = geometry.of(inside.children.at(0));
         double const before = placed.x - outer.x;
         double const after = (outer.x + outer.width) - (placed.x + placed.width);
         geometry.near(own ? "alignSelf center: the capped child's width" : "align center: the card's width",
@@ -2498,9 +2523,9 @@ struct Measured {
     std::vector<Widget*> const textRow = table == nullptr ? std::vector<Widget*>{} : rowCells(probe, *table, 1);
     checks.that(badgeRow.size() == 1 && textRow.size() == 1, "the table holds two rows of one cell");
     if (badgeRow.size() == 1 && textRow.size() == 1) {
-        WidgetBounds const outer = geometry.of(*table);
-        WidgetBounds const badge = geometry.of(*badgeRow.front());
-        WidgetBounds const text = geometry.of(*textRow.front());
+        WidgetBounds const outer = geometry.of(table);
+        WidgetBounds const badge = geometry.of(badgeRow.front());
+        WidgetBounds const text = geometry.of(textRow.front());
         geometry.near("the badge's right edge, against the column's text's", text.x + text.width,
                       badge.x + badge.width);
         checks.that(badge.x - outer.x > 15, "the badge is not at the end of its 30-unit column: it starts " +
@@ -2539,9 +2564,9 @@ struct Measured {
     std::vector<Widget*> const data = table == nullptr ? std::vector<Widget*>{} : rowCells(probe, *table, 1);
     checks.that(heading.size() == 1 && data.size() == 2, "the table holds a heading of one cell and a row of two");
     if (heading.size() == 1 && data.size() == 2) {
-        WidgetBounds const across = geometry.of(*heading.front());
-        WidgetBounds const first = geometry.of(*data.front());
-        WidgetBounds const second = geometry.of(*data.back());
+        WidgetBounds const across = geometry.of(heading.front());
+        WidgetBounds const first = geometry.of(data.front());
+        WidgetBounds const second = geometry.of(data.back());
         geometry.near("the heading cell's left edge, against the first column's cell's", first.x, across.x);
         geometry.near("the heading cell's right edge, against the second column's cell's", second.x + second.width,
                       across.x + across.width);
@@ -2592,10 +2617,10 @@ struct Measured {
     std::vector<Widget*> const second = table == nullptr ? std::vector<Widget*>{} : rowCells(probe, *table, 1);
     checks.that(second.size() == 2, "the table holds a row of two cells at its second");
     if (first.size() == 2 && second.size() == 2 && last.size() == 2) {
-        WidgetBounds const spanning = geometry.of(*first.front());
-        WidgetBounds const top = geometry.of(*first.back());
-        WidgetBounds const bottom = geometry.of(*last.back());
-        WidgetBounds const covered = geometry.of(*second.front());
+        WidgetBounds const spanning = geometry.of(first.front());
+        WidgetBounds const top = geometry.of(first.back());
+        WidgetBounds const bottom = geometry.of(last.back());
+        WidgetBounds const covered = geometry.of(second.front());
         checks.that(covered.width <= 0 || covered.height <= 0,
                     "the covered cell has no bounds: " + std::to_string(covered.width) + " by " +
                         std::to_string(covered.height));
@@ -2635,7 +2660,7 @@ struct Measured {
     // the click would let a frontend that hides the cell pass.
     Geometry geometry{probe, checks};
     if (first.size() == 2 && last.size() == 2) {
-        bool const drawn = geometry.of(*first.front()).height > 0;
+        bool const drawn = geometry.of(first.front()).height > 0;
         checks.that(drawn, "the spanning cell has bounds to click on");
         if (drawn) {
             probe.clickAt(*first.front(), *last.back());
@@ -2672,9 +2697,9 @@ struct Measured {
     std::vector<Widget*> const cells = table == nullptr ? std::vector<Widget*>{} : rowCells(probe, *table, 0);
     checks.that(cells.size() == 3, "the row holds three cells");
     if (cells.size() == 3) {
-        WidgetBounds const tall = geometry.of(*cells.at(0));
-        WidgetBounds const top = geometry.of(*cells.at(1));
-        WidgetBounds const bottom = geometry.of(*cells.at(2));
+        WidgetBounds const tall = geometry.of(cells.at(0));
+        WidgetBounds const top = geometry.of(cells.at(1));
+        WidgetBounds const bottom = geometry.of(cells.at(2));
         checks.that(tall.height >= 4.5, "the five-line cell is " + std::to_string(tall.height) + " units tall");
         geometry.near("a valign Start cell's top, against the row's", tall.y, top.y);
         geometry.near("a valign End cell's bottom, against the row's", tall.y + tall.height, bottom.y + bottom.height);
@@ -2704,8 +2729,8 @@ struct Measured {
     std::vector<Widget*> const shorter = table == nullptr ? std::vector<Widget*>{} : rowCells(probe, *table, 1);
     checks.that(longer.size() == 1 && shorter.size() == 1, "the table holds two rows of one cell");
     if (longer.size() == 1 && shorter.size() == 1) {
-        geometry.near("the long text's height, against the short text's", geometry.of(*shorter.front()).height,
-                      geometry.of(*longer.front()).height);
+        geometry.near("the long text's height, against the short text's", geometry.of(shorter.front()).height,
+                      geometry.of(longer.front()).height);
     }
     return checks.result();
 }
@@ -2961,10 +2986,10 @@ struct SelectionReport {
     Measured const inside = measured(probe, view);
     checks.that(inside.children.size() == 2, "the column holds a scroll and a bar");
     if (inside.children.size() == 2) {
-        WidgetBounds const outer = geometry.of(*inside.container);
-        WidgetBounds const bar = geometry.of(*inside.children.at(1));
+        WidgetBounds const outer = geometry.of(inside.container);
+        WidgetBounds const bar = geometry.of(inside.children.at(1));
         geometry.near("the bar's bottom, at the column's", outer.y + outer.height, bar.y + bar.height);
-        checks.that(geometry.of(*inside.children.at(0)).height < 20,
+        checks.that(geometry.of(inside.children.at(0)).height < 20,
                     "the scroll is as tall as the column or taller, so the bar is pushed out of it");
     }
     return checks.result();
@@ -3026,8 +3051,8 @@ struct SelectionReport {
         checks.that(false, "the row is a column of a scroll and a bar");
         return checks.result();
     }
-    WidgetBounds const outer = geometry.of(*inside.container);
-    WidgetBounds const bar = geometry.of(*probe.childAt(*content, 1));
+    WidgetBounds const outer = geometry.of(inside.container);
+    WidgetBounds const bar = geometry.of(probe.childAt(*content, 1));
     geometry.near("the bar's bottom, at the column's", outer.y + outer.height, bar.y + bar.height);
     return checks.result();
 }
@@ -3071,7 +3096,7 @@ struct WrappingRow {
     if (found.children.size() != 2) {
         return 1.0;
     }
-    return geometry.of(*found.children.at(1)).x - geometry.of(*found.children.at(0)).x - 12.0;
+    return geometry.of(found.children.at(1)).x - geometry.of(found.children.at(0)).x - 12.0;
 }
 
 /// @brief Case: a wrapping row starts a line only when its next child does not fit.
@@ -3094,11 +3119,11 @@ struct WrappingRow {
             mountWrappingRow(probe, static_cast<int>(std::ceil(36.0 + (2.0 * step))) + 1, texts());
         checks.that(wide.measured.children.size() == 3, "the wrapping row holds three texts");
         if (wide.measured.children.size() == 3) {
-            double const top = geometry.of(*wide.measured.children.at(0)).y;
+            double const top = geometry.of(wide.measured.children.at(0)).y;
             geometry.near("the second text's top, on the first's line", top,
-                          geometry.of(*wide.measured.children.at(1)).y);
+                          geometry.of(wide.measured.children.at(1)).y);
             geometry.near("the third text's top, on the first's line", top,
-                          geometry.of(*wide.measured.children.at(2)).y);
+                          geometry.of(wide.measured.children.at(2)).y);
         }
     }
     {
@@ -3106,9 +3131,9 @@ struct WrappingRow {
         WrappingRow const narrow = mountWrappingRow(probe, 30, texts());
         checks.that(narrow.measured.children.size() == 3, "the narrow wrapping row holds three texts");
         if (narrow.measured.children.size() == 3) {
-            WidgetBounds const row = geometry.of(*narrow.measured.container);
-            WidgetBounds const first = geometry.of(*narrow.measured.children.at(0));
-            WidgetBounds const third = geometry.of(*narrow.measured.children.at(2));
+            WidgetBounds const row = geometry.of(narrow.measured.container);
+            WidgetBounds const first = geometry.of(narrow.measured.children.at(0));
+            WidgetBounds const third = geometry.of(narrow.measured.children.at(2));
             geometry.near("the third text's left, at the row's", row.x, third.x);
             checks.that(third.y >= first.y + first.height - 0.5, "the third text is below the first line");
             geometry.near("the row's height, the two lines'", third.y + third.height - row.y, row.height);
@@ -3136,8 +3161,8 @@ struct WrappingRow {
         WrappingRow const wide = mountWrappingRow(probe, 40, children());
         checks.that(wide.measured.children.size() == 2, "the wrapping row holds two texts");
         if (wide.measured.children.size() == 2) {
-            WidgetBounds const stretch = geometry.of(*wide.measured.children.at(0));
-            WidgetBounds const fixed = geometry.of(*wide.measured.children.at(1));
+            WidgetBounds const stretch = geometry.of(wide.measured.children.at(0));
+            WidgetBounds const fixed = geometry.of(wide.measured.children.at(1));
             geometry.near("the stretch text's width, the line less the fixed text and a step", 28.0 - step,
                           stretch.width);
             geometry.near("the fixed text's top, on the stretch text's line", stretch.y, fixed.y);
@@ -3147,8 +3172,8 @@ struct WrappingRow {
         WrappingRow const narrow = mountWrappingRow(probe, 20, children());
         checks.that(narrow.measured.children.size() == 2, "the narrow wrapping row holds two texts");
         if (narrow.measured.children.size() == 2) {
-            WidgetBounds const stretch = geometry.of(*narrow.measured.children.at(0));
-            WidgetBounds const fixed = geometry.of(*narrow.measured.children.at(1));
+            WidgetBounds const stretch = geometry.of(narrow.measured.children.at(0));
+            WidgetBounds const fixed = geometry.of(narrow.measured.children.at(1));
             geometry.near("the stretch text's width, alone on its line", 20.0, stretch.width);
             checks.that(fixed.y >= stretch.y + stretch.height - 0.5, "the fixed text is on the next line");
         }
@@ -3162,8 +3187,8 @@ struct WrappingRow {
         WrappingRow const row = mountWrappingRow(probe, 30, std::move(made));
         checks.that(row.measured.children.size() == 2, "the row of a short stretch text holds two texts");
         if (row.measured.children.size() == 2) {
-            WidgetBounds const stretch = geometry.of(*row.measured.children.at(0));
-            WidgetBounds const fixed = geometry.of(*row.measured.children.at(1));
+            WidgetBounds const stretch = geometry.of(row.measured.children.at(0));
+            WidgetBounds const fixed = geometry.of(row.measured.children.at(1));
             geometry.near("the fixed text's top, on a short stretch text's line", stretch.y, fixed.y);
         }
     }
@@ -3307,18 +3332,18 @@ struct WrappingRow {
     Geometry geometry{probe, checks};
     Measured const inside = measured(probe, view);
     checks.that(inside.children.size() == 1, "the column holds the splitter");
-    ContainerWidget const* const panes = inside.children.size() == 1 ? asContainer(*inside.children.at(0)) : nullptr;
+    ContainerWidget const* const panes = inside.children.size() == 1 ? containerOf(inside.children.at(0)) : nullptr;
     checks.that(panes != nullptr && probe.childCount(*panes) == 2, "the splitter holds two panes");
     if (panes != nullptr && probe.childCount(*panes) == 2) {
-        WidgetBounds const outerBox = geometry.of(*inside.container);
+        WidgetBounds const outerBox = geometry.of(inside.container);
         for (std::size_t index = 0; index < 2; ++index) {
-            geometry.near("a pane's height", 20, geometry.of(*probe.childAt(*panes, index)).height);
+            geometry.near("a pane's height", 20, geometry.of(probe.childAt(*panes, index)).height);
         }
-        ContainerWidget const* const pinnedPane = asContainer(*probe.childAt(*panes, 1));
+        ContainerWidget const* const pinnedPane = containerOf(probe.childAt(*panes, 1));
         checks.that(pinnedPane != nullptr && probe.childCount(*pinnedPane) == 2,
                     "the second pane holds a scroll and a bar");
         if (pinnedPane != nullptr && probe.childCount(*pinnedPane) == 2) {
-            WidgetBounds const bar = geometry.of(*probe.childAt(*pinnedPane, 1));
+            WidgetBounds const bar = geometry.of(probe.childAt(*pinnedPane, 1));
             geometry.near("the bar's bottom, at the column's", outerBox.y + outerBox.height, bar.y + bar.height);
         }
     }
@@ -3379,8 +3404,8 @@ struct WrappingRow {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the grid holds two cells");
     if (children.size() == 2) {
-        geometry.near("the fixed(10) track's cell width", 10, geometry.of(*children.at(0)).width);
-        geometry.near("the stretch track's cell width", 30, geometry.of(*children.at(1)).width);
+        geometry.near("the fixed(10) track's cell width", 10, geometry.of(children.at(0)).width);
+        geometry.near("the stretch track's cell width", 30, geometry.of(children.at(1)).width);
     }
     return checks.result();
 }
@@ -3400,8 +3425,8 @@ struct WrappingRow {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the grid holds two cells");
     if (children.size() == 2) {
-        geometry.near("the short cell's width", 30, geometry.of(*children.at(0)).width);
-        geometry.near("the long cell's width", 30, geometry.of(*children.at(1)).width);
+        geometry.near("the short cell's width", 30, geometry.of(children.at(0)).width);
+        geometry.near("the long cell's width", 30, geometry.of(children.at(1)).width);
     }
     return checks.result();
 }
@@ -3451,7 +3476,7 @@ struct MinColumnGridSpec {
     if (found.children.empty()) {
         return made;
     }
-    if (ContainerWidget const* const cells = asContainer(*found.children.at(0)); cells != nullptr) {
+    if (ContainerWidget const* const cells = containerOf(found.children.at(0)); cells != nullptr) {
         for (std::size_t index = 0; index < probe.childCount(*cells); ++index) {
             made.cells.push_back(probe.childAt(*cells, index));
         }
@@ -3472,9 +3497,9 @@ struct MinColumnGridSpec {
     Geometry geometry{probe, checks};
     checks.that(made.cells.size() == 3, "the grid holds three cells");
     if (made.cells.size() == 3) {
-        WidgetBounds const first = geometry.of(*made.cells.at(0));
-        WidgetBounds const second = geometry.of(*made.cells.at(1));
-        WidgetBounds const third = geometry.of(*made.cells.at(2));
+        WidgetBounds const first = geometry.of(made.cells.at(0));
+        WidgetBounds const second = geometry.of(made.cells.at(1));
+        WidgetBounds const third = geometry.of(made.cells.at(2));
         geometry.near("the third cell's left edge, under the first", first.x, third.x);
         checks.that(second.x > first.x + 1.0, "the second cell is in a column of its own");
         checks.that(third.y > first.y + 0.5, "the third cell starts the next row");
@@ -3492,9 +3517,9 @@ struct MinColumnGridSpec {
     Geometry geometry{probe, checks};
     checks.that(made.cells.size() == 3, "the grid holds three cells");
     if (made.cells.size() == 3) {
-        WidgetBounds const first = geometry.of(*made.cells.at(0));
-        WidgetBounds const second = geometry.of(*made.cells.at(1));
-        WidgetBounds const third = geometry.of(*made.cells.at(2));
+        WidgetBounds const first = geometry.of(made.cells.at(0));
+        WidgetBounds const second = geometry.of(made.cells.at(1));
+        WidgetBounds const third = geometry.of(made.cells.at(2));
         geometry.near("the third cell's top, on the first's row", first.y, third.y);
         checks.that(second.x > first.x + 1.0 && third.x > second.x + 1.0, "the cells are in three columns");
     }
@@ -3510,9 +3535,9 @@ struct MinColumnGridSpec {
     Geometry geometry{probe, checks};
     checks.that(made.cells.size() == 3, "the grid holds three cells");
     if (made.cells.size() == 3) {
-        WidgetBounds const first = geometry.of(*made.cells.at(0));
-        WidgetBounds const second = geometry.of(*made.cells.at(1));
-        WidgetBounds const third = geometry.of(*made.cells.at(2));
+        WidgetBounds const first = geometry.of(made.cells.at(0));
+        WidgetBounds const second = geometry.of(made.cells.at(1));
+        WidgetBounds const third = geometry.of(made.cells.at(2));
         geometry.near("the second cell's left edge, under the first", first.x, second.x);
         geometry.near("the third cell's left edge, under the first", first.x, third.x);
         checks.that(first.y + 0.5 < second.y && second.y + 0.5 < third.y, "the rows go down in order");
@@ -3532,8 +3557,8 @@ struct MinColumnGridSpec {
     Geometry geometry{probe, checks};
     checks.that(made.cells.size() == 3, "the grid holds three cells");
     if (made.cells.size() == 3) {
-        WidgetBounds const first = geometry.of(*made.cells.at(0));
-        WidgetBounds const third = geometry.of(*made.cells.at(2));
+        WidgetBounds const first = geometry.of(made.cells.at(0));
+        WidgetBounds const third = geometry.of(made.cells.at(2));
         geometry.near("the third cell's left edge, under the first (two columns)", first.x, third.x);
         checks.that(third.y > first.y + 0.5, "the third cell starts the next row");
     }
@@ -3549,9 +3574,9 @@ struct MinColumnGridSpec {
     Geometry geometry{probe, checks};
     checks.that(made.cells.size() == 3 && made.after != nullptr, "the grid holds three cells and a text follows it");
     if (made.cells.size() == 3 && made.after != nullptr) {
-        WidgetBounds const first = geometry.of(*made.cells.at(0));
-        WidgetBounds const last = geometry.of(*made.cells.at(2));
-        WidgetBounds const after = geometry.of(*made.after);
+        WidgetBounds const first = geometry.of(made.cells.at(0));
+        WidgetBounds const last = geometry.of(made.cells.at(2));
+        WidgetBounds const after = geometry.of(made.after);
         checks.that(last.y > first.y + 0.5, "the third cell starts a second row");
         checks.that(after.y + 0.5 >= last.y + last.height, "the text after the grid is below its last row");
     }
@@ -3581,15 +3606,15 @@ struct MinColumnGridSpec {
     checks.that(found.container != nullptr && found.children.size() == 2 && cell != nullptr,
                 "the grid holds two cells");
     if (found.container != nullptr && found.children.size() == 2 && cell != nullptr) {
-        double const width = geometry.of(*found.container).width;
-        double const natural = geometry.of(*cell).width;
+        double const width = geometry.of(found.container).width;
+        double const natural = geometry.of(cell).width;
         checks.that(natural >= 8, "ten characters are " + std::to_string(natural) + " units wide on their own");
         // The columns are as wide as the widest cell, rounded up to a whole pixel at most, so the grid is two of it;
         // the sum of the columns' naturals would be about one.
         checks.that(width >= (2 * natural) - 0.5 && width <= (2 * natural) + 1,
                     "the grid is " + std::to_string(width) + " units wide, not twice its ten-character cell (" +
                         std::to_string(natural) + " units)");
-        double const second = geometry.of(*found.children.at(1)).width;
+        double const second = geometry.of(found.children.at(1)).width;
         checks.that(second >= 8,
                     "the second cell keeps its ten characters: it is " + std::to_string(second) + " units wide");
     }
@@ -3610,7 +3635,7 @@ struct MinColumnGridSpec {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 1, "the column holds the key-value");
     if (children.size() == 1) {
-        geometry.near("the key-value's width", 23, geometry.of(*children.front()).width);
+        geometry.near("the key-value's width", 23, geometry.of(children.front()).width);
     }
     return checks.result();
 }
@@ -3629,8 +3654,8 @@ struct MinColumnGridSpec {
     Measured const found = measured(probe, view);
     checks.that(found.container != nullptr && found.children.size() == 1, "the grid holds one cell");
     if (found.container != nullptr && found.children.size() == 1) {
-        WidgetBounds const outer = geometry.of(*found.container);
-        WidgetBounds const badge = geometry.of(*found.children.front());
+        WidgetBounds const outer = geometry.of(found.container);
+        WidgetBounds const badge = geometry.of(found.children.front());
         double const before = badge.x - outer.x;
         double const after = outer.x + 12 - (badge.x + badge.width);
         checks.that(badge.width < 10, "the badge fills its track: it is " + std::to_string(badge.width) +
@@ -3654,7 +3679,7 @@ struct MinColumnGridSpec {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 1, "the column holds one child");
     if (children.size() == 1) {
-        WidgetBounds const bounds = geometry.of(*children.at(0));
+        WidgetBounds const bounds = geometry.of(children.at(0));
         geometry.near("a content-sized chart's width", 40, bounds.width);
         geometry.near("a content-sized chart's height", 8, bounds.height);
     }
@@ -3829,8 +3854,8 @@ struct MinColumnGridSpec {
         overlay != nullptr && probe.childCount(*overlay) > 0 ? probe.childAt(*overlay, 0) : nullptr;
     checks.that(beside != nullptr && inside != nullptr, "the root holds a text, and the open sheet holds one");
     if (beside != nullptr && inside != nullptr) {
-        double const full = geometry.of(*beside).width;
-        double const within = geometry.of(*inside).width;
+        double const full = geometry.of(beside).width;
+        double const within = geometry.of(inside).width;
         checks.that(within >= full - kSheetPadding, "a sheet's stretching text is " + std::to_string(within) +
                                                         " wide, beside a root " + std::to_string(full) + " wide");
     }
@@ -3851,8 +3876,8 @@ struct MinColumnGridSpec {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the row holds two buttons");
     if (children.size() == 2) {
-        double const small = geometry.of(*children.at(0)).width;
-        double const normal = geometry.of(*children.at(1)).width;
+        double const small = geometry.of(children.at(0)).width;
+        double const normal = geometry.of(children.at(1)).width;
         checks.that(small > 0 && small < normal, "a small button is " + std::to_string(small) +
                                                      " wide, beside a normal one " + std::to_string(normal) + " wide");
     }
@@ -3873,8 +3898,8 @@ struct MinColumnGridSpec {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the row holds two buttons");
     if (children.size() == 2) {
-        double const square = geometry.of(*children.at(0)).width;
-        double const normal = geometry.of(*children.at(1)).width;
+        double const square = geometry.of(children.at(0)).width;
+        double const normal = geometry.of(children.at(1)).width;
         checks.that(square > 0 && square < normal, "a square button is " + std::to_string(square) +
                                                        " wide, beside a normal one " + std::to_string(normal) +
                                                        " wide");
@@ -3912,9 +3937,9 @@ struct MinColumnGridSpec {
         narrow != nullptr && natural != nullptr && probe.childCount(*narrow) == 2 && probe.childCount(*natural) == 2,
         "the column holds two rows of a badge and a text");
     if (narrow != nullptr && natural != nullptr && probe.childCount(*narrow) == 2 && probe.childCount(*natural) == 2) {
-        WidgetBounds const badge = geometry.of(*probe.childAt(*narrow, 0));
-        WidgetBounds const reference = geometry.of(*probe.childAt(*natural, 0));
-        WidgetBounds const after = geometry.of(*probe.childAt(*narrow, 1));
+        WidgetBounds const badge = geometry.of(probe.childAt(*narrow, 0));
+        WidgetBounds const reference = geometry.of(probe.childAt(*natural, 0));
+        WidgetBounds const after = geometry.of(probe.childAt(*narrow, 1));
         geometry.near("the sized badge's width, against its content width", reference.width, badge.width);
         checks.that(after.x >= badge.x + badge.width - 1.0,
                     "the text after the badge starts at " + std::to_string(after.x) +
@@ -3957,8 +3982,8 @@ struct MinColumnGridSpec {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the row holds two children");
     if (children.size() == 2) {
-        geometry.near("the first stretch child's width", first, geometry.of(*children.at(0)).width);
-        geometry.near("the second stretch child's width", second, geometry.of(*children.at(1)).width);
+        geometry.near("the first stretch child's width", first, geometry.of(children.at(0)).width);
+        geometry.near("the second stretch child's width", second, geometry.of(children.at(1)).width);
     }
     return checks.result();
 }
@@ -4007,13 +4032,13 @@ struct MinColumnGridSpec {
     bool const ready = allHold({found.container != nullptr, found.children.size() == 2, text != nullptr});
     checks.that(ready, "the row holds two texts");
     if (ready) {
-        double const width = geometry.of(*found.container).width;
-        double const natural = geometry.of(*text).width;
+        double const width = geometry.of(found.container).width;
+        double const natural = geometry.of(text).width;
         checks.that(natural >= 8, "ten characters are " + std::to_string(natural) + " units wide on their own");
         checks.that(width >= (2 * natural) - 0.5 && width <= (2 * natural) + 1,
                     "the row is " + std::to_string(width) + " units wide, not twice its ten-character text (" +
                         std::to_string(natural) + " units)");
-        double const second = geometry.of(*found.children.at(1)).width;
+        double const second = geometry.of(found.children.at(1)).width;
         checks.that(second >= natural - 0.5, "the second text keeps its ten characters: it is " +
                                                  std::to_string(second) + " units wide, " + std::to_string(natural) +
                                                  " on its own");
@@ -4045,8 +4070,8 @@ struct MinColumnGridSpec {
     bool const ready = allHold({nestedCount == 2, text != nullptr});
     checks.that(ready, "the outer row holds the nested row of two texts");
     if (ready) {
-        double const second = geometry.of(*probe.childAt(*nested, 1)).width;
-        double const natural = geometry.of(*text).width;
+        double const second = geometry.of(probe.childAt(*nested, 1)).width;
+        double const natural = geometry.of(text).width;
         checks.that(natural >= 8, "ten characters are " + std::to_string(natural) + " units wide on their own");
         checks.that(second >= natural - 0.5,
                     "the nested ten-character text is " + std::to_string(second) + " units wide, " +
@@ -4072,9 +4097,9 @@ struct MinColumnGridSpec {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 3, "the row holds three children");
     if (children.size() == 3) {
-        geometry.near("the child held at its minimum", 30, geometry.of(*children.at(0)).width);
-        geometry.near("the second child's width", 15, geometry.of(*children.at(1)).width);
-        geometry.near("the third child's width", 15, geometry.of(*children.at(2)).width);
+        geometry.near("the child held at its minimum", 30, geometry.of(children.at(0)).width);
+        geometry.near("the second child's width", 15, geometry.of(children.at(1)).width);
+        geometry.near("the third child's width", 15, geometry.of(children.at(2)).width);
     }
     return checks.result();
 }
@@ -4093,7 +4118,7 @@ struct MinColumnGridSpec {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the row holds a text and a spacer");
     if (children.size() == 2) {
-        geometry.near("the stretch text's width, beside a spacer", 20, geometry.of(*children.at(0)).width);
+        geometry.near("the stretch text's width, beside a spacer", 20, geometry.of(children.at(0)).width);
     }
     return checks.result();
 }
@@ -4116,8 +4141,8 @@ struct MinColumnGridSpec {
     std::vector<Widget*> const children = measured(probe, view).children;
     checks.that(children.size() == 2, "the column holds two children");
     if (children.size() == 2) {
-        geometry.near("the short child's height", 10, geometry.of(*children.at(0)).height);
-        geometry.near("the tall child's height", 10, geometry.of(*children.at(1)).height);
+        geometry.near("the short child's height", 10, geometry.of(children.at(0)).height);
+        geometry.near("the tall child's height", 10, geometry.of(children.at(1)).height);
     }
     return checks.result();
 }
@@ -4337,8 +4362,8 @@ struct MinColumnGridSpec {
         shared != nullptr && natural != nullptr && probe.childCount(*shared) == 2 && probe.childCount(*natural) == 2,
         "the column holds two rows of two buttons");
     if (shared != nullptr && natural != nullptr && probe.childCount(*shared) == 2 && probe.childCount(*natural) == 2) {
-        double const wide = geometry.of(*probe.childAt(*shared, 1)).width;
-        double const reference = geometry.of(*probe.childAt(*natural, 1)).width;
+        double const wide = geometry.of(probe.childAt(*shared, 1)).width;
+        double const reference = geometry.of(probe.childAt(*natural, 1)).width;
         checks.that(wide >= reference - 1.0, "the stretch button is " + std::to_string(wide) +
                                                  " wide, below its label's " + std::to_string(reference));
     }

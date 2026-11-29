@@ -32,10 +32,10 @@ if(CMAKE_GENERATOR MATCHES "Ninja" AND MORPH_LINK_JOBS GREATER 0)
 endif()
 
 option(MORPH_BUILD_TESTS         "Build tests"         ON)
-# OFF builds no target under tests/ itself: morph_tests, morph_table_tests and the compile checks. A job that runs only
+# OFF builds no target under tests/ itself: morph_core_tests, morph_runtime_tests, morph_forms_tests, morph_ui_document_tests, morph_ui_shell_tests, morph_ui_table_tests, morph_table_tests and the compile checks. A job that runs only
 # the ladder's or a frontend's suites sets it, since those targets are most of its build and another job builds and
 # runs them. The suites in tests/<frontend>/ and the ladder's are still built under MORPH_BUILD_TESTS.
-option(MORPH_BUILD_UNIT_TESTS    "Build the library's own suites in tests/ (morph_tests, morph_table_tests, compile checks)" ON)
+option(MORPH_BUILD_UNIT_TESTS    "Build the library's own suites in tests/ (morph_core_tests, morph_runtime_tests, morph_forms_tests, morph_ui_document_tests, morph_ui_shell_tests, morph_ui_table_tests, morph_table_tests, compile checks)" ON)
 option(MORPH_BUILD_SHARED        "Build morph::morph as a shared library (MORPH_API marks what it exports; symbols are hidden by default)" OFF)
 # A shared morph links a shared core-cpp (CORE_CPP_BUILD_SHARED): core-cpp keeps
 # process and thread state of its own, such as the current executor, and a
@@ -1207,7 +1207,7 @@ if(MORPH_BUILD_TESTS)
 
     # ── The `--log-level` gate, shared by every Catch2 suite ────────────────
     #
-    # morph::log used to default to LogLevel::debug, so a plain `morph_tests`
+    # morph::log used to default to LogLevel::debug, so a plain `morph_core_tests`
     # run wrote 2,949 lines of framework tracing to stderr against 23 lines of
     # actual Catch2 output. The library default is now `warn`; these two targets
     # are what take a *test* run down to silent while keeping the stream one

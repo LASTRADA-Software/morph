@@ -11,6 +11,13 @@ name: Nightly slow checks
 # A third job, `tracy-capture`, is not a copy of anything in ci.yml: it is
 # the check that morph's profiler zones fire under a real capture. See its
 # own comment.
+#
+# `install-export` installs morph to a scratch prefix and builds a consumer
+# against it through find_package(morph CONFIG), static and shared. It builds
+# morph from scratch twice, which no compile cache can serve, and the install
+# and export files it guards change rarely. `install-export-selftest` tests
+# that checker rather than any change: it builds morph once per mutation,
+# which takes well over an hour.
 
 on:
   schedule:
@@ -41,7 +48,6 @@ env:
   # than that leaves the stats step reading a fresh server's zero counters.
   SCCACHE_IDLE_TIMEOUT: "0"
   MORPH_DEBUG_INFO: lines
-  PACE_PREFETCH_GROUP: "${{ github.run_id }}-${{ github.job }}"
   CLANG_VERSION: "22"
   CATCH2_VERSION: "3.4.0"
   QT_VERSION: "6.8.1"
@@ -84,7 +90,7 @@ jobs:
       - name: Run tests under Valgrind
         run: |
           status=0
-          for suite in tests/morph_tests tests/net/morph_net_tests tests/offline_sqlite/morph_offline_sqlite_tests; do
+          for suite in tests/morph_core_tests tests/morph_runtime_tests tests/morph_forms_tests tests/morph_ui_document_tests tests/morph_ui_shell_tests tests/morph_ui_table_tests tests/net/morph_net_tests tests/offline_sqlite/morph_offline_sqlite_tests; do
             binary="build/gcc-debug/$suite"
             if [ ! -x "$binary" ]; then
               echo "::error::expected Valgrind suite $binary was not built"
@@ -92,7 +98,7 @@ jobs:
             fi
             echo "── memcheck: $suite ──"
             EXTRA_ARGS=()
-            if [ "$suite" = "tests/morph_tests" ]; then
+            if [ "$suite" = "tests/morph_core_tests" ]; then
               # [registration-phase] forks a child that exits holding the parent's
               # heap; under memcheck the child reports it as leaked and exits 1.
               EXTRA_ARGS=("~[oom-injector]" "~[issue108]" "~[registration-phase]")
@@ -388,6 +394,133 @@ jobs:
           path: /tmp/failure-excerpt-tracy-capture.txt
           retention-days: 7
 
+  # ── Install/export checker self-test ──────────────────────────────────
+  # See scripts/test_check_install_export.sh's own comment: a gate nobody tests
+  # reports green whether or not it still detects anything, and this one
+  # guards a defect whose whole character was reporting success. It tests the
+  # checker, not a change, so it runs here; ci.yml runs the check itself on
+  # every pull request.
+  install-export-selftest:
+    name: Install/export checker self-test (nightly)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      # GCC 15: the default logger needs a standard library with <print>, and
+      # ubuntu-24.04 ships GCC 13.
+      - name: Install GCC 15 and ninja
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y software-properties-common
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          sudo apt-get update -q
+          sudo apt-get install -y gcc-15 g++-15 ninja-build
+
+      - name: Self-test the install/export checker
+        env:
+          CC: gcc-15
+          CXX: g++-15
+        run: bash scripts/test_check_install_export.sh
+
+      - name: Capture a failure excerpt for the issue filer
+        if: failure()
+        run: |
+          {
+            echo "Job: Install/export checker self-test (nightly)"
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+          } > /tmp/failure-excerpt-install-export-selftest.txt
+
+      - name: Upload failure excerpt
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-excerpt-install-export-selftest
+          path: /tmp/failure-excerpt-install-export-selftest.txt
+          retention-days: 7
+
+  install-export:
+    name: find_package(morph CONFIG) consumability (nightly)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # CPM's source cache (CMakeLists.txt defaults CPM_SOURCE_CACHE to
+      # .cache/cpm): restored, a configure clones nothing; missed, it clones
+      # and this step saves the result for the next run.
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      # GCC 15 for the same reason the gcc-* presets use it: the default
+      # logger needs a standard library with <print>, and ubuntu-24.04 ships
+      # GCC 13.
+      - name: Install GCC 15 and ninja
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y software-properties-common
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          sudo apt-get update -q
+          sudo apt-get install -y gcc-15 g++-15 ninja-build
+
+      # The checker builds morph and its header-set verification with ninja's
+      # default of two compiles more than the CPUs, which outgrows 16 GB on the
+      # heaviest files; the runner is then lost with no compiler error. One
+      # compile per CPU (CMAKE_BUILD_PARALLEL_LEVEL below) and extra swap keep it.
+      - name: Add swap for the build's heaviest compiles
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" >> "$GITHUB_ENV"
+          free -m
+
+      # The check itself: install to a scratch prefix, then configure, build
+      # and run a consumer project outside the tree against morph::morph and
+      # morph::net via find_package(morph CONFIG REQUIRED).
+      - name: Install morph and build a consumer against the prefix
+        env:
+          CC: gcc-15
+          CXX: g++-15
+        run: bash scripts/check_install_export.sh
+
+      # The same check with morph::morph built as a shared library: the
+      # installed package must carry the shared target and a consumer must
+      # link and run against it.
+      - name: Install morph as a shared library and build a consumer against the prefix
+        env:
+          CC: gcc-15
+          CXX: g++-15
+        run: bash scripts/check_install_export.sh --shared
+
+      - name: Capture a failure excerpt for the issue filer
+        if: failure()
+        run: |
+          {
+            echo "Job: find_package(morph CONFIG) consumability (nightly)"
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+          } > /tmp/failure-excerpt-install-export.txt
+
+      - name: Upload failure excerpt
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-excerpt-install-export
+          path: /tmp/failure-excerpt-install-export.txt
+          retention-days: 7
+
   # ── Reconcile GitHub issues against tonight's result ──────────────────
   #
   # Runs regardless of the jobs above (`if: always()`), because a
@@ -409,7 +542,7 @@ jobs:
   # same auth every workflow already has; no new secret.
   reconcile-issues:
     name: File or close issues for tonight's result
-    needs: [valgrind, linux-all-features, tracy-capture]
+    needs: [valgrind, linux-all-features, tracy-capture, install-export, install-export-selftest]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -444,6 +577,12 @@ jobs:
           gh label create "nightly-check:tracy-capture" --repo "$REPO" \
             --description "Auto-filed by nightly-slow-checks.yml for the Tracy capture leg" \
             --color BFDADC 2>/dev/null || true
+          gh label create "nightly-check:install-export" --repo "$REPO" \
+            --description "Auto-filed by nightly-slow-checks.yml for the find_package(morph CONFIG) check" \
+            --color BFDADC 2>/dev/null || true
+          gh label create "nightly-check:install-export-selftest" --repo "$REPO" \
+            --description "Auto-filed by nightly-slow-checks.yml for the install/export checker self-test" \
+            --color BFDADC 2>/dev/null || true
 
       - name: Reconcile
         env:
@@ -454,6 +593,8 @@ jobs:
           VALGRIND_RESULT: ${{ needs.valgrind.result }}
           ALL_FEATURES_RESULT: ${{ needs.linux-all-features.result }}
           TRACY_CAPTURE_RESULT: ${{ needs.tracy-capture.result }}
+          INSTALL_EXPORT_RESULT: ${{ needs.install-export.result }}
+          INSTALL_EXPORT_SELFTEST_RESULT: ${{ needs.install-export-selftest.result }}
         run: |
           set -euo pipefail
 
@@ -536,3 +677,7 @@ jobs:
             "/tmp/excerpts/failure-excerpt-all-features-clang.txt"
           reconcile_one "nightly-check:tracy-capture" "Tracy capture" "$TRACY_CAPTURE_RESULT" \
             "/tmp/excerpts/failure-excerpt-tracy-capture.txt"
+          reconcile_one "nightly-check:install-export" "find_package(morph CONFIG) consumability" \
+            "$INSTALL_EXPORT_RESULT" "/tmp/excerpts/failure-excerpt-install-export.txt"
+          reconcile_one "nightly-check:install-export-selftest" "Install/export checker self-test" \
+            "$INSTALL_EXPORT_SELFTEST_RESULT" "/tmp/excerpts/failure-excerpt-install-export-selftest.txt"
