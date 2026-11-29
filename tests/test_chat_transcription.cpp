@@ -451,6 +451,7 @@ TEST_CASE("chat_transcription_deadline_fails_and_cancels", "[chat][dictation]") 
     rig.fake->hold(true);
     auto const cid = rig.gui();
     auto const id = rig.transcribe(kClip, cid);
+    REQUIRE(waitFor([&] { return rig.fake->calls() == 1; }));
     auto const state = rig.settled(id, cid);
     CHECK(state.status == chat::TranscriptionStatus::Failed);
     CHECK(state.error == "the transcription did not answer in time");
@@ -465,6 +466,7 @@ TEST_CASE("chat_transcription_is_cancelled_by_ending_the_chat", "[chat][dictatio
     auto const cid = rig.gui();
     auto const elsewhere = rig.gui();
     auto const id = rig.transcribe(kClip, cid);
+    REQUIRE(waitFor([&] { return rig.fake->calls() == 1; }));
     auto const other = rig.transcribe(kClip, elsewhere);
     wire::Envelope end;
     end.kind = std::string{chat::kEndKind};
@@ -484,6 +486,8 @@ TEST_CASE("chat_transcription_is_dropped_with_its_connection", "[chat][dictation
     rig.fake->hold(true);
     auto const cid = rig.gui();
     auto const id = rig.transcribe(kClip, cid);
+    // A call is only cancelled once it started, so the test waits for the worker to start it.
+    REQUIRE(waitFor([&] { return rig.fake->calls() == 1; }));
     rig.server->closeConnection(cid);
     REQUIRE(waitFor([&] { return rig.fake->cancelled() == 1; }));
     auto const after = rig.state(id, rig.gui());
