@@ -244,10 +244,17 @@ jobs:
           } else {
             Write-Host "::warning title=compile-cache seed::no seed at $ref; this leg builds cold"
           }
-          Start-Process pace-kv -WindowStyle Hidden `
-            -RedirectStandardOutput "$env:RUNNER_TEMP\pace-kv.out" -RedirectStandardError "$env:RUNNER_TEMP\pace-kv.log" `
-            -ArgumentList '--bind=127.0.0.1', '--port=6674', "--storage=$dir\seed.cow", '--storage-shards=1',
-                          '--storage-durability=fsync', '--storage-max-disk=3g', '--max-memory=1g', '--log-level=warn'
+          # The runner ends every process a step started when the step ends, so
+          # pace-kv is created through WMI instead: its parent is then the WMI
+          # service, outside the step, and it serves the later steps too. WMI
+          # hands it neither this step's PATH nor its redirections, hence the
+          # full path and cmd /c.
+          $kv = (Get-Command pace-kv).Source
+          $cmd = "cmd /c `"`"$kv`" --bind=127.0.0.1 --port=6674 --storage=$dir\seed.cow --storage-shards=1" +
+                 " --storage-durability=fsync --storage-max-disk=3g --max-memory=1g --log-level=warn" +
+                 " > `"$env:RUNNER_TEMP\pace-kv.out`" 2> `"$env:RUNNER_TEMP\pace-kv.log`"`""
+          $made = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $dir }
+          if ($made.ReturnValue -ne 0) { Write-Host "::error::Win32_Process.Create returned $($made.ReturnValue)"; exit 1 }
           # An open port is not an answer: a compile through pace-cc must report
           # a HIT or a MISS, which only a serving pace-kv gives.
           $probe = "$env:RUNNER_TEMP\pace-probe"
