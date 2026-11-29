@@ -334,8 +334,23 @@ jobs:
       # hosted runner's 16 GB, and the runner dies with exit 143 or "lost
       # communication" rather than a compiler error. Every Linux build step
       # below passes the same --parallel for the same reason.
+      # Even at one compile per CPU, four of the heaviest test files beside the
+      # pace-kv that holds this leg's seed store outgrow 16 GB and the runner's
+      # 3 GB of swap, and the kernel kills a compiler. Extra swap costs nothing
+      # unless it is needed; the Build step prints the swap used.
+      - name: Add swap for the build's heaviest compiles
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -m
+
       - name: Build
-        run: ${IN_IMAGE} cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
+        run: |
+          ${IN_IMAGE} cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
+          free -m
+          grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
       # Release legs run the suite too: these are the only builds with NDEBUG
       # defined, so code on those paths runs nowhere else.
@@ -2256,6 +2271,19 @@ jobs:
           sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
           sudo apt-get update -q
           sudo apt-get install -y gcc-15 g++-15 ninja-build
+
+      # The checker builds morph and its header-set verification with ninja's
+      # default of two compiles more than the CPUs, which outgrows 16 GB on the
+      # heaviest files; the runner is then lost with no compiler error. One
+      # compile per CPU (CMAKE_BUILD_PARALLEL_LEVEL below) and extra swap keep it.
+      - name: Add swap for the build's heaviest compiles
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" >> "$GITHUB_ENV"
+          free -m
 
       # The check itself: install to a scratch prefix, then configure, build
       # and run a consumer project outside the tree against morph::morph and
