@@ -4,6 +4,9 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  # A manual run also publishes the Windows compile-cache seeds (see the
+  # windows job), so a branch that changes how they are built can warm them.
+  workflow_dispatch:
 
 # Supersede a run that a newer commit on the same ref has already made
 # obsolete. Without this every push queued a *fresh* full run of the ~16 legs
@@ -194,15 +197,110 @@ jobs:
             --password "${{ secrets.GITHUB_TOKEN }}" `
             --store-password-in-clear-text
 
+      # pace-cc, the compile cache the Linux legs take from the CI image. The
+      # image is Linux-only, so here the release's Windows build is installed
+      # and the leg's seed store comes from GHCR. CompileCache.cmake picks
+      # pace-cc up from PATH and, for MSVC and clang-cl, switches debug info to
+      # /Z7 and turns precompiled headers off, the two things a hit cannot
+      # reproduce.
+      - name: Install pace
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACE_VERSION: "0.7.0"
+        run: |
+          $zip = "pace-$env:PACE_VERSION-Windows-AMD64"
+          gh release download "v$env:PACE_VERSION" -R LASTRADA-Software/pace -p "$zip.zip" -D $env:RUNNER_TEMP
+          Expand-Archive "$env:RUNNER_TEMP\$zip.zip" -DestinationPath $env:RUNNER_TEMP
+          "$env:RUNNER_TEMP\$zip\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Set up oras
+        uses: oras-project/setup-oras@v1
+
+      # One seed per preset, because every cache key holds the compiler and its
+      # flags. Keys also hold the MSVC install clang-cl sits beside and the
+      # checkout path, so a seed is only ever warmed on this runner image at
+      # this path: by master's own pushes, which publish it after the build
+      # (below). A missing seed, or one an MSVC update has outdated, costs a
+      # cold build, never a failure. fsync durability makes every stored entry
+      # durable at once, so the publish step can stop pace-kv outright: Windows
+      # has no SIGTERM to let a batched commit window flush.
+      - name: Start pace-kv on this preset's seed
+        shell: pwsh
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          $ref = "ghcr.io/$($env:GITHUB_REPOSITORY_OWNER.ToLower())/morph-pace-seed-windows:${{ matrix.preset }}"
+          "PACE_SEED_REF=$ref" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $env:GHCR_TOKEN | oras login ghcr.io -u $env:GITHUB_ACTOR --password-stdin
+          $dir = "$env:RUNNER_TEMP\seed"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Push-Location $dir
+          oras pull $ref
+          $pulled = $LASTEXITCODE -eq 0
+          Pop-Location
+          if ($pulled -and (Test-Path "$dir\seed.cow")) {
+            Get-Item "$dir\seed.cow" | Format-Table Name, Length
+          } else {
+            Write-Host "::warning title=compile-cache seed::no seed at $ref; this leg builds cold"
+          }
+          Start-Process pace-kv -WindowStyle Hidden `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\pace-kv.out" -RedirectStandardError "$env:RUNNER_TEMP\pace-kv.log" `
+            -ArgumentList '--bind=127.0.0.1', '--port=6674', "--storage=$dir\seed.cow", '--storage-shards=1',
+                          '--storage-durability=fsync', '--storage-max-disk=3g', '--max-memory=1g', '--log-level=warn'
+          for ($i = 0; $i -lt 60; $i++) {
+            $client = [Net.Sockets.TcpClient]::new()
+            try { $client.Connect('127.0.0.1', 6674); Write-Host "pace-kv is listening"; exit 0 } catch { Start-Sleep 2 } finally { $client.Dispose() }
+          }
+          Get-Content "$env:RUNNER_TEMP\pace-kv.log"
+          Write-Host "::error::pace-kv did not start"
+          exit 1
+
+      # Retried when it comes out without pace-cc: CompileCache.cmake's probe
+      # allows 2 s, which a seed store just opened can miss once.
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            cmake --preset ${{ matrix.preset }} 2>&1 | tee "$RUNNER_TEMP/configure.log"
+            rc=${PIPESTATUS[0]}
+            if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+            if grep -q "Enabling pace-cc" "$RUNNER_TEMP/configure.log"; then exit 0; fi
+            echo "::warning::configure attempt $attempt came out without pace-cc; retrying"
+            rm -rf "build/${{ matrix.preset }}"
+            sleep 5
+          done
+          echo "::warning::pace-cc stayed off; this leg builds uncached"
 
       - name: Build
+        id: build
         run: cmake --build --preset ${{ matrix.preset }}
 
       - name: Test
         if: endsWith(matrix.preset, '-debug')
         run: ctest --preset ${{ matrix.preset }}
+
+      - name: Report pace-cc effectiveness
+        if: always()
+        continue-on-error: true
+        run: pace-cc --show-stats
+
+      # Master's pushes keep the seeds current; pull requests only read them.
+      # A failed test does not make the objects wrong, so only a failed build
+      # holds the publish back. --storage-max-disk above bounds the store, so
+      # republishing a store that started from the last seed does not grow it
+      # without end.
+      - name: Publish this preset's seed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        shell: pwsh
+        run: |
+          Stop-Process -Name pace-kv -Force
+          Start-Sleep 2
+          Push-Location "$env:RUNNER_TEMP\seed"
+          Get-Item seed.cow | Format-Table Name, Length
+          oras push $env:PACE_SEED_REF seed.cow:application/octet-stream
+          Pop-Location
 
   # ── Linux: GCC and Clang plain builds ────────────────────────────────
   linux-compilers:
