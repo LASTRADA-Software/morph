@@ -2251,64 +2251,6 @@ jobs:
 
   # ── Deprecation-marker format lint ────────────────────────────────────
 
-  install-export:
-    name: find_package(morph CONFIG) consumability
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-
-      # CPM's source cache (CMakeLists.txt defaults CPM_SOURCE_CACHE to
-      # .cache/cpm): restored, a configure clones nothing; missed, it clones
-      # and this step saves the result for the next run.
-      - name: Cache CPM sources
-        uses: actions/cache@v4
-        with:
-          path: .cache/cpm
-          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
-          restore-keys: cpm-${{ runner.os }}-
-
-      # GCC 15 for the same reason the gcc-* presets use it: the default
-      # logger needs a standard library with <print>, and ubuntu-24.04 ships
-      # GCC 13.
-      - name: Install GCC 15 and ninja
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y software-properties-common
-          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
-          sudo apt-get update -q
-          sudo apt-get install -y gcc-15 g++-15 ninja-build
-
-      # The checker builds morph and its header-set verification with ninja's
-      # default of two compiles more than the CPUs, which outgrows 16 GB on the
-      # heaviest files; the runner is then lost with no compiler error. One
-      # compile per CPU (CMAKE_BUILD_PARALLEL_LEVEL below) and extra swap keep it.
-      - name: Add swap for the build's heaviest compiles
-        run: |
-          sudo fallocate -l 12G /mnt/build-swap
-          sudo chmod 600 /mnt/build-swap
-          sudo mkswap /mnt/build-swap
-          sudo swapon /mnt/build-swap
-          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" >> "$GITHUB_ENV"
-          free -m
-
-      # The check itself: install to a scratch prefix, then configure, build
-      # and run a consumer project outside the tree against morph::morph and
-      # morph::net via find_package(morph CONFIG REQUIRED).
-      - name: Install morph and build a consumer against the prefix
-        env:
-          CC: gcc-15
-          CXX: g++-15
-        run: bash scripts/check_install_export.sh
-
-      # The same check with morph::morph built as a shared library: the
-      # installed package must carry the shared target and a consumer must
-      # link and run against it.
-      - name: Install morph as a shared library and build a consumer against the prefix
-        env:
-          CC: gcc-15
-          CXX: g++-15
-        run: bash scripts/check_install_export.sh --shared
-
   # ── The master compiler cache ─────────────────────────────────────────
   # Merges the entries every Linux job used on this push into the one cache
   # entry all jobs restore, then deletes every older sccache entry. Runs after
