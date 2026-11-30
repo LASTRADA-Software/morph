@@ -253,12 +253,16 @@ Document kind `image`. Its source is named the way a `download` names its file:
 | `onRegion` | commands; `event` is the region's `id` |
 | `onClick` | commands, for a click that hits no region; `event` is `null` |
 
-- The loader refuses: no `file`; no `alt`; a literal `scale` with a literal `fit` of `contain` or `cover`; a literal
-  region with a non-positive size. A computed counterpart of each is reported once and left out.
-- **Who fetches.** The interpreter does, through its host's file transfer: ranged `ui-file read`, the path a
-  `download` to `preview` takes. The backend is given a state: `Loading` (with the size when known), `Ready` (with
-  the bytes and media type), or `Failed` (with the reason). Backends never see a reference, and gain no fetch seam.
-  While loading, and after a failure, the node shows its alternative text muted. A failure is reported once.
+- The loader refuses: no `file`; no `alt`; a literal `scale` with a `fit` of `contain` or `cover`, or with no `fit`,
+  which is `contain`; a literal region with a non-positive size. A computed counterpart of each is reported once and
+  left out. `fit` is a literal name, so only `scale` and `regions` can be computed.
+- **Who fetches.** The interpreter does, through a new `InterpreterHost::fetchFile(reference, done)`, which the client's
+  `ApplicationHost` answers with `FileTransfer::download` (chunked `ui-file read`). A `download` to `preview` is not
+  that path: the client does not support it, and it writes a local file where an image needs bytes. The backend is
+  given a state: `Loading`, `Ready` (with the bytes and media type), or `Failed` (with the reason). The state carries
+  no size while loading, because the transfer reports a fraction and not a size. Backends never see a reference, and
+  gain no fetch seam. While loading, and after a failure, the node shows its alternative text muted. A failure is
+  reported once.
 - **References are immutable.** `IFileStore` has no operation that changes a filed reference. The spec says so in
   the `IFileStore` contract, and the interpreter caches fetched bytes by reference per screen. References are random
   per issue, so only a server that reuses a reference for unchanged bytes gets a transfer saved. The spec says
@@ -271,8 +275,8 @@ Document kind `image`. Its source is named the way a `download` names its file:
   so.
 - **Regions.** They are transparent hit areas over the scaled image, and the `selectedRegion` gets the theme's
   focus-ring outline. Each region is focusable in list order with its `label` as accessible name; Enter or Space
-  runs `onRegion`. The terminal draws `[image: alt]`, then the regions as a list of buttons, so `onRegion` is
-  reachable there.
+  runs `onRegion`. The terminal draws `[image: alt]`, then, once the picture is ready, the regions as a list of buttons
+  inside the one widget, which has a cursor, so `onRegion` is reachable there.
 - **A paged viewer is composition**, shown in the spec: a `column` with a zoom `slider` bound to a state, over a
   `scroll` holding a `forEach` of `image`s with `fit: width` and `scale: {"ref": "zoom"}`.
 - View tree `ui::Image`: `source` (the state above), `alt`, `fit`, `scale`, `regions`, `selectedRegion`, `onRegion`,

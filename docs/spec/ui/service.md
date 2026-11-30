@@ -350,6 +350,12 @@ an `IFileStore` (`ui/file_store.hpp`); without one, `ui-file` is an unknown kind
   most `kMaxFileRequestBytes`. A chunk's `offset` must be the bytes received so far (`bad offset` otherwise), so a
   repeated or reordered chunk is never applied; bytes past the size `begin` announced are `too large`; `end` before
   every byte arrived is `incomplete`. A `read` returns at most `kMaxFileChunkBytes` from `offset`.
+- **A reference is immutable.** `IFileStore` has no operation that changes a filed file, so the bytes a reference names
+  are always the same ones. A client may keep what it fetched by reference for as long as it likes; the interpreter does,
+  while an image shows it, so one reference shown twice is fetched once. A reference is random per issue, so a server that
+  issues a new one for each render gives a client nothing to reuse; only one that reuses a reference for unchanged
+  bytes saves the transfer. A store also never frees a file it issued, and the interpreter's `InterpreterHost::fetchFile`
+  reads it by reference through `FileTransfer::download`.
 - **`MemoryFileStore`** bounds a file (`maxFileBytes`) and a principal (`maxBytesPerPrincipal`, counting the sizes of
   its uploads in progress), and drops an upload that goes `uploadTtl` without a chunk. It is thread-safe: the service
   calls it on the server strand while an application issues references from its models' strands.

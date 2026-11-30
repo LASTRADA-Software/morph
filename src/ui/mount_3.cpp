@@ -1371,6 +1371,29 @@ Widget& Mounter::mountKind(reactive::Scope& scope, ColorInput const& spec, Conta
     return widget;
 }
 
+Widget& Mounter::mountKind(reactive::Scope& scope, Image const& spec, ContainerWidget* parent) {
+    ImageWidget& widget = scope.adopt(_backend->createImage(parent));
+    applyCommon(scope, widget, spec.common);
+    bind(scope, spec.source, [&widget](ImageSource const& source) { widget.setSource(source); });
+    bind(scope, spec.alt, [&widget](std::string const& alt) { widget.setAlt(alt); });
+    if (spec.fit != ImageFit::Contain) {
+        widget.setFit(spec.fit);
+    }
+    if (spec.scale.isBound() || spec.scale.constant() != 1.0) {
+        bind(scope, spec.scale, [&widget](double scale) { widget.setScale(scale); });
+    }
+    if (spec.regions.isBound() || !spec.regions.constant().empty()) {
+        bind(scope, spec.regions, [&widget](std::vector<ImageRegion> const& regions) { widget.setRegions(regions); });
+    }
+    if (spec.selectedRegion.isBound() || !spec.selectedRegion.constant().empty()) {
+        bind(scope, spec.selectedRegion,
+             [&widget](std::string const& regionId) { widget.setSelectedRegion(regionId); });
+    }
+    widget.setOnRegion(event(spec.onRegion));
+    widget.setOnClick(event(spec.onClick));
+    return widget;
+}
+
 }  // namespace morph::ui::detail
 
 namespace morph::ui {

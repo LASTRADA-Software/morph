@@ -1014,6 +1014,29 @@ position.
   milliseconds.
 - **Overflow.** A range the checked arithmetic cannot hold is reported once, and the chart draws its summary alone.
 
+### Images
+
+`lowerWidget` lowers an `image` to an `Image` (`view_tree.md`) whose `source` is one slot. The slot evaluates `file`:
+
+- **`null`** is a file that has not arrived: the source is `Loading`.
+- **A reference** (`from` `ref`) is fetched through the host's `fetchFile`, once while an image shows it. Two images of
+  one reference share one fetch and one state; a reference is immutable (`IFileStore` has no operation that changes a
+  filed one), so a server that reuses a reference for unchanged bytes saves a transfer, and one that issues a new
+  reference for each render saves none. Each image holds a claim on the reference it shows, owned by its scope, and
+  the state is dropped, on the owner's next turn, once no image claims it: a viewer that pages through many
+  references does not hold them all. A fetch is started from the owner's next turn, not from the slot that asked, in
+  the order the references were first asked for, and at most four run at once; the rest wait. A file over
+  `kMaxImageFileBytes` (64 MiB) fails after its first chunk. A host that cannot fetch files, or a fetch that fails,
+  makes the source `Failed` with the reason, reported once at the first image's `file` path. A fetch settles once: a
+  host that answers twice, or answers and then reports that it could not, frees one slot and changes nothing twice.
+  A fetch that cannot be scheduled is logged and fails the image.
+- **Inline bytes** (`from` `bytes`) are decoded under `SessionOptions::maxInlineFileBytes`; over the cap, or not base64
+  text or a list of 0 to 255, the source is `Failed` and the problem reported once.
+
+`alt`, `scale`, `regions` and `selectedRegion` are bound as any property is. `onRegion` runs its commands with `event`
+the region's `id`, and `onClick` with `event` `null`. An image is not an element: it has no element values and no
+state.
+
 ### Document pages and locale scopes
 
 `page` and `pageRegion` lower to `ui::Page` and `ui::PageRegion`. `localeScope` lowers to a holder column whose children

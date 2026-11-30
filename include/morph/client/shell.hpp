@@ -100,6 +100,14 @@ public:
     bool readFile(ui::Value const& file, std::size_t maxBytes,
                   std::function<void(std::expected<ui::InlineFile, std::string>)> done) override;
 
+    /// @brief Reads a file's bytes from the source's file store by reference, a chunk at a time, for an `image`.
+    /// @param file     The reference.
+    /// @param maxBytes The most bytes it takes; a larger file fails after its first chunk.
+    /// @param done     Called with the file and its media type, or the failure.
+    /// @return Whether it can: the source has a file side channel and @p file is a reference.
+    bool fetchFile(ui::Value const& file, std::size_t maxBytes,
+                   std::function<void(std::expected<ui::InlineFile, std::string>)> done) override;
+
     /// @brief Saves a file a document holds the bytes of in the downloads directory. A preview is not supported.
     /// @param file   The file.
     /// @param option `dialog`; `preview` answers not supported.

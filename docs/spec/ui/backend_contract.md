@@ -16,6 +16,7 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
 - [Interfaces](#interfaces)
 - [Selection by key](#selection-by-key)
 - [Drag and drop](#drag-and-drop)
+- [Images](#images)
 - [The popover](#the-popover)
 - [The spotlight](#the-spotlight)
 - [RecordingBackend](#recordingbackend)
@@ -436,6 +437,7 @@ The backend never reorders rows for a sort: it shows `setSort`, and what a click
 | `SliderWidget` | `setRange(minimum, maximum, step)`, `setValue` | `setOnChange(value)`, `setOnCommit(value)` (a finished move: a release after a drag, a key step, or a wheel step) |
 | `FilePickerWidget` | `setPath` | `setOnPicked(path)` |
 | `ColorInputWidget` | `setValue(text)` (`#rrggbb`, or empty for none), `setSwatches(swatches)` (each `{color, label}`), `setCaption(label, shown)` | `setOnChange(colour)`, `setOnCommit(colour)` (Enter or the field losing focus after an edit, or a swatch's press; it runs after `onChange` for the same colour). The hex field reads `#rrggbb` or `rrggbb` in either case (`parseHexColor`), shows the colour as `#rrggbb` in lower case and reports it; any other text reports nothing, stays in the field, and shows the message `notAColorMessage` gives ("not a colour: `#12`") under it until a colour is entered or the application sets a value. Qt Quick draws a preview square, the hex field and a row of swatch buttons, each named by its label, else its hex. The terminal draws the hex field with a `!` mark while its text is not a colour, the name of the swatch the colour matches after the text, and steps through the swatches with Up and Down |
+| `ImageWidget` | `setSource(ImageSource)` (`Loading`, `Ready` with the bytes and media type, or `Failed` with a reason), `setAlt` (empty marks the picture decorative), `setFit(ImageFit)` and `setScale` (the mount calls them only for a fit other than `Contain` and a scale that is bound or not 1), `setRegions`, `setSelectedRegion` | `setOnRegion(id)`, `setOnClick()`; see [Images](#images) |
 | `BannerWidget` | `setTone`, `setText`, `setSpans`, `setActionLabel`, `setDismissible` (once), `setActionStyle(style, stretch)` (once, only for a style that is not `Ghost` or a stretched action: a `Link` draws the action inside the message at the span marked `action`, else after it, and stays a button to assistive technology; a `Button` is framed; a stretched action takes a line of its own, as wide as the banner) | `setOnAction`, `setOnDismiss` |
 | `BadgeWidget` | `setTone`, `setText`, `setIcon` (once), `setStyle` (once, only for `Outline`), `setShape` (once, only for `Round`), `setMono` (once, only for `true`) | `setOnRemove(onRemove, label)`: only for a removable badge, which then draws a remove control after its text (the framework icon `close`) named `label`, and takes the focus; Delete, Backspace, Enter or Space on it, or a click on its control, calls `onRemove`. A badge without it takes no focus |
 | `ProgressWidget` | `setValue(optional<double>)`, `setLabel` | — |
@@ -539,6 +541,36 @@ refuses delivers nothing; an accepted one calls `onDrop(key)` once. The mount al
 predicate — an accept-everything one when the node's `accepts` is empty — so a backend never sees
 an empty one. A source or target the user cannot reach (hidden, disabled, or inside such a
 container) takes part in no drag.
+
+## Images
+
+An `ImageWidget` never sees a file reference and has no fetch seam: the interpreter fetches the bytes through its
+host and hands the widget an `ImageSource`.
+
+- **State.** While the source is `Loading`, and after it is `Failed`, the widget shows its alternative text muted, with
+  the failure's reason beside it. A `Ready` source's bytes are decoded by the backend, off the main thread where the
+  toolkit can (Qt Quick); a single-threaded WebAssembly build decodes on the main thread.
+- **Bound.** A picture of more than `kMaxImagePixels` (64 megapixels) is not decoded: the backend reads its size from
+  the header and shows the widget as failed, with a reason that names the size; a header it cannot read fails the
+  widget too, since nothing says how large the picture is, and the decoder's own memory limit is held to 256 MiB.
+- **Fit.** `Contain` draws the whole picture at the largest size that fits the room, `Cover` fills the room and cuts
+  what does not fit, `Width` fills the width with the height following from the aspect ratio, and `None` draws the
+  picture's own size. `setScale` multiplies the size `Width` and `None` give. A terminal has no pixels and draws
+  neither.
+- **Regions.** A region is a transparent hit area over the fitted picture, placed in the picture's own pixels, so it
+  follows the fit and the scale. The selected one is outlined as focus is. Each is focusable in list order and named
+  by its label, else its id; Enter or Space on a focused one calls `onRegion` with its id. A press on the picture
+  calls `onRegion` with the id of the topmost region that holds the point (`imageRegionAt`: a later region lies over
+  an earlier one, and a region's left and top edges are in it and its right and bottom edges are out), and `onClick`
+  when none does. A press does nothing until the source is `Ready`, in every backend.
+- **Alternative text.** An empty alternative text marks the picture decorative: assistive technology skips it.
+- **Terminal.** `[image: alt]` on a first row, muted `[loading: alt]` while it loads and `[image failed: alt
+  (reason)]` after a failure; once ready, the regions as a list of buttons below it, one `[label]` a row, `*` before the
+  selected one and `>` before the one the cursor is on. Up and Down move the cursor; Enter, Space or a click on a row
+  calls `onRegion` (with no region handler, nothing), and a click on the first row, or Enter with no regions, calls `onClick`; neither does anything until the picture is ready, and a press on a region row never falls back to `onClick`.
+- **RecordingBackend.** Properties `source` (`Loading`, `Failed:<reason>`, `Ready:<media type>:<byte count>`), `alt`,
+  `fit`, `scale`, `regions` (each `id@x,y,width,height`, then `:label`) and `selected`. `pressImage(id, x, y)` presses a
+  point as a pointer would and answers the region reported, `activateRegion(id, region)` activates one as Enter would.
 
 ## The popover
 
@@ -678,7 +710,7 @@ The headless reference backend and the test double for everything above the cont
   column), `resizeColumn(id, column,
   optional units)`, `clickFilter(id, column)` (a filterable column's), `clickGroupFilter(id, group)`, `pressCopy(id)`
   (as `Ctrl+C`, which `press` also takes on a table that copies), `activateRow`,
-  `setDateTime`, `slide`, `pick` and `drag`. A helper first changes what the native widget would
+  `setDateTime`, `slide`, `pick`, `typeColor`, `pickSwatch`, `pressImage`, `activateRegion` and `drag`. A helper first changes what the native widget would
   change by itself — the field's text and cursor, the box's check mark, the marked option or rows,
   the highlighted tab, the collapsed or open state, a dismissed dialog's or drawer's `open`, the
   pane sizes, the value or path — and then calls the stored handler. It calls a copy of the

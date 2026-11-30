@@ -6,6 +6,7 @@
 #include <exception>
 #include <expected>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <morph/export.hpp>
@@ -383,8 +384,10 @@ public:
     /// @param ref      The reference a reply carried.
     /// @param progress Called with 0 to 1 after each chunk; may be empty.
     /// @param done     Called once with the file, or why the download failed.
+    /// @param maxBytes The most bytes it accepts; a file the first reply says is larger fails after that one chunk.
     void download(std::string ref, std::function<void(double)> progress,
-                  std::function<void(std::expected<DownloadedFile, std::string>)> done) const;
+                  std::function<void(std::expected<DownloadedFile, std::string>)> done,
+                  std::size_t maxBytes = std::numeric_limits<std::size_t>::max()) const;
 
 private:
     struct Shared {
@@ -408,6 +411,13 @@ private:
         DownloadedFile file;
         std::function<void(double)> progress;
         std::function<void(std::expected<DownloadedFile, std::string>)> done;
+        std::size_t maxBytes = std::numeric_limits<std::size_t>::max();
+
+        void finish(std::expected<DownloadedFile, std::string> result) const {
+            if (done) {
+                done(std::move(result));
+            }
+        }
     };
 
     /// Sends one `ui-file` request and hands its reply body, or why there is none, to @p then.

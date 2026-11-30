@@ -1009,7 +1009,17 @@ ui::Screen paletteScreen() {
                             .onChange = ui::set(choice, "x"),
                             .onCommit = ui::set(checked, true)});
 
-        return ui::column({inputs, tint, layout, menus, overlays, lists, feedback, forms, common,
+        auto picture =
+            ui::image({.file = "file:1",
+                       .alt = "Page",
+                       .fit = "width",
+                       .scale = 2,
+                       .regions = ui::list({ui::obj({{"id", "a"}, {"x", 0}, {"y", 0}, {"width", 4}, {"height", 4}})}),
+                       .selectedRegion = "a",
+                       .onRegion = ui::set(choice, ui::event()),
+                       .onClick = ui::set(checked, true)});
+
+        return ui::column({inputs, tint, picture, layout, menus, overlays, lists, feedback, forms, common,
                            ui::button({.icon = "x"}).a11y(ui::t("lims.close", "Close"), {})});
     });
 }

@@ -583,6 +583,8 @@ struct Callbacks {
     std::function<void(std::int64_t)> slideCommit;
     /// @brief From `FilePickerWidget::setOnPicked`.
     std::function<void(std::string)> picked;
+    /// @brief From `ImageWidget::setOnRegion`.
+    std::function<void(std::string)> region;
     /// @brief From `DialogWidget::setOnDismiss`, `DrawerWidget::setOnDismiss` or `BannerWidget::setOnDismiss`.
     Action dismiss;
     /// @brief From `TableWidget::setOnSelectionChange`.
@@ -1509,6 +1511,70 @@ public:
     void setOnCommit(std::function<void(std::int64_t)> onCommit) override {
         callbacks().slideCommit = std::move(onCommit);
     }
+};
+
+/// @brief A fake `ImageWidget`: properties `source` (`Loading`, `Failed:<reason>`, or `Ready:<media type>:<byte
+///        count>`), `alt`, `fit`, `scale`, `regions` (each `id@x,y,width,height`, then `:label` when it has one) and
+///        `selected`.
+class FakeImage final : public FakeLeaf<ImageWidget> {
+public:
+    using FakeLeaf<ImageWidget>::FakeLeaf;
+    void setSource(ImageSource const& source) override {
+        switch (source.state) {
+            case ImageSource::State::Loading:
+                set("source", "Loading");
+                break;
+            case ImageSource::State::Failed:
+                set("source", "Failed:" + formatText(source.reason));
+                break;
+            case ImageSource::State::Ready:
+            default:
+                set("source", "Ready:" + formatText(source.mediaType) + ":" + std::to_string(source.size()));
+                break;
+        }
+        _source = source;
+    }
+    void setAlt(std::string_view alt) override { set("alt", formatText(alt)); }
+    void setFit(ImageFit fit) override {
+        switch (fit) {
+            case ImageFit::Contain:
+                set("fit", "Contain");
+                break;
+            case ImageFit::Cover:
+                set("fit", "Cover");
+                break;
+            case ImageFit::Width:
+                set("fit", "Width");
+                break;
+            case ImageFit::None:
+            default:
+                set("fit", "None");
+                break;
+        }
+    }
+    void setScale(double scale) override { set("scale", std::format("{}", scale)); }
+    void setRegions(std::vector<ImageRegion> const& regions) override {
+        _regions = regions;
+        set("regions", formatList(regions, [](ImageRegion const& region) {
+                std::string const text = formatItem(region.id) +
+                                         std::format("@{},{},{},{}", region.x, region.y, region.width, region.height);
+                return region.label.empty() ? text : text + ":" + formatItem(region.label);
+            }));
+    }
+    void setSelectedRegion(std::string_view regionId) override { set("selected", formatText(regionId)); }
+    void setOnRegion(std::function<void(std::string)> onRegion) override { callbacks().region = std::move(onRegion); }
+    void setOnClick(Action onClick) override { callbacks().click = std::move(onClick); }
+
+    /// @brief The regions last set.
+    /// @return Them, in order.
+    [[nodiscard]] std::vector<ImageRegion> const& regions() const noexcept { return _regions; }
+    /// @brief The source last set.
+    /// @return It.
+    [[nodiscard]] ImageSource const& source() const noexcept { return _source; }
+
+private:
+    std::vector<ImageRegion> _regions;
+    ImageSource _source;
 };
 
 /// @brief A fake `ColorInputWidget`: properties `value`, `swatches` (each `#rrggbb`, with `:label` when it has one),
@@ -3528,6 +3594,9 @@ public:
     [[nodiscard]] std::unique_ptr<SliderWidget> createSlider(ContainerWidget* parent) override {
         return std::make_unique<detail::FakeSlider>(_store, "Slider", parent);
     }
+    [[nodiscard]] std::unique_ptr<ImageWidget> createImage(ContainerWidget* parent) override {
+        return std::make_unique<detail::FakeImage>(_store, "Image", parent);
+    }
     [[nodiscard]] std::unique_ptr<ColorInputWidget> createColorInput(ContainerWidget* parent) override {
         return std::make_unique<detail::FakeColorInput>(_store, "ColorInput", parent);
     }
@@ -4800,6 +4869,47 @@ public:
             _store->setByUser(widgetId, "value", std::to_string(value));
             invoke(record->callbacks.slide, value);
         }
+    }
+
+    /// @brief Presses a picture at a point, as a pointer would: the topmost region that holds the point is reported
+    ///        through `onRegion`, and a point in none through `onClick`. Nothing happens until the source is `Ready`.
+    /// @param widgetId The image.
+    /// @param x The point's horizontal place, in the picture's pixels.
+    /// @param y The point's vertical place, in the picture's pixels.
+    /// @return The id of the region reported, or nothing.
+    /// @throws std::logic_error when the widget is not an image.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the point's horizontal place, then its vertical
+    std::optional<std::string> pressImage(int widgetId, double x, double y) {
+        detail::Record const* const record = actionable(widgetId, "pressImage", {"Image"});
+        auto const* const image = record != nullptr ? dynamic_cast<detail::FakeImage const*>(record->widget) : nullptr;
+        if (image == nullptr || image->source().state != ImageSource::State::Ready) {
+            return std::nullopt;
+        }
+        if (std::optional<std::size_t> const hit = imageRegionAt(image->regions(), x, y)) {
+            std::string region = image->regions().at(*hit).id;
+            invoke(record->callbacks.region, std::string{region});
+            return region;
+        }
+        invoke(record->callbacks.click);
+        return std::nullopt;
+    }
+
+    /// @brief Activates a region as Enter or Space on it would, whatever the point.
+    /// @param widgetId The image.
+    /// @param regionId The region's id.
+    /// @throws std::logic_error when the widget is not an image or has no region @p regionId.
+    void activateRegion(int widgetId, std::string_view regionId) {
+        detail::Record const* const record = actionable(widgetId, "activateRegion", {"Image"});
+        auto const* const image = record != nullptr ? dynamic_cast<detail::FakeImage const*>(record->widget) : nullptr;
+        if (image == nullptr) {
+            return;
+        }
+        if (std::ranges::none_of(image->regions(),
+                                 [regionId](ImageRegion const& region) { return region.id == regionId; })) {
+            throw std::logic_error{"RecordingBackend: activateRegion of " + std::string{regionId} + ", which Image#" +
+                                   std::to_string(widgetId) + " has no region of"};
+        }
+        invoke(record->callbacks.region, std::string{regionId});
     }
 
     /// @brief Types text into a colour input's hex field and commits it. A colour (`#rrggbb` or `rrggbb`, either

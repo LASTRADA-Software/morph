@@ -796,6 +796,8 @@ private:
     [[nodiscard]] static bool takesFocus(Spec const& spec) {
         if constexpr (std::is_same_v<Spec, Badge>) {
             return static_cast<bool>(spec.onRemove);
+        } else if constexpr (std::is_same_v<Spec, Image>) {
+            return static_cast<bool>(spec.onRegion) || static_cast<bool>(spec.onClick);
         } else {
             return std::is_same_v<Spec, TextInput> || std::is_same_v<Spec, Button> || std::is_same_v<Spec, Checkbox> ||
                    std::is_same_v<Spec, Select> || std::is_same_v<Spec, Menu> || std::is_same_v<Spec, DateTimeInput> ||
@@ -1786,6 +1788,7 @@ private:
 
     Widget& mountKind(reactive::Scope& scope, FilePicker const& spec, ContainerWidget* parent);
     Widget& mountKind(reactive::Scope& scope, ColorInput const& spec, ContainerWidget* parent);
+    Widget& mountKind(reactive::Scope& scope, Image const& spec, ContainerWidget* parent);
 
     reactive::Runtime* _rt;
     IViewBackend* _backend;

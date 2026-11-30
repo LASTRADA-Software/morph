@@ -22,6 +22,7 @@
 #include <morph/session/session.hpp>
 #include <morph/ui/frontend.hpp>
 #include <morph/ui/service.hpp>
+#include <morph/ui/service_client.hpp>
 #include <morph/ui/testing/memory_history.hpp>
 #include <morph/ui/testing/recording_backend.hpp>
 #include <mutex>
@@ -933,4 +934,47 @@ TEST_CASE("makeLocalServer checks requests with the application's serverAuthoriz
     auto const refused = runAnswer(**refusing);
     INFO("refusing reply: " << refused.kind << " " << refused.message);
     CHECK(refused.kind == "err");
+}
+
+TEST_CASE(
+    "ApplicationHost: fetchFile reads a filed file by reference, and refuses one over the cap or not a reference",
+    "[client][source][files]") {
+    FakeAppContext context;
+    LocalSource source{probe::app(), LocalSetup{}};
+    REQUIRE(openAndWait(context, source).has_value());
+    auto const files = source.files();
+    REQUIRE(files.has_value());
+    std::string const bytes(5000, 'q');
+    std::optional<std::expected<std::string, std::string>> filed;
+    files->upload(morph::ui::FileInfo{.name = "page.png", .type = "image/png", .size = 0}, bytes, "Probe_Model",
+                  "Probe_Attach", {},
+                  [&filed](std::expected<std::string, std::string> done) { filed = std::move(done); });
+    REQUIRE(pumpUntil(context.owner(), [&filed] { return filed.has_value(); }));
+    REQUIRE(filed->has_value());
+
+    morph::client::ApplicationHost host{
+        source, &morph::client::defaultSignIn, {}, [](morph::client::SignedIn const&) {}, [] {}};
+    auto const fetch = [&](morph::ui::Value const& file, std::size_t cap) {
+        std::optional<std::expected<morph::ui::InlineFile, std::string>> result;
+        bool const taken = host.fetchFile(
+            file, cap, [&result](std::expected<morph::ui::InlineFile, std::string> got) { result = std::move(got); });
+        REQUIRE(taken);
+        REQUIRE(pumpUntil(context.owner(), [&result] { return result.has_value(); }));
+        return *std::move(result);
+    };
+    auto const got = fetch(morph::ui::Value{**filed}, std::size_t{1024} * 1024);
+    REQUIRE(got.has_value());
+    CHECK(got->bytes == bytes);
+    CHECK(got->name == "page.png");
+    CHECK(got->mediaType == "image/png");
+
+    auto const refused = fetch(morph::ui::Value{**filed}, 1000);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == "the file is 5000 bytes, over the 1000-byte limit");
+    auto const missing = fetch(morph::ui::Value{"file:00000000000000000000000000000000"}, 1024);
+    CHECK_FALSE(missing.has_value());
+
+    // Not a reference: the host cannot say, so it does not take the request.
+    CHECK_FALSE(host.fetchFile(morph::ui::Value{}, 1024, [](std::expected<morph::ui::InlineFile, std::string>) {}));
+    source.close();
 }

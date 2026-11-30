@@ -1018,6 +1018,43 @@ struct Entry {
     return checks.result();
 }
 
+/// @brief The image source `settersCallNoHandler` shows in @p phase: loading, failed and ready in turn. The ready
+///        picture is bytes no decoder reads, which a backend shows as failed and which none of them may report as a
+///        press.
+/// @param phase The phase.
+/// @return The source.
+[[nodiscard]] inline ImageSource phasedImageSource(int phase) {
+    switch (phase % 3) {
+        case 0:
+            return ImageSource{};
+        case 1:
+            return ImageSource{.state = ImageSource::State::Failed, .reason = "p" + std::to_string(phase)};
+        default:
+            return ImageSource{
+                .state = ImageSource::State::Ready, .bytes = imageBytes("not a picture"), .mediaType = "image/png"};
+    }
+}
+
+/// @brief The selection `settersCallNoHandler` requests in @p phase: a key the rows lack, then two they hold.
+/// @param phase The phase.
+/// @return The requested keys.
+[[nodiscard]] inline std::vector<Key> phasedSelection(int phase) {
+    if (phase < 2) {
+        return {Key{std::int64_t{3}}};
+    }
+    return {Key{std::int64_t{1}}, Key{std::int64_t{2}}};
+}
+
+/// @brief The sort `settersCallNoHandler` requests: the first column descending, or none.
+/// @param descending Whether to sort.
+/// @return The requested sort.
+[[nodiscard]] inline std::vector<TableSort> phasedSort(bool descending) {
+    if (descending) {
+        return {TableSort{.column = 0, .direction = SortDirection::Descending}};
+    }
+    return {};
+}
+
 /// @brief Case: no setter calls a handler. Setting a value, replacing options, items or rows, requesting a selection,
 ///        opening or closing — none of it is a user's doing, so none of it reaches `onChange`, `onToggle`,
 ///        `onSelect`, `onSelectionChange` and the like.
@@ -1072,6 +1109,18 @@ struct Entry {
                  ui::dateTimeInput({.value = instant, .onChange = note("DateTimeInput onChange")}),
                  ui::filePicker({.path = [&phase] { return "/p" + std::to_string(phase.get()); },
                                  .onPicked = note("FilePicker onPicked")}),
+                 ui::image({.source = [&phase] { return phasedImageSource(phase.get()); },
+                            .alt = [&phase] { return "alt" + std::to_string(phase.get()); },
+                            .fit = ImageFit::Width,
+                            .scale = [&phase] { return 1.0 + phase.get(); },
+                            .regions =
+                                [&phase] {
+                                    return std::vector<ImageRegion>{
+                                        {.id = "a", .x = 0, .y = 0, .width = 10.0 + phase.get(), .height = 10}};
+                                },
+                            .selectedRegion = [odd] { return odd() ? "a" : ""; },
+                            .onRegion = note("Image onRegion"),
+                            .onClick = note("Image onClick")}),
                  ui::colorInput({.value = [&phase] { return phase.get() % 2 == 1 ? "#336699" : "#cc9900"; },
                                  .swatches =
                                      [&phase] {
@@ -1096,19 +1145,9 @@ struct Entry {
                                 }}),
                  entryTable(rows,
                             {.selectionMode = SelectionMode::Multiple,
-                             .selection =
-                                 [&phase] {
-                                     return phase.get() < 2
-                                                ? std::vector<Key>{Key{std::int64_t{3}}}
-                                                : std::vector<Key>{Key{std::int64_t{1}}, Key{std::int64_t{2}}};
-                                 },
+                             .selection = [&phase] { return phasedSelection(phase.get()); },
                              .onSelectionChange = note("Table onSelectionChange"),
-                             .sort =
-                                 [odd] {
-                                     return odd() ? std::vector<TableSort>{TableSort{
-                                                        .column = 0, .direction = SortDirection::Descending}}
-                                                  : std::vector<TableSort>{};
-                                 },
+                             .sort = [odd] { return phasedSort(odd()); },
                              .onSort = note("Table onSort"),
                              .onActivate = note("Table onActivate")},
                             true),

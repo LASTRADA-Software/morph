@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "tui/container_widgets.hpp"
+#include "tui/display_widgets.hpp"
 #include "tui/field_widgets.hpp"
 #include "tui/leaf_widgets.hpp"
 #include "tui_harness.hpp"
@@ -33,6 +34,7 @@ using morph::tui::detail::DateTimeInputImpl;
 using morph::tui::detail::Direction;
 using morph::tui::detail::FilePickerImpl;
 using morph::tui::detail::formatLocal;
+using morph::tui::detail::ImageImpl;
 using morph::tui::detail::parseLocal;
 using morph::tui::detail::StackImpl;
 using morph::tui::detail::TextInputImpl;
@@ -1222,4 +1224,89 @@ TEST_CASE("tui fields: Up and Down step through the swatches and name the one th
     CHECK(committed.back() == "#ff0000");
     static_cast<void>(harness.key(KeyCode::Up));
     CHECK(committed.back() == "#00ff00");
+}
+
+TEST_CASE("tui fields: an image draws its text alternative, then its regions once the picture is ready",
+          "[tui][fields][image]") {
+    Harness harness{40, 4};
+    auto const image = harness.make<ImageImpl>(nullptr);
+    std::vector<std::string> events;
+    image->setOnRegion([&](std::string const& id) { events.push_back("region " + id); });
+    image->setOnClick([&] { events.emplace_back("click"); });
+    image->setAlt("Page 1");
+    image->setRegions({
+        {.id = "a", .x = 0, .y = 0, .width = 4, .height = 4, .label = "Stamp"},
+        {.id = "b", .x = 5, .y = 5, .width = 4, .height = 4},
+    });
+    image->setSelectedRegion("b");
+    CHECK(harness.draw().front() == "[loading: Page 1]");
+    CHECK(harness.draw().size() == 1);  // no regions before the picture is ready
+    image->setSource({.state = ui::ImageSource::State::Failed, .reason = "not found"});
+    CHECK(harness.draw().front() == "[image failed: Page 1 (not found)]");
+    image->setSource({.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes("x"), .mediaType = "image/png"});
+    Rows const rows = harness.draw();
+    CHECK(rows.at(0) == "[image: Page 1]");
+    CHECK(rows.at(1) == "  [Stamp]");
+    CHECK(rows.at(2) == " *[b]");
+
+    // The cursor starts on the first region; Down moves it; Enter and Space report the region it is on.
+    harness.focus(*image);
+    CHECK(harness.draw().at(1) == "> [Stamp]");
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.key(KeyCode::Down));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(events == std::vector<std::string>{"region a", "region b"});
+    static_cast<void>(harness.key(KeyCode::Up));
+    CHECK(harness.draw().at(1) == "> [Stamp]");
+
+    // A press on a region's row reports it; one on the first row hits none.
+    events.clear();
+    static_cast<void>(harness.click({.x = 3, .y = 2}));
+    static_cast<void>(harness.click({.x = 3, .y = 0}));
+    CHECK(events == std::vector<std::string>{"region b", "click"});
+}
+
+TEST_CASE("tui fields: an image with no regions reports a click on Enter", "[tui][fields][image]") {
+    Harness harness{30, 2};
+    auto const image = harness.make<ImageImpl>(nullptr);
+    int clicks = 0;
+    image->setOnClick([&] { ++clicks; });
+    image->setSource({.state = ui::ImageSource::State::Ready});
+    harness.focus(*image);
+    CHECK(harness.draw().front() == "[image]");
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(clicks == 1);
+    CHECK(image->wantsFocus());
+}
+
+TEST_CASE("tui fields: a press on an image that is not ready, or on a region row without a handler, clicks nothing",
+          "[tui][fields][image]") {
+    Harness harness{40, 4};
+    auto const image = harness.make<ImageImpl>(nullptr);
+    int clicks = 0;
+    image->setOnClick([&] { ++clicks; });
+    image->setAlt("Page");
+    image->setRegions({
+        {.id = "a", .x = 0, .y = 0, .width = 4, .height = 4},
+    });
+    harness.focus(*image);
+    // Loading and failed: neither Enter nor a click on the first row is a press yet.
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.click({.x = 1, .y = 0}));
+    image->setSource({.state = ui::ImageSource::State::Failed, .reason = "gone"});
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.click({.x = 1, .y = 0}));
+    CHECK(clicks == 0);
+
+    // Ready, with a region and no region handler: a press on its row or Enter is not a press that hit no region.
+    image->setSource({.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes("x")});
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.click({.x = 1, .y = 1}));
+    CHECK(clicks == 0);
+    // The first row stands for the picture, so a press there hit no region.
+    static_cast<void>(harness.click({.x = 1, .y = 0}));
+    CHECK(clicks == 1);
 }

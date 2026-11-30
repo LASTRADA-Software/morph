@@ -1399,6 +1399,49 @@ public:
     virtual void setOnPicked(std::function<void(std::string)> onPicked) = 0;
 };
 
+/// @brief A picture with clickable regions over it.
+///
+/// While the source is `Loading`, and when it is `Failed`, the widget shows its alternative text muted. A picture over
+/// `kMaxImagePixels` is not decoded: the widget treats it as failed, with a reason that names its size. A region is a
+/// transparent hit area over the fitted picture; the selected one is outlined as focus is, each is focusable in list
+/// order and named by its label, and Enter or Space on a focused one reports it. A press on the picture reports the
+/// topmost region it falls in (`imageRegionAt`), else `onClick`.
+class ImageWidget : public Widget {
+public:
+    /// @brief Shows a picture, or what stands in for it. Never calls a handler.
+    /// @param source The source.
+    virtual void setSource(ImageSource const& source) = 0;
+
+    /// @brief Sets the text alternative.
+    /// @param alt The text, UTF-8; empty marks the picture decorative.
+    virtual void setAlt(std::string_view alt) = 0;
+
+    /// @brief Sets how the picture is fitted. The mount calls it once, only for a fit other than `Contain`.
+    /// @param fit The fit.
+    virtual void setFit(ImageFit fit) = 0;
+
+    /// @brief Sets the factor `Width` and `None` multiply the picture's size by. The mount calls it only when the
+    ///        scale is bound or not 1.
+    /// @param scale The factor; positive.
+    virtual void setScale(double scale) = 0;
+
+    /// @brief Replaces the regions, in list order. Never calls a handler.
+    /// @param regions The regions; empty shows none.
+    virtual void setRegions(std::vector<ImageRegion> const& regions) = 0;
+
+    /// @brief Marks one region as selected. Never calls a handler.
+    /// @param regionId The region's id; empty marks none.
+    virtual void setSelectedRegion(std::string_view regionId) = 0;
+
+    /// @brief Sets what a press on a region, or Enter or Space on a focused one, calls, with the region's id.
+    /// @param onRegion The handler; empty does nothing.
+    virtual void setOnRegion(std::function<void(std::string)> onRegion) = 0;
+
+    /// @brief Sets what a press that hits no region calls.
+    /// @param onClick The handler; empty does nothing.
+    virtual void setOnClick(Action onClick) = 0;
+};
+
 /// @brief A message across the top of a region, with an optional action button and an optional dismissal.
 class BannerWidget : public Widget {
 public:
@@ -1930,6 +1973,11 @@ public:
     /// @param parent The container to append to, or null for a root.
     /// @return The widget.
     [[nodiscard]] virtual std::unique_ptr<ColorInputWidget> createColorInput(ContainerWidget* parent) = 0;
+
+    /// @brief Makes a picture.
+    /// @param parent The container to append to, or null for a root.
+    /// @return The widget.
+    [[nodiscard]] virtual std::unique_ptr<ImageWidget> createImage(ContainerWidget* parent) = 0;
 
     /// @brief Makes a banner.
     /// @param parent The container to append to, or null for a root.

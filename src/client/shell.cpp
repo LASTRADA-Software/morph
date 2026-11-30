@@ -2005,6 +2005,30 @@ bool ApplicationHost::readFile(ui::Value const& file, std::size_t maxBytes,
     return true;
 }
 
+bool ApplicationHost::fetchFile(ui::Value const& file, std::size_t maxBytes,
+                                std::function<void(std::expected<ui::InlineFile, std::string>)> done) {
+    auto const files = _source->files();
+    std::string const* const ref = file.asString();
+    if (!files || ref == nullptr) {
+        return false;
+    }
+    files->download(
+        *ref, {},
+        [done = std::move(done)](std::expected<ui::DownloadedFile, std::string> got) {
+            if (!got) {
+                done(std::unexpected(got.error()));
+                return;
+            }
+            ui::InlineFile fetched;
+            fetched.name = std::move(got->name);
+            fetched.mediaType = std::move(got->type);
+            fetched.bytes = std::move(got->bytes);
+            done(std::move(fetched));
+        },
+        maxBytes);
+    return true;
+}
+
 bool ApplicationHost::saveFile(ui::InlineFile const& file, std::string const& option,
                                std::function<void(std::expected<ui::Value, std::string>)> done) {
     if (option == "preview") {

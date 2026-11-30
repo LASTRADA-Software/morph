@@ -307,6 +307,30 @@ public:
     void setLabel(std::string_view label) override;
 };
 
+class ImageImpl final : public ItemWidget<ui::ImageWidget> {
+public:
+    ImageImpl(Context& context, ui::ContainerWidget* parent);
+    /// A ready picture over `kMaxImagePixels` is shown as failed, with its size as the reason; Qt Quick decodes the
+    /// rest off the main thread, from a `data:` URL.
+    void setSource(ui::ImageSource const& source) override;
+    void setAlt(std::string_view alt) override;
+    void setFit(ui::ImageFit fit) override;
+    void setScale(double scale) override;
+    void setRegions(std::vector<ui::ImageRegion> const& regions) override;
+    void setSelectedRegion(std::string_view regionId) override;
+    void setOnRegion(std::function<void(std::string)> onRegion) override { _onRegion = std::move(onRegion); }
+    void setOnClick(ui::Action onClick) override { _onClick = std::move(onClick); }
+    [[nodiscard]] std::string shownText() const override;
+
+private:
+    /// A press at a point of the picture, in its pixels: the region it falls in, else the click.
+    void pressed(QVariant const& point);
+
+    std::vector<ui::ImageRegion> _regions;
+    std::function<void(std::string)> _onRegion;
+    ui::Action _onClick;
+};
+
 class StepsImpl final : public ItemWidget<ui::StepsWidget> {
 public:
     StepsImpl(Context& context, ui::ContainerWidget* parent);

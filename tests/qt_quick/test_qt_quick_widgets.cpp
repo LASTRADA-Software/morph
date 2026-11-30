@@ -7,6 +7,8 @@
 
 #include <QAccessible>
 #include <QAccessibleInterface>
+#include <QBuffer>
+#include <QByteArray>
 #include <QColor>
 #include <QDate>
 #include <QDateTime>
@@ -1070,6 +1072,133 @@ TEST_CASE("qt_quick widgets: a colour input refuses text that is not a colour an
     input->setReadOnly(true);
     base(*input).call("pickSwatch", QStringLiteral("#ff0000"));
     CHECK(events.size() == 1);
+}
+
+namespace {
+
+/// A PNG of @p width by @p height pixels, as the bytes a picture's source carries.
+std::string pngBytes(int width, int height) {
+    QImage picture{width, height, QImage::Format_RGB32};
+    picture.fill(QColor{QStringLiteral("#336699")});
+    QByteArray bytes;
+    QBuffer buffer{&bytes};
+    buffer.open(QIODevice::WriteOnly);
+    picture.save(&buffer, "PNG");
+    return std::string{bytes.constData(), static_cast<std::size_t>(bytes.size())};
+}
+
+}  // namespace
+
+TEST_CASE("qt_quick widgets: an image shows its text alternative while it loads and when it fails, then the picture",
+          "[qt_quick][image]") {
+    Scene scene;
+    auto image = scene.backend().createImage(nullptr);
+    image->setAlt("Page 1");
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*image);
+    auto const alt = itemsNamed(item, QStringLiteral("alt"));
+    REQUIRE(alt.size() == 1);
+    CHECK(alt.front()->isVisible());
+    CHECK(alt.front()->property("text").toString() == QStringLiteral("Page 1"));
+    CHECK(base(*image).shownText() == "Page 1");
+
+    image->setSource({.state = ui::ImageSource::State::Failed, .reason = "not found"});
+    scene.settle();
+    CHECK(alt.front()->isVisible());
+    CHECK(alt.front()->property("text").toString() == QStringLiteral("Page 1 (not found)"));
+
+    std::string const png = pngBytes(40, 20);
+    image->setSource({.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes(png), .mediaType = "image/png"});
+    // Qt Quick decodes off the main thread: the picture is shown once it has arrived.
+    auto const pictures = itemsNamed(item, QStringLiteral("picture"));
+    REQUIRE(pictures.size() == 1);
+    REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+    CHECK_FALSE(alt.front()->isVisible());
+    CHECK(item.property("naturalWidth").toDouble() == 40.0);
+    CHECK(item.property("naturalHeight").toDouble() == 20.0);
+}
+
+TEST_CASE("qt_quick widgets: a picture of more than 64 megapixels is shown as failed with its size",
+          "[qt_quick][image]") {
+    Scene scene;
+    auto image = scene.backend().createImage(nullptr);
+    image->setAlt("Huge");
+    // A PNG header that announces 10000 x 7000 pixels is enough: the size is read before any pixel is decoded.
+    QImage const tiny{1, 1, QImage::Format_RGB32};
+    QByteArray bytes;
+    QBuffer buffer{&bytes};
+    buffer.open(QIODevice::WriteOnly);
+    tiny.save(&buffer, "PNG");
+    auto const patch = [&bytes](qsizetype at, quint32 value) {
+        for (int shift = 0; shift < 4; ++shift) {
+            bytes[at + shift] = static_cast<char>((value >> static_cast<unsigned>(24 - (8 * shift))) & 0xFFU);
+        }
+    };
+    patch(16, 10000);
+    patch(20, 7000);
+    // The header's checksum covers the chunk's type and data (bytes 12 to 28), so it is written again.
+    quint32 checksum = 0xFFFFFFFFU;
+    for (qsizetype at = 12; at < 29; ++at) {
+        checksum ^= static_cast<quint8>(bytes.at(at));
+        for (int bit = 0; bit < 8; ++bit) {
+            checksum = (checksum >> 1U) ^ ((checksum & 1U) != 0 ? 0xEDB88320U : 0U);
+        }
+    }
+    patch(29, ~checksum);
+    image->setSource({
+        .state = ui::ImageSource::State::Ready,
+        .bytes = ui::imageBytes(std::string{bytes.constData(), static_cast<std::size_t>(bytes.size())}),
+        .mediaType = "image/png",
+    });
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*image);
+    CHECK(item.property("phase").toString() == QStringLiteral("failed"));
+    CHECK(item.property("failure").toString().contains(QStringLiteral("10000 x 7000")));
+    CHECK_FALSE(item.property("shown").toBool());
+}
+
+TEST_CASE(
+    "qt_quick widgets: a press on a picture reports the region it hits, else the click; a focused region reports "
+    "on Enter",
+    "[qt_quick][image]") {
+    Scene scene;
+    auto image = scene.backend().createImage(nullptr);
+    std::vector<std::string> events;
+    image->setOnRegion([&events](std::string const& regionId) { events.push_back("region " + regionId); });
+    image->setOnClick([&events] { events.emplace_back("click"); });
+    image->setRegions({
+        {.id = "a", .x = 0, .y = 0, .width = 10, .height = 10, .label = "Alpha"},
+        {.id = "b", .x = 5, .y = 5, .width = 10, .height = 10},
+    });
+    image->setSelectedRegion("b");
+    image->setSource(
+        {.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes(pngBytes(40, 20)), .mediaType = "image/png"});
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(*image);
+    REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+
+    // A press arrives in the widget's own coordinates and is mapped to the picture's pixels: the widget is drawn at
+    // several times the 40 x 20 picture, so a mapping that left a point as it is would hit other regions.
+    item.setWidth(200);
+    item.setHeight(100);
+    REQUIRE(QTest::qWaitFor([&] { return item.property("factor").toDouble() > 1.5; }, 5000));
+    double const scale = std::min(item.width() / 40.0, item.height() / 20.0);
+    CHECK(item.property("factor").toDouble() == Catch::Approx(scale));
+    auto const press = [&image](double x, double y) { base(*image).call("press", x, y); };
+    press(1.0 * scale, 1.0 * scale);    // picture (1, 1): region a
+    press(7.0 * scale, 7.0 * scale);    // picture (7, 7): both hold it, b lies over a
+    press(30.0 * scale, 15.0 * scale);  // picture (30, 15): none
+    // At natural size these coordinates would be (1, 1) and (7, 7) too: a press at the widget's own pixel (7, 7) is
+    // the picture's (1.4, 1.4), region a, so it tells the two mappings apart.
+    press(7.0, 7.0);
+    CHECK(events == std::vector<std::string>{"region a", "region b", "click", "region a"});
+
+    auto const regions = itemsNamed(item, QStringLiteral("region"));
+    REQUIRE(regions.size() == 2);
+    CHECK(regions.front()->property("border").isValid());
+    events.clear();
+    base(*image).call("activate", QStringLiteral("a"));
+    CHECK(events == std::vector<std::string>{"region a"});
 }
 
 TEST_CASE("qt_quick widgets: the field state shows errors, required, stale", "[qt_quick]") {

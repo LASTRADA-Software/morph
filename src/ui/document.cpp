@@ -453,6 +453,17 @@ constexpr std::array<KeySpec, 7> kSliderKeys = {{{"value", Shape::Expr},
                                                  {"label", Shape::Expr},
                                                  {"onChange", Shape::Commands},
                                                  {"onCommit", Shape::Commands}}};
+/// @brief The keys of `image`.
+constexpr std::array<KeySpec, 10> kImageKeys = {{{"file", Shape::Expr, {}, kRequired},
+                                                 {"from", Shape::Text},
+                                                 {"type", Shape::Expr},
+                                                 {"alt", Shape::Expr, {}, kRequired},
+                                                 {"fit", Shape::Text},
+                                                 {"scale", Shape::Expr},
+                                                 {"regions", Shape::Expr},
+                                                 {"selectedRegion", Shape::Expr},
+                                                 {"onRegion", Shape::Commands},
+                                                 {"onClick", Shape::Commands}}};
 /// @brief The keys of `colorInput`.
 constexpr std::array<KeySpec, 6> kColorInputKeys = {{{"value", Shape::Expr},
                                                      {"swatches", Shape::Expr},
@@ -641,6 +652,7 @@ constexpr auto kKinds = std::to_array<KindSpec>({
     {"slider", kSliderKeys, kField | kWritable, kInputValues},
     {"filePicker", kFilePickerKeys, kField},
     {"colorInput", kColorInputKeys, kField | kWritable, kInputValues},
+    {"image", kImageKeys},
     {"banner", kBannerKeys},
     {"badge", kBadgeKeys},
     {"progress", kProgressKeys},
@@ -4526,6 +4538,8 @@ private:
             checkMultilineExtras(node);
         } else if (node.kind == "colorInput") {
             checkColorInput(node);
+        } else if (node.kind == "image") {
+            checkImage(node);
         } else if (node.kind == "select") {
             static constexpr std::array<std::string_view, 2> kStale = {"clear", "keep"};
             checkChoice(node, "onStale", kStale);
@@ -5057,6 +5071,81 @@ private:
         }
         if (!listed(kStyles, *name)) {
             refuse(pointerAppend(node.path, "style"), "`" + *name + "` is not one of the values of `style`");
+        }
+    }
+
+    // A literal number: a whole one, or a decimal read as the double nearest it.
+    [[nodiscard]] static std::optional<double> literalNumber(Value const& value) {
+        if (std::int64_t const* const whole = value.asInt()) {
+            return static_cast<double>(*whole);
+        }
+        if (Decimal const* const number = value.asDecimal()) {
+            return static_cast<double>(number->value.numerator) / static_cast<double>(number->value.denominator);
+        }
+        return std::nullopt;
+    }
+
+    // The rules of an `image` that hold whatever its data: the choices, `type` only for inline bytes, a literal
+    // `scale` only where `fit` gives it a size to multiply, and literal regions with a place and a positive size. A
+    // computed one is judged when it is lowered.
+    static void checkImage(DocNode const& node) {
+        static constexpr std::array<std::string_view, 2> kFrom = {"ref", "bytes"};
+        checkChoice(node, "from", kFrom);
+        static constexpr std::array<std::string_view, 4> kFits = {"contain", "cover", "width", "none"};
+        checkChoice(node, "fit", kFits);
+        if (node.prop("type") != nullptr && node.name("from") != "bytes") {
+            refuse(pointerAppend(node.path, "type"),
+                   R"(`type` is the media type of inline bytes; give `"from": "bytes"`)");
+        }
+        checkImageScale(node);
+        checkImageRegions(node);
+    }
+
+    // A literal `scale`: a number above 0, and only beside a `fit` that scales.
+    static void checkImageScale(DocNode const& node) {
+        ExprPtr const scale = node.prop("scale");
+        if (scale == nullptr || scale->kind != ExprKind::Literal) {
+            return;
+        }
+        std::optional<double> const factor = literalNumber(scale->literal);
+        if (!factor || *factor <= 0) {
+            refuse(scale->path, "an image's `scale` is a number above 0");
+        }
+        // An absent `fit` is `contain`.
+        if (std::string_view const fit = node.name("fit"); fit.empty() || fit == "contain" || fit == "cover") {
+            refuse(scale->path,
+                   "`scale` multiplies the size that `fit` `width` or `none` gives; this image's "
+                   "`fit` is `" +
+                       std::string{fit.empty() ? "contain" : fit} + "`");
+        }
+    }
+
+    // A literal `regions` list: records with a text `id` and a position and a size above 0.
+    static void checkImageRegions(DocNode const& node) {
+        ExprPtr const regions = node.prop("regions");
+        if (regions == nullptr || regions->kind != ExprKind::Literal) {
+            return;
+        }
+        ValueList const* const list = regions->literal.asList();
+        if (list == nullptr) {
+            refuse(regions->path, "an image's `regions` is a list of `{id, x, y, width, height, label}` records");
+        }
+        for (Value const& region : *list) {
+            auto const number = [&region](std::string_view name) {
+                Value const* const found = region.field(name);
+                return found != nullptr ? literalNumber(*found) : std::nullopt;
+            };
+            Value const* const regionId = region.field("id");
+            std::string const* const idText = regionId != nullptr ? regionId->asString() : nullptr;
+            std::optional<double> const width = number("width");
+            std::optional<double> const height = number("height");
+            if (idText == nullptr || idText->empty() || !number("x") || !number("y") || !width || !height) {
+                refuse(regions->path,
+                       "a region is a record with a text `id` and numbers `x`, `y`, `width` and `height`");
+            }
+            if (*width <= 0 || *height <= 0) {
+                refuse(regions->path, "a region's `width` and `height` are above 0");
+            }
         }
     }
 

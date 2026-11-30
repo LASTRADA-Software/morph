@@ -827,6 +827,14 @@ bool InterpreterHost::readFile(Value const& file, std::size_t maxBytes,
     return false;
 }
 
+bool InterpreterHost::fetchFile(Value const& file, std::size_t maxBytes,
+                                std::function<void(std::expected<InlineFile, std::string>)> done) {
+    static_cast<void>(file);
+    static_cast<void>(maxBytes);
+    static_cast<void>(done);
+    return false;
+}
+
 bool InterpreterHost::saveFile(InlineFile const& file, std::string const& option,
                                std::function<void(std::expected<Value, std::string>)> done) {
     static_cast<void>(file);

@@ -704,6 +704,65 @@ namespace {
     return swatches;
 }
 
+/// @brief A number a document gives: a whole number or a decimal.
+/// @param value The value.
+/// @return The number, or nothing for any other value.
+[[nodiscard]] std::optional<double> numberValue(Value const& value) {
+    if (std::int64_t const* const whole = value.asInt()) {
+        return static_cast<double>(*whole);
+    }
+    if (Decimal const* const number = value.asDecimal()) {
+        return realOf(number->value);
+    }
+    return std::nullopt;
+}
+
+/// @brief The regions an image's `regions` value holds: records with a text `id` and numbers `x`, `y`, `width` and
+///        `height` above 0. An entry that is not one is left out, and reported once at the key's path.
+/// @param list   The value.
+/// @param path   The `regions` key's path.
+/// @param report Where a problem goes.
+/// @return The regions, in list order.
+[[nodiscard]] std::vector<ImageRegion> regionsOf(
+    Value const& list, std::string_view path, std::function<void(std::string_view, std::string_view)> const& report) {
+    std::vector<ImageRegion> regions;
+    ValueList const* const items = list.asList();
+    if (items == nullptr) {
+        if (!list.isNull()) {
+            report(path, "an image's `regions` is a list of `{id, x, y, width, height, label}` records");
+        }
+        return regions;
+    }
+    for (Value const& item : *items) {
+        auto const number = [&item](std::string_view name) {
+            Value const* const found = item.field(name);
+            return found != nullptr ? numberValue(*found) : std::nullopt;
+        };
+        Value const* const regionId = item.field("id");
+        std::string const* const name = regionId != nullptr ? regionId->asString() : nullptr;
+        std::optional<double> const left = number("x");
+        std::optional<double> const top = number("y");
+        std::optional<double> const width = number("width");
+        std::optional<double> const height = number("height");
+        if (name == nullptr || name->empty() || !left || !top || !width || !height || *width <= 0 || *height <= 0) {
+            report(path,
+                   "a region is a record with a text `id`, numbers `x` and `y`, and `width` and `height` above 0");
+            continue;
+        }
+        Value const* const label = item.field("label");
+        std::string const* const text = label != nullptr ? label->asString() : nullptr;
+        ImageRegion region;
+        region.id = *name;
+        region.x = *left;
+        region.y = *top;
+        region.width = *width;
+        region.height = *height;
+        region.label = text != nullptr ? *text : std::string{};
+        regions.push_back(std::move(region));
+    }
+    return regions;
+}
+
 }  // namespace
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of ui/1.
@@ -1129,6 +1188,67 @@ std::optional<Node> ScreenCore::lowerDisplay(DocNode const& node, LowerCtx const
         spec.label = kit.textProp("label");
         commonOf(node, ctx, element, spec.common);
         return ui::progress(std::move(spec));
+    }
+    if (kind == "image") {
+        Image spec;
+        bool const bytes = node.name("from") == "bytes";
+        ExprPtr const file = node.prop("file");
+        ExprPtr const type = node.prop("type");
+        // The scope owns the claim, so the reference is kept while the image shows it and given up with the scope.
+        auto& claim = ctx.scope->nodes.make<ImageClaim>(*this, std::weak_ptr<bool>{_alive});
+        spec.source = slotProp<ImageSource>([this, scope = ctx.scope, bindings = ctx.bindings, file, type, bytes,
+                                             path = pointerAppend(node.path, "file"), claim = &claim] {
+            Value const value = evalIn(*scope, bindings.get(), file);
+            std::string const media =
+                type ? textOf(evalIn(*scope, bindings.get(), type), scope->formatting()) : std::string{};
+            return imageSourceOf(value, bytes, media, path, *claim);
+        });
+        spec.alt = kit.textProp("alt");
+        std::string_view const fit = node.name("fit");
+        spec.fit = ImageFit::Contain;
+        if (fit == "cover") {
+            spec.fit = ImageFit::Cover;
+        } else if (fit == "width") {
+            spec.fit = ImageFit::Width;
+        } else if (fit == "none") {
+            spec.fit = ImageFit::None;
+        }
+        // A computed scale that is not above 0, or that a fit with no size to multiply ignores, is reported once and
+        // taken as 1; the loader refuses a literal one.
+        spec.scale =
+            bindProp<double>(ctx, node.prop("scale"), 1.0,
+                             [this, path = pointerAppend(node.path, "scale"),
+                              multiplies = spec.fit == ImageFit::Width || spec.fit == ImageFit::None](
+                                 Value const& value, FormatContext const& /*format*/) {
+                                 std::optional<double> const factor = numberValue(value);
+                                 if (!factor || *factor <= 0) {
+                                     report(path, "an image's `scale` is a number above 0");
+                                     return 1.0;
+                                 }
+                                 if (!multiplies) {
+                                     report(path, "`scale` multiplies the size that `fit` `width` or `none` gives");
+                                     return 1.0;
+                                 }
+                                 return *factor;
+                             });
+        if (ExprPtr const regions = node.prop("regions")) {
+            spec.regions = bindProp<std::vector<ImageRegion>>(
+                ctx, regions, {}, [this, path = regions->path](Value const& list, FormatContext const& /*format*/) {
+                    return regionsOf(list, path,
+                                     [this](std::string_view where, std::string_view why) { report(where, why); });
+                });
+        }
+        if (node.prop("selectedRegion")) {
+            spec.selectedRegion = kit.textProp("selectedRegion");
+        }
+        if (Commands const* const onRegion = node.event("onRegion")) {
+            spec.onRegion = [this, ctx, onRegion](std::string regionId) {
+                runEvent(onRegion, ctx, Value{std::move(regionId)});
+            };
+        }
+        spec.onClick = kit.action("onClick");
+        commonOf(node, ctx, element, spec.common);
+        return ui::image(std::move(spec));
     }
     if (kind == "steps") {
         Steps spec;

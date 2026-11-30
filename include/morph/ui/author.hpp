@@ -5058,6 +5058,48 @@ struct SliderOptions {
         .done();
 }
 
+/// @brief Options of `image`.
+struct ImageOptions {
+    /// @brief The file: a file reference, or inline bytes under `from` `bytes`.
+    AnyHandle file;
+    /// @brief `ref`, the default, or `bytes`.
+    AnyHandle from;
+    /// @brief The media type of inline bytes.
+    AnyHandle type;
+    /// @brief The text alternative; `""` marks the image decorative.
+    AnyHandle alt;
+    /// @brief `contain`, the default, `cover`, `width` or `none`.
+    AnyHandle fit;
+    /// @brief The factor `width` and `none` multiply the size by.
+    AnyHandle scale;
+    /// @brief The clickable regions: a list of `{id, x, y, width, height, label}` records, in image pixels.
+    AnyHandle regions;
+    /// @brief The id of the region drawn highlighted.
+    AnyHandle selectedRegion;
+    /// @brief Commands run when a region is pressed, with its id as `event`.
+    Commands onRegion;
+    /// @brief Commands run when a press hits no region.
+    Commands onClick;
+};
+
+/// @brief An `image` node.
+/// @param options The image.
+/// @return The node.
+[[nodiscard]] inline Node image(ImageOptions const& options) {
+    return detail::NodeWriter{"image"}
+        .put("file", options.file)
+        .put("from", options.from)
+        .put("type", options.type)
+        .put("alt", options.alt)
+        .put("fit", options.fit)
+        .put("scale", options.scale)
+        .put("regions", options.regions)
+        .put("selectedRegion", options.selectedRegion)
+        .put("onRegion", options.onRegion)
+        .put("onClick", options.onClick)
+        .done();
+}
+
 /// @brief Options of `colorInput`.
 struct ColorInputOptions {
     /// @brief The colour, `#rrggbb`.

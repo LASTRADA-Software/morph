@@ -1916,6 +1916,115 @@ struct ColorInput {
     Common common{};
 };
 
+/// @brief How an `Image` is fitted to the room it is given.
+enum class ImageFit : std::uint8_t {
+    Contain,  ///< The whole picture, at the largest size that fits, keeping its aspect ratio.
+    Cover,    ///< The picture fills the room, keeping its aspect ratio, and what does not fit is cut.
+    Width,    ///< The picture fills the width, and its height follows from its aspect ratio; `scale` multiplies it.
+    None,     ///< The picture's own size; `scale` multiplies it.
+};
+
+/// @brief A clickable part of an `Image`, in the picture's own pixels.
+struct ImageRegion {
+    /// @brief What `onRegion` reports.
+    std::string id;
+    /// @brief The left edge.
+    double x = 0;
+    /// @brief The top edge.
+    double y = 0;
+    /// @brief The width; positive.
+    double width = 0;
+    /// @brief The height; positive.
+    double height = 0;
+    /// @brief The region's name for assistive technology; empty names it by its `id`.
+    std::string label;
+
+    /// @brief Whether two regions are the same place with the same names.
+    /// @param other The other region.
+    /// @return It.
+    [[nodiscard]] bool operator==(ImageRegion const& other) const = default;
+};
+
+/// @brief The most pixels a picture may have and still be decoded: 64 megapixels.
+inline constexpr std::uint64_t kMaxImagePixels = 64'000'000;
+
+/// @brief What an `Image` has to show: nothing yet, a picture's bytes, or why there is no picture.
+struct ImageSource {
+    /// @brief Where the picture is.
+    enum class State : std::uint8_t {
+        Loading,  ///< The bytes have not arrived.
+        Ready,    ///< `bytes` and `mediaType` are the picture.
+        Failed,   ///< `reason` says why there is none.
+    };
+
+    /// @brief Where the picture is.
+    State state = State::Loading;
+    /// @brief The encoded picture, while `Ready`; shared, so a source crossing a slot, a signal and a widget copies a
+    ///        pointer and not the picture.
+    std::shared_ptr<std::string const> bytes;
+    /// @brief The picture's media type, such as `image/png`, while `Ready`; empty when it is not known, and the
+    ///        backend then reads the bytes as they are.
+    std::string mediaType;
+    /// @brief Why there is no picture, while `Failed`.
+    std::string reason;
+
+    /// @brief The picture's size in bytes.
+    /// @return Its length; 0 while there are none.
+    [[nodiscard]] std::size_t size() const noexcept { return bytes ? bytes->size() : 0; }
+
+    /// @brief Whether two sources are the same: the same state, and the same picture object, not an equal one.
+    /// @param other The other source.
+    /// @return It.
+    [[nodiscard]] bool operator==(ImageSource const& other) const = default;
+};
+
+/// @brief A picture's bytes as an `ImageSource` holds them.
+/// @param bytes The encoded picture.
+/// @return A shared, immutable copy of it.
+[[nodiscard]] inline std::shared_ptr<std::string const> imageBytes(std::string bytes) {
+    return std::make_shared<std::string const>(std::move(bytes));
+}
+
+/// @brief The region a point of the picture falls in.
+/// @param regions The regions, in list order; one drawn later lies over one drawn before it.
+/// @param x       The point's horizontal place, in the picture's pixels.
+/// @param y       The point's vertical place, in the picture's pixels.
+/// @return The index of the topmost region that holds the point (an edge on the left or top is in, one on the right or
+///         bottom is out), or nothing when the point is in none.
+[[nodiscard]] inline std::optional<std::size_t> imageRegionAt(std::vector<ImageRegion> const& regions, double x,
+                                                              double y) {
+    for (std::size_t index = regions.size(); index > 0; --index) {
+        ImageRegion const& region = regions.at(index - 1);
+        if (x >= region.x && x < region.x + region.width && y >= region.y && y < region.y + region.height) {
+            return index - 1;
+        }
+    }
+    return std::nullopt;
+}
+
+/// @brief A picture a server rendered, with regions over it that report a press.
+struct Image {
+    /// @brief The picture, or why it is not shown yet.
+    Prop<ImageSource> source;
+    /// @brief The text alternative; empty marks the picture decorative, hidden from assistive technology. It is also
+    ///        what the node shows while the picture loads and when it fails.
+    Prop<std::string> alt;
+    /// @brief How the picture is fitted; set once.
+    ImageFit fit = ImageFit::Contain;
+    /// @brief Multiplies the size `Width` or `None` gives; 1 leaves it.
+    Prop<double> scale{1.0};
+    /// @brief The clickable regions, in list order, which is also the focus order.
+    Prop<std::vector<ImageRegion>> regions;
+    /// @brief The id of the region drawn highlighted; empty for none.
+    Prop<std::string> selectedRegion;
+    /// @brief Called with the id of the region the user pressed, or activated from the keyboard.
+    std::function<void(std::string)> onRegion;
+    /// @brief Called for a press that hits no region.
+    Action onClick;
+    /// @brief Visibility, enablement, layout, drag-and-drop.
+    Common common{};
+};
+
 /// @brief A button inside another kind, such as a banner's action: its caption beside its handler.
 struct ActionButton {
     /// @brief The caption; empty shows no button.
@@ -2321,7 +2430,7 @@ struct NodeData {
     std::variant<Text, Button, TextInput, Checkbox, Select, Menu, Column, Row, Grid, Spacer, Panel, Scroll, Switch,
                  Tabs, Dialog, Busy, ForEach, Table, DateTimeInput, Slider, FilePicker, Banner, Badge, Progress, Steps,
                  KeyValue, EmptyState, Drawer, Splitter, Collapsible, DropZone, Custom, ActionBar, Chart, Page,
-                 PageRegion, AccentedCell, MarkedCell, ColorInput>
+                 PageRegion, AccentedCell, MarkedCell, ColorInput, Image>
         kind;
 };
 
@@ -2495,6 +2604,11 @@ template <typename Kind>
 /// @param spec The node.
 /// @return The node.
 [[nodiscard]] inline Node filePicker(FilePicker spec) { return detail::makeNode(std::move(spec)); }
+
+/// @brief A picture with regions.
+/// @param spec The node.
+/// @return The node.
+[[nodiscard]] inline Node image(Image spec) { return detail::makeNode(std::move(spec)); }
 
 /// @brief A colour field with swatches.
 /// @param spec The node.

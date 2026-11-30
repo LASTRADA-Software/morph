@@ -313,6 +313,7 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `slider` | `value`, `min`, `max`, `step`, `label`, `onChange`, `onCommit` | as `textInput` |
 | `filePicker` | `accept`, `multiple`, `mode`, `label`, `onPick` | |
 | `colorInput` | `value` (`#rrggbb`, written lower case; `null` or `""` for none), `swatches` (a list of `#rrggbb` texts, or of `{color, label}` records for a named swatch), `label`, `showLabel`, `onChange`, `onCommit` (`event` is the new colour, `#rrggbb` in lower case) | as `textInput` |
+| `image` | `file` (required), `from`, `type`, `alt` (required), `fit`, `scale`, `regions`, `selectedRegion`, `onRegion`, `onClick` (`event` is the region's `id`; `null` for `onClick`); see [Images](#images) | |
 | `banner` | `tone`, `text`, `spans` (as on `text`; a run may also carry `action`, below), `dismissible`, `action` (`{label, onClick}`), `actionStyle` (a literal name: `ghost`, the default, an unframed button at the trailing edge; `button`, a framed normal button there; `link`, the action drawn inside the message, underlined in the accent, wrapping with the sentence; to assistive technology a link stays a button named by the action's label, and runs the action rather than navigating), `actionStretch` (a literal boolean, default `false`: the action takes a line of its own under the message, as wide as the banner; the loader refuses it beside `actionStyle: "link"` and without an `action`), `onDismiss`. In a `link` banner's `spans` at most one run may carry `"action": true`: its text is the link, at that place in the sentence; without such a run the link follows the message, its text the action's label. The loader refuses an `action` run in any other kind's spans, in a banner whose style is not `link`, and a second one in the same spans | |
 | `badge` | `tone`, `text`, `icon`, `style` (`filled`, the default; `outline`: the surface's fill, with the tone's outline colour as border and its colour as text; or `quiet`: the surface's fill with the control border and the muted text colour, whatever the tone), `shape` (`default` or `round`) and `mono` (a literal flag), as on `button`, `onRemove` (commands: the badge draws a remove control after its text and takes the focus, and removing it runs them; a removable badge is a filter chip), `removeLabel` (the control's accessible name, only with `onRemove`; default `Remove ` and the text, translated with `t`) | |
 | `progress` | `value` (0 to 1; a decimal is read exactly, at whatever places it carries), `label` | |
@@ -406,6 +407,37 @@ or more series where one has no `label`; `x` on some series and not on others; m
 `yPlaces` that is not a literal integer from 0 to 18; a line `style` other than the three; a series `style` other than `line` and `bars`; `joined: true` beside `style: bars`; a literal `tone` that names no
 tone; literal `yMin` above literal `yMax`. A computed value that breaks one of these is reported when it is
 evaluated.
+
+### Images
+
+An `image` shows a picture a server rendered. It is a palette node, so it reaches every client and backend; the
+interpreter fetches the bytes ([`interpreter.md`](interpreter.md#images)), and a backend draws them.
+
+| Key | Meaning |
+|---|---|
+| `file` | required: an expression of the file. A file-store reference by default; inline bytes under `from: "bytes"`; `null` is a file that has not arrived, so the image is loading |
+| `from` | `ref` (default) or `bytes`: base64 text or a list of integers 0 to 255, under the session's inline cap |
+| `type` | the media type of inline bytes (`image/png`, `image/jpeg`, `image/svg+xml`); only with `from: "bytes"`. A reference carries its own |
+| `alt` | required: the text alternative. The literal `""` marks the image decorative, hidden from assistive technology |
+| `fit` | a literal name: `contain` (default), `cover`, `width` (fill the width, the height from the aspect ratio), `none` (the picture's own size) |
+| `scale` | a number above 0, default 1; it multiplies the size `width` or `none` gives |
+| `regions` | a list of `{id, x, y, width, height, label}` records in the picture's own pixels; `id` is text, the four numbers are numbers and `width` and `height` are above 0 |
+| `selectedRegion` | the `id` drawn highlighted, or `null` |
+| `onRegion` | commands; `event` is the pressed region's `id` |
+| `onClick` | commands for a press that hits no region; `event` is `null` |
+
+The loader refuses, each at its path: no `file` or no `alt`; a `from` that is not `ref` or `bytes`; a `fit` that is not
+one of the four; `type` without `from: "bytes"`; a literal `scale` that is not above 0 or that stands beside a `fit` that
+gives it no size to multiply (`contain`, `cover`, or none, which is `contain`); and a literal `regions` that is not a list
+of records, or one whose `id` is not text or whose `x`, `y`, `width` or `height` is not a number, or whose size is not above
+0. A computed `scale` or `regions` that breaks one of these is reported once at its path and taken as 1, or the region
+left out. Inline bytes over the cap, or that do not decode, are reported once and fail the image.
+
+Regions are transparent hit areas over the fitted picture, each focusable in list order and named by its `label`, else
+its `id`; Enter or Space on one runs `onRegion`. A paged viewer is composition, not a node: a `column` holding a zoom
+`slider` bound to a state, over a `scroll` holding a `forEach` of `image` nodes with `fit: "width"` and
+`scale: {"ref": "zoom"}`, each with its page's `regions`. Every image in a `forEach` is fetched when it mounts, up to four
+at a time and the rest in document order; there is no load-on-scroll, so a long viewer fetches every page.
 
 ## Scopes and names
 

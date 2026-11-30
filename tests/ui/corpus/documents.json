@@ -176,6 +176,10 @@
           { "kind": "slider", "id": "level", "label": "Level", "min": 0, "max": 10 },
           { "kind": "colorInput", "id": "tint", "label": "Tint", "value": "#1A2b3C",
             "swatches": { "lit": ["#ff0000", { "color": "#00FF00", "label": "Green" }] }, "onCommit": [{ "set": "k", "value": { "ref": "event" } }] },
+          { "kind": "image", "id": "scan", "file": "file:scan-1", "alt": "Page scan", "fit": "width",
+            "scale": { "lit": { "num": 3, "den": 2, "dp": 1 } },
+            "regions": { "lit": [{ "id": "stamp", "x": 10, "y": 20, "width": 30, "height": 12, "label": "Stamp" }] },
+            "selectedRegion": "stamp", "onRegion": [{ "set": "k", "value": { "ref": "event" } }], "onClick": [{ "set": "k", "value": 0 }] },
           { "kind": "customize", "point": "density" },
           { "kind": "form", "id": "headerForm", "model": "sample", "action": "Lims_HeaderSection", "prefill": { "query": "results" }, "submit": "explicit",
             "showErrors": "always",
@@ -811,6 +815,15 @@
     {"name": "a colour input swatch without the hash", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "colorInput", "label": "c", "swatches": {"lit": ["ff0000"]}}}, "at": "/view/swatches", "reason": "a swatch is a `#rrggbb` text"},
     {"name": "a colour input swatch record without a colour", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "colorInput", "label": "c", "swatches": {"lit": [{"label": "Red"}]}}}, "at": "/view/swatches", "reason": "a swatch is a `#rrggbb` text"},
     {"name": "a colour input swatches that is not a list", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "colorInput", "label": "c", "swatches": {"lit": 5}}}, "at": "/view/swatches", "reason": "`swatches` is a list"},
+    {"name": "an image without a file", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "alt": "x"}}, "at": "/view", "reason": "`file`"},
+    {"name": "an image without a text alternative", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1"}}, "at": "/view", "reason": "`alt`"},
+    {"name": "an image scale beside a fit of contain", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "fit": "contain", "scale": 2}}, "at": "/view/scale", "reason": "`scale` multiplies the size that `fit` `width` or `none` gives"},
+    {"name": "an image scale with no fit", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "scale": 2}}, "at": "/view/scale", "reason": "`scale` multiplies the size that `fit` `width` or `none` gives"},
+    {"name": "an image scale of zero", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "fit": "none", "scale": 0}}, "at": "/view/scale", "reason": "an image's `scale` is a number above 0"},
+    {"name": "an image region of no height", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "regions": {"lit": [{"id": "a", "x": 0, "y": 0, "width": 4, "height": 0}]}}}, "at": "/view/regions", "reason": "a region's `width` and `height` are above 0"},
+    {"name": "an image region without an id", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "regions": {"lit": [{"x": 0, "y": 0, "width": 4, "height": 4}]}}}, "at": "/view/regions", "reason": "a region is a record with a text `id`"},
+    {"name": "an image type without inline bytes", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "type": "image/png"}}, "at": "/view/type", "reason": "`type` is the media type of inline bytes"},
+    {"name": "an image fit that is not one", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "fit": "stretch"}}, "at": "/view/fit", "reason": "is not one of the values of `fit`"},
     {"name": "a known version that is not a version", "doc": {"knownVersion": "v2"}, "at": "/knownVersion", "reason": "'v2' is not a version"}
   ]
 }

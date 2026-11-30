@@ -123,6 +123,7 @@ lowers them to the kinds below.
 | `Slider` | `slider` | `value` (`std::int64_t`), `minimum`, `maximum`, `step` (the three set once), `onChange` (each step while a drag lasts), `onCommit` (a finished move: a release after a drag, a key step, or a wheel step) |
 | `FilePicker` | `filePicker` | `path`, `mode` (`FilePickerMode{Open, Save}`, set once), `onPicked` |
 | `ColorInput` | `colorInput` | `value` (`std::string`: `#rrggbb`, or empty for none), `swatches` (`std::vector<ColorSwatch{color, label}>`, in order; `color` is `#rrggbb` in lower case, `label` names the swatch for assistive technology, empty names it by its colour), `onChange` (the colour the user typed or chose, `#rrggbb` in lower case; text that is not a colour reports nothing), `onCommit` (the same colour, after `onChange`: Enter or focus leaving the hex field after an edit, or a swatch's press), `label` and `showLabel` (below). `parseHexColor` is the one reader of what the hex field accepts (`#rrggbb` or `rrggbb`, either case); the mount calls `setSwatches` only when they are bound or not empty |
+| `Image` | `image` | `source` (`ImageSource{state, bytes, mediaType, reason}`: `Loading`, `Ready` or `Failed`; `bytes` is a `shared_ptr<std::string const>`, made by `imageBytes`, so the picture is shared and not copied where the source crosses a slot, a signal or a widget), `alt` (empty marks the picture decorative; it is also what shows while the picture loads and after it fails), `fit` (`ImageFit{Contain, Cover, Width, None}`, set once; the mount tells the widget only a fit other than `Contain`), `scale` (multiplies the size `Width` and `None` give; told only when bound or not 1), `regions` (`ImageRegion{id, x, y, width, height, label}` in the picture's pixels, in list order), `selectedRegion` (a region's id, empty for none), `onRegion` (the id of the region pressed or activated), `onClick` (a press that hits no region). It is not an input: it has no `FieldState`. `imageRegionAt` is the one hit test; a picture over `kMaxImagePixels` is not decoded |
 | `Banner` | `banner` | `tone` (`Tone{Neutral, Info, Ok, Warn, Err}`), `text`, `spans` (as a `Text`'s), `action` (`ActionButton{label, onClick}`; an empty label shows no button), `dismissible` (set once), `actionStyle` (`BannerActionStyle{Ghost, Button, Link}`, set once) and `actionStretch` (a `bool`, set once; the mount calls `BannerWidget::setActionStyle` only when the style is not `Ghost` or the action stretches), `onDismiss` — a dismissal leaves the banner shown: the application hides it |
 | `Badge` | `badge` | `tone`, `text`, `icon` (set once), `style` (`BadgeStyle{Filled, Outline, Quiet}`, set once; the mount tells the widget only `Outline` or `Quiet`), `onRemove` (set once; given, the badge is removable and takes the focus), `removeLabel` (the remove control's accessible name; empty: `Remove ` and the text), `shape` (a `ControlShape`, set once; only `Round` is told) and `mono` (a `bool`, set once; only `true` is told) |
 | `Progress` | `progress` | `value` (`std::optional<double>`, 0 to 1; `nullopt` is indeterminate), `label` |
@@ -177,7 +178,7 @@ The `Prop` fields — the ones a binding may drive — are `Common`'s `visible`,
 `a11y.name` and `tooltip`, every `FieldState` field, and: Text `text` and `role`; Button `label`; TextInput `value`, `placeholder`, `unit` and `label`; Checkbox
 `label` and `checked`; Select `options`, `selected` and `label`; DateTimeInput `label`; ColorInput `value`, `swatches` and `label`; a MenuItem's `label`, `checked` and `enabled`; Panel `title` and
 `collapsed`; Switch `selector`; Tabs `selected`; Dialog `open` and `title`; Busy `active` and
-`label`; Table `selection`; DateTimeInput `value`; Slider `value`; FilePicker `path`; Banner `tone`,
+`label`; Table `selection`; DateTimeInput `value`; Slider `value`; FilePicker `path`; Image `source`, `alt`, `scale`, `regions` and `selectedRegion`; Banner `tone`,
 `text` and the action's `label`; Badge `tone` and `text`; Progress `value` and `label`; Steps `items` and
 `current`; KeyValue `items`; EmptyState `title`, `text` and the action's `label`; Drawer `open` and `title`;
 Splitter `sizes`; Collapsible `title` and `open`; Chart `data`. Every other
@@ -786,7 +787,7 @@ rows appear at the next change of the rows.
 
 ## Out of scope
 
-Not in the palette: themes beyond `TextRole`, images, charts other than points and bars against a numeric axis (histograms,
+Not in the palette: themes beyond `TextRole`, charts other than points and bars against a numeric axis (histograms,
 areas, pies, stacked bars), chart interaction, and translation catalogues — a
 binding produces translated text. The document's further kinds and properties join with the
 interpreter ([The palette](#the-palette)).

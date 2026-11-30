@@ -25,6 +25,14 @@ namespace gallery {
 
 namespace ui = morph::ui::author;
 
+namespace {
+
+// A 4x2 PNG, blue on the left half and amber on the right, inlined so the gallery needs no file store.
+constexpr char const* kSwatchPng =
+    "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAFUlEQVR4nGOQz38NRF/ncQMRAzIHAJ+CDF2TtgxOAAAAAElFTkSuQmCC";
+
+}  // namespace
+
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static): the bridge calls an action on a model instance.
 std::vector<Fact> GalleryModel::execute(ListFacts const& /*action*/) const {
     return {Fact{.id = 1, .label = "Kinds", .value = "34"},
@@ -53,6 +61,7 @@ ui::Screen homeScreen() {
         auto when = screen.state<std::string>("when");
         auto picked = screen.state<std::string>("picked");
         auto colour = screen.state("colour", std::string{"#1f6feb"});
+        auto half = screen.state<std::string>("half");
         auto density = screen.choicePoint("density", {"comfortable", "compact"}, "comfortable");
         auto swatch = screen.component(
             "Swatch", {.host = "GallerySwatch", .version = 1, .fallback = ui::badge("Swatch", "info")});
@@ -90,7 +99,26 @@ ui::Screen homeScreen() {
                              .label = "Colour",
                              .swatches = ui::list({"#1f6feb", "#f59e0b"}),
                              .onChange = ui::set(colour, ui::event())})
-                 .testId("colour")},
+                 .testId("colour"),
+             ui::image(
+                 {.file = kSwatchPng,
+                  .from = "bytes",
+                  .type = "image/png",
+                  .alt = "Two colour halves",
+                  .fit = "none",
+                  .scale = 16,
+                  .regions = ui::list(
+                      {ui::obj(
+                           {{"id", "blue"}, {"x", 0}, {"y", 0}, {"width", 2}, {"height", 2}, {"label", "Blue half"}}),
+                       ui::obj({{"id", "amber"},
+                                {"x", 2},
+                                {"y", 0},
+                                {"width", 2},
+                                {"height", 2},
+                                {"label", "Amber half"}})}),
+                  .selectedRegion = half,
+                  .onRegion = ui::set(half, ui::event())})
+                 .testId("halves")},
             {.title = "Inputs", .padding = 2});
 
         auto const layout =

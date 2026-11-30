@@ -242,6 +242,41 @@
             ]
          },
          {
+            "kind": "image",
+            "file": "file:1",
+            "alt": "Page",
+            "fit": "width",
+            "scale": 2,
+            "regions": {
+               "list": [
+                  {
+                     "obj": {
+                        "id": "a",
+                        "x": 0,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4
+                     }
+                  }
+               ]
+            },
+            "selectedRegion": "a",
+            "onRegion": [
+               {
+                  "set": "choice",
+                  "value": {
+                     "ref": "event"
+                  }
+               }
+            ],
+            "onClick": [
+               {
+                  "set": "checked",
+                  "value": true
+               }
+            ]
+         },
+         {
             "kind": "row",
             "children": [
                {
