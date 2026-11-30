@@ -40,6 +40,7 @@
 #include <morph/ui/dev_tools.hpp>
 #include <morph/ui/document.hpp>
 #include <morph/ui/expression.hpp>
+#include <morph/ui/hex_color.hpp>
 #include <morph/ui/interpreter.hpp>
 #include <morph/ui/locale_table.hpp>
 #include <morph/ui/message.hpp>

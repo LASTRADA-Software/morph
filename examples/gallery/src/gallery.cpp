@@ -52,6 +52,7 @@ ui::Screen homeScreen() {
         auto level = screen.state("level", std::int64_t{3});
         auto when = screen.state<std::string>("when");
         auto picked = screen.state<std::string>("picked");
+        auto colour = screen.state("colour", std::string{"#1f6feb"});
         auto density = screen.choicePoint("density", {"comfortable", "compact"}, "comfortable");
         auto swatch = screen.component(
             "Swatch", {.host = "GallerySwatch", .version = 1, .fallback = ui::badge("Swatch", "info")});
@@ -84,7 +85,12 @@ ui::Screen homeScreen() {
                          .max = 10,
                          .step = 1,
                          .onChange = ui::set(level, ui::event())}),
-             ui::filePicker({.label = "File", .onPick = ui::set(picked, ui::event())})},
+             ui::filePicker({.label = "File", .onPick = ui::set(picked, ui::event())}),
+             ui::colorInput({.value = colour,
+                             .label = "Colour",
+                             .swatches = ui::list({"#1f6feb", "#f59e0b"}),
+                             .onChange = ui::set(colour, ui::event())})
+                 .testId("colour")},
             {.title = "Inputs", .padding = 2});
 
         auto const layout =

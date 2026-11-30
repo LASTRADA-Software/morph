@@ -212,6 +212,36 @@
             "gap": 8
          },
          {
+            "kind": "colorInput",
+            "value": {
+               "ref": "choice"
+            },
+            "label": "Tint",
+            "swatches": {
+               "list": [
+                  "#ff0000",
+                  {
+                     "obj": {
+                        "color": "#00ff00",
+                        "label": "Green"
+                     }
+                  }
+               ]
+            },
+            "onChange": [
+               {
+                  "set": "choice",
+                  "value": "x"
+               }
+            ],
+            "onCommit": [
+               {
+                  "set": "checked",
+                  "value": true
+               }
+            ]
+         },
+         {
             "kind": "row",
             "children": [
                {

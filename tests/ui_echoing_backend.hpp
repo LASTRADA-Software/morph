@@ -163,6 +163,10 @@ public:
         created();
         return _recording.createFilePicker(parent, mode);
     }
+    std::unique_ptr<::morph::ui::ColorInputWidget> createColorInput(::morph::ui::ContainerWidget* parent) override {
+        created();
+        return _recording.createColorInput(parent);
+    }
     std::unique_ptr<::morph::ui::BannerWidget> createBanner(::morph::ui::ContainerWidget* parent) override {
         created();
         return _recording.createBanner(parent);

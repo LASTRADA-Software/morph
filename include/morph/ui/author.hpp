@@ -5058,6 +5058,33 @@ struct SliderOptions {
         .done();
 }
 
+/// @brief Options of `colorInput`.
+struct ColorInputOptions {
+    /// @brief The colour, `#rrggbb`.
+    AnyHandle value;
+    /// @brief The label: the accessible name.
+    AnyHandle label;
+    /// @brief The swatches: a list of `#rrggbb` texts or `{color, label}` records.
+    AnyHandle swatches;
+    /// @brief Commands run on a change, with the colour as `event`.
+    Commands onChange;
+    /// @brief Commands run on a commit, with the colour as `event`.
+    Commands onCommit;
+};
+
+/// @brief A `colorInput` node.
+/// @param options The colour input.
+/// @return The node.
+[[nodiscard]] inline Node colorInput(ColorInputOptions const& options) {
+    return detail::NodeWriter{"colorInput"}
+        .put("value", options.value)
+        .put("label", options.label)
+        .put("swatches", options.swatches)
+        .put("onChange", options.onChange)
+        .put("onCommit", options.onCommit)
+        .done();
+}
+
 /// @brief Options of `filePicker`.
 struct FilePickerOptions {
     /// @brief The label: the accessible name.
@@ -5924,8 +5951,9 @@ namespace detail {
 /// @param node The node.
 /// @return The rule, or empty.
 [[nodiscard]] inline std::string brokenRule(DocNode const& node) {
-    static constexpr std::array<std::string_view, 6> kInputs = {"textInput", "dateTimeInput", "slider",
-                                                                "select",    "checkbox",      "filePicker"};
+    static constexpr std::array<std::string_view, 7> kInputs = {
+        "textInput", "dateTimeInput", "slider", "select", "checkbox", "filePicker", "colorInput",
+    };
     std::string_view const kind = node.kind;
     if (std::ranges::find(kInputs, kind) != kInputs.end()) {
         if (names(node, "label") || hasA11yName(node)) {
@@ -6006,11 +6034,12 @@ inline std::optional<Refusal> accessibilityOf(DocNode const& node, std::string c
 
 /// @brief The accessibility rules of spec 5 §11, which registration runs after the load-time validation.
 ///
-/// Every text input, date-time input, slider, select, checkbox and file picker has a `label` or an `a11y.name`; a
-/// button without a `label`, every `custom` node and every `table` has an `a11y.name`; every `dialog` and `drawer`
-/// has a `title` or an `a11y.name`, and every `group` a `label` or an `a11y.name`. An `icon` never counts, and neither
-/// does a label or name written as the constant `""` or `null`. A form field takes its field's label, so a `form` is
-/// not checked. The view and every component's fallback are walked; the client does not run these rules.
+/// Every text input, date-time input, slider, select, checkbox, file picker and colour input has a `label` or an
+/// `a11y.name`; a button without a `label`, every `custom` node and every `table` has an `a11y.name`; every `dialog`
+/// and `drawer` has a `title` or an `a11y.name`, and every `group` a `label` or an `a11y.name`. An `icon` never
+/// counts, and neither does a label or name written as the constant `""` or `null`. A form field takes its field's
+/// label, so a `form` is not checked. The view and every component's fallback are walked; the client does not run
+/// these rules.
 /// @param document The loaded document.
 /// @return The first rule broken, with the node's path, or nothing.
 [[nodiscard]] inline std::optional<Refusal> checkAccessibility(Document const& document) {

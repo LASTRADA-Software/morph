@@ -1072,6 +1072,15 @@ struct Entry {
                  ui::dateTimeInput({.value = instant, .onChange = note("DateTimeInput onChange")}),
                  ui::filePicker({.path = [&phase] { return "/p" + std::to_string(phase.get()); },
                                  .onPicked = note("FilePicker onPicked")}),
+                 ui::colorInput({.value = [&phase] { return phase.get() % 2 == 1 ? "#336699" : "#cc9900"; },
+                                 .swatches =
+                                     [&phase] {
+                                         return std::vector<ColorSwatch>{
+                                             {.color = "#336699", .label = "Blue"},
+                                             {.color = phase.get() % 2 == 1 ? "#000000" : "#ffffff"}};
+                                     },
+                                 .onChange = note("ColorInput onChange"),
+                                 .onCommit = note("ColorInput onCommit")}),
                  ui::panel({.title = "p", .collapsible = true, .collapsed = odd, .onToggle = note("Panel onToggle")}),
                  ui::tabs({.tabs = {{.label = "A", .node = ui::text({.text = "first"})},
                                     {.label = "B", .node = ui::text({.text = "second"})}},

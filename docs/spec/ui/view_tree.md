@@ -122,6 +122,7 @@ lowers them to the kinds below.
 | `DateTimeInput` | `dateTimeInput` | `value` (`std::optional<time::Timestamp>`; `nullopt` or an empty `Timestamp` shows an empty field), `onChange` (`nullopt` for a cleared field; the change is the commit, since both backends report one only when an edit is finished), `onCommit` (the same value, after `onChange`), `mode` (`DateMode{Date, DateTime}`), `offsetMinutes` (the display zone's offset from UTC), `pattern` (the pattern it shows and reads its value in; empty is ISO) — the last three set once; `label` and `showLabel` (below) |
 | `Slider` | `slider` | `value` (`std::int64_t`), `minimum`, `maximum`, `step` (the three set once), `onChange` (each step while a drag lasts), `onCommit` (a finished move: a release after a drag, a key step, or a wheel step) |
 | `FilePicker` | `filePicker` | `path`, `mode` (`FilePickerMode{Open, Save}`, set once), `onPicked` |
+| `ColorInput` | `colorInput` | `value` (`std::string`: `#rrggbb`, or empty for none), `swatches` (`std::vector<ColorSwatch{color, label}>`, in order; `color` is `#rrggbb` in lower case, `label` names the swatch for assistive technology, empty names it by its colour), `onChange` (the colour the user typed or chose, `#rrggbb` in lower case; text that is not a colour reports nothing), `onCommit` (the same colour, after `onChange`: Enter or focus leaving the hex field after an edit, or a swatch's press), `label` and `showLabel` (below). `parseHexColor` is the one reader of what the hex field accepts (`#rrggbb` or `rrggbb`, either case); the mount calls `setSwatches` only when they are bound or not empty |
 | `Banner` | `banner` | `tone` (`Tone{Neutral, Info, Ok, Warn, Err}`), `text`, `spans` (as a `Text`'s), `action` (`ActionButton{label, onClick}`; an empty label shows no button), `dismissible` (set once), `actionStyle` (`BannerActionStyle{Ghost, Button, Link}`, set once) and `actionStretch` (a `bool`, set once; the mount calls `BannerWidget::setActionStyle` only when the style is not `Ghost` or the action stretches), `onDismiss` — a dismissal leaves the banner shown: the application hides it |
 | `Badge` | `badge` | `tone`, `text`, `icon` (set once), `style` (`BadgeStyle{Filled, Outline, Quiet}`, set once; the mount tells the widget only `Outline` or `Quiet`), `onRemove` (set once; given, the badge is removable and takes the focus), `removeLabel` (the remove control's accessible name; empty: `Remove ` and the text), `shape` (a `ControlShape`, set once; only `Round` is told) and `mono` (a `bool`, set once; only `true` is told) |
 | `Progress` | `progress` | `value` (`std::optional<double>`, 0 to 1; `nullopt` is indeterminate), `label` |
@@ -153,7 +154,7 @@ Every node but `Custom` also carries `Common`:
 | `autofocus` | The widget takes keyboard focus when the content it is part of mounts ([below](#focus)) |
 | `focusId` | The name `Mounted::focus` finds the widget by after mount ([below](#focus)); bound, it is the name it has now: an element of a pooled table cell takes the key of the row the cell shows. The interpreter makes it a key unique per declaration, row and component use (its node's pointer, the component use's key and the row keys) |
 
-Text and the six inputs (TextInput, Checkbox, Select, DateTimeInput, Slider, FilePicker) also carry
+Text and the seven inputs (TextInput, Checkbox, Select, DateTimeInput, Slider, FilePicker, ColorInput) also carry
 `field`, a `FieldState`:
 
 | Field | Meaning |
@@ -166,7 +167,7 @@ Text and the six inputs (TextInput, Checkbox, Select, DateTimeInput, Slider, Fil
 | `labelHint` | A hint drawn after the field's caption and its required mark, such as the range a value must lie in; applied only when bound or not empty, and drawn only while the input shows a caption. Not on a text: the mount refuses a `Text` that has one |
 | `tone` | An evaluation of the value that does not make it invalid (`Tone`; `Neutral` is none): the control is outlined in the tone and the description drawn in its colour. A field with errors is drawn as `Err` whatever its tone. Not on a text |
 
-**Field chrome.** A TextInput, Select and DateTimeInput carry the field's `label` and `showLabel` (set once;
+**Field chrome.** A TextInput, Select, DateTimeInput and ColorInput carry the field's `label` and `showLabel` (set once;
 default `false`). With `showLabel` the input draws the label as a visible caption above its control; without
 it the caption is drawn elsewhere or not at all. Inside a form the field's cell (the column `formView` draws per
 field, or a row with the caption beside the control under `FieldLayout::Inline`) owns the caption, and the input owns the required mark and the unit: `formView` sets `label` to the field's
@@ -174,7 +175,7 @@ label and leaves `showLabel` false, so a kit never draws the caption twice.
 
 The `Prop` fields — the ones a binding may drive — are `Common`'s `visible`, `enabled`, `dragKey`,
 `a11y.name` and `tooltip`, every `FieldState` field, and: Text `text` and `role`; Button `label`; TextInput `value`, `placeholder`, `unit` and `label`; Checkbox
-`label` and `checked`; Select `options`, `selected` and `label`; DateTimeInput `label`; a MenuItem's `label`, `checked` and `enabled`; Panel `title` and
+`label` and `checked`; Select `options`, `selected` and `label`; DateTimeInput `label`; ColorInput `value`, `swatches` and `label`; a MenuItem's `label`, `checked` and `enabled`; Panel `title` and
 `collapsed`; Switch `selector`; Tabs `selected`; Dialog `open` and `title`; Busy `active` and
 `label`; Table `selection`; DateTimeInput `value`; Slider `value`; FilePicker `path`; Banner `tone`,
 `text` and the action's `label`; Badge `tone` and `text`; Progress `value` and `label`; Steps `items` and
@@ -669,6 +670,7 @@ is a request the application may refuse. An input whose value is a slot is contr
 | Slider | `value` | `onChange` |
 | DateTimeInput | `value` | `onChange` |
 | FilePicker | `path` | `onPicked` |
+| ColorInput | `value` | `onChange` (the colour) |
 | Panel (collapsible) | `collapsed` | `onToggle` |
 | Tabs | `selected` | `onSelect` (the bar's highlight) |
 | Dialog, Drawer | `open` | `onDismiss` (a request to close) |

@@ -1356,6 +1356,37 @@ public:
     virtual void setOnCommit(std::function<void(std::int64_t)> onCommit) = 0;
 };
 
+/// @brief A colour: a preview, a hex field and a row of swatches.
+///
+/// The hex field reads `#rrggbb` or `rrggbb` in either case (`parseHexColor`). Text that is not a colour is shown with
+/// `notAColorMessage` under the field and reported nowhere; the value shown stays the one last set. A colour the user
+/// entered or chose is shown as `#rrggbb` in lower case, then reported through `onChange` and `onCommit`.
+class ColorInputWidget : public FieldWidget {
+public:
+    /// @brief Shows a colour. Never calls a handler.
+    /// @param value The colour, `#rrggbb`; empty shows none.
+    virtual void setValue(std::string_view value) = 0;
+
+    /// @brief Replaces the swatches, in order. Never calls a handler.
+    /// @param swatches The swatches; empty shows none.
+    virtual void setSwatches(std::vector<ColorSwatch> const& swatches) = 0;
+
+    /// @brief Sets what a user edit calls, with the colour entered or chosen.
+    /// @param onChange The handler; empty does nothing.
+    virtual void setOnChange(std::function<void(std::string)> onChange) = 0;
+
+    /// @brief Sets what a commit calls, with the colour: Enter or leaving the hex field after an edit, or a swatch's
+    ///        press. It runs after `onChange` for the same colour.
+    /// @param onCommit The handler; empty does nothing.
+    virtual void setOnCommit(std::function<void(std::string)> onCommit) = 0;
+
+    /// @brief Sets the field's label, and whether the input draws it as a visible caption above its control.
+    ///        Without `shown`, the caption is drawn elsewhere (a form's cell), or not at all.
+    /// @param label The label, UTF-8.
+    /// @param shown Whether the input shows it.
+    virtual void setCaption(std::string_view label, bool shown) = 0;
+};
+
 /// @brief A file path field, in the mode fixed at creation.
 class FilePickerWidget : public FieldWidget {
 public:
@@ -1894,6 +1925,11 @@ public:
     /// @return The widget.
     [[nodiscard]] virtual std::unique_ptr<FilePickerWidget> createFilePicker(ContainerWidget* parent,
                                                                              FilePickerMode mode) = 0;
+
+    /// @brief Makes a colour field.
+    /// @param parent The container to append to, or null for a root.
+    /// @return The widget.
+    [[nodiscard]] virtual std::unique_ptr<ColorInputWidget> createColorInput(ContainerWidget* parent) = 0;
 
     /// @brief Makes a banner.
     /// @param parent The container to append to, or null for a root.

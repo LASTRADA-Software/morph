@@ -994,6 +994,84 @@ TEST_CASE("qt_quick widgets: a file picker shows its path and reports a pick; a 
     CHECK(picked.size() == 1);
 }
 
+namespace {
+
+/// Every item under @p root, by the visual tree, whose object name is @p name: a repeater's delegates are children of
+/// the item they are laid out in, not QObject children of it.
+QList<QQuickItem*> itemsNamed(QQuickItem const& root, QString const& name) {
+    QList<QQuickItem*> found;
+    QList<QQuickItem*> pending = root.childItems();
+    while (!pending.isEmpty()) {
+        QQuickItem* const item = pending.takeFirst();
+        if (item->objectName() == name) {
+            found.append(item);
+        }
+        pending.append(item->childItems());
+    }
+    return found;
+}
+
+}  // namespace
+
+TEST_CASE("qt_quick widgets: a colour input shows its value and swatches and reports a typed colour",
+          "[qt_quick][color]") {
+    Scene scene;
+    auto input = scene.backend().createColorInput(nullptr);
+    std::vector<std::string> events;
+    input->setOnChange([&events](std::string const& colour) { events.push_back("change " + colour); });
+    input->setOnCommit([&events](std::string const& colour) { events.push_back("commit " + colour); });
+    input->setSwatches({{.color = "#ff0000", .label = "Red"}, {.color = "#00ff00", .label = ""}});
+    input->setValue("#336699");
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*input);
+    CHECK(base(*input).shownText() == "#336699");
+    CHECK(events.empty());
+    auto const swatches = itemsNamed(item, QStringLiteral("swatch"));
+    REQUIRE(swatches.size() == 2);
+    auto const previews = itemsNamed(item, QStringLiteral("preview"));
+    REQUIRE(previews.size() == 1);
+    QQuickItem const* const preview = previews.front();
+    CHECK(preview->property("color").value<QColor>().name() == QStringLiteral("#336699"));
+
+    base(*input).call("fire", QStringLiteral("edit"), QVariant{QStringLiteral("FF8800")});
+    CHECK(events == std::vector<std::string>{"change #ff8800", "commit #ff8800"});
+    CHECK(base(*input).shownText() == "#ff8800");
+    CHECK(preview->property("color").value<QColor>().name() == QStringLiteral("#ff8800"));
+}
+
+TEST_CASE("qt_quick widgets: a colour input refuses text that is not a colour and a swatch reports its colour",
+          "[qt_quick][color]") {
+    Scene scene;
+    auto input = scene.backend().createColorInput(nullptr);
+    std::vector<std::string> events;
+    input->setOnChange([&events](std::string colour) { events.push_back(std::move(colour)); });
+    input->setSwatches({{.color = "#ff0000", .label = "Red"}});
+    input->setValue("#336699");
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*input);
+    // The relay takes the same event name the QML fires.
+    base(*input).call("pickSwatch", QStringLiteral("#ff0000"));
+    CHECK(events == std::vector<std::string>{"#ff0000"});
+    CHECK(base(*input).shownText() == "#ff0000");
+    CHECK(item.property("refusal").toString().isEmpty());
+
+    auto const refusals = itemsNamed(item, QStringLiteral("refusal"));
+    REQUIRE(refusals.size() == 1);
+    QQuickItem const* const refusal = refusals.front();
+    base(*input).call("fire", QStringLiteral("edit"), QVariant{QStringLiteral("#12")});
+    CHECK(events.size() == 1);
+    CHECK(item.property("refusal").toString() == QStringLiteral("not a colour: `#12`"));
+    CHECK(refusal->isVisible());
+    CHECK(base(*input).shownText() == "#ff0000");
+
+    // A value the application shows replaces the refusal, and a read-only input takes no swatch.
+    input->setValue("#00ff00");
+    CHECK(item.property("refusal").toString().isEmpty());
+    input->setReadOnly(true);
+    base(*input).call("pickSwatch", QStringLiteral("#ff0000"));
+    CHECK(events.size() == 1);
+}
+
 TEST_CASE("qt_quick widgets: the field state shows errors, required, stale", "[qt_quick]") {
     Scene scene;
     auto text = scene.backend().createText(nullptr);

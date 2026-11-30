@@ -264,7 +264,7 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
   with the tab's id as a user event and leaves the highlight on the tab `selected` names until it changes. A value
   that names no tab shows the first and is reported once at the node's `selected` path. Without `selected` the node
   keeps the pick itself, which is its element value `selected`.
-- **Inputs.** A text input, date-time input or slider whose `value` is bound (a checkbox's `checked`,
+- **Inputs.** A text input, date-time input, slider or colour input whose `value` is bound (a checkbox's `checked`,
   a select's `selected`) is controlled: its draft follows the bound value while the user has not edited
   it, and keeps the user's edit until the bound value equals it. An input whose value is not bound keeps
   its own `committed` value. A text input's values are text.
@@ -281,6 +281,13 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
   shows empty and is reported once at the node's `value` path. A date input follows its bound value by
   instant: the draft and the bound value show the same when both read to the same instant, and two
   values that read to nothing are the same.
+- **Colour inputs.** A `colorInput`'s value is text, `#rrggbb` in lower case or empty. The hex field reads
+  `#rrggbb` or `rrggbb` in either case (`parseHexColor`); the interpreter only ever sees a colour the backend has
+  already read, so `onChange` runs with `event` the lower-case colour and then `onCommit` with the same, and text that
+  is not a colour reaches neither (the backend shows the refusal). A swatch's press is a change and a commit of its
+  colour. A computed `value` that is not `#rrggbb` is reported once at its path and shown as none; a computed
+  `swatches` entry that is not a `#rrggbb` text or a `{color, label}` record is reported once at the `swatches` path
+  and left out. The loader refuses a literal one. The input follows its bound value as a text input does.
 - **`commitOn`** (`change` by default, `blur`, `enter`) decides when an edit commits: the committed
   value is written and `onChange` runs. A text input is given a submit handler only when it has `onSubmit` or
   commits on `enter`; any other one lets Enter go on to its ancestors' chords once it has committed. `onCommit` (Enter or focus leaving after an edit) also marks the

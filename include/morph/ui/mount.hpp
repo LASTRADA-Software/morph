@@ -800,7 +800,7 @@ private:
             return std::is_same_v<Spec, TextInput> || std::is_same_v<Spec, Button> || std::is_same_v<Spec, Checkbox> ||
                    std::is_same_v<Spec, Select> || std::is_same_v<Spec, Menu> || std::is_same_v<Spec, DateTimeInput> ||
                    std::is_same_v<Spec, Slider> || std::is_same_v<Spec, FilePicker> || std::is_same_v<Spec, Table> ||
-                   std::is_same_v<Spec, Tabs>;
+                   std::is_same_v<Spec, Tabs> || std::is_same_v<Spec, ColorInput>;
         }
     }
 
@@ -1785,6 +1785,7 @@ private:
     Widget& mountKind(reactive::Scope& scope, Slider const& spec, ContainerWidget* parent);
 
     Widget& mountKind(reactive::Scope& scope, FilePicker const& spec, ContainerWidget* parent);
+    Widget& mountKind(reactive::Scope& scope, ColorInput const& spec, ContainerWidget* parent);
 
     reactive::Runtime* _rt;
     IViewBackend* _backend;

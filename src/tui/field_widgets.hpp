@@ -17,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "tui/widget.hpp"
 
@@ -251,6 +252,53 @@ private:
     ::core::tui::InputField* _field;
     std::string _committed;  ///< The path last set or picked.
     std::function<void(std::string)> _onPicked;
+};
+
+/// ColorInput: a hex field that reads `#rrggbb` or `rrggbb`. Enter commits what was typed, and so does the focus
+/// leaving after an edit; text that is not a colour is marked with a `!` and reported as nothing, and its message is
+/// the field's description. Up and Down step through the swatches, each step a commit, so the swatches work as a
+/// `select`'s options do; the name of the swatch the colour matches is drawn muted after the text.
+class ColorInputImpl final : public TuiField<ui::ColorInputWidget>, private FieldOwner {
+public:
+    explicit ColorInputImpl(Context& context) : TuiField{context}, _field{&adopt(makeFieldView(*this, *this))} {}
+    void setValue(std::string_view value) override;
+    void setSwatches(std::vector<ui::ColorSwatch> const& swatches) override;
+    void setOnChange(std::function<void(std::string)> onChange) override { _onChange = std::move(onChange); }
+    void setOnCommit(std::function<void(std::string)> onCommit) override { _onCommit = std::move(onCommit); }
+    void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
+    [[nodiscard]] bool wantsFocus() const override { return true; }
+    [[nodiscard]] std::string accessibleDescription() const override;
+    [[nodiscard]] std::string probeText() const override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size controlSize() const override;
+    void paintControl(::core::tui::Canvas& canvas) override;
+
+private:
+    void edited() override;
+    void submitted() override { commitTyped(); }
+    /// Enter commits what was typed, and stops here.
+    [[nodiscard]] bool submits() const override { return true; }
+    void left() override;
+    [[nodiscard]] std::optional<::core::tui::EventResult> intercept(::core::tui::KeyEvent const& key) override;
+    [[nodiscard]] std::string_view placeholder() const override { return {}; }
+    [[nodiscard]] bool invalid() const override { return !_refused.empty(); }
+    /// Commits the typed text when it is a colour, else marks the field.
+    void commitTyped();
+    /// Shows @p colour, then reports it as a change and a commit.
+    void commit(std::string const& colour);
+    /// Steps the colour @p delta swatches from the one it matches; from none, a step down is the last swatch and a
+    /// step up the first.
+    void stepSwatch(int delta);
+    /// The swatch whose colour the typed text names, or null.
+    [[nodiscard]] ui::ColorSwatch const* matching() const;
+
+    ::core::tui::InputField* _field;
+    std::vector<ui::ColorSwatch> _swatches;
+    std::string _committed;  ///< The colour last set or committed.
+    std::string _refused;    ///< The text the user typed that is not a colour, until it is edited or replaced.
+    std::function<void(std::string)> _onChange;
+    std::function<void(std::string)> _onCommit;
 };
 
 }  // namespace morph::tui::detail

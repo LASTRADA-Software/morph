@@ -1880,6 +1880,42 @@ struct FilePicker {
     Common common{};
 };
 
+/// @brief One preset colour a `ColorInput` offers.
+struct ColorSwatch {
+    /// @brief The colour, `#rrggbb` in lower case.
+    std::string color;
+    /// @brief The swatch's name for assistive technology and tooltips; empty names it by its colour.
+    std::string label;
+
+    /// @brief Whether two swatches are the same colour with the same label.
+    /// @param other The other swatch.
+    /// @return It.
+    [[nodiscard]] bool operator==(ColorSwatch const& other) const = default;
+};
+
+/// @brief A colour as `#rrggbb`, typed in a hex field, chosen from a row of swatches, or both.
+struct ColorInput {
+    /// @brief The colour shown, `#rrggbb`; empty shows none.
+    Prop<std::string> value;
+    /// @brief The preset colours, in order.
+    Prop<std::vector<ColorSwatch>> swatches;
+    /// @brief Called with the colour the user entered or chose, `#rrggbb` in lower case. Text that is not a colour
+    ///        reports nothing: the backend shows `notAColorMessage` for it, and the value shown stays.
+    std::function<void(std::string)> onChange;
+    /// @brief Called with the same colour once the user commits it: Enter or leaving the hex field, or a swatch's
+    ///        press.
+    std::function<void(std::string)> onCommit;
+    /// @brief The field's label: its visible caption while `showLabel`; a form's cell draws it otherwise, beside
+    ///        the input. Empty: none.
+    Prop<std::string> label;
+    /// @brief Whether the input draws `label` as a visible caption itself; set once.
+    bool showLabel = false;
+    /// @brief Read-only, required, errors and stale.
+    FieldState field{};
+    /// @brief Visibility, enablement, layout, drag-and-drop.
+    Common common{};
+};
+
 /// @brief A button inside another kind, such as a banner's action: its caption beside its handler.
 struct ActionButton {
     /// @brief The caption; empty shows no button.
@@ -2285,7 +2321,7 @@ struct NodeData {
     std::variant<Text, Button, TextInput, Checkbox, Select, Menu, Column, Row, Grid, Spacer, Panel, Scroll, Switch,
                  Tabs, Dialog, Busy, ForEach, Table, DateTimeInput, Slider, FilePicker, Banner, Badge, Progress, Steps,
                  KeyValue, EmptyState, Drawer, Splitter, Collapsible, DropZone, Custom, ActionBar, Chart, Page,
-                 PageRegion, AccentedCell, MarkedCell>
+                 PageRegion, AccentedCell, MarkedCell, ColorInput>
         kind;
 };
 
@@ -2459,6 +2495,11 @@ template <typename Kind>
 /// @param spec The node.
 /// @return The node.
 [[nodiscard]] inline Node filePicker(FilePicker spec) { return detail::makeNode(std::move(spec)); }
+
+/// @brief A colour field with swatches.
+/// @param spec The node.
+/// @return The node.
+[[nodiscard]] inline Node colorInput(ColorInput spec) { return detail::makeNode(std::move(spec)); }
 
 /// @brief A message across the top of a region.
 /// @param spec The node.

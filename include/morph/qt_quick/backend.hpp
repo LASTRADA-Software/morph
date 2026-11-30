@@ -138,6 +138,8 @@ public:
                                                                                int offsetMinutes) override;
     /// @copydoc ui::IViewBackend::createSlider
     [[nodiscard]] std::unique_ptr<ui::SliderWidget> createSlider(ui::ContainerWidget* parent) override;
+    /// @copydoc ui::IViewBackend::createColorInput
+    [[nodiscard]] std::unique_ptr<ui::ColorInputWidget> createColorInput(ui::ContainerWidget* parent) override;
     /// @copydoc ui::IViewBackend::createFilePicker
     [[nodiscard]] std::unique_ptr<ui::FilePickerWidget> createFilePicker(ui::ContainerWidget* parent,
                                                                          ui::FilePickerMode mode) override;

@@ -669,6 +669,43 @@ private:
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
 };
 
+namespace {
+
+/// @brief The swatches a colour input's `swatches` value holds: a list of `#rrggbb` texts and `{color, label}`
+///        records. An entry that is neither is left out, and reported once at the key's path.
+/// @param list   The value.
+/// @param path   The `swatches` key's path.
+/// @param report Where a problem goes.
+/// @return The swatches, their colours as `#rrggbb` in lower case.
+[[nodiscard]] std::vector<ColorSwatch> swatchesOf(
+    Value const& list, std::string_view path, std::function<void(std::string_view, std::string_view)> const& report) {
+    std::vector<ColorSwatch> swatches;
+    ValueList const* const items = list.asList();
+    if (items == nullptr) {
+        if (!list.isNull()) {
+            report(path, "a colour input's `swatches` is a list of `#rrggbb` texts or `{color, label}` records");
+        }
+        return swatches;
+    }
+    for (Value const& item : *items) {
+        Value const* const color = item.asRecord() != nullptr ? item.field("color") : &item;
+        std::string const* const text = color != nullptr ? color->asString() : nullptr;
+        if (text == nullptr || !isHexColorLiteral(*text)) {
+            report(path, "a swatch is a `#rrggbb` text or a record whose `color` is one");
+            continue;
+        }
+        Value const* const label = item.asRecord() != nullptr ? item.field("label") : nullptr;
+        std::string const* const name = label != nullptr ? label->asString() : nullptr;
+        swatches.push_back(ColorSwatch{
+            .color = parseHexColor(*text).value_or(*text),
+            .label = name != nullptr ? *name : std::string{},
+        });
+    }
+    return swatches;
+}
+
+}  // namespace
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of ui/1.
 std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const& ctx, ElementState* element) {
     std::string_view const kind = node.kind;
@@ -974,6 +1011,46 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
         commonOf(node, ctx, element, spec.common);
         kit.nameByLabel(spec.common);
         return ui::filePicker(std::move(spec));
+    }
+    if (kind == "colorInput") {
+        ColorInput spec;
+        // A computed value that is not `#rrggbb` is reported once and shown as none; the loader refuses a literal one.
+        spec.value = slotProp<std::string>([this, element, valuePath = pointerAppend(node.path, "value")] {
+            std::string const text = textOf(element->draft.get(), session.formatting());
+            std::optional<std::string> const colour = parseHexColor(text);
+            if (!text.empty() && (!colour || text.front() != '#')) {
+                report(valuePath, "a colour input shows `#rrggbb`, not `" + text + "`");
+                return std::string{};
+            }
+            return colour.value_or(std::string{});
+        });
+        if (ExprPtr const swatches = node.prop("swatches")) {
+            spec.swatches = bindProp<std::vector<ColorSwatch>>(
+                ctx, swatches, {}, [this, path = swatches->path](Value const& list, FormatContext const& /*format*/) {
+                    return swatchesOf(list, path,
+                                      [this](std::string_view where, std::string_view why) { report(where, why); });
+                });
+        }
+        spec.onChange = [this, ctx, element, onChange = node.event("onChange")](std::string colour) {
+            session.asUser([&] {
+                session.noteWrite();
+                element->draft.set(Value{colour});
+                element->edited.set(true);
+                if (element->bound == nullptr) {
+                    element->committed.set(Value{colour});
+                }
+            });
+            runEvent(onChange, ctx, Value{colour});
+        };
+        spec.onCommit = [this, ctx, element, onCommit = node.event("onCommit")](std::string colour) {
+            element->touched.set(true);
+            runEvent(onCommit, ctx, Value{std::move(colour)});
+        };
+        fieldOf(node, ctx, element, spec.field);
+        commonOf(node, ctx, element, spec.common);
+        kit.nameByLabel(spec.common);
+        kit.captionOf(spec);
+        return ui::colorInput(std::move(spec));
     }
     if (kind == "menu") {
         Menu spec{.items = menuItems(node.partList("items"), ctx)};

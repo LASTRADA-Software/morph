@@ -13,6 +13,7 @@
 #include <chrono>
 #include <cmath>
 #include <morph/ui/date_pattern.hpp>
+#include <morph/ui/hex_color.hpp>
 #include <morph/ui/text_cursor.hpp>
 #include <stdexcept>
 #include <utility>
@@ -600,5 +601,54 @@ void FilePickerImpl::setOnPicked(std::function<void(std::string)> onPicked) {
 }
 
 std::string FilePickerImpl::shownText() const { return toUtf8(read("path").toString()); }
+
+// ── ColorInput ────────────────────────────────────────────────────────────
+
+ColorInputImpl::ColorInputImpl(Context& context, ui::ContainerWidget* parent)
+    : FieldItemWidget{context, QStringLiteral("MorphColorInput"), parent} {
+    relay().on(QStringLiteral("edit"), [this](QVariant const& payload) { typed(payload.toString()); });
+    relay().on(QStringLiteral("pick"), [this](QVariant const& payload) { chosen(toUtf8(payload.toString())); });
+}
+
+void ColorInputImpl::setValue(std::string_view value) { call("show", toQString(value)); }
+
+void ColorInputImpl::setSwatches(std::vector<ui::ColorSwatch> const& swatches) {
+    QVariantList list;
+    list.reserve(static_cast<qsizetype>(swatches.size()));
+    for (ui::ColorSwatch const& swatch : swatches) {
+        QVariantMap entry;
+        entry.insert(QStringLiteral("color"), toQString(swatch.color));
+        entry.insert(QStringLiteral("label"), toQString(swatch.label));
+        list.append(entry);
+    }
+    write("swatches", list);
+}
+
+void ColorInputImpl::typed(QString const& text) {
+    std::optional<std::string> const colour = ui::parseHexColor(toUtf8(text));
+    if (!colour) {
+        write("refusal", toQString(ui::notAColorMessage(toUtf8(text))));
+        return;
+    }
+    chosen(*colour);
+}
+
+// The change handler may destroy the widget, so the commit handler is copied before either runs.
+void ColorInputImpl::chosen(std::string const& colour) {
+    call("show", toQString(colour));
+    auto const change = _onChange;
+    auto const commit = _onCommit;
+    if (change) {
+        change(colour);
+    }
+    if (commit) {
+        commit(colour);
+    }
+}
+
+std::string ColorInputImpl::shownText() const {
+    QObject const* const hex = part("hexField");
+    return hex != nullptr ? toUtf8(hex->property("text").toString()) : std::string{};
+}
 
 }  // namespace morph::qt_quick::detail

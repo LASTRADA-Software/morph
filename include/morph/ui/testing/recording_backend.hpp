@@ -26,6 +26,7 @@
 
 #include "../../util/datetime.hpp"
 #include "../backend.hpp"
+#include "../hex_color.hpp"
 #include "../text_cursor.hpp"
 #include "../view.hpp"
 
@@ -560,11 +561,11 @@ template <typename T, typename F>
 struct Callbacks {
     /// @brief From `ButtonWidget::setOnClick`.
     Action click;
-    /// @brief From `TextInputWidget::setOnChange`.
+    /// @brief From `TextInputWidget::setOnChange` or `ColorInputWidget::setOnChange`.
     std::function<void(std::string)> change;
     /// @brief From `TextInputWidget::setOnSubmit`.
     std::function<void(std::string)> submit;
-    /// @brief From `TextInputWidget::setOnCommit`.
+    /// @brief From `TextInputWidget::setOnCommit` or `ColorInputWidget::setOnCommit`.
     std::function<void(std::string)> commit;
     /// @brief From `CheckboxWidget::setOnToggle`, `PanelWidget::setOnToggle` or `CollapsibleWidget::setOnToggle`.
     std::function<void(bool)> toggle;
@@ -1508,6 +1509,39 @@ public:
     void setOnCommit(std::function<void(std::int64_t)> onCommit) override {
         callbacks().slideCommit = std::move(onCommit);
     }
+};
+
+/// @brief A fake `ColorInputWidget`: properties `value`, `swatches` (each `#rrggbb`, with `:label` when it has one),
+///        `caption`, `captionShown`, and `error` while the user's last text was not a colour.
+class FakeColorInput final : public FakeField<ColorInputWidget> {
+public:
+    using FakeField<ColorInputWidget>::FakeField;
+    void setValue(std::string_view value) override {
+        set("value", formatText(value));
+        // A value the application shows replaces whatever the user typed, so its refusal goes too.
+        if (store().at(id()).props.contains("error")) {
+            set("error", "none");
+        }
+    }
+    void setSwatches(std::vector<ColorSwatch> const& swatches) override {
+        _swatches = swatches;
+        set("swatches", formatList(swatches, [](ColorSwatch const& swatch) {
+                return formatItem(swatch.label.empty() ? swatch.color : swatch.color + ":" + swatch.label);
+            }));
+    }
+    void setOnChange(std::function<void(std::string)> onChange) override { callbacks().change = std::move(onChange); }
+    void setOnCommit(std::function<void(std::string)> onCommit) override { callbacks().commit = std::move(onCommit); }
+    void setCaption(std::string_view label, bool shown) override {
+        set("caption", formatText(label));
+        set("captionShown", formatBool(shown));
+    }
+
+    /// @brief The swatches last set.
+    /// @return Them, in order.
+    [[nodiscard]] std::vector<ColorSwatch> const& swatches() const noexcept { return _swatches; }
+
+private:
+    std::vector<ColorSwatch> _swatches;
 };
 
 /// @brief A fake `FilePickerWidget`: properties `mode`, `path`.
@@ -3494,6 +3528,9 @@ public:
     [[nodiscard]] std::unique_ptr<SliderWidget> createSlider(ContainerWidget* parent) override {
         return std::make_unique<detail::FakeSlider>(_store, "Slider", parent);
     }
+    [[nodiscard]] std::unique_ptr<ColorInputWidget> createColorInput(ContainerWidget* parent) override {
+        return std::make_unique<detail::FakeColorInput>(_store, "ColorInput", parent);
+    }
     [[nodiscard]] std::unique_ptr<FilePickerWidget> createFilePicker(ContainerWidget* parent,
                                                                      FilePickerMode mode) override {
         return std::make_unique<detail::FakeFilePicker>(_store, "FilePicker", parent,
@@ -4765,6 +4802,54 @@ public:
         }
     }
 
+    /// @brief Types text into a colour input's hex field and commits it. A colour (`#rrggbb` or `rrggbb`, either
+    ///        case) is shown as `#rrggbb` in lower case, then `onChange` and `onCommit` get it; any other text sets
+    ///        property `error` to the message the field shows and calls nothing.
+    /// @param widgetId The colour input.
+    /// @param text The text typed.
+    /// @return Whether it was a colour.
+    /// @throws std::logic_error when the widget is not a colour input.
+    bool typeColor(int widgetId, std::string_view text) {
+        detail::Record const* const record = editable(widgetId, "typeColor", {"ColorInput"});
+        if (record == nullptr) {
+            return false;
+        }
+        std::optional<std::string> colour = parseHexColor(text);
+        if (!colour) {
+            _store->setByUser(widgetId, "error", detail::formatText(notAColorMessage(text)));
+            return false;
+        }
+        _store->setByUser(widgetId, "value", detail::formatText(*colour));
+        clearColorError(widgetId);
+        // The change handler may destroy the input, so the commit handler is copied before either runs.
+        auto const commit = record->callbacks.commit;
+        invoke(record->callbacks.change, *colour);
+        invoke(commit, std::move(*colour));
+        return true;
+    }
+
+    /// @brief Presses a swatch of a colour input: its colour is shown, then `onChange` and `onCommit` get it.
+    /// @param widgetId The colour input.
+    /// @param index The swatch's position in the swatches last set.
+    /// @throws std::logic_error when the widget is not a colour input, or has no swatch at @p index.
+    void pickSwatch(int widgetId, std::size_t index) {
+        detail::Record const* const record = editable(widgetId, "pickSwatch", {"ColorInput"});
+        if (record == nullptr) {
+            return;
+        }
+        auto const* const input = dynamic_cast<detail::FakeColorInput const*>(record->widget);
+        if (input == nullptr || index >= input->swatches().size()) {
+            throw std::logic_error{"RecordingBackend: pickSwatch of ColorInput#" + std::to_string(widgetId) +
+                                   ", which has no swatch " + std::to_string(index)};
+        }
+        std::string colour = input->swatches().at(index).color;
+        _store->setByUser(widgetId, "value", detail::formatText(colour));
+        clearColorError(widgetId);
+        auto const commit = record->callbacks.commit;
+        invoke(record->callbacks.change, colour);
+        invoke(commit, std::move(colour));
+    }
+
     /// @brief Picks a path in a file picker.
     /// @param widgetId The picker.
     /// @param path The path picked.
@@ -4935,6 +5020,14 @@ private:
                                              std::initializer_list<std::string_view> kinds) {
         detail::Record& record = expectKind(widgetId, helper, kinds);
         return reachable(record) ? &record : nullptr;
+    }
+
+    // A colour input that showed a refusal shows none once a colour is entered; one that never refused records
+    // nothing.
+    void clearColorError(int widgetId) {
+        if (_store->at(widgetId).props.contains("error")) {
+            _store->setByUser(widgetId, "error", "none");
+        }
     }
 
     // The widget's record when a user could reach it now and change its value, else null.

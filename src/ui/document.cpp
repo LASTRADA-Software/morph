@@ -22,6 +22,7 @@
 #include <morph/ui/date_pattern.hpp>
 #include <morph/ui/document.hpp>
 #include <morph/ui/expression.hpp>
+#include <morph/ui/hex_color.hpp>
 #include <morph/ui/page_layout.hpp>
 #include <morph/ui/shell_parts.hpp>
 #include <morph/ui/value.hpp>
@@ -452,6 +453,13 @@ constexpr std::array<KeySpec, 7> kSliderKeys = {{{"value", Shape::Expr},
                                                  {"label", Shape::Expr},
                                                  {"onChange", Shape::Commands},
                                                  {"onCommit", Shape::Commands}}};
+/// @brief The keys of `colorInput`.
+constexpr std::array<KeySpec, 6> kColorInputKeys = {{{"value", Shape::Expr},
+                                                     {"swatches", Shape::Expr},
+                                                     {"label", Shape::Expr},
+                                                     {"showLabel", Shape::Flag},
+                                                     {"onChange", Shape::Commands},
+                                                     {"onCommit", Shape::Commands}}};
 /// @brief The keys of `filePicker`.
 constexpr std::array<KeySpec, 5> kFilePickerKeys = {{{"accept", Shape::Expr},
                                                      {"multiple", Shape::Expr},
@@ -632,6 +640,7 @@ constexpr auto kKinds = std::to_array<KindSpec>({
     {"dateTimeInput", kDateTimeKeys, kField | kWritable, kInputValues},
     {"slider", kSliderKeys, kField | kWritable, kInputValues},
     {"filePicker", kFilePickerKeys, kField},
+    {"colorInput", kColorInputKeys, kField | kWritable, kInputValues},
     {"banner", kBannerKeys},
     {"badge", kBadgeKeys},
     {"progress", kProgressKeys},
@@ -4515,6 +4524,8 @@ private:
             static constexpr std::array<std::string_view, 3> kInputAligns = {"start", "center", "end"};
             checkChoice(node, "align", kInputAligns);
             checkMultilineExtras(node);
+        } else if (node.kind == "colorInput") {
+            checkColorInput(node);
         } else if (node.kind == "select") {
             static constexpr std::array<std::string_view, 2> kStale = {"clear", "keep"};
             checkChoice(node, "onStale", kStale);
@@ -5046,6 +5057,33 @@ private:
         }
         if (!listed(kStyles, *name)) {
             refuse(pointerAppend(node.path, "style"), "`" + *name + "` is not one of the values of `style`");
+        }
+    }
+
+    // A literal colour that is not `#rrggbb`: the input's `value`, or a literal swatch, a text or a `{color, label}`
+    // record. A computed one is judged when it is lowered.
+    static void checkColorInput(DocNode const& node) {
+        if (ExprPtr const value = node.prop("value"); value != nullptr && value->kind == ExprKind::Literal) {
+            std::string const* const text = value->literal.asString();
+            if (!value->literal.isNull() && (text == nullptr || (!text->empty() && !isHexColorLiteral(*text)))) {
+                refuse(value->path, "a colour input's `value` is `#rrggbb`, or null or \"\" for none");
+            }
+        }
+        ExprPtr const swatches = node.prop("swatches");
+        if (swatches == nullptr || swatches->kind != ExprKind::Literal) {
+            return;
+        }
+        ValueList const* const list = swatches->literal.asList();
+        if (list == nullptr) {
+            refuse(swatches->path,
+                   "a colour input's `swatches` is a list of `#rrggbb` texts or `{color, label}` records");
+        }
+        for (Value const& swatch : *list) {
+            Value const* const color = swatch.asRecord() != nullptr ? swatch.field("color") : &swatch;
+            std::string const* const text = color != nullptr ? color->asString() : nullptr;
+            if (text == nullptr || !isHexColorLiteral(*text)) {
+                refuse(swatches->path, "a swatch is a `#rrggbb` text or a record whose `color` is one");
+            }
         }
     }
 

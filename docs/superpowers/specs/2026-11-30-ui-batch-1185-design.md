@@ -228,8 +228,9 @@ Document kind `colorInput`, an input: it takes the inputs' common keys and eleme
 - The loader refuses a literal `value` or swatch that is not `#rrggbb`. A computed one is reported once and left out.
 - View tree `ui::ColorInput` (`colorInput`): `value`, `swatches`, `onChange`, `onCommit`, and a `ColorInputWidget`
   backend contract. Qt Quick draws a preview square, the hex field and a row of swatch buttons, each named by its
-  label or hex. The terminal draws the hex field and the swatches as a `select`. The recording and echoing backends
-  record them.
+  label or hex. The terminal draws the hex field, names the swatch the colour matches after the text, and steps through the
+  swatches with Up and Down as a `select` steps through its options: a field that draws a second widget for the
+  swatches would take a focus stop of its own. The recording and echoing backends record them.
 - Custom-screen checks: `colorInput.onChange` and `onCommit` are `EventClass::Press`.
 
 Spec: `document.md` (kind table; "the six inputs" becomes seven), `view_tree.md`, `interpreter.md`,

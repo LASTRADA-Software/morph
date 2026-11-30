@@ -1002,7 +1002,14 @@ ui::Screen paletteScreen() {
                           .key("Ctrl+Shift+C", ui::set(checked, true))
                           .key("Alt+X", ui::set(checked, false));
 
-        return ui::column({inputs, layout, menus, overlays, lists, feedback, forms, common,
+        auto tint =
+            ui::colorInput({.value = choice,
+                            .label = "Tint",
+                            .swatches = ui::list({"#ff0000", ui::obj({{"color", "#00ff00"}, {"label", "Green"}})}),
+                            .onChange = ui::set(choice, "x"),
+                            .onCommit = ui::set(checked, true)});
+
+        return ui::column({inputs, tint, layout, menus, overlays, lists, feedback, forms, common,
                            ui::button({.icon = "x"}).a11y(ui::t("lims.close", "Close"), {})});
     });
 }
@@ -1313,7 +1320,8 @@ TEST_CASE("nodes and commands accept JSON no builder spells", "[ui][author]") {
 }
 
 TEST_CASE("accessibility: inputs have a label or an a11y name", "[ui][author][a11y]") {
-    for (std::string const kind : {"textInput", "dateTimeInput", "slider", "select", "checkbox", "filePicker"}) {
+    for (std::string const kind :
+         {"textInput", "dateTimeInput", "slider", "select", "checkbox", "filePicker", "colorInput"}) {
         CAPTURE(kind);
         auto const bare = accessibility(R"({"vocab": "ui/1", "id": "a", "view": {"kind": ")" + kind + R"("}})");
         REQUIRE(bare.has_value());

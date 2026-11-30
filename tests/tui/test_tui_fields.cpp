@@ -28,6 +28,7 @@ using core::tui::Modifier;
 using morph::time::DateTime;
 using morph::time::Timestamp;
 using morph::tui::detail::ButtonImpl;
+using morph::tui::detail::ColorInputImpl;
 using morph::tui::detail::DateTimeInputImpl;
 using morph::tui::detail::Direction;
 using morph::tui::detail::FilePickerImpl;
@@ -1163,4 +1164,62 @@ TEST_CASE("tui fields: a field narrower than a text it was given draws the text'
     auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
     input->setText("Ease, finished product of a lot of letters");
     CHECK(harness.draw() == Rows{"Ease, fin…"});
+}
+
+TEST_CASE("tui fields: a colour field reads a typed colour on Enter and reports it once as change and commit",
+          "[tui][fields][color]") {
+    Harness harness{30, 1};
+    auto const field = harness.make<ColorInputImpl>(nullptr);
+    std::vector<std::string> events;
+    field->setOnChange([&](std::string const& colour) { events.push_back("change " + colour); });
+    field->setOnCommit([&](std::string const& colour) { events.push_back("commit " + colour); });
+    field->setValue("#336699");
+    CHECK(harness.draw().front().starts_with("#336699"));
+    CHECK(events.empty());
+
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::End, Modifier::Ctrl));
+    static_cast<void>(harness.send(chord('u', Modifier::Ctrl)));
+    static_cast<void>(harness.type("FF8800"));
+    CHECK(events.empty());
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(events == std::vector<std::string>{"change #ff8800", "commit #ff8800"});
+    CHECK(harness.draw().front().starts_with("#ff8800"));
+}
+
+TEST_CASE("tui fields: a colour field marks text that is not a colour and reports nothing", "[tui][fields][color]") {
+    Harness harness{30, 1};
+    auto const field = harness.make<ColorInputImpl>(nullptr);
+    int events = 0;
+    field->setOnChange([&](std::string const&) { ++events; });
+    field->setOnCommit([&](std::string const&) { ++events; });
+    harness.focus(*field);
+    static_cast<void>(harness.type("#12"));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(events == 0);
+    CHECK(harness.draw().front().back() == '!');
+    CHECK(field->accessibleDescription().contains("not a colour: `#12`"));
+    field->setValue("#102030");
+    CHECK(events == 0);
+    CHECK(field->accessibleDescription().empty());
+    CHECK(harness.draw().front().back() != '!');
+}
+
+TEST_CASE("tui fields: Up and Down step through the swatches and name the one the colour matches",
+          "[tui][fields][color]") {
+    Harness harness{30, 1};
+    auto const field = harness.make<ColorInputImpl>(nullptr);
+    std::vector<std::string> committed;
+    field->setOnCommit([&](std::string colour) { committed.push_back(std::move(colour)); });
+    field->setSwatches({{.color = "#ff0000", .label = "Red"}, {.color = "#00ff00", .label = ""}});
+    field->setValue("#ff0000");
+    CHECK(harness.draw().front().contains("[Red]"));
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::Down));
+    CHECK(committed == std::vector<std::string>{"#00ff00"});
+    CHECK(harness.draw().front().contains("[#00ff00]"));
+    static_cast<void>(harness.key(KeyCode::Down));
+    CHECK(committed.back() == "#ff0000");
+    static_cast<void>(harness.key(KeyCode::Up));
+    CHECK(committed.back() == "#00ff00");
 }

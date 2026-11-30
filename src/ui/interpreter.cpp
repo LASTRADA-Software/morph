@@ -308,8 +308,8 @@ void headCommandLists(Document const& doc, std::vector<Commands const*>& lists) 
 }
 
 [[nodiscard]] bool statefulKind(std::string_view kind) {
-    static constexpr std::array<std::string_view, 12> kStateful = {
-        "textInput", "checkbox", "select", "dateTimeInput", "slider",     "filePicker",
+    static constexpr std::array<std::string_view, 13> kStateful = {
+        "textInput", "checkbox", "select", "dateTimeInput", "slider",     "filePicker", "colorInput",
         "dialog",    "drawer",   "table",  "form",          "collection", "wizard",
     };
     return listed(kStateful, kind);

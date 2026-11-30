@@ -167,6 +167,29 @@ public:
     [[nodiscard]] std::string shownText() const override;
 };
 
+class ColorInputImpl final : public FieldItemWidget<ui::ColorInputWidget> {
+public:
+    ColorInputImpl(Context& context, ui::ContainerWidget* parent);
+    void setValue(std::string_view value) override;
+    void setSwatches(std::vector<ui::ColorSwatch> const& swatches) override;
+    void setOnChange(std::function<void(std::string)> onChange) override { _onChange = std::move(onChange); }
+    void setOnCommit(std::function<void(std::string)> onCommit) override { _onCommit = std::move(onCommit); }
+    void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
+    [[nodiscard]] std::string shownText() const override;
+
+private:
+    /// @brief Reads text typed into the hex field: a colour is shown and reported, any other text is refused with
+    ///        its message and reports nothing.
+    /// @param text The text.
+    void typed(QString const& text);
+    /// @brief Shows a colour the user chose or typed, then reports it as a change and a commit.
+    /// @param colour The colour, `#rrggbb`.
+    void chosen(std::string const& colour);
+
+    std::function<void(std::string)> _onChange;
+    std::function<void(std::string)> _onCommit;
+};
+
 /// A path for a URL a file dialog or a drop gives: the local file of a `file:` URL, else the text itself.
 [[nodiscard]] std::string localPath(QString const& url);
 

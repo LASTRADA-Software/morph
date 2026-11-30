@@ -1353,6 +1353,24 @@ Widget& Mounter::mountKind(reactive::Scope& scope, FilePicker const& spec, Conta
     return widget;
 }
 
+Widget& Mounter::mountKind(reactive::Scope& scope, ColorInput const& spec, ContainerWidget* parent) {
+    ColorInputWidget& widget = scope.adopt(_backend->createColorInput(parent));
+    applyCommon(scope, widget, spec.common);
+    applyField(scope, widget, spec.field);
+    // The swatches before the value, so a value that is one of them is shown as chosen; an input with none is not
+    // told so.
+    if (spec.swatches.isBound() || !spec.swatches.constant().empty()) {
+        bind(scope, spec.swatches,
+             [&widget](std::vector<ColorSwatch> const& swatches) { widget.setSwatches(swatches); });
+    }
+    widget.setOnChange(inputEvent(spec.onChange, controlled(scope, spec.value, [&widget](std::string const& value) {
+                                      widget.setValue(value);
+                                  })));
+    widget.setOnCommit(event(spec.onCommit));
+    applyCaption(scope, widget, spec.label, spec.showLabel);
+    return widget;
+}
+
 }  // namespace morph::ui::detail
 
 namespace morph::ui {

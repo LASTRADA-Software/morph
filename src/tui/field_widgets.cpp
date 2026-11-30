@@ -13,6 +13,7 @@
 #include <format>
 #include <memory>
 #include <morph/ui/date_pattern.hpp>
+#include <morph/ui/hex_color.hpp>
 #include <morph/ui/text_cursor.hpp>
 #include <morph/ui/theme.hpp>
 #include <stdexcept>
@@ -672,6 +673,124 @@ void FilePickerImpl::pick() {
     if (handler) {
         handler(std::move(path));
     }
+}
+
+void ColorInputImpl::setValue(std::string_view value) {
+    if (value != _field->text()) {
+        _field->setText(value);
+    }
+    _committed = std::string{value};
+    _refused.clear();
+    refresh();
+}
+
+void ColorInputImpl::setSwatches(std::vector<ui::ColorSwatch> const& swatches) {
+    _swatches = swatches;
+    refresh();
+}
+
+ui::ColorSwatch const* ColorInputImpl::matching() const {
+    auto const colour = ui::parseHexColor(_field->text());
+    if (!colour) {
+        return nullptr;
+    }
+    auto const found = std::ranges::find(_swatches, *colour, &ui::ColorSwatch::color);
+    return found == _swatches.end() ? nullptr : &*found;
+}
+
+std::string ColorInputImpl::accessibleDescription() const {
+    std::string text = TuiField::accessibleDescription();
+    if (!_refused.empty()) {
+        std::string const message = ui::notAColorMessage(_refused);
+        text = text.empty() ? message : message + "\n" + text;
+    }
+    return text;
+}
+
+std::string ColorInputImpl::probeText() const { return std::string{_field->text()}; }
+
+::core::tui::Size ColorInputImpl::controlSize() const {
+    int longest = 0;
+    for (ui::ColorSwatch const& swatch : _swatches) {
+        longest = std::max(longest, displayWidth(swatch.label.empty() ? swatch.color : swatch.label));
+    }
+    // `#rrggbb` and a cell for the cursor, then the swatch's name between brackets.
+    return withCaption({.width = 9 + (longest > 0 ? longest + 3 : 0), .height = 1});
+}
+
+void ColorInputImpl::paintControl(::core::tui::Canvas& canvas) {
+    auto control = paintCaption(canvas);
+    paintElidedField(*_field, *this, actionable(), control, false, true, marksWidth());
+    if (ui::ColorSwatch const* const swatch = matching()) {
+        std::string const name = "[" + (swatch->label.empty() ? swatch->color : swatch->label) + "]";
+        int const x = displayWidth(_field->text()) + 2;
+        if (x + displayWidth(name) <= control.width() - marksWidth()) {
+            control.putString(0, x, name, control.theme().textMuted);
+        }
+    }
+    paintMarks(control);
+}
+
+void ColorInputImpl::edited() {
+    _refused.clear();
+    refresh();
+}
+
+void ColorInputImpl::left() {
+    if (!_refused.empty() || _field->text() != _committed) {
+        commitTyped();
+    }
+}
+
+void ColorInputImpl::commitTyped() {
+    std::string const text{_field->text()};
+    if (std::optional<std::string> const colour = ui::parseHexColor(text)) {
+        commit(*colour);
+        return;
+    }
+    _refused = text;
+    refresh();
+}
+
+// The change handler may destroy this widget, so the commit handler is copied before either runs.
+void ColorInputImpl::commit(std::string const& colour) {
+    _field->setText(colour);
+    _committed = colour;
+    _refused.clear();
+    refresh();
+    auto const change = _onChange;
+    auto const commit = _onCommit;
+    if (change) {
+        change(colour);
+    }
+    if (commit) {
+        commit(colour);
+    }
+}
+
+std::optional<EventResult> ColorInputImpl::intercept(::core::tui::KeyEvent const& key) {
+    if (!isPlain(key) || _swatches.empty()) {
+        return std::nullopt;
+    }
+    if (key.key == KeyCode::Up) {
+        stepSwatch(-1);
+    } else if (key.key == KeyCode::Down) {
+        stepSwatch(1);
+    } else {
+        return std::nullopt;
+    }
+    return EventResult::Handled;
+}
+
+void ColorInputImpl::stepSwatch(int delta) {
+    ui::ColorSwatch const* const current = matching();
+    auto const count = static_cast<int>(_swatches.size());
+    int next = delta > 0 ? 0 : count - 1;
+    if (current != nullptr) {
+        next = static_cast<int>(current - _swatches.data()) + delta;
+        next = ((next % count) + count) % count;
+    }
+    commit(_swatches.at(static_cast<std::size_t>(next)).color);
 }
 
 }  // namespace morph::tui::detail
