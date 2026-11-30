@@ -20,6 +20,7 @@
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <morph/client/browser_files.hpp>
 #include <morph/client/mcp.hpp>
 #include <morph/client/shell.hpp>
 #include <morph/client/source.hpp>
@@ -44,6 +45,8 @@
 #include <QQuickWindow>
 #include <QString>
 #include <QTimer>
+#include <morph/qt_quick/backend.hpp>
+#include <morph/qt_quick/browser_files.hpp>
 #include <morph/qt_quick/frontend.hpp>
 #if MORPH_CLIENT_HAS_DICTATION
 #include <morph/qt/qt_dictation_recorder.hpp>
@@ -333,6 +336,31 @@ struct ShellFactory {
         // outlives the event loop; a page's runtime does not exit.
         static auto* const history = new morph::qt_quick::BrowserHistory{};  // NOLINT(cppcoreguidelines-owning-memory)
         options.history = history;
+        // The page has no file paths: a picked file is held here under a token, and a saved one goes through the
+        // browser's own save.
+        static auto const files = std::make_shared<morph::client::BrowserFileTable>();
+        options.browserFiles = files;
+        options.browserSaver = [](morph::client::BrowserFile const& file) {
+            morph::qt_quick::saveBrowserFile(file.name, file.mediaType, file.bytes);
+        };
+        if (auto* const quick = dynamic_cast<morph::qt_quick::Backend*>(&backend)) {
+            quick->setBrowserFileReleaser([](std::string const& shown) { files->release(shown); });
+            quick->setBrowserFilePicker([](std::function<void(std::vector<std::string>)> done) {
+                morph::qt_quick::pickBrowserFiles(
+                    {}, false, [done = std::move(done)](std::vector<morph::qt_quick::PickedFile> picked) {
+                        std::vector<std::string> tokens;
+                        tokens.reserve(picked.size());
+                        for (morph::qt_quick::PickedFile& file : picked) {
+                            tokens.push_back(files->add(morph::client::BrowserFile{
+                                .name = std::move(file.name),
+                                .mediaType = std::move(file.mediaType),
+                                .bytes = std::move(file.bytes),
+                            }));
+                        }
+                        done(std::move(tokens));
+                    });
+            });
+        }
 #endif
         if (exitAfterMount) {
             options.onMounted = quitOnceMounted(context, problems, mounted, grabbing ? grab : nullptr);

@@ -11,6 +11,19 @@ MorphField {
 
     property bool save: false
     property string path: ""
+    // Whether a page's own file input stands in for the dialog: on WebAssembly the dialog browses a file system of the
+    // page's, so the picker asks C++ for the browser's chooser first and falls back to the dialog without one. A
+    // picker that saves keeps the dialog.
+    property bool browserPicker: Qt.platform.os === "wasm"
+
+    // Opens the chooser: the browser's where there is one, else the platform's file dialog.
+    function browse() {
+        if (root.readOnly)
+            return
+        if (root.browserPicker && !root.save && root.question("browserPick", null))
+            return
+        dialog.open()
+    }
 
     // Reports a path as the dialog would.
     function pick(chosen: string) {
@@ -64,7 +77,7 @@ MorphField {
             Accessible.role: Accessible.Button
             Accessible.name: text
             enabled: !root.readOnly
-            onClicked: dialog.open()
+            onClicked: root.browse()
         }
     }
 

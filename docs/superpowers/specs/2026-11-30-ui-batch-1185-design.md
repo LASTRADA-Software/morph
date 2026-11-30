@@ -297,15 +297,18 @@ Spec: `document.md`, `view_tree.md` (images leave "Out of scope"), `interpreter.
 dialog browses Emscripten's in-memory file system, a "download" lands there unseen, and a dropped file has no path.
 This is inferred from the code; the commit's first step confirms it in a browser where one is available.
 
-- **Picked and dropped files become tokens.** Under `__EMSCRIPTEN__`, picking calls the browser's file input through
-  `EM_JS` (`<input type=file>` with `accept` and `multiple`). A drop onto a `dropZone` reads the event's `File`s. In
-  both cases the bytes go into a client-side table keyed by an opaque token, and the widget reports
-  `browser-file:<token>` where it reports a path elsewhere.
-- `pickedPath` resolves a token to its entry. `readFile` and the chunked `upload` read from it, and the entry is
-  released when its transfer ends or the screen closes.
+- **Picked files become tokens.** Under `__EMSCRIPTEN__`, picking calls the browser's file input through `EM_JS`
+  (`<input type=file>`). The bytes go into a client-side table keyed by an opaque token, and the widget reports
+  `browser-file:<token>` where it reports a path elsewhere. Reading the `File`s of a drop onto a `dropZone` into the
+  table is not built.
+- `readFile` and the chunked `upload` read the token's entry from the table and leave it, so a preview read followed
+  by an upload, and a retried upload, find the file. An entry is released when the picker that shows its token changes
+  to another value, is cleared or is destroyed with its screen, and on `signOut`.
 - `saveFile`/`download` build a `Blob` and click a temporary `<a download="name">`, which gives the browser's own save.
   `preview` keeps writing to the in-memory file system, since the client reads it back.
-- `MorphFilePicker.qml` asks the host to pick (a C++ invokable) when `Qt.platform.os === "wasm"`.
+- `MorphFilePicker.qml` asks the host to pick when `Qt.platform.os === "wasm"`: a relay question the widget answers
+  through `Backend::setBrowserFilePicker`, a hook the client sets, so `qt_quick` names no client type; the picker tells
+  the client when a value it showed is gone through `Backend::setBrowserFileReleaser`.
 - **Why `EM_JS` rather than `QFileDialog::getOpenFileContent`:** `qt_quick` does not link QtWidgets, and adding it to
   the browser build for two calls is a large dependency.
 - The token table and its lifetime sit behind an interface, unit-tested natively with a fake. The browser leg is

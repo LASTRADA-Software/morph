@@ -79,6 +79,24 @@ public:
     /// @return The class.
     [[nodiscard]] std::string widthClass() const override;
 
+    /// @brief What opens the browser's own file chooser for a file picker that opens files: on WebAssembly a page's
+    ///        file dialog browses a file system of its own, so the picker asks this instead, and gets back what the
+    ///        client holds for the file picked, in place of a path.
+    ///
+    /// The function is called from the user's press of the picker's button, and must start the chooser there: a
+    /// browser opens one only from a click. It calls its completion once, on the Qt event loop, with one token for
+    /// each file picked (none when the user cancelled); the picker reports the first as its path. A picker that saves,
+    /// and every picker while no function is set, uses the toolkit's file dialog.
+    /// @param picker Given the completion; empty goes back to the file dialog.
+    void setBrowserFilePicker(std::function<void(std::function<void(std::vector<std::string>)> done)> picker);
+
+    /// @brief Tells the client that a file picker no longer shows a value, so a token it held (see
+    ///        `setBrowserFilePicker`) can be released: the picker's value changed to another, or the picker was
+    ///        destroyed with its screen. The function gets whatever the picker showed, token or path, and ignores
+    ///        what is not a token.
+    /// @param releaser Given the value that went; empty tells nothing.
+    void setBrowserFileReleaser(std::function<void(std::string const&)> releaser);
+
     /// @copydoc ui::IViewBackend::setOnWidthClass
     void setOnWidthClass(std::function<void(std::string const&)> onWidthClass) override;
 

@@ -162,9 +162,21 @@ public:
 class FilePickerImpl final : public FieldItemWidget<ui::FilePickerWidget> {
 public:
     FilePickerImpl(Context& context, ui::ContainerWidget* parent, ui::FilePickerMode mode);
+    ~FilePickerImpl() override;
+    FilePickerImpl(FilePickerImpl const&) = delete;
+    FilePickerImpl& operator=(FilePickerImpl const&) = delete;
+    FilePickerImpl(FilePickerImpl&&) = delete;
+    FilePickerImpl& operator=(FilePickerImpl&&) = delete;
     void setPath(std::string_view path) override;
     void setOnPicked(std::function<void(std::string)> onPicked) override;
     [[nodiscard]] std::string shownText() const override;
+
+private:
+    /// Notes the value shown now: what it replaces is told to the client as gone.
+    void shows(std::string const& path);
+
+    std::string _shown;
+    Context::BrowserFileReleaser _release;
 };
 
 class ColorInputImpl final : public FieldItemWidget<ui::ColorInputWidget> {

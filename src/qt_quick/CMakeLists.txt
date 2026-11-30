@@ -105,6 +105,7 @@ set(MORPH_QT_QUICK_QML_IMPORT_DIR "${CMAKE_CURRENT_BINARY_DIR}" PARENT_SCOPE)
 # ── morph_qt_quick: morph's own code ────────────────────────────────────────
 add_library(morph_qt_quick STATIC
     backend.cpp
+    browser_files.cpp
     components.cpp
     containers.cpp
     context.cpp
@@ -135,6 +136,7 @@ target_sources(morph_qt_quick
     BASE_DIRS ${PROJECT_SOURCE_DIR}/include
     FILES
         ${PROJECT_SOURCE_DIR}/include/morph/qt_quick/backend.hpp
+        ${PROJECT_SOURCE_DIR}/include/morph/qt_quick/browser_files.hpp
         ${PROJECT_SOURCE_DIR}/include/morph/qt_quick/browser_history.hpp
         ${PROJECT_SOURCE_DIR}/include/morph/qt_quick/components.hpp
         ${PROJECT_SOURCE_DIR}/include/morph/qt_quick/frontend.hpp

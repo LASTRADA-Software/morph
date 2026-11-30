@@ -300,6 +300,8 @@ public:
                 });
             },
             [this] { signOut(); }, [this](std::string const& text) { problem(text); });
+        _application->setBrowserFiles(_options.browserFiles);
+        _application->setBrowserSaver(_options.browserSaver);
         _application->setLocaleSink([this, alive = std::weak_ptr<bool>{_alive}](std::string const& locale) {
             auto const live = alive.lock();
             if (live == nullptr || !*live) {
@@ -1922,27 +1924,76 @@ bool ApplicationHost::signIn(ui::Value const& reply) {
 }
 
 void ApplicationHost::signOut() {
+    // A signed-out client holds no file the user picked.
+    if (_browserFiles) {
+        _browserFiles->releaseAll();
+    }
     if (_signedOut) {
         _signedOut();
     }
 }
 
+void ApplicationHost::setBrowserFiles(std::shared_ptr<IBrowserFiles> files) { _browserFiles = std::move(files); }
+
+void ApplicationHost::setBrowserSaver(std::function<void(BrowserFile const&)> saver) {
+    _browserSaver = std::move(saver);
+}
+
+namespace {
+
+/// The first file of a command's `file`: a token the table of the browser's files holds, with the file it stands for.
+struct BrowserPick {
+    std::string token;
+    BrowserFile const* file = nullptr;
+};
+
+std::optional<BrowserPick> browserPick(IBrowserFiles const* table, ui::Value const& file) {
+    if (table == nullptr) {
+        return std::nullopt;
+    }
+    ui::ValueList const* const list = file.asList();
+    ui::Value const& first = list != nullptr && !list->empty() ? list->front() : file;
+    std::string const* const text = first.asString();
+    if (text == nullptr || !isBrowserFileToken(*text)) {
+        return std::nullopt;
+    }
+    return BrowserPick{.token = *text, .file = table->find(*text)};
+}
+
+}  // namespace
+
 bool ApplicationHost::uploadFor(ui::UploadRequest const& request, std::function<void(ui::Value)> progress,
                                 std::function<void(std::expected<ui::Value, std::string>)> done) {
     auto const files = _source->files();
-    auto const path = pickedPath(request.file);
-    if (!files || !path) {
+    if (!files) {
         return false;
     }
-    std::ifstream input{*path, std::ios::binary};
-    if (!input) {
-        done(std::unexpected("cannot read " + path->string()));
-        return true;
+    std::string name;
+    std::string bytes;
+    if (std::optional<BrowserPick> const picked = browserPick(_browserFiles.get(), request.file)) {
+        if (picked->file == nullptr) {
+            done(std::unexpected("the picked file is no longer available"));
+            return true;
+        }
+        // The table keeps the file, since a retry or a later read needs it: the upload takes a copy.
+        name = picked->file->name;
+        bytes = picked->file->bytes;
+    } else {
+        auto const path = pickedPath(request.file);
+        if (!path) {
+            return false;
+        }
+        std::ifstream input{*path, std::ios::binary};
+        if (!input) {
+            done(std::unexpected("cannot read " + path->string()));
+            return true;
+        }
+        name = path->filename().string();
+        bytes.assign(std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{});
     }
-    std::string bytes{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
     files->upload(
-        ui::FileInfo{.name = path->filename().string(), .type = "application/octet-stream", .size = 0},
-        std::move(bytes), request.modelType, request.action,
+        ui::FileInfo{.name = std::move(name), .type = "application/octet-stream", .size = 0}, std::move(bytes),
+        request.modelType, request.action,
         [progress = std::move(progress)](double fraction) {
             if (progress) {
                 // An exact fraction at two places: a document's values are never floating point.
@@ -1966,20 +2017,48 @@ bool ApplicationHost::download(ui::Value const& file, std::string const& option,
         return false;
     }
     std::string const* const suggested = name.asString();
-    files->download(*ref, {},
-                    [directory = _downloads, suggested = suggested == nullptr ? std::string{} : *suggested,
-                     done = std::move(done)](std::expected<ui::DownloadedFile, std::string> got) {
-                        if (!got) {
-                            done(std::unexpected(got.error()));
-                            return;
-                        }
-                        done(save(directory, suggested, got->name, got->bytes));
-                    });
+    files->download(
+        *ref, {},
+        [directory = _downloads, suggested = suggested == nullptr ? std::string{} : *suggested, saver = _browserSaver,
+         done = std::move(done)](std::expected<ui::DownloadedFile, std::string> got) {
+            if (!got) {
+                done(std::unexpected(got.error()));
+                return;
+            }
+            if (saver) {
+                // The browser's own save, under the suggested name when there is one.
+                BrowserFile saved;
+                saved.name = suggested.empty() ? got->name : suggested;
+                saved.mediaType = got->type;
+                saved.bytes = std::move(got->bytes);
+                saver(saved);
+                done(ui::Value{saved.name});
+                return;
+            }
+            done(save(directory, suggested, got->name, got->bytes));
+        });
     return true;
 }
 
 bool ApplicationHost::readFile(ui::Value const& file, std::size_t maxBytes,
                                std::function<void(std::expected<ui::InlineFile, std::string>)> done) {
+    if (std::optional<BrowserPick> const picked = browserPick(_browserFiles.get(), file)) {
+        if (picked->file == nullptr) {
+            done(std::unexpected("the picked file is no longer available"));
+            return true;
+        }
+        if (picked->file->bytes.size() > maxBytes) {
+            done(std::unexpected(picked->file->name + " is " + std::to_string(picked->file->bytes.size()) +
+                                 " bytes, over the " + std::to_string(maxBytes) + "-byte inline cap"));
+            return true;
+        }
+        ui::InlineFile read;
+        read.name = picked->file->name;
+        read.mediaType = picked->file->mediaType;
+        read.bytes = picked->file->bytes;
+        done(std::move(read));
+        return true;
+    }
     auto const path = pickedPath(file);
     if (!path) {
         return false;
@@ -2033,6 +2112,11 @@ bool ApplicationHost::saveFile(ui::InlineFile const& file, std::string const& op
                                std::function<void(std::expected<ui::Value, std::string>)> done) {
     if (option == "preview") {
         return false;
+    }
+    if (_browserSaver) {
+        _browserSaver(BrowserFile{.name = file.name, .mediaType = file.mediaType, .bytes = file.bytes});
+        done(ui::Value{file.name});
+        return true;
     }
     done(save(_downloads, file.name, file.name, file.bytes));
     return true;

@@ -26,6 +26,14 @@ void Backend::setOnWidthClass(std::function<void(std::string const&)> onWidthCla
     _context->setOnWidthClass(std::move(onWidthClass));
 }
 
+void Backend::setBrowserFilePicker(std::function<void(std::function<void(std::vector<std::string>)> done)> picker) {
+    _context->setBrowserFilePicker(std::move(picker));
+}
+
+void Backend::setBrowserFileReleaser(std::function<void(std::string const&)> releaser) {
+    _context->setBrowserFileReleaser(std::move(releaser));
+}
+
 bool Backend::copyText(std::string_view text) {
     QClipboard* const clipboard = QGuiApplication::clipboard();
     if (clipboard == nullptr) {

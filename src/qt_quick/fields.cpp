@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <QAccessible>
+#include <QPointer>
 #include <QQmlContext>
 #include <QQmlProperty>
 #include <QQuickItem>
@@ -19,6 +20,7 @@
 #include <utility>
 
 #include "qt_quick/kinds.hpp"
+#include "qt_quick/relay.hpp"
 
 namespace morph::qt_quick::detail {
 
@@ -586,13 +588,48 @@ std::string localPath(QString const& url) {
 
 FilePickerImpl::FilePickerImpl(Context& context, ui::ContainerWidget* parent, ui::FilePickerMode mode)
     : FieldItemWidget{context, QStringLiteral("MorphFilePicker"), parent,
-                      QVariantMap{{QStringLiteral("save"), mode == ui::FilePickerMode::Save}}} {}
+                      QVariantMap{{QStringLiteral("save"), mode == ui::FilePickerMode::Save}}} {
+    // The browser's own chooser, when the embedder gave one: asked from the press, so the chooser opens inside the
+    // user's click. The answer comes later, perhaps after this widget is gone, so it goes through the relay, which
+    // calls nothing once the widget has been destroyed.
+    relay().answer(QStringLiteral("browserPick"), [this, &context](QVariant const&) {
+        auto const& pick = context.browserFilePicker();
+        if (!pick) {
+            return false;
+        }
+        QPointer<Relay> const relay = &this->relay();
+        pick([relay](std::vector<std::string> const& tokens) {
+            if (relay != nullptr && !tokens.empty()) {
+                relay->fire(QStringLiteral("picked"), toQString(tokens.front()));
+            }
+        });
+        return true;
+    });
+}
 
-void FilePickerImpl::setPath(std::string_view path) { write("path", toQString(path)); }
+FilePickerImpl::~FilePickerImpl() {
+    if (_release && !_shown.empty()) {
+        _release(_shown);
+    }
+}
+
+void FilePickerImpl::shows(std::string const& path) {
+    _release = context().browserFileReleaser();
+    if (path != _shown && !_shown.empty() && _release) {
+        _release(_shown);
+    }
+    _shown = path;
+}
+
+void FilePickerImpl::setPath(std::string_view path) {
+    shows(std::string{path});
+    write("path", toQString(path));
+}
 
 void FilePickerImpl::setOnPicked(std::function<void(std::string)> onPicked) {
     relay().on(QStringLiteral("picked"), [this, onPicked = std::move(onPicked)](QVariant const& payload) {
         std::string path = localPath(payload.toString());
+        shows(path);
         write("path", toQString(path));
         if (onPicked) {
             onPicked(std::move(path));

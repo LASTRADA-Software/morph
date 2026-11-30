@@ -123,6 +123,19 @@ public:
     /// The host item's width class: its width in `Theme.unitWidth`s, classed by `ui::widthClassOf`.
     [[nodiscard]] std::string const& widthClass() const noexcept { return _widthClass; }
 
+    /// What opens the browser's file chooser and gives back a token for each file picked.
+    using BrowserFilePicker = std::function<void(std::function<void(std::vector<std::string>)>)>;
+
+    /// What opens the browser's file chooser; empty when the embedder gave none.
+    [[nodiscard]] BrowserFilePicker const& browserFilePicker() const noexcept { return _browserFilePicker; }
+    void setBrowserFilePicker(BrowserFilePicker picker) { _browserFilePicker = std::move(picker); }
+
+    /// What a file picker tells that a path it showed is gone: it changed to another value, or the picker was
+    /// destroyed.
+    using BrowserFileReleaser = std::function<void(std::string const&)>;
+    [[nodiscard]] BrowserFileReleaser const& browserFileReleaser() const noexcept { return _browserFileReleaser; }
+    void setBrowserFileReleaser(BrowserFileReleaser releaser) { _browserFileReleaser = std::move(releaser); }
+
     /// Registers the one listener told of each later change of `widthClass()`; empty clears it.
     void setOnWidthClass(std::function<void(std::string const&)> onWidthClass) {
         _onWidthClass = std::move(onWidthClass);
@@ -155,6 +168,8 @@ private:
     std::map<QString, std::unique_ptr<QQmlComponent>> _components;
     std::string _widthClass;
     std::function<void(std::string const&)> _onWidthClass;
+    BrowserFilePicker _browserFilePicker;
+    BrowserFileReleaser _browserFileReleaser;
     // What the roots item reports its width in units through.
     Relay* _rootsRelay = nullptr;
     std::set<std::pair<std::string, std::string>> _undeclared;

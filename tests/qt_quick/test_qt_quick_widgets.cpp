@@ -1201,6 +1201,105 @@ TEST_CASE(
     CHECK(events == std::vector<std::string>{"region a"});
 }
 
+TEST_CASE("qt_quick widgets: a width fit with a zoom is as wide as it is drawn, and a cover fit cuts what overflows",
+          "[qt_quick][image]") {
+    Scene scene;
+    auto image = scene.backend().createImage(nullptr);
+    image->setRegions({
+        {.id = "in", .x = 0, .y = 0, .width = 10, .height = 10},
+        {.id = "out", .x = 500, .y = 0, .width = 10, .height = 10},
+    });
+    image->setSource(
+        {.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes(pngBytes(40, 20)), .mediaType = "image/png"});
+    image->setFit(ui::ImageFit::Width);
+    image->setScale(3.0);
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(*image);
+    REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+    // The item is the drawn size, three times the width it fills, and not the width its container gave it.
+    double const available = item.property("availableWidth").toDouble();
+    double const fills = available > 0 ? available : 40.0;
+    CHECK(item.implicitWidth() == Catch::Approx(fills * 3.0));
+    CHECK(item.implicitHeight() == Catch::Approx(fills * 3.0 / 2.0));
+    CHECK(item.width() == Catch::Approx(item.implicitWidth()));
+    CHECK_FALSE(item.clip());
+
+    image->setFit(ui::ImageFit::Cover);
+    item.setWidth(100);
+    item.setHeight(100);
+    scene.settle();
+    CHECK(item.clip());
+    // A region the cut leaves outside the item is neither drawn nor reachable by focus.
+    auto const regions = itemsNamed(item, QStringLiteral("region"));
+    REQUIRE(regions.size() == 2);
+    CHECK(regions.front()->isVisible());
+    CHECK_FALSE(regions.back()->isVisible());
+}
+
+TEST_CASE("qt_quick widgets: a file picker tells the client when the value it showed is gone",
+          "[qt_quick][browser-files]") {
+    Scene scene;
+    std::vector<std::string> released;
+    scene.backend().setBrowserFileReleaser([&released](std::string const& shown) { released.push_back(shown); });
+    {
+        auto picker = scene.backend().createFilePicker(nullptr, ui::FilePickerMode::Open);
+        picker->setOnPicked([](std::string const&) {});
+        picker->setPath("browser-file:1");
+        CHECK(released.empty());
+        picker->setPath("browser-file:1");  // the same value again: nothing went
+        CHECK(released.empty());
+        picker->setPath("browser-file:2");
+        CHECK(released == std::vector<std::string>{"browser-file:1"});
+        base(*picker).call("pick", QStringLiteral("browser-file:3"));
+        CHECK(released == std::vector<std::string>{"browser-file:1", "browser-file:2"});
+        picker->setPath("");
+        CHECK(released.back() == "browser-file:3");
+        picker->setPath("browser-file:4");
+        CHECK(released.size() == 3);  // nothing was shown before it, so nothing went
+    }
+    // The picker goes with its screen, and takes the value it showed with it.
+    CHECK(released.size() == 4);
+    CHECK(released.back() == "browser-file:4");
+}
+
+TEST_CASE("qt_quick widgets: a file picker asks the browser's chooser, and reports the token it answers",
+          "[qt_quick][browser-files]") {
+    Scene scene;
+    auto picker = scene.backend().createFilePicker(nullptr, ui::FilePickerMode::Open);
+    std::vector<std::string> picked;
+    picker->setOnPicked([&picked](std::string const& path) { picked.push_back(path); });
+    int asked = 0;
+    std::function<void(std::vector<std::string>)> finish;
+    scene.backend().setBrowserFilePicker([&asked, &finish](std::function<void(std::vector<std::string>)> done) {
+        ++asked;
+        finish = std::move(done);
+    });
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(*picker);
+    // Native builds do not run on a page, so the page's input is turned on here.
+    item.setProperty("browserPicker", true);
+    base(*picker).call("browse");
+    CHECK(asked == 1);
+    CHECK(picked.empty());
+    REQUIRE(finish);
+    finish({"browser-file:7", "browser-file:8"});
+    CHECK(picked == std::vector<std::string>{"browser-file:7"});
+    CHECK(base(*picker).shownText() == "browser-file:7");
+
+    // A read-only picker opens nothing.
+    picker->setReadOnly(true);
+    base(*picker).call("browse");
+    CHECK(asked == 1);
+
+    // An answer that arrives after the picker is gone reports nothing.
+    picker->setReadOnly(false);
+    base(*picker).call("browse");
+    CHECK(asked == 2);
+    picker.reset();
+    finish({"browser-file:9"});
+    CHECK(picked.size() == 1);
+}
+
 TEST_CASE("qt_quick widgets: the field state shows errors, required, stale", "[qt_quick]") {
     Scene scene;
     auto text = scene.backend().createText(nullptr);
