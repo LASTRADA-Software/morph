@@ -267,7 +267,11 @@ function(morph_add_rung)
         add_library(ladder_${_rung}_screens STATIC ${_screen_sources})
         add_library(morph::ladder_${_rung}_screens ALIAS ladder_${_rung}_screens)
         target_include_directories(ladder_${_rung}_screens PUBLIC "${_dir}/screens")
-        target_link_libraries(ladder_${_rung}_screens PUBLIC morph::morph morph::ladder_${_rung}_lib)
+        # The rung's library through the same link spec every other consumer uses: CMake 3.28 refuses one
+        # library linked plain and whole-archive in the same link, and the screens' PUBLIC link reaches every
+        # target that links them.
+        _morph_rung_lib_link_spec(_lib_link ${_rung})
+        target_link_libraries(ladder_${_rung}_screens PUBLIC morph::morph "${_lib_link}")
         target_compile_features(ladder_${_rung}_screens PUBLIC cxx_std_23)
         apply_warnings(ladder_${_rung}_screens)
         apply_bigobj(ladder_${_rung}_screens)
@@ -293,11 +297,15 @@ function(morph_add_rung)
         file(GLOB_RECURSE _server_sources CONFIGURE_DEPENDS "${_dir}/src/server/*.cpp")
         if(_server_sources AND TARGET ladder_${_rung}_lib)
             add_executable(ladder_${_rung}_server ${_server_sources})
-            target_link_libraries(ladder_${_rung}_server PRIVATE
-                morph::ladder_${_rung}_lib morph::qt morph_qt_impl Qt6::Core)
+            target_link_libraries(ladder_${_rung}_server PRIVATE morph::qt morph_qt_impl Qt6::Core)
             # The server serves the rung's screens beside its models (spec 4 §1), so a generic client opens them.
+            # The screens bring the rung's library whole-archive; naming it here too would put it on the link line
+            # twice, and every object in it would be defined twice.
             if(TARGET ladder_${_rung}_screens)
                 target_link_libraries(ladder_${_rung}_server PRIVATE morph::ladder_${_rung}_screens)
+            else()
+                _morph_rung_lib_link_spec(_lib_link ${_rung})
+                target_link_libraries(ladder_${_rung}_server PRIVATE "${_lib_link}")
             endif()
             target_compile_features(ladder_${_rung}_server PRIVATE cxx_std_23)
             apply_bigobj(ladder_${_rung}_server)
@@ -574,11 +582,7 @@ function(_morph_rung_screen_tests _rung _dir)
         morph::ladder_${_rung}_screens morph::client morph::ladder_testkit)
     target_include_directories(ladder_${_rung}_screen_tests PRIVATE "${_dir}/tests")
     if(TARGET ladder_${_rung}_lib)
-        # As for ladder_<rung>_tests: the schema TU registers its migrations
-        # from a static initializer that nothing else references.
-        _morph_rung_lib_link_spec(_lib_link ${_rung})
-        target_link_libraries(ladder_${_rung}_screen_tests PRIVATE
-            "${_lib_link}")
+        # The rung's library arrives whole-archive through the screens' link.
         # Lightweight's headers do not meet this project's warnings: system headers here, as for the rung's tests.
         get_target_property(_lightweight_includes Lightweight::Lightweight INTERFACE_INCLUDE_DIRECTORIES)
         if(_lightweight_includes)
@@ -621,9 +625,6 @@ function(_morph_rung_render_smoke _rung _dir)
         morph::ladder_${_rung}_screens morph::client morph::qt_quick morph::ladder_testkit morph_test_main)
     target_include_directories(ladder_${_rung}_render_smoke PRIVATE "${_dir}/tests")
     if(TARGET ladder_${_rung}_lib)
-        _morph_rung_lib_link_spec(_lib_link ${_rung})
-        target_link_libraries(ladder_${_rung}_render_smoke PRIVATE
-            "${_lib_link}")
         get_target_property(_lightweight_includes Lightweight::Lightweight INTERFACE_INCLUDE_DIRECTORIES)
         if(_lightweight_includes)
             target_include_directories(ladder_${_rung}_render_smoke SYSTEM PRIVATE ${_lightweight_includes})

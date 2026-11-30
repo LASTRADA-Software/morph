@@ -50,11 +50,13 @@ env:
   # permissions: block and its "Add NuGet source" step, which is what
   # actually defines the `github` source this string names).
   VCPKG_BINARY_SOURCES: "clear;nuget,github,readwrite"
-  # One compiler cache for every Linux job. Each job restores the entry that
-  # master's last run published (.github/actions/sccache-setup), and on a push
-  # to master uploads the entries its build used (sccache-upload); the
-  # sccache-publish job merges those into the next entry and deletes the old
-  # one. Pull requests only read it. The entries are this run's working set,
+  # The sccache compiler cache, for the coverage job only: every other Linux
+  # job builds in the shared CI image against a pace seed, which coverage
+  # cannot use because pace-cc binds coverage objects to the checkout root.
+  # The job restores the entry that master's last run published
+  # (.github/actions/sccache-setup), and on a push to master uploads the
+  # entries its build used (sccache-upload); the sccache-publish job turns
+  # those into the next entry and deletes the old one. Pull requests only read it. The entries are this run's working set,
   # so the cache tracks what CI builds now instead of accumulating.
   SCCACHE_DIR: /home/runner/.cache/sccache
   # Local cap only: it must exceed the published entry, or sccache evicts part
@@ -792,21 +794,13 @@ jobs:
           # CONFIG packages, not through CPM (examples/bank/CMakeLists.txt's
           # comment on the identical fetch) — without these, configure fails
           # the moment MORPH_BUILD_LADDER=ON pulls Lightweight in.
-          # Dropped from this step by mistake when it was renamed from
-          # "Install Qt6 WebSockets" to "Install ODBC + SQLite driver" —
-          # every other job that builds the ladder on Linux (Application
-          # ladder, all optional features) already carries this pair.
           # libpulse0: aqtinstall's libQt6Multimedia links libpulse.so.0, which the
           # runner image does not carry.
           sudo apt-get install -y libgl1-mesa-dev unixodbc-dev libsqliteodbc libyaml-cpp-dev libzip-dev libpulse0
 
       # Not the distro's Qt: examples/common/CMakeLists.txt requires 6.5+
-      # and Ubuntu 24.04 still ships 6.4.2 -- the identical gap the "all optional
-      # features" and "Application ladder" jobs' own install-qt-action steps
-      # already document. Named qt6-base-dev/qt6-websockets-dev/qt6-tools-dev
-      # used to be installed above; replaced wholesale rather than kept
-      # alongside aqtinstall's Qt, which would leave two Qt6 installs on the
-      # same runner for find_package() to pick between.
+      # and Ubuntu 24.04 still ships 6.4.2. Only aqtinstall's Qt is installed,
+      # so find_package() has one Qt6 to find.
       - name: Install Qt ${{ env.QT_VERSION }}
         uses: jurplel/install-qt-action@v4.3.1
         with:
@@ -934,6 +928,12 @@ jobs:
   linux-qt:
     name: Linux / Qt6 WebSockets
     runs-on: ubuntu-24.04
+    # `packages: write` to pull the shared CI image and this job's compile-cache
+    # seed, and on master to push the seed back; a job-level block replaces the
+    # file's floor, so `contents: read` is restated for checkout.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
 
@@ -947,27 +947,37 @@ jobs:
           key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
           restore-keys: cpm-${{ runner.os }}-
 
-      - name: Install GCC 15, ninja, catch2, Qt6 WebSockets and Multimedia
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y software-properties-common
-          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
-          sudo apt-get update -q
-          sudo apt-get install -y gcc-15 g++-15 ninja-build catch2 \
-            qt6-base-dev qt6-websockets-dev qt6-multimedia-dev qt6-tools-dev libgl1-mesa-dev
-          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-15 15
-          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-15 15
+      # The shared CI image carries GCC 15, ninja, catch2 and Qt 6.8.1 with
+      # WebSockets and Multimedia, and pace-cc; see the pace-image action.
+      - name: Start the shared CI image and its compile-cache seed
+        uses: ./.github/actions/pace-image
+        with:
+          seed: qt-gcc-debug
+          probe-compiler: g++-15
 
-      - name: Set up sccache
-        uses: ./.github/actions/sccache-setup
-
+      # Configure is retried when it comes out with caching off: its pace-kv
+      # probe allows 2 s, which a seed store just opened can miss once. The
+      # launcher flags are left unset, because setting one makes
+      # CompileCache.cmake skip pace-cc.
       - name: Configure (gcc-debug with MORPH_BUILD_QT=ON)
+        env:
+          PRESET: gcc-debug
         run: |
-          cmake --preset gcc-debug \
-            -DMORPH_LINK_JOBS=1 \
-            -DMORPH_BUILD_QT=ON \
-            -DCMAKE_C_COMPILER_LAUNCHER=sccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          set -euo pipefail
+          log="$RUNNER_TEMP/configure.log"
+          for attempt in 1 2 3; do
+            ${IN_IMAGE} cmake --preset "$PRESET" \
+              -DMORPH_LINK_JOBS=1 \
+              -DMORPH_BUILD_QT=ON \
+              -DCMAKE_C_COMPILER=gcc-15 -DCMAKE_CXX_COMPILER=g++-15 2>&1 | tee "$log"
+            if ! grep -q "caching disabled" "$log"; then
+              exit 0
+            fi
+            echo "::warning::configure attempt $attempt came out with caching disabled; retrying"
+            rm -rf "build/$PRESET"
+            sleep 5
+          done
+          echo "::warning::the compile cache stayed disabled; this job builds uncached"
 
       # The build ends with several heavy test files at once, close to what the
       # runner's 16 GB and 3 GB of swap can hold even at one compile per CPU.
@@ -983,8 +993,9 @@ jobs:
           free -m
 
       - name: Build
+        id: build
         run: |
-          cmake --build --preset gcc-debug --parallel "$(nproc)"
+          ${IN_IMAGE} cmake --build --preset gcc-debug --parallel "$(nproc)"
           free -m
           grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
@@ -1000,26 +1011,32 @@ jobs:
       - name: Test (offscreen Qt platform)
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --preset gcc-debug --parallel "$(nproc)"
+        run: ${IN_IMAGE} ctest --preset gcc-debug --parallel "$(nproc)"
 
-      # Cumulative hit/miss for this leg. Without it the cache is
-      # unfalsifiable: a thrashing cache and a working one look identical
-      # from the outside, and only the build-step duration hints at which
-      # one you have. `|| true` so a stats failure never fails the job.
-      - name: sccache stats
+      # Cumulative hit/miss for this job, read from inside the image where the
+      # cache daemon runs. Without it the cache is unfalsifiable: a seed that
+      # never hits and one that does look identical from the outside.
+      - name: Report pace-cc effectiveness
         if: always()
-        run: sccache --show-stats || true
+        run: ${IN_IMAGE} pace-cc --show-stats || true
 
-      - name: Upload the sccache entries this build used
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
-        uses: ./.github/actions/sccache-upload
-        with:
-          name: ${{ github.job }}-${{ strategy.job-index }}
+      # Master's pushes keep the seed current; pull requests only read it. A
+      # failed test does not make the objects wrong, so only a failed build
+      # holds the publish back.
+      - name: Publish this job's compile-cache seed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/pace-image-publish
 
   # ── Linux: application ladder testkit (path-filtered) ─────────────────
   ladder-tests:
     name: Application ladder
     runs-on: ubuntu-24.04
+    # `packages: write` to pull the shared CI image and this job's compile-cache
+    # seed, and on master to push the seed back; a job-level block replaces the
+    # file's floor, so `contents: read` is restated for checkout.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1184,78 +1201,55 @@ jobs:
           done
           exit "$status"
 
-      - name: Install GCC 15, ninja, catch2
+      # The shared CI image carries GCC 15, ninja, catch2, Qt 6.8.1 with
+      # WebSockets and Multimedia, and Lightweight's system packages
+      # (libsqlite3-dev, libyaml-cpp-dev, libzip-dev, unixodbc-dev and the
+      # SQLite ODBC driver its fixtures open), and pace-cc; see the pace-image
+      # action.
+      - name: Start the shared CI image and its compile-cache seed
         if: steps.filter.outputs.run == 'true'
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y software-properties-common
-          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
-          sudo apt-get update -q
-          # libsqlite3-dev: Lightweight's own CMakeLists.txt does
-          # find_package(SQLite3) as a system CONFIG package. ubuntu-24.04
-          # ships it preinstalled; installing it explicitly keeps configure
-          # from failing with "Could NOT find SQLite3" the moment
-          # MORPH_BUILD_LADDER=ON pulls Lightweight in.
-          # unixodbc-dev + libsqliteodbc: the application ladder fetches the
-          # Lightweight ORM, whose CMake runs
-          # `pkg_check_modules(ODBC REQUIRED odbc)`, and whose ladder fixtures
-          # open a real `DRIVER=SQLite3` connection at test time.
-          # Named explicitly rather than relied on from the runner image.
-          # libyaml-cpp-dev + libzip-dev: Lightweight's own CMakeLists.txt
-          # does `find_package(yaml-cpp)`/`find_package(libzip)` as system
-          # CONFIG packages, not through CPM (examples/bank/CMakeLists.txt's
-          # comment on the identical fetch) — without these, configure fails
-          # the moment MORPH_BUILD_LADDER=ON pulls Lightweight in.
-          # Qt itself is installed by the aqtinstall step below, not apt: see
-          # that step's comment for why the distro package is unusable here.
-          sudo apt-get install -y gcc-15 g++-15 ninja-build catch2 \
-            libsqlite3-dev libyaml-cpp-dev libzip-dev libgl1-mesa-dev \
-            unixodbc-dev libsqliteodbc libpulse0
-          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-15 15
-          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-15 15
-
-      # Not the distro's Qt: examples/common/CMakeLists.txt requires 6.5+
-      # and Ubuntu 24.04 still ships 6.4.2 — the exact gap the "all optional
-      # features" job's identical step already documents.
-      - name: Install Qt ${{ env.QT_VERSION }}
-        if: steps.filter.outputs.run == 'true'
-        uses: jurplel/install-qt-action@v4.3.1
+        uses: ./.github/actions/pace-image
         with:
-          version: ${{ env.QT_VERSION }}
-          modules: qtwebsockets qtmultimedia
-          cache: true
+          seed: ladder-gcc-debug
+          probe-compiler: g++-15
 
-      - name: Set up sccache
-        if: steps.filter.outputs.run == 'true'
-        uses: ./.github/actions/sccache-setup
-
-      # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: an explicit launcher makes
+      # No -DCMAKE_..._COMPILER_LAUNCHER: an explicit launcher makes
       # CompileCache.cmake skip its own detection, which prefers pace-cc.
+      # Configure is retried when it comes out with caching off: its pace-kv
+      # probe allows 2 s, which a seed store just opened can miss once.
       # Bank is rung 2, so -DMORPH_LADDER_RUNGS=all already adds it through the
       # rung loop; -DMORPH_BUILD_BANK_EXAMPLE=ON asks for it explicitly as
       # well, and the root adds examples/bank itself only when the ladder is
       # off, so it is added once. examples/bank/CMakeLists.txt declares
       # ladder_bank_server inside its own if(MORPH_BUILD_QT), which this job
-      # already sets. Nothing new has
-      # to be installed for it: the apt step above already names Lightweight's
-      # libsqlite3-dev/libyaml-cpp-dev/libzip-dev/unixodbc-dev/libsqliteodbc
-      # (MORPH_BUILD_LADDER=ON fetches the same pinned ORM through
-      # examples/common) and libgl1-mesa-dev, and the server itself links only
-      # Qt6::Core and Qt6::WebSockets -- the aqtinstall step already asks for
-      # qtwebsockets.
+      # already sets.
       # Qt Quick on too: the screens' render smoke tests (spec 4 §7) mount every
       # screen on it offscreen, and they are labelled ladder-<app> like the
       # rungs' tests, so `ctest -L ladder` below runs them.
       - name: Configure (gcc-debug, ladder + Qt + Qt Quick + bank on)
         if: steps.filter.outputs.run == 'true'
+        env:
+          PRESET: gcc-debug
         run: |
-          cmake --preset gcc-debug \
-            -DMORPH_LINK_JOBS=1 \
-            -DMORPH_BUILD_QT=ON \
-            -DMORPH_BUILD_QT_QUICK=ON \
-            -DMORPH_BUILD_LADDER=ON \
-            -DMORPH_LADDER_RUNGS=all \
-            -DMORPH_BUILD_BANK_EXAMPLE=ON
+          set -euo pipefail
+          log="$RUNNER_TEMP/configure.log"
+          for attempt in 1 2 3; do
+            ${IN_IMAGE} cmake --preset "$PRESET" \
+              -DMORPH_LINK_JOBS=1 \
+              -DMORPH_BUILD_QT=ON \
+              -DMORPH_BUILD_QT_QUICK=ON \
+              -DMORPH_BUILD_LADDER=ON \
+              -DMORPH_LADDER_RUNGS=all \
+              -DMORPH_BUILD_BANK_EXAMPLE=ON \
+              -DCMAKE_C_COMPILER=gcc-15 -DCMAKE_CXX_COMPILER=g++-15 2>&1 | tee "$log"
+            if ! grep -q "caching disabled" "$log"; then
+              exit 0
+            fi
+            echo "::warning::configure attempt $attempt came out with caching disabled; retrying"
+            rm -rf "build/$PRESET"
+            sleep 5
+          done
+          echo "::warning::the compile cache stayed disabled; this job builds uncached"
 
       # The build ends by linking the largest test binaries, debug information and all, several at once; past the
       # runner's 16 GB and 3 GB of swap that ends in exit 143 with no compiler error. Extra swap costs nothing unless
@@ -1279,11 +1273,12 @@ jobs:
       # set defensively rather than left to reappear the next time a rung
       # adds a Qt Quick-linked test binary here.
       - name: Build
+        id: build
         if: steps.filter.outputs.run == 'true'
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          cmake --build --preset gcc-debug --parallel "$(nproc)"
+          ${IN_IMAGE} cmake --build --preset gcc-debug --parallel "$(nproc)"
           # ladder_bank_server is already in the all-target above whenever the
           # configure got -DMORPH_BUILD_BANK_EXAMPLE=ON, so this second
           # invocation is a no-op then. It is here for when it is not: drop that
@@ -1293,7 +1288,7 @@ jobs:
           # rule to make target" here instead. The pre-flight near the top of
           # this job cannot cover this half -- it reads the source tree, not the
           # configure.
-          cmake --build --preset gcc-debug --target ladder_bank_server --parallel "$(nproc)"
+          ${IN_IMAGE} cmake --build --preset gcc-debug --target ladder_bank_server --parallel "$(nproc)"
           free -m
           grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
@@ -1333,13 +1328,13 @@ jobs:
         if: steps.filter.outputs.run == 'true'
         env:
           QT_QPA_PLATFORM: offscreen
-        run: bash scripts/check_ctest_name_collisions.sh build/gcc-debug
+        run: ${IN_IMAGE} bash scripts/check_ctest_name_collisions.sh build/gcc-debug
 
       - name: Test (offscreen Qt platform, ladder tests only, stress excluded)
         if: steps.filter.outputs.run == 'true'
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --preset gcc-debug --parallel "$(nproc)" -L ladder -LE stress --output-on-failure
+        run: ${IN_IMAGE} ctest --preset gcc-debug --parallel "$(nproc)" -L ladder -LE stress --output-on-failure
 
       # The Qt Quick renderer's suites, on the Qt this job installs (Ubuntu's
       # packaged Qt is older than the 6.5 Qt Quick needs). `--no-tests=error`
@@ -1349,7 +1344,7 @@ jobs:
         if: "!cancelled() && steps.filter.outputs.run == 'true'"
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --preset gcc-debug --parallel "$(nproc)" -L qt_quick --no-tests=error --output-on-failure
+        run: ${IN_IMAGE} ctest --preset gcc-debug --parallel "$(nproc)" -L qt_quick --no-tests=error --output-on-failure
 
       # ── The scenario corpus, against the servers just built ────────────
       # This step is the only place in CI that runs
@@ -1399,22 +1394,22 @@ jobs:
             rungs+=(--rung "$(basename "$dir")")
           done
           echo "corpus rungs: ${rungs[*]}"
-          python3 scripts/scenario/run_scenarios.py \
+          ${IN_IMAGE} python3 scripts/scenario/run_scenarios.py \
             --build-dir build/gcc-debug "${rungs[@]}"
 
-      # Cumulative hit/miss for this leg. Without it the cache is
-      # unfalsifiable: a thrashing cache and a working one look identical
-      # from the outside, and only the build-step duration hints at which
-      # one you have. `|| true` so a stats failure never fails the job.
-      - name: sccache stats
+      # Cumulative hit/miss for this job, read from inside the image where the
+      # cache daemon runs. Without it the cache is unfalsifiable: a seed that
+      # never hits and one that does look identical from the outside.
+      - name: Report pace-cc effectiveness
         if: always() && steps.filter.outputs.run == 'true'
-        run: sccache --show-stats || true
+        run: ${IN_IMAGE} pace-cc --show-stats || true
 
-      - name: Upload the sccache entries this build used
-        if: steps.filter.outputs.run == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
-        uses: ./.github/actions/sccache-upload
-        with:
-          name: ${{ github.job }}-${{ strategy.job-index }}
+      # Master's pushes keep the seed current; pull requests only read it. A
+      # failed test does not make the objects wrong, so only a failed build
+      # holds the publish back.
+      - name: Publish this job's compile-cache seed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/pace-image-publish
 
   # ── Linux: every rung's tests under AddressSanitizer + UBSan ──────────
   # Before this job, no rung test ran under any sanitizer: ladder-tests above
@@ -1441,6 +1436,12 @@ jobs:
   ladder-sanitizers:
     name: Application ladder / ASan+UBSan
     runs-on: ubuntu-24.04
+    # `packages: write` to pull the shared CI image and this job's compile-cache
+    # seed, and on master to push the seed back; a job-level block replaces the
+    # file's floor, so `contents: read` is restated for checkout.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1494,64 +1495,56 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install Clang ${{ env.CLANG_VERSION }}, ninja, catch2, ODBC
+      # The shared CI image carries clang 22, ninja, catch2, Qt 6.8.1 and the
+      # ladder's system packages, and pace-cc; see the pace-image action and
+      # ladder-tests' identical step.
+      - name: Start the shared CI image and its compile-cache seed
         if: steps.filter.outputs.run == 'true'
-        run: |
-          sudo apt-get update -q
-          # unixodbc-dev + libsqliteodbc: the ladder fetches the Lightweight
-          # ORM, whose CMake runs `pkg_check_modules(ODBC REQUIRED odbc)` and
-          # whose fixtures open a real `DRIVER=SQLite3` connection at test
-          # time. libyaml-cpp-dev/libzip-dev/libgl1-mesa-dev round out the
-          # same set every other ladder-building Linux job installs.
-          sudo apt-get install -y ninja-build catch2 libsqlite3-dev \
-            unixodbc-dev libsqliteodbc libyaml-cpp-dev libzip-dev libgl1-mesa-dev libpulse0
-          # --fail, a file, and a non-empty check -- never `wget -qO- | sudo
-          # bash`: see linux-coverage's identical install step for why the piped
-          # form reports success having installed nothing.
-          curl -sSL --fail -o /tmp/llvm.sh https://apt.llvm.org/llvm.sh
-          test -s /tmp/llvm.sh
-          sudo bash /tmp/llvm.sh ${{ env.CLANG_VERSION }}
-
-      # Not the distro's Qt: examples/common/CMakeLists.txt requires 6.5+
-      # unconditionally and Ubuntu 24.04 still ships 6.4.2 — the same gap
-      # every other job that builds the ladder on Linux already documents.
-      - name: Install Qt ${{ env.QT_VERSION }}
-        if: steps.filter.outputs.run == 'true'
-        uses: jurplel/install-qt-action@v4.3.1
+        uses: ./.github/actions/pace-image
         with:
-          version: ${{ env.QT_VERSION }}
-          modules: qtwebsockets qtmultimedia
-          cache: true
+          seed: ladder-clang-asan
+          probe-compiler: clang++-${{ env.CLANG_VERSION }}
 
-      - name: Set up sccache
-        if: steps.filter.outputs.run == 'true'
-        uses: ./.github/actions/sccache-setup
-
-      # No -DCMAKE_..._COMPILER_LAUNCHER=sccache: an explicit launcher makes
+      # No -DCMAKE_..._COMPILER_LAUNCHER: an explicit launcher makes
       # CompileCache.cmake skip its own detection, which prefers pace-cc.
+      # Configure is retried when it comes out with caching off: its pace-kv
+      # probe allows 2 s, which a seed store just opened can miss once.
       # MORPH_BUILD_UNIT_TESTS=OFF: this job runs the ladder and the Qt
       # transport suites only, and the morph_*_tests unit suites and morph_table_tests were a
       # third of its compiles. "Linux / clang-asan" builds and runs them under
       # the same sanitizers.
       - name: Configure (clang-asan, ladder + Qt on)
         if: steps.filter.outputs.run == 'true'
+        env:
+          PRESET: clang-asan
         run: |
-          cmake --preset clang-asan \
-            -DMORPH_BUILD_QT=ON \
-            -DMORPH_BUILD_LADDER=ON \
-            -DMORPH_LADDER_RUNGS=all \
-            -DMORPH_BUILD_UNIT_TESTS=OFF \
-            -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
-            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }}
+          set -euo pipefail
+          log="$RUNNER_TEMP/configure.log"
+          for attempt in 1 2 3; do
+            ${IN_IMAGE} cmake --preset "$PRESET" \
+              -DMORPH_BUILD_QT=ON \
+              -DMORPH_BUILD_LADDER=ON \
+              -DMORPH_LADDER_RUNGS=all \
+              -DMORPH_BUILD_UNIT_TESTS=OFF \
+              -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} 2>&1 | tee "$log"
+            if ! grep -q "caching disabled" "$log"; then
+              exit 0
+            fi
+            echo "::warning::configure attempt $attempt came out with caching disabled; retrying"
+            rm -rf "build/$PRESET"
+            sleep 5
+          done
+          echo "::warning::the compile cache stayed disabled; this job builds uncached"
 
       # QT_QPA_PLATFORM=offscreen at build time as well as test time: Catch2's
       # catch_discover_tests() runs each Qt-linked test binary once during the
       # build to enumerate its cases — see ladder-tests' own Build step.
       - name: Build
+        id: build
         if: steps.filter.outputs.run == 'true'
         env:
           QT_QPA_PLATFORM: offscreen
-        run: cmake --build --preset clang-asan --parallel "$(nproc)"
+        run: ${IN_IMAGE} cmake --build --preset clang-asan --parallel "$(nproc)"
 
       # A sanitizer job whose binaries are not actually instrumented is worse
       # than no job: it runs the full suite, costs the full runtime and always
@@ -1587,7 +1580,7 @@ jobs:
         if: steps.filter.outputs.run == 'true'
         env:
           QT_QPA_PLATFORM: offscreen
-        run: bash scripts/check_sanitizer_instrumentation.sh build/clang-asan asan
+        run: ${IN_IMAGE} bash scripts/check_sanitizer_instrumentation.sh build/clang-asan asan
 
       # detect_leaks=0: LeakSanitizer reports allocations the Qt platform
       # plugins and QML engine intentionally keep for process lifetime, which
@@ -1600,7 +1593,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           ASAN_OPTIONS: detect_leaks=0
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-        run: ctest --preset clang-asan --parallel "$(nproc)" -L ladder -LE stress --output-on-failure
+        run: ${IN_IMAGE} ctest --preset clang-asan --parallel "$(nproc)" -L ladder -LE stress --output-on-failure
 
       # The Qt transport suites, which no other sanitizer leg runs.
       # Instrumenting a suite nothing runs swaps one vacuous control for
@@ -1633,22 +1626,22 @@ jobs:
           ASAN_OPTIONS: detect_leaks=0
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: |
-          ctest --preset clang-asan --parallel "$(nproc)" --no-tests=error --output-on-failure \
+          ${IN_IMAGE} ctest --preset clang-asan --parallel "$(nproc)" --no-tests=error --output-on-failure \
             -R 'morph::qt::|qt_tls_example_runs'
 
-      # Cumulative hit/miss for this leg. Without it the cache is
-      # unfalsifiable: a thrashing cache and a working one look identical
-      # from the outside, and only the build-step duration hints at which
-      # one you have. `|| true` so a stats failure never fails the job.
-      - name: sccache stats
+      # Cumulative hit/miss for this job, read from inside the image where the
+      # cache daemon runs. Without it the cache is unfalsifiable: a seed that
+      # never hits and one that does look identical from the outside.
+      - name: Report pace-cc effectiveness
         if: always() && steps.filter.outputs.run == 'true'
-        run: sccache --show-stats || true
+        run: ${IN_IMAGE} pace-cc --show-stats || true
 
-      - name: Upload the sccache entries this build used
-        if: steps.filter.outputs.run == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
-        uses: ./.github/actions/sccache-upload
-        with:
-          name: ${{ github.job }}-${{ strategy.job-index }}
+      # Master's pushes keep the seed current; pull requests only read it. A
+      # failed test does not make the objects wrong, so only a failed build
+      # holds the publish back.
+      - name: Publish this job's compile-cache seed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/pace-image-publish
 
   # ── clang-format (whole tree) ─────────────────────────────────────────
   #
@@ -2377,7 +2370,7 @@ jobs:
   # its objects wrong. A cancelled run publishes nothing.
   sccache-publish:
     name: Publish the master compiler cache
-    needs: [linux-compilers, linux-sanitizers, linux-coverage, linux-qt, ladder-tests, ladder-sanitizers]
+    needs: [linux-coverage]
     if: "!cancelled() && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')"
     runs-on: ubuntu-24.04
     permissions:
