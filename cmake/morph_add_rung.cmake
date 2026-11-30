@@ -267,7 +267,11 @@ function(morph_add_rung)
         add_library(ladder_${_rung}_screens STATIC ${_screen_sources})
         add_library(morph::ladder_${_rung}_screens ALIAS ladder_${_rung}_screens)
         target_include_directories(ladder_${_rung}_screens PUBLIC "${_dir}/screens")
-        target_link_libraries(ladder_${_rung}_screens PUBLIC morph::morph morph::ladder_${_rung}_lib)
+        # The rung's library through the same link spec every other consumer uses: CMake 3.28 refuses one
+        # library linked plain and whole-archive in the same link, and the screens' PUBLIC link reaches every
+        # target that links them.
+        _morph_rung_lib_link_spec(_lib_link ${_rung})
+        target_link_libraries(ladder_${_rung}_screens PUBLIC morph::morph "${_lib_link}")
         target_compile_features(ladder_${_rung}_screens PUBLIC cxx_std_23)
         apply_warnings(ladder_${_rung}_screens)
         apply_bigobj(ladder_${_rung}_screens)
@@ -293,8 +297,9 @@ function(morph_add_rung)
         file(GLOB_RECURSE _server_sources CONFIGURE_DEPENDS "${_dir}/src/server/*.cpp")
         if(_server_sources AND TARGET ladder_${_rung}_lib)
             add_executable(ladder_${_rung}_server ${_server_sources})
+            _morph_rung_lib_link_spec(_lib_link ${_rung})
             target_link_libraries(ladder_${_rung}_server PRIVATE
-                morph::ladder_${_rung}_lib morph::qt morph_qt_impl Qt6::Core)
+                "${_lib_link}" morph::qt morph_qt_impl Qt6::Core)
             # The server serves the rung's screens beside its models (spec 4 §1), so a generic client opens them.
             if(TARGET ladder_${_rung}_screens)
                 target_link_libraries(ladder_${_rung}_server PRIVATE morph::ladder_${_rung}_screens)
