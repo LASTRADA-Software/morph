@@ -762,6 +762,11 @@ void Mounter::Focusable::reset(std::optional<FocusMap::iterator> next) noexcept 
 }
 
 void Mounter::applyDrop(Widget& widget, Common const& common) {
+    DropPositions const& positions = common.dropPositions;
+    if (!positions.before && !positions.after && !positions.into) {
+        _rt->core()->report(site::kDropTakesNoPosition);
+        return;
+    }
     std::function<bool(Key const&)> accepts = [](Key const&) { return true; };
     if (common.accepts) {
         accepts = [runtime = _rt, predicate = common.accepts](Key const& key) {
@@ -770,7 +775,7 @@ void Mounter::applyDrop(Widget& widget, Common const& common) {
             return accepted;
         };
     }
-    widget.setDropHandler(std::move(accepts), event(common.onDrop));
+    widget.setDropTarget(std::move(accepts), event(common.onDrop), common.dropPositions);
 }
 
 void Mounter::applyKeys(Widget& widget, std::vector<KeyBinding> const& keys) {

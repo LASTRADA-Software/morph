@@ -61,8 +61,23 @@ public:
 
     /// @brief Makes the widget a drop target.
     /// @param accepts Whether a dragged key may be dropped here; the backend asks before highlighting.
-    /// @param onDrop Called with the key on a drop that `accepts` allowed.
-    virtual void setDropHandler(std::function<bool(Key const&)> accepts, std::function<void(Key)> onDrop) = 0;
+    /// @param onDrop Called with the key and the position on a drop that `accepts` allowed.
+    /// @param positions The positions the target takes; the backend splits the target with `dropPositionAt`, along
+    ///        the axis of the stack it is in or vertically when it is in none, and draws an insertion line for
+    ///        `Before` and `After` and the target's highlight for `Into`.
+    virtual void setDropTarget(std::function<bool(Key const&)> accepts, std::function<void(Key, DropPosition)> onDrop,
+                               DropPositions const& positions) = 0;
+
+    /// @brief Makes the widget a drop target that takes a drop onto itself only.
+    /// @param accepts Whether a dragged key may be dropped here; the backend asks before highlighting.
+    /// @param onDrop Called with the key on a drop that `accepts` allowed; empty makes no drop target.
+    void setDropHandler(std::function<bool(Key const&)> accepts, std::function<void(Key)> onDrop) {
+        std::function<void(Key, DropPosition)> positioned;
+        if (onDrop) {
+            positioned = [onDrop = std::move(onDrop)](Key key, DropPosition /*position*/) { onDrop(std::move(key)); };
+        }
+        setDropTarget(std::move(accepts), std::move(positioned), DropPositions{});
+    }
 
     /// @brief Sets the name assistive technology reads for the widget.
     /// @param name The accessible name; empty leaves the widget's own text as its name.

@@ -600,7 +600,9 @@ struct Callbacks {
     /// @brief The drop handler's predicate, from `Widget::setDropHandler`.
     std::function<bool(Key const&)> accepts;
     /// @brief The drop handler, from `Widget::setDropHandler`.
-    std::function<void(Key)> drop;
+    std::function<void(Key, DropPosition)> drop;
+    /// @brief The positions the drop handler takes, from `Widget::setDropTarget`.
+    DropPositions dropPositions;
     /// @brief From `CustomWidget::setOnEvent`: the event's name and its payload.
     std::function<void(std::string, std::string)> component;
     /// @brief The chord handler, from `Widget::setKeys`.
@@ -983,12 +985,26 @@ public:
 
     /// @brief Records property `drop=handler` and keeps both handlers for `RecordingBackend::drag`.
     /// @param accepts Whether a dragged key may be dropped here.
-    /// @param onDrop Called with the key on a drop that `accepts` allowed.
-    void setDropHandler(std::function<bool(Key const&)> accepts, std::function<void(Key)> onDrop) override {
+    /// @param onDrop Called with the key and the position on a drop that `accepts` allowed.
+    /// @param positions The positions the target takes; recorded as property `dropPositions` unless it is `into`
+    /// alone.
+    void setDropTarget(std::function<bool(Key const&)> accepts, std::function<void(Key, DropPosition)> onDrop,
+                       DropPositions const& positions) override {
         Callbacks& handlers = callbacks();
         handlers.accepts = std::move(accepts);
         handlers.drop = std::move(onDrop);
+        handlers.dropPositions = positions;
         set("drop", "handler");
+        if (!positions.intoOnly()) {
+            std::string taken;
+            for (DropPosition const position : {DropPosition::Before, DropPosition::Into, DropPosition::After}) {
+                if (positions.allows(position)) {
+                    taken += taken.empty() ? "" : ",";
+                    taken += dropPositionName(position);
+                }
+            }
+            set("dropPositions", taken);
+        }
     }
 
     /// @brief Records property `a11yName`.
@@ -4977,9 +4993,10 @@ public:
     /// one shows the mount's accept-everything default at work rather than this backend's leniency.
     /// @param sourceId The dragged widget; it must have a drag key.
     /// @param targetId The widget dropped on; it must be a drop target whose `accepts` holds for the key.
+    /// @param position Where on the target the drop lands; the target must take it.
     /// @return True when the drop was accepted and `onDrop` ran.
     /// @throws std::logic_error when @p sourceId and @p targetId are the same widget.
-    bool drag(int sourceId, int targetId) {
+    bool drag(int sourceId, int targetId, DropPosition position = DropPosition::Into) {
         if (sourceId == targetId) {
             throw std::logic_error{"RecordingBackend: drag of a widget onto itself"};
         }
@@ -4991,10 +5008,11 @@ public:
         std::optional<Key> const key = source.dragKey;
         auto const accepts = target.callbacks.accepts;
         auto const drop = target.callbacks.drop;
-        if (!key.has_value() || !drop || !accepts || !accepts(*key)) {
+        if (!key.has_value() || !drop || !accepts || !accepts(*key) ||
+            !target.callbacks.dropPositions.allows(position)) {
             return false;
         }
-        drop(*key);
+        drop(*key, position);
         return true;
     }
 

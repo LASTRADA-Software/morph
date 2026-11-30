@@ -2195,6 +2195,30 @@ public:
         return out;
     }
 
+    /// @brief Makes the node a drop target that tells where on it a drop landed.
+    /// @param accepts   The payloads it accepts.
+    /// @param positions The positions it takes, from `"before"`, `"after"` and `"into"`; written as a constant list.
+    /// @param onDrop    The commands run with `{key, position}` as `event`.
+    /// @return The node with it.
+    [[nodiscard]] Node drop(AnyHandle const& accepts, std::initializer_list<std::string_view> positions,
+                            Commands const& onDrop) const {
+        Node out = *this;
+        Json part = Json::object_t{};
+        if (accepts.present()) {
+            detail::put(part, "accepts", accepts.json());
+        }
+        Json names = Json::array_t{};
+        for (std::string_view const name : positions) {
+            std::get<Json::array_t>(names.data).emplace_back(std::string{name});
+        }
+        Json literal = Json::object_t{};
+        detail::put(literal, "lit", std::move(names));
+        detail::put(part, "positions", std::move(literal));
+        detail::put(part, "onDrop", onDrop.json());
+        detail::put(out._json, "drop", std::move(part));
+        return out;
+    }
+
     /// @brief A key binding.
     /// @param chord    The chord, such as `Ctrl+S`.
     /// @param commands The commands.

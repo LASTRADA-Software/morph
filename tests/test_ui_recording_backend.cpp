@@ -264,6 +264,15 @@ TEST_CASE("RecordingBackend: drag delivers the source's key to a target that acc
     CHECK(dropped == std::vector<ui::Key>{intKey(7)});
 }
 
+TEST_CASE("RecordingBackend: setDropHandler with no onDrop makes no drop target", "[ui]") {
+    RecordingBackend backend;
+    auto card = backend.createText(nullptr);
+    card->setDragKey(ui::Key{std::int64_t{1}});
+    auto target = backend.createPanel(nullptr);
+    target->setDropHandler([](ui::Key const&) { return true; }, std::function<void(ui::Key)>{});
+    CHECK_FALSE(backend.drag(1, 2));
+}
+
 TEST_CASE("RecordingBackend: a widget inside a hidden, disabled or collapsed container ignores the helpers", "[ui]") {
     RecordingBackend backend;
     int clicks = 0;

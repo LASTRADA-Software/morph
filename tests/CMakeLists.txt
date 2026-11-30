@@ -320,6 +320,7 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_cov_h_interp_lowering.cpp
     test_ui_color_input.cpp
     test_ui_image.cpp
+    test_ui_drop_position.cpp
     test_ui_cov_interp_lowering.cpp
     test_ui_cov_interp_elements.cpp
     test_ui_cov_interp_rows.cpp

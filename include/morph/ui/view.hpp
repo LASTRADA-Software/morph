@@ -11,6 +11,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -287,6 +288,94 @@ enum class Axis : std::uint8_t {
     Horizontal,  ///< Left to right.
 };
 
+/// @brief Where on a drop target a dragged key lands.
+enum class DropPosition : std::uint8_t {
+    Into,    ///< On the target itself.
+    Before,  ///< In front of the target, along the axis of the list it is in.
+    After,   ///< Behind the target, along that axis.
+};
+
+/// @brief The positions a drop target takes; the default is `Into` alone, a drop onto the target itself.
+struct DropPositions {
+    /// @brief Whether a drop in front of the target is taken.
+    bool before = false;
+    /// @brief Whether a drop behind the target is taken.
+    bool after = false;
+    /// @brief Whether a drop onto the target is taken.
+    bool into = true;
+
+    /// @brief Whether @p position is one of them.
+    /// @param position The position asked about.
+    /// @return True when a drop at it is taken.
+    [[nodiscard]] constexpr bool allows(DropPosition position) const noexcept {
+        if (position == DropPosition::Before) {
+            return before;
+        }
+        return position == DropPosition::After ? after : into;
+    }
+
+    /// @brief Whether these are the default: `Into` alone.
+    /// @return True when only `into` is taken.
+    [[nodiscard]] constexpr bool intoOnly() const noexcept { return into && !before && !after; }
+
+    /// @brief Whether two sets take the same positions.
+    /// @param other The set to compare with.
+    /// @return `true` when each position is taken by both or by neither.
+    [[nodiscard]] constexpr bool operator==(DropPositions const& other) const noexcept = default;
+};
+
+/// @brief The name a drop position has in a document and in a backend's recording.
+/// @param position The position.
+/// @return `before`, `after` or `into`.
+[[nodiscard]] constexpr std::string_view dropPositionName(DropPosition position) noexcept {
+    if (position == DropPosition::Before) {
+        return "before";
+    }
+    return position == DropPosition::After ? "after" : "into";
+}
+
+/// @brief The position a name stands for.
+/// @param name `before`, `after` or `into`.
+/// @return The position; `into` for any other text.
+[[nodiscard]] constexpr DropPosition dropPositionNamed(std::string_view name) noexcept {
+    if (name == "before") {
+        return DropPosition::Before;
+    }
+    return name == "after" ? DropPosition::After : DropPosition::Into;
+}
+
+/// @brief The position a pointer at @p fraction along a target's axis drops at.
+///
+/// With `into` taken the leading quarter is `Before`, the trailing quarter `After` and the middle `Into`; without it
+/// the halves are `Before` and `After`. A position the target does not take gives way to `Into` when that is taken,
+/// else to the other end, so a target that takes one position takes a drop anywhere on it.
+/// @param positions The positions the target takes.
+/// @param fraction How far along the axis the pointer is, 0 at the leading edge and 1 at the trailing one.
+/// @return The position the drop lands at; `Into` when @p positions takes nothing.
+[[nodiscard]] constexpr DropPosition dropPositionAt(DropPositions const& positions, double fraction) noexcept {
+    constexpr double kEdge = 0.25;
+    DropPosition wanted = DropPosition::Into;
+    if (positions.into) {
+        if (fraction < kEdge) {
+            wanted = DropPosition::Before;
+        } else if (fraction >= 1.0 - kEdge) {
+            wanted = DropPosition::After;
+        }
+    } else {
+        wanted = fraction < 0.5 ? DropPosition::Before : DropPosition::After;
+    }
+    if (positions.allows(wanted)) {
+        return wanted;
+    }
+    if (positions.into) {
+        return DropPosition::Into;
+    }
+    if (positions.before != positions.after) {
+        return positions.before ? DropPosition::Before : DropPosition::After;
+    }
+    return DropPosition::Into;
+}
+
 /// @brief What a `DateTimeInput` edits.
 enum class DateMode : std::uint8_t {
     Date,      ///< A calendar date; the time of day is midnight in the display zone.
@@ -560,8 +649,11 @@ struct Common {
     Prop<std::optional<Key>> dragKey;
     /// @brief Whether a drop of a key is accepted; empty accepts every key. Used only when `onDrop` is set.
     std::function<bool(Key const&)> accepts;
-    /// @brief Set: the widget is a drop target, called with the dropped key.
-    std::function<void(Key)> onDrop;
+    /// @brief Set: the widget is a drop target, called with the dropped key and where on the target it landed. A
+    ///        target that takes `Into` alone is always called with `Into`.
+    std::function<void(Key, DropPosition)> onDrop;
+    /// @brief The positions a drop on the widget may land at.
+    DropPositions dropPositions{};
     /// @brief The accessible name and role.
     Accessibility a11y{};
     /// @brief The stable identifier an automated test finds the widget by; empty means none. Set once.

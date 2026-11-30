@@ -75,9 +75,28 @@ public:
             return;
         }
         auto const bounds = target->view().screenBounds();
-        if (!bounds.empty()) {
-            canvas.drawBox(bounds.offset(-origin.x, -origin.y), ::core::tui::BorderStyle::Double,
-                           canvas.theme().textAccent);
+        if (bounds.empty()) {
+            return;
+        }
+        auto const local = bounds.offset(-origin.x, -origin.y);
+        auto const style = canvas.theme().textAccent;
+        if (_drag->_position == ui::DropPosition::Into) {
+            canvas.drawBox(local, ::core::tui::BorderStyle::Double, style);
+            return;
+        }
+        // An insertion line on the edge the drop lands beside, across the list's axis.
+        bool const before = _drag->_position == ui::DropPosition::Before;
+        if (target->listAxis().value_or(ui::Axis::Vertical) == ui::Axis::Vertical) {
+            std::string line;
+            for (int column = 0; column < local.width; ++column) {
+                line += "\xe2\x94\x81";
+            }
+            canvas.putString(before ? local.y : local.y + local.height - 1, local.x, line, style);
+        } else {
+            int const column = before ? local.x : local.x + local.width - 1;
+            for (int row = 0; row < local.height; ++row) {
+                canvas.putString(local.y + row, column, "\xe2\x94\x83", style);
+            }
         }
     }
     /// From the screen's corner to the viewport's far one; core::tui clips an overlay to the viewport.
@@ -119,7 +138,7 @@ void DragController::move(::core::tui::Point point) {
     _context->screen->showOverlay(*_label, {.x = point.x + kLabelOffset, .y = point.y});
     auto* const target = findTarget(point);
     if (_source != nullptr) {
-        setTarget(target);
+        setTarget(target, target != nullptr ? positionAt(*target, point) : ui::DropPosition::Into);
     }
 }
 
@@ -135,10 +154,11 @@ bool DragController::release(::core::tui::Point point) {
     auto key = *_key;
     auto* const target = findTarget(point);
     bool const live = _source != nullptr;
+    ui::DropPosition const position = target != nullptr ? positionAt(*target, point) : ui::DropPosition::Into;
     cancel();
     // Last, after the overlays are gone: the handler may destroy the target, the source or anything else.
     if (live && target != nullptr) {
-        target->drop(std::move(key));
+        target->drop(std::move(key), position);
     }
     return true;
 }
@@ -168,7 +188,7 @@ void DragController::forget(WidgetBase const& widget) {
     if (&widget == _source) {
         cancel();
     } else if (&widget == _target) {
-        setTarget(nullptr);
+        setTarget(nullptr, ui::DropPosition::Into);
     }
 }
 
@@ -209,11 +229,47 @@ WidgetBase* DragController::findTarget(::core::tui::Point point) {
     return _source != nullptr ? found : nullptr;
 }
 
-void DragController::setTarget(WidgetBase* target) {
-    if (target != _target) {
+void DragController::setTarget(WidgetBase* target, ui::DropPosition position) {
+    if (target != _target || position != _position) {
         _target = target;
+        _position = position;
         _context->screen->invalidate();
     }
+}
+
+ui::DropPosition DragController::positionAt(WidgetBase const& target, ::core::tui::Point point) {
+    auto const& positions = target.dropPositions();
+    if (positions.intoOnly()) {
+        return ui::DropPosition::Into;
+    }
+    auto const bounds = target.view().screenBounds();
+    bool const across = target.listAxis().value_or(ui::Axis::Vertical) == ui::Axis::Horizontal;
+    int const extent = across ? bounds.width : bounds.height;
+    if (extent <= 0) {
+        return ui::DropPosition::Into;
+    }
+    int const offset = across ? point.x - bounds.x : point.y - bounds.y;
+    if (extent == 1) {
+        // One cell along the list's axis has no first and last part, so it is split across it: the leading half is
+        // before, the trailing half after, and into keeps the middle where it is taken.
+        int const crossExtent = across ? bounds.height : bounds.width;
+        int const crossOffset = across ? point.y - bounds.y : point.x - bounds.x;
+        if (crossExtent <= 0) {
+            return ui::DropPosition::Into;
+        }
+        return ui::dropPositionAt(positions,
+                                  (static_cast<double>(crossOffset) + 0.5) / static_cast<double>(crossExtent));
+    }
+    // The leading edge of the cell the pointer is in decides before, and its trailing edge after, so the first cell
+    // of a target can be before and the last can be after whatever the target's size.
+    double const size = static_cast<double>(extent);
+    if (ui::dropPositionAt(positions, static_cast<double>(offset) / size) == ui::DropPosition::Before) {
+        return ui::DropPosition::Before;
+    }
+    if (ui::dropPositionAt(positions, static_cast<double>(offset + 1) / size) == ui::DropPosition::After) {
+        return ui::DropPosition::After;
+    }
+    return ui::dropPositionAt(positions, (static_cast<double>(offset) + 0.5) / size);
 }
 
 // The outline is shown first, so the label, shown after it, is drawn over it.

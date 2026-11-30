@@ -249,9 +249,9 @@ public:
             _backend.edit(_backend.idOf(widget), std::string{text});
         }
     }
-    void drag(ui::Widget& source, ui::Widget& target) override {
+    void dragTo(ui::Widget& source, ui::Widget& target, ui::DropPosition position) override {
         if (_fault != Fault::DeadInput) {
-            static_cast<void>(_backend.drag(_backend.idOf(source), _backend.idOf(target)));
+            static_cast<void>(_backend.drag(_backend.idOf(source), _backend.idOf(target), position));
         }
     }
     void dismiss(ui::Widget& dialog) override {

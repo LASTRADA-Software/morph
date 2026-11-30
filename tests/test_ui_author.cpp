@@ -998,7 +998,7 @@ ui::Screen paletteScreen() {
                           .a11y("Common", "button")
                           .drag(ui::ref("choice"))
                           .drop(ui::AnyHandle{"text"}, ui::set(choice, ui::event()))
-                          .drop({}, ui::set(choice, "any"))
+                          .drop({}, {"before", "into"}, ui::set(choice, "any"))
                           .key("Ctrl+Shift+C", ui::set(checked, true))
                           .key("Alt+X", ui::set(checked, false));
 

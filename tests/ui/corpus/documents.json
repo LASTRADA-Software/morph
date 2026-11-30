@@ -190,7 +190,7 @@
           { "kind": "collection", "model": "sample", "action": "Lims_ListResults" },
           { "kind": "wizard", "model": "sample", "action": "Lims_HeaderSection" },
           { "kind": "table", "model": "sample", "action": "Lims_ListProjects", "mode": "server", "columns": { "lit": [] } },
-          { "kind": "button", "label": "Host", "drag": { "payload": 1 }, "drop": { "accepts": true, "onDrop": [{ "host": "openPath", "args": { "obj": { "path": "x" } } }] },
+          { "kind": "button", "label": "Host", "drag": { "payload": 1 }, "drop": { "accepts": true, "positions": { "lit": ["before", "into"] }, "onDrop": [{ "host": "openPath", "args": { "obj": { "path": "x" } } }] },
             "autofocus": true,
             "onClick": [{ "switchBackend": "local" }, { "setLocale": "de" }, { "resetPrefs": "all" }, { "resetPrefs": "density" },
                         { "signIn": { "from": "save" } }, { "signOut": true },
@@ -824,6 +824,9 @@
     {"name": "an image region without an id", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "regions": {"lit": [{"x": 0, "y": 0, "width": 4, "height": 4}]}}}, "at": "/view/regions", "reason": "a region is a record with a text `id`"},
     {"name": "an image type without inline bytes", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "type": "image/png"}}, "at": "/view/type", "reason": "`type` is the media type of inline bytes"},
     {"name": "an image fit that is not one", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "image", "file": "file:1", "alt": "x", "fit": "stretch"}}, "at": "/view/fit", "reason": "is not one of the values of `fit`"},
+    {"name": "a drop position that is not one", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "text", "text": "x", "drop": {"positions": {"lit": ["above"]}, "onDrop": []}}}, "at": "/view/drop/positions", "reason": "a drop's `positions` is a literal list"},
+    {"name": "a drop position listed twice", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "text", "text": "x", "drop": {"positions": {"lit": ["into", "into"]}, "onDrop": []}}}, "at": "/view/drop/positions", "reason": "each at most once"},
+    {"name": "a computed drop positions", "doc": {"vocab": "ui/1", "id": "t", "view": {"kind": "text", "text": "x", "drop": {"positions": {"list": ["into"]}, "onDrop": []}}}, "at": "/view/drop/positions", "reason": "a drop's `positions` is a literal list"},
     {"name": "a known version that is not a version", "doc": {"knownVersion": "v2"}, "at": "/knownVersion", "reason": "'v2' is not a version"}
   ]
 }

@@ -126,10 +126,18 @@ public:
     /// @param text The text to end up with.
     virtual void type(Widget& widget, std::string_view text) = 0;
 
-    /// @brief Drags one widget onto another as a user would.
+    /// @brief Drags one widget onto another as a user would, releasing it at the position along the target's list
+    ///        axis that @p position names: the leading edge for `Before`, the middle for `Into`, the trailing edge for
+    ///        `After`.
     /// @param source The dragged widget.
     /// @param target The widget it is dropped on.
-    virtual void drag(Widget& source, Widget& target) = 0;
+    /// @param position Where on the target the pointer is released.
+    virtual void dragTo(Widget& source, Widget& target, DropPosition position) = 0;
+
+    /// @brief Drags one widget onto the middle of another as a user would.
+    /// @param source The dragged widget.
+    /// @param target The widget it is dropped on.
+    void drag(Widget& source, Widget& target) { dragTo(source, target, DropPosition::Into); }
 
     /// @brief Dismisses a dialog or drawer as a user would (Esc on the TUI), or a dismissible banner, or removes a
     ///        removable badge with its remove control.
@@ -848,8 +856,9 @@ struct Entry {
                                                             .collapsed = [&collapsed] { return collapsed.get(); }})},
                                     .common = {.visible = [&hidden] { return !hidden.get(); },
                                                .enabled = [&disabled] { return !disabled.get(); }}})};
-    Mounted const target{runtime, probe.backend(),
-                         ui::panel({.title = "Target", .common = {.onDrop = [&drops](Key const&) { ++drops; }}})};
+    Mounted const target{
+        runtime, probe.backend(),
+        ui::panel({.title = "Target", .common = {.onDrop = [&drops](Key const&, DropPosition) { ++drops; }}})};
     probe.settle();
     Widget const* const column = childOf(probe, childOf(probe, &gated.root(), 0), 0);
     Widget* const button = childOf(probe, column, 0);
@@ -1432,9 +1441,9 @@ private:
                        ui::text({.text = "card", .common = {.dragKey = std::optional<Key>{Key{std::int64_t{7}}}}})};
     Mounted const target{
         probe.runtime(), probe.backend(),
-        ui::panel({.title = "Done", .common = {.accepts = std::move(accepts), .onDrop = [&dropped](Key key) {
-                                                   dropped.push_back(std::move(key));
-                                               }}})};
+        ui::panel({.title = "Done",
+                   .common = {.accepts = std::move(accepts),
+                              .onDrop = [&dropped](Key key, DropPosition) { dropped.push_back(std::move(key)); }}})};
     probe.settle();
     probe.drag(card.root(), target.root());
     probe.settle();
@@ -1469,6 +1478,43 @@ private:
     Checks checks;
     checks.that(dropOntoPanel(probe, {}) == std::vector<Key>{Key{std::int64_t{7}}},
                 "a drop target without accepts refused a key");
+    return checks.result();
+}
+
+/// @brief Case: a drop on a target that takes all three positions reports the one the pointer was released at, and a
+///        target that takes `Before` and `After` only reports the half it was released in.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> dropReportsItsPosition(ConformanceProbe& probe) {
+    Checks checks;
+    // Mounts a card and a target that takes @p taken, releases the card at each of @p releases in turn and returns
+    // where each drop landed.
+    auto const landings = [&probe](DropPositions taken, std::vector<DropPosition> const& releases) {
+        std::vector<DropPosition> landed;
+        Mounted const card{
+            probe.runtime(), probe.backend(),
+            ui::text({.text = "card", .common = {.dragKey = std::optional<Key>{Key{std::int64_t{7}}}}})};
+        Mounted const target{
+            probe.runtime(), probe.backend(),
+            ui::panel(
+                {.title = "Target",
+                 .child = ui::text({.text = "one\ntwo\nthree\nfour"}),
+                 .common = {.onDrop = [&landed](Key const&, DropPosition position) { landed.push_back(position); },
+                            .dropPositions = taken}})};
+        probe.settle();
+        for (DropPosition const position : releases) {
+            probe.dragTo(card.root(), target.root(), position);
+        }
+        return landed;
+    };
+    std::vector<DropPosition> const releases{DropPosition::Before, DropPosition::Into, DropPosition::After};
+    checks.that(landings({.before = true, .after = true, .into = true}, releases) == releases,
+                "a drop released at the leading edge, the middle and the trailing edge of a target that takes all "
+                "three did not report before, into and after");
+    checks.that(
+        landings({.before = true, .after = true, .into = false}, {DropPosition::Before, DropPosition::After}) ==
+            std::vector<DropPosition>{DropPosition::Before, DropPosition::After},
+        "a drop on a target without into did not report the half it was released in");
     return checks.result();
 }
 
@@ -4973,7 +5019,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 67> const cases{{
+    static std::array<ConformanceCase, 68> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5011,6 +5057,7 @@ struct MinColumnGridSpec {
         {.name = "a drag onto an accepting target delivers the key", .run = detail::dragOntoAcceptingTarget},
         {.name = "a drag onto a refusing target delivers nothing", .run = detail::dragOntoRefusingTarget},
         {.name = "a drop target without accepts takes every key", .run = detail::dropTargetWithoutAcceptsTakesAll},
+        {.name = "a drop reports where on the target it landed", .run = detail::dropReportsItsPosition},
         {.name = "a chord goes to the innermost widget that declares it", .run = detail::innermostChordWins},
         {.name = "a chord pressed inside a hidden container runs nothing", .run = detail::hiddenChordRunsNothing},
         {.name = "a chord the focused widget declares comes before its own key", .run = detail::ownChordBeforeOwnKey},

@@ -48,7 +48,8 @@ the mount drives are [`backend_contract.md`](backend_contract.md); the frontend 
 | `layout` | `LayoutHints{width, height, minWidth, maxWidth, minHeight, maxHeight, alignSelf, bleed}` | content × content, unbounded, the container's alignment | Set once. `Sizing::content()`, `fixed(units)`, `stretch(weight)` or `percent(n)` per dimension, in backend units (a character cell on the TUI); a `percent` (n from 1 to 100) is that share of the container's width inside its padding, gaps and a splitter's handles not taken off first, and sizes a width only, along a row that does not wrap or as a horizontal splitter's pane (the mount refuses it anywhere else, and as a height, a grid track or a table column, with `std::logic_error`; the bounds clamp it as they do every sizing, so a pane is usually a percent with a `maxWidth`); each bound an optional number of units the extent is clamped into, whatever the sizing; `alignSelf`, an optional `Align` that places the widget across its stack's or grid row's axis in place of the container's. The mount refuses (`std::logic_error`, naming the node's test id) a negative bound, a minimum above its maximum, a fixed amount outside its bounds, and an `alignSelf` on a node whose parent is not a stack or a grid. `bleed` (a `bool`, default false) lays the node's sides at its direct parent's edges, past the parent's horizontal padding: a column's, a panel's (its inner edges) or a tabs node's pages' (their `pageInset`); a backend gives the parent's padding to the child through its own layout, and the node's natural width ignores the bleed |
 | `dragKey` | `Prop<std::optional<Key>>` | `nullopt` | Engaged: the widget can be dragged, and a drop delivers this key |
 | `accepts` | `std::function<bool(Key const&)>` | empty | Which keys a drop target takes; empty takes every key. Used only when `onDrop` is set |
-| `onDrop` | `std::function<void(Key)>` | empty | Set: the widget is a drop target, called with the dropped key |
+| `onDrop` | `std::function<void(Key, DropPosition)>` | empty | Set: the widget is a drop target, called with the dropped key and where on the widget it landed |
+| `dropPositions` | `DropPositions{before, after, into}` | `into` alone | The positions a drop may land at; a target that takes `into` alone is always called with `DropPosition::Into` |
 
 A `gap` (Column, Row, Grid, ForEach) or `padding` (Column, Row, Panel) is a **spacing step**, 0 to `kMaxSpacingStep` (5), not a
 size: how far apart two things sit is a coarser question than how wide one is, and a step means the same on both
@@ -146,7 +147,7 @@ Every node but `Custom` also carries `Common`:
 |---|---|
 | `visible`, `enabled` | Whether the widget is shown and accepts input; both apply to everything inside it |
 | `layout` | The size request (`LayoutHints{width, height}` of `Sizing` content, fixed, stretch or percent, the optional bounds `minWidth`, `maxWidth`, `minHeight`, `maxHeight`, `alignSelf` and `bleed`), set once |
-| `dragKey`, `accepts`, `onDrop` | Drag and drop ([backend contract](backend_contract.md#drag-and-drop)) |
+| `dragKey`, `accepts`, `onDrop`, `dropPositions` | Drag and drop ([backend contract](backend_contract.md#drag-and-drop)) |
 | `a11y` | `Accessibility{name, role}`: what assistive technology announces; `role` is set once |
 | `testId` | The stable identifier an automated test finds the widget by, set once |
 | `tooltip` | Text shown while the pointer rests on the widget |
@@ -715,6 +716,7 @@ test that triggers one installs `morph::testing::OwnerProbeRecorder`.
 | Content a binding mounts throws partway: a Switch case, a Tabs page, a Dialog's content, a row | `reactive::detail::site::kEffectThrew` | Nothing of the content is left behind. A Switch shows nothing, a Tabs keeps the previous page, a Dialog stays closed, a row is left out ([below](#content-that-fails)). |
 | A Table row's cells are not exactly one non-null node per column | `reactive::detail::site::kEffectThrew` | The row is left out, as a row that fails to mount is. |
 | A ForEach or Table snapshot repeats a key | `ui::detail::site::kDuplicateKey`, once per later occurrence | The later row is skipped; the first decides value and place. |
+| A node's `dropPositions` takes none of the three positions | `ui::detail::site::kDropTakesNoPosition` | The node is no drop target. |
 | A widget callback or a drop's `accepts` throws | `ui::detail::site::kCallbackThrew` | It goes no further; the backend's call returns normally; a predicate that threw refuses the drop; earlier writes still flush. |
 
 A report repeats on every run that meets the same condition: a snapshot that still repeats a key,

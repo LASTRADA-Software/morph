@@ -49,6 +49,7 @@ public:
     void setHeadBar(bool headBar) override { static_cast<void>(headBar); }
     [[nodiscard]] bool passesBleed() const noexcept override { return _passesBleed; }
     [[nodiscard]] ui::Axis axis() const noexcept { return _axis; }
+    [[nodiscard]] std::optional<ui::Axis> arrangesAlong() const override { return _axis; }
     /// The gap in cells along the axis: the spacing step `setGap` was given, mapped by `layout::stepCells`.
     [[nodiscard]] int gap() const noexcept { return _gap; }
     /// Fixed main-axis extents, their gap and each cell's place, for a Table row, whose cells are then placed by

@@ -265,6 +265,9 @@ inline constexpr char const* kCallbackThrew = "morph::ui: an exception escaped a
 /// @brief A table row's span names no column, covers no rows, is a heading's, or repeats a column of its row; it is
 ///        refused and its cell stays in its own row.
 inline constexpr char const* kRowSpanInvalid = "morph::ui: a table row's span is not a span of the table";
+/// @brief A node's drop target takes no position (`DropPositions` with none of the three); the node is no drop
+///        target.
+inline constexpr char const* kDropTakesNoPosition = "morph::ui: a drop target takes no position";
 /// @brief A table row's span runs past the last row or over a heading row; it is refused.
 inline constexpr char const* kRowSpanOverrun =
     "morph::ui: a table row's span runs past the last row or over a heading";

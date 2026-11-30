@@ -624,7 +624,8 @@ constexpr std::array<KeySpec, 2> kA11yKeys = {{{"name", Shape::Expr}, {"role", S
 /// @brief The keys of a `drag` part.
 constexpr std::array<KeySpec, 1> kDragKeys = {{{"payload", Shape::Expr, {}, kRequired}}};
 /// @brief The keys of a `drop` part.
-constexpr std::array<KeySpec, 2> kDropKeys = {{{"accepts", Shape::Expr}, {"onDrop", Shape::Commands}}};
+constexpr std::array<KeySpec, 3> kDropKeys = {
+    {{"accepts", Shape::Expr}, {"positions", Shape::Expr}, {"onDrop", Shape::Commands}}};
 
 /// @brief The view node kinds of `ui/1` and the part kinds inside them.
 constexpr auto kKinds = std::to_array<KindSpec>({
@@ -4506,6 +4507,9 @@ private:
         if (node.kind == "column" || node.kind == "row" || node.kind == "panel") {
             checkPadding(node);
         }
+        for (DocNodePtr const& drop : node.partList("drop")) {
+            checkDropPositions(*drop);
+        }
         if ((node.kind == "column" || node.kind == "row") && node.flag("headJoined") && !node.flag("pageEdge")) {
             refuse(pointerAppend(node.path, "headJoined"),
                    "`headJoined` needs `pageEdge`: an inset page has a margin between it and the head");
@@ -5145,6 +5149,29 @@ private:
             }
             if (*width <= 0 || *height <= 0) {
                 refuse(regions->path, "a region's `width` and `height` are above 0");
+            }
+        }
+    }
+
+    // A `drop`'s `positions`: a literal, non-empty list of `before`, `after` and `into`, each at most once. It is
+    // read when the node is lowered, so a computed list has nothing to read.
+    static void checkDropPositions(DocNode const& drop) {
+        ExprPtr const positions = drop.prop("positions");
+        if (positions == nullptr) {
+            return;
+        }
+        constexpr std::string_view kReason =
+            "a drop's `positions` is a literal list of `before`, `after` and `into`, each at most once";
+        ValueList const* const list = positions->kind == ExprKind::Literal ? positions->literal.asList() : nullptr;
+        if (list == nullptr || list->empty()) {
+            refuse(positions->path, std::string{kReason});
+        }
+        std::set<std::string_view> seen;
+        for (Value const& item : *list) {
+            std::string const* const text = item.asString();
+            if (text == nullptr || (*text != "before" && *text != "after" && *text != "into") ||
+                !seen.insert(*text).second) {
+                refuse(positions->path, std::string{kReason});
             }
         }
     }

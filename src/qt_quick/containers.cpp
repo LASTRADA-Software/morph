@@ -80,6 +80,7 @@ void placeOnChange(QQuickItem* container, QQuickItem const* cell) {
 }  // namespace
 
 void StackImpl::adopted(ItemBase& child) {
+    child.offer("listAxis", _axis == ui::Axis::Horizontal ? 1 : 0);
     QQuickItem const* const cell = child.item();
     if (_wrap && cell != nullptr && item() != nullptr) {
         placeOnChange(item(), cell);

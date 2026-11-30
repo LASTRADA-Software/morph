@@ -419,7 +419,8 @@ TEST_CASE("tui::Frontend: Esc ends a drag while no widget has the keyboard focus
                                       .common = {.layout = tenWide}}),
                           ui::column(
                               {.children = {},
-                               .common = {.layout = tenWide, .onDrop = [&dropped](ui::Key const&) { ++dropped; }}})},
+                               .common = {.layout = tenWide,
+                                          .onDrop = [&dropped](ui::Key const&, ui::DropPosition) { ++dropped; }}})},
              .gap = 2});
     })));
     CHECK(dropped == (escape ? 0 : 1));

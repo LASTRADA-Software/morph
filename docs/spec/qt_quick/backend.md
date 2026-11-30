@@ -95,7 +95,9 @@ Each widget class (`src/qt_quick/kinds.hpp`) owns one item made from its kind's 
   offered instead: every `MorphUi` item declares them, and a custom component takes part only if it does.
 - **is reached through an `ItemBase`.** The common properties of `ui::Widget` (visibility, enablement, layout hints,
   drag key, drop target, accessible name and role, test id as the item's `objectName`, tooltip, surface, chords,
-  focus) are one implementation for every kind; `FieldItemWidget` adds `readOnly`, `required`, `errors` and `stale`.
+  focus) are one implementation for every kind; a drop target splits itself in QML (`positionAt`, along the `listAxis` its
+  stack writes on it) and draws a `dropLine` for a drop in front of or behind it, and C++ takes the position named in
+  the `drop` event only if the target takes it; `FieldItemWidget` adds `readOnly`, `required`, `errors` and `stale`.
 - **leaves the scene when destroyed.** The destructor releases the widget's handlers at once, takes the item out of
   its container, hides it and deletes it later: QML may be running one of the item's own handlers, and the handlers
   hold the screen's scopes, which must not outlive it.

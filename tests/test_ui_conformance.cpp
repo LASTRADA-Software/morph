@@ -44,7 +44,7 @@ public:
     [[nodiscard]] ui::Widget* childAt(ui::ContainerWidget const&, std::size_t) override { return nullptr; }
     void click(ui::Widget&) override {}
     void type(ui::Widget&, std::string_view) override {}
-    void drag(ui::Widget&, ui::Widget&) override {}
+    void dragTo(ui::Widget&, ui::Widget&, ui::DropPosition) override {}
     void dismiss(ui::Widget&) override {}
     void selectRows(ui::Widget&, std::vector<std::size_t> const&) override {}
     void clickRow(ui::Widget&, std::size_t, ui::RowClick) override {}
@@ -80,7 +80,7 @@ std::set<std::string_view> failingCases(Fault fault) {
 
 TEST_CASE("ui conformance: RecordingBackend passes every case", "[ui][conformance]") {
     auto const cases = ui::testing::conformanceCases();
-    REQUIRE(cases.size() == 67);
+    REQUIRE(cases.size() == 68);
     std::set<std::string_view> names;
     for (auto const& testCase : cases) {
         CHECK(names.insert(testCase.name).second);

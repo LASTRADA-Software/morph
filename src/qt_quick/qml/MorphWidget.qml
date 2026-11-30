@@ -105,6 +105,10 @@ Item {
     // A drag key as text (`i:<int64>` or `s:<text>`); empty when the widget cannot be dragged.
     property string dragKey: ""
     property bool dropEnabled: false
+    // Where the pointer over the widget would drop, "before", "after" or "into"; C++ decides.
+    property string dropPosition: "into"
+    // The axis of the stack the widget is an entry of, which its stack sets: 1 along a row, else 0 (vertical).
+    property int listAxis: 0
     property list<string> chords: []
     // The item keyboard focus goes to.
     property Item focusTarget: root
@@ -510,6 +514,19 @@ Item {
         property string dragKey: ""
     }
 
+    // Where a pointer at (x, y) over the widget drops: C++ splits the widget along the list's axis (`ui::dropPositionAt`)
+    // and says whether each position is the one.
+    function positionAt(x: real, y: real): string {
+        const along = root.listAxis === 1
+        const extent = along ? root.width : root.height
+        const fraction = extent > 0 ? (along ? x : y) / extent : 0.5
+        for (const name of ["before", "after"]) {
+            if (root.question("dropPositionIs", [name, fraction]))
+                return name
+        }
+        return "into"
+    }
+
     function keyOf(source: var): string {
         const dragged = source as DragSource
         return dragged ? dragged.dragKey : ""
@@ -532,12 +549,16 @@ Item {
         keys: ["morph-key"]
         onEntered: drag => {
             drag.accepted = root.question("accepts", root.keyOf(drag.source))
+            root.dropPosition = root.positionAt(drag.x, drag.y)
+        }
+        onPositionChanged: drag => {
+            root.dropPosition = root.positionAt(drag.x, drag.y)
         }
         onDropped: drop => {
             const key = root.keyOf(drop.source)
             if (root.question("accepts", key)) {
                 drop.accept()
-                root.fire("drop", key)
+                root.fire("drop", [key, root.positionAt(drop.x, drop.y)])
             }
         }
     }
@@ -567,9 +588,23 @@ Item {
     Rectangle {
         anchors.fill: parent
         z: 100
-        visible: dropArea.containsDrag
+        visible: dropArea.containsDrag && root.dropPosition === "into"
         color: "transparent"
         border.color: root.scheme.info
         border.width: 2
+    }
+
+    // The insertion line of a drop in front of or behind the widget, across its list's axis.
+    Rectangle {
+        objectName: "dropLine"
+        readonly property bool along: root.listAxis === 1
+        readonly property bool leading: root.dropPosition === "before"
+        z: 100
+        visible: dropArea.containsDrag && root.dropPosition !== "into"
+        color: root.scheme.info
+        x: along && !leading ? parent.width - width : 0
+        y: !along && !leading ? parent.height - height : 0
+        width: along ? 2 : parent.width
+        height: along ? parent.height : 2
     }
 }

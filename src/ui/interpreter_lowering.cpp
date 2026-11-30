@@ -295,6 +295,34 @@ void ScreenCore::layoutOf(DocNode const& node, LowerCtx const& ctx, LayoutHints&
     return focusKey(focusPlace(scope), path);
 }
 
+namespace {
+
+// Whether a scope, or one it sits in, holds a row that changes: a pooled table cell.
+[[nodiscard]] bool underChangingRow(RtScope const& scope) {
+    for (RtScope const* current = &scope; current != nullptr; current = current->parent.get()) {
+        if (current->rowKeyNow) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The positions a literal `positions` list names; none for a value that is not a list.
+[[nodiscard]] DropPositions dropPositionsOf(Value const& listed) {
+    DropPositions positions{.before = false, .after = false, .into = false};
+    if (ValueList const* const names = listed.asList()) {
+        for (Value const& name : *names) {
+            std::string const* const text = name.asString();
+            positions.before = positions.before || (text != nullptr && *text == "before");
+            positions.after = positions.after || (text != nullptr && *text == "after");
+            positions.into = positions.into || (text != nullptr && *text == "into");
+        }
+    }
+    return positions;
+}
+
+}  // namespace
+
 void ScreenCore::commonOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, Common& common) {
     static_cast<void>(element);
     common.visible = bindProp<bool>(ctx, node.prop("visible"), true, boolOf);
@@ -304,11 +332,7 @@ void ScreenCore::commonOf(DocNode const& node, LowerCtx const& ctx, ElementState
     common.testId = std::string{node.name("testId")};
     if (!node.id.empty()) {
         // Under a scope whose row changes (a pooled table cell), the key follows the row it holds now.
-        bool live = false;
-        for (RtScope const* current = ctx.scope.get(); current != nullptr; current = current->parent.get()) {
-            live = live || static_cast<bool>(current->rowKeyNow);
-        }
-        if (live) {
+        if (underChangingRow(*ctx.scope)) {
             common.focusId =
                 slotProp<std::string>([scope = ctx.scope, path = node.path] { return focusKeyOf(path, *scope); });
         } else {
@@ -332,25 +356,41 @@ void ScreenCore::commonOf(DocNode const& node, LowerCtx const& ctx, ElementState
             });
     }
     for (DocNodePtr const& drop : node.partList("drop")) {
-        ExprPtr const accepts = drop->prop("accepts");
-        common.accepts = [this, scope = ctx.scope, bindings = ctx.bindings, accepts](Key const& key) {
-            if (!accepts) {
-                return true;
-            }
-            Value const accepted = runtime().untracked([&] { return evalIn(*scope, bindings.get(), accepts); });
-            if (ValueList const* const items = accepted.asList()) {
-                return std::ranges::any_of(*items, [&](Value const& item) { return keyOf(item) == key; });
-            }
-            return accepted.isNull() || keyOf(accepted) == key;
-        };
-        common.onDrop = [this, ctx, commands = drop->event("onDrop")](Key const& key) {
-            runEvent(commands, ctx, valueOfKey(key));
-        };
+        dropOf(*drop, ctx, common);
     }
     for (auto const& [chord, commands] : node.keys) {
         common.keys.push_back(
             KeyBinding{.chord = chord, .onPress = [this, ctx, list = &commands] { runEvent(list, ctx, Value{}); }});
     }
+}
+
+void ScreenCore::dropOf(DocNode const& drop, LowerCtx const& ctx, Common& common) {
+    ExprPtr const accepts = drop.prop("accepts");
+    common.accepts = [this, scope = ctx.scope, bindings = ctx.bindings, accepts](Key const& key) {
+        if (!accepts) {
+            return true;
+        }
+        Value const accepted = runtime().untracked([&] { return evalIn(*scope, bindings.get(), accepts); });
+        if (ValueList const* const items = accepted.asList()) {
+            return std::ranges::any_of(*items, [&](Value const& item) { return keyOf(item) == key; });
+        }
+        return accepted.isNull() || keyOf(accepted) == key;
+    };
+    // `positions` is a literal list the loader has checked; absent, a drop is onto the node and `event` is the
+    // key.
+    bool const positioned = drop.prop("positions") != nullptr;
+    if (positioned) {
+        Value const listed = evalIn(*ctx.scope, ctx.bindings.get(), drop.prop("positions"));
+        common.dropPositions = dropPositionsOf(listed);
+    }
+    common.onDrop = [this, ctx, positioned, commands = drop.event("onDrop")](Key const& key, DropPosition position) {
+        if (!positioned) {
+            runEvent(commands, ctx, valueOfKey(key));
+            return;
+        }
+        ValueRecord landed{{"key", valueOfKey(key)}, {"position", Value{std::string{dropPositionName(position)}}}};
+        runEvent(commands, ctx, Value{std::move(landed)});
+    };
 }
 
 void ScreenCore::fieldOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, FieldState& field) {

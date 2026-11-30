@@ -542,6 +542,22 @@ predicate — an accept-everything one when the node's `accepts` is empty — so
 an empty one. A source or target the user cannot reach (hidden, disabled, or inside such a
 container) takes part in no drag.
 
+`setDropTarget(accepts, onDrop, positions)` makes the target; `setDropHandler(accepts, onDrop)` is the same for a
+target that takes a drop onto itself only. A target splits itself along the axis of the stack it is in, or
+vertically when it is in none, and the pointer's place along that axis gives `dropPositionAt(positions, fraction)`:
+with `into` taken the leading quarter is `Before`, the trailing quarter `After` and the middle `Into`; without it the
+halves are `Before` and `After`; a position the target does not take gives way to `Into`, else to the other end.
+`Before` and `After` draw an insertion line on the leading or the trailing edge, across the axis, and `Into` the
+target's highlight. `onDrop(key, position)` is called once, with the position the pointer was released at. A
+terminal splits by cells: the first cell of the target along its axis is `before` when that position is taken, and the
+last is `after`, whatever the target's size, and a cell between them is `into` where it is taken, else the half it is in.
+A target one cell long along its axis is split across it: its leading half is `before`, its trailing half `after`, and the
+middle `into` where that is taken. A node whose `DropPositions` takes none of the three is reported
+(`site::kDropTakesNoPosition`) and is no drop target. `setDropHandler` with an empty `onDrop` makes no drop target. The
+probe's
+`dragTo(source, target, position)` releases the pointer at the leading edge, the middle or the trailing edge of the
+target.
+
 ## Images
 
 An `ImageWidget` never sees a file reference and has no fetch seam: the interpreter fetches the bytes through its

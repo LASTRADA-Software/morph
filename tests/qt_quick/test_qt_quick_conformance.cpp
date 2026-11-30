@@ -124,7 +124,7 @@ public:
         }
     }
 
-    void drag(ui::Widget& source, ui::Widget& target) override {
+    void dragTo(ui::Widget& source, ui::Widget& target, ui::DropPosition position) override {
         settle();
         QQuickItem const* const from = Backend::itemOf(source);
         QQuickItem const* const to = Backend::itemOf(target);
@@ -132,7 +132,16 @@ public:
             return;
         }
         QPoint const start = Scene::centreOf(*from);
-        QPoint const end = Scene::centreOf(*to);
+        QPoint end = Scene::centreOf(*to);
+        if (position != ui::DropPosition::Into) {
+            // The leading or the trailing tenth of the target along its list's axis.
+            double const along = position == ui::DropPosition::Before ? 0.1 : 0.9;
+            if (to->property("listAxis").toInt() == 1) {
+                end.setX(to->mapToScene(QPointF{to->width() * along, 0}).toPoint().x());
+            } else {
+                end.setY(to->mapToScene(QPointF{0, to->height() * along}).toPoint().y());
+            }
+        }
         QTest::mousePress(&_scene.window(), Qt::LeftButton, {}, start);
         constexpr int steps = 10;
         for (int step = 1; step <= steps; ++step) {

@@ -2681,6 +2681,7 @@ private:
                                       std::vector<DocNode const*> const& content, std::string key);
     bool focusTarget(Command const& command, RtScope const& scope, Bindings const* bindings);
     void commonOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, Common& common);
+    void dropOf(DocNode const& drop, LowerCtx const& ctx, Common& common);
     void layoutOf(DocNode const& node, LowerCtx const& ctx, LayoutHints& layout);
     void fieldOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, FieldState& field);
     std::vector<MenuItem> menuItems(std::span<DocNodePtr const> parts, LowerCtx const& ctx);

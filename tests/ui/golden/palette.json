@@ -1000,6 +1000,12 @@
                }
             },
             "drop": {
+               "positions": {
+                  "lit": [
+                     "before",
+                     "into"
+                  ]
+               },
                "onDrop": [
                   {
                      "set": "choice",

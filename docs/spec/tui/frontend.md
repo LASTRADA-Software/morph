@@ -252,7 +252,7 @@ Mouse reports are SGR, 1-based; a press handled by a widget makes it core::tui's
 and the release reach it wherever the pointer is. A widget with a drag key arms a drag on a press; the first move a
 cell away starts it and shows a label; the drop target is the first widget from the one under the pointer outwards
 that the user can reach and that accepts the key, outlined while the pointer is over it. The release drops the key
-there. Esc ends a drag with no drop. A terminal without mouse reporting ignores `drag` and `drop`.
+there, at the position the pointer is over along the target's list axis when the target takes more than a drop onto itself: an insertion line across the leading or trailing edge for before and after (the first cell of the target along its list is before and the last after; a one-cell target is split across, left half before and right half after), the outline for into. Esc ends a drag with no drop. A terminal without mouse reporting ignores `drag` and `drop`.
 
 ## Field state
 

@@ -138,9 +138,9 @@ public:
             _inner.type(widget, text);
         }
     }
-    void drag(ui::Widget& source, ui::Widget& target) override {
+    void dragTo(ui::Widget& source, ui::Widget& target, ui::DropPosition position) override {
         if (!dropped()) {
-            _inner.drag(source, target);
+            _inner.dragTo(source, target, position);
         }
     }
     void dismiss(ui::Widget& dialog) override {

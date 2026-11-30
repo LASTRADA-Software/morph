@@ -191,7 +191,7 @@ disabled on the first. The three labels are plain text and default to English (`
 The keys every node takes are member functions of `Node`, each returning a copy with the key set:
 `id(element)`, `visible`, `enabled`, `tooltip`, `sizing`, `span`, `autofocus`, `testId`, `surface` (a name, or an
 expression of one),
-`a11y(name, role)`, `drag(payload)`, `drop(accepts, commands)`, `key(chord, commands)`, the bounds `minWidth(n)`,
+`a11y(name, role)`, `drag(payload)`, `drop(accepts, commands)` (or `drop(accepts, positions, commands)`, whose `event` is `{key, position}`), `key(chord, commands)`, the bounds `minWidth(n)`,
 `maxWidth(n)`, `minHeight(n)`, `maxHeight(n)`, `alignSelf(Align)`, `bleed()` (the node's sides lie at its parent's edges, past the parent's horizontal padding; the parent is a column, a panel or a tab page), and the input decorations `readonly`, `required`, `errors`, `stale`.
 `sizing(width, height)` writes both dimensions as a record, a literal one when both are literal. The free helpers
 `content()`, `fixed(n)`, `stretch(w = 1)` and `percent(n)` answer literal sizings (`"content"`, `{"lit": {"fixed": n}}`,

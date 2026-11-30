@@ -1118,6 +1118,61 @@ TEST_CASE("qt_quick widgets: an image shows its text alternative while it loads 
     CHECK(item.property("naturalHeight").toDouble() == 20.0);
 }
 
+TEST_CASE("qt_quick widgets: a drop target draws an insertion line on the edge across its list's axis",
+          "[qt_quick][drop]") {
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a test helper; a swapped card and target fails the case's own assertion
+    auto const dragOver = [](Scene& scene, QQuickItem const& card, QQuickItem const& target, QPointF inTarget) {
+        QPoint const start = Scene::centreOf(card);
+        QPoint const end = target.mapToScene(inTarget).toPoint();
+        QTest::mousePress(&scene.window(), Qt::LeftButton, {}, start);
+        for (int step = 1; step <= 10; ++step) {
+            QTest::mouseMove(&scene.window(), start + ((end - start) * step / 10));
+        }
+        scene.settle();
+    };
+    auto const line = [](QQuickItem const& item) {
+        auto const found = itemsNamed(item, QStringLiteral("dropLine"));
+        REQUIRE(found.size() == 1);
+        return found.front();
+    };
+    for (ui::Axis const axis : {ui::Axis::Vertical, ui::Axis::Horizontal}) {
+        Scene scene;
+        auto list = scene.backend().createStack(nullptr, axis);
+        auto card = scene.backend().createText(list.get());
+        card->setText("card");
+        card->setDragKey(ui::Key{std::int64_t{1}});
+        auto target = scene.backend().createPanel(list.get());
+        target->setLayout({.width = ui::Sizing::fixed(30), .height = ui::Sizing::fixed(8)});
+        std::vector<ui::DropPosition> landed;
+        target->setDropTarget([](ui::Key const&) { return true; },
+                              [&landed](ui::Key const&, ui::DropPosition position) { landed.push_back(position); },
+                              ui::DropPositions{.before = true, .after = true, .into = false});
+        scene.settle();
+        QQuickItem const& targetItem = Scene::itemOf(*target);
+        bool const along = axis == ui::Axis::Horizontal;
+        CHECK(targetItem.property("listAxis").toInt() == (along ? 1 : 0));
+        QPointF const leading = along ? QPointF{targetItem.width() * 0.1, targetItem.height() / 2}
+                                      : QPointF{targetItem.width() / 2, targetItem.height() * 0.1};
+        QPointF const trailing = along ? QPointF{targetItem.width() * 0.9, targetItem.height() / 2}
+                                       : QPointF{targetItem.width() / 2, targetItem.height() * 0.9};
+        dragOver(scene, Scene::itemOf(*card), targetItem, leading);
+        QQuickItem const* const drawn = line(targetItem);
+        CHECK(drawn->isVisible());
+        CHECK(drawn->x() == 0.0);
+        CHECK(drawn->y() == 0.0);
+        // Across the axis: a line down a row's edge, or along a column's.
+        CHECK((along ? drawn->height() == targetItem.height() : drawn->width() == targetItem.width()));
+        CHECK(targetItem.property("dropPosition").toString() == QStringLiteral("before"));
+        QTest::mouseMove(&scene.window(), targetItem.mapToScene(trailing).toPoint());
+        scene.settle();
+        CHECK(targetItem.property("dropPosition").toString() == QStringLiteral("after"));
+        CHECK((along ? line(targetItem)->x() > 0.0 : line(targetItem)->y() > 0.0));
+        QTest::mouseRelease(&scene.window(), Qt::LeftButton, {}, targetItem.mapToScene(trailing).toPoint());
+        scene.settle();
+        CHECK(landed == std::vector<ui::DropPosition>{ui::DropPosition::After});
+    }
+}
+
 TEST_CASE("qt_quick widgets: a picture of more than 64 megapixels is shown as failed with its size",
           "[qt_quick][image]") {
     Scene scene;
