@@ -69,6 +69,7 @@ terms so a web, ImGui, or other renderer can implement the same contract.
 - [Cross-field rules — the `x-rules` vocabulary](#cross-field-rules--the-x-rules-vocabulary)
 - [Computed fields](#computed-fields)
 - [Per-instance constraints — values that live in data](#per-instance-constraints--values-that-live-in-data)
+- [Comparing schemas](#comparing-schemas)
 - [Support traits and helpers](#support-traits-and-helpers)
 - [API reference](#api-reference)
 - [Design decisions](#design-decisions)
@@ -2550,6 +2551,105 @@ Two boundaries follow the framework's own:
   exactly like the compiled `minimum`/`maximum` beside it. The exact comparison
   is `checkValue`'s, against a `Rational`; as everywhere else in the renderer,
   the live gate is an approximation and the model is the floor.
+
+## Comparing schemas
+
+`compareSchemas(oldSchema, newSchema, direction)` (`forms/schema_compare.hpp`) lists how two schemas of one type
+differ and whether each difference breaks a user of the schema. An application that keeps documents or saved layouts
+written against a schema checks, in its own tests, the schema its code now generates against the checked-in one it
+last released; morph ships no executable for it, so the gate is that test.
+
+```cpp
+enum class SchemaDirection : std::uint8_t { Input, Output };
+enum class SchemaChangeKind : std::uint8_t {
+    Added, Removed, Retyped, NowRequired, NowOptional, Narrowed, Widened, Unclassified };
+struct SchemaChange { SchemaChangeKind kind; std::string pointer; std::string detail; bool breaking; };
+std::expected<std::vector<SchemaChange>, std::string>
+compareSchemas(std::string_view oldSchema, std::string_view newSchema, SchemaDirection direction);
+```
+
+Input that is not JSON, or not an object schema (no `properties`, and not `"type": "object"`), is an `unexpected` that
+says which schema and why. `pointer` is the path of property names from the root, with `items` for an array's
+elements (`/results/items/value`), `/<oneOf or anyOf>/<title>` (or the alternative's index when the alternatives have
+no titles) for a union's alternative, and empty for the root.
+
+### Direction decides what breaks
+
+An `Input` schema describes what callers send, such as an action's payload, so a change breaks callers that send old
+payloads. An `Output` schema describes what consumers read and keep, such as a result row or the field ids of a saved
+template, so a change breaks those readers.
+
+| Change | Kind | Breaks `Input` | Breaks `Output` |
+|---|---|---|---|
+| Property added, optional | `Added` | no | no |
+| Property added, required | `NowRequired` | yes | no |
+| Existing property became required | `NowRequired` | yes | no |
+| Required property became optional | `NowOptional` | no | yes |
+| Property now accepts `null` | `Widened` | no | yes |
+| Property no longer accepts `null` | `Narrowed` | yes | no |
+| Property removed | `Removed` | no | yes |
+| Type, item type or unit (`ExtUnits`) changed; `items` added or removed; a unit alternative converts differently | `Retyped` | yes | yes |
+| Enum (`oneOf` of `const`, or `enum`) value added; no longer a closed set | `Widened` | no | yes |
+| Enum value removed; now a closed set | `Narrowed` | yes | no |
+| `x-decimalPlaces` raised | `Widened` | no | yes |
+| `x-decimalPlaces` lowered | `Narrowed` | yes | no |
+| A union alternative (`oneOf`/`anyOf` that is not "T or null") added | `Widened` | no | yes |
+| A union alternative removed | `Narrowed` | yes | no |
+| A rule added or strengthened (`x-rules`); a member that became `x-derived` | `Narrowed` | yes | no change reported |
+| A rule removed or relaxed; a member that is no longer `x-derived` | `Widened` | no | no change reported |
+| A bound loosened or removed (`minimum`, `maximum`, `x-exactMinimum`, `x-exactMaximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minItems`, `maxItems`, `minLength`, `maxLength`, `multipleOf`, `additionalProperties` now allowed) | `Widened` | no | yes |
+| A bound tightened or added | `Narrowed` | yes | no |
+| `format` changed, added or removed; an `x-unitAlternatives` entry removed | `Narrowed` | yes | yes |
+| An `x-unitAlternatives` entry added | `Widened` | no | yes |
+| `multipleOf` changed to another value; any keyword in no table that changed | `Unclassified` | yes | yes |
+
+Unit changes are conservative: `ExtUnits.unitAscii` changing is `Retyped` whether or not the two units convert,
+because the value a reader holds is in the old unit. A bound's exact companion (`x-exactMinimum` text) is its value
+wherever a schema carries it, and the other schema's bound is read as an exact integer (not through a double) when it
+is one, so a bound beyond 2^53 is compared exactly even when only one side needed the companion.
+
+`x-rules` and `x-derived` are what the server checks of a payload, so they are compared only for an `Input` schema, a
+reader of an `Output` schema being unaffected by what was demanded of the writer. Rules are compared one by one, as
+canonical JSON with every `$ref` followed; a changed rule is the old one removed and the new one added.
+
+### What is compared
+
+The walk follows what `schemaJson` writes: `properties`, `required`, `items`, `anyOf` with `{"type":"null"}` or `"null"`
+among the `type` names for an optional, `oneOf` of `const` for an enum, and `$ref` into `$defs`.
+
+- **Every `$ref` is resolved before comparing**, and a `$ref`'s siblings (a property's bounds, `x-order`) are laid over
+  its target. A `$ref`'s text and the `$defs` keys never count, because glaze inlines a type used once and moves it to
+  `$defs` when it is used twice; a type that moved reports nothing. The same holds wherever a schema is compared: the
+  values of a keyword in no table are compared with every `$ref` followed, never as text.
+- **Each `$ref` is followed once per path**: a reference already followed on the way down stands for a recursive type
+  and is not entered again, so a recursive type terminates.
+- **A definition reached by several paths is compared once.** Two resolved definitions (one from each schema) are
+  compared the first time a path reaches the pair, and its changes are reported under that first path (`/a/x`, not
+  also `/b/x`). This keeps a chain of definitions that each use the next twice linear rather than exponential.
+  Nodes written inline are not shared and report under every path.
+- **A union** (`oneOf` or `anyOf` that is not "T or null" and not a closed set of constants, as `std::variant` is
+  written) is compared alternative by alternative. Alternatives match by `title` when every alternative on both sides has
+  one (a `$ref`'s target is read), else by position; each matched pair is compared as a schema with its `$ref` followed,
+  so a change inside an alternative that lives only in `$defs` is found and an alternative moved between inline and
+  `$defs` reports nothing. An alternative that is gone is `Narrowed`, one that is new `Widened`.
+- **Keywords that never count**, one table in the source: presentation (`title`, `description`, `examples`, `default`,
+  `x-order`, `x-placeholder`, `x-widget`, `x-hidden`, `x-i18n*`, `x-since`, `x-key`, `x-ref`, `x-layout`, `x-group`,
+  `x-column-group`, `x-section`, `x-colspan`, `x-step`, `x-displayDecimals`, `x-comparator`, `x-level`, `x-blankAs`,
+  `x-submitMode`, `x-measure`), the declared bounds of a `Ranged` type (`x-min`, `x-max`: they size a slider and are
+  never enforced), behaviour that leaves the shape of the data as it was (`x-readonly`, `x-computed`,
+  `x-instanceConstraints`, `x-minimum`, `x-maximum`, `x-optionsAction`, `x-optionValue`, `x-optionLabel`,
+  `x-optionsDependsOn`, `x-table`, `x-selectionOf`, `x-rowOf`, `x-rowEditOf`, `x-cellEditOf`, `x-payloadFingerprint`,
+  `x-payloadShape`), and the structural or annotation keywords `$defs`, `$schema`, `$id`, `$comment`, `definitions`,
+  `readOnly`, `writeOnly`, `deprecated`. `x-derived` is compared as above; its effect on `required` (a derived member
+  leaves it) is counted through `required`.
+- **An unknown keyword is `Unclassified` and breaking**, and its `detail` names the keyword, so a keyword nobody listed
+  is a failing test with a one-line fix rather than a rename that passes. `isClassifiedSchemaKeyword(keyword)` tells
+  whether a keyword is compared or ignored; a test can walk the schemas an application generates and assert that
+  every keyword they carry is classified, so a keyword a later morph writes is noticed on upgrade.
+
+The library's own tests check the table against every keyword `schemaJson` writes for a type that exercises
+`FieldMeta`, layout, spans, rules, quantities, enums, optionals and nested types, change each ignored keyword in that
+schema and expect no report, and change each shape keyword and expect one.
 
 ## Support traits and helpers
 

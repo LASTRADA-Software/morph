@@ -166,6 +166,10 @@ saved template's field ids), so a change breaks those readers. That is the reque
 | A bound loosened (`minimum`, `maximum`, `x-exactMinimum`, `x-exactMaximum`, `minItems`, `maxItems`, `multipleOf` removed) | `Widened` | no | yes |
 | A bound tightened | `Narrowed` | yes | no |
 | `format` changed, `x-unitAlternatives` lost a unit | `Narrowed` | yes | yes |
+| `oneOf`/`anyOf` alternative (not "T or null") added / removed | `Widened` / `Narrowed` | no / yes | yes / no |
+| `x-rules` rule added or strengthened; member became `x-derived` (`Input` only) | `Narrowed` | yes | not compared |
+| `x-rules` rule removed; member no longer `x-derived` (`Input` only) | `Widened` | no | not compared |
+| `x-unitAlternatives` entry added | `Widened` | no | yes |
 | A keyword in no table changed | `Unclassified` | yes | yes |
 
 **Shape.** The walk follows what `schemaJson` emits: `properties`, `required`, `items`, `anyOf` with
@@ -178,16 +182,22 @@ type terminates.
 
 - Presentation: `title`, `description`, `examples`, `default`, `x-order`, `x-placeholder`, `x-widget`, `x-hidden`,
   `x-i18n*`, `x-since`, `x-key`, `x-ref`, `x-layout`, `x-group`, `x-section`, `x-colspan`, `x-step`,
-  `x-displayDecimals`, `x-comparator`, `x-level`, `x-blankAs`, `x-submitMode`, `x-measure`.
-- Behaviour that does not change the data's shape: `x-readonly`, `x-computed`, `x-rules`, `x-instanceConstraints`,
-  `x-optionsAction`, `x-optionValue`, `x-optionLabel`, `x-optionsDependsOn`, `x-table`.
-- `x-derived` is not counted itself. Its effect on `required` (a derived member leaves it) is counted through
-  `required`.
+  `x-displayDecimals`, `x-comparator`, `x-level`, `x-blankAs`, `x-submitMode`, `x-measure`, `x-min`, `x-max`.
+- Behaviour that does not change the data's shape: `x-readonly`, `x-computed`, `x-instanceConstraints`,
+  `x-optionsAction`, `x-optionValue`, `x-optionLabel`, `x-optionsDependsOn`, `x-table`; also the structural `$defs`, `$schema`, `$id`, `$comment`, `definitions`, and the annotations
+  `readOnly`, `writeOnly`, `deprecated`.
+- `x-rules` and `x-derived` are compared for an `Input` schema (a rule added or strengthened, or a member that became
+  derived, narrows what a caller may send) and ignored for an `Output` schema; a derived member's effect on `required`
+  is counted through `required`.
 
 **An unknown keyword is `Unclassified` and breaking**, and its `detail` names the keyword. A keyword nobody listed is
-then a failing test with a one-line fix, rather than a rename that passes. The implementation lane checks the list
-against every keyword `forms.hpp` writes (grep `"x-` and the JSON Schema keywords it emits), and a test generates a
-schema exercising each listed keyword to prove the table is complete.
+then a failing test with a one-line fix, rather than a rename that passes. The list was checked against every keyword
+`schemaJson` and the table headers write (grep `"x-`): it adds `x-column-group`, `x-minimum`, `x-maximum`,
+`x-selectionOf`, `x-rowOf`, `x-rowEditOf`, `x-cellEditOf`, `x-payloadFingerprint` and `x-payloadShape` to the ignored
+set, and `x-min` and `x-max` (a `Ranged` type's declared bounds, display-only) too. `isClassifiedSchemaKeyword` exposes
+the table, and a test generates the schema of a type that exercises `FieldMeta`, layout, spans, rules, quantities,
+enums, optionals and nested types, asserts every keyword in it is classified, changes each ignored keyword and expects
+no report, and changes each shape keyword and expects one.
 
 - Input that is not JSON, or not an object schema, is an `unexpected` with the reason.
 - **No CLI.** morph ships no executables to application CI. The application's own test reads its checked-in schema

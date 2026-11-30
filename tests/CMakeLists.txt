@@ -277,6 +277,7 @@ set(MORPH_FORMS_TEST_SOURCES
     test_forms_meta_options.cpp
     test_forms_blank_as.cpp
     test_forms_since.cpp
+    test_forms_schema_compare.cpp
     test_forms_record_refs.cpp
     test_forms_instance_constraints.cpp
     test_widget_hints.cpp
