@@ -16,6 +16,7 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
 - [Interfaces](#interfaces)
 - [Selection by key](#selection-by-key)
 - [Drag and drop](#drag-and-drop)
+- [Trees](#trees)
 - [Images](#images)
 - [The popover](#the-popover)
 - [The spotlight](#the-spotlight)
@@ -388,7 +389,7 @@ child does. Across, a child its maximum stops from filling is placed by its alig
 
 | Interface | Setters | Handlers |
 |---|---|---|
-| `Widget` | `setVisible`, `setEnabled`, `setLayout(LayoutHints)`, `setDragKey(optional<Key>)`, `setAccessibleName`, `setAccessibleRole`, `setTestId`, `setTooltip`, `setSurface` (may be called again, and restyles the widget and everything inside it; empty is the theme's default), `focus()` | `setDropHandler(accepts, onDrop)`, `setKeys(chords, onChord)` (the chord pressed) |
+| `Widget` | `setVisible`, `setEnabled`, `setLayout(LayoutHints)`, `setDragKey(optional<Key>)`, `setAccessibleName`, `setAccessibleRole`, `setTestId`, `setTooltip`, `setSurface` (may be called again, and restyles the widget and everything inside it; empty is the theme's default), `focus()` | `setDropTarget(accepts, onDrop, positions)` (`setDropHandler(accepts, onDrop)` for a target that takes a drop onto itself only), `setKeys(chords, onChord)` (the chord pressed) |
 | `ContainerWidget` | `moveChild(child, index)` | — |
 | `FieldWidget` (base of Text and the seven inputs) | `setReadOnly`, `setRequired`, `setErrors(messages)`, `setStale`, `setDescription`, `setCaptionHint`, `setTone` (a text refuses `setDescription` and `setCaptionHint`; its tone is its colour, whatever its role) | — |
 | `TextWidget` | `setText`, `setRole`, `setSpans`, `setAlign(TextAlign)` (once, only when the document gives an alignment) | — |
@@ -437,6 +438,7 @@ The backend never reorders rows for a sort: it shows `setSort`, and what a click
 | `SliderWidget` | `setRange(minimum, maximum, step)`, `setValue` | `setOnChange(value)`, `setOnCommit(value)` (a finished move: a release after a drag, a key step, or a wheel step) |
 | `FilePickerWidget` | `setPath` | `setOnPicked(path)` |
 | `ColorInputWidget` | `setValue(text)` (`#rrggbb`, or empty for none), `setSwatches(swatches)` (each `{color, label}`), `setCaption(label, shown)` | `setOnChange(colour)`, `setOnCommit(colour)` (Enter or the field losing focus after an edit, or a swatch's press; it runs after `onChange` for the same colour). The hex field reads `#rrggbb` or `rrggbb` in either case (`parseHexColor`), shows the colour as `#rrggbb` in lower case and reports it; any other text reports nothing, stays in the field, and shows the message `notAColorMessage` gives ("not a colour: `#12`") under it until a colour is entered or the application sets a value. Qt Quick draws a preview square, the hex field and a row of swatch buttons, each named by its label, else its hex. The terminal draws the hex field with a `!` mark while its text is not a colour, the name of the swatch the colour matches after the text, and steps through the swatches with Up and Down |
+| `TreeWidget` (a container) | `setRows(vector<TreeRow>)` (one per child, in the children's order), `setSelected(optional<Key>)`, `setLabel`, `setMovable` | `setOnToggle(key, open)`, `setOnSelect(key)`, `setOnMove(key, target, position)`; see [Trees](#trees) |
 | `ImageWidget` | `setSource(ImageSource)` (`Loading`, `Ready` with the bytes and media type, or `Failed` with a reason), `setAlt` (empty marks the picture decorative), `setFit(ImageFit)` and `setScale` (the mount calls them only for a fit other than `Contain` and a scale that is bound or not 1), `setRegions`, `setSelectedRegion` | `setOnRegion(id)`, `setOnClick()`; see [Images](#images) |
 | `BannerWidget` | `setTone`, `setText`, `setSpans`, `setActionLabel`, `setDismissible` (once), `setActionStyle(style, stretch)` (once, only for a style that is not `Ghost` or a stretched action: a `Link` draws the action inside the message at the span marked `action`, else after it, and stays a button to assistive technology; a `Button` is framed; a stretched action takes a line of its own, as wide as the banner) | `setOnAction`, `setOnDismiss` |
 | `BadgeWidget` | `setTone`, `setText`, `setIcon` (once), `setStyle` (once, only for `Outline`), `setShape` (once, only for `Round`), `setMono` (once, only for `true`) | `setOnRemove(onRemove, label)`: only for a removable badge, which then draws a remove control after its text (the framework icon `close`) named `label`, and takes the focus; Delete, Backspace, Enter or Space on it, or a click on its control, calls `onRemove`. A badge without it takes no focus |
@@ -557,6 +559,23 @@ middle `into` where that is taken. A node whose `DropPositions` takes none of th
 probe's
 `dragTo(source, target, position)` releases the pointer at the leading edge, the middle or the trailing edge of the
 target.
+
+## Trees
+
+A `TreeWidget` is a container whose children are the visible rows' content, in order; `setRows` describes the same rows,
+by key, depth, whether the row has children and whether they are shown. The two arrive in one turn, and a widget shown
+between them draws the rows both have. The widget draws each child indented by its row's depth (spacing step 3 a level)
+after a disclosure mark for a row with children, marks the selected row, and is one tab stop with roving focus whose
+focused row survives a `setRows` that still has it, and goes to its nearest ancestor that is still shown (`treeFocusAfter`),
+else the first row, when it is gone. Its keys are `treeStep`'s
+(`include/morph/ui/tree.hpp`), the one definition every backend and the recording backend use. A press on a disclosure
+mark reports `onToggle` with the state the row is to take, a press elsewhere on a row focuses it and reports
+`onSelect`; none of these changes what the widget shows. Its accessible role is a tree and each row's a tree item that
+is expandable, expanded and selected as the row is, and, where the toolkit has no field for them (Qt Quick), is described
+as `level N, I of M`. Moving by drag is the generic drag and drop of a widget, set
+by the mount on each row's content widget; `treeMoveAllowed` is its `accepts`. A drop `after` a row that is open is
+reported as `before` its first child, which is where the insertion line is drawn. A one-cell terminal row is split across,
+so a drag there reaches all three positions by where along the row it is released.
 
 ## Images
 

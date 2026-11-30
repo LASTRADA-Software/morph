@@ -28,6 +28,7 @@
 #include "../backend.hpp"
 #include "../hex_color.hpp"
 #include "../text_cursor.hpp"
+#include "../tree.hpp"
 #include "../view.hpp"
 
 /// @file
@@ -585,6 +586,12 @@ struct Callbacks {
     std::function<void(std::string)> picked;
     /// @brief From `ImageWidget::setOnRegion`.
     std::function<void(std::string)> region;
+    /// @brief From `TreeWidget::setOnToggle`.
+    std::function<void(Key, bool)> treeToggle;
+    /// @brief From `TreeWidget::setOnSelect`.
+    std::function<void(Key)> treeSelect;
+    /// @brief From `TreeWidget::setOnMove`.
+    std::function<void(Key, Key, DropPosition)> treeMove;
     /// @brief From `DialogWidget::setOnDismiss`, `DrawerWidget::setOnDismiss` or `BannerWidget::setOnDismiss`.
     Action dismiss;
     /// @brief From `TableWidget::setOnSelectionChange`.
@@ -1591,6 +1598,62 @@ public:
 private:
     std::vector<ImageRegion> _regions;
     ImageSource _source;
+};
+
+/// @brief A fake `TreeWidget`: properties `rows` (each `key@depth`, then `+` for a row with children that is closed
+///        and `-` for one that is open), `selected`, `label`, `movable` and `focused` (the key of the row the keys act
+///        on).
+class FakeTree final : public FakeContainer<TreeWidget> {
+public:
+    using FakeContainer<TreeWidget>::FakeContainer;
+    void setRows(std::vector<TreeRow> const& rows) override {
+        // Focus stays on its row while the rows change, and goes to the nearest row above it that is still shown when
+        // its row is gone.
+        _focused = treeFocusAfter(_rows, rows, _focused);
+        _rows = rows;
+        set("rows", formatList(rows, [](TreeRow const& row) {
+                std::string text = formatKey(row.key) + "@" + std::to_string(row.depth);
+                if (row.hasChildren) {
+                    text += row.expanded ? "-" : "+";
+                }
+                return text;
+            }));
+        set("focused", formatOptionalKey(_focused));
+    }
+    void setSelected(std::optional<Key> const& key) override { set("selected", formatOptionalKey(key)); }
+    void setLabel(std::string_view label) override { set("label", formatText(label)); }
+    void setMovable(bool movable) override {
+        _movable = movable;
+        set("movable", formatBool(movable));
+    }
+    void setOnToggle(std::function<void(Key, bool)> onToggle) override {
+        callbacks().treeToggle = std::move(onToggle);
+    }
+    void setOnSelect(std::function<void(Key)> onSelect) override { callbacks().treeSelect = std::move(onSelect); }
+    void setOnMove(std::function<void(Key, Key, DropPosition)> onMove) override {
+        callbacks().treeMove = std::move(onMove);
+    }
+
+    /// @brief The rows last set.
+    /// @return Them, in order.
+    [[nodiscard]] std::vector<TreeRow> const& rows() const noexcept { return _rows; }
+    /// @brief Whether the keyboard moves rows.
+    /// @return It.
+    [[nodiscard]] bool movable() const noexcept { return _movable; }
+    /// @brief The key of the row the keys act on.
+    /// @return It; disengaged while there are no rows.
+    [[nodiscard]] std::optional<Key> const& focused() const noexcept { return _focused; }
+    /// @brief Moves the focus to a row and records it.
+    /// @param key The row's key.
+    void focusRow(Key const& key) {
+        _focused = key;
+        set("focused", formatKey(key));
+    }
+
+private:
+    std::vector<TreeRow> _rows;
+    std::optional<Key> _focused;
+    bool _movable = false;
 };
 
 /// @brief A fake `ColorInputWidget`: properties `value`, `swatches` (each `#rrggbb`, with `:label` when it has one),
@@ -3613,6 +3676,9 @@ public:
     [[nodiscard]] std::unique_ptr<ImageWidget> createImage(ContainerWidget* parent) override {
         return std::make_unique<detail::FakeImage>(_store, "Image", parent);
     }
+    [[nodiscard]] std::unique_ptr<TreeWidget> createTree(ContainerWidget* parent) override {
+        return std::make_unique<detail::FakeTree>(_store, "Tree", parent);
+    }
     [[nodiscard]] std::unique_ptr<ColorInputWidget> createColorInput(ContainerWidget* parent) override {
         return std::make_unique<detail::FakeColorInput>(_store, "ColorInput", parent);
     }
@@ -4928,6 +4994,80 @@ public:
         invoke(record->callbacks.region, std::string{regionId});
     }
 
+    /// @brief Presses a key on a tree, as its focused row would take it: focus moves, rows open or close, a row is
+    ///        selected or moved, each reported as the user's doing and nothing changed until the data does.
+    /// @param widgetId The tree.
+    /// @param key The key.
+    /// @return True when the key did something.
+    /// @throws std::logic_error when the widget is not a tree.
+    bool pressTreeKey(int widgetId, TreeKey key) {
+        detail::Record const* const record = actionable(widgetId, "pressTreeKey", {"Tree"});
+        auto* const tree = record != nullptr ? dynamic_cast<detail::FakeTree*>(record->widget) : nullptr;
+        if (tree == nullptr || !tree->focused()) {
+            return false;
+        }
+        auto const index = treeIndexOf(tree->rows(), *tree->focused());
+        if (!index) {
+            return false;
+        }
+        TreeStep const step = treeStep(tree->rows(), *index, key, tree->movable());
+        bool did = false;
+        if (step.focus && *step.focus < tree->rows().size()) {
+            tree->focusRow(tree->rows().at(*step.focus).key);
+            did = true;
+        }
+        for (TreeToggle const& toggle : step.toggles) {
+            invoke(record->callbacks.treeToggle, Key{toggle.key}, bool{toggle.open});
+            did = true;
+        }
+        if (step.select) {
+            invoke(record->callbacks.treeSelect, Key{*step.select});
+            did = true;
+        }
+        if (step.move && treeMoveAllowed(tree->rows(), step.move->key, step.move->target)) {
+            invoke(record->callbacks.treeMove, Key{step.move->key}, Key{step.move->target},
+                   DropPosition{step.move->position});
+            did = true;
+        }
+        return did;
+    }
+
+    /// @brief Presses a row of a tree: focus goes to it and it is selected.
+    /// @param widgetId The tree.
+    /// @param key The row's key.
+    /// @throws std::logic_error when the widget is not a tree or has no row @p key.
+    void pressTreeRow(int widgetId, Key const& key) {
+        detail::Record const* const record = actionable(widgetId, "pressTreeRow", {"Tree"});
+        auto* const tree = record != nullptr ? dynamic_cast<detail::FakeTree*>(record->widget) : nullptr;
+        if (tree == nullptr) {
+            return;
+        }
+        if (!treeIndexOf(tree->rows(), key)) {
+            throw std::logic_error{"RecordingBackend: pressTreeRow of a key Tree#" + std::to_string(widgetId) +
+                                   " has no row of"};
+        }
+        tree->focusRow(key);
+        invoke(record->callbacks.treeSelect, Key{key});
+    }
+
+    /// @brief Presses the disclosure control of a row: it is reported opened if it is closed, else closed.
+    /// @param widgetId The tree.
+    /// @param key The row's key.
+    /// @throws std::logic_error when the widget is not a tree, has no row @p key, or the row has no children.
+    void toggleTreeRow(int widgetId, Key const& key) {
+        detail::Record const* const record = actionable(widgetId, "toggleTreeRow", {"Tree"});
+        auto const* const tree = record != nullptr ? dynamic_cast<detail::FakeTree const*>(record->widget) : nullptr;
+        if (tree == nullptr) {
+            return;
+        }
+        auto const index = treeIndexOf(tree->rows(), key);
+        if (!index || !tree->rows().at(*index).hasChildren) {
+            throw std::logic_error{"RecordingBackend: toggleTreeRow of a key Tree#" + std::to_string(widgetId) +
+                                   " has no row with children of"};
+        }
+        invoke(record->callbacks.treeToggle, Key{key}, !tree->rows().at(*index).expanded);
+    }
+
     /// @brief Types text into a colour input's hex field and commits it. A colour (`#rrggbb` or `rrggbb`, either
     ///        case) is shown as `#rrggbb` in lower case, then `onChange` and `onCommit` get it; any other text sets
     ///        property `error` to the message the field shows and calls nothing.
@@ -5049,6 +5189,30 @@ private:
         if (record.kind == "Checkbox" && chord == "Space") {
             toggle(widgetId);
             return true;
+        }
+        if (record.kind == "Tree") {
+            static constexpr auto kChords = std::to_array<std::pair<std::string_view, TreeKey>>({
+                {"Up", TreeKey::Up},
+                {"Down", TreeKey::Down},
+                {"Left", TreeKey::Left},
+                {"Right", TreeKey::Right},
+                {"Home", TreeKey::Home},
+                {"End", TreeKey::End},
+                {"*", TreeKey::OpenSiblings},
+                {"Enter", TreeKey::Enter},
+                {"Ctrl+Up", TreeKey::MoveUp},
+                {"Ctrl+Down", TreeKey::MoveDown},
+                {"Ctrl+Right", TreeKey::MoveIn},
+                {"Ctrl+Left", TreeKey::MoveOut},
+            });
+            // A loop, not `std::ranges::find`: the iterator is a pointer on libstdc++ and a class on MSVC, and
+            // no one spelling of it satisfies both clang-tidy's qualified-auto and MSVC.
+            for (auto const& [name, key] : kChords) {
+                if (name == chord) {
+                    return pressTreeKey(widgetId, key);
+                }
+            }
+            return false;
         }
         if (record.kind == "Select" && prop(widgetId, "style") == "Segmented" &&
             (chord == "Left" || chord == "Right")) {

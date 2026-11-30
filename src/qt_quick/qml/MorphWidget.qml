@@ -109,6 +109,9 @@ Item {
     property string dropPosition: "into"
     // The axis of the stack the widget is an entry of, which its stack sets: 1 along a row, else 0 (vertical).
     property int listAxis: 0
+    // How deep the widget is in a tree, which its tree writes: -1 outside one. A widget in a tree is indented by its
+    // depth and clears its row's disclosure mark.
+    property int treeDepth: -1
     property list<string> chords: []
     // The item keyboard focus goes to.
     property Item focusTarget: root
@@ -364,7 +367,7 @@ Item {
     SplitView.minimumHeight: minHeightUnits >= 0 ? minHeightUnits * Theme.unitHeight : 0
     SplitView.maximumHeight: maxHeightUnits >= 0 ? maxHeightUnits * Theme.unitHeight : Infinity
     Layout.columnSpan: columnSpan
-    Layout.leftMargin: bleed ? -bleedInset : 0
+    Layout.leftMargin: (bleed ? -bleedInset : 0) + (treeDepth >= 0 ? treeDepth * Theme.spaceOf(3) + 2 * Theme.unitWidth : 0)
     Layout.rightMargin: bleed ? -bleedInset : 0
 
     Accessible.name: accessibleName

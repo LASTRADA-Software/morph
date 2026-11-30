@@ -1014,6 +1014,16 @@ position.
   milliseconds.
 - **Overflow.** A range the checked arithmetic cannot hold is reported once, and the chart draws its summary alone.
 
+### Trees
+
+`lowerTree` lowers a `tree` to a `Tree` (`view_tree.md`). It flattens `rows` depth first over the keys `expanded` lists
+(read in the tree's scope), evaluating `nested` and `key` in each row's scope, and gives the flat rows to the node's
+`model` and their `{key, depth, hasChildren, expanded}` to its `rows`, each its own slot over one flattening, so the two
+change together. A row's `children` are lowered in that row's scope, as a `forEach`'s are, and the mount keeps a row's
+widget across the changes that keep its key. A key seen twice is reported once, at the tree, and the later row and its
+subtree are left out; past 20,000 visible rows the rest are left out and reported once. `onToggle`, `onSelect` and
+`onMove` run with `{key, open}`, the key and `{key, target, position}`; an absent `selected` selects nothing.
+
 ### Images
 
 `lowerWidget` lowers an `image` to an `Image` (`view_tree.md`) whose `source` is one slot. The slot evaluates `file`:

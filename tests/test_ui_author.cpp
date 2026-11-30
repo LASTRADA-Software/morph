@@ -905,6 +905,17 @@ ui::Screen paletteScreen() {
                         ui::drawer(side, {ui::text({.text = "Side"})}, {.side = "end"}).a11y("Side panel"),
                         ui::busy(header.pending(), "Loading"), ui::busy(false)});
 
+        auto parts = ui::tree(results.value(),
+                              {.key = ui::row(&ResultView::id),
+                               .nested = ui::row("parts"),
+                               .expanded = ui::list({1, 2}),
+                               .selected = ui::ref("choice"),
+                               .label = "Parts",
+                               .onToggle = ui::set(choice, ui::event()),
+                               .onSelect = ui::set(choice, ui::event()),
+                               .onMove = ui::set(choice, ui::event())},
+                              [](ui::RowScope&) { return ui::text({.text = ui::row("id")}); });
+
         auto lists = ui::column(
             {ui::forEach(results.value(), {.key = ui::row(&ResultView::id), .axis = "vertical", .gap = 2},
                          [](ui::RowScope& rowScope) {
@@ -1019,7 +1030,7 @@ ui::Screen paletteScreen() {
                        .onRegion = ui::set(choice, ui::event()),
                        .onClick = ui::set(checked, true)});
 
-        return ui::column({inputs, tint, picture, layout, menus, overlays, lists, feedback, forms, common,
+        return ui::column({inputs, tint, picture, parts, layout, menus, overlays, lists, feedback, forms, common,
                            ui::button({.icon = "x"}).a11y(ui::t("lims.close", "Close"), {})});
     });
 }

@@ -1173,6 +1173,111 @@ TEST_CASE("qt_quick widgets: a drop target draws an insertion line on the edge a
     }
 }
 
+TEST_CASE("qt_quick widgets: a tree indents each row's content by its depth and draws a mark for a row with children",
+          "[qt_quick][tree]") {
+    Scene scene;
+    auto tree = scene.backend().createTree(nullptr);
+    std::vector<std::unique_ptr<ui::TextWidget>> labels;
+    for (std::string const text : {"one", "two", "three"}) {
+        labels.push_back(scene.backend().createText(tree.get()));
+        labels.back()->setText(text);
+    }
+    tree->setRows({{.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = true, .expanded = true},
+                   {.key = ui::Key{std::int64_t{2}}, .depth = 1, .hasChildren = false, .expanded = false},
+                   {.key = ui::Key{std::int64_t{3}}, .depth = 0, .hasChildren = true, .expanded = false}});
+    scene.settle();
+    CHECK(base(*labels.at(0)).item()->property("treeDepth").toInt() == 0);
+    CHECK(base(*labels.at(1)).item()->property("treeDepth").toInt() == 1);
+    QQuickItem const& item = Scene::itemOf(*tree);
+    auto const marks = itemsNamed(item, QStringLiteral("disclosure"));
+    REQUIRE(marks.size() == 3);
+    CHECK(marks.at(0)->property("text").toString() == QString::fromUtf8("\xe2\x96\xbe"));
+    CHECK(marks.at(1)->property("text").toString().isEmpty());
+    CHECK(marks.at(2)->property("text").toString() == QString::fromUtf8("\xe2\x96\xb8"));
+    // The second row's content is further right than the first's.
+    CHECK(base(*labels.at(1)).item()->x() > base(*labels.at(0)).item()->x());
+}
+
+TEST_CASE("qt_quick widgets: a tree's rows keep their depth when children are appended, moved and removed",
+          "[qt_quick][tree]") {
+    auto const depthOf = [](ui::TextWidget& label) { return base(label).item()->property("treeDepth").toInt(); };
+    auto const rowsOf = [](std::vector<int> const& depths) {
+        std::vector<ui::TreeRow> rows;
+        rows.reserve(depths.size());
+        for (std::size_t at = 0; at < depths.size(); ++at) {
+            rows.push_back({.key = ui::Key{static_cast<std::int64_t>(at)},
+                            .depth = depths.at(at),
+                            .hasChildren = false,
+                            .expanded = false});
+        }
+        return rows;
+    };
+    for (bool const rowsFirst : {true, false}) {
+        Scene scene;
+        auto tree = scene.backend().createTree(nullptr);
+        auto first = scene.backend().createText(tree.get());
+        auto last = scene.backend().createText(tree.get());
+        tree->setRows(rowsOf({0, 0}));
+        // An expand: the new row is appended, then moved into its place, and the rows say so before or after.
+        auto inserted = scene.backend().createText(tree.get());
+        if (rowsFirst) {
+            tree->setRows(rowsOf({0, 1, 0}));
+            tree->moveChild(*inserted, 1);
+        } else {
+            tree->moveChild(*inserted, 1);
+            tree->setRows(rowsOf({0, 1, 0}));
+        }
+        scene.settle();
+        CHECK(depthOf(*first) == 0);
+        CHECK(depthOf(*inserted) == 1);
+        CHECK(depthOf(*last) == 0);
+        // A move: the row that was last goes to the front and takes the first row's depth.
+        tree->moveChild(*last, 0);
+        scene.settle();
+        CHECK(depthOf(*last) == 0);
+        CHECK(depthOf(*first) == 1);
+        CHECK(depthOf(*inserted) == 0);
+        // A removal: the rows left take the depths of their places.
+        first.reset();
+        tree->setRows(rowsOf({0, 1}));
+        scene.settle();
+        CHECK(depthOf(*last) == 0);
+        CHECK(depthOf(*inserted) == 1);
+    }
+}
+
+TEST_CASE("qt_quick widgets: a press on a tree's mark reports a toggle, a key on the focused tree reports its step",
+          "[qt_quick][tree]") {
+    Scene scene;
+    auto tree = scene.backend().createTree(nullptr);
+    std::vector<std::unique_ptr<ui::TextWidget>> labels;
+    for (std::string const text : {"one", "two"}) {
+        labels.push_back(scene.backend().createText(tree.get()));
+        labels.back()->setText(text);
+    }
+    tree->setRows({{.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = true, .expanded = false},
+                   {.key = ui::Key{std::int64_t{2}}, .depth = 0, .hasChildren = false, .expanded = false}});
+    std::vector<std::string> events;
+    tree->setOnToggle([&](ui::Key const& key, bool open) {
+        events.push_back("toggle " + std::to_string(std::get<std::int64_t>(key)) + (open ? " open" : " closed"));
+    });
+    tree->setOnSelect(
+        [&](ui::Key const& key) { events.push_back("select " + std::to_string(std::get<std::int64_t>(key))); });
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*tree);
+    auto const marks = itemsNamed(item, QStringLiteral("disclosure"));
+    REQUIRE(marks.size() == 2);
+    scene.click(*marks.at(0));
+    CHECK(events == std::vector<std::string>{"toggle 1 open"});
+    events.clear();
+    base(*tree).takeFocus();
+    scene.settle();
+    scene.key(Qt::Key_Down);
+    scene.key(Qt::Key_Return);
+    CHECK(events == std::vector<std::string>{"select 2"});
+    CHECK(item.property("focusedIndex").toInt() == 1);
+}
+
 TEST_CASE("qt_quick widgets: a picture of more than 64 megapixels is shown as failed with its size",
           "[qt_quick][image]") {
     Scene scene;

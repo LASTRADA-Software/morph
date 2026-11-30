@@ -17,6 +17,7 @@
 #include <memory>
 #include <morph/qt_quick/backend.hpp>
 #include <morph/ui/backend.hpp>
+#include <morph/ui/tree.hpp>
 #include <optional>
 #include <span>
 #include <string>
@@ -719,6 +720,45 @@ private:
     PageImpl* _page;
     ui::RegionGeometry _geometry;
     ui::Mm _contentHeight{};
+};
+
+class TreeImpl final : public ContainerItemWidget<ui::TreeWidget> {
+public:
+    TreeImpl(Context& context, ui::ContainerWidget* parent);
+    void setRows(std::vector<ui::TreeRow> const& rows) override;
+    void setSelected(std::optional<ui::Key> const& key) override;
+    void setLabel(std::string_view label) override;
+    void setMovable(bool movable) override { _movable = movable; }
+    void setOnToggle(std::function<void(ui::Key, bool)> onToggle) override { _onToggle = std::move(onToggle); }
+    void setOnSelect(std::function<void(ui::Key)> onSelect) override { _onSelect = std::move(onSelect); }
+    void setOnMove(std::function<void(ui::Key, ui::Key, ui::DropPosition)> onMove) override {
+        _onMove = std::move(onMove);
+    }
+
+protected:
+    /// A row's content is indented by the depth of the row at its place: shown again when a child comes, moves or
+    /// goes.
+    void adopted(ItemBase& child) override;
+    void moved() override;
+    void releasing(ItemBase& child) noexcept override;
+
+private:
+    /// Carries out what a key or a press does, handlers last: any of them may destroy the tree.
+    void apply(ui::TreeStep const& step);
+    void showIndexes() const;
+    /// Writes each child's depth by its place among the children, leaving out @p leaving, a child that is going; and
+    /// the revision the row marks read to find their child again.
+    void showDepths(ItemBase const* leaving = nullptr);
+
+    std::int64_t _revision = 0;
+
+    std::vector<ui::TreeRow> _rows;
+    std::optional<ui::Key> _selected;
+    std::optional<ui::Key> _focused;
+    bool _movable = false;
+    std::function<void(ui::Key, bool)> _onToggle;
+    std::function<void(ui::Key)> _onSelect;
+    std::function<void(ui::Key, ui::Key, ui::DropPosition)> _onMove;
 };
 
 class DropZoneImpl final : public ContainerItemWidget<ui::DropZoneWidget> {

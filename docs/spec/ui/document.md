@@ -313,6 +313,7 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `slider` | `value`, `min`, `max`, `step`, `label`, `onChange`, `onCommit` | as `textInput` |
 | `filePicker` | `accept`, `multiple`, `mode`, `label`, `onPick` | |
 | `colorInput` | `value` (`#rrggbb`, written lower case; `null` or `""` for none), `swatches` (a list of `#rrggbb` texts, or of `{color, label}` records for a named swatch), `label`, `showLabel`, `onChange`, `onCommit` (`event` is the new colour, `#rrggbb` in lower case) | as `textInput` |
+| `tree` | `rows` (required), `nested`, `key`, `children`, `expanded`, `onToggle`, `selected`, `onSelect`, `label`, `onMove`; see [Trees](#trees) | |
 | `image` | `file` (required), `from`, `type`, `alt` (required), `fit`, `scale`, `regions`, `selectedRegion`, `onRegion`, `onClick` (`event` is the region's `id`; `null` for `onClick`); see [Images](#images) | |
 | `banner` | `tone`, `text`, `spans` (as on `text`; a run may also carry `action`, below), `dismissible`, `action` (`{label, onClick}`), `actionStyle` (a literal name: `ghost`, the default, an unframed button at the trailing edge; `button`, a framed normal button there; `link`, the action drawn inside the message, underlined in the accent, wrapping with the sentence; to assistive technology a link stays a button named by the action's label, and runs the action rather than navigating), `actionStretch` (a literal boolean, default `false`: the action takes a line of its own under the message, as wide as the banner; the loader refuses it beside `actionStyle: "link"` and without an `action`), `onDismiss`. In a `link` banner's `spans` at most one run may carry `"action": true`: its text is the link, at that place in the sentence; without such a run the link follows the message, its text the action's label. The loader refuses an `action` run in any other kind's spans, in a banner whose style is not `link`, and a second one in the same spans | |
 | `badge` | `tone`, `text`, `icon`, `style` (`filled`, the default; `outline`: the surface's fill, with the tone's outline colour as border and its colour as text; or `quiet`: the surface's fill with the control border and the muted text colour, whatever the tone), `shape` (`default` or `round`) and `mono` (a literal flag), as on `button`, `onRemove` (commands: the badge draws a remove control after its text and takes the focus, and removing it runs them; a removable badge is a filter chip), `removeLabel` (the control's accessible name, only with `onRemove`; default `Remove ` and the text, translated with `t`) | |
@@ -407,6 +408,42 @@ or more series where one has no `label`; `x` on some series and not on others; m
 `yPlaces` that is not a literal integer from 0 to 18; a line `style` other than the three; a series `style` other than `line` and `bars`; `joined: true` beside `style: bars`; a literal `tone` that names no
 tone; literal `yMin` above literal `yMax`. A computed value that breaks one of these is reported when it is
 evaluated.
+
+### Trees
+
+A `tree` shows rows that have rows, flattened depth first, each indented and with a disclosure mark. `rows`, `nested`,
+`key` and `children` are read as a `forEach`'s are: `rows` is the top-level list, and `key`, `nested` and `children` are
+read in each row's scope.
+
+| Key | Meaning |
+|---|---|
+| `rows` | required: the top-level list |
+| `nested` | per row, the list of its child rows, an expression in the row's scope (`{"row": "children"}`); absent gives no row children |
+| `key` | per row; unique across the whole tree. Absent takes the row's `id`, else the row. A key used twice is reported once and the later row and its subtree are left out |
+| `children` | required: the nodes that draw one row, as a `forEach`'s |
+| `expanded` | the keys of the open rows, a list; a row shows its children only while its key is listed and it has some |
+| `onToggle` | commands; `event` is `{key, open}`: the row the user opened or closed, and what it is to become. Nothing opens until `expanded` changes |
+| `selected` | the selected row's key, or `null` |
+| `onSelect` | commands; `event` is the selected row's key |
+| `label` | the accessible name |
+| `onMove` | commands; `event` is `{key, target, position}`; when present rows can be dragged and moved from the keyboard. Nothing moves until the data does |
+
+The loader refuses a tree with no `children`, and an `onToggle` with no `expanded`: rows open only as `expanded` lists
+them, so a tree that reports a toggle and has no `expanded` could never show it. More than 20,000 visible rows are
+reported once and the rest left out.
+
+The tree is one tab stop with roving focus, and its keys are those of the WAI-ARIA tree pattern: Up and Down; Right
+opens a closed row or goes to its first child; Left closes an open row or goes to its parent; Home and End; `*` opens the
+closed siblings of the focused row that have children; Enter selects. With `onMove`: Ctrl+Up and Ctrl+Down move the row
+before its previous sibling or after its next one, Ctrl+Right moves it into its previous sibling as that row's last
+child, and Ctrl+Left moves it after its parent. A drag of a row's content onto another row uses all three drop positions
+(`into`, `before` and `after`). A move onto the row itself or into its own subtree is refused before `onMove` runs.
+In a tree `after` a row means after the row's whole subtree: a drop in the lower part of an open row, where the
+insertion line is drawn just under the row, reports the row's first child as `target` with `position` `before`, and
+Ctrl+Down keeps meaning after the next sibling, which is past the subtree. An `expanded` that is not a list is reported
+once at its path and no row is open. A row's own `drag` or `drop` node under a tree with `onMove` takes the drag instead
+of the row, and is reported at its path.
+Rows that are not shown (the children of a closed row) are neither dragged nor dropped on.
 
 ### Images
 

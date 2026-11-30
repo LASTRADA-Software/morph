@@ -78,6 +78,7 @@ qt_add_qml_module(morph_qt_quick_qml
         qml/MorphFilePicker.qml
         qml/MorphColorInput.qml
         qml/MorphImage.qml
+        qml/MorphTree.qml
         qml/MorphBanner.qml
         qml/MorphBadge.qml
         qml/MorphProgress.qml

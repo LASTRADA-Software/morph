@@ -168,6 +168,10 @@ public:
         created();
         return _recording.createImage(parent);
     }
+    std::unique_ptr<::morph::ui::TreeWidget> createTree(::morph::ui::ContainerWidget* parent) override {
+        created();
+        return _recording.createTree(parent);
+    }
     std::unique_ptr<::morph::ui::ColorInputWidget> createColorInput(::morph::ui::ContainerWidget* parent) override {
         created();
         return _recording.createColorInput(parent);

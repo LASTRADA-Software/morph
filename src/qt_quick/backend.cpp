@@ -187,6 +187,10 @@ std::unique_ptr<ui::SliderWidget> Backend::createSlider(ui::ContainerWidget* par
     return std::make_unique<detail::SliderImpl>(*_context, parent);
 }
 
+std::unique_ptr<ui::TreeWidget> Backend::createTree(ui::ContainerWidget* parent) {
+    return std::make_unique<detail::TreeImpl>(*_context, parent);
+}
+
 std::unique_ptr<ui::ImageWidget> Backend::createImage(ui::ContainerWidget* parent) {
     return std::make_unique<detail::ImageImpl>(*_context, parent);
 }

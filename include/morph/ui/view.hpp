@@ -2117,6 +2117,51 @@ struct Image {
     Common common{};
 };
 
+/// @brief What a `Tree` knows of one visible row besides its content.
+struct TreeRow {
+    /// @brief The row's identity; unique across the tree.
+    Key key;
+    /// @brief How many ancestors the row has: 0 for a top-level row.
+    int depth = 0;
+    /// @brief Whether the row has child rows, shown or not.
+    bool hasChildren = false;
+    /// @brief Whether the row's children are shown; false when it has none.
+    bool expanded = false;
+
+    /// @brief Member-wise equality.
+    /// @param other The row to compare with.
+    /// @return `true` when every member matches.
+    [[nodiscard]] bool operator==(TreeRow const& other) const = default;
+};
+
+/// @brief A rows-in-a-hierarchy node: the visible rows, flattened depth first, each drawn with an indent and a
+///        disclosure control, with one tab stop and roving focus.
+///
+/// `model` holds one content widget per visible row, in order, and `rows` describes the same rows in the same order.
+/// A row's content widget is the drag source and the drop target of a move: the mount makes each one both, so a drag
+/// reports through `onMove`.
+struct Tree {
+    /// @brief The visible rows' content, keyed by the row's key; null shows no rows.
+    std::shared_ptr<detail::ForEachModel const> model;
+    /// @brief The visible rows, in the order of `model`'s rows.
+    Prop<std::vector<TreeRow>> rows;
+    /// @brief The selected row's key; disengaged for none.
+    Prop<std::optional<Key>> selected;
+    /// @brief The accessible name of the tree.
+    Prop<std::string> label;
+    /// @brief Called with a row's key and whether the user opened (true) or closed (false) it; nothing opens or
+    ///        closes until `rows` changes.
+    std::function<void(Key, bool)> onToggle;
+    /// @brief Called with the key of the row the user selected.
+    std::function<void(Key)> onSelect;
+    /// @brief Set: rows can be dragged and moved from the keyboard. Called with the moved row's key, the key of the
+    ///        row it goes beside or into, and where; nothing moves until the data does. `After` an open row is
+    ///        reported as `Before` its first child, which is where the insertion line is drawn.
+    std::function<void(Key, Key, DropPosition)> onMove;
+    /// @brief Visibility, enablement, layout, drag-and-drop.
+    Common common{};
+};
+
 /// @brief A button inside another kind, such as a banner's action: its caption beside its handler.
 struct ActionButton {
     /// @brief The caption; empty shows no button.
@@ -2522,7 +2567,7 @@ struct NodeData {
     std::variant<Text, Button, TextInput, Checkbox, Select, Menu, Column, Row, Grid, Spacer, Panel, Scroll, Switch,
                  Tabs, Dialog, Busy, ForEach, Table, DateTimeInput, Slider, FilePicker, Banner, Badge, Progress, Steps,
                  KeyValue, EmptyState, Drawer, Splitter, Collapsible, DropZone, Custom, ActionBar, Chart, Page,
-                 PageRegion, AccentedCell, MarkedCell, ColorInput, Image>
+                 PageRegion, AccentedCell, MarkedCell, ColorInput, Image, Tree>
         kind;
 };
 
@@ -2701,6 +2746,28 @@ template <typename Kind>
 /// @param spec The node.
 /// @return The node.
 [[nodiscard]] inline Node image(Image spec) { return detail::makeNode(std::move(spec)); }
+
+/// @brief A tree of rows.
+/// @param spec The node.
+/// @return The node.
+[[nodiscard]] inline Node tree(Tree spec) { return detail::makeNode(std::move(spec)); }
+
+/// @brief A tree over rows of a type: the visible rows flattened depth first, and a view for each.
+/// @tparam RowT The row type; copyable.
+/// @param visible Reads the visible rows in order, children after their parent; every signal it reads is a
+///        dependency.
+/// @param keyOf A row's identity, which is the `TreeRow::key` of the same row in @p spec's `rows`.
+/// @param rowView Builds a row's content once, from a signal the mount keeps equal to the row.
+/// @param spec The rest of the node; its `model` is replaced.
+/// @return The node.
+/// @throws std::invalid_argument when @p visible, @p keyOf or @p rowView is empty.
+template <typename RowT>
+[[nodiscard]] Node tree(std::function<std::vector<RowT>()> visible, std::function<Key(RowT const&)> keyOf,
+                        std::function<Node(reactive::Signal<RowT> const&)> rowView, Tree spec) {
+    spec.model =
+        std::make_shared<detail::TypedForEach<RowT> const>(std::move(visible), std::move(keyOf), std::move(rowView));
+    return detail::makeNode(std::move(spec));
+}
 
 /// @brief A colour field with swatches.
 /// @param spec The node.

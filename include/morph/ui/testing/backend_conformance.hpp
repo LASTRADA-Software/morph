@@ -1518,6 +1518,91 @@ private:
     return checks.result();
 }
 
+/// @brief Case: a tree reports what its keys and its drags do, and changes nothing itself.
+///
+/// Four rows: `1` open with children `2` and `3`, and `4` closed with a child that is not shown. Down and Enter select
+/// row 2; Left from an open row reports it closed and, from a child, only moves focus to its parent; Right on a closed
+/// row reports it open; Ctrl+Down moves a row after its next sibling; and a row dragged into its own subtree reports
+/// no move, while one dragged onto another reports it.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> treeReportsKeysAndMoves(ConformanceProbe& probe) {
+    struct Part {
+        std::int64_t id;
+        std::string name;
+    };
+    std::vector<std::string> log;
+    auto const keyText = [](Key const& key) { return std::to_string(std::get<std::int64_t>(key)); };
+    Tree spec;
+    spec.rows = Prop<std::vector<TreeRow>>{std::vector<TreeRow>{
+        {.key = Key{std::int64_t{1}}, .depth = 0, .hasChildren = true, .expanded = true},
+        {.key = Key{std::int64_t{2}}, .depth = 1, .hasChildren = false, .expanded = false},
+        {.key = Key{std::int64_t{3}}, .depth = 1, .hasChildren = false, .expanded = false},
+        {.key = Key{std::int64_t{4}}, .depth = 0, .hasChildren = true, .expanded = false},
+    }};
+    spec.onToggle = [&](Key const& key, bool open) {
+        log.push_back("toggle " + keyText(key) + (open ? " open" : " closed"));
+    };
+    spec.onSelect = [&](Key const& key) { log.push_back("select " + keyText(key)); };
+    spec.onMove = [&](Key const& key, Key const& target, DropPosition position) {
+        log.push_back("move " + keyText(key) + " " + std::string{dropPositionName(position)} + " " + keyText(target));
+    };
+    Mounted const view{probe.runtime(), probe.backend(),
+                       ui::tree<Part>(
+                           [] {
+                               return std::vector<Part>{{.id = 1, .name = "one"},
+                                                        {.id = 2, .name = "two"},
+                                                        {.id = 3, .name = "three"},
+                                                        {.id = 4, .name = "four"}};
+                           },
+                           [](Part const& entry) { return Key{entry.id}; },
+                           [](reactive::Signal<Part> const& entry) { return ui::text({.text = entry.peek().name}); },
+                           std::move(spec))};
+    probe.settle();
+    auto* const tree = dynamic_cast<ContainerWidget*>(&view.root());
+    Checks checks;
+    if (tree == nullptr || probe.childCount(*tree) != 4) {
+        return "a tree did not hold one child per visible row";
+    }
+    probe.press(*tree, "Down");
+    probe.press(*tree, "Enter");
+    probe.press(*tree, "Left");
+    probe.press(*tree, "Up");
+    probe.press(*tree, "Left");
+    checks.that(
+        log == std::vector<std::string>{"select 2", "toggle 1 closed"},
+        "Down, Enter, Left, Up and Left on a tree did not select row 2, move to its parent and report it closed; "
+        "got " +
+            std::to_string(log.size()) + " reports");
+    log.clear();
+    for (int step = 0; step < 3; ++step) {
+        probe.press(*tree, "Down");
+    }
+    probe.press(*tree, "Right");
+    checks.that(log == std::vector<std::string>{"toggle 4 open"}, "Right on a closed row did not report it open");
+    log.clear();
+    for (int step = 0; step < 3; ++step) {
+        probe.press(*tree, "Up");
+    }
+    probe.press(*tree, "Down");
+    probe.press(*tree, "Ctrl+Down");
+    checks.that(log == std::vector<std::string>{"move 2 after 3"},
+                "Ctrl+Down on row 2 did not report a move after its next sibling");
+    log.clear();
+    Widget* const one = probe.childAt(*tree, 0);
+    Widget* const two = probe.childAt(*tree, 1);
+    Widget* const three = probe.childAt(*tree, 2);
+    Widget* const four = probe.childAt(*tree, 3);
+    if (one == nullptr || two == nullptr || three == nullptr || four == nullptr) {
+        return "a tree did not hold one child per visible row";
+    }
+    probe.drag(*one, *two);
+    checks.that(log.empty(), "a row dragged onto a row of its own subtree reported a move");
+    probe.drag(*three, *four);
+    checks.that(log == std::vector<std::string>{"move 3 into 4"}, "a row dragged onto another did not report a move");
+    return checks.result();
+}
+
 /// @brief Case: a chord goes to the innermost widget that declares it, and one only an outer widget declares reaches
 ///        that widget.
 /// @param probe The backend under test.
@@ -5019,7 +5104,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 68> const cases{{
+    static std::array<ConformanceCase, 69> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5058,6 +5143,7 @@ struct MinColumnGridSpec {
         {.name = "a drag onto a refusing target delivers nothing", .run = detail::dragOntoRefusingTarget},
         {.name = "a drop target without accepts takes every key", .run = detail::dropTargetWithoutAcceptsTakesAll},
         {.name = "a drop reports where on the target it landed", .run = detail::dropReportsItsPosition},
+        {.name = "a tree reports what its keys and its drags do", .run = detail::treeReportsKeysAndMoves},
         {.name = "a chord goes to the innermost widget that declares it", .run = detail::innermostChordWins},
         {.name = "a chord pressed inside a hidden container runs nothing", .run = detail::hiddenChordRunsNothing},
         {.name = "a chord the focused widget declares comes before its own key", .run = detail::ownChordBeforeOwnKey},

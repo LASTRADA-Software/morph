@@ -152,7 +152,7 @@ them would copy the fallback with them.
 Every kind of the kind table has a builder whose options struct holds the kind's own keys:
 `text`, `button`, `textInput`, `checkbox`, `select`, `menu`, `column`, `row`, `grid`, `spacer`,
 `panel`, `scroll`, `switchOn` with `Case`, `tabs`, `dialog`, `drawer`, `busy`, `forEach`, `table`,
-`dataTable`, `group`, `dateTimeInput`, `slider`, `filePicker`, `colorInput`, `image`, `banner`, `badge`, `progress`, `steps`,
+`dataTable`, `group`, `dateTimeInput`, `slider`, `filePicker`, `colorInput`, `image`, `tree`, `banner`, `badge`, `progress`, `steps`,
 `keyValue`, `emptyState`, `chart`, `splitter`, `collapsible`, `dropZone`, `actionBar`, `customize`, `boundary`, `form`,
 `collection`, `wizard` and `custom`. `chart(ChartOptions{summary, series, lines, yMin, yMax, yPlaces, yLabel})`
 takes its series as `ChartSeries{label, points, y, x, xLabel, tone, note, joined, style}`, `style` a `SeriesStyle{Line, Bars}` (`Line` by default; a `Bars` series is never joined, and the builder writes `joined` only when it is false, which the loader accepts beside `bars`; `SeriesStyle` pairs with the view's `ChartStyle` as `LineStyle` pairs with `ChartLineStyle`), where each per-point key is a

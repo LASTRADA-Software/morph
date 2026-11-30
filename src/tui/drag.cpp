@@ -262,7 +262,7 @@ ui::DropPosition DragController::positionAt(WidgetBase const& target, ::core::tu
     }
     // The leading edge of the cell the pointer is in decides before, and its trailing edge after, so the first cell
     // of a target can be before and the last can be after whatever the target's size.
-    double const size = static_cast<double>(extent);
+    auto const size = static_cast<double>(extent);
     if (ui::dropPositionAt(positions, static_cast<double>(offset) / size) == ui::DropPosition::Before) {
         return ui::DropPosition::Before;
     }

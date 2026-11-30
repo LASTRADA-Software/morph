@@ -464,6 +464,17 @@ constexpr std::array<KeySpec, 10> kImageKeys = {{{"file", Shape::Expr, {}, kRequ
                                                  {"selectedRegion", Shape::Expr},
                                                  {"onRegion", Shape::Commands},
                                                  {"onClick", Shape::Commands}}};
+/// @brief The keys of `tree`.
+constexpr std::array<KeySpec, 10> kTreeKeys = {{{"rows", Shape::Expr, {}, kRequired},
+                                                {"nested", Shape::Expr, {}, kInner},
+                                                {"key", Shape::Expr, {}, kInner},
+                                                {"children", Shape::Nodes, {}, kInner},
+                                                {"expanded", Shape::Expr},
+                                                {"selected", Shape::Expr},
+                                                {"label", Shape::Expr},
+                                                {"onToggle", Shape::Commands},
+                                                {"onSelect", Shape::Commands},
+                                                {"onMove", Shape::Commands}}};
 /// @brief The keys of `colorInput`.
 constexpr std::array<KeySpec, 6> kColorInputKeys = {{{"value", Shape::Expr},
                                                      {"swatches", Shape::Expr},
@@ -648,6 +659,7 @@ constexpr auto kKinds = std::to_array<KindSpec>({
     {"drawer", kDialogKeys, kScope, kDialogValues},
     {"busy", kBusyKeys},
     {"forEach", kForEachKeys, kScope | kRowScope},
+    {"tree", kTreeKeys, kScope | kRowScope},
     {"table", kTableKeys, kScope | kRowScope, kTableValues},
     {"dateTimeInput", kDateTimeKeys, kField | kWritable, kInputValues},
     {"slider", kSliderKeys, kField | kWritable, kInputValues},
@@ -4502,6 +4514,45 @@ private:
         checkEntryContent(node);
     }
 
+    // The closed-set values of the control and display kinds, once the layout kinds have had theirs.
+    static void checkWidgetKindValues(DocNode const& node) {
+        if (node.kind == "textInput") {
+            static constexpr std::array<std::string_view, 3> kCommit = {"change", "blur", "enter"};
+            checkChoice(node, "commitOn", kCommit);
+            static constexpr std::array<std::string_view, 2> kInputEmphases = {"normal", "prominent"};
+            checkChoice(node, "emphasis", kInputEmphases);
+            static constexpr std::array<std::string_view, 3> kInputAligns = {"start", "center", "end"};
+            checkChoice(node, "align", kInputAligns);
+            checkMultilineExtras(node);
+        } else if (node.kind == "colorInput") {
+            checkColorInput(node);
+        } else if (node.kind == "image") {
+            checkImage(node);
+        } else if (node.kind == "tree") {
+            checkTree(node);
+        } else if (node.kind == "select") {
+            static constexpr std::array<std::string_view, 2> kStale = {"clear", "keep"};
+            checkChoice(node, "onStale", kStale);
+            checkSelectStyle(node);
+        } else if (node.kind == "text") {
+            checkText(node);
+        } else if (node.kind == "banner") {
+            checkBanner(node);
+        } else if (node.kind == "badge") {
+            static constexpr std::array<std::string_view, 3> kBadgeStyles = {"filled", "outline", "quiet"};
+            checkChoice(node, "style", kBadgeStyles);
+            static constexpr std::array<std::string_view, 2> kBadgeShapes = {"default", "round"};
+            checkChoice(node, "shape", kBadgeShapes);
+        } else if (node.kind == "keyValue") {
+            static constexpr std::array<std::string_view, 2> kCaptionPlaces = {"inline", "stacked"};
+            checkChoice(node, "fieldLayout", kCaptionPlaces);
+            checkCaptionWidth(node, node.name("fieldLayout") != "stacked");
+            checkItemSpans(node.prop("items"));
+        } else if (node.kind == "table") {
+            checkCellPlace(node, "valign");
+        }
+    }
+
     // The keys of a kind that take one of a closed set of values, and the pairs of keys that need each other.
     static void checkKindValues(DocNode const& node) {
         if (node.kind == "column" || node.kind == "row" || node.kind == "panel") {
@@ -4532,38 +4583,8 @@ private:
         } else if (node.kind == "badge" && node.prop("removeLabel") != nullptr && node.event("onRemove") == nullptr) {
             refuse(pointerAppend(node.path, "removeLabel"),
                    "`removeLabel` names a removable badge's remove control; the badge gives no `onRemove`");
-        } else if (node.kind == "textInput") {
-            static constexpr std::array<std::string_view, 3> kCommit = {"change", "blur", "enter"};
-            checkChoice(node, "commitOn", kCommit);
-            static constexpr std::array<std::string_view, 2> kInputEmphases = {"normal", "prominent"};
-            checkChoice(node, "emphasis", kInputEmphases);
-            static constexpr std::array<std::string_view, 3> kInputAligns = {"start", "center", "end"};
-            checkChoice(node, "align", kInputAligns);
-            checkMultilineExtras(node);
-        } else if (node.kind == "colorInput") {
-            checkColorInput(node);
-        } else if (node.kind == "image") {
-            checkImage(node);
-        } else if (node.kind == "select") {
-            static constexpr std::array<std::string_view, 2> kStale = {"clear", "keep"};
-            checkChoice(node, "onStale", kStale);
-            checkSelectStyle(node);
-        } else if (node.kind == "text") {
-            checkText(node);
-        } else if (node.kind == "banner") {
-            checkBanner(node);
-        } else if (node.kind == "badge") {
-            static constexpr std::array<std::string_view, 3> kBadgeStyles = {"filled", "outline", "quiet"};
-            checkChoice(node, "style", kBadgeStyles);
-            static constexpr std::array<std::string_view, 2> kBadgeShapes = {"default", "round"};
-            checkChoice(node, "shape", kBadgeShapes);
-        } else if (node.kind == "keyValue") {
-            static constexpr std::array<std::string_view, 2> kCaptionPlaces = {"inline", "stacked"};
-            checkChoice(node, "fieldLayout", kCaptionPlaces);
-            checkCaptionWidth(node, node.name("fieldLayout") != "stacked");
-            checkItemSpans(node.prop("items"));
-        } else if (node.kind == "table") {
-            checkCellPlace(node, "valign");
+        } else {
+            checkWidgetKindValues(node);
         }
         if (node.kind == "form" || node.kind == "collection" || node.kind == "wizard") {
             checkFormColumns(node);
@@ -5087,6 +5108,19 @@ private:
             return static_cast<double>(number->value.numerator) / static_cast<double>(number->value.denominator);
         }
         return std::nullopt;
+    }
+
+    // A tree draws its rows with `children`, and `onToggle` reports a row opened or closed: nothing opens until
+    // `expanded` holds the open keys, so a tree that reports it and has no `expanded` could never show it.
+    static void checkTree(DocNode const& node) {
+        if (node.nodes("children").empty()) {
+            refuse(pointerAppend(node.path, "children"), "a tree draws each row with its `children`; give it one");
+        }
+        if (node.events.contains("onToggle") && node.prop("expanded") == nullptr) {
+            refuse(pointerAppend(node.path, "onToggle"),
+                   "`onToggle` reports a row opened or closed, and rows open only as `expanded` lists them; give the "
+                   "tree an `expanded`");
+        }
     }
 
     // The rules of an `image` that hold whatever its data: the choices, `type` only for inline bytes, a literal

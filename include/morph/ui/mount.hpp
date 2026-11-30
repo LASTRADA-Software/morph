@@ -268,6 +268,9 @@ inline constexpr char const* kRowSpanInvalid = "morph::ui: a table row's span is
 /// @brief A node's drop target takes no position (`DropPositions` with none of the three); the node is no drop
 ///        target.
 inline constexpr char const* kDropTakesNoPosition = "morph::ui: a drop target takes no position";
+/// @brief A tree's mounted rows are not the rows it was described by, by count or key: the indent and marks of the
+///        rows would not match their content. Reported once per change of the rows, after the change has settled.
+inline constexpr char const* kTreeRowsOutOfStep = "morph::ui: a tree's rows are not the rows of its content";
 /// @brief A table row's span runs past the last row or over a heading row; it is refused.
 inline constexpr char const* kRowSpanOverrun =
     "morph::ui: a table row's span runs past the last row or over a heading";
@@ -805,7 +808,7 @@ private:
             return std::is_same_v<Spec, TextInput> || std::is_same_v<Spec, Button> || std::is_same_v<Spec, Checkbox> ||
                    std::is_same_v<Spec, Select> || std::is_same_v<Spec, Menu> || std::is_same_v<Spec, DateTimeInput> ||
                    std::is_same_v<Spec, Slider> || std::is_same_v<Spec, FilePicker> || std::is_same_v<Spec, Table> ||
-                   std::is_same_v<Spec, Tabs> || std::is_same_v<Spec, ColorInput>;
+                   std::is_same_v<Spec, Tabs> || std::is_same_v<Spec, ColorInput> || std::is_same_v<Spec, Tree>;
         }
     }
 
@@ -1792,6 +1795,7 @@ private:
     Widget& mountKind(reactive::Scope& scope, FilePicker const& spec, ContainerWidget* parent);
     Widget& mountKind(reactive::Scope& scope, ColorInput const& spec, ContainerWidget* parent);
     Widget& mountKind(reactive::Scope& scope, Image const& spec, ContainerWidget* parent);
+    Widget& mountKind(reactive::Scope& scope, Tree const& spec, ContainerWidget* parent);
 
     reactive::Runtime* _rt;
     IViewBackend* _backend;

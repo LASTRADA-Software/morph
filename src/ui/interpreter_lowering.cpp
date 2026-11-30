@@ -1640,6 +1640,9 @@ Node ScreenCore::lowerKind(DocNode const& node, LowerCtx const& ctx, ElementStat
     if (kind == "table" && !node.name("model").empty()) {
         return lowerModelTable(node, ctx, element);
     }
+    if (kind == "tree") {
+        return lowerTree(node, ctx, element);
+    }
     if (kind == "forEach" || kind == "table") {
         return lowerRows(node, ctx, element);
     }

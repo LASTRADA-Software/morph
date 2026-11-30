@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <morph/ui/tree.hpp>
 #include <numeric>
 #include <optional>
 #include <ranges>
@@ -1467,6 +1468,160 @@ void SpotlightImpl::resolve() {
         auto const handler = _onChanged;
         handler(found != nullptr);
     }
+}
+
+// ── Tree ──────────────────────────────────────────────────────────────────
+
+void TreeImpl::setRows(std::vector<ui::TreeRow> const& rows) {
+    // The focus stays on its row while the rows change, and goes to the nearest row above it that is still shown when
+    // its row is gone.
+    _focused = ui::treeFocusAfter(_rows, rows, _focused);
+    _rows = rows;
+    refresh();
+}
+
+void TreeImpl::setSelected(std::optional<ui::Key> const& key) {
+    _selected = key;
+    refresh();
+}
+
+std::optional<std::size_t> TreeImpl::focusedIndex() const {
+    return _focused ? ui::treeIndexOf(_rows, *_focused) : std::nullopt;
+}
+
+::core::tui::Size TreeImpl::naturalSize() const {
+    auto size = stackNaturalSize(children(), ui::Axis::Vertical, 0);
+    int widest = 2;
+    for (ui::TreeRow const& row : _rows) {
+        widest = std::max(widest, prefixOf(row));
+    }
+    size.width += widest;
+    return size;
+}
+
+std::vector<::core::tui::Rect> TreeImpl::childAreas(::core::tui::Size size) const {
+    auto areas = stackAreas(children(), {.x = 0, .y = 0, .width = size.width, .height = size.height},
+                            StackSpec{.axis = ui::Axis::Vertical});
+    for (std::size_t index = 0; index < areas.size() && index < _rows.size(); ++index) {
+        int const prefix = std::min(prefixOf(_rows.at(index)), areas.at(index).width);
+        areas.at(index).x += prefix;
+        areas.at(index).width -= prefix;
+    }
+    return areas;
+}
+
+void TreeImpl::paint(::core::tui::Canvas& canvas) {
+    auto const& theme = canvas.theme();
+    auto const areas = childAreas(canvas.size());
+    for (std::size_t index = 0; index < areas.size() && index < _rows.size(); ++index) {
+        ui::TreeRow const& row = _rows.at(index);
+        int const column = 2 * row.depth;
+        std::string mark = "  ";
+        if (row.hasChildren) {
+            mark = row.expanded ? "▾ " : "▸ ";
+        }
+        bool const focused = hasFocus() && _focused && row.key == *_focused;
+        bool const selected = _selected && row.key == *_selected;
+        auto const* style = &theme.textNormal;
+        if (focused) {
+            style = &theme.buttonFocused;
+        } else if (selected) {
+            style = &theme.listItemSelected;
+        }
+        canvas.putString(areas.at(index).y, column, mark, *style);
+    }
+    placeChildren(areas);
+}
+
+void TreeImpl::apply(ui::TreeStep const& step) {
+    if (step.focus && *step.focus < _rows.size()) {
+        _focused = _rows.at(*step.focus).key;
+        refresh();
+    }
+    auto const onToggle = _onToggle;
+    auto const onSelect = _onSelect;
+    auto const onMove = _onMove;
+    for (ui::TreeToggle const& toggle : step.toggles) {
+        if (onToggle) {
+            onToggle(toggle.key, toggle.open);
+        }
+    }
+    if (step.select && onSelect) {
+        onSelect(*step.select);
+    }
+    if (step.move && onMove && ui::treeMoveAllowed(_rows, step.move->key, step.move->target)) {
+        onMove(step.move->key, step.move->target, step.move->position);
+    }
+}
+
+::core::tui::EventResult TreeImpl::key(::core::tui::KeyEvent const& key) {
+    using ::core::tui::KeyCode;
+    using ::core::tui::Modifier;
+    auto const index = focusedIndex();
+    if (!hasFocus() || !index) {
+        return ::core::tui::EventResult::Ignored;
+    }
+    Modifier const modifiers = ::core::tui::withoutLockKeys(key.modifiers);
+    std::optional<ui::TreeKey> named;
+    if (key.codepoint == U'*') {
+        // Typed with Shift on most layouts, so the modifiers are not asked.
+        named = ui::TreeKey::OpenSiblings;
+    } else if (modifiers == Modifier::None) {
+        if (key.key == KeyCode::Up) {
+            named = ui::TreeKey::Up;
+        } else if (key.key == KeyCode::Down) {
+            named = ui::TreeKey::Down;
+        } else if (key.key == KeyCode::Left) {
+            named = ui::TreeKey::Left;
+        } else if (key.key == KeyCode::Right) {
+            named = ui::TreeKey::Right;
+        } else if (key.key == KeyCode::Home) {
+            named = ui::TreeKey::Home;
+        } else if (key.key == KeyCode::End) {
+            named = ui::TreeKey::End;
+        } else if (key.key == KeyCode::Enter) {
+            named = ui::TreeKey::Enter;
+        }
+    } else if (modifiers == Modifier::Ctrl) {
+        if (key.key == KeyCode::Up) {
+            named = ui::TreeKey::MoveUp;
+        } else if (key.key == KeyCode::Down) {
+            named = ui::TreeKey::MoveDown;
+        } else if (key.key == KeyCode::Left) {
+            named = ui::TreeKey::MoveOut;
+        } else if (key.key == KeyCode::Right) {
+            named = ui::TreeKey::MoveIn;
+        }
+    }
+    if (!named) {
+        return ::core::tui::EventResult::Ignored;
+    }
+    apply(ui::treeStep(_rows, *index, *named, _movable));
+    return ::core::tui::EventResult::Handled;
+}
+
+void TreeImpl::click(::core::tui::Point cell) {
+    auto const drawn = view().screenBounds();
+    auto const areas = childAreas({.width = drawn.width, .height = drawn.height});
+    // The row the press is on: the last whose top is index or above it.
+    std::optional<std::size_t> hit;
+    for (std::size_t index = 0; index < areas.size() && index < _rows.size(); ++index) {
+        if (areas.at(index).y <= cell.y) {
+            hit = index;
+        }
+    }
+    if (!hit || !focusable() || !focusWidget(context(), this)) {
+        return;
+    }
+    ui::TreeRow const& row = _rows.at(*hit);
+    ui::TreeStep step;
+    step.focus = hit;
+    if (row.hasChildren && cell.x == 2 * row.depth) {
+        step.toggles.push_back({.key = row.key, .open = !row.expanded});
+    } else {
+        step.select = row.key;
+    }
+    apply(step);
 }
 
 }  // namespace morph::tui::detail

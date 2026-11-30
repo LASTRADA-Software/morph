@@ -655,6 +655,17 @@ EventResult WidgetBase::release(::core::tui::MouseEvent const& mouse) {
     ::core::tui::Point const cell{.x = mouse.x - 1, .y = mouse.y - 1};
     auto const bounds = _view->screenBounds();
     bool const inside = cell.x >= 0 && cell.y >= 0 && cell.x < bounds.width && cell.y < bounds.height;
+    // A widget that took the press only to arm a drag has no click of its own: the press that did not become a drag
+    // is the click of the nearest container that takes one, as it would have been had this widget no drag key.
+    if (inside && actionable() && !takesPress()) {
+        for (auto* holder = container(); holder != nullptr; holder = holder->container()) {
+            if (holder->takesPress() && holder->actionable()) {
+                auto const held = holder->view().screenBounds();
+                holder->clickWith({.x = bounds.x + cell.x - held.x, .y = bounds.y + cell.y - held.y}, mouse.modifiers);
+                return EventResult::Handled;
+            }
+        }
+    }
     if (inside && actionable()) {
         clickWith({.x = cell.x + _drawShift.x, .y = cell.y + _drawShift.y}, mouse.modifiers);
     }

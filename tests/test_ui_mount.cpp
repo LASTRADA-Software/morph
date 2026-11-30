@@ -2619,3 +2619,21 @@ TEST_CASE("ui::Mounted: a node whose drop positions take none is reported and is
     CHECK_FALSE(backend.drag(2, 3));
     CHECK(drops == 0);
 }
+
+TEST_CASE("ui::Mounted: a tree whose rows are not the rows of its content is reported once the turn settles", "[ui]") {
+    Owner owner;
+    Probe const probe{owner.coreExecutor()};
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    ui::Tree spec;
+    // Two rows described, one row of content.
+    spec.rows = ui::Prop<std::vector<ui::TreeRow>>{std::vector<ui::TreeRow>{
+        {.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = false, .expanded = false},
+        {.key = ui::Key{std::int64_t{2}}, .depth = 0, .hasChildren = false, .expanded = false}}};
+    ui::Mounted const view{
+        runtime, backend,
+        ui::tree<int>([] { return std::vector<int>{1}; }, [](int const& row) { return ui::Key{std::int64_t{row}}; },
+                      [](Signal<int> const&) { return ui::text({.text = "row"}); }, std::move(spec))};
+    owner.runAll();
+    CHECK(probe.count(ui::detail::site::kTreeRowsOutOfStep) == 1);
+}

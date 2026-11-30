@@ -1457,6 +1457,46 @@ public:
     virtual void setOnClick(Action onClick) = 0;
 };
 
+/// @brief A hierarchy of rows: the visible rows flattened depth first, each drawn indented by its depth with a
+///        disclosure control when it has children.
+///
+/// The widget's children are the rows' content, in order, and `setRows` describes the same rows in the same order;
+/// the two arrive in one turn, and a widget that is shown between them draws the rows both have. The widget is one
+/// tab stop with roving focus, and its keys are those of `treeStep`. Its accessible role is a tree, each row a tree
+/// item that is expandable, expanded and selected as the row is, and that says its level and its place among the
+/// rows where the toolkit has no field for them. Nothing it reports changes what it shows until the next `setRows`.
+class TreeWidget : public ContainerWidget {
+public:
+    /// @brief Describes the visible rows. Never calls a handler.
+    /// @param rows One entry per child, in the children's order.
+    virtual void setRows(std::vector<TreeRow> const& rows) = 0;
+
+    /// @brief Marks the selected row. Never calls a handler.
+    /// @param key The row's key; disengaged selects none, and a key no row has marks none.
+    virtual void setSelected(std::optional<Key> const& key) = 0;
+
+    /// @brief Sets the accessible name. Never calls a handler.
+    /// @param label The name; empty leaves the tree unnamed.
+    virtual void setLabel(std::string_view label) = 0;
+
+    /// @brief Allows moving rows from the keyboard (Ctrl+Up, Down, Left and Right), as `treeStep` says.
+    /// @param movable Whether the keyboard moves rows; a new tree does not.
+    virtual void setMovable(bool movable) = 0;
+
+    /// @brief Sets the handler of a user opening or closing a row.
+    /// @param onToggle Called with the row's key and whether it is now open; empty clears it.
+    virtual void setOnToggle(std::function<void(Key, bool)> onToggle) = 0;
+
+    /// @brief Sets the handler of a user selecting a row.
+    /// @param onSelect Called with the row's key; empty clears it.
+    virtual void setOnSelect(std::function<void(Key)> onSelect) = 0;
+
+    /// @brief Sets the handler of a user moving a row from the keyboard.
+    /// @param onMove Called with the moved row's key, the key of the row it goes beside or into, and where; empty
+    ///        clears it.
+    virtual void setOnMove(std::function<void(Key, Key, DropPosition)> onMove) = 0;
+};
+
 /// @brief A message across the top of a region, with an optional action button and an optional dismissal.
 class BannerWidget : public Widget {
 public:
@@ -1993,6 +2033,11 @@ public:
     /// @param parent The container to append to, or null for a root.
     /// @return The widget.
     [[nodiscard]] virtual std::unique_ptr<ImageWidget> createImage(ContainerWidget* parent) = 0;
+
+    /// @brief Makes a tree.
+    /// @param parent The container to append to, or null for a root.
+    /// @return The widget.
+    [[nodiscard]] virtual std::unique_ptr<TreeWidget> createTree(ContainerWidget* parent) = 0;
 
     /// @brief Makes a banner.
     /// @param parent The container to append to, or null for a root.

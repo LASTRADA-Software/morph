@@ -277,6 +277,60 @@
             ]
          },
          {
+            "kind": "tree",
+            "rows": {
+               "ref": "results"
+            },
+            "nested": {
+               "row": "parts"
+            },
+            "key": {
+               "row": "id"
+            },
+            "expanded": {
+               "list": [
+                  1,
+                  2
+               ]
+            },
+            "selected": {
+               "ref": "choice"
+            },
+            "label": "Parts",
+            "onToggle": [
+               {
+                  "set": "choice",
+                  "value": {
+                     "ref": "event"
+                  }
+               }
+            ],
+            "onSelect": [
+               {
+                  "set": "choice",
+                  "value": {
+                     "ref": "event"
+                  }
+               }
+            ],
+            "onMove": [
+               {
+                  "set": "choice",
+                  "value": {
+                     "ref": "event"
+                  }
+               }
+            ],
+            "children": [
+               {
+                  "kind": "text",
+                  "text": {
+                     "row": "id"
+                  }
+               }
+            ]
+         },
+         {
             "kind": "row",
             "children": [
                {

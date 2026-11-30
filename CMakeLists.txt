@@ -500,6 +500,8 @@ add_library(morph ${_morph_library_type}
     src/ui/interpreter_fixed_grid.cpp
     src/ui/interpreter_collections.cpp
     src/ui/interpreter_rows.cpp
+    src/ui/tree.cpp
+    src/ui/interpreter_tree.cpp
     src/ui/interpreter_table_actions.cpp
     src/ui/interpreter_table_layout.cpp
     src/ui/interpreter_table_model.cpp
@@ -725,6 +727,7 @@ target_sources(morph
         include/morph/ui/hex_color.hpp
         include/morph/ui/text_align.hpp
         include/morph/ui/text_cursor.hpp
+        include/morph/ui/tree.hpp
         include/morph/ui/button_emphasis.hpp
         include/morph/ui/control_shape.hpp
         include/morph/ui/banner_action_style.hpp

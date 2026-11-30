@@ -2532,6 +2532,7 @@ private:
     Node lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     Node lowerSwitch(DocNode const& node, LowerCtx const& ctx);
     Node lowerRows(DocNode const& node, LowerCtx const& ctx, ElementState* element);
+    Node lowerTree(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     /// A model-backed table: a list of at most one table, keyed by its description's revision, over its rows.
     Node lowerModelTable(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     /// A grid of a form: a table over a form node's collection, its rows the field's and its cells its members.

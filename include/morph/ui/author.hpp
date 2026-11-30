@@ -4707,6 +4707,50 @@ struct ForEachOptions {
     return node.scope(scope).put("children", children).done();
 }
 
+/// @brief Options of `tree`.
+struct TreeOptions {
+    /// @brief The row key, read in the row scope; absent takes the row's `id`, else the row.
+    AnyHandle key;
+    /// @brief The child rows of a row: a list, read in the row scope; absent gives a row no children.
+    AnyHandle nested;
+    /// @brief The keys of the open rows, a list; rows open only as it lists them.
+    AnyHandle expanded;
+    /// @brief The key of the selected row.
+    AnyHandle selected;
+    /// @brief The accessible name.
+    AnyHandle label;
+    /// @brief Commands run when a row is opened or closed, with `{key, open}` as `event`; needs `expanded`.
+    Commands onToggle;
+    /// @brief Commands run when a row is selected, with its key as `event`.
+    Commands onSelect;
+    /// @brief Commands run when a row is moved, with `{key, target, position}` as `event`; its presence lets rows be
+    ///        dragged and moved from the keyboard.
+    Commands onMove;
+};
+
+/// @brief A `tree` node: its children once per visible row, each row a scope of its own.
+/// @param rows    The top-level rows.
+/// @param options The key, the child rows, the open keys, the selection and the events.
+/// @param builder Declares on a row's scope and returns the nodes that draw the row.
+/// @return The node.
+[[nodiscard]] inline Node tree(AnyHandle const& rows, TreeOptions const& options, ScopeBuilder const& builder) {
+    DeclScope scope;
+    Nodes const children = builder(scope);
+    return detail::NodeWriter{"tree"}
+        .put("rows", rows)
+        .put("nested", options.nested)
+        .put("key", options.key)
+        .put("expanded", options.expanded)
+        .put("selected", options.selected)
+        .put("label", options.label)
+        .put("onToggle", options.onToggle)
+        .put("onSelect", options.onSelect)
+        .put("onMove", options.onMove)
+        .scope(scope)
+        .put("children", children)
+        .done();
+}
+
 /// @brief A column of a `table`.
 struct TableColumn {
     /// @brief The column's id, which a `columns` customization point names.

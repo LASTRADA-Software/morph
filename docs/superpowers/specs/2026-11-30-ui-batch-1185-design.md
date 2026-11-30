@@ -355,6 +355,14 @@ Commands see one value, `event` (`document.md`, "Scopes and names"). Each new ev
   Ctrl+Left moves after the parent. Each runs `onMove`, and nothing moves until the data does.
 - **Drag** uses all three drop positions. A drop on the row itself or into its own subtree is refused before
   `onMove`.
+- In a tree `after` means after the target's whole subtree: a drop in the lower zone of an open row reports its first
+  child as `target` with `before`, which matches where the insertion line is drawn; Ctrl+Down keeps meaning after the
+  next sibling.
+- `onToggle` needs `expanded`: rows open only as `expanded` lists them, so the loader refuses a tree that reports a toggle
+  and has none. A row's content widget is the drag source and drop target of a move (the mount sets both on each row it
+  mounts), so every frontend's own drag reports it; a terminal row is a cell high, so a drag there lands `into` and the
+  keyboard reaches the rest. The key logic and the move rule are `treeStep` and `treeMoveAllowed` in
+  `include/morph/ui/tree.hpp`, which the terminal, Qt Quick and the recording backend share.
 - Qt Quick draws the indent (depth × spacing step 3) and a disclosure control. The terminal draws `▸`/`▾` and
   indentation. Recording and echoing backends record the rows.
 - Custom-screen checks: `tree.onToggle`, `onSelect` and `onMove` are `EventClass::Press`. `drop.onDrop` stays

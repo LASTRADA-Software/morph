@@ -156,6 +156,8 @@ public:
                                                                                int offsetMinutes) override;
     /// @copydoc ui::IViewBackend::createSlider
     [[nodiscard]] std::unique_ptr<ui::SliderWidget> createSlider(ui::ContainerWidget* parent) override;
+    /// @copydoc ui::IViewBackend::createTree
+    [[nodiscard]] std::unique_ptr<ui::TreeWidget> createTree(ui::ContainerWidget* parent) override;
     /// @copydoc ui::IViewBackend::createImage
     [[nodiscard]] std::unique_ptr<ui::ImageWidget> createImage(ui::ContainerWidget* parent) override;
     /// @copydoc ui::IViewBackend::createColorInput

@@ -58,6 +58,7 @@ ui::Screen homeScreen() {
         auto flavour = screen.state("flavour", std::string{"plain"});
         auto checked = screen.state("checked", false);
         auto level = screen.state("level", std::int64_t{3});
+        auto part = screen.state("part", std::int64_t{0});
         auto when = screen.state<std::string>("when");
         auto picked = screen.state<std::string>("picked");
         auto colour = screen.state("colour", std::string{"#1f6feb"});
@@ -152,6 +153,19 @@ ui::Screen homeScreen() {
                         .selectionMode = ui::Selection::Single})
                  .a11y("Facts")
                  .testId("facts"),
+             ui::tree(ui::list({ui::obj({{"id", std::int64_t{1}},
+                                         {"label", "Layout"},
+                                         {"kids", ui::list({ui::obj({{"id", std::int64_t{2}}, {"label", "column"}}),
+                                                            ui::obj({{"id", std::int64_t{3}}, {"label", "row"}})})}}),
+                                ui::obj({{"id", std::int64_t{4}}, {"label", "Inputs"}})}),
+                      {.key = ui::row("id"),
+                       .nested = ui::row("kids"),
+                       .expanded = ui::list({std::int64_t{1}}),
+                       .selected = part,
+                       .label = "Kinds",
+                       .onSelect = ui::set(part, ui::event())},
+                      [](ui::RowScope& /*row*/) { return ui::text({.text = ui::row("label")}); })
+                 .testId("kinds"),
              ui::keyValue(facts.value())});
 
         auto feedback = ui::column(
