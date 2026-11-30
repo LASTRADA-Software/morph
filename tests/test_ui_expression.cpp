@@ -6,6 +6,7 @@
 #include <format>
 #include <morph/ui/expression.hpp>
 #include <string>
+#include <string_view>
 
 #include "ui_corpus.hpp"
 
@@ -173,6 +174,24 @@ TEST_CASE("ui expressions: the refusal corpus", "[ui][expr]") {
     }
 }
 
+namespace {
+
+// The profile a corpus entry checks under: `full` when it names none.
+morph::ui::ExpressionProfile profileOf(Json const& entry) {
+    Json const* const named = optionalMember(entry, "profile");
+    if (named == nullptr) {
+        return morph::ui::ExpressionProfile::full();
+    }
+    auto const& name = std::get<std::string>(named->data);
+    if (name == "sessionFree") {
+        return morph::ui::ExpressionProfile::sessionFree();
+    }
+    REQUIRE(name == "full");
+    return morph::ui::ExpressionProfile::full();
+}
+
+}  // namespace
+
 // Mutation: accept any kind for every function argument -> "an argument of the wrong kind" fails.
 TEST_CASE("ui expressions: the static check corpus", "[ui][expr]") {
     PermissiveResolver const resolver;
@@ -181,7 +200,8 @@ TEST_CASE("ui expressions: the static check corpus", "[ui][expr]") {
         CAPTURE(name);
         auto parsed = parseExpression(member(entry, "expr"));
         REQUIRE(parsed.has_value());
-        auto checked = checkExpression(**parsed, resolver);
+        auto const profile = profileOf(entry);
+        auto checked = checkExpression(**parsed, resolver, profile);
         if (Json const* const reason = optionalMember(entry, "reason")) {
             REQUIRE_FALSE(checked.has_value());
             CAPTURE(checked.error().message());
@@ -346,4 +366,74 @@ TEST_CASE("ui expressions: a date pattern writes every style, and a host's forma
     CHECK(run(R"({"fn": "date", "args": [{"ref": "when"}, "long"]})") == Value{"24-Oct-2026"});
     env.format.dates = [](morph::time::DateTime, std::string_view style, bool) { return std::string{style}; };
     CHECK(run(R"({"fn": "dateTime", "args": [{"ref": "when"}, "long"]})") == Value{"long"});
+}
+
+// Mutation: drop a name from kExprKindNames -> the round trip fails for that form.
+TEST_CASE("ui expressions: every form has a document key that names it back", "[ui][expr][profile]") {
+    for (std::size_t index = 0; index < morph::ui::kExprKindCount; ++index) {
+        auto const kind = static_cast<morph::ui::ExprKind>(index);
+        std::string_view const name = morph::ui::exprKindName(kind);
+        CAPTURE(index, name);
+        REQUIRE_FALSE(name.empty());
+        auto const back = morph::ui::exprKindFromName(name);
+        REQUIRE(back.has_value());
+        CHECK(*back == kind);
+    }
+    CHECK_FALSE(morph::ui::exprKindFromName("nonsense").has_value());
+    CHECK_FALSE(morph::ui::exprKindFromName("").has_value());
+    CHECK(morph::ui::exprKindName(morph::ui::ExprKind::Call) == "fn");
+    CHECK(morph::ui::exprKindName(morph::ui::ExprKind::Literal) == "lit");
+}
+
+// Mutation: swap two names in functionIdName -> the library table no longer compiles; drop one -> its row is missed.
+TEST_CASE("ui expressions: every function has a name that the library lists in order", "[ui][expr][profile]") {
+    auto const names = morph::ui::functionNames();
+    REQUIRE(names.size() == morph::ui::kFunctionIdCount);
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        CHECK(names.at(index) == morph::ui::functionIdName(static_cast<morph::ui::FunctionId>(index)));
+    }
+}
+
+// Mutation: reset one more function in sessionFree -> the "keeps" case and this exact set fail.
+TEST_CASE("ui expressions: sessionFree removes exactly the session-bound forms and functions", "[ui][expr][profile]") {
+    auto const full = morph::ui::ExpressionProfile::full();
+    auto const bare = morph::ui::ExpressionProfile::sessionFree();
+    CHECK(full.forms.all());
+    CHECK(full.functions.all());
+    CHECK(bare.forms.count() == morph::ui::kExprKindCount - 11);
+    CHECK(bare.functions.count() == morph::ui::kFunctionIdCount - 2);
+    using morph::ui::ExprKind;
+    for (ExprKind const kind : {
+             ExprKind::Literal,
+             ExprKind::Ref,
+             ExprKind::Row,
+             ExprKind::Call,
+             ExprKind::If,
+             ExprKind::Object,
+             ExprKind::List,
+             ExprKind::Map,
+             ExprKind::Filter,
+             ExprKind::Sort,
+             ExprKind::Runs,
+             ExprKind::Get,
+         }) {
+        CHECK(bare.forms.test(static_cast<std::size_t>(kind)));
+    }
+    auto const names = morph::ui::functionNames();
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        bool const removed = names[index] == "t" || names[index] == "refusalText";
+        CHECK(bare.functions.test(index) == !removed);
+    }
+}
+
+// Mutation: ignore the profile in `checkExpression` -> every refusal in the corpus fails.
+TEST_CASE("ui expressions: the two-argument check is the full profile", "[ui][expr][profile]") {
+    PermissiveResolver const resolver;
+    auto parsed = parseExpression(*parseJson(R"({"fn": "concat", "args": ["a", {"t": "k", "fallback": "b"}]})"));
+    REQUIRE(parsed.has_value());
+    CHECK(checkExpression(**parsed, resolver).has_value());
+    CHECK(checkExpression(**parsed, resolver, morph::ui::ExpressionProfile::full()).has_value());
+    auto refused = checkExpression(**parsed, resolver, morph::ui::ExpressionProfile::sessionFree());
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().path == "/args/1");
 }

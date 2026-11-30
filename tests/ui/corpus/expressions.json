@@ -571,6 +571,24 @@
     { "name": "a get whose source cannot be typed", "expr": { "get": { "fn": "length", "args": [1] }, "path": "a" }, "reason": "argument 1 of `length`", "at": "/get/args/0" },
     { "name": "a sort whose order is a number", "expr": { "sort": { "lit": [1] }, "as": "x", "by": { "ref": "x" }, "order": 1 }, "reason": "the `order` of `sort` is", "at": "/order" },
     { "name": "a sort whose order cannot be typed", "expr": { "sort": { "lit": [1] }, "as": "x", "by": { "ref": "x" }, "order": { "fn": "length", "args": [1] } }, "reason": "argument 1 of `length`", "at": "/order/args/0" },
-    { "name": "dateAdd with a literal unit it does not know", "expr": { "fn": "dateAdd", "args": ["2026-11-03", 1, "fortnights"] }, "reason": "the unit is", "at": "/args/2" }
+    { "name": "dateAdd with a literal unit it does not know", "expr": { "fn": "dateAdd", "args": ["2026-11-03", 1, "fortnights"] }, "reason": "the unit is", "at": "/args/2" },
+    { "name": "sessionFree refuses query", "profile": "sessionFree", "expr": { "query": "orders" }, "reason": "the form `query` is not available here", "at": "" },
+    { "name": "sessionFree refuses pending", "profile": "sessionFree", "expr": { "pending": "orders" }, "reason": "the form `pending` is not available here", "at": "" },
+    { "name": "sessionFree refuses error", "profile": "sessionFree", "expr": { "error": "orders" }, "reason": "the form `error` is not available here", "at": "" },
+    { "name": "sessionFree refuses errorKind", "profile": "sessionFree", "expr": { "errorKind": "orders" }, "reason": "the form `errorKind` is not available here", "at": "" },
+    { "name": "sessionFree refuses refusal", "profile": "sessionFree", "expr": { "refusal": "save" }, "reason": "the form `refusal` is not available here", "at": "" },
+    { "name": "sessionFree refuses result", "profile": "sessionFree", "expr": { "result": "save" }, "reason": "the form `result` is not available here", "at": "" },
+    { "name": "sessionFree refuses can", "profile": "sessionFree", "expr": { "can": "save" }, "reason": "the form `can` is not available here", "at": "" },
+    { "name": "sessionFree refuses pref", "profile": "sessionFree", "expr": { "pref": "density" }, "reason": "the form `pref` is not available here", "at": "" },
+    { "name": "sessionFree refuses env", "profile": "sessionFree", "expr": { "env": "locale" }, "reason": "the form `env` is not available here", "at": "" },
+    { "name": "sessionFree refuses session", "profile": "sessionFree", "expr": { "session": "principal" }, "reason": "the form `session` is not available here", "at": "" },
+    { "name": "sessionFree refuses host", "profile": "sessionFree", "expr": { "host": "title" }, "reason": "the form `host` is not available here", "at": "" },
+    { "name": "sessionFree refuses a form nested in an argument", "profile": "sessionFree", "expr": { "fn": "add", "args": [1, { "query": "orders" }] }, "reason": "the form `query` is not available here", "at": "/args/1" },
+    { "name": "sessionFree refuses a form in a comprehension body", "profile": "sessionFree", "expr": { "map": { "lit": [1] }, "as": "x", "to": { "env": "locale" } }, "reason": "the form `env` is not available here", "at": "/to" },
+    { "name": "sessionFree refuses t", "profile": "sessionFree", "expr": { "t": "greeting", "fallback": "Hello" }, "reason": "the function `t` is not available here", "at": "" },
+    { "name": "sessionFree refuses refusalText", "profile": "sessionFree", "expr": { "fn": "refusalText", "args": [{ "obj": {} }] }, "reason": "the function `refusalText` is not available here", "at": "" },
+    { "name": "sessionFree refuses t inside a call", "profile": "sessionFree", "expr": { "fn": "concat", "args": ["a", { "t": "k", "fallback": "b" }] }, "reason": "the function `t` is not available here", "at": "/args/1" },
+    { "name": "sessionFree keeps a comprehension, a function and a reference", "profile": "sessionFree", "expr": { "fn": "sum", "args": [{ "map": { "lit": [1, 2] }, "as": "x", "to": { "fn": "add", "args": [{ "ref": "x" }, 1] } }] }, "type": "any" },
+    { "name": "full allows a query", "profile": "full", "expr": { "query": "orders" }, "type": "any" }
   ]
 }

@@ -616,3 +616,28 @@ TEST_CASE("ui document: a text input's emphasis is normal or prominent, and a mu
         "emphasis": "loud"}})")
                     .has_value());
 }
+
+// Mutation: ignore `LoadOptions::profile` in the validator -> the session-bound documents load.
+TEST_CASE("ui document: the load options' expression profile refuses a form or function outside it",
+          "[ui][document][profile]") {
+    LoadOptions sessionFree;
+    sessionFree.profile = morph::ui::ExpressionProfile::sessionFree();
+    auto const text = [](std::string_view expression) {
+        return R"({"vocab": "ui/1", "id": "p", "view": {"kind": "text", "text": )" + std::string{expression} + "}}";
+    };
+    for (std::string_view const expression :
+         {R"({"env": "locale"})", R"({"session": "principal"})", R"({"t": "k", "fallback": "x"})"}) {
+        CAPTURE(expression);
+        // The same document loads under the default profile, so the profile is the only difference.
+        REQUIRE(loadDocumentText(text(expression)).has_value());
+        auto const refused = loadDocumentText(text(expression), sessionFree);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().path == "/view/text");
+        CHECK(refused.error().reason.contains("is not available here"));
+    }
+    auto const nested = loadDocumentText(text(R"({"fn": "concat", "args": ["a", {"host": "title"}]})"), sessionFree);
+    REQUIRE_FALSE(nested.has_value());
+    CHECK(nested.error().path == "/view/text/args/1");
+    // What a profile leaves in still loads.
+    CHECK(loadDocumentText(text(R"({"fn": "concat", "args": ["a", "b"]})"), sessionFree).has_value());
+}

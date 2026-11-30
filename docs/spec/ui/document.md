@@ -22,6 +22,7 @@ Read this before changing what a document may say. The expression language insid
 - [Scopes and names](#scopes-and-names)
 - [Load-time rules](#load-time-rules)
 - [The catalog](#the-catalog)
+- [The expression profile](#the-expression-profile)
 - [Refusals](#refusals)
 - [Warnings](#warnings)
 - [Design decisions](#design-decisions)
@@ -549,6 +550,14 @@ an action's schema JSON; it is not a load-time rule but what the interpreter bui
 form from. Two more do the same for the forms engine's screens: `view(actionId)` answers the `v-*`
 view document whose `v-query` is the action (a `collection` node's), and `wizard(actionId)` the
 `w-*` wizard document whose first step is the action (a `wizard` node's).
+
+## The expression profile
+
+`LoadOptions::profile` is an `ExpressionProfile` ([`expressions.md`](expressions.md), "Profiles"), `full()` by default.
+The loader passes it to every `checkExpression` call, so a document that uses a form or function outside it is
+refused at load, at the expression's path: ``the form `env` is not available here``. A host that renders a document
+where the session, the client environment, queries, mutations or the message catalogue do not exist loads it with
+`ExpressionProfile::sessionFree()`.
 
 ## Refusals
 

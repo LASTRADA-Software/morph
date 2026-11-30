@@ -2,6 +2,7 @@
 
 #pragma once
 #include <algorithm>
+#include <bitset>
 #include <chrono>
 #include <compare>
 #include <cstddef>
@@ -293,6 +294,249 @@ namespace detail {
 
 }  // namespace detail
 
+// The two name switches below have no `default`, so a missing case is a -Wswitch error; the warning that asks every
+// switch for a `default` asks for the opposite here.
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wswitch-default"
+#endif
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wswitch-default"
+#endif
+
+/// @brief The key a form is written with in a document, as the static check's refusals name it: `lit`, `ref`, `row`,
+///        `query`, ..., and `fn` for every `Call`.
+///
+/// An exhaustive `switch` with no `default`, so an enumerator added without a name is a `-Wswitch` error where this
+/// is compiled; `kExprKindCount` is the number of enumerators that have one.
+/// @param kind The form.
+/// @return The key; empty for a value that is no enumerator.
+[[nodiscard]] constexpr std::string_view exprKindName(ExprKind kind) noexcept {
+    switch (kind) {
+        case ExprKind::Literal:
+            return "lit";
+        case ExprKind::Ref:
+            return "ref";
+        case ExprKind::Row:
+            return "row";
+        case ExprKind::Query:
+            return "query";
+        case ExprKind::Pending:
+            return "pending";
+        case ExprKind::Error:
+            return "error";
+        case ExprKind::Result:
+            return "result";
+        case ExprKind::ErrorKind:
+            return "errorKind";
+        case ExprKind::Refusal:
+            return "refusal";
+        case ExprKind::Can:
+            return "can";
+        case ExprKind::Pref:
+            return "pref";
+        case ExprKind::Call:
+            return "fn";
+        case ExprKind::If:
+            return "if";
+        case ExprKind::Object:
+            return "obj";
+        case ExprKind::List:
+            return "list";
+        case ExprKind::Map:
+            return "map";
+        case ExprKind::Filter:
+            return "filter";
+        case ExprKind::Sort:
+            return "sort";
+        case ExprKind::Runs:
+            return "runs";
+        case ExprKind::Env:
+            return "env";
+        case ExprKind::Session:
+            return "session";
+        case ExprKind::Host:
+            return "host";
+        case ExprKind::Get:
+            return "get";
+    }
+    return {};
+}
+
+/// @brief The name a document calls a library function by.
+///
+/// An exhaustive `switch` with no `default`, like `exprKindName`; `kFunctionIdCount` is the number of enumerators
+/// that have a name, and the library table in `expression.cpp` is checked against both.
+/// @param function The function.
+/// @return The name; empty for a value that is no enumerator.
+[[nodiscard]] constexpr std::string_view functionIdName(FunctionId function) noexcept {
+    switch (function) {
+        case FunctionId::And:
+            return "and";
+        case FunctionId::Or:
+            return "or";
+        case FunctionId::Not:
+            return "not";
+        case FunctionId::Eq:
+            return "eq";
+        case FunctionId::Ne:
+            return "ne";
+        case FunctionId::Lt:
+            return "lt";
+        case FunctionId::Le:
+            return "le";
+        case FunctionId::Gt:
+            return "gt";
+        case FunctionId::Ge:
+            return "ge";
+        case FunctionId::Add:
+            return "add";
+        case FunctionId::Sub:
+            return "sub";
+        case FunctionId::Mul:
+            return "mul";
+        case FunctionId::Div:
+            return "div";
+        case FunctionId::Neg:
+            return "neg";
+        case FunctionId::Round:
+            return "round";
+        case FunctionId::Engaged:
+            return "engaged";
+        case FunctionId::Coalesce:
+            return "coalesce";
+        case FunctionId::Concat:
+            return "concat";
+        case FunctionId::Format:
+            return "format";
+        case FunctionId::Trim:
+            return "trim";
+        case FunctionId::Length:
+            return "length";
+        case FunctionId::IsEmpty:
+            return "isEmpty";
+        case FunctionId::Contains:
+            return "contains";
+        case FunctionId::Count:
+            return "count";
+        case FunctionId::Sum:
+            return "sum";
+        case FunctionId::Mean:
+            return "mean";
+        case FunctionId::Min:
+            return "min";
+        case FunctionId::Max:
+            return "max";
+        case FunctionId::Any:
+            return "any";
+        case FunctionId::All:
+            return "all";
+        case FunctionId::First:
+            return "first";
+        case FunctionId::Includes:
+            return "includes";
+        case FunctionId::IndexOf:
+            return "indexOf";
+        case FunctionId::Number:
+            return "number";
+        case FunctionId::DecimalText:
+            return "decimal";
+        case FunctionId::QuantityText:
+            return "quantity";
+        case FunctionId::Money:
+            return "money";
+        case FunctionId::Date:
+            return "date";
+        case FunctionId::DateTime:
+            return "dateTime";
+        case FunctionId::Translate:
+            return "t";
+        case FunctionId::ParseDecimal:
+            return "parseDecimal";
+        case FunctionId::ConcatLists:
+            return "concatLists";
+        case FunctionId::Slice:
+            return "slice";
+        case FunctionId::Abs:
+            return "abs";
+        case FunctionId::Sqrt:
+            return "sqrt";
+        case FunctionId::Stdev:
+            return "stdev";
+        case FunctionId::Rsd:
+            return "rsd";
+        case FunctionId::DateAdd:
+            return "dateAdd";
+        case FunctionId::DateRange:
+            return "dateRange";
+        case FunctionId::RefusalText:
+            return "refusalText";
+    }
+    return {};
+}
+
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
+
+namespace detail {
+
+/// @brief The number of leading enumerators of an enum over `uint8_t` that have a name: the first value whose name is
+///        empty ends the count.
+/// @tparam Enum The enum.
+/// @tparam Name Its name function.
+/// @return The count.
+template <typename Enum, std::string_view (*Name)(Enum) noexcept>
+[[nodiscard]] consteval std::size_t countNamed() noexcept {
+    constexpr std::size_t kValues = 256;
+    for (std::size_t value = 0; value < kValues; ++value) {
+        if (Name(static_cast<Enum>(value)).empty()) {
+            return value;
+        }
+    }
+    return kValues;
+}
+
+}  // namespace detail
+
+/// @brief The number of `ExprKind` enumerators: those `exprKindName` names, which is every one when it compiles.
+inline constexpr std::size_t kExprKindCount = detail::countNamed<ExprKind, &exprKindName>();
+
+/// @brief The number of `FunctionId` enumerators: those `functionIdName` names, which is every one when it compiles.
+inline constexpr std::size_t kFunctionIdCount = detail::countNamed<FunctionId, &functionIdName>();
+
+/// @brief The form a document key names; the inverse of `exprKindName`.
+/// @param name A key such as `query` or `fn`.
+/// @return The form, or `std::nullopt` when no form is written with that key.
+[[nodiscard]] MORPH_API std::optional<ExprKind> exprKindFromName(std::string_view name) noexcept;
+
+/// @brief Which forms and functions an expression may use, for `checkExpression`.
+///
+/// A host that evaluates an expression somewhere the document's scopes do not exist (a report template rendered
+/// without a session, say) checks it against a profile that leaves out what it cannot answer, so the author sees the
+/// refusal when the document loads rather than a `null` when it runs. A profile only removes: the library, the
+/// forms and the evaluator stay `expr/1`, so the corpus still tests every implementation.
+struct ExpressionProfile {
+    /// @brief The forms allowed, indexed by `ExprKind`.
+    std::bitset<kExprKindCount> forms;
+    /// @brief The functions allowed, indexed by `FunctionId`.
+    std::bitset<kFunctionIdCount> functions;
+
+    /// @brief Every form and function of `expr/1`.
+    /// @return The profile.
+    [[nodiscard]] MORPH_API static ExpressionProfile full() noexcept;
+
+    /// @brief What an expression can use without a session, a client environment, a query or a mutation: `full()`
+    ///        less the forms `query`, `pending`, `error`, `errorKind`, `refusal`, `result`, `can`, `pref`, `env`,
+    ///        `session` and `host`, and the functions `t` and `refusalText`.
+    /// @return The profile.
+    [[nodiscard]] MORPH_API static ExpressionProfile sessionFree() noexcept;
+};
+
 /// @brief Checks an expression against the names a document declares.
 ///
 /// Every reference is resolved through @p resolver, comprehension variables first; the arguments of a function, the
@@ -302,6 +546,18 @@ namespace detail {
 /// @param resolver What the document's names resolve to.
 /// @return The expression's static type (`any` where it cannot be known), or the refusal.
 [[nodiscard]] MORPH_API std::expected<Type, Refusal> checkExpression(Expr const& expr, NameResolver const& resolver);
+
+/// @brief Checks an expression as `checkExpression` does, and refuses a form or function outside @p profile.
+///
+/// A node outside the profile is refused at its own path: ``the form `query` is not available here`` or ``the
+/// function `t` is not available here``. The evaluator is unchanged, because a checked expression never reaches a
+/// refused node.
+/// @param expr     The expression.
+/// @param resolver What the document's names resolve to.
+/// @param profile  The forms and functions the expression may use.
+/// @return The expression's static type (`any` where it cannot be known), or the refusal.
+[[nodiscard]] MORPH_API std::expected<Type, Refusal> checkExpression(Expr const& expr, NameResolver const& resolver,
+                                                                     ExpressionProfile const& profile);
 
 /// @brief One unit of the server's unit systems, as `x-unitAlternatives` declares it.
 struct UnitInfo {

@@ -200,6 +200,40 @@ subset. The result is the
 expression's static type: precise for literals, constructors, comparisons, formatting and integer
 arithmetic, and `any` where it depends on data the document does not describe.
 
+### Profiles
+
+`checkExpression(expr, resolver, profile)` also refuses what an `ExpressionProfile` leaves out; the two-argument form
+checks against `ExpressionProfile::full()`. A profile holds a bit per form (`ExprKind`, `kExprKindCount`) and per
+library function (`FunctionId`, `kFunctionIdCount`), and it only removes: the forms, the library and the evaluator are
+`expr/1` in every profile, so one corpus tests every implementation. A host that evaluates an expression where the
+document's scopes do not exist, a report rendered without a session, checks it against a profile that leaves out what
+it cannot answer, and the author is refused when the document loads rather than reading a `null` when it runs.
+
+- `full()` allows everything.
+- `sessionFree()` leaves out the forms `query`, `pending`, `error`, `errorKind`, `refusal`, `result`, `can`, `pref`,
+  `env`, `session` and `host`, and the functions `t` and `refusalText`: whatever needs a query, a mutation, a
+  customization point, the client environment, the session or a host value, or the message catalogue.
+- A node outside the profile is refused at its own path, ``the form `query` is not available here`` or ``the function
+  `t` is not available here``. The nodes are tested before their operands, so the outermost refused node is the one
+  named. The evaluator is unchanged, because a checked expression never reaches a refused node.
+- Names are the keys a document writes (`exprKindName`, `exprKindFromName`): `lit`, `ref`, ..., and `fn` for every
+  `Call`; `functionIdName` names a library function. All three name functions are exhaustive `switch`es with no
+  `default`, so an enumerator added without a name is a `-Wswitch` error where they compile. `kExprKindCount` and
+  `kFunctionIdCount` are computed from them (the number of leading values that have a name), so an enumerator added
+  with a name extends the profile's bitsets by itself. The library table is checked against `functionIdName` and
+  `kFunctionIdCount` when it compiles, and a test walks every form through its name and back.
+- `LoadOptions::profile` ([`document.md`](document.md), "The expression profile") carries a profile to the document
+  loader, which checks every expression of a document against it.
+
+Extra functions are not part of a profile. A function an embedder defines would make its copy a dialect the corpus no
+longer tests, and a document using it would fail to load on every other client (an unknown function is a load error).
+An embedder supplies anything else as values: names its `NameResolver` resolves and its `Environment` reads, which
+every profile allows. The aggregates over a collection are in the library already: `count`, `sum`, `mean`, `min`,
+`max`, `stdev` and `rsd`.
+
+The corpus's `check` entries take an optional `profile` (`"full"`, the default, or `"sessionFree"`); an entry with a
+`reason` and `at` must be refused with that reason at that path under the profile.
+
 ## Functions
 
 | Group | Functions |

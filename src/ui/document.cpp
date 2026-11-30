@@ -2788,7 +2788,7 @@ private:
 
     Type checkExpr(Expr const& expr, CheckContext const& context) {
         ScopeResolver const resolver{*this, context};
-        auto checked = checkExpression(expr, resolver);
+        auto checked = checkExpression(expr, resolver, _options->profile);
         if (!checked) {
             throw DocumentRefused{std::move(checked.error())};
         }

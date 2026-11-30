@@ -171,6 +171,17 @@ constexpr std::array<FunctionSpec, 50> kFunctions = {{
 }};
 // NOLINTEND(modernize-use-designated-initializers,readability-trailing-comma)
 
+// The table has one row per FunctionId, in enumerator order, under the name `functionIdName` gives it.
+static_assert(kFunctions.size() == kFunctionIdCount);
+static_assert([] {
+    for (std::size_t index = 0; index < kFunctions.size(); ++index) {
+        if (kFunctions.at(index).name != functionIdName(static_cast<FunctionId>(index))) {
+            return false;
+        }
+    }
+    return true;
+}());
+
 /// @brief The signature of a function.
 /// @param function The function.
 /// @return Its entry in `kFunctions`.
@@ -672,14 +683,19 @@ private:
 // NOLINTBEGIN(misc-no-recursion): an expression is a tree and checking descends it; the node bound limits the depth.
 class ExprChecker {
 public:
-    /// @brief Checks against @p resolver.
+    /// @brief Checks against @p resolver, allowing only what @p profile does.
     /// @param resolver What the names resolve to.
-    explicit ExprChecker(NameResolver const& resolver) : _resolver{&resolver} {}
+    /// @param profile The forms and functions the expression may use.
+    ExprChecker(NameResolver const& resolver, ExpressionProfile const& profile)
+        : _resolver{&resolver}, _profile{&profile} {}
 
     /// @brief Checks one node and its operands.
     /// @param expr The node.
     /// @return Its static type, or the refusal.
     [[nodiscard]] std::expected<Type, Refusal> check(Expr const& expr) {
+        if (!_profile->forms.test(static_cast<std::size_t>(expr.kind))) {
+            return refuse(expr, "the form `" + std::string{exprKindName(expr.kind)} + "` is not available here");
+        }
         switch (expr.kind) {
             case ExprKind::Literal:
                 return typeOfValue(expr.literal);
@@ -842,6 +858,9 @@ private:
 
     [[nodiscard]] std::expected<Type, Refusal> call(Expr const& expr) {
         FunctionSpec const& spec = functionSpec(expr.function);
+        if (!_profile->functions.test(static_cast<std::size_t>(expr.function))) {
+            return refuse(expr, "the function `" + std::string{spec.name} + "` is not available here");
+        }
         std::vector<Type> types;
         for (std::size_t index = 0; index < expr.args.size(); ++index) {
             auto type = check(*expr.args.at(index));
@@ -954,6 +973,7 @@ private:
     }
 
     NameResolver const* _resolver;
+    ExpressionProfile const* _profile;
     std::vector<std::pair<std::string, Type>> _locals;
     // NOLINTEND(misc-no-recursion)
 };
@@ -2627,8 +2647,51 @@ std::vector<std::string_view> functionNames() {
     return names;
 }
 
+std::optional<ExprKind> exprKindFromName(std::string_view name) noexcept {
+    for (std::size_t index = 0; index < kExprKindCount; ++index) {
+        if (!name.empty() && exprKindName(static_cast<ExprKind>(index)) == name) {
+            return static_cast<ExprKind>(index);
+        }
+    }
+    return std::nullopt;
+}
+
+ExpressionProfile ExpressionProfile::full() noexcept {
+    ExpressionProfile profile;
+    profile.forms.set();
+    profile.functions.set();
+    return profile;
+}
+
+ExpressionProfile ExpressionProfile::sessionFree() noexcept {
+    ExpressionProfile profile = full();
+    for (ExprKind const kind : {
+             ExprKind::Query,
+             ExprKind::Pending,
+             ExprKind::Error,
+             ExprKind::ErrorKind,
+             ExprKind::Refusal,
+             ExprKind::Result,
+             ExprKind::Can,
+             ExprKind::Pref,
+             ExprKind::Env,
+             ExprKind::Session,
+             ExprKind::Host,
+         }) {
+        profile.forms.reset(static_cast<std::size_t>(kind));
+    }
+    profile.functions.reset(static_cast<std::size_t>(FunctionId::Translate));
+    profile.functions.reset(static_cast<std::size_t>(FunctionId::RefusalText));
+    return profile;
+}
+
 std::expected<Type, Refusal> checkExpression(Expr const& expr, NameResolver const& resolver) {
-    return detail::ExprChecker{resolver}.check(expr);
+    return checkExpression(expr, resolver, ExpressionProfile::full());
+}
+
+std::expected<Type, Refusal> checkExpression(Expr const& expr, NameResolver const& resolver,
+                                             ExpressionProfile const& profile) {
+    return detail::ExprChecker{resolver, profile}.check(expr);
 }
 
 Value walk(Value const& value, std::span<std::string const> path) {

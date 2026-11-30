@@ -113,10 +113,13 @@ struct ExpressionProfile {
 - `checkExpression(expr, resolver, profile)` is an overload; the two-argument form means `full()`. A node outside the
   profile is a check error at its path: ``the form `query` is not available here`` or ``the function `t` is not
   available here``. The evaluator is unchanged, because a checked expression never reaches a refused node.
-- **The counts are derived, not restated.** `kFunctionIdCount` is the size of the existing function-name table, which
-  is kept in `FunctionId` order. `ExprKind` gets a name table of its own in enum order, used for the error text. A
-  test walks every enumerator through its name and back, so an enumerator appended without a name fails the build's
-  tests rather than indexing past the bitset.
+- **The counts are computed from exhaustive name switches.** `exprKindName` and `functionIdName` are `constexpr`
+  `switch`es over every enumerator with no `default`, so a missing name is a `-Wswitch` error. `kExprKindCount` and
+  `kFunctionIdCount` are the number of leading values (of 256) that have a name, so an enumerator added with a name
+  extends the bitsets by itself. The private function table is checked against `functionIdName` and the count with
+  `static_assert`. `exprKindFromName` is the inverse, and a test walks every form through its name and back.
+- **The loader takes the profile.** `LoadOptions` gains `ExpressionProfile profile` (default `full()`); the loader
+  passes it to every `checkExpression` call, so a document using a refused form is refused at load with its path.
 - The corpus gains cases in its `check` section with a new optional `profile` field (`"sessionFree"`), each with the
   `reason` and `at` the runner already compares. The corpus runner reads `profile`.
 
