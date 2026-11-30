@@ -1,0 +1,83 @@
+name: Start the shared CI image with a pace seed from the registry
+description: >
+  Runs ghcr.io/lastrada-software/cpp-ci:latest as the container `ci-image`,
+  with the workspace mounted at its host path, and a pace-kv inside it serving
+  this job's compile-cache seed, pulled from
+  ghcr.io/<owner>/morph-pace-seed-linux:<seed>. Sets IN_IMAGE, the prefix
+  later steps run their commands through. pace-image-publish pushes the
+  store back after a build.
+
+inputs:
+  seed:
+    description: The seed's tag; one per job, because every cache key holds the compiler and its flags.
+    required: true
+  probe-compiler:
+    description: The compiler the readiness probe compiles with through pace-cc.
+    required: true
+  max-disk:
+    description: pace-kv's --storage-max-disk, which bounds the published seed.
+    required: false
+    default: 6g
+
+runs:
+  using: composite
+  steps:
+    - name: Set up oras
+      uses: oras-project/setup-oras@v1
+
+    # The seed comes from the registry, not the image, because these jobs'
+    # caches are refreshed by every master push rather than by the image's
+    # warm-up. A missing seed costs a cold build, never a failure. fsync
+    # durability makes each stored entry durable when it is written, so the
+    # publish action can stop pace-kv without a shutdown flush to wait on.
+    - name: Start the image and its pace-kv
+      shell: bash
+      env:
+        IMAGE: ghcr.io/lastrada-software/cpp-ci:latest
+        GHCR_TOKEN: ${{ github.token }}
+        SEED: ${{ inputs.seed }}
+        PROBE_CXX: ${{ inputs.probe-compiler }}
+        MAX_DISK: ${{ inputs.max-disk }}
+      run: |
+        set -euo pipefail
+        printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        printf '%s' "$GHCR_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        if ! docker pull --quiet "$IMAGE"; then
+          echo "::error title=shared CI image::cannot pull ${IMAGE}. It is a private package: its 'Manage Actions access' must list this repository, and a pull request from a fork cannot read it."
+          exit 1
+        fi
+        ref="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/morph-pace-seed-linux:${SEED}"
+        echo "PACE_SEED_REF=$ref" >> "$GITHUB_ENV"
+        dir="$RUNNER_TEMP/pace-seed"
+        mkdir -p "$dir"
+        if (cd "$dir" && oras pull "$ref") && [ -f "$dir/seed.cow" ]; then
+          ls -l "$dir/seed.cow"
+        else
+          echo "::warning title=compile-cache seed::no seed at ${ref}; this job builds cold"
+        fi
+        docker run -d --init --name ci-image \
+          --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
+          -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
+          -v "$dir:/pace-seed" \
+          "$IMAGE" sleep infinity
+        docker exec ci-image mkdir -p /tmp/home
+        docker exec -d ci-image bash -c \
+          "pace-kv --bind=127.0.0.1 --port=6674 --storage=/pace-seed/seed.cow --storage-shards=1 --storage-durability=fsync --storage-max-disk=${MAX_DISK} --max-memory=1g --log-level=warn > /tmp/pace-kv.log 2>&1"
+        # An open port is not an answer: a compile through pace-cc must report
+        # a HIT or a MISS, which only a serving pace-kv gives.
+        docker exec -e PROBE_CXX ci-image bash -euo pipefail -c '
+          mkdir -p /tmp/probe && cd /tmp/probe
+          printf "int ciReady() { return 0; }\n" > ready.cpp
+          for attempt in $(seq 24); do
+            if PACE_SOURCE_DIR=/tmp/probe PACE_BINARY_DIR=/tmp/probe PACE_VERBOSE=1 \
+                PACE_NO_STATS=1 PACE_TIMEOUT=30s timeout 60 \
+                pace-cc "$PROBE_CXX" -c ready.cpp -o ready.o 2> err \
+              && grep -qE "pace-cc: (HIT|MISS) key=" err; then
+              echo "pace-kv is serving (attempt $attempt)"; exit 0
+            fi
+            sleep 5
+          done
+          cat err /tmp/pace-kv.log; exit 1'
+        # The variables named here pass from each step's environment into the
+        # image; one a step does not set stays unset there too.
+        echo "IN_IMAGE=docker exec -e GITHUB_ACTIONS -e MORPH_TEST_LOG_LEVEL -e QT_QPA_PLATFORM -e ASAN_OPTIONS -e UBSAN_OPTIONS ci-image" >> "$GITHUB_ENV"

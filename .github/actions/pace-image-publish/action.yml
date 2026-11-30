@@ -1,0 +1,32 @@
+name: Publish the pace seed this job's build filled
+description: >
+  Stops the pace-kv that pace-image started and pushes its store to
+  PACE_SEED_REF, for the next run of the same job to start from. Its caller
+  runs it only after a successful build, and never for a pull request.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up oras
+      uses: oras-project/setup-oras@v1
+
+    # pace-kv runs with fsync durability, so a stopped daemon leaves nothing
+    # unwritten; the wait is for it to release the file. --storage-max-disk
+    # bounds the store, so republishing one that started from the last seed
+    # does not grow it without end.
+    - name: Push the seed
+      shell: bash
+      env:
+        GHCR_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        docker exec ci-image pace-cc --show-stats | head -n 8 || true
+        docker exec ci-image pkill -x pace-kv || true
+        for _ in $(seq 30); do
+          docker exec ci-image pgrep -x pace-kv > /dev/null || break
+          sleep 1
+        done
+        printf '%s' "$GHCR_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        cd "$RUNNER_TEMP/pace-seed"
+        ls -l seed.cow
+        oras push "$PACE_SEED_REF" seed.cow:application/octet-stream
