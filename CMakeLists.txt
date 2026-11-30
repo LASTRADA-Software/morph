@@ -654,6 +654,7 @@ target_sources(morph
         include/morph/core/action_guard.hpp
         include/morph/core/action_refusal.hpp
         include/morph/core/registry.hpp
+        include/morph/core/record_info.hpp
         include/morph/core/records.hpp
         include/morph/core/effects.hpp
         include/morph/core/change_types.hpp

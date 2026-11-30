@@ -746,13 +746,44 @@ member of the action at all.
 | `x-displayDecimals` | property node (sibling of `$ref`) | non-negative integer | A plain number's display and entry precision, from `FieldMeta::decimals`. Omitted when disengaged, above `kMaxDecimalPlaces`, or on a `Quantity` member. |
 | `x-blankAs` | property node (sibling of `$ref`) | string | `"empty"`, from `FieldMeta::blankAs = BlankAs::Empty`: once engaged, a blank string field submits `""` instead of being omitted. Emitted only for `Empty` on a `std::string` / `std::optional<std::string>` member. See [Clearing a string in an edit form](#clearing-a-string-in-an-edit-form--blankas). |
 | `x-since` | property node (sibling of `$ref`) | string | The version the field first ships in, as `FieldMeta::since` writes it. Omitted for the first version. See [Field versions](#field-versions--since). |
+| `x-key` | the object schema of a registered record | string | The wire name of the record's key member, from the record registry (`RecordInfo::keyField`): `"id"` by default, or the member `record::key<&T::m>` names. Written on the root and on a nested aggregate that is itself a registered record. Omitted for a keyless or unregistered type. See [Record keys and references](#record-keys-and-references--x-key--x-ref). |
+| `x-ref` | property node (sibling of `$ref`, `anyOf` or `items`) | string | The wire name of the registered record the member refers to; on a list-typed property it applies to the elements. Inferred, or declared by `FieldMeta::ref`. See [Record keys and references](#record-keys-and-references--x-key--x-ref). |
 
-All fourteen keys are additive and non-breaking, extending the renderer-contract
+All sixteen keys are additive and non-breaking, extending the renderer-contract
 table below without renaming or retyping any existing key, per the versioning
 stance (see "Design principle" above). A renderer that ignores them shows
 the raw wire key as the caption, no helper/placeholder text, every field
 editable and visible, and no scalar bound gated client-side (the model still
 refuses an out-of-bounds value).
+
+### Record keys and references — `x-key`, `x-ref`
+
+`schemaJson<T>()` reads the record registry (`BRIDGE_REGISTER_RECORD`, [Record registry](../core/registry.md#record-registry))
+when the schema is generated. The schema is cached per type, so a record registered after the first call for a type
+is not seen by that type's schema; registration is complete before dispatch begins, so a server's schemas are not
+affected.
+
+- **`x-key`.** When `T` is a registered record with a key member, its object schema carries `"x-key": "<member>"`.
+  Tables read the same declaration, so the schema and the table agree on the key. A nested aggregate that is itself a
+  registered record carries it too.
+- **`x-ref`, inferred.** A member whose type is a strong id (`model::WrappedModelKey`) that is the key type of exactly
+  one registered record (counted by record type, so a record registered in several translation units counts once)
+  gets `"x-ref": "<that record's name>"`. The keyword is always on the property itself, for a scalar and a list
+  alike (`std::vector<Id>`, `std::optional<Id>`, `std::optional<std::vector<Id>>`), and on a list-typed property it
+  applies to the elements. glaze moves an array to `$defs` when its type is used twice and wraps an optional in
+  `anyOf`, so no shape-dependent placement would hold. A raw integer or
+  string is never inferred, since too many records share one, nor is the key member of the record that owns it, which
+  would name its own record.
+- **`x-ref`, declared.** `FieldMeta::ref` (`withRef`) names a record directly: it overrides an inferred reference and
+  gives one to a raw-typed member. `"-"` suppresses an inferred one. A name no registered record carries is refused
+  with `UnknownRecordRefError`, thrown where `ConflictingOptionsError` and `InvalidSinceError` are.
+
+Under `MORPH_CLIENT_ONLY` the registration macros expand to nothing, so there is no registry: nothing is inferred,
+no type gets `x-key`, and a declared `FieldMeta::ref` is emitted as written, unchecked, and never throws
+`UnknownRecordRefError`. The checked behaviour needs the registry a server has.
+
+Neither keyword changes validation, defaults, `required` or the payload fingerprint; a renderer that ignores them
+loses only the knowledge of which member is a key and which records a member points at.
 
 ## Layout & grouping — sections, tabs, spans
 

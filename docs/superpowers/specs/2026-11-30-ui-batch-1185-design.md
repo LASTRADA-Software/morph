@@ -64,11 +64,15 @@ The key is already declared. `BRIDGE_REGISTER_RECORD` records `RecordInfo::keyFi
 of `examples/IMPLEMENTATION.md` makes strong ids the normal identity type.
 
 - **`x-key`.** When `T` is a registered record with a `keyField`, `schemaJson<T>()` writes `"x-key": "<keyField>"`
-  on the object schema. A keyless or unregistered type gets none. The lookup runs when the schema is generated,
-  by `std::type_index`, through the record registry.
+  on the object schema, and on a nested aggregate that is itself a registered record. A keyless or unregistered
+  type gets none. The lookup runs when the schema is generated, by `std::type_index`, through the record registry.
+  `RecordInfo` and the registry move to a header of their own, `core/record_info.hpp`, because `forms.hpp` cannot
+  include `records.hpp` (which includes the action registry, which includes `forms.hpp`).
 - **`x-ref`, inferred.** `RecordInfo` gains `std::optional<std::type_index> keyType`, the key member's type as
-  declared. A member whose type is a strong-id wrapper that is the `keyType` of exactly one registered record gets
-  `"x-ref": "<that record's name>"`. For a list of them (`std::vector<Id>`), it goes on the property's `items`. A raw
+  declared. A member whose type is a strong-id wrapper that is the `keyType` of exactly one registered record (counted by
+  record type, since each translation unit that includes a registration registers its own copy) gets
+  `"x-ref": "<that record's name>"`, except the key member of that record itself. The keyword is always on the property itself, for a scalar and a list alike (glaze moves an array to `$defs` and
+  wraps an optional in `anyOf`); on a list-typed property it applies to the elements. A raw
   integer or string is never inferred: too many records share them.
 - **Declared.** `FieldMeta` gains, appended at the end with `withRef()` beside the existing `with…` helpers:
 
@@ -81,10 +85,12 @@ of `examples/IMPLEMENTATION.md` makes strong ids the normal identity type.
   A `ref` that names no registered record is refused with a new `UnknownRecordRefError : std::logic_error`, on the
   same path that throws `ConflictingOptionsError` and `InvalidSinceError`. There is no `FieldMeta::key`: the key has
   one declaration, the record's.
+- **Client-only builds.** `BRIDGE_REGISTER_RECORD` expands to nothing there, so there is no registry: nothing is inferred,
+  no `x-key` is written, and a declared `ref` is emitted unchecked (nothing throws).
 - Neither keyword changes validation, defaults or the payload fingerprint.
 
 Tests: a registered record shows `x-key`; a member typed with another record's strong id shows `x-ref`, and a vector
-of them shows it on `items`; a raw `int` member shows none until `withRef` declares one; `"-"` suppresses; an unknown
+of them shows it on the property, also when glaze moves the array to `$defs` or wraps it in `anyOf`; a raw `int` member shows none until `withRef` declares one; `"-"` suppresses; an unknown
 name throws; an unregistered type shows neither.
 
 Spec: `docs/spec/forms/forms.md` ("Emitted keys", whose count changes) and `docs/spec/core/records.md` or wherever

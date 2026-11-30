@@ -73,8 +73,8 @@ coverage_exclusion_reason() {
         morph_journal_skew_old|morph_journal_skew_new)
             echo "two probe programs registering a model that exists nowhere else in the tree; instrumenting them would add template instantiations unique to the probe and score them against the library, and what the probe asserts is about a journal file on disk rather than about coverage"
             ;;
-        morph_client_only_guard_links|morph_client_only_runtime_throw|morph_client_only_facade)
-            echo "the MORPH_CLIENT_ONLY guard probes (tests/CMakeLists.txt), which exit 0 when the guard holds: configure-time try_compile()/try_run() checks until core-cpp's compiled modules made them build-time targets, and never measured then either; they compile morph's headers under MORPH_CLIENT_ONLY, so instrumenting them would score that configuration against the library's"
+        morph_client_only_guard_links|morph_client_only_runtime_throw|morph_client_only_facade|morph_client_only_schema_ref)
+            echo "the MORPH_CLIENT_ONLY guard probes (tests/CMakeLists.txt), which exit 0 when the guard holds (the schema probe asserts the registry-less `x-key`/`x-ref` output): configure-time try_compile()/try_run() checks until core-cpp's compiled modules made them build-time targets, and never measured then either; they compile morph's headers under MORPH_CLIENT_ONLY, so instrumenting them would score that configuration against the library's"
             ;;
         morph_declare_source_canary)
             echo "the BRIDGE_DECLARE_MODEL/BRIDGE_DECLARE_ACTION link canary's positive probe (tests/CMakeLists.txt): what it asserts is that the program links at all, and the fixture model it registers exists nowhere else in the tree, so instrumenting it would only score probe-unique template instantiations against the library"
