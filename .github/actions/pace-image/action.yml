@@ -22,6 +22,18 @@ inputs:
 runs:
   using: composite
   steps:
+    # The image, the seed and a debug build of the whole ladder together
+    # outgrow the root disk a hosted runner leaves free, and the build then
+    # dies at its last links. Every compiler and SDK these jobs use is in the
+    # image, so the runner's own toolchains are deleted to make the room.
+    - name: Free the runner's unused toolchains
+      shell: bash
+      run: |
+        df -h / | tail -n 1
+        sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+          /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/powershell /usr/local/julia*
+        df -h / | tail -n 1
+
     - name: Set up oras
       uses: oras-project/setup-oras@v1
 
