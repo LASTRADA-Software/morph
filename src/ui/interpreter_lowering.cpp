@@ -295,6 +295,34 @@ void ScreenCore::layoutOf(DocNode const& node, LowerCtx const& ctx, LayoutHints&
     return focusKey(focusPlace(scope), path);
 }
 
+namespace {
+
+// Whether a scope, or one it sits in, holds a row that changes: a pooled table cell.
+[[nodiscard]] bool underChangingRow(RtScope const& scope) {
+    for (RtScope const* current = &scope; current != nullptr; current = current->parent.get()) {
+        if (current->rowKeyNow) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The positions a literal `positions` list names; none for a value that is not a list.
+[[nodiscard]] DropPositions dropPositionsOf(Value const& listed) {
+    DropPositions positions{.before = false, .after = false, .into = false};
+    if (ValueList const* const names = listed.asList()) {
+        for (Value const& name : *names) {
+            std::string const* const text = name.asString();
+            positions.before = positions.before || (text != nullptr && *text == "before");
+            positions.after = positions.after || (text != nullptr && *text == "after");
+            positions.into = positions.into || (text != nullptr && *text == "into");
+        }
+    }
+    return positions;
+}
+
+}  // namespace
+
 void ScreenCore::commonOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, Common& common) {
     static_cast<void>(element);
     common.visible = bindProp<bool>(ctx, node.prop("visible"), true, boolOf);
@@ -304,11 +332,7 @@ void ScreenCore::commonOf(DocNode const& node, LowerCtx const& ctx, ElementState
     common.testId = std::string{node.name("testId")};
     if (!node.id.empty()) {
         // Under a scope whose row changes (a pooled table cell), the key follows the row it holds now.
-        bool live = false;
-        for (RtScope const* current = ctx.scope.get(); current != nullptr; current = current->parent.get()) {
-            live = live || static_cast<bool>(current->rowKeyNow);
-        }
-        if (live) {
+        if (underChangingRow(*ctx.scope)) {
             common.focusId =
                 slotProp<std::string>([scope = ctx.scope, path = node.path] { return focusKeyOf(path, *scope); });
         } else {
@@ -332,25 +356,41 @@ void ScreenCore::commonOf(DocNode const& node, LowerCtx const& ctx, ElementState
             });
     }
     for (DocNodePtr const& drop : node.partList("drop")) {
-        ExprPtr const accepts = drop->prop("accepts");
-        common.accepts = [this, scope = ctx.scope, bindings = ctx.bindings, accepts](Key const& key) {
-            if (!accepts) {
-                return true;
-            }
-            Value const accepted = runtime().untracked([&] { return evalIn(*scope, bindings.get(), accepts); });
-            if (ValueList const* const items = accepted.asList()) {
-                return std::ranges::any_of(*items, [&](Value const& item) { return keyOf(item) == key; });
-            }
-            return accepted.isNull() || keyOf(accepted) == key;
-        };
-        common.onDrop = [this, ctx, commands = drop->event("onDrop")](Key const& key) {
-            runEvent(commands, ctx, valueOfKey(key));
-        };
+        dropOf(*drop, ctx, common);
     }
     for (auto const& [chord, commands] : node.keys) {
         common.keys.push_back(
             KeyBinding{.chord = chord, .onPress = [this, ctx, list = &commands] { runEvent(list, ctx, Value{}); }});
     }
+}
+
+void ScreenCore::dropOf(DocNode const& drop, LowerCtx const& ctx, Common& common) {
+    ExprPtr const accepts = drop.prop("accepts");
+    common.accepts = [this, scope = ctx.scope, bindings = ctx.bindings, accepts](Key const& key) {
+        if (!accepts) {
+            return true;
+        }
+        Value const accepted = runtime().untracked([&] { return evalIn(*scope, bindings.get(), accepts); });
+        if (ValueList const* const items = accepted.asList()) {
+            return std::ranges::any_of(*items, [&](Value const& item) { return keyOf(item) == key; });
+        }
+        return accepted.isNull() || keyOf(accepted) == key;
+    };
+    // `positions` is a literal list the loader has checked; absent, a drop is onto the node and `event` is the
+    // key.
+    bool const positioned = drop.prop("positions") != nullptr;
+    if (positioned) {
+        Value const listed = evalIn(*ctx.scope, ctx.bindings.get(), drop.prop("positions"));
+        common.dropPositions = dropPositionsOf(listed);
+    }
+    common.onDrop = [this, ctx, positioned, commands = drop.event("onDrop")](Key const& key, DropPosition position) {
+        if (!positioned) {
+            runEvent(commands, ctx, valueOfKey(key));
+            return;
+        }
+        ValueRecord landed{{"key", valueOfKey(key)}, {"position", Value{std::string{dropPositionName(position)}}}};
+        runEvent(commands, ctx, Value{std::move(landed)});
+    };
 }
 
 void ScreenCore::fieldOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, FieldState& field) {
@@ -669,6 +709,102 @@ private:
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
 };
 
+namespace {
+
+/// @brief The swatches a colour input's `swatches` value holds: a list of `#rrggbb` texts and `{color, label}`
+///        records. An entry that is neither is left out, and reported once at the key's path.
+/// @param list   The value.
+/// @param path   The `swatches` key's path.
+/// @param report Where a problem goes.
+/// @return The swatches, their colours as `#rrggbb` in lower case.
+[[nodiscard]] std::vector<ColorSwatch> swatchesOf(
+    Value const& list, std::string_view path, std::function<void(std::string_view, std::string_view)> const& report) {
+    std::vector<ColorSwatch> swatches;
+    ValueList const* const items = list.asList();
+    if (items == nullptr) {
+        if (!list.isNull()) {
+            report(path, "a colour input's `swatches` is a list of `#rrggbb` texts or `{color, label}` records");
+        }
+        return swatches;
+    }
+    for (Value const& item : *items) {
+        Value const* const color = item.asRecord() != nullptr ? item.field("color") : &item;
+        std::string const* const text = color != nullptr ? color->asString() : nullptr;
+        if (text == nullptr || !isHexColorLiteral(*text)) {
+            report(path, "a swatch is a `#rrggbb` text or a record whose `color` is one");
+            continue;
+        }
+        Value const* const label = item.asRecord() != nullptr ? item.field("label") : nullptr;
+        std::string const* const name = label != nullptr ? label->asString() : nullptr;
+        swatches.push_back(ColorSwatch{
+            .color = parseHexColor(*text).value_or(*text),
+            .label = name != nullptr ? *name : std::string{},
+        });
+    }
+    return swatches;
+}
+
+/// @brief A number a document gives: a whole number or a decimal.
+/// @param value The value.
+/// @return The number, or nothing for any other value.
+[[nodiscard]] std::optional<double> numberValue(Value const& value) {
+    if (std::int64_t const* const whole = value.asInt()) {
+        return static_cast<double>(*whole);
+    }
+    if (Decimal const* const number = value.asDecimal()) {
+        return realOf(number->value);
+    }
+    return std::nullopt;
+}
+
+/// @brief The regions an image's `regions` value holds: records with a text `id` and numbers `x`, `y`, `width` and
+///        `height` above 0. An entry that is not one is left out, and reported once at the key's path.
+/// @param list   The value.
+/// @param path   The `regions` key's path.
+/// @param report Where a problem goes.
+/// @return The regions, in list order.
+[[nodiscard]] std::vector<ImageRegion> regionsOf(
+    Value const& list, std::string_view path, std::function<void(std::string_view, std::string_view)> const& report) {
+    std::vector<ImageRegion> regions;
+    ValueList const* const items = list.asList();
+    if (items == nullptr) {
+        if (!list.isNull()) {
+            report(path, "an image's `regions` is a list of `{id, x, y, width, height, label}` records");
+        }
+        return regions;
+    }
+    for (Value const& item : *items) {
+        auto const number = [&item](std::string_view name) {
+            Value const* const found = item.field(name);
+            return found != nullptr ? numberValue(*found) : std::nullopt;
+        };
+        Value const* const regionId = item.field("id");
+        std::string const* const name = regionId != nullptr ? regionId->asString() : nullptr;
+        std::optional<double> const left = number("x");
+        std::optional<double> const top = number("y");
+        std::optional<double> const width = number("width");
+        std::optional<double> const height = number("height");
+        if (name == nullptr || name->empty() || !left || !top || !width || !height || *width <= 0 || *height <= 0) {
+            report(path,
+                   "a region is a record with a text `id`, numbers `x` and `y`, and `width` and `height` above 0");
+            continue;
+        }
+        Value const* const label = item.field("label");
+        std::string const* const text = label != nullptr ? label->asString() : nullptr;
+        ImageRegion region;
+        region.id = *name;
+        region.x = *left;
+        region.y = *top;
+        region.width = *width;
+        region.height = *height;
+        region.label = text != nullptr ? *text : std::string{};
+        regions.push_back(std::move(region));
+    }
+    return regions;
+}
+
+}  // namespace
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of ui/1.
 std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const& ctx, ElementState* element) {
     std::string_view const kind = node.kind;
@@ -975,6 +1111,46 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
         kit.nameByLabel(spec.common);
         return ui::filePicker(std::move(spec));
     }
+    if (kind == "colorInput") {
+        ColorInput spec;
+        // A computed value that is not `#rrggbb` is reported once and shown as none; the loader refuses a literal one.
+        spec.value = slotProp<std::string>([this, element, valuePath = pointerAppend(node.path, "value")] {
+            std::string const text = textOf(element->draft.get(), session.formatting());
+            std::optional<std::string> const colour = parseHexColor(text);
+            if (!text.empty() && (!colour || text.front() != '#')) {
+                report(valuePath, "a colour input shows `#rrggbb`, not `" + text + "`");
+                return std::string{};
+            }
+            return colour.value_or(std::string{});
+        });
+        if (ExprPtr const swatches = node.prop("swatches")) {
+            spec.swatches = bindProp<std::vector<ColorSwatch>>(
+                ctx, swatches, {}, [this, path = swatches->path](Value const& list, FormatContext const& /*format*/) {
+                    return swatchesOf(list, path,
+                                      [this](std::string_view where, std::string_view why) { report(where, why); });
+                });
+        }
+        spec.onChange = [this, ctx, element, onChange = node.event("onChange")](std::string colour) {
+            session.asUser([&] {
+                session.noteWrite();
+                element->draft.set(Value{colour});
+                element->edited.set(true);
+                if (element->bound == nullptr) {
+                    element->committed.set(Value{colour});
+                }
+            });
+            runEvent(onChange, ctx, Value{colour});
+        };
+        spec.onCommit = [this, ctx, element, onCommit = node.event("onCommit")](std::string colour) {
+            element->touched.set(true);
+            runEvent(onCommit, ctx, Value{std::move(colour)});
+        };
+        fieldOf(node, ctx, element, spec.field);
+        commonOf(node, ctx, element, spec.common);
+        kit.nameByLabel(spec.common);
+        kit.captionOf(spec);
+        return ui::colorInput(std::move(spec));
+    }
     if (kind == "menu") {
         Menu spec{.items = menuItems(node.partList("items"), ctx)};
         if (node.name("style") == "button") {
@@ -1052,6 +1228,67 @@ std::optional<Node> ScreenCore::lowerDisplay(DocNode const& node, LowerCtx const
         spec.label = kit.textProp("label");
         commonOf(node, ctx, element, spec.common);
         return ui::progress(std::move(spec));
+    }
+    if (kind == "image") {
+        Image spec;
+        bool const bytes = node.name("from") == "bytes";
+        ExprPtr const file = node.prop("file");
+        ExprPtr const type = node.prop("type");
+        // The scope owns the claim, so the reference is kept while the image shows it and given up with the scope.
+        auto& claim = ctx.scope->nodes.make<ImageClaim>(*this, std::weak_ptr<bool>{_alive});
+        spec.source = slotProp<ImageSource>([this, scope = ctx.scope, bindings = ctx.bindings, file, type, bytes,
+                                             path = pointerAppend(node.path, "file"), claim = &claim] {
+            Value const value = evalIn(*scope, bindings.get(), file);
+            std::string const media =
+                type ? textOf(evalIn(*scope, bindings.get(), type), scope->formatting()) : std::string{};
+            return imageSourceOf(value, bytes, media, path, *claim);
+        });
+        spec.alt = kit.textProp("alt");
+        std::string_view const fit = node.name("fit");
+        spec.fit = ImageFit::Contain;
+        if (fit == "cover") {
+            spec.fit = ImageFit::Cover;
+        } else if (fit == "width") {
+            spec.fit = ImageFit::Width;
+        } else if (fit == "none") {
+            spec.fit = ImageFit::None;
+        }
+        // A computed scale that is not above 0, or that a fit with no size to multiply ignores, is reported once and
+        // taken as 1; the loader refuses a literal one.
+        spec.scale =
+            bindProp<double>(ctx, node.prop("scale"), 1.0,
+                             [this, path = pointerAppend(node.path, "scale"),
+                              multiplies = spec.fit == ImageFit::Width || spec.fit == ImageFit::None](
+                                 Value const& value, FormatContext const& /*format*/) {
+                                 std::optional<double> const factor = numberValue(value);
+                                 if (!factor || *factor <= 0) {
+                                     report(path, "an image's `scale` is a number above 0");
+                                     return 1.0;
+                                 }
+                                 if (!multiplies) {
+                                     report(path, "`scale` multiplies the size that `fit` `width` or `none` gives");
+                                     return 1.0;
+                                 }
+                                 return *factor;
+                             });
+        if (ExprPtr const regions = node.prop("regions")) {
+            spec.regions = bindProp<std::vector<ImageRegion>>(
+                ctx, regions, {}, [this, path = regions->path](Value const& list, FormatContext const& /*format*/) {
+                    return regionsOf(list, path,
+                                     [this](std::string_view where, std::string_view why) { report(where, why); });
+                });
+        }
+        if (node.prop("selectedRegion")) {
+            spec.selectedRegion = kit.textProp("selectedRegion");
+        }
+        if (Commands const* const onRegion = node.event("onRegion")) {
+            spec.onRegion = [this, ctx, onRegion](std::string regionId) {
+                runEvent(onRegion, ctx, Value{std::move(regionId)});
+            };
+        }
+        spec.onClick = kit.action("onClick");
+        commonOf(node, ctx, element, spec.common);
+        return ui::image(std::move(spec));
     }
     if (kind == "steps") {
         Steps spec;
@@ -1402,6 +1639,9 @@ Node ScreenCore::lowerKind(DocNode const& node, LowerCtx const& ctx, ElementStat
     }
     if (kind == "table" && !node.name("model").empty()) {
         return lowerModelTable(node, ctx, element);
+    }
+    if (kind == "tree") {
+        return lowerTree(node, ctx, element);
     }
     if (kind == "forEach" || kind == "table") {
         return lowerRows(node, ctx, element);

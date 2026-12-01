@@ -26,6 +26,14 @@ void Backend::setOnWidthClass(std::function<void(std::string const&)> onWidthCla
     _context->setOnWidthClass(std::move(onWidthClass));
 }
 
+void Backend::setBrowserFilePicker(std::function<void(std::function<void(std::vector<std::string>)> done)> picker) {
+    _context->setBrowserFilePicker(std::move(picker));
+}
+
+void Backend::setBrowserFileReleaser(std::function<void(std::string const&)> releaser) {
+    _context->setBrowserFileReleaser(std::move(releaser));
+}
+
 bool Backend::copyText(std::string_view text) {
     QClipboard* const clipboard = QGuiApplication::clipboard();
     if (clipboard == nullptr) {
@@ -177,6 +185,18 @@ std::unique_ptr<ui::DateTimeInputWidget> Backend::createDateTimeInput(ui::Contai
 
 std::unique_ptr<ui::SliderWidget> Backend::createSlider(ui::ContainerWidget* parent) {
     return std::make_unique<detail::SliderImpl>(*_context, parent);
+}
+
+std::unique_ptr<ui::TreeWidget> Backend::createTree(ui::ContainerWidget* parent) {
+    return std::make_unique<detail::TreeImpl>(*_context, parent);
+}
+
+std::unique_ptr<ui::ImageWidget> Backend::createImage(ui::ContainerWidget* parent) {
+    return std::make_unique<detail::ImageImpl>(*_context, parent);
+}
+
+std::unique_ptr<ui::ColorInputWidget> Backend::createColorInput(ui::ContainerWidget* parent) {
+    return std::make_unique<detail::ColorInputImpl>(*_context, parent);
 }
 
 std::unique_ptr<ui::FilePickerWidget> Backend::createFilePicker(ui::ContainerWidget* parent, ui::FilePickerMode mode) {

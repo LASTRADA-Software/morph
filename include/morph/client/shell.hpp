@@ -17,6 +17,7 @@
 #include "../ui/interpreter.hpp"
 #include "../ui/route_history.hpp"
 #include "../ui/value.hpp"
+#include "browser_files.hpp"
 #include "source.hpp"
 
 /// @file
@@ -100,6 +101,14 @@ public:
     bool readFile(ui::Value const& file, std::size_t maxBytes,
                   std::function<void(std::expected<ui::InlineFile, std::string>)> done) override;
 
+    /// @brief Reads a file's bytes from the source's file store by reference, a chunk at a time, for an `image`.
+    /// @param file     The reference.
+    /// @param maxBytes The most bytes it takes; a larger file fails after its first chunk.
+    /// @param done     Called with the file and its media type, or the failure.
+    /// @return Whether it can: the source has a file side channel and @p file is a reference.
+    bool fetchFile(ui::Value const& file, std::size_t maxBytes,
+                   std::function<void(std::expected<ui::InlineFile, std::string>)> done) override;
+
     /// @brief Saves a file a document holds the bytes of in the downloads directory. A preview is not supported.
     /// @param file   The file.
     /// @param option `dialog`; `preview` answers not supported.
@@ -107,6 +116,20 @@ public:
     /// @return Whether it can.
     bool saveFile(ui::InlineFile const& file, std::string const& option,
                   std::function<void(std::expected<ui::Value, std::string>)> done) override;
+
+    /// @brief Gives the host the table the browser's picked and dropped files are in. A file command whose file is a
+    ///        token of it (`kBrowserFileScheme`) reads the file from the table, in place of a path; a token the table
+    ///        no longer holds fails the command. A command does not release the token, so a preview read then an
+    ///        upload, or a retried upload, reads the same file: the table's owner releases a token when nothing shows
+    ///        it, and `signOut` releases them all.
+    /// @param files The table; empty goes back to paths only.
+    void setBrowserFiles(std::shared_ptr<IBrowserFiles> files);
+
+    /// @brief Sets how a saved file reaches the user in a browser: given a file `download` or `saveFile` saved with
+    ///        `save: "dialog"`, the saver offers it to the browser's own save. While one is set, those commands call
+    ///        it in place of writing into the downloads directory; a preview is not affected.
+    /// @param saver Called with the file; empty goes back to the downloads directory.
+    void setBrowserSaver(std::function<void(BrowserFile const&)> saver);
 
     /// @brief Sets what `notify` calls to show a transient message; empty falls through to the base class's `false`.
     /// @param sink Given the text and the role; returns whether it showed it.
@@ -134,6 +157,8 @@ private:
     std::function<void(SignedIn)> _signedIn;
     std::function<void()> _signedOut;
     std::function<void(std::string const&)> _onProblem;
+    std::shared_ptr<IBrowserFiles> _browserFiles;
+    std::function<void(BrowserFile const&)> _browserSaver;
     std::function<bool(std::string const&, std::string const&)> _notifySink;
     std::function<void(std::string const&)> _localeSink;
 };
@@ -156,6 +181,12 @@ struct ShellOptions {
     ///        open the route of the entry moved to, and the route it holds at start is opened once the session has
     ///        the screen. Borrowed: it outlives the shell; null keeps no history.
     ui::IHistory* history = nullptr;
+    /// @brief Where the files a browser picked or dropped are held, for the application host to read where it would
+    ///        read a path (`ApplicationHost::setBrowserFiles`). Empty outside a browser.
+    std::shared_ptr<IBrowserFiles> browserFiles;
+    /// @brief How a file a document saves reaches the user in a browser (`ApplicationHost::setBrowserSaver`). Empty
+    ///        saves into the downloads directory.
+    std::function<void(BrowserFile const&)> browserSaver;
     /// @brief Development mode (spec 5 §12): every second the shell polls the source's `ui-hello` digest, and when it
     ///        changed, remounts every open tab whose document changed, keeping its state. A shell built without
     ///        the development tools never polls. A production client leaves it off: the digest is then read once.

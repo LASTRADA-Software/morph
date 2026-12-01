@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 #include <morph/ui/backend.hpp>
+#include <morph/ui/tree.hpp>
 #include <morph/ui/view.hpp>
 #include <optional>
 #include <span>
@@ -49,6 +50,7 @@ public:
     void setHeadBar(bool headBar) override { static_cast<void>(headBar); }
     [[nodiscard]] bool passesBleed() const noexcept override { return _passesBleed; }
     [[nodiscard]] ui::Axis axis() const noexcept { return _axis; }
+    [[nodiscard]] std::optional<ui::Axis> arrangesAlong() const override { return _axis; }
     /// The gap in cells along the axis: the spacing step `setGap` was given, mapped by `layout::stepCells`.
     [[nodiscard]] int gap() const noexcept { return _gap; }
     /// Fixed main-axis extents, their gap and each cell's place, for a Table row, whose cells are then placed by
@@ -600,6 +602,49 @@ private:
     bool _targetFocusable = false;
     bool _resolving = false;
     std::function<void(bool)> _onChanged;
+};
+
+/// A tree: its children stacked vertically, each indented by its row's depth and led by `▸` (closed), `▾` (open) or a
+/// blank. One tab stop: the keys of `ui::treeStep` act on the focused row, which is drawn in the focus style while the
+/// tree has the focus and in the selected-item style when it is selected. A press on a row's disclosure mark opens or
+/// closes it; a press elsewhere on the row focuses and selects it. Nothing changes until the application sets the
+/// rows again.
+class TreeImpl final : public TuiContainer<ui::TreeWidget> {
+public:
+    explicit TreeImpl(Context& context) : TuiContainer{context} { adopt(makeView(*this)); }
+    void setRows(std::vector<ui::TreeRow> const& rows) override;
+    void setSelected(std::optional<ui::Key> const& key) override;
+    void setLabel(std::string_view label) override { _label = std::string{label}; }
+    void setMovable(bool movable) override { _movable = movable; }
+    void setOnToggle(std::function<void(ui::Key, bool)> onToggle) override { _onToggle = std::move(onToggle); }
+    void setOnSelect(std::function<void(ui::Key)> onSelect) override { _onSelect = std::move(onSelect); }
+    void setOnMove(std::function<void(ui::Key, ui::Key, ui::DropPosition)> onMove) override {
+        _onMove = std::move(onMove);
+    }
+    [[nodiscard]] ::core::tui::Size naturalSize() const override;
+    [[nodiscard]] bool wantsFocus() const override { return true; }
+    [[nodiscard]] bool focusesOnPress() const override { return false; }
+    [[nodiscard]] std::string probeText() const override { return _label; }
+    [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
+    void paint(::core::tui::Canvas& canvas) override;
+    [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
+    void click(::core::tui::Point cell) override;
+
+private:
+    /// The columns a row's disclosure mark and the gap after it take, with its indent.
+    [[nodiscard]] static int prefixOf(ui::TreeRow const& row) noexcept { return (2 * row.depth) + 2; }
+    [[nodiscard]] std::optional<std::size_t> focusedIndex() const;
+    /// Carries out what a key does, handlers last: any of them may destroy the tree.
+    void apply(ui::TreeStep const& step);
+
+    std::vector<ui::TreeRow> _rows;
+    std::optional<ui::Key> _selected;
+    std::optional<ui::Key> _focused;
+    std::string _label;
+    bool _movable = false;
+    std::function<void(ui::Key, bool)> _onToggle;
+    std::function<void(ui::Key)> _onSelect;
+    std::function<void(ui::Key, ui::Key, ui::DropPosition)> _onMove;
 };
 
 }  // namespace morph::tui::detail

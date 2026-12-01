@@ -22,6 +22,7 @@
 #include <morph/ui/date_pattern.hpp>
 #include <morph/ui/document.hpp>
 #include <morph/ui/expression.hpp>
+#include <morph/ui/hex_color.hpp>
 #include <morph/ui/page_layout.hpp>
 #include <morph/ui/shell_parts.hpp>
 #include <morph/ui/value.hpp>
@@ -452,6 +453,35 @@ constexpr std::array<KeySpec, 7> kSliderKeys = {{{"value", Shape::Expr},
                                                  {"label", Shape::Expr},
                                                  {"onChange", Shape::Commands},
                                                  {"onCommit", Shape::Commands}}};
+/// @brief The keys of `image`.
+constexpr std::array<KeySpec, 10> kImageKeys = {{{"file", Shape::Expr, {}, kRequired},
+                                                 {"from", Shape::Text},
+                                                 {"type", Shape::Expr},
+                                                 {"alt", Shape::Expr, {}, kRequired},
+                                                 {"fit", Shape::Text},
+                                                 {"scale", Shape::Expr},
+                                                 {"regions", Shape::Expr},
+                                                 {"selectedRegion", Shape::Expr},
+                                                 {"onRegion", Shape::Commands},
+                                                 {"onClick", Shape::Commands}}};
+/// @brief The keys of `tree`.
+constexpr std::array<KeySpec, 10> kTreeKeys = {{{"rows", Shape::Expr, {}, kRequired},
+                                                {"nested", Shape::Expr, {}, kInner},
+                                                {"key", Shape::Expr, {}, kInner},
+                                                {"children", Shape::Nodes, {}, kInner},
+                                                {"expanded", Shape::Expr},
+                                                {"selected", Shape::Expr},
+                                                {"label", Shape::Expr},
+                                                {"onToggle", Shape::Commands},
+                                                {"onSelect", Shape::Commands},
+                                                {"onMove", Shape::Commands}}};
+/// @brief The keys of `colorInput`.
+constexpr std::array<KeySpec, 6> kColorInputKeys = {{{"value", Shape::Expr},
+                                                     {"swatches", Shape::Expr},
+                                                     {"label", Shape::Expr},
+                                                     {"showLabel", Shape::Flag},
+                                                     {"onChange", Shape::Commands},
+                                                     {"onCommit", Shape::Commands}}};
 /// @brief The keys of `filePicker`.
 constexpr std::array<KeySpec, 5> kFilePickerKeys = {{{"accept", Shape::Expr},
                                                      {"multiple", Shape::Expr},
@@ -605,7 +635,8 @@ constexpr std::array<KeySpec, 2> kA11yKeys = {{{"name", Shape::Expr}, {"role", S
 /// @brief The keys of a `drag` part.
 constexpr std::array<KeySpec, 1> kDragKeys = {{{"payload", Shape::Expr, {}, kRequired}}};
 /// @brief The keys of a `drop` part.
-constexpr std::array<KeySpec, 2> kDropKeys = {{{"accepts", Shape::Expr}, {"onDrop", Shape::Commands}}};
+constexpr std::array<KeySpec, 3> kDropKeys = {
+    {{"accepts", Shape::Expr}, {"positions", Shape::Expr}, {"onDrop", Shape::Commands}}};
 
 /// @brief The view node kinds of `ui/1` and the part kinds inside them.
 constexpr auto kKinds = std::to_array<KindSpec>({
@@ -628,10 +659,13 @@ constexpr auto kKinds = std::to_array<KindSpec>({
     {"drawer", kDialogKeys, kScope, kDialogValues},
     {"busy", kBusyKeys},
     {"forEach", kForEachKeys, kScope | kRowScope},
+    {"tree", kTreeKeys, kScope | kRowScope},
     {"table", kTableKeys, kScope | kRowScope, kTableValues},
     {"dateTimeInput", kDateTimeKeys, kField | kWritable, kInputValues},
     {"slider", kSliderKeys, kField | kWritable, kInputValues},
     {"filePicker", kFilePickerKeys, kField},
+    {"colorInput", kColorInputKeys, kField | kWritable, kInputValues},
+    {"image", kImageKeys},
     {"banner", kBannerKeys},
     {"badge", kBadgeKeys},
     {"progress", kProgressKeys},
@@ -2788,7 +2822,7 @@ private:
 
     Type checkExpr(Expr const& expr, CheckContext const& context) {
         ScopeResolver const resolver{*this, context};
-        auto checked = checkExpression(expr, resolver);
+        auto checked = checkExpression(expr, resolver, _options->profile);
         if (!checked) {
             throw DocumentRefused{std::move(checked.error())};
         }
@@ -4480,10 +4514,52 @@ private:
         checkEntryContent(node);
     }
 
+    // The closed-set values of the control and display kinds, once the layout kinds have had theirs.
+    static void checkWidgetKindValues(DocNode const& node) {
+        if (node.kind == "textInput") {
+            static constexpr std::array<std::string_view, 3> kCommit = {"change", "blur", "enter"};
+            checkChoice(node, "commitOn", kCommit);
+            static constexpr std::array<std::string_view, 2> kInputEmphases = {"normal", "prominent"};
+            checkChoice(node, "emphasis", kInputEmphases);
+            static constexpr std::array<std::string_view, 3> kInputAligns = {"start", "center", "end"};
+            checkChoice(node, "align", kInputAligns);
+            checkMultilineExtras(node);
+        } else if (node.kind == "colorInput") {
+            checkColorInput(node);
+        } else if (node.kind == "image") {
+            checkImage(node);
+        } else if (node.kind == "tree") {
+            checkTree(node);
+        } else if (node.kind == "select") {
+            static constexpr std::array<std::string_view, 2> kStale = {"clear", "keep"};
+            checkChoice(node, "onStale", kStale);
+            checkSelectStyle(node);
+        } else if (node.kind == "text") {
+            checkText(node);
+        } else if (node.kind == "banner") {
+            checkBanner(node);
+        } else if (node.kind == "badge") {
+            static constexpr std::array<std::string_view, 3> kBadgeStyles = {"filled", "outline", "quiet"};
+            checkChoice(node, "style", kBadgeStyles);
+            static constexpr std::array<std::string_view, 2> kBadgeShapes = {"default", "round"};
+            checkChoice(node, "shape", kBadgeShapes);
+        } else if (node.kind == "keyValue") {
+            static constexpr std::array<std::string_view, 2> kCaptionPlaces = {"inline", "stacked"};
+            checkChoice(node, "fieldLayout", kCaptionPlaces);
+            checkCaptionWidth(node, node.name("fieldLayout") != "stacked");
+            checkItemSpans(node.prop("items"));
+        } else if (node.kind == "table") {
+            checkCellPlace(node, "valign");
+        }
+    }
+
     // The keys of a kind that take one of a closed set of values, and the pairs of keys that need each other.
     static void checkKindValues(DocNode const& node) {
         if (node.kind == "column" || node.kind == "row" || node.kind == "panel") {
             checkPadding(node);
+        }
+        for (DocNodePtr const& drop : node.partList("drop")) {
+            checkDropPositions(*drop);
         }
         if ((node.kind == "column" || node.kind == "row") && node.flag("headJoined") && !node.flag("pageEdge")) {
             refuse(pointerAppend(node.path, "headJoined"),
@@ -4507,34 +4583,8 @@ private:
         } else if (node.kind == "badge" && node.prop("removeLabel") != nullptr && node.event("onRemove") == nullptr) {
             refuse(pointerAppend(node.path, "removeLabel"),
                    "`removeLabel` names a removable badge's remove control; the badge gives no `onRemove`");
-        } else if (node.kind == "textInput") {
-            static constexpr std::array<std::string_view, 3> kCommit = {"change", "blur", "enter"};
-            checkChoice(node, "commitOn", kCommit);
-            static constexpr std::array<std::string_view, 2> kInputEmphases = {"normal", "prominent"};
-            checkChoice(node, "emphasis", kInputEmphases);
-            static constexpr std::array<std::string_view, 3> kInputAligns = {"start", "center", "end"};
-            checkChoice(node, "align", kInputAligns);
-            checkMultilineExtras(node);
-        } else if (node.kind == "select") {
-            static constexpr std::array<std::string_view, 2> kStale = {"clear", "keep"};
-            checkChoice(node, "onStale", kStale);
-            checkSelectStyle(node);
-        } else if (node.kind == "text") {
-            checkText(node);
-        } else if (node.kind == "banner") {
-            checkBanner(node);
-        } else if (node.kind == "badge") {
-            static constexpr std::array<std::string_view, 3> kBadgeStyles = {"filled", "outline", "quiet"};
-            checkChoice(node, "style", kBadgeStyles);
-            static constexpr std::array<std::string_view, 2> kBadgeShapes = {"default", "round"};
-            checkChoice(node, "shape", kBadgeShapes);
-        } else if (node.kind == "keyValue") {
-            static constexpr std::array<std::string_view, 2> kCaptionPlaces = {"inline", "stacked"};
-            checkChoice(node, "fieldLayout", kCaptionPlaces);
-            checkCaptionWidth(node, node.name("fieldLayout") != "stacked");
-            checkItemSpans(node.prop("items"));
-        } else if (node.kind == "table") {
-            checkCellPlace(node, "valign");
+        } else {
+            checkWidgetKindValues(node);
         }
         if (node.kind == "form" || node.kind == "collection" || node.kind == "wizard") {
             checkFormColumns(node);
@@ -5046,6 +5096,144 @@ private:
         }
         if (!listed(kStyles, *name)) {
             refuse(pointerAppend(node.path, "style"), "`" + *name + "` is not one of the values of `style`");
+        }
+    }
+
+    // A literal number: a whole one, or a decimal read as the double nearest it.
+    [[nodiscard]] static std::optional<double> literalNumber(Value const& value) {
+        if (std::int64_t const* const whole = value.asInt()) {
+            return static_cast<double>(*whole);
+        }
+        if (Decimal const* const number = value.asDecimal()) {
+            return static_cast<double>(number->value.numerator) / static_cast<double>(number->value.denominator);
+        }
+        return std::nullopt;
+    }
+
+    // A tree draws its rows with `children`, and `onToggle` reports a row opened or closed: nothing opens until
+    // `expanded` holds the open keys, so a tree that reports it and has no `expanded` could never show it.
+    static void checkTree(DocNode const& node) {
+        if (node.nodes("children").empty()) {
+            refuse(pointerAppend(node.path, "children"), "a tree draws each row with its `children`; give it one");
+        }
+        if (node.events.contains("onToggle") && node.prop("expanded") == nullptr) {
+            refuse(pointerAppend(node.path, "onToggle"),
+                   "`onToggle` reports a row opened or closed, and rows open only as `expanded` lists them; give the "
+                   "tree an `expanded`");
+        }
+    }
+
+    // The rules of an `image` that hold whatever its data: the choices, `type` only for inline bytes, a literal
+    // `scale` only where `fit` gives it a size to multiply, and literal regions with a place and a positive size. A
+    // computed one is judged when it is lowered.
+    static void checkImage(DocNode const& node) {
+        static constexpr std::array<std::string_view, 2> kFrom = {"ref", "bytes"};
+        checkChoice(node, "from", kFrom);
+        static constexpr std::array<std::string_view, 4> kFits = {"contain", "cover", "width", "none"};
+        checkChoice(node, "fit", kFits);
+        if (node.prop("type") != nullptr && node.name("from") != "bytes") {
+            refuse(pointerAppend(node.path, "type"),
+                   R"(`type` is the media type of inline bytes; give `"from": "bytes"`)");
+        }
+        checkImageScale(node);
+        checkImageRegions(node);
+    }
+
+    // A literal `scale`: a number above 0, and only beside a `fit` that scales.
+    static void checkImageScale(DocNode const& node) {
+        ExprPtr const scale = node.prop("scale");
+        if (scale == nullptr || scale->kind != ExprKind::Literal) {
+            return;
+        }
+        std::optional<double> const factor = literalNumber(scale->literal);
+        if (!factor || *factor <= 0) {
+            refuse(scale->path, "an image's `scale` is a number above 0");
+        }
+        // An absent `fit` is `contain`.
+        if (std::string_view const fit = node.name("fit"); fit.empty() || fit == "contain" || fit == "cover") {
+            refuse(scale->path,
+                   "`scale` multiplies the size that `fit` `width` or `none` gives; this image's "
+                   "`fit` is `" +
+                       std::string{fit.empty() ? "contain" : fit} + "`");
+        }
+    }
+
+    // A literal `regions` list: records with a text `id` and a position and a size above 0.
+    static void checkImageRegions(DocNode const& node) {
+        ExprPtr const regions = node.prop("regions");
+        if (regions == nullptr || regions->kind != ExprKind::Literal) {
+            return;
+        }
+        ValueList const* const list = regions->literal.asList();
+        if (list == nullptr) {
+            refuse(regions->path, "an image's `regions` is a list of `{id, x, y, width, height, label}` records");
+        }
+        for (Value const& region : *list) {
+            auto const number = [&region](std::string_view name) {
+                Value const* const found = region.field(name);
+                return found != nullptr ? literalNumber(*found) : std::nullopt;
+            };
+            Value const* const regionId = region.field("id");
+            std::string const* const idText = regionId != nullptr ? regionId->asString() : nullptr;
+            std::optional<double> const width = number("width");
+            std::optional<double> const height = number("height");
+            if (idText == nullptr || idText->empty() || !number("x") || !number("y") || !width || !height) {
+                refuse(regions->path,
+                       "a region is a record with a text `id` and numbers `x`, `y`, `width` and `height`");
+            }
+            if (*width <= 0 || *height <= 0) {
+                refuse(regions->path, "a region's `width` and `height` are above 0");
+            }
+        }
+    }
+
+    // A `drop`'s `positions`: a literal, non-empty list of `before`, `after` and `into`, each at most once. It is
+    // read when the node is lowered, so a computed list has nothing to read.
+    static void checkDropPositions(DocNode const& drop) {
+        ExprPtr const positions = drop.prop("positions");
+        if (positions == nullptr) {
+            return;
+        }
+        constexpr std::string_view kReason =
+            "a drop's `positions` is a literal list of `before`, `after` and `into`, each at most once";
+        ValueList const* const list = positions->kind == ExprKind::Literal ? positions->literal.asList() : nullptr;
+        if (list == nullptr || list->empty()) {
+            refuse(positions->path, std::string{kReason});
+        }
+        std::set<std::string_view> seen;
+        for (Value const& item : *list) {
+            std::string const* const text = item.asString();
+            if (text == nullptr || (*text != "before" && *text != "after" && *text != "into") ||
+                !seen.insert(*text).second) {
+                refuse(positions->path, std::string{kReason});
+            }
+        }
+    }
+
+    // A literal colour that is not `#rrggbb`: the input's `value`, or a literal swatch, a text or a `{color, label}`
+    // record. A computed one is judged when it is lowered.
+    static void checkColorInput(DocNode const& node) {
+        if (ExprPtr const value = node.prop("value"); value != nullptr && value->kind == ExprKind::Literal) {
+            std::string const* const text = value->literal.asString();
+            if (!value->literal.isNull() && (text == nullptr || (!text->empty() && !isHexColorLiteral(*text)))) {
+                refuse(value->path, "a colour input's `value` is `#rrggbb`, or null or \"\" for none");
+            }
+        }
+        ExprPtr const swatches = node.prop("swatches");
+        if (swatches == nullptr || swatches->kind != ExprKind::Literal) {
+            return;
+        }
+        ValueList const* const list = swatches->literal.asList();
+        if (list == nullptr) {
+            refuse(swatches->path,
+                   "a colour input's `swatches` is a list of `#rrggbb` texts or `{color, label}` records");
+        }
+        for (Value const& swatch : *list) {
+            Value const* const color = swatch.asRecord() != nullptr ? swatch.field("color") : &swatch;
+            std::string const* const text = color != nullptr ? color->asString() : nullptr;
+            if (text == nullptr || !isHexColorLiteral(*text)) {
+                refuse(swatches->path, "a swatch is a `#rrggbb` text or a record whose `color` is one");
+            }
         }
     }
 

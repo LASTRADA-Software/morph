@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <QBuffer>
+#include <QByteArray>
+#include <QImageReader>
 #include <QJSValue>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QSize>
+#include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 #include <algorithm>
+#include <cstdint>
 #include <morph/ui/theme.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -319,6 +326,111 @@ ProgressImpl::ProgressImpl(Context& context, ui::ContainerWidget* parent)
 void ProgressImpl::setValue(std::optional<double> value) { write("value", value ? *value : -1.0); }
 
 void ProgressImpl::setLabel(std::string_view label) { write("label", toQString(label)); }
+
+ImageImpl::ImageImpl(Context& context, ui::ContainerWidget* parent)
+    : ItemWidget{context, QStringLiteral("MorphImage"), parent} {
+    relay().on(QStringLiteral("press"), [this](QVariant const& point) { pressed(point); });
+    relay().on(QStringLiteral("region"), [this](QVariant const& regionId) {
+        if (_onRegion) {
+            _onRegion(toUtf8(regionId.toString()));
+        }
+    });
+}
+
+void ImageImpl::setSource(ui::ImageSource const& source) {
+    using State = ui::ImageSource::State;
+    if (source.state == State::Loading) {
+        write("failure", QString{});
+        write("sourceUrl", QUrl{});
+        write("phase", QStringLiteral("loading"));
+        return;
+    }
+    if (source.state == State::Failed) {
+        write("failure", toQString(source.reason));
+        write("sourceUrl", QUrl{});
+        write("phase", QStringLiteral("failed"));
+        return;
+    }
+    auto const failure = [this](QString const& reason) {
+        write("failure", reason);
+        write("sourceUrl", QUrl{});
+        write("phase", QStringLiteral("failed"));
+    };
+    if (!source.bytes || source.bytes->empty()) {
+        failure(QStringLiteral("the picture has no bytes"));
+        return;
+    }
+    QByteArray const bytes =
+        QByteArray::fromRawData(source.bytes->data(), static_cast<qsizetype>(source.bytes->size()));
+    // The decoder refuses what needs more memory than the limit: 64 megapixels at four bytes each is 256 MiB, so the
+    // limit is lowered to that where it is higher or off. It is the toolkit's one global limit, which the picture the
+    // Image item decodes is held to as well.
+    constexpr int kLimitMiB = 256;
+    if (int const limit = QImageReader::allocationLimit(); limit == 0 || limit > kLimitMiB) {
+        QImageReader::setAllocationLimit(kLimitMiB);
+    }
+    // The size is read from the header, so a picture too large to decode is refused before any pixel is, and one
+    // whose header cannot be read is refused too: nothing says how large it is.
+    QBuffer buffer;
+    buffer.setData(bytes);
+    buffer.open(QIODevice::ReadOnly);
+    QSize const size = QImageReader{&buffer}.size();
+    if (!size.isValid()) {
+        failure(QStringLiteral("the picture is not an image the toolkit can read"));
+        return;
+    }
+    if (static_cast<std::uint64_t>(size.width()) * static_cast<std::uint64_t>(size.height()) > ui::kMaxImagePixels) {
+        failure(
+            QStringLiteral("the picture is %1 x %2 pixels, over 64 megapixels").arg(size.width()).arg(size.height()));
+        return;
+    }
+    QString const type =
+        source.mediaType.empty() ? QStringLiteral("application/octet-stream") : toQString(source.mediaType);
+    write("failure", QString{});
+    write("sourceUrl", QUrl{QStringLiteral("data:%1;base64,%2").arg(type, QString::fromLatin1(bytes.toBase64()))});
+    write("phase", QStringLiteral("ready"));
+}
+
+void ImageImpl::setAlt(std::string_view alt) { write("alt", toQString(alt)); }
+
+void ImageImpl::setFit(ui::ImageFit fit) { write("fit", static_cast<int>(fit)); }
+
+void ImageImpl::setScale(double scale) { write("zoom", scale); }
+
+void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
+    _regions = regions;
+    QVariantList list;
+    list.reserve(static_cast<qsizetype>(regions.size()));
+    for (ui::ImageRegion const& region : regions) {
+        QVariantMap entry;
+        entry.insert(QStringLiteral("id"), toQString(region.id));
+        entry.insert(QStringLiteral("x"), region.x);
+        entry.insert(QStringLiteral("y"), region.y);
+        entry.insert(QStringLiteral("width"), region.width);
+        entry.insert(QStringLiteral("height"), region.height);
+        entry.insert(QStringLiteral("label"), toQString(region.label));
+        list.append(entry);
+    }
+    write("regions", list);
+}
+
+void ImageImpl::setSelectedRegion(std::string_view regionId) { write("selectedRegion", toQString(regionId)); }
+
+std::string ImageImpl::shownText() const { return toUtf8(read("alt").toString()); }
+
+// The change handler may destroy the widget, so nothing is touched after a handler runs.
+void ImageImpl::pressed(QVariant const& point) {
+    QVariantList const place = point.toList();
+    if (place.size() != 2) {
+        return;
+    }
+    std::optional<std::size_t> const hit = ui::imageRegionAt(_regions, place.at(0).toDouble(), place.at(1).toDouble());
+    if (hit && _onRegion) {
+        _onRegion(_regions.at(*hit).id);
+    } else if (!hit && _onClick) {
+        _onClick();
+    }
+}
 
 StepsImpl::StepsImpl(Context& context, ui::ContainerWidget* parent)
     : ItemWidget{context, QStringLiteral("MorphSteps"), parent} {}

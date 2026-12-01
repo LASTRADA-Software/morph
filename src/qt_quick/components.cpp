@@ -37,7 +37,7 @@ struct KindType {
 // C++ makes draws, and the container keeps its layout. The layout kinds are not restyled as kinds: they place other
 // widgets, and what a scroll area and a splitter draw of their own is restyled as their parts.
 // NOLINTBEGIN(modernize-use-designated-initializers): a table of positional pairs, kind beside type, reads as one.
-constexpr std::array<KindType, 27> kRestylable = {{{"text", "MorphText"},
+constexpr std::array<KindType, 30> kRestylable = {{{"text", "MorphText"},
                                                    {"button", "MorphButton"},
                                                    {"textInput", "MorphTextInput"},
                                                    {"checkbox", "MorphCheckbox"},
@@ -51,6 +51,9 @@ constexpr std::array<KindType, 27> kRestylable = {{{"text", "MorphText"},
                                                    {"dateTimeInput", "MorphDateTimeInput"},
                                                    {"slider", "MorphSlider"},
                                                    {"filePicker", "MorphFilePicker"},
+                                                   {"colorInput", "MorphColorInput"},
+                                                   {"image", "MorphImage"},
+                                                   {"tree", "MorphTree"},
                                                    {"banner", "MorphBanner"},
                                                    {"badge", "MorphBadge"},
                                                    {"progress", "MorphProgress"},

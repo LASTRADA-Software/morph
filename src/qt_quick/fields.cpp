@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <QAccessible>
+#include <QPointer>
 #include <QQmlContext>
 #include <QQmlProperty>
 #include <QQuickItem>
@@ -13,11 +14,13 @@
 #include <chrono>
 #include <cmath>
 #include <morph/ui/date_pattern.hpp>
+#include <morph/ui/hex_color.hpp>
 #include <morph/ui/text_cursor.hpp>
 #include <stdexcept>
 #include <utility>
 
 #include "qt_quick/kinds.hpp"
+#include "qt_quick/relay.hpp"
 
 namespace morph::qt_quick::detail {
 
@@ -585,13 +588,48 @@ std::string localPath(QString const& url) {
 
 FilePickerImpl::FilePickerImpl(Context& context, ui::ContainerWidget* parent, ui::FilePickerMode mode)
     : FieldItemWidget{context, QStringLiteral("MorphFilePicker"), parent,
-                      QVariantMap{{QStringLiteral("save"), mode == ui::FilePickerMode::Save}}} {}
+                      QVariantMap{{QStringLiteral("save"), mode == ui::FilePickerMode::Save}}} {
+    // The browser's own chooser, when the embedder gave one: asked from the press, so the chooser opens inside the
+    // user's click. The answer comes later, perhaps after this widget is gone, so it goes through the relay, which
+    // calls nothing once the widget has been destroyed.
+    relay().answer(QStringLiteral("browserPick"), [this, &context](QVariant const&) {
+        auto const& pick = context.browserFilePicker();
+        if (!pick) {
+            return false;
+        }
+        QPointer<Relay> const relay = &this->relay();
+        pick([relay](std::vector<std::string> const& tokens) {
+            if (relay != nullptr && !tokens.empty()) {
+                relay->fire(QStringLiteral("picked"), toQString(tokens.front()));
+            }
+        });
+        return true;
+    });
+}
 
-void FilePickerImpl::setPath(std::string_view path) { write("path", toQString(path)); }
+FilePickerImpl::~FilePickerImpl() {
+    if (_release && !_shown.empty()) {
+        _release(_shown);
+    }
+}
+
+void FilePickerImpl::shows(std::string const& path) {
+    _release = context().browserFileReleaser();
+    if (path != _shown && !_shown.empty() && _release) {
+        _release(_shown);
+    }
+    _shown = path;
+}
+
+void FilePickerImpl::setPath(std::string_view path) {
+    shows(std::string{path});
+    write("path", toQString(path));
+}
 
 void FilePickerImpl::setOnPicked(std::function<void(std::string)> onPicked) {
     relay().on(QStringLiteral("picked"), [this, onPicked = std::move(onPicked)](QVariant const& payload) {
         std::string path = localPath(payload.toString());
+        shows(path);
         write("path", toQString(path));
         if (onPicked) {
             onPicked(std::move(path));
@@ -600,5 +638,54 @@ void FilePickerImpl::setOnPicked(std::function<void(std::string)> onPicked) {
 }
 
 std::string FilePickerImpl::shownText() const { return toUtf8(read("path").toString()); }
+
+// ── ColorInput ────────────────────────────────────────────────────────────
+
+ColorInputImpl::ColorInputImpl(Context& context, ui::ContainerWidget* parent)
+    : FieldItemWidget{context, QStringLiteral("MorphColorInput"), parent} {
+    relay().on(QStringLiteral("edit"), [this](QVariant const& payload) { typed(payload.toString()); });
+    relay().on(QStringLiteral("pick"), [this](QVariant const& payload) { chosen(toUtf8(payload.toString())); });
+}
+
+void ColorInputImpl::setValue(std::string_view value) { call("show", toQString(value)); }
+
+void ColorInputImpl::setSwatches(std::vector<ui::ColorSwatch> const& swatches) {
+    QVariantList list;
+    list.reserve(static_cast<qsizetype>(swatches.size()));
+    for (ui::ColorSwatch const& swatch : swatches) {
+        QVariantMap entry;
+        entry.insert(QStringLiteral("color"), toQString(swatch.color));
+        entry.insert(QStringLiteral("label"), toQString(swatch.label));
+        list.append(entry);
+    }
+    write("swatches", list);
+}
+
+void ColorInputImpl::typed(QString const& text) {
+    std::optional<std::string> const colour = ui::parseHexColor(toUtf8(text));
+    if (!colour) {
+        write("refusal", toQString(ui::notAColorMessage(toUtf8(text))));
+        return;
+    }
+    chosen(*colour);
+}
+
+// The change handler may destroy the widget, so the commit handler is copied before either runs.
+void ColorInputImpl::chosen(std::string const& colour) {
+    call("show", toQString(colour));
+    auto const change = _onChange;
+    auto const commit = _onCommit;
+    if (change) {
+        change(colour);
+    }
+    if (commit) {
+        commit(colour);
+    }
+}
+
+std::string ColorInputImpl::shownText() const {
+    QObject const* const hex = part("hexField");
+    return hex != nullptr ? toUtf8(hex->property("text").toString()) : std::string{};
+}
 
 }  // namespace morph::qt_quick::detail

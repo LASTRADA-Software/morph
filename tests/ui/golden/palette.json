@@ -212,6 +212,125 @@
             "gap": 8
          },
          {
+            "kind": "colorInput",
+            "value": {
+               "ref": "choice"
+            },
+            "label": "Tint",
+            "swatches": {
+               "list": [
+                  "#ff0000",
+                  {
+                     "obj": {
+                        "color": "#00ff00",
+                        "label": "Green"
+                     }
+                  }
+               ]
+            },
+            "onChange": [
+               {
+                  "set": "choice",
+                  "value": "x"
+               }
+            ],
+            "onCommit": [
+               {
+                  "set": "checked",
+                  "value": true
+               }
+            ]
+         },
+         {
+            "kind": "image",
+            "file": "file:1",
+            "alt": "Page",
+            "fit": "width",
+            "scale": 2,
+            "regions": {
+               "list": [
+                  {
+                     "obj": {
+                        "id": "a",
+                        "x": 0,
+                        "y": 0,
+                        "width": 4,
+                        "height": 4
+                     }
+                  }
+               ]
+            },
+            "selectedRegion": "a",
+            "onRegion": [
+               {
+                  "set": "choice",
+                  "value": {
+                     "ref": "event"
+                  }
+               }
+            ],
+            "onClick": [
+               {
+                  "set": "checked",
+                  "value": true
+               }
+            ]
+         },
+         {
+            "kind": "tree",
+            "rows": {
+               "ref": "results"
+            },
+            "nested": {
+               "row": "parts"
+            },
+            "key": {
+               "row": "id"
+            },
+            "expanded": {
+               "list": [
+                  1,
+                  2
+               ]
+            },
+            "selected": {
+               "ref": "choice"
+            },
+            "label": "Parts",
+            "onToggle": [
+               {
+                  "set": "choice",
+                  "value": {
+                     "ref": "event"
+                  }
+               }
+            ],
+            "onSelect": [
+               {
+                  "set": "choice",
+                  "value": {
+                     "ref": "event"
+                  }
+               }
+            ],
+            "onMove": [
+               {
+                  "set": "choice",
+                  "value": {
+                     "ref": "event"
+                  }
+               }
+            ],
+            "children": [
+               {
+                  "kind": "text",
+                  "text": {
+                     "row": "id"
+                  }
+               }
+            ]
+         },
+         {
             "kind": "row",
             "children": [
                {
@@ -935,6 +1054,12 @@
                }
             },
             "drop": {
+               "positions": {
+                  "lit": [
+                     "before",
+                     "into"
+                  ]
+               },
                "onDrop": [
                   {
                      "set": "choice",

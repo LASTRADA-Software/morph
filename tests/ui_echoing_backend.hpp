@@ -22,9 +22,10 @@ public:
     void setEnabled(bool enabled) override { _inner->setEnabled(enabled); }
     void setLayout(::morph::ui::LayoutHints const& hints) override { _inner->setLayout(hints); }
     void setDragKey(std::optional<::morph::ui::Key> const& key) override { _inner->setDragKey(key); }
-    void setDropHandler(std::function<bool(::morph::ui::Key const&)> accepts,
-                        std::function<void(::morph::ui::Key)> onDrop) override {
-        _inner->setDropHandler(std::move(accepts), std::move(onDrop));
+    void setDropTarget(std::function<bool(::morph::ui::Key const&)> accepts,
+                       std::function<void(::morph::ui::Key, ::morph::ui::DropPosition)> onDrop,
+                       ::morph::ui::DropPositions const& positions) override {
+        _inner->setDropTarget(std::move(accepts), std::move(onDrop), positions);
     }
     void setAccessibleName(std::string_view name) override { _inner->setAccessibleName(name); }
     void setAccessibleRole(std::string_view role) override { _inner->setAccessibleRole(role); }
@@ -162,6 +163,18 @@ public:
                                                                     ::morph::ui::FilePickerMode mode) override {
         created();
         return _recording.createFilePicker(parent, mode);
+    }
+    std::unique_ptr<::morph::ui::ImageWidget> createImage(::morph::ui::ContainerWidget* parent) override {
+        created();
+        return _recording.createImage(parent);
+    }
+    std::unique_ptr<::morph::ui::TreeWidget> createTree(::morph::ui::ContainerWidget* parent) override {
+        created();
+        return _recording.createTree(parent);
+    }
+    std::unique_ptr<::morph::ui::ColorInputWidget> createColorInput(::morph::ui::ContainerWidget* parent) override {
+        created();
+        return _recording.createColorInput(parent);
     }
     std::unique_ptr<::morph::ui::BannerWidget> createBanner(::morph::ui::ContainerWidget* parent) override {
         created();

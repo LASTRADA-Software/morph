@@ -16,6 +16,8 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
 - [Interfaces](#interfaces)
 - [Selection by key](#selection-by-key)
 - [Drag and drop](#drag-and-drop)
+- [Trees](#trees)
+- [Images](#images)
 - [The popover](#the-popover)
 - [The spotlight](#the-spotlight)
 - [RecordingBackend](#recordingbackend)
@@ -38,7 +40,7 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
   `std::logic_error`: a backend that draws no spotlight cannot run a guided tour, and says so.
 - **A new widget is visible, enabled, content-sized, not draggable and not a drop target, and has
   no accessible name or role of its own, no test id, no tooltip, the theme's default surface and no
-  chords. A new field (text and the six inputs) is editable, not required, without errors and not
+  chords. A new field (text and the seven inputs) is editable, not required, without errors and not
   stale. A new dialog or drawer is closed; a new collapsible section is open.** The mount calls the `Widget` setters for those defaults
   (`setVisible`, `setEnabled`, `setLayout`, `setDragKey`, `setDropHandler`, `setAccessibleName`,
   `setAccessibleRole`, `setTestId`, `setTooltip`, `setSurface`, `setKeys`) and the `FieldWidget`
@@ -387,9 +389,9 @@ child does. Across, a child its maximum stops from filling is placed by its alig
 
 | Interface | Setters | Handlers |
 |---|---|---|
-| `Widget` | `setVisible`, `setEnabled`, `setLayout(LayoutHints)`, `setDragKey(optional<Key>)`, `setAccessibleName`, `setAccessibleRole`, `setTestId`, `setTooltip`, `setSurface` (may be called again, and restyles the widget and everything inside it; empty is the theme's default), `focus()` | `setDropHandler(accepts, onDrop)`, `setKeys(chords, onChord)` (the chord pressed) |
+| `Widget` | `setVisible`, `setEnabled`, `setLayout(LayoutHints)`, `setDragKey(optional<Key>)`, `setAccessibleName`, `setAccessibleRole`, `setTestId`, `setTooltip`, `setSurface` (may be called again, and restyles the widget and everything inside it; empty is the theme's default), `focus()` | `setDropTarget(accepts, onDrop, positions)` (`setDropHandler(accepts, onDrop)` for a target that takes a drop onto itself only), `setKeys(chords, onChord)` (the chord pressed) |
 | `ContainerWidget` | `moveChild(child, index)` | — |
-| `FieldWidget` (base of Text and the six inputs) | `setReadOnly`, `setRequired`, `setErrors(messages)`, `setStale`, `setDescription`, `setCaptionHint`, `setTone` (a text refuses `setDescription` and `setCaptionHint`; its tone is its colour, whatever its role) | — |
+| `FieldWidget` (base of Text and the seven inputs) | `setReadOnly`, `setRequired`, `setErrors(messages)`, `setStale`, `setDescription`, `setCaptionHint`, `setTone` (a text refuses `setDescription` and `setCaptionHint`; its tone is its colour, whatever its role) | — |
 | `TextWidget` | `setText`, `setRole`, `setSpans`, `setAlign(TextAlign)` (once, only when the document gives an alignment) | — |
 | `ButtonWidget` | `setLabel`, `setEmphasis`, `setIcon` (once, for a button with an icon), `setStyle` (once, for an item), `setShape`, `setSize`, `setMono` (each once, only for a non-default value), `setSelected`, `content()` (an item's content, asked for only when it has some) | `setOnClick` (Enter, Space or a click) |
 | `TextInputWidget` | `setText` (with the text shown, it keeps the cursor), `setCursor(offset)` (moves the cursor to a byte offset, clamped to the text's end, and an offset inside a UTF-8 sequence back to the start of that code point (a "character" in this contract is a code point); it clears the selection, runs no handler, and neither moves focus nor scrolls), `revealCursor()` (scrolls the scrolling containers around the field so that the cursor's line is in view; best effort, the default does nothing, and `Mounted::placeCursor` calls it after focusing: on Qt Quick it reaches a `Scroll` or a scrolling `Slot` around a multi-line field; on the terminal, a vertical `Scroll` or scrolling `Slot`, which follow focus to the field as a whole and are then moved to the cursor's line; a single-line field has no line to reveal and does nothing; a scroll the toolkit hosts outside these containers is not reached), `setPlaceholder`, `setUnit` (the unit shown, muted, at the trailing edge inside the field; single-line and password only), `setPrefix` (the prefix shown, muted, at the leading edge inside the field, after the icon, and announced before the field's description; single-line and password only), `setMono` (once, only for `true`: the text and the placeholder in the `mono` role's face), `setWrap` (once, only for `false` and only on a multiline input: a line longer than the field stays whole and the field scrolls sideways; the terminal shows each line as written and draws nothing new), `setAlign` (once, only for `Center` or `End`; single-line and password only: where the text sits; `End` draws digits at one width each), `setDecimals` (a number's entry places, for a backend or kit to read; single-line and password only), `setIcon` (an icon of the theme's icon set, drawn at the leading edge; single-line and password only, called once), `setCaption(label, shown)` (the field's label, and whether the input draws it as a visible caption above its control), `setEmphasis` (once, only for `Prominent`: drawn as the focal control, on Qt Quick larger and outlined in the accent, on the terminal bold) | `setOnChange` (the whole new text after each user edit), `setOnSubmit` (Enter in single-line mode), `setOnCommit` (Enter, before the submit, or focus leaving the field after an edit) |
@@ -435,6 +437,9 @@ The backend never reorders rows for a sort: it shows `setSort`, and what a click
 | `DateTimeInputWidget` | `setValue(optional<Timestamp>)` (`nullopt` or an empty `Timestamp` shows an empty field), `setCaption(label, shown)`; the calendar opens under the field, at the field's start when it fits in the window, else ending at the field's end, and always inside the window | `setOnChange(optional<Timestamp>)` (`nullopt` for a cleared field) |
 | `SliderWidget` | `setRange(minimum, maximum, step)`, `setValue` | `setOnChange(value)`, `setOnCommit(value)` (a finished move: a release after a drag, a key step, or a wheel step) |
 | `FilePickerWidget` | `setPath` | `setOnPicked(path)` |
+| `ColorInputWidget` | `setValue(text)` (`#rrggbb`, or empty for none), `setSwatches(swatches)` (each `{color, label}`), `setCaption(label, shown)` | `setOnChange(colour)`, `setOnCommit(colour)` (Enter or the field losing focus after an edit, or a swatch's press; it runs after `onChange` for the same colour). The hex field reads `#rrggbb` or `rrggbb` in either case (`parseHexColor`), shows the colour as `#rrggbb` in lower case and reports it; any other text reports nothing, stays in the field, and shows the message `notAColorMessage` gives ("not a colour: `#12`") under it until a colour is entered or the application sets a value. Qt Quick draws a preview square, the hex field and a row of swatch buttons, each named by its label, else its hex. The terminal draws the hex field with a `!` mark while its text is not a colour, the name of the swatch the colour matches after the text, and steps through the swatches with Up and Down |
+| `TreeWidget` (a container) | `setRows(vector<TreeRow>)` (one per child, in the children's order), `setSelected(optional<Key>)`, `setLabel`, `setMovable` | `setOnToggle(key, open)`, `setOnSelect(key)`, `setOnMove(key, target, position)`; see [Trees](#trees) |
+| `ImageWidget` | `setSource(ImageSource)` (`Loading`, `Ready` with the bytes and media type, or `Failed` with a reason), `setAlt` (empty marks the picture decorative), `setFit(ImageFit)` and `setScale` (the mount calls them only for a fit other than `Contain` and a scale that is bound or not 1), `setRegions`, `setSelectedRegion` | `setOnRegion(id)`, `setOnClick()`; see [Images](#images) |
 | `BannerWidget` | `setTone`, `setText`, `setSpans`, `setActionLabel`, `setDismissible` (once), `setActionStyle(style, stretch)` (once, only for a style that is not `Ghost` or a stretched action: a `Link` draws the action inside the message at the span marked `action`, else after it, and stays a button to assistive technology; a `Button` is framed; a stretched action takes a line of its own, as wide as the banner) | `setOnAction`, `setOnDismiss` |
 | `BadgeWidget` | `setTone`, `setText`, `setIcon` (once), `setStyle` (once, only for `Outline`), `setShape` (once, only for `Round`), `setMono` (once, only for `true`) | `setOnRemove(onRemove, label)`: only for a removable badge, which then draws a remove control after its text (the framework icon `close`) named `label`, and takes the focus; Delete, Backspace, Enter or Space on it, or a click on its control, calls `onRemove`. A badge without it takes no focus |
 | `ProgressWidget` | `setValue(optional<double>)`, `setLabel` | — |
@@ -539,6 +544,69 @@ predicate — an accept-everything one when the node's `accepts` is empty — so
 an empty one. A source or target the user cannot reach (hidden, disabled, or inside such a
 container) takes part in no drag.
 
+`setDropTarget(accepts, onDrop, positions)` makes the target; `setDropHandler(accepts, onDrop)` is the same for a
+target that takes a drop onto itself only. A target splits itself along the axis of the stack it is in, or
+vertically when it is in none, and the pointer's place along that axis gives `dropPositionAt(positions, fraction)`:
+with `into` taken the leading quarter is `Before`, the trailing quarter `After` and the middle `Into`; without it the
+halves are `Before` and `After`; a position the target does not take gives way to `Into`, else to the other end.
+`Before` and `After` draw an insertion line on the leading or the trailing edge, across the axis, and `Into` the
+target's highlight. `onDrop(key, position)` is called once, with the position the pointer was released at. A
+terminal splits by cells: the first cell of the target along its axis is `before` when that position is taken, and the
+last is `after`, whatever the target's size, and a cell between them is `into` where it is taken, else the half it is in.
+A target one cell long along its axis is split across it: its leading half is `before`, its trailing half `after`, and the
+middle `into` where that is taken. A node whose `DropPositions` takes none of the three is reported
+(`site::kDropTakesNoPosition`) and is no drop target. `setDropHandler` with an empty `onDrop` makes no drop target. The
+probe's
+`dragTo(source, target, position)` releases the pointer at the leading edge, the middle or the trailing edge of the
+target.
+
+## Trees
+
+A `TreeWidget` is a container whose children are the visible rows' content, in order; `setRows` describes the same rows,
+by key, depth, whether the row has children and whether they are shown. The two arrive in one turn, and a widget shown
+between them draws the rows both have. The widget draws each child indented by its row's depth (spacing step 3 a level)
+after a disclosure mark for a row with children, marks the selected row, and is one tab stop with roving focus whose
+focused row survives a `setRows` that still has it, and goes to its nearest ancestor that is still shown (`treeFocusAfter`),
+else the first row, when it is gone. Its keys are `treeStep`'s
+(`include/morph/ui/tree.hpp`), the one definition every backend and the recording backend use. A press on a disclosure
+mark reports `onToggle` with the state the row is to take, a press elsewhere on a row focuses it and reports
+`onSelect`; none of these changes what the widget shows. Its accessible role is a tree and each row's a tree item that
+is expandable, expanded and selected as the row is, and, where the toolkit has no field for them (Qt Quick), is described
+as `level N, I of M`. Moving by drag is the generic drag and drop of a widget, set
+by the mount on each row's content widget; `treeMoveAllowed` is its `accepts`. A drop `after` a row that is open is
+reported as `before` its first child, which is where the insertion line is drawn. A one-cell terminal row is split across,
+so a drag there reaches all three positions by where along the row it is released.
+
+## Images
+
+An `ImageWidget` never sees a file reference and has no fetch seam: the interpreter fetches the bytes through its
+host and hands the widget an `ImageSource`.
+
+- **State.** While the source is `Loading`, and after it is `Failed`, the widget shows its alternative text muted, with
+  the failure's reason beside it. A `Ready` source's bytes are decoded by the backend, off the main thread where the
+  toolkit can (Qt Quick); a single-threaded WebAssembly build decodes on the main thread.
+- **Bound.** A picture of more than `kMaxImagePixels` (64 megapixels) is not decoded: the backend reads its size from
+  the header and shows the widget as failed, with a reason that names the size; a header it cannot read fails the
+  widget too, since nothing says how large the picture is, and the decoder's own memory limit is held to 256 MiB.
+- **Fit.** `Contain` draws the whole picture at the largest size that fits the room, `Cover` fills the room and cuts
+  what does not fit, `Width` fills the width with the height following from the aspect ratio, and `None` draws the
+  picture's own size. `setScale` multiplies the size `Width` and `None` give. A terminal has no pixels and draws
+  neither.
+- **Regions.** A region is a transparent hit area over the fitted picture, placed in the picture's own pixels, so it
+  follows the fit and the scale. The selected one is outlined as focus is. Each is focusable in list order and named
+  by its label, else its id; Enter or Space on a focused one calls `onRegion` with its id. A press on the picture
+  calls `onRegion` with the id of the topmost region that holds the point (`imageRegionAt`: a later region lies over
+  an earlier one, and a region's left and top edges are in it and its right and bottom edges are out), and `onClick`
+  when none does. A press does nothing until the source is `Ready`, in every backend.
+- **Alternative text.** An empty alternative text marks the picture decorative: assistive technology skips it.
+- **Terminal.** `[image: alt]` on a first row, muted `[loading: alt]` while it loads and `[image failed: alt
+  (reason)]` after a failure; once ready, the regions as a list of buttons below it, one `[label]` a row, `*` before the
+  selected one and `>` before the one the cursor is on. Up and Down move the cursor; Enter, Space or a click on a row
+  calls `onRegion` (with no region handler, nothing), and a click on the first row, or Enter with no regions, calls `onClick`; neither does anything until the picture is ready, and a press on a region row never falls back to `onClick`.
+- **RecordingBackend.** Properties `source` (`Loading`, `Failed:<reason>`, `Ready:<media type>:<byte count>`), `alt`,
+  `fit`, `scale`, `regions` (each `id@x,y,width,height`, then `:label`) and `selected`. `pressImage(id, x, y)` presses a
+  point as a pointer would and answers the region reported, `activateRegion(id, region)` activates one as Enter would.
+
 ## The popover
 
 `PopoverWidget` (`createPopover(parent)`) is a container for a panel that belongs to another widget and is not a dialog:
@@ -609,7 +677,7 @@ The headless reference backend and the test double for everything above the cont
   parent was destroyed first becomes a root.
 - **Properties.** Every kind records `visible`, `enabled`, `layout` (as `width/height`, each followed by ` min=<n>`
   and ` max=<n>` for its bounds, then ` self=<align>` for an `alignSelf` and ` bleed` for a bleeding node), `dragKey`, `drop`, `a11yName`,
-  `a11yRole`, `testId`, `tooltip`, `surface` and `keys` when their setters run; text and the six
+  `a11yRole`, `testId`, `tooltip`, `surface` and `keys` when their setters run; text and the seven
   inputs record `readonly`, `required`, `errors`, `stale`, `description` and `tone`; and each kind its own: `text`, `spans`, `role` (Text); `label`, `emphasis`, `icon`, `style`, `selected` (Button); `mode`, `text`, `placeholder`,
   `unit`, `decimals`, `icon`, `emphasis`, `caption`, `captionShown` (TextInput); `label`, `checked` (Checkbox); `style` (`Dropdown`, `Radio` or `Segmented`), `options`, `selected` (Select, where
   `selected` is the option it marks, else `none`); `items` (Menu, as below), and a button-style menu's `style=Button` (at creation), `label`, `icon` and `emphasis`; `gap`, `align`, `justify`, `padding` (Column, Row); `columns`,
@@ -618,7 +686,7 @@ The headless reference backend and the test double for everything above the cont
   `columns` (each `label:width`, then `;align=` and `;valign=` for a place other than the default),
   `selectionMode`, `selection` (the requested keys it marks, in the order requested),
   `rowKey`, and `rowSpans` on a row (`column:rows` pairs joined by commas in column order, as `0:2,3:2`, a span across columns as `column:rowsxcolumns`, as `0:2x3`, `none` after a call with an empty list, and absent until the first call; Table), `summary` (`true`) on a summary row, and `bands` on the table (each run `level:label|unit@first+count`, `;pinned` for a pinned run, `|unit` only with a unit); `mode`, `offset`, `value`, `pattern` (DateTimeInput); `range`, `value`
-  (Slider); `mode`, `path` (FilePicker); `tone`, `text`, `spans`, `actionLabel`, `dismissible` (Banner);
+  (Slider); `mode`, `path` (FilePicker); `value`, `swatches` (each `#rrggbb`, then `:label` when it has one), `caption`, `captionShown`, and `error` (the message shown, `none` after a colour replaced it, absent until the first refusal) (ColorInput); `tone`, `text`, `spans`, `actionLabel`, `dismissible` (Banner);
   `tone`, `text`, `icon`, `style`, and `removable` (the remove control's name) of a removable one (Badge); `value`, `label` (Progress); `steps`, `current` (Steps); `items`
   `captions` and `captionWidth` (KeyValue); `title`, `text`, `icon`, `actionLabel` (EmptyState); `side`, `open`, `title`, `description` (Drawer);
   `axis`, `sizes` (Splitter); `title`, `header` (the header child's id), `open` (Collapsible);
@@ -677,7 +745,7 @@ The headless reference backend and the test double for everything above the cont
   column), `resizeColumn(id, column,
   optional units)`, `clickFilter(id, column)` (a filterable column's), `clickGroupFilter(id, group)`, `pressCopy(id)`
   (as `Ctrl+C`, which `press` also takes on a table that copies), `activateRow`,
-  `setDateTime`, `slide`, `pick` and `drag`. A helper first changes what the native widget would
+  `setDateTime`, `slide`, `pick`, `typeColor`, `pickSwatch`, `pressImage`, `activateRegion` and `drag`. A helper first changes what the native widget would
   change by itself — the field's text and cursor, the box's check mark, the marked option or rows,
   the highlighted tab, the collapsed or open state, a dismissed dialog's or drawer's `open`, the
   pane sizes, the value or path — and then calls the stored handler. It calls a copy of the

@@ -26,7 +26,9 @@
 
 #include "../../util/datetime.hpp"
 #include "../backend.hpp"
+#include "../hex_color.hpp"
 #include "../text_cursor.hpp"
+#include "../tree.hpp"
 #include "../view.hpp"
 
 /// @file
@@ -560,11 +562,11 @@ template <typename T, typename F>
 struct Callbacks {
     /// @brief From `ButtonWidget::setOnClick`.
     Action click;
-    /// @brief From `TextInputWidget::setOnChange`.
+    /// @brief From `TextInputWidget::setOnChange` or `ColorInputWidget::setOnChange`.
     std::function<void(std::string)> change;
     /// @brief From `TextInputWidget::setOnSubmit`.
     std::function<void(std::string)> submit;
-    /// @brief From `TextInputWidget::setOnCommit`.
+    /// @brief From `TextInputWidget::setOnCommit` or `ColorInputWidget::setOnCommit`.
     std::function<void(std::string)> commit;
     /// @brief From `CheckboxWidget::setOnToggle`, `PanelWidget::setOnToggle` or `CollapsibleWidget::setOnToggle`.
     std::function<void(bool)> toggle;
@@ -582,6 +584,14 @@ struct Callbacks {
     std::function<void(std::int64_t)> slideCommit;
     /// @brief From `FilePickerWidget::setOnPicked`.
     std::function<void(std::string)> picked;
+    /// @brief From `ImageWidget::setOnRegion`.
+    std::function<void(std::string)> region;
+    /// @brief From `TreeWidget::setOnToggle`.
+    std::function<void(Key, bool)> treeToggle;
+    /// @brief From `TreeWidget::setOnSelect`.
+    std::function<void(Key)> treeSelect;
+    /// @brief From `TreeWidget::setOnMove`.
+    std::function<void(Key, Key, DropPosition)> treeMove;
     /// @brief From `DialogWidget::setOnDismiss`, `DrawerWidget::setOnDismiss` or `BannerWidget::setOnDismiss`.
     Action dismiss;
     /// @brief From `TableWidget::setOnSelectionChange`.
@@ -597,7 +607,9 @@ struct Callbacks {
     /// @brief The drop handler's predicate, from `Widget::setDropHandler`.
     std::function<bool(Key const&)> accepts;
     /// @brief The drop handler, from `Widget::setDropHandler`.
-    std::function<void(Key)> drop;
+    std::function<void(Key, DropPosition)> drop;
+    /// @brief The positions the drop handler takes, from `Widget::setDropTarget`.
+    DropPositions dropPositions;
     /// @brief From `CustomWidget::setOnEvent`: the event's name and its payload.
     std::function<void(std::string, std::string)> component;
     /// @brief The chord handler, from `Widget::setKeys`.
@@ -980,12 +992,26 @@ public:
 
     /// @brief Records property `drop=handler` and keeps both handlers for `RecordingBackend::drag`.
     /// @param accepts Whether a dragged key may be dropped here.
-    /// @param onDrop Called with the key on a drop that `accepts` allowed.
-    void setDropHandler(std::function<bool(Key const&)> accepts, std::function<void(Key)> onDrop) override {
+    /// @param onDrop Called with the key and the position on a drop that `accepts` allowed.
+    /// @param positions The positions the target takes; recorded as property `dropPositions` unless it is `into`
+    /// alone.
+    void setDropTarget(std::function<bool(Key const&)> accepts, std::function<void(Key, DropPosition)> onDrop,
+                       DropPositions const& positions) override {
         Callbacks& handlers = callbacks();
         handlers.accepts = std::move(accepts);
         handlers.drop = std::move(onDrop);
+        handlers.dropPositions = positions;
         set("drop", "handler");
+        if (!positions.intoOnly()) {
+            std::string taken;
+            for (DropPosition const position : {DropPosition::Before, DropPosition::Into, DropPosition::After}) {
+                if (positions.allows(position)) {
+                    taken += taken.empty() ? "" : ",";
+                    taken += dropPositionName(position);
+                }
+            }
+            set("dropPositions", taken);
+        }
     }
 
     /// @brief Records property `a11yName`.
@@ -1508,6 +1534,159 @@ public:
     void setOnCommit(std::function<void(std::int64_t)> onCommit) override {
         callbacks().slideCommit = std::move(onCommit);
     }
+};
+
+/// @brief A fake `ImageWidget`: properties `source` (`Loading`, `Failed:<reason>`, or `Ready:<media type>:<byte
+///        count>`), `alt`, `fit`, `scale`, `regions` (each `id@x,y,width,height`, then `:label` when it has one) and
+///        `selected`.
+class FakeImage final : public FakeLeaf<ImageWidget> {
+public:
+    using FakeLeaf<ImageWidget>::FakeLeaf;
+    void setSource(ImageSource const& source) override {
+        switch (source.state) {
+            case ImageSource::State::Loading:
+                set("source", "Loading");
+                break;
+            case ImageSource::State::Failed:
+                set("source", "Failed:" + formatText(source.reason));
+                break;
+            case ImageSource::State::Ready:
+            default:
+                set("source", "Ready:" + formatText(source.mediaType) + ":" + std::to_string(source.size()));
+                break;
+        }
+        _source = source;
+    }
+    void setAlt(std::string_view alt) override { set("alt", formatText(alt)); }
+    void setFit(ImageFit fit) override {
+        switch (fit) {
+            case ImageFit::Contain:
+                set("fit", "Contain");
+                break;
+            case ImageFit::Cover:
+                set("fit", "Cover");
+                break;
+            case ImageFit::Width:
+                set("fit", "Width");
+                break;
+            case ImageFit::None:
+            default:
+                set("fit", "None");
+                break;
+        }
+    }
+    void setScale(double scale) override { set("scale", std::format("{}", scale)); }
+    void setRegions(std::vector<ImageRegion> const& regions) override {
+        _regions = regions;
+        set("regions", formatList(regions, [](ImageRegion const& region) {
+                std::string const text = formatItem(region.id) +
+                                         std::format("@{},{},{},{}", region.x, region.y, region.width, region.height);
+                return region.label.empty() ? text : text + ":" + formatItem(region.label);
+            }));
+    }
+    void setSelectedRegion(std::string_view regionId) override { set("selected", formatText(regionId)); }
+    void setOnRegion(std::function<void(std::string)> onRegion) override { callbacks().region = std::move(onRegion); }
+    void setOnClick(Action onClick) override { callbacks().click = std::move(onClick); }
+
+    /// @brief The regions last set.
+    /// @return Them, in order.
+    [[nodiscard]] std::vector<ImageRegion> const& regions() const noexcept { return _regions; }
+    /// @brief The source last set.
+    /// @return It.
+    [[nodiscard]] ImageSource const& source() const noexcept { return _source; }
+
+private:
+    std::vector<ImageRegion> _regions;
+    ImageSource _source;
+};
+
+/// @brief A fake `TreeWidget`: properties `rows` (each `key@depth`, then `+` for a row with children that is closed
+///        and `-` for one that is open), `selected`, `label`, `movable` and `focused` (the key of the row the keys act
+///        on).
+class FakeTree final : public FakeContainer<TreeWidget> {
+public:
+    using FakeContainer<TreeWidget>::FakeContainer;
+    void setRows(std::vector<TreeRow> const& rows) override {
+        // Focus stays on its row while the rows change, and goes to the nearest row above it that is still shown when
+        // its row is gone.
+        _focused = treeFocusAfter(_rows, rows, _focused);
+        _rows = rows;
+        set("rows", formatList(rows, [](TreeRow const& row) {
+                std::string text = formatKey(row.key) + "@" + std::to_string(row.depth);
+                if (row.hasChildren) {
+                    text += row.expanded ? "-" : "+";
+                }
+                return text;
+            }));
+        set("focused", formatOptionalKey(_focused));
+    }
+    void setSelected(std::optional<Key> const& key) override { set("selected", formatOptionalKey(key)); }
+    void setLabel(std::string_view label) override { set("label", formatText(label)); }
+    void setMovable(bool movable) override {
+        _movable = movable;
+        set("movable", formatBool(movable));
+    }
+    void setOnToggle(std::function<void(Key, bool)> onToggle) override {
+        callbacks().treeToggle = std::move(onToggle);
+    }
+    void setOnSelect(std::function<void(Key)> onSelect) override { callbacks().treeSelect = std::move(onSelect); }
+    void setOnMove(std::function<void(Key, Key, DropPosition)> onMove) override {
+        callbacks().treeMove = std::move(onMove);
+    }
+
+    /// @brief The rows last set.
+    /// @return Them, in order.
+    [[nodiscard]] std::vector<TreeRow> const& rows() const noexcept { return _rows; }
+    /// @brief Whether the keyboard moves rows.
+    /// @return It.
+    [[nodiscard]] bool movable() const noexcept { return _movable; }
+    /// @brief The key of the row the keys act on.
+    /// @return It; disengaged while there are no rows.
+    [[nodiscard]] std::optional<Key> const& focused() const noexcept { return _focused; }
+    /// @brief Moves the focus to a row and records it.
+    /// @param key The row's key.
+    void focusRow(Key const& key) {
+        _focused = key;
+        set("focused", formatKey(key));
+    }
+
+private:
+    std::vector<TreeRow> _rows;
+    std::optional<Key> _focused;
+    bool _movable = false;
+};
+
+/// @brief A fake `ColorInputWidget`: properties `value`, `swatches` (each `#rrggbb`, with `:label` when it has one),
+///        `caption`, `captionShown`, and `error` while the user's last text was not a colour.
+class FakeColorInput final : public FakeField<ColorInputWidget> {
+public:
+    using FakeField<ColorInputWidget>::FakeField;
+    void setValue(std::string_view value) override {
+        set("value", formatText(value));
+        // A value the application shows replaces whatever the user typed, so its refusal goes too.
+        if (store().at(id()).props.contains("error")) {
+            set("error", "none");
+        }
+    }
+    void setSwatches(std::vector<ColorSwatch> const& swatches) override {
+        _swatches = swatches;
+        set("swatches", formatList(swatches, [](ColorSwatch const& swatch) {
+                return formatItem(swatch.label.empty() ? swatch.color : swatch.color + ":" + swatch.label);
+            }));
+    }
+    void setOnChange(std::function<void(std::string)> onChange) override { callbacks().change = std::move(onChange); }
+    void setOnCommit(std::function<void(std::string)> onCommit) override { callbacks().commit = std::move(onCommit); }
+    void setCaption(std::string_view label, bool shown) override {
+        set("caption", formatText(label));
+        set("captionShown", formatBool(shown));
+    }
+
+    /// @brief The swatches last set.
+    /// @return Them, in order.
+    [[nodiscard]] std::vector<ColorSwatch> const& swatches() const noexcept { return _swatches; }
+
+private:
+    std::vector<ColorSwatch> _swatches;
 };
 
 /// @brief A fake `FilePickerWidget`: properties `mode`, `path`.
@@ -3494,6 +3673,15 @@ public:
     [[nodiscard]] std::unique_ptr<SliderWidget> createSlider(ContainerWidget* parent) override {
         return std::make_unique<detail::FakeSlider>(_store, "Slider", parent);
     }
+    [[nodiscard]] std::unique_ptr<ImageWidget> createImage(ContainerWidget* parent) override {
+        return std::make_unique<detail::FakeImage>(_store, "Image", parent);
+    }
+    [[nodiscard]] std::unique_ptr<TreeWidget> createTree(ContainerWidget* parent) override {
+        return std::make_unique<detail::FakeTree>(_store, "Tree", parent);
+    }
+    [[nodiscard]] std::unique_ptr<ColorInputWidget> createColorInput(ContainerWidget* parent) override {
+        return std::make_unique<detail::FakeColorInput>(_store, "ColorInput", parent);
+    }
     [[nodiscard]] std::unique_ptr<FilePickerWidget> createFilePicker(ContainerWidget* parent,
                                                                      FilePickerMode mode) override {
         return std::make_unique<detail::FakeFilePicker>(_store, "FilePicker", parent,
@@ -4765,6 +4953,169 @@ public:
         }
     }
 
+    /// @brief Presses a picture at a point, as a pointer would: the topmost region that holds the point is reported
+    ///        through `onRegion`, and a point in none through `onClick`. Nothing happens until the source is `Ready`.
+    /// @param widgetId The image.
+    /// @param x The point's horizontal place, in the picture's pixels.
+    /// @param y The point's vertical place, in the picture's pixels.
+    /// @return The id of the region reported, or nothing.
+    /// @throws std::logic_error when the widget is not an image.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the point's horizontal place, then its vertical
+    std::optional<std::string> pressImage(int widgetId, double x, double y) {
+        detail::Record const* const record = actionable(widgetId, "pressImage", {"Image"});
+        auto const* const image = record != nullptr ? dynamic_cast<detail::FakeImage const*>(record->widget) : nullptr;
+        if (image == nullptr || image->source().state != ImageSource::State::Ready) {
+            return std::nullopt;
+        }
+        if (std::optional<std::size_t> const hit = imageRegionAt(image->regions(), x, y)) {
+            std::string region = image->regions().at(*hit).id;
+            invoke(record->callbacks.region, std::string{region});
+            return region;
+        }
+        invoke(record->callbacks.click);
+        return std::nullopt;
+    }
+
+    /// @brief Activates a region as Enter or Space on it would, whatever the point.
+    /// @param widgetId The image.
+    /// @param regionId The region's id.
+    /// @throws std::logic_error when the widget is not an image or has no region @p regionId.
+    void activateRegion(int widgetId, std::string_view regionId) {
+        detail::Record const* const record = actionable(widgetId, "activateRegion", {"Image"});
+        auto const* const image = record != nullptr ? dynamic_cast<detail::FakeImage const*>(record->widget) : nullptr;
+        if (image == nullptr) {
+            return;
+        }
+        if (std::ranges::none_of(image->regions(),
+                                 [regionId](ImageRegion const& region) { return region.id == regionId; })) {
+            throw std::logic_error{"RecordingBackend: activateRegion of " + std::string{regionId} + ", which Image#" +
+                                   std::to_string(widgetId) + " has no region of"};
+        }
+        invoke(record->callbacks.region, std::string{regionId});
+    }
+
+    /// @brief Presses a key on a tree, as its focused row would take it: focus moves, rows open or close, a row is
+    ///        selected or moved, each reported as the user's doing and nothing changed until the data does.
+    /// @param widgetId The tree.
+    /// @param key The key.
+    /// @return True when the key did something.
+    /// @throws std::logic_error when the widget is not a tree.
+    bool pressTreeKey(int widgetId, TreeKey key) {
+        detail::Record const* const record = actionable(widgetId, "pressTreeKey", {"Tree"});
+        auto* const tree = record != nullptr ? dynamic_cast<detail::FakeTree*>(record->widget) : nullptr;
+        if (tree == nullptr || !tree->focused()) {
+            return false;
+        }
+        auto const index = treeIndexOf(tree->rows(), *tree->focused());
+        if (!index) {
+            return false;
+        }
+        TreeStep const step = treeStep(tree->rows(), *index, key, tree->movable());
+        bool did = false;
+        if (step.focus && *step.focus < tree->rows().size()) {
+            tree->focusRow(tree->rows().at(*step.focus).key);
+            did = true;
+        }
+        for (TreeToggle const& toggle : step.toggles) {
+            invoke(record->callbacks.treeToggle, Key{toggle.key}, bool{toggle.open});
+            did = true;
+        }
+        if (step.select) {
+            invoke(record->callbacks.treeSelect, Key{*step.select});
+            did = true;
+        }
+        if (step.move && treeMoveAllowed(tree->rows(), step.move->key, step.move->target)) {
+            invoke(record->callbacks.treeMove, Key{step.move->key}, Key{step.move->target},
+                   DropPosition{step.move->position});
+            did = true;
+        }
+        return did;
+    }
+
+    /// @brief Presses a row of a tree: focus goes to it and it is selected.
+    /// @param widgetId The tree.
+    /// @param key The row's key.
+    /// @throws std::logic_error when the widget is not a tree or has no row @p key.
+    void pressTreeRow(int widgetId, Key const& key) {
+        detail::Record const* const record = actionable(widgetId, "pressTreeRow", {"Tree"});
+        auto* const tree = record != nullptr ? dynamic_cast<detail::FakeTree*>(record->widget) : nullptr;
+        if (tree == nullptr) {
+            return;
+        }
+        if (!treeIndexOf(tree->rows(), key)) {
+            throw std::logic_error{"RecordingBackend: pressTreeRow of a key Tree#" + std::to_string(widgetId) +
+                                   " has no row of"};
+        }
+        tree->focusRow(key);
+        invoke(record->callbacks.treeSelect, Key{key});
+    }
+
+    /// @brief Presses the disclosure control of a row: it is reported opened if it is closed, else closed.
+    /// @param widgetId The tree.
+    /// @param key The row's key.
+    /// @throws std::logic_error when the widget is not a tree, has no row @p key, or the row has no children.
+    void toggleTreeRow(int widgetId, Key const& key) {
+        detail::Record const* const record = actionable(widgetId, "toggleTreeRow", {"Tree"});
+        auto const* const tree = record != nullptr ? dynamic_cast<detail::FakeTree const*>(record->widget) : nullptr;
+        if (tree == nullptr) {
+            return;
+        }
+        auto const index = treeIndexOf(tree->rows(), key);
+        if (!index || !tree->rows().at(*index).hasChildren) {
+            throw std::logic_error{"RecordingBackend: toggleTreeRow of a key Tree#" + std::to_string(widgetId) +
+                                   " has no row with children of"};
+        }
+        invoke(record->callbacks.treeToggle, Key{key}, !tree->rows().at(*index).expanded);
+    }
+
+    /// @brief Types text into a colour input's hex field and commits it. A colour (`#rrggbb` or `rrggbb`, either
+    ///        case) is shown as `#rrggbb` in lower case, then `onChange` and `onCommit` get it; any other text sets
+    ///        property `error` to the message the field shows and calls nothing.
+    /// @param widgetId The colour input.
+    /// @param text The text typed.
+    /// @return Whether it was a colour.
+    /// @throws std::logic_error when the widget is not a colour input.
+    bool typeColor(int widgetId, std::string_view text) {
+        detail::Record const* const record = editable(widgetId, "typeColor", {"ColorInput"});
+        if (record == nullptr) {
+            return false;
+        }
+        std::optional<std::string> colour = parseHexColor(text);
+        if (!colour) {
+            _store->setByUser(widgetId, "error", detail::formatText(notAColorMessage(text)));
+            return false;
+        }
+        _store->setByUser(widgetId, "value", detail::formatText(*colour));
+        clearColorError(widgetId);
+        // The change handler may destroy the input, so the commit handler is copied before either runs.
+        auto const commit = record->callbacks.commit;
+        invoke(record->callbacks.change, *colour);
+        invoke(commit, std::move(*colour));
+        return true;
+    }
+
+    /// @brief Presses a swatch of a colour input: its colour is shown, then `onChange` and `onCommit` get it.
+    /// @param widgetId The colour input.
+    /// @param index The swatch's position in the swatches last set.
+    /// @throws std::logic_error when the widget is not a colour input, or has no swatch at @p index.
+    void pickSwatch(int widgetId, std::size_t index) {
+        detail::Record const* const record = editable(widgetId, "pickSwatch", {"ColorInput"});
+        if (record == nullptr) {
+            return;
+        }
+        auto const* const input = dynamic_cast<detail::FakeColorInput const*>(record->widget);
+        if (input == nullptr || index >= input->swatches().size()) {
+            throw std::logic_error{"RecordingBackend: pickSwatch of ColorInput#" + std::to_string(widgetId) +
+                                   ", which has no swatch " + std::to_string(index)};
+        }
+        std::string colour = input->swatches().at(index).color;
+        _store->setByUser(widgetId, "value", detail::formatText(colour));
+        clearColorError(widgetId);
+        auto const commit = record->callbacks.commit;
+        invoke(record->callbacks.change, colour);
+        invoke(commit, std::move(colour));
+    }
+
     /// @brief Picks a path in a file picker.
     /// @param widgetId The picker.
     /// @param path The path picked.
@@ -4782,9 +5133,10 @@ public:
     /// one shows the mount's accept-everything default at work rather than this backend's leniency.
     /// @param sourceId The dragged widget; it must have a drag key.
     /// @param targetId The widget dropped on; it must be a drop target whose `accepts` holds for the key.
+    /// @param position Where on the target the drop lands; the target must take it.
     /// @return True when the drop was accepted and `onDrop` ran.
     /// @throws std::logic_error when @p sourceId and @p targetId are the same widget.
-    bool drag(int sourceId, int targetId) {
+    bool drag(int sourceId, int targetId, DropPosition position = DropPosition::Into) {
         if (sourceId == targetId) {
             throw std::logic_error{"RecordingBackend: drag of a widget onto itself"};
         }
@@ -4796,10 +5148,11 @@ public:
         std::optional<Key> const key = source.dragKey;
         auto const accepts = target.callbacks.accepts;
         auto const drop = target.callbacks.drop;
-        if (!key.has_value() || !drop || !accepts || !accepts(*key)) {
+        if (!key.has_value() || !drop || !accepts || !accepts(*key) ||
+            !target.callbacks.dropPositions.allows(position)) {
             return false;
         }
-        drop(*key);
+        drop(*key, position);
         return true;
     }
 
@@ -4836,6 +5189,30 @@ private:
         if (record.kind == "Checkbox" && chord == "Space") {
             toggle(widgetId);
             return true;
+        }
+        if (record.kind == "Tree") {
+            static constexpr auto kChords = std::to_array<std::pair<std::string_view, TreeKey>>({
+                {"Up", TreeKey::Up},
+                {"Down", TreeKey::Down},
+                {"Left", TreeKey::Left},
+                {"Right", TreeKey::Right},
+                {"Home", TreeKey::Home},
+                {"End", TreeKey::End},
+                {"*", TreeKey::OpenSiblings},
+                {"Enter", TreeKey::Enter},
+                {"Ctrl+Up", TreeKey::MoveUp},
+                {"Ctrl+Down", TreeKey::MoveDown},
+                {"Ctrl+Right", TreeKey::MoveIn},
+                {"Ctrl+Left", TreeKey::MoveOut},
+            });
+            // A loop, not `std::ranges::find`: the iterator is a pointer on libstdc++ and a class on MSVC, and
+            // no one spelling of it satisfies both clang-tidy's qualified-auto and MSVC.
+            for (auto const& [name, key] : kChords) {
+                if (name == chord) {
+                    return pressTreeKey(widgetId, key);
+                }
+            }
+            return false;
         }
         if (record.kind == "Select" && prop(widgetId, "style") == "Segmented" &&
             (chord == "Left" || chord == "Right")) {
@@ -4935,6 +5312,14 @@ private:
                                              std::initializer_list<std::string_view> kinds) {
         detail::Record& record = expectKind(widgetId, helper, kinds);
         return reachable(record) ? &record : nullptr;
+    }
+
+    // A colour input that showed a refusal shows none once a colour is entered; one that never refused records
+    // nothing.
+    void clearColorError(int widgetId) {
+        if (_store->at(widgetId).props.contains("error")) {
+            _store->setByUser(widgetId, "error", "none");
+        }
     }
 
     // The widget's record when a user could reach it now and change its value, else null.

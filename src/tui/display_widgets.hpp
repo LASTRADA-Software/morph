@@ -5,6 +5,7 @@
 #include <core/tui/InputEvent.hpp>
 #include <core/tui/Rect.hpp>
 #include <cstddef>
+#include <functional>
 #include <morph/ui/backend.hpp>
 #include <morph/ui/view.hpp>
 #include <optional>
@@ -133,6 +134,53 @@ private:
     bool _elided = false;
     // The width of the caption as last drawn, where the remove control is hit-tested.
     int _shownWidth = 0;
+};
+
+/// Image: a terminal draws no pixels, so it draws `[image: alt]` (muted `[loading: alt]` while the picture is on its
+/// way, `[image failed: alt (reason)]` when it is not coming), then, once the picture is ready, its regions as a list
+/// of buttons, one a row: `[label]`, with `*` before the selected one and `>` before the one the cursor is on. Up and
+/// Down move the cursor; Enter or Space, or a click on a row, reports its region, and on the first row, or with no
+/// regions, reports `onClick`. It takes the focus when it has a handler.
+class ImageImpl final : public TuiWidget<ui::ImageWidget> {
+public:
+    explicit ImageImpl(Context& context) : TuiWidget{context} { adopt(makeView(*this)); }
+    void setSource(ui::ImageSource const& source) override;
+    void setAlt(std::string_view alt) override;
+    /// A cell has no pixels to fit, so a fit draws nothing.
+    void setFit(ui::ImageFit fit) override { static_cast<void>(fit); }
+    /// A cell has no pixels to scale, so a scale draws nothing.
+    void setScale(double scale) override { static_cast<void>(scale); }
+    void setRegions(std::vector<ui::ImageRegion> const& regions) override;
+    void setSelectedRegion(std::string_view regionId) override;
+    void setOnRegion(std::function<void(std::string)> onRegion) override { _onRegion = std::move(onRegion); }
+    void setOnClick(ui::Action onClick) override { _onClick = std::move(onClick); }
+    [[nodiscard]] ::core::tui::Size naturalSize() const override;
+    [[nodiscard]] bool wantsFocus() const override {
+        return static_cast<bool>(_onRegion) || static_cast<bool>(_onClick);
+    }
+    [[nodiscard]] std::string probeText() const override { return _alt; }
+    void paint(::core::tui::Canvas& canvas) override;
+    [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
+    void activate() override;
+    void click(::core::tui::Point cell) override;
+
+private:
+    /// The first row: what stands for the picture.
+    [[nodiscard]] std::string headline() const;
+    /// The row of region @p index.
+    [[nodiscard]] std::string regionRow(std::size_t index) const;
+    /// Whether the regions are drawn: the picture is ready.
+    [[nodiscard]] bool regionsShown() const noexcept { return _source.state == ui::ImageSource::State::Ready; }
+    /// Reports the region at @p index through `onRegion`; the handler may destroy this widget.
+    void report(std::size_t index);
+
+    ui::ImageSource _source;
+    std::string _alt;
+    std::vector<ui::ImageRegion> _regions;
+    std::string _selected;
+    std::size_t _cursor = 0;
+    std::function<void(std::string)> _onRegion;
+    ui::Action _onClick;
 };
 
 /// Progress: a bar of `#` over `.` and the percentage, or `<=>` for an indeterminate one, then the label.

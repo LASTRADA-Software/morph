@@ -92,6 +92,11 @@
 ///   marks `derived()` (`forms/derive.hpp`): a value the model sets from the
 ///   domain's data, read-only in a form, left out of `required`, untouched by
 ///   `recomputeAll` and cleared by the server dispatch path before the model runs.
+/// - **`x-key` / `x-ref`** — for a type registered as a record (`BRIDGE_REGISTER_RECORD`), `x-key` names its key
+///   member; a member typed with another record's strong id, or declared with `FieldMeta::ref`, carries `x-ref`
+///   naming that record, on the property itself (on a list-typed property it applies to the elements). Read from the
+///   record registry when the schema is first generated; under `MORPH_CLIENT_ONLY` there is none, so nothing is
+///   inferred and a declared `ref` is emitted unchecked.
 ///
 /// `morph::time::Timestamp` members need no extension keys: their schema
 /// carries the standard `"format": "date-time"` annotation.
@@ -193,6 +198,8 @@
 #include <utility>
 #include <vector>
 
+#include "../core/model_key.hpp"
+#include "../core/record_info.hpp"
 #include "../util/quantity.hpp"
 #include "../util/rational.hpp"
 #include "blank_as.hpp"
@@ -365,6 +372,14 @@ struct FieldMeta {
     // NOLINTNEXTLINE(readability-redundant-member-init) -- as `unit` above
     std::string_view since{};
 
+    /// @brief The record type this member refers to, by its registered wire name; emitted as `x-ref` on the member's
+    ///        property (on a list-typed member it applies to the elements). Overrides the `x-ref` inferred from the
+    ///        member's type, and gives one to a member of a raw integer or string type. `"-"` suppresses an inferred
+    ///        one. A name that no registered record carries is refused with `UnknownRecordRefError` when the schema
+    ///        is generated; under `MORPH_CLIENT_ONLY` there is no registry and the name is emitted unchecked.
+    // NOLINTNEXTLINE(readability-redundant-member-init) -- as `unit` above
+    std::string_view ref{};
+
     /// @brief Returns a copy with `placeholder` set to @p text.
     /// @param text The placeholder hint.
     /// @return The updated descriptor.
@@ -451,6 +466,15 @@ struct FieldMeta {
     [[nodiscard]] constexpr FieldMeta withSince(std::string_view version) const noexcept {
         FieldMeta copy = *this;
         copy.since = version;
+        return copy;
+    }
+
+    /// @brief Returns a copy with `ref` set to @p record.
+    /// @param record The wire name of the record the member refers to, or `"-"` to suppress an inferred reference.
+    /// @return The updated descriptor.
+    [[nodiscard]] constexpr FieldMeta withRef(std::string_view record) const noexcept {
+        FieldMeta copy = *this;
+        copy.ref = record;
         return copy;
     }
 
@@ -2173,6 +2197,23 @@ struct InvalidSinceError : std::logic_error {
                            "' declares a since that is not a version: " + std::string{reason}) {}
 };
 
+/// @brief Thrown by schema generation when a `FieldMeta::ref` names no registered record.
+///
+/// A programming error in the declaration, so a `std::logic_error`, thrown when the schema is first generated. The
+/// fix is to register the record (`BRIDGE_REGISTER_RECORD`) or to correct the name.
+struct UnknownRecordRefError : std::logic_error {
+    /// @brief Constructs the error naming the type, the member and the record it names.
+    /// @param actionName The type declaring the member (`glz::name_v<Owner>`).
+    /// @param field      The member's wire name.
+    /// @param record     The record name the `FieldMeta` declared.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the type, its member and the record, in that order.
+    UnknownRecordRefError(std::string_view actionName, std::string_view field, std::string_view record)
+        : std::logic_error("morph::forms: '" + std::string{actionName} + "." + std::string{field} +
+                           "' declares a ref to the record '" + std::string{record} +
+                           "', which is not registered; register it with BRIDGE_REGISTER_RECORD or correct the "
+                           "name.") {}
+};
+
 namespace detail {
 
 /// @brief One computed-field declaration: binds a destination member to the
@@ -2667,95 +2708,6 @@ void annotateQuantity(glz::generic_u64& property) {
 }
 // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 
-/// @brief Applies the title/`FieldMeta`/`Quantity`/`Choice`/widget/
-///        ranged-bounds annotations to one property node. Shared by
-///        `mergeSchemaExtras`'s top-level pass and `annotateNestedAggregate`
-///        below (the nested-aggregate recursion, to whatever depth the type
-///        graph has) so both apply identical per-member rules -- this is the
-///        single implementation of those rules; neither caller duplicates it.
-///
-/// Deliberately excludes computed-field annotations (`x-computed`/
-/// `x-readonly`) and `x-order`: each caller reads the computed fields of its own
-/// type (`annotateComputedProperty`), and `x-order`'s source index differs by
-/// caller, so each caller sets them itself.
-/// @tparam Owner  The type declaring @p name (drives `FieldMeta`/widget-override lookup).
-/// @tparam Member The static type of the member itself (drives type-driven annotations).
-/// @param property DOM node for this one property; annotations are merged in, not replacing.
-/// @param name     Wire (JSON) name of the member, for `FieldMeta`/widget-override lookup.
-template <typename Owner, typename Member>
-void annotateBasicMemberProperty(glz::generic_u64& property, std::string_view name) {
-    // A plain `enum class` with no `glz::meta`/`glz::enumerate` fails glaze's
-    // `glaze_enum_t` and falls through `to_json_schema<T>`'s final branch: a
-    // six-way wildcard (`{"type": ["number","string","boolean","object",
-    // "array","null"]}`) that states nothing, and that a renderer cannot draw
-    // as a choice among values. `glz::glaze_enum_t` is the same trait glaze's own
-    // enum schema specialisation gates on, so this fires exactly when that
-    // specialisation would not have been reached -- a `static_assert` whose
-    // condition depends on @p Member, so it only fires for the specific
-    // offending member type, not every call.
-    if constexpr (std::is_enum_v<Member>) {
-        static_assert(glz::glaze_enum_t<Member>,
-                      "morph::forms: an enum class rendered as a form field must declare a glz::meta with "
-                      "glz::enumerate -- without one, schemaJson<A>() cannot describe its closed set of "
-                      "values (glaze emits a six-way wildcard type instead), which no renderer can draw as a "
-                      "choice. See docs/spec/forms/forms.md, \"Closed sets\", and examples/"
-                      "IMPLEMENTATION.md rule 3.");
-    }
-    const FieldMeta* fieldMeta = findFieldMeta<Owner>(name);
-    std::string_view const declaredLabel = fieldMeta != nullptr ? fieldMeta->label : std::string_view{};
-    property["title"] = declaredLabel.empty() ? inferTitle(name) : std::string{declaredLabel};
-    if (fieldMeta != nullptr) {
-        annotateFieldMeta<Owner, Member>(property, name, *fieldMeta);
-    }
-
-    if constexpr (isMeasureValue<Member>) {
-        // The units are the application's at run time, listed by the table's description, not by the schema.
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): glz::generic's operator[] keys by name; it indexes no sequence
-        property["x-measure"] = true;
-    }
-    if constexpr (units::isQuantity<Member>) {
-        annotateQuantity<Member>(property);
-    }
-    if constexpr (isChoice<Member>) {
-        property["x-optionsAction"] = std::string{Member::optionsAction()};
-        property["x-optionValue"] = std::string{Member::valueField()};
-        property["x-optionLabel"] = std::string{Member::labelField()};
-        if constexpr (!Member::optionsDependsOn().empty()) {
-            glz::generic_u64::array_t dependsOn{};
-            for (auto const& parentName : Member::optionsDependsOn()) {
-                dependsOn.emplace_back(std::string{parentName});
-            }
-            property["x-optionsDependsOn"] = dependsOn;
-        }
-    }
-
-    std::string_view widgetHint{};
-    if constexpr (DeclaresWidget<Member>) {
-        widgetHint = Member::widget();
-    }
-    if constexpr (HasFieldMetadataWidgets<Owner>) {
-        if (auto const overrideWidget = widgetOverride<Owner>(name); !overrideWidget.empty()) {
-            widgetHint = overrideWidget;
-        }
-    }
-    if (!widgetHint.empty()) {
-        property["x-widget"] = std::string{widgetHint};
-    }
-    annotateSchemaMarker<Member>(property);
-    if constexpr (DeclaresRangedBounds<Member>) {
-        using Bound = std::remove_cvref_t<decltype(Member::min())>;
-        if constexpr (std::floating_point<Bound>) {
-            property["x-min"] = static_cast<double>(Member::min());
-            property["x-max"] = static_cast<double>(Member::max());
-            property["x-step"] = static_cast<double>(Member::step());
-        } else {
-            property["x-min"] = static_cast<std::int64_t>(Member::min());
-            property["x-max"] = static_cast<std::int64_t>(Member::max());
-            property["x-step"] = static_cast<std::int64_t>(Member::step());
-        }
-    }
-}
-
 /// @brief The member of @p node named @p key, or `nullptr` when there is none.
 ///
 /// The checked read over a `glz::generic_u64` object node, and morph's own
@@ -2805,6 +2757,211 @@ template <typename Node>
     }
     auto* const entry = object->find(key);
     return (entry == object->end()) ? nullptr : &entry->second;
+}
+
+/// @brief The type whose key a member refers to, looking through `std::optional` and `std::vector`.
+/// @tparam Member A member type.
+template <typename Member>
+struct RefTarget {
+    /// The type whose key a reference names.
+    using type = Member;
+};
+template <typename T, typename Alloc>
+struct RefTarget<std::vector<T, Alloc>> : RefTarget<T> {};
+template <typename T>
+struct RefTarget<std::optional<T>> : RefTarget<T> {};
+
+/// @brief The record registered for @p type, or `nullptr`.
+/// @param type The record's C++ type.
+/// @return The first entry of that type, or `nullptr` when none is registered.
+[[nodiscard]] inline ::morph::record::RecordInfo const* recordOfType(std::type_index type) {
+    auto const& records = ::morph::record::detail::recordRegistry();
+    auto const found = std::ranges::find(records, type, &::morph::record::RecordInfo::type);
+    return found != records.end() ? &*found : nullptr;
+}
+
+/// @brief The name of the one record whose key is of type @p key, or `nullptr` when there is none or several.
+///
+/// A record registered by more than one translation unit appears once per unit and counts once, by its type.
+/// @param key The key member's declared type.
+/// @return The record's wire name, or `nullptr`.
+[[nodiscard]] inline std::string const* soleRecordKeyedBy(std::type_index key) {
+    std::string const* name = nullptr;
+    std::optional<std::type_index> owner;
+    for (auto const& record : ::morph::record::detail::recordRegistry()) {
+        if (!record.keyType.has_value() || *record.keyType != key) {
+            continue;
+        }
+        if (owner.has_value() && *owner != record.type) {
+            return nullptr;
+        }
+        owner = record.type;
+        name = &record.name;
+    }
+    return name;
+}
+
+/// @brief Writes `x-key` on @p node when @p T is a registered record with a key.
+/// @tparam T The type the node describes.
+/// @param node The object-schema node of @p T.
+template <typename T>
+void annotateRecordKey(glz::generic_u64& node) {
+#ifdef MORPH_CLIENT_ONLY
+    static_cast<void>(node);
+#else
+    auto const* const record = recordOfType(std::type_index{typeid(T)});
+    if (record != nullptr && record->keyField.has_value()) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access) -- glaze DOM requires operator[]
+        node["x-key"] = *record->keyField;
+    }
+#endif
+}
+
+/// @brief Writes `x-ref` on a member's property: the declared record, or the one inferred from the member's type.
+///
+/// The keyword is always on the property itself, for a scalar and a list alike; on a list-typed property it applies to
+/// the elements. glaze moves an array to `$defs` when its type is used twice and wraps an optional in `anyOf`, so
+/// no other placement would hold for every shape.
+///
+/// Inference applies only to a strong id (`WrappedModelKey`) that is the key type of exactly one registered record,
+/// and never to the key member of the record that owns it. A raw integer or string is never inferred, since too many
+/// records share them.
+///
+/// Under `MORPH_CLIENT_ONLY` there is no record registry (the registration macros expand to nothing), so nothing is
+/// inferred and a declared `ref` is emitted without being checked against one.
+/// @tparam Owner  The type declaring @p name.
+/// @tparam Member The member's type.
+/// @param property The member's schema property.
+/// @param name     The member's wire name.
+/// @param meta     The member's `FieldMeta`, or `nullptr`.
+/// @throws UnknownRecordRefError when `meta->ref` names no registered record (never under `MORPH_CLIENT_ONLY`).
+template <typename Owner, typename Member>
+void annotateRef(glz::generic_u64& property, std::string_view name, FieldMeta const* meta) {
+    std::string record;
+    if (meta != nullptr && !meta->ref.empty()) {
+        if (meta->ref == "-") {
+            return;
+        }
+#ifndef MORPH_CLIENT_ONLY
+        auto const& records = ::morph::record::detail::recordRegistry();
+        if (std::ranges::none_of(records, [&](auto const& entry) { return entry.name == meta->ref; })) {
+            throw UnknownRecordRefError{glz::name_v<Owner>, name, meta->ref};
+        }
+#endif
+        record = std::string{meta->ref};
+    } else {
+#ifndef MORPH_CLIENT_ONLY
+        using Target = RefTarget<Member>::type;
+        if constexpr (::morph::model::WrappedModelKey<Target>) {
+            auto const* const owner = recordOfType(std::type_index{typeid(Owner)});
+            if (owner != nullptr && owner->keyField == name) {
+                return;
+            }
+            auto const* const sole = soleRecordKeyedBy(std::type_index{typeid(Target)});
+            if (sole == nullptr) {
+                return;
+            }
+            record = *sole;
+        } else {
+            return;
+        }
+#else
+        static_cast<void>(name);
+        return;
+#endif
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access) -- glaze DOM requires operator[]
+    property["x-ref"] = record;
+}
+
+/// @brief Applies the title/`FieldMeta`/`Quantity`/`Choice`/widget/
+///        ranged-bounds annotations to one property node. Shared by
+///        `mergeSchemaExtras`'s top-level pass and `annotateNestedAggregate`
+///        below (the nested-aggregate recursion, to whatever depth the type
+///        graph has) so both apply identical per-member rules -- this is the
+///        single implementation of those rules; neither caller duplicates it.
+///
+/// Deliberately excludes computed-field annotations (`x-computed`/
+/// `x-readonly`) and `x-order`: each caller reads the computed fields of its own
+/// type (`annotateComputedProperty`), and `x-order`'s source index differs by
+/// caller, so each caller sets them itself.
+/// @tparam Owner  The type declaring @p name (drives `FieldMeta`/widget-override lookup).
+/// @tparam Member The static type of the member itself (drives type-driven annotations).
+/// @param property DOM node for this one property; annotations are merged in, not replacing.
+/// @param name     Wire (JSON) name of the member, for `FieldMeta`/widget-override lookup.
+template <typename Owner, typename Member>
+void annotateBasicMemberProperty(glz::generic_u64& property, std::string_view name) {
+    // A plain `enum class` with no `glz::meta`/`glz::enumerate` fails glaze's
+    // `glaze_enum_t` and falls through `to_json_schema<T>`'s final branch: a
+    // six-way wildcard (`{"type": ["number","string","boolean","object",
+    // "array","null"]}`) that states nothing, and that a renderer cannot draw
+    // as a choice among values. `glz::glaze_enum_t` is the same trait glaze's own
+    // enum schema specialisation gates on, so this fires exactly when that
+    // specialisation would not have been reached -- a `static_assert` whose
+    // condition depends on @p Member, so it only fires for the specific
+    // offending member type, not every call.
+    if constexpr (std::is_enum_v<Member>) {
+        static_assert(glz::glaze_enum_t<Member>,
+                      "morph::forms: an enum class rendered as a form field must declare a glz::meta with "
+                      "glz::enumerate -- without one, schemaJson<A>() cannot describe its closed set of "
+                      "values (glaze emits a six-way wildcard type instead), which no renderer can draw as a "
+                      "choice. See docs/spec/forms/forms.md, \"Closed sets\", and examples/"
+                      "IMPLEMENTATION.md rule 3.");
+    }
+    const FieldMeta* fieldMeta = findFieldMeta<Owner>(name);
+    std::string_view const declaredLabel = fieldMeta != nullptr ? fieldMeta->label : std::string_view{};
+    property["title"] = declaredLabel.empty() ? inferTitle(name) : std::string{declaredLabel};
+    if (fieldMeta != nullptr) {
+        annotateFieldMeta<Owner, Member>(property, name, *fieldMeta);
+    }
+    annotateRef<Owner, Member>(property, name, fieldMeta);
+
+    if constexpr (isMeasureValue<Member>) {
+        // The units are the application's at run time, listed by the table's description, not by the schema.
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): glz::generic's operator[] keys by name; it indexes no sequence
+        property["x-measure"] = true;
+    }
+    if constexpr (units::isQuantity<Member>) {
+        annotateQuantity<Member>(property);
+    }
+    if constexpr (isChoice<Member>) {
+        property["x-optionsAction"] = std::string{Member::optionsAction()};
+        property["x-optionValue"] = std::string{Member::valueField()};
+        property["x-optionLabel"] = std::string{Member::labelField()};
+        if constexpr (!Member::optionsDependsOn().empty()) {
+            glz::generic_u64::array_t dependsOn{};
+            for (auto const& parentName : Member::optionsDependsOn()) {
+                dependsOn.emplace_back(std::string{parentName});
+            }
+            property["x-optionsDependsOn"] = dependsOn;
+        }
+    }
+
+    std::string_view widgetHint{};
+    if constexpr (DeclaresWidget<Member>) {
+        widgetHint = Member::widget();
+    }
+    if constexpr (HasFieldMetadataWidgets<Owner>) {
+        if (auto const overrideWidget = widgetOverride<Owner>(name); !overrideWidget.empty()) {
+            widgetHint = overrideWidget;
+        }
+    }
+    if (!widgetHint.empty()) {
+        property["x-widget"] = std::string{widgetHint};
+    }
+    annotateSchemaMarker<Member>(property);
+    if constexpr (DeclaresRangedBounds<Member>) {
+        using Bound = std::remove_cvref_t<decltype(Member::min())>;
+        if constexpr (std::floating_point<Bound>) {
+            property["x-min"] = static_cast<double>(Member::min());
+            property["x-max"] = static_cast<double>(Member::max());
+            property["x-step"] = static_cast<double>(Member::step());
+        } else {
+            property["x-min"] = static_cast<std::int64_t>(Member::min());
+            property["x-max"] = static_cast<std::int64_t>(Member::max());
+            property["x-step"] = static_cast<std::int64_t>(Member::step());
+        }
+    }
 }
 
 /// @brief The `$defs` keys already annotated during one `mergeSchemaExtras`
@@ -3005,6 +3162,7 @@ void annotateNestedAggregate(SchemaDomRef dom, glz::generic_u64& node, NestedDef
     // arriving here twice in the first place, but the property is what makes
     // that skip safe, so it is stated rather than relied on silently.
     node["required"] = requiredNames;
+    annotateRecordKey<Sub>(node);
 }
 
 /// @brief Resolves the object-schema DOM node for a nested-aggregate member,
@@ -3635,6 +3793,7 @@ template <typename A>
 
     annotateSubmitMode<A>(dom);
     annotateSchemaRoot<A>(dom);
+    annotateRecordKey<A>(dom);
 
     // Exact companions for any bound a double cannot hold. Last, so it also
     // covers nodes added by the passes above.

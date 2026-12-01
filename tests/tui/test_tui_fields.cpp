@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "tui/container_widgets.hpp"
+#include "tui/display_widgets.hpp"
 #include "tui/field_widgets.hpp"
 #include "tui/leaf_widgets.hpp"
 #include "tui_harness.hpp"
@@ -28,13 +29,17 @@ using core::tui::Modifier;
 using morph::time::DateTime;
 using morph::time::Timestamp;
 using morph::tui::detail::ButtonImpl;
+using morph::tui::detail::ColorInputImpl;
 using morph::tui::detail::DateTimeInputImpl;
 using morph::tui::detail::Direction;
 using morph::tui::detail::FilePickerImpl;
 using morph::tui::detail::formatLocal;
+using morph::tui::detail::ImageImpl;
 using morph::tui::detail::parseLocal;
 using morph::tui::detail::StackImpl;
+using morph::tui::detail::TextImpl;
 using morph::tui::detail::TextInputImpl;
+using morph::tui::detail::TreeImpl;
 using morph::tui::detail::WidgetBase;
 using morph::tui::testing::Harness;
 using Rows = std::vector<std::string>;
@@ -1163,4 +1168,282 @@ TEST_CASE("tui fields: a field narrower than a text it was given draws the text'
     auto const input = harness.make<TextInputImpl>(nullptr, ui::TextInputMode::SingleLine);
     input->setText("Ease, finished product of a lot of letters");
     CHECK(harness.draw() == Rows{"Ease, fin…"});
+}
+
+TEST_CASE("tui fields: a colour field reads a typed colour on Enter and reports it once as change and commit",
+          "[tui][fields][color]") {
+    Harness harness{30, 1};
+    auto const field = harness.make<ColorInputImpl>(nullptr);
+    std::vector<std::string> events;
+    field->setOnChange([&](std::string const& colour) { events.push_back("change " + colour); });
+    field->setOnCommit([&](std::string const& colour) { events.push_back("commit " + colour); });
+    field->setValue("#336699");
+    CHECK(harness.draw().front().starts_with("#336699"));
+    CHECK(events.empty());
+
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::End, Modifier::Ctrl));
+    static_cast<void>(harness.send(chord('u', Modifier::Ctrl)));
+    static_cast<void>(harness.type("FF8800"));
+    CHECK(events.empty());
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(events == std::vector<std::string>{"change #ff8800", "commit #ff8800"});
+    CHECK(harness.draw().front().starts_with("#ff8800"));
+}
+
+TEST_CASE("tui fields: a colour field marks text that is not a colour and reports nothing", "[tui][fields][color]") {
+    Harness harness{30, 1};
+    auto const field = harness.make<ColorInputImpl>(nullptr);
+    int events = 0;
+    field->setOnChange([&](std::string const&) { ++events; });
+    field->setOnCommit([&](std::string const&) { ++events; });
+    harness.focus(*field);
+    static_cast<void>(harness.type("#12"));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(events == 0);
+    CHECK(harness.draw().front().back() == '!');
+    CHECK(field->accessibleDescription().contains("not a colour: `#12`"));
+    field->setValue("#102030");
+    CHECK(events == 0);
+    CHECK(field->accessibleDescription().empty());
+    CHECK(harness.draw().front().back() != '!');
+}
+
+TEST_CASE("tui fields: Up and Down step through the swatches and name the one the colour matches",
+          "[tui][fields][color]") {
+    Harness harness{30, 1};
+    auto const field = harness.make<ColorInputImpl>(nullptr);
+    std::vector<std::string> committed;
+    field->setOnCommit([&](std::string colour) { committed.push_back(std::move(colour)); });
+    field->setSwatches({{.color = "#ff0000", .label = "Red"}, {.color = "#00ff00", .label = ""}});
+    field->setValue("#ff0000");
+    CHECK(harness.draw().front().contains("[Red]"));
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::Down));
+    CHECK(committed == std::vector<std::string>{"#00ff00"});
+    CHECK(harness.draw().front().contains("[#00ff00]"));
+    static_cast<void>(harness.key(KeyCode::Down));
+    CHECK(committed.back() == "#ff0000");
+    static_cast<void>(harness.key(KeyCode::Up));
+    CHECK(committed.back() == "#00ff00");
+}
+
+TEST_CASE("tui fields: an image draws its text alternative, then its regions once the picture is ready",
+          "[tui][fields][image]") {
+    Harness harness{40, 4};
+    auto const image = harness.make<ImageImpl>(nullptr);
+    std::vector<std::string> events;
+    image->setOnRegion([&](std::string const& id) { events.push_back("region " + id); });
+    image->setOnClick([&] { events.emplace_back("click"); });
+    image->setAlt("Page 1");
+    image->setRegions({
+        {.id = "a", .x = 0, .y = 0, .width = 4, .height = 4, .label = "Stamp"},
+        {.id = "b", .x = 5, .y = 5, .width = 4, .height = 4},
+    });
+    image->setSelectedRegion("b");
+    CHECK(harness.draw().front() == "[loading: Page 1]");
+    CHECK(harness.draw().size() == 1);  // no regions before the picture is ready
+    image->setSource({.state = ui::ImageSource::State::Failed, .reason = "not found"});
+    CHECK(harness.draw().front() == "[image failed: Page 1 (not found)]");
+    image->setSource({.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes("x"), .mediaType = "image/png"});
+    Rows const rows = harness.draw();
+    CHECK(rows.at(0) == "[image: Page 1]");
+    CHECK(rows.at(1) == "  [Stamp]");
+    CHECK(rows.at(2) == " *[b]");
+
+    // The cursor starts on the first region; Down moves it; Enter and Space report the region it is on.
+    harness.focus(*image);
+    CHECK(harness.draw().at(1) == "> [Stamp]");
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.key(KeyCode::Down));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(events == std::vector<std::string>{"region a", "region b"});
+    static_cast<void>(harness.key(KeyCode::Up));
+    CHECK(harness.draw().at(1) == "> [Stamp]");
+
+    // A press on a region's row reports it; one on the first row hits none.
+    events.clear();
+    static_cast<void>(harness.click({.x = 3, .y = 2}));
+    static_cast<void>(harness.click({.x = 3, .y = 0}));
+    CHECK(events == std::vector<std::string>{"region b", "click"});
+}
+
+TEST_CASE("tui fields: an image with no regions reports a click on Enter", "[tui][fields][image]") {
+    Harness harness{30, 2};
+    auto const image = harness.make<ImageImpl>(nullptr);
+    int clicks = 0;
+    image->setOnClick([&] { ++clicks; });
+    image->setSource({.state = ui::ImageSource::State::Ready});
+    harness.focus(*image);
+    CHECK(harness.draw().front() == "[image]");
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(clicks == 1);
+    CHECK(image->wantsFocus());
+}
+
+TEST_CASE("tui fields: a press on an image that is not ready, or on a region row without a handler, clicks nothing",
+          "[tui][fields][image]") {
+    Harness harness{40, 4};
+    auto const image = harness.make<ImageImpl>(nullptr);
+    int clicks = 0;
+    image->setOnClick([&] { ++clicks; });
+    image->setAlt("Page");
+    image->setRegions({
+        {.id = "a", .x = 0, .y = 0, .width = 4, .height = 4},
+    });
+    harness.focus(*image);
+    // Loading and failed: neither Enter nor a click on the first row is a press yet.
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.click({.x = 1, .y = 0}));
+    image->setSource({.state = ui::ImageSource::State::Failed, .reason = "gone"});
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.click({.x = 1, .y = 0}));
+    CHECK(clicks == 0);
+
+    // Ready, with a region and no region handler: a press on its row or Enter is not a press that hit no region.
+    image->setSource({.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes("x")});
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.click({.x = 1, .y = 1}));
+    CHECK(clicks == 0);
+    // The first row stands for the picture, so a press there hit no region.
+    static_cast<void>(harness.click({.x = 1, .y = 0}));
+    CHECK(clicks == 1);
+}
+
+namespace {
+
+// A tree of four rows: `one` open with children `two` and `three`, and `four` closed with children not shown.
+struct SampleTree {
+    explicit SampleTree(Harness& harness) : tree{harness.make<TreeImpl>(nullptr)} {
+        for (std::string const text : {"one", "two", "three", "four"}) {
+            auto textWidget = harness.make<TextImpl>(tree.get());
+            textWidget->setText(text);
+            labels.push_back(std::move(textWidget));
+        }
+        tree->setRows({{.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = true, .expanded = true},
+                       {.key = ui::Key{std::int64_t{2}}, .depth = 1, .hasChildren = false, .expanded = false},
+                       {.key = ui::Key{std::int64_t{3}}, .depth = 1, .hasChildren = false, .expanded = false},
+                       {.key = ui::Key{std::int64_t{4}}, .depth = 0, .hasChildren = true, .expanded = false}});
+        tree->setMovable(true);
+        tree->setOnToggle([this](ui::Key const& key, bool open) {
+            events.push_back("toggle " + std::to_string(std::get<std::int64_t>(key)) + (open ? " open" : " closed"));
+        });
+        tree->setOnSelect(
+            [this](ui::Key const& key) { events.push_back("select " + std::to_string(std::get<std::int64_t>(key))); });
+        tree->setOnMove([this](ui::Key const& key, ui::Key const& target, ui::DropPosition position) {
+            events.push_back("move " + std::to_string(std::get<std::int64_t>(key)) + " " +
+                             std::string{ui::dropPositionName(position)} + " " +
+                             std::to_string(std::get<std::int64_t>(target)));
+        });
+    }
+
+    std::unique_ptr<TreeImpl> tree;
+    std::vector<std::unique_ptr<TextImpl>> labels;
+    std::vector<std::string> events;
+};
+
+}  // namespace
+
+TEST_CASE("tui fields: a tree draws each row indented by its depth after its disclosure mark", "[tui][fields][tree]") {
+    Harness harness{30, 6};
+    SampleTree const sample{harness};
+    Rows const rows = harness.draw();
+    CHECK(rows.at(0) == "\xe2\x96\xbe one");
+    CHECK(rows.at(1) == "    two");
+    CHECK(rows.at(2) == "    three");
+    CHECK(rows.at(3) == "\xe2\x96\xb8 four");
+}
+
+TEST_CASE("tui fields: a tree's keys report what the user did and nothing changes until the rows do",
+          "[tui][fields][tree]") {
+    Harness harness{30, 6};
+    SampleTree sample{harness};
+    static_cast<void>(harness.draw());
+    harness.focus(*sample.tree);
+    static_cast<void>(harness.key(KeyCode::Down));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.key(KeyCode::Left));  // a leaf: focus goes to its parent
+    static_cast<void>(harness.key(KeyCode::Left));  // the open parent: reported closed
+    CHECK(sample.events == std::vector<std::string>{"select 2", "toggle 1 closed"});
+    CHECK(harness.draw().at(0) == "\xe2\x96\xbe one");
+
+    sample.events.clear();
+    static_cast<void>(harness.key(KeyCode::End));
+    static_cast<void>(harness.key(KeyCode::Right));
+    CHECK(sample.events == std::vector<std::string>{"toggle 4 open"});
+
+    sample.events.clear();
+    static_cast<void>(harness.key(KeyCode::Home));
+    static_cast<void>(harness.key(KeyCode::Down));
+    static_cast<void>(harness.key(KeyCode::Down));
+    static_cast<void>(harness.key(KeyCode::Up, Modifier::Ctrl));
+    CHECK(sample.events == std::vector<std::string>{"move 3 before 2"});
+
+    sample.events.clear();
+    static_cast<void>(harness.key(KeyCode::Left, Modifier::Ctrl));
+    CHECK(sample.events == std::vector<std::string>{"move 3 after 1"});
+    sample.events.clear();
+    static_cast<void>(harness.type("*"));
+    CHECK(sample.events.empty());  // the open siblings of row 3 have no closed row with children
+    static_cast<void>(harness.key(KeyCode::End));
+    static_cast<void>(harness.type("*"));
+    CHECK(sample.events == std::vector<std::string>{"toggle 4 open"});
+}
+
+TEST_CASE("tui fields: a press on a row's content selects it when rows carry drag keys, and a drag moves it",
+          "[tui][fields][tree]") {
+    Harness harness{30, 6};
+    SampleTree sample{harness};
+    for (std::int64_t at = 0; at < 4; ++at) {
+        sample.labels.at(static_cast<std::size_t>(at))->setDragKey(ui::Key{at + 1});
+    }
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.click({.x = 6, .y = 1}));
+    CHECK(sample.events == std::vector<std::string>{"select 2"});
+    CHECK(harness.focused(*sample.tree));
+}
+
+TEST_CASE("tui fields: when the focused row is hidden the focus goes to its nearest ancestor", "[tui][fields][tree]") {
+    Harness harness{30, 6};
+    SampleTree sample{harness};
+    static_cast<void>(harness.draw());
+    harness.focus(*sample.tree);
+    static_cast<void>(harness.key(KeyCode::Down));
+    static_cast<void>(harness.key(KeyCode::Down));  // row 3, under row 1
+    // Row 1 closes: its children are no longer shown.
+    sample.tree->setRows({{.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = true, .expanded = false},
+                          {.key = ui::Key{std::int64_t{4}}, .depth = 0, .hasChildren = true, .expanded = false}});
+    sample.events.clear();
+    static_cast<void>(harness.key(KeyCode::Right));
+    CHECK(sample.events == std::vector<std::string>{"toggle 1 open"});
+}
+
+TEST_CASE("tui fields: the star key opens the closed siblings whatever its modifiers", "[tui][fields][tree]") {
+    Harness harness{30, 6};
+    SampleTree sample{harness};
+    static_cast<void>(harness.draw());
+    harness.focus(*sample.tree);
+    static_cast<void>(harness.key(KeyCode::End));
+    static_cast<void>(harness.send(::core::tui::test::charKey('*', Modifier::Shift)));
+    CHECK(sample.events == std::vector<std::string>{"toggle 4 open"});
+}
+
+TEST_CASE("tui fields: a press on a tree row's mark opens it, and one elsewhere on the row selects it",
+          "[tui][fields][tree]") {
+    Harness harness{30, 6};
+    SampleTree sample{harness};
+    static_cast<void>(harness.draw());
+    static_cast<void>(harness.click({.x = 0, .y = 3}));
+    CHECK(sample.events == std::vector<std::string>{"toggle 4 open"});
+    sample.events.clear();
+    static_cast<void>(harness.click({.x = 6, .y = 1}));
+    CHECK(sample.events == std::vector<std::string>{"select 2"});
+    // Without onMove nothing moves from the keyboard.
+    sample.tree->setMovable(false);
+    sample.events.clear();
+    static_cast<void>(harness.key(KeyCode::Down, Modifier::Ctrl));
+    CHECK(sample.events.empty());
 }

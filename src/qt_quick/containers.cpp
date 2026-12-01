@@ -80,6 +80,7 @@ void placeOnChange(QQuickItem* container, QQuickItem const* cell) {
 }  // namespace
 
 void StackImpl::adopted(ItemBase& child) {
+    child.offer("listAxis", _axis == ui::Axis::Horizontal ? 1 : 0);
     QQuickItem const* const cell = child.item();
     if (_wrap && cell != nullptr && item() != nullptr) {
         placeOnChange(item(), cell);
@@ -351,6 +352,144 @@ void CollapsibleImpl::toggleByUser() const {
     }
     if (QObject* const toggle = item() != nullptr ? item()->findChild<QObject*>(QStringLiteral("toggle")) : nullptr) {
         QMetaObject::invokeMethod(toggle, "clicked");
+    }
+}
+
+// ── Tree ──────────────────────────────────────────────────────────────────
+
+namespace {
+
+std::optional<ui::TreeKey> treeKeyNamed(QString const& name) {
+    struct Named {
+        char const* name;
+        ui::TreeKey key;
+    };
+    static constexpr auto kNames = std::to_array<Named>({
+        {.name = "up", .key = ui::TreeKey::Up},
+        {.name = "down", .key = ui::TreeKey::Down},
+        {.name = "left", .key = ui::TreeKey::Left},
+        {.name = "right", .key = ui::TreeKey::Right},
+        {.name = "home", .key = ui::TreeKey::Home},
+        {.name = "end", .key = ui::TreeKey::End},
+        {.name = "openSiblings", .key = ui::TreeKey::OpenSiblings},
+        {.name = "enter", .key = ui::TreeKey::Enter},
+        {.name = "moveUp", .key = ui::TreeKey::MoveUp},
+        {.name = "moveDown", .key = ui::TreeKey::MoveDown},
+        {.name = "moveIn", .key = ui::TreeKey::MoveIn},
+        {.name = "moveOut", .key = ui::TreeKey::MoveOut},
+    });
+    for (Named const& entry : kNames) {
+        if (name == QLatin1String(entry.name)) {
+            return entry.key;
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+TreeImpl::TreeImpl(Context& context, ui::ContainerWidget* parent)
+    : ContainerItemWidget{context, QStringLiteral("MorphTree"), parent} {
+    relay().on(QStringLiteral("key"), [this](QVariant const& payload) {
+        auto const named = treeKeyNamed(payload.toString());
+        auto const index = _focused ? ui::treeIndexOf(_rows, *_focused) : std::nullopt;
+        if (named && index) {
+            apply(ui::treeStep(_rows, *index, *named, _movable));
+        }
+    });
+    // A press on a row: its index and whether it was on the disclosure mark.
+    relay().on(QStringLiteral("press"), [this](QVariant const& payload) {
+        QVariantList const parts = payload.toList();
+        auto const index = static_cast<std::size_t>(parts.value(0).toInt());
+        if (index >= _rows.size()) {
+            return;
+        }
+        ui::TreeRow const& row = _rows.at(index);
+        ui::TreeStep step;
+        step.focus = index;
+        if (parts.value(1).toBool() && row.hasChildren) {
+            step.toggles.push_back({.key = row.key, .open = !row.expanded});
+        } else {
+            step.select = row.key;
+        }
+        apply(step);
+    });
+}
+
+void TreeImpl::adopted(ItemBase& child) {
+    static_cast<void>(child);
+    showDepths();
+}
+
+void TreeImpl::moved() { showDepths(); }
+
+void TreeImpl::releasing(ItemBase& child) noexcept { showDepths(&child); }
+
+void TreeImpl::showDepths(ItemBase const* leaving) {
+    std::size_t place = 0;
+    for (ItemBase const* const child : children()) {
+        if (child == leaving) {
+            continue;
+        }
+        child->offer("treeDepth", place < _rows.size() ? _rows.at(place).depth : 0);
+        ++place;
+    }
+    // The row marks find their child by its place, so they look again whenever the places change.
+    write("revision", static_cast<qlonglong>(++_revision));
+}
+
+void TreeImpl::showIndexes() const {
+    auto const index = [this](std::optional<ui::Key> const& key) {
+        auto const found = key ? ui::treeIndexOf(_rows, *key) : std::nullopt;
+        return found ? static_cast<int>(*found) : -1;
+    };
+    write("selectedIndex", index(_selected));
+    write("focusedIndex", index(_focused));
+}
+
+void TreeImpl::setRows(std::vector<ui::TreeRow> const& rows) {
+    // The focus stays on its row while the rows change, and goes to the nearest row above it that is still shown when
+    // its row is gone.
+    _focused = ui::treeFocusAfter(_rows, rows, _focused);
+    _rows = rows;
+    QVariantList list;
+    for (ui::TreeRow const& row : _rows) {
+        list.append(QVariantMap{
+            {QStringLiteral("depth"), row.depth},
+            {QStringLiteral("hasChildren"), row.hasChildren},
+            {QStringLiteral("expanded"), row.expanded},
+        });
+    }
+    write("rows", list);
+    showDepths();
+    showIndexes();
+}
+
+void TreeImpl::setSelected(std::optional<ui::Key> const& key) {
+    _selected = key;
+    showIndexes();
+}
+
+void TreeImpl::setLabel(std::string_view label) { write("label", toQString(label)); }
+
+void TreeImpl::apply(ui::TreeStep const& step) {
+    if (step.focus && *step.focus < _rows.size()) {
+        _focused = _rows.at(*step.focus).key;
+        showIndexes();
+    }
+    auto const onToggle = _onToggle;
+    auto const onSelect = _onSelect;
+    auto const onMove = _onMove;
+    for (ui::TreeToggle const& toggle : step.toggles) {
+        if (onToggle) {
+            onToggle(toggle.key, toggle.open);
+        }
+    }
+    if (step.select && onSelect) {
+        onSelect(*step.select);
+    }
+    if (step.move && onMove && ui::treeMoveAllowed(_rows, step.move->key, step.move->target)) {
+        onMove(step.move->key, step.move->target, step.move->position);
     }
 }
 

@@ -264,7 +264,7 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
   with the tab's id as a user event and leaves the highlight on the tab `selected` names until it changes. A value
   that names no tab shows the first and is reported once at the node's `selected` path. Without `selected` the node
   keeps the pick itself, which is its element value `selected`.
-- **Inputs.** A text input, date-time input or slider whose `value` is bound (a checkbox's `checked`,
+- **Inputs.** A text input, date-time input, slider or colour input whose `value` is bound (a checkbox's `checked`,
   a select's `selected`) is controlled: its draft follows the bound value while the user has not edited
   it, and keeps the user's edit until the bound value equals it. An input whose value is not bound keeps
   its own `committed` value. A text input's values are text.
@@ -281,6 +281,13 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
   shows empty and is reported once at the node's `value` path. A date input follows its bound value by
   instant: the draft and the bound value show the same when both read to the same instant, and two
   values that read to nothing are the same.
+- **Colour inputs.** A `colorInput`'s value is text, `#rrggbb` in lower case or empty. The hex field reads
+  `#rrggbb` or `rrggbb` in either case (`parseHexColor`); the interpreter only ever sees a colour the backend has
+  already read, so `onChange` runs with `event` the lower-case colour and then `onCommit` with the same, and text that
+  is not a colour reaches neither (the backend shows the refusal). A swatch's press is a change and a commit of its
+  colour. A computed `value` that is not `#rrggbb` is reported once at its path and shown as none; a computed
+  `swatches` entry that is not a `#rrggbb` text or a `{color, label}` record is reported once at the `swatches` path
+  and left out. The loader refuses a literal one. The input follows its bound value as a text input does.
 - **`commitOn`** (`change` by default, `blur`, `enter`) decides when an edit commits: the committed
   value is written and `onChange` runs. A text input is given a submit handler only when it has `onSubmit` or
   commits on `enter`; any other one lets Enter go on to its ancestors' chords once it has committed. `onCommit` (Enter or focus leaving after an edit) also marks the
@@ -1006,6 +1013,39 @@ position.
   baseline outside the axis, and the frontend clamps it to the nearer end. Dates and instants give `barSlot` in
   milliseconds.
 - **Overflow.** A range the checked arithmetic cannot hold is reported once, and the chart draws its summary alone.
+
+### Trees
+
+`lowerTree` lowers a `tree` to a `Tree` (`view_tree.md`). It flattens `rows` depth first over the keys `expanded` lists
+(read in the tree's scope), evaluating `nested` and `key` in each row's scope, and gives the flat rows to the node's
+`model` and their `{key, depth, hasChildren, expanded}` to its `rows`, each its own slot over one flattening, so the two
+change together. A row's `children` are lowered in that row's scope, as a `forEach`'s are, and the mount keeps a row's
+widget across the changes that keep its key. A key seen twice is reported once, at the tree, and the later row and its
+subtree are left out; past 20,000 visible rows the rest are left out and reported once. `onToggle`, `onSelect` and
+`onMove` run with `{key, open}`, the key and `{key, target, position}`; an absent `selected` selects nothing.
+
+### Images
+
+`lowerWidget` lowers an `image` to an `Image` (`view_tree.md`) whose `source` is one slot. The slot evaluates `file`:
+
+- **`null`** is a file that has not arrived: the source is `Loading`.
+- **A reference** (`from` `ref`) is fetched through the host's `fetchFile`, once while an image shows it. Two images of
+  one reference share one fetch and one state; a reference is immutable (`IFileStore` has no operation that changes a
+  filed one), so a server that reuses a reference for unchanged bytes saves a transfer, and one that issues a new
+  reference for each render saves none. Each image holds a claim on the reference it shows, owned by its scope, and
+  the state is dropped, on the owner's next turn, once no image claims it: a viewer that pages through many
+  references does not hold them all. A fetch is started from the owner's next turn, not from the slot that asked, in
+  the order the references were first asked for, and at most four run at once; the rest wait. A file over
+  `kMaxImageFileBytes` (64 MiB) fails after its first chunk. A host that cannot fetch files, or a fetch that fails,
+  makes the source `Failed` with the reason, reported once at the first image's `file` path. A fetch settles once: a
+  host that answers twice, or answers and then reports that it could not, frees one slot and changes nothing twice.
+  A fetch that cannot be scheduled is logged and fails the image.
+- **Inline bytes** (`from` `bytes`) are decoded under `SessionOptions::maxInlineFileBytes`; over the cap, or not base64
+  text or a list of 0 to 255, the source is `Failed` and the problem reported once.
+
+`alt`, `scale`, `regions` and `selectedRegion` are bound as any property is. `onRegion` runs its commands with `event`
+the region's `id`, and `onClick` with `event` `null`. An image is not an element: it has no element values and no
+state.
 
 ### Document pages and locale scopes
 

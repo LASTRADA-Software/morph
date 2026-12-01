@@ -1770,14 +1770,19 @@ server can describe changes to. `BRIDGE_REGISTER_RECORD(T, NAME, options...)` is
 static registrar like `BRIDGE_REGISTER_ACTION`'s: it asserts the registration
 latch and compiles out under `MORPH_CLIENT_ONLY`. Each call appends one
 `morph::record::RecordInfo` (wire name, `std::type_index`, key field, sources a
-record is derived from, `privateKeys`, `keyIsString`) to a process-level vector,
-read through `detail::recordRegistry()`.
+record is derived from, `privateKeys`, `keyIsString`, `keyType`) to a process-level vector,
+read through `detail::recordRegistry()`. `RecordInfo` and the registry live in
+`core/record_info.hpp`, which the schema generator includes without the action
+registry; `records.hpp` adds the macro and its options.
 
 - The key defaults to the member glaze reflects as `id`; `key<&T::m>` names
   another member (its glaze JSON key is recorded), `keyless` declares none. A
   type with no `id`, no `key<>` and no `keyless` is recorded with no key field.
 - The key member is a `ModelKey`, raw or a `WrappedModelKey` strong id.
-  `keyIsString` follows the raw type.
+  `keyIsString` follows the raw type. `keyType` is the key member's type as
+  declared (the strong id, not the scalar it wraps), empty for a keyless record,
+  one without an `id`, and a table's record; `schemaJson` names a record from a
+  member of that type (`x-ref`, see forms.md, "Record keys and references").
 - The registry is raw: duplicate names or types, `derivedFrom` cycles and keyless
   records that an effect names are not checked at registration. They are
   checked on the first read through `morph::effects` (see [Effects](#effects)).

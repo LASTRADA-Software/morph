@@ -148,6 +148,18 @@ std::unique_ptr<ui::FilePickerWidget> Backend::createFilePicker(ui::ContainerWid
     return make<detail::FilePickerImpl>(_impl->context, parent, mode);
 }
 
+std::unique_ptr<ui::TreeWidget> Backend::createTree(ui::ContainerWidget* parent) {
+    return make<detail::TreeImpl>(_impl->context, parent);
+}
+
+std::unique_ptr<ui::ImageWidget> Backend::createImage(ui::ContainerWidget* parent) {
+    return make<detail::ImageImpl>(_impl->context, parent);
+}
+
+std::unique_ptr<ui::ColorInputWidget> Backend::createColorInput(ui::ContainerWidget* parent) {
+    return make<detail::ColorInputImpl>(_impl->context, parent);
+}
+
 std::unique_ptr<ui::BannerWidget> Backend::createBanner(ui::ContainerWidget* parent) {
     return make<detail::BannerImpl>(_impl->context, parent);
 }

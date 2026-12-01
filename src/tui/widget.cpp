@@ -167,9 +167,18 @@ void WidgetBase::applyDragKey(std::optional<ui::Key> const& key) {
     _context->drag->keyChanged(*this, key);
 }
 
-void WidgetBase::applyDropHandler(std::function<bool(ui::Key const&)> accepts, std::function<void(ui::Key)> onDrop) {
+void WidgetBase::applyDropTarget(std::function<bool(ui::Key const&)> accepts,
+                                 std::function<void(ui::Key, ui::DropPosition)> onDrop,
+                                 ui::DropPositions const& positions) {
     _accepts = std::move(accepts);
     _onDrop = std::move(onDrop);
+    _dropPositions = positions;
+}
+
+std::optional<ui::Axis> WidgetBase::listAxis() const {
+    auto const* const parent = view().parent();
+    auto const* const holder = parent != nullptr ? _context->ownerOf(parent) : nullptr;
+    return holder != nullptr ? holder->arrangesAlong() : std::nullopt;
 }
 
 bool WidgetBase::accepts(ui::Key const& key) const {
@@ -180,10 +189,10 @@ bool WidgetBase::accepts(ui::Key const& key) const {
     return !predicate || predicate(key);
 }
 
-void WidgetBase::drop(ui::Key key) const {
+void WidgetBase::drop(ui::Key key, ui::DropPosition position) const {
     auto const handler = _onDrop;
     if (handler) {
-        handler(std::move(key));
+        handler(std::move(key), position);
     }
 }
 
@@ -646,6 +655,17 @@ EventResult WidgetBase::release(::core::tui::MouseEvent const& mouse) {
     ::core::tui::Point const cell{.x = mouse.x - 1, .y = mouse.y - 1};
     auto const bounds = _view->screenBounds();
     bool const inside = cell.x >= 0 && cell.y >= 0 && cell.x < bounds.width && cell.y < bounds.height;
+    // A widget that took the press only to arm a drag has no click of its own: the press that did not become a drag
+    // is the click of the nearest container that takes one, as it would have been had this widget no drag key.
+    if (inside && actionable() && !takesPress()) {
+        for (auto* holder = container(); holder != nullptr; holder = holder->container()) {
+            if (holder->takesPress() && holder->actionable()) {
+                auto const held = holder->view().screenBounds();
+                holder->clickWith({.x = bounds.x + cell.x - held.x, .y = bounds.y + cell.y - held.y}, mouse.modifiers);
+                return EventResult::Handled;
+            }
+        }
+    }
     if (inside && actionable()) {
         clickWith({.x = cell.x + _drawShift.x, .y = cell.y + _drawShift.y}, mouse.modifiers);
     }

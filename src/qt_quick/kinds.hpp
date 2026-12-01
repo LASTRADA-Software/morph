@@ -17,6 +17,7 @@
 #include <memory>
 #include <morph/qt_quick/backend.hpp>
 #include <morph/ui/backend.hpp>
+#include <morph/ui/tree.hpp>
 #include <optional>
 #include <span>
 #include <string>
@@ -162,9 +163,44 @@ public:
 class FilePickerImpl final : public FieldItemWidget<ui::FilePickerWidget> {
 public:
     FilePickerImpl(Context& context, ui::ContainerWidget* parent, ui::FilePickerMode mode);
+    ~FilePickerImpl() override;
+    FilePickerImpl(FilePickerImpl const&) = delete;
+    FilePickerImpl& operator=(FilePickerImpl const&) = delete;
+    FilePickerImpl(FilePickerImpl&&) = delete;
+    FilePickerImpl& operator=(FilePickerImpl&&) = delete;
     void setPath(std::string_view path) override;
     void setOnPicked(std::function<void(std::string)> onPicked) override;
     [[nodiscard]] std::string shownText() const override;
+
+private:
+    /// Notes the value shown now: what it replaces is told to the client as gone.
+    void shows(std::string const& path);
+
+    std::string _shown;
+    Context::BrowserFileReleaser _release;
+};
+
+class ColorInputImpl final : public FieldItemWidget<ui::ColorInputWidget> {
+public:
+    ColorInputImpl(Context& context, ui::ContainerWidget* parent);
+    void setValue(std::string_view value) override;
+    void setSwatches(std::vector<ui::ColorSwatch> const& swatches) override;
+    void setOnChange(std::function<void(std::string)> onChange) override { _onChange = std::move(onChange); }
+    void setOnCommit(std::function<void(std::string)> onCommit) override { _onCommit = std::move(onCommit); }
+    void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
+    [[nodiscard]] std::string shownText() const override;
+
+private:
+    /// @brief Reads text typed into the hex field: a colour is shown and reported, any other text is refused with
+    ///        its message and reports nothing.
+    /// @param text The text.
+    void typed(QString const& text);
+    /// @brief Shows a colour the user chose or typed, then reports it as a change and a commit.
+    /// @param colour The colour, `#rrggbb`.
+    void chosen(std::string const& colour);
+
+    std::function<void(std::string)> _onChange;
+    std::function<void(std::string)> _onCommit;
 };
 
 /// A path for a URL a file dialog or a drop gives: the local file of a `file:` URL, else the text itself.
@@ -282,6 +318,30 @@ public:
     ProgressImpl(Context& context, ui::ContainerWidget* parent);
     void setValue(std::optional<double> value) override;
     void setLabel(std::string_view label) override;
+};
+
+class ImageImpl final : public ItemWidget<ui::ImageWidget> {
+public:
+    ImageImpl(Context& context, ui::ContainerWidget* parent);
+    /// A ready picture over `kMaxImagePixels` is shown as failed, with its size as the reason; Qt Quick decodes the
+    /// rest off the main thread, from a `data:` URL.
+    void setSource(ui::ImageSource const& source) override;
+    void setAlt(std::string_view alt) override;
+    void setFit(ui::ImageFit fit) override;
+    void setScale(double scale) override;
+    void setRegions(std::vector<ui::ImageRegion> const& regions) override;
+    void setSelectedRegion(std::string_view regionId) override;
+    void setOnRegion(std::function<void(std::string)> onRegion) override { _onRegion = std::move(onRegion); }
+    void setOnClick(ui::Action onClick) override { _onClick = std::move(onClick); }
+    [[nodiscard]] std::string shownText() const override;
+
+private:
+    /// A press at a point of the picture, in its pixels: the region it falls in, else the click.
+    void pressed(QVariant const& point);
+
+    std::vector<ui::ImageRegion> _regions;
+    std::function<void(std::string)> _onRegion;
+    ui::Action _onClick;
 };
 
 class StepsImpl final : public ItemWidget<ui::StepsWidget> {
@@ -660,6 +720,45 @@ private:
     PageImpl* _page;
     ui::RegionGeometry _geometry;
     ui::Mm _contentHeight{};
+};
+
+class TreeImpl final : public ContainerItemWidget<ui::TreeWidget> {
+public:
+    TreeImpl(Context& context, ui::ContainerWidget* parent);
+    void setRows(std::vector<ui::TreeRow> const& rows) override;
+    void setSelected(std::optional<ui::Key> const& key) override;
+    void setLabel(std::string_view label) override;
+    void setMovable(bool movable) override { _movable = movable; }
+    void setOnToggle(std::function<void(ui::Key, bool)> onToggle) override { _onToggle = std::move(onToggle); }
+    void setOnSelect(std::function<void(ui::Key)> onSelect) override { _onSelect = std::move(onSelect); }
+    void setOnMove(std::function<void(ui::Key, ui::Key, ui::DropPosition)> onMove) override {
+        _onMove = std::move(onMove);
+    }
+
+protected:
+    /// A row's content is indented by the depth of the row at its place: shown again when a child comes, moves or
+    /// goes.
+    void adopted(ItemBase& child) override;
+    void moved() override;
+    void releasing(ItemBase& child) noexcept override;
+
+private:
+    /// Carries out what a key or a press does, handlers last: any of them may destroy the tree.
+    void apply(ui::TreeStep const& step);
+    void showIndexes() const;
+    /// Writes each child's depth by its place among the children, leaving out @p leaving, a child that is going; and
+    /// the revision the row marks read to find their child again.
+    void showDepths(ItemBase const* leaving = nullptr);
+
+    std::int64_t _revision = 0;
+
+    std::vector<ui::TreeRow> _rows;
+    std::optional<ui::Key> _selected;
+    std::optional<ui::Key> _focused;
+    bool _movable = false;
+    std::function<void(ui::Key, bool)> _onToggle;
+    std::function<void(ui::Key)> _onSelect;
+    std::function<void(ui::Key, ui::Key, ui::DropPosition)> _onMove;
 };
 
 class DropZoneImpl final : public ContainerItemWidget<ui::DropZoneWidget> {

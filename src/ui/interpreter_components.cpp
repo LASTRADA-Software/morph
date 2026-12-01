@@ -833,4 +833,191 @@ Node ScreenCore::lowerAll(std::span<DocNodePtr const> nodes, LowerCtx const& ctx
     return ui::column(std::move(holder));
 }
 
+namespace {
+
+/// @brief How many image fetches a screen runs at once; the rest wait in the order they were first asked for.
+constexpr std::size_t kMaxImageFetches = 4;
+
+/// @brief A picture that could not be had.
+/// @param reason Why.
+/// @return The source.
+[[nodiscard]] ImageSource failedSource(std::string reason) {
+    ImageSource source;
+    source.state = ImageSource::State::Failed;
+    source.reason = std::move(reason);
+    return source;
+}
+
+/// @brief A picture that has arrived.
+/// @param bytes     The encoded picture.
+/// @param mediaType Its media type; empty when not known.
+/// @return The source.
+[[nodiscard]] ImageSource readySource(std::string bytes, std::string mediaType) {
+    ImageSource source;
+    source.state = ImageSource::State::Ready;
+    source.bytes = imageBytes(std::move(bytes));
+    source.mediaType = std::move(mediaType);
+    return source;
+}
+
+}  // namespace
+
+ImageClaim::~ImageClaim() { follow({}); }
+
+void ImageClaim::follow(std::string const& reference) {
+    if (reference == _held) {
+        return;
+    }
+    // A claim outliving its screen has nothing to give back to.
+    bool const live = !_alive.expired();
+    std::string const previous = std::exchange(_held, reference);
+    if (!live) {
+        return;
+    }
+    if (!reference.empty()) {
+        _core->claimImage(reference);
+    }
+    if (!previous.empty()) {
+        _core->releaseImage(previous);
+    }
+}
+
+void ScreenCore::claimImage(std::string const& reference) {
+    auto const found = _images.find(reference);
+    if (found != _images.end()) {
+        ++found->second.claims;
+    }
+}
+
+void ScreenCore::releaseImage(std::string const& reference) {
+    auto const found = _images.find(reference);
+    if (found == _images.end() || found->second.claims == 0) {
+        return;
+    }
+    --found->second.claims;
+    if (found->second.claims != 0) {
+        return;
+    }
+    // Dropped on the owner's next turn: the image that gave the reference up may be mid-teardown, with its binding
+    // still reading the state, and a later claim in the same turn keeps it.
+    try {
+        runtime().owner().post([this, alive = std::weak_ptr<bool>{_alive}, reference] {
+            if (!alive.lock()) {
+                return;
+            }
+            auto const entry = _images.find(reference);
+            if (entry != _images.end() && entry->second.claims == 0) {
+                _images.erase(entry);
+            }
+        });
+    } catch (...) {
+        // Kept until the screen goes: a failed post costs memory, never a wrong picture.
+        morph::log::logError("morph::ui: an image's file could not be released; it is kept until the screen closes");
+    }
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the media type of inline bytes, then the path of the `file` key
+ImageSource ScreenCore::imageSourceOf(Value const& file, bool bytes, std::string const& mediaType,
+                                      std::string const& path, ImageClaim& claim) {
+    auto const failed = [this, &path, &claim](std::string const& reason) {
+        claim.follow({});
+        report(path, "image: " + reason);
+        return failedSource(reason);
+    };
+    if (file.isNull()) {
+        claim.follow({});
+        return {};
+    }
+    if (bytes) {
+        claim.follow({});
+        std::size_t const cap = session.options().maxInlineFileBytes;
+        std::size_t size = 0;
+        if (std::string const* const text = file.asString()) {
+            size = base64Size(*text);
+        } else if (ValueList const* const list = file.asList()) {
+            size = list->size();
+        }
+        if (size > cap) {
+            return failed(sizeText(size) + " is over the " + sizeText(cap) +
+                          " inline cap; serve it through the file store");
+        }
+        std::expected<std::string, std::string> decoded = inlineBytes(file);
+        if (!decoded) {
+            return failed(decoded.error());
+        }
+        return readySource(*std::move(decoded), mediaType);
+    }
+    std::string const* const ref = file.asString();
+    if (ref == nullptr) {
+        return failed("`file` is the text of a file reference; `from: \"bytes\"` takes inline bytes");
+    }
+    auto found = _images.find(*ref);
+    if (found == _images.end()) {
+        ImageFetch fetch;
+        fetch.source = std::make_unique<reactive::Signal<ImageSource>>(runtime(), ImageSource{});
+        fetch.path = path;
+        found = _images.emplace(*ref, std::move(fetch)).first;
+        _imageQueue.push_back(*ref);
+        // Started from the owner's next turn, not from the slot that asked: a host may answer at once, and the answer
+        // writes the state the slot is reading.
+        try {
+            runtime().owner().post([this, alive = std::weak_ptr<bool>{_alive}] {
+                if (alive.lock()) {
+                    pumpImages();
+                }
+            });
+        } catch (std::exception const& error) {
+            morph::log::logError(std::string{"morph::ui: an image fetch could not be scheduled: "} + error.what());
+            ImageSource const lost = failedSource("the fetch could not be scheduled");
+            report(path, "image: " + lost.reason);
+            runtime().untracked([&] { found->second.source->set(lost); });
+        }
+    }
+    claim.follow(*ref);
+    return found->second.source->get();
+}
+
+void ScreenCore::pumpImages() {
+    while (_imagesFetching < kMaxImageFetches && !_imageQueue.empty()) {
+        std::string const ref = std::move(_imageQueue.front());
+        _imageQueue.pop_front();
+        auto const found = _images.find(ref);
+        if (found == _images.end()) {
+            continue;
+        }
+        ++_imagesFetching;
+        // One-shot: a host that answers twice, or answers and then reports it could not, settles the fetch once.
+        auto const settled = std::make_shared<bool>(false);
+        auto const settle = [this, ref](std::expected<InlineFile, std::string> reply) {
+            auto const entry = _images.find(ref);
+            if (entry == _images.end()) {
+                return;
+            }
+            if (!reply) {
+                report(entry->second.path, "image: " + reply.error());
+            }
+            ImageSource source = reply ? readySource(std::move(reply->bytes), std::move(reply->mediaType))
+                                       : failedSource(std::move(reply.error()));
+            runtime().batch([&] { entry->second.source->set(std::move(source)); });
+        };
+        bool const started =
+            host != nullptr && host->fetchFile(Value{ref}, kMaxImageFileBytes,
+                                               [this, alive = std::weak_ptr<bool>{_alive}, settled,
+                                                settle](std::expected<InlineFile, std::string> reply) {
+                                                   if (*settled || !alive.lock()) {
+                                                       return;
+                                                   }
+                                                   *settled = true;
+                                                   --_imagesFetching;
+                                                   settle(std::move(reply));
+                                                   pumpImages();
+                                               });
+        if (!started && !*settled) {
+            *settled = true;
+            --_imagesFetching;
+            settle(std::unexpected(std::string{"this client cannot fetch files"}));
+        }
+    }
+}
+
 }  // namespace morph::ui::detail

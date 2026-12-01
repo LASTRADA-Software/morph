@@ -500,6 +500,8 @@ add_library(morph ${_morph_library_type}
     src/ui/interpreter_fixed_grid.cpp
     src/ui/interpreter_collections.cpp
     src/ui/interpreter_rows.cpp
+    src/ui/tree.cpp
+    src/ui/interpreter_tree.cpp
     src/ui/interpreter_table_actions.cpp
     src/ui/interpreter_table_layout.cpp
     src/ui/interpreter_table_model.cpp
@@ -521,6 +523,7 @@ add_library(morph ${_morph_library_type}
     src/ui/table_views.cpp
     src/forms/field_control.cpp
     src/forms/form_session.cpp
+    src/forms/schema_compare.cpp
     src/table/description.cpp
     src/table/edits.cpp
     src/table/level_cache.cpp
@@ -654,6 +657,7 @@ target_sources(morph
         include/morph/core/action_guard.hpp
         include/morph/core/action_refusal.hpp
         include/morph/core/registry.hpp
+        include/morph/core/record_info.hpp
         include/morph/core/records.hpp
         include/morph/core/effects.hpp
         include/morph/core/change_types.hpp
@@ -678,6 +682,7 @@ target_sources(morph
         include/morph/forms/field_errors.hpp
         include/morph/forms/forms.hpp
         include/morph/forms/blank_as.hpp
+        include/morph/forms/schema_compare.hpp
         include/morph/forms/version.hpp
         include/morph/forms/choice.hpp
         include/morph/forms/i18n.hpp
@@ -719,8 +724,10 @@ target_sources(morph
         include/morph/ui/alignment.hpp
         include/morph/ui/date_pattern.hpp
         include/morph/ui/input_emphasis.hpp
+        include/morph/ui/hex_color.hpp
         include/morph/ui/text_align.hpp
         include/morph/ui/text_cursor.hpp
+        include/morph/ui/tree.hpp
         include/morph/ui/button_emphasis.hpp
         include/morph/ui/control_shape.hpp
         include/morph/ui/banner_action_style.hpp

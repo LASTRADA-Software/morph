@@ -82,12 +82,18 @@ public:
     [[nodiscard]] ui::LayoutHints const& layout() const noexcept { return _layout; }
     void applyDragKey(std::optional<ui::Key> const& key);
     [[nodiscard]] std::optional<ui::Key> const& dragKey() const noexcept { return _dragKey; }
-    void applyDropHandler(std::function<bool(ui::Key const&)> accepts, std::function<void(ui::Key)> onDrop);
+    void applyDropTarget(std::function<bool(ui::Key const&)> accepts,
+                         std::function<void(ui::Key, ui::DropPosition)> onDrop, ui::DropPositions const& positions);
+    [[nodiscard]] ui::DropPositions const& dropPositions() const noexcept { return _dropPositions; }
+    /// The axis of the list this widget is an entry of: the stack that holds it; none outside one.
+    [[nodiscard]] std::optional<ui::Axis> listAxis() const;
+    /// The axis a stack arranges its children along; none for any other widget.
+    [[nodiscard]] virtual std::optional<ui::Axis> arrangesAlong() const { return std::nullopt; }
     [[nodiscard]] bool isDropTarget() const noexcept { return static_cast<bool>(_onDrop); }
     /// Whether a drop of @p key lands here: a drop target whose `accepts` is empty or holds.
     [[nodiscard]] bool accepts(ui::Key const& key) const;
-    /// Calls the drop handler with @p key.
-    void drop(ui::Key key) const;
+    /// Calls the drop handler with @p key and @p position.
+    void drop(ui::Key key, ui::DropPosition position) const;
 
     /// Keeps the name, role and test id. A terminal has no assistive technology to tell them to; the test id is how
     /// a probe finds the widget.
@@ -270,7 +276,8 @@ private:
     ui::LayoutHints _layout{};
     std::optional<ui::Key> _dragKey;
     std::function<bool(ui::Key const&)> _accepts;
-    std::function<void(ui::Key)> _onDrop;
+    std::function<void(ui::Key, ui::DropPosition)> _onDrop;
+    ui::DropPositions _dropPositions{};
     std::string _accessibleName;
     std::string _accessibleRole;
     std::string _testId;
@@ -423,8 +430,10 @@ public:
     void setEnabled(bool enabled) override { this->applyEnabled(enabled); }
     void setLayout(ui::LayoutHints const& hints) override { this->applyLayout(hints); }
     void setDragKey(std::optional<ui::Key> const& key) override { this->applyDragKey(key); }
-    void setDropHandler(std::function<bool(ui::Key const&)> accepts, std::function<void(ui::Key)> onDrop) override {
-        this->applyDropHandler(std::move(accepts), std::move(onDrop));
+    void setDropTarget(std::function<bool(ui::Key const&)> accepts,
+                       std::function<void(ui::Key, ui::DropPosition)> onDrop,
+                       ui::DropPositions const& positions) override {
+        this->applyDropTarget(std::move(accepts), std::move(onDrop), positions);
     }
     void setAccessibleName(std::string_view name) override { this->applyAccessibleName(name); }
     void setAccessibleRole(std::string_view role) override { this->applyAccessibleRole(role); }
@@ -598,8 +607,10 @@ public:
     void setEnabled(bool enabled) override { applyEnabled(enabled); }
     void setLayout(ui::LayoutHints const& hints) override { applyLayout(hints); }
     void setDragKey(std::optional<ui::Key> const& key) override { applyDragKey(key); }
-    void setDropHandler(std::function<bool(ui::Key const&)> accepts, std::function<void(ui::Key)> onDrop) override {
-        applyDropHandler(std::move(accepts), std::move(onDrop));
+    void setDropTarget(std::function<bool(ui::Key const&)> accepts,
+                       std::function<void(ui::Key, ui::DropPosition)> onDrop,
+                       ui::DropPositions const& positions) override {
+        applyDropTarget(std::move(accepts), std::move(onDrop), positions);
     }
     void setAccessibleName(std::string_view name) override { applyAccessibleName(name); }
     void setAccessibleRole(std::string_view role) override { applyAccessibleRole(role); }

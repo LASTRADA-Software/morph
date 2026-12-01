@@ -317,6 +317,139 @@ void BadgeImpl::remove() {
     handler();
 }
 
+void ImageImpl::setSource(ui::ImageSource const& source) {
+    _source = source;
+    refresh();
+}
+
+void ImageImpl::setAlt(std::string_view alt) {
+    _alt = std::string{alt};
+    refresh();
+}
+
+void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
+    _regions = regions;
+    _cursor = std::min(_cursor, _regions.empty() ? std::size_t{0} : _regions.size() - 1);
+    refresh();
+}
+
+void ImageImpl::setSelectedRegion(std::string_view regionId) {
+    _selected = std::string{regionId};
+    refresh();
+}
+
+std::string ImageImpl::headline() const {
+    switch (_source.state) {
+        case ui::ImageSource::State::Loading:
+            return "[loading: " + _alt + "]";
+        case ui::ImageSource::State::Failed:
+            return "[image failed: " + _alt + (_source.reason.empty() ? std::string{} : " (" + _source.reason + ")") +
+                   "]";
+        case ui::ImageSource::State::Ready:
+        default:
+            break;
+    }
+    return _alt.empty() ? std::string{"[image]"} : "[image: " + _alt + "]";
+}
+
+std::string ImageImpl::regionRow(std::size_t index) const {
+    ui::ImageRegion const& region = _regions.at(index);
+    std::string const marks =
+        std::string{hasFocus() && index == _cursor ? '>' : ' '} + (region.id == _selected ? '*' : ' ');
+    return marks + "[" + (region.label.empty() ? region.id : region.label) + "]";
+}
+
+::core::tui::Size ImageImpl::naturalSize() const {
+    int width = displayWidth(headline());
+    int rows = 1;
+    if (regionsShown()) {
+        for (std::size_t index = 0; index < _regions.size(); ++index) {
+            width = std::max(width, displayWidth(regionRow(index)));
+        }
+        rows += static_cast<int>(_regions.size());
+    }
+    return {.width = width, .height = rows};
+}
+
+void ImageImpl::paint(::core::tui::Canvas& canvas) {
+    auto const& theme = canvas.theme();
+    bool const shown = _source.state == ui::ImageSource::State::Ready;
+    canvas.putString(0, 0, headline(), shown ? theme.textNormal : theme.textMuted);
+    if (!regionsShown()) {
+        return;
+    }
+    for (std::size_t index = 0; index < _regions.size(); ++index) {
+        ::core::tui::Style style = actionable() ? theme.buttonNormal : theme.buttonDisabled;
+        if (hasFocus() && index == _cursor) {
+            style = theme.buttonFocused;
+        }
+        canvas.putString(static_cast<int>(index) + 1, 0, regionRow(index), style);
+    }
+}
+
+EventResult ImageImpl::key(::core::tui::KeyEvent const& key) {
+    if (regionsShown() && !_regions.empty()) {
+        if (isPlainKey(key, KeyCode::Up) && _cursor > 0) {
+            --_cursor;
+            refresh();
+            return EventResult::Handled;
+        }
+        if (isPlainKey(key, KeyCode::Down) && _cursor + 1 < _regions.size()) {
+            ++_cursor;
+            refresh();
+            return EventResult::Handled;
+        }
+    }
+    if (isActivation(key) && wantsFocus()) {
+        activate();
+        return EventResult::Handled;
+    }
+    return EventResult::Ignored;
+}
+
+// A press does nothing until the picture is ready. With regions shown it reports the one the cursor is on, and never
+// falls back to the click: that is a press that hit no region.
+void ImageImpl::activate() {
+    if (!actionable() || !regionsShown()) {
+        return;
+    }
+    if (!_regions.empty()) {
+        if (_onRegion) {
+            report(_cursor);
+        }
+        return;
+    }
+    auto const handler = _onClick;
+    if (handler) {
+        handler();
+    }
+}
+
+// A row of a region reports it, and the first row, which stands for the picture, is a press that hit no region.
+void ImageImpl::click(::core::tui::Point cell) {
+    if (!actionable() || !regionsShown()) {
+        return;
+    }
+    if (cell.y >= 1 && static_cast<std::size_t>(cell.y) <= _regions.size()) {
+        _cursor = static_cast<std::size_t>(cell.y) - 1;
+        if (_onRegion) {
+            report(_cursor);
+        }
+        return;
+    }
+    auto const handler = _onClick;
+    if (handler) {
+        handler();
+    }
+}
+
+void ImageImpl::report(std::size_t index) {
+    auto const handler = _onRegion;
+    if (handler) {
+        handler(_regions.at(index).id);
+    }
+}
+
 void ProgressImpl::setValue(std::optional<double> value) {
     _value = value;
     refresh();

@@ -102,12 +102,17 @@ TEST_CASE("bookmarks screens: archiving the selection is one bulk mutation", "[b
     createBookmark(harness, "https://example.org/b", 2);
     int const table = harness.find("Table", "bookmarks").value();
     std::vector<morph::ui::Key> selected;
-    for (int const row : harness.backend().children(table)) {
-        if (harness.backend().hasProp(row, "rowKey")) {
-            selected.emplace_back(std::stoll(harness.backend().prop(row, "rowKey")));
+    // The count and the table's rows come from separate refreshes, so "2 bookmarks" can show before the second row.
+    auto const keyedRows = [&harness, table, &selected] {
+        selected.clear();
+        for (int const row : harness.backend().children(table)) {
+            if (harness.backend().hasProp(row, "rowKey")) {
+                selected.emplace_back(std::stoll(harness.backend().prop(row, "rowKey")));
+            }
         }
-    }
-    REQUIRE(selected.size() == 2U);
+        return selected.size() == 2U;
+    };
+    REQUIRE(harness.waitFor(keyedRows));
     harness.backend().selectRows(table, selected);
     harness.click("archiveSelected");
     bool const archived = harness.waitForText("count", "0 bookmarks");

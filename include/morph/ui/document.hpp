@@ -136,6 +136,9 @@ struct Catalog {
 struct LoadOptions {
     /// @brief The catalog facts.
     Catalog catalog;
+    /// @brief The forms and functions the document's expressions may use. A document that uses one outside it is
+    ///        refused at load, at the expression's path (`checkExpression`). `full()` by default.
+    ExpressionProfile profile = ExpressionProfile::full();
 };
 
 /// @brief How a model alias binds its instance (spec 5 §5).

@@ -25,6 +25,14 @@ namespace gallery {
 
 namespace ui = morph::ui::author;
 
+namespace {
+
+// A 4x2 PNG, blue on the left half and amber on the right, inlined so the gallery needs no file store.
+constexpr char const* kSwatchPng =
+    "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAFUlEQVR4nGOQz38NRF/ncQMRAzIHAJ+CDF2TtgxOAAAAAElFTkSuQmCC";
+
+}  // namespace
+
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static): the bridge calls an action on a model instance.
 std::vector<Fact> GalleryModel::execute(ListFacts const& /*action*/) const {
     return {Fact{.id = 1, .label = "Kinds", .value = "34"},
@@ -50,8 +58,11 @@ ui::Screen homeScreen() {
         auto flavour = screen.state("flavour", std::string{"plain"});
         auto checked = screen.state("checked", false);
         auto level = screen.state("level", std::int64_t{3});
+        auto part = screen.state("part", std::int64_t{0});
         auto when = screen.state<std::string>("when");
         auto picked = screen.state<std::string>("picked");
+        auto colour = screen.state("colour", std::string{"#1f6feb"});
+        auto half = screen.state<std::string>("half");
         auto density = screen.choicePoint("density", {"comfortable", "compact"}, "comfortable");
         auto swatch = screen.component(
             "Swatch", {.host = "GallerySwatch", .version = 1, .fallback = ui::badge("Swatch", "info")});
@@ -84,7 +95,31 @@ ui::Screen homeScreen() {
                          .max = 10,
                          .step = 1,
                          .onChange = ui::set(level, ui::event())}),
-             ui::filePicker({.label = "File", .onPick = ui::set(picked, ui::event())})},
+             ui::filePicker({.label = "File", .onPick = ui::set(picked, ui::event())}),
+             ui::colorInput({.value = colour,
+                             .label = "Colour",
+                             .swatches = ui::list({"#1f6feb", "#f59e0b"}),
+                             .onChange = ui::set(colour, ui::event())})
+                 .testId("colour"),
+             ui::image(
+                 {.file = kSwatchPng,
+                  .from = "bytes",
+                  .type = "image/png",
+                  .alt = "Two colour halves",
+                  .fit = "none",
+                  .scale = 16,
+                  .regions = ui::list(
+                      {ui::obj(
+                           {{"id", "blue"}, {"x", 0}, {"y", 0}, {"width", 2}, {"height", 2}, {"label", "Blue half"}}),
+                       ui::obj({{"id", "amber"},
+                                {"x", 2},
+                                {"y", 0},
+                                {"width", 2},
+                                {"height", 2},
+                                {"label", "Amber half"}})}),
+                  .selectedRegion = half,
+                  .onRegion = ui::set(half, ui::event())})
+                 .testId("halves")},
             {.title = "Inputs", .padding = 2});
 
         auto const layout =
@@ -118,6 +153,19 @@ ui::Screen homeScreen() {
                         .selectionMode = ui::Selection::Single})
                  .a11y("Facts")
                  .testId("facts"),
+             ui::tree(ui::list({ui::obj({{"id", std::int64_t{1}},
+                                         {"label", "Layout"},
+                                         {"kids", ui::list({ui::obj({{"id", std::int64_t{2}}, {"label", "column"}}),
+                                                            ui::obj({{"id", std::int64_t{3}}, {"label", "row"}})})}}),
+                                ui::obj({{"id", std::int64_t{4}}, {"label", "Inputs"}})}),
+                      {.key = ui::row("id"),
+                       .nested = ui::row("kids"),
+                       .expanded = ui::list({std::int64_t{1}}),
+                       .selected = part,
+                       .label = "Kinds",
+                       .onSelect = ui::set(part, ui::event())},
+                      [](ui::RowScope& /*row*/) { return ui::text({.text = ui::row("label")}); })
+                 .testId("kinds"),
              ui::keyValue(facts.value())});
 
         auto feedback = ui::column(

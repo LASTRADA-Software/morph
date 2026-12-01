@@ -61,8 +61,23 @@ public:
 
     /// @brief Makes the widget a drop target.
     /// @param accepts Whether a dragged key may be dropped here; the backend asks before highlighting.
-    /// @param onDrop Called with the key on a drop that `accepts` allowed.
-    virtual void setDropHandler(std::function<bool(Key const&)> accepts, std::function<void(Key)> onDrop) = 0;
+    /// @param onDrop Called with the key and the position on a drop that `accepts` allowed.
+    /// @param positions The positions the target takes; the backend splits the target with `dropPositionAt`, along
+    ///        the axis of the stack it is in or vertically when it is in none, and draws an insertion line for
+    ///        `Before` and `After` and the target's highlight for `Into`.
+    virtual void setDropTarget(std::function<bool(Key const&)> accepts, std::function<void(Key, DropPosition)> onDrop,
+                               DropPositions const& positions) = 0;
+
+    /// @brief Makes the widget a drop target that takes a drop onto itself only.
+    /// @param accepts Whether a dragged key may be dropped here; the backend asks before highlighting.
+    /// @param onDrop Called with the key on a drop that `accepts` allowed; empty makes no drop target.
+    void setDropHandler(std::function<bool(Key const&)> accepts, std::function<void(Key)> onDrop) {
+        std::function<void(Key, DropPosition)> positioned;
+        if (onDrop) {
+            positioned = [onDrop = std::move(onDrop)](Key key, DropPosition /*position*/) { onDrop(std::move(key)); };
+        }
+        setDropTarget(std::move(accepts), std::move(positioned), DropPositions{});
+    }
 
     /// @brief Sets the name assistive technology reads for the widget.
     /// @param name The accessible name; empty leaves the widget's own text as its name.
@@ -1356,6 +1371,37 @@ public:
     virtual void setOnCommit(std::function<void(std::int64_t)> onCommit) = 0;
 };
 
+/// @brief A colour: a preview, a hex field and a row of swatches.
+///
+/// The hex field reads `#rrggbb` or `rrggbb` in either case (`parseHexColor`). Text that is not a colour is shown with
+/// `notAColorMessage` under the field and reported nowhere; the value shown stays the one last set. A colour the user
+/// entered or chose is shown as `#rrggbb` in lower case, then reported through `onChange` and `onCommit`.
+class ColorInputWidget : public FieldWidget {
+public:
+    /// @brief Shows a colour. Never calls a handler.
+    /// @param value The colour, `#rrggbb`; empty shows none.
+    virtual void setValue(std::string_view value) = 0;
+
+    /// @brief Replaces the swatches, in order. Never calls a handler.
+    /// @param swatches The swatches; empty shows none.
+    virtual void setSwatches(std::vector<ColorSwatch> const& swatches) = 0;
+
+    /// @brief Sets what a user edit calls, with the colour entered or chosen.
+    /// @param onChange The handler; empty does nothing.
+    virtual void setOnChange(std::function<void(std::string)> onChange) = 0;
+
+    /// @brief Sets what a commit calls, with the colour: Enter or leaving the hex field after an edit, or a swatch's
+    ///        press. It runs after `onChange` for the same colour.
+    /// @param onCommit The handler; empty does nothing.
+    virtual void setOnCommit(std::function<void(std::string)> onCommit) = 0;
+
+    /// @brief Sets the field's label, and whether the input draws it as a visible caption above its control.
+    ///        Without `shown`, the caption is drawn elsewhere (a form's cell), or not at all.
+    /// @param label The label, UTF-8.
+    /// @param shown Whether the input shows it.
+    virtual void setCaption(std::string_view label, bool shown) = 0;
+};
+
 /// @brief A file path field, in the mode fixed at creation.
 class FilePickerWidget : public FieldWidget {
 public:
@@ -1366,6 +1412,89 @@ public:
     /// @brief Sets what a user pick calls, with the path.
     /// @param onPicked The handler; empty does nothing.
     virtual void setOnPicked(std::function<void(std::string)> onPicked) = 0;
+};
+
+/// @brief A picture with clickable regions over it.
+///
+/// While the source is `Loading`, and when it is `Failed`, the widget shows its alternative text muted. A picture over
+/// `kMaxImagePixels` is not decoded: the widget treats it as failed, with a reason that names its size. A region is a
+/// transparent hit area over the fitted picture; the selected one is outlined as focus is, each is focusable in list
+/// order and named by its label, and Enter or Space on a focused one reports it. A press on the picture reports the
+/// topmost region it falls in (`imageRegionAt`), else `onClick`.
+class ImageWidget : public Widget {
+public:
+    /// @brief Shows a picture, or what stands in for it. Never calls a handler.
+    /// @param source The source.
+    virtual void setSource(ImageSource const& source) = 0;
+
+    /// @brief Sets the text alternative.
+    /// @param alt The text, UTF-8; empty marks the picture decorative.
+    virtual void setAlt(std::string_view alt) = 0;
+
+    /// @brief Sets how the picture is fitted. The mount calls it once, only for a fit other than `Contain`.
+    /// @param fit The fit.
+    virtual void setFit(ImageFit fit) = 0;
+
+    /// @brief Sets the factor `Width` and `None` multiply the picture's size by. The mount calls it only when the
+    ///        scale is bound or not 1.
+    /// @param scale The factor; positive.
+    virtual void setScale(double scale) = 0;
+
+    /// @brief Replaces the regions, in list order. Never calls a handler.
+    /// @param regions The regions; empty shows none.
+    virtual void setRegions(std::vector<ImageRegion> const& regions) = 0;
+
+    /// @brief Marks one region as selected. Never calls a handler.
+    /// @param regionId The region's id; empty marks none.
+    virtual void setSelectedRegion(std::string_view regionId) = 0;
+
+    /// @brief Sets what a press on a region, or Enter or Space on a focused one, calls, with the region's id.
+    /// @param onRegion The handler; empty does nothing.
+    virtual void setOnRegion(std::function<void(std::string)> onRegion) = 0;
+
+    /// @brief Sets what a press that hits no region calls.
+    /// @param onClick The handler; empty does nothing.
+    virtual void setOnClick(Action onClick) = 0;
+};
+
+/// @brief A hierarchy of rows: the visible rows flattened depth first, each drawn indented by its depth with a
+///        disclosure control when it has children.
+///
+/// The widget's children are the rows' content, in order, and `setRows` describes the same rows in the same order;
+/// the two arrive in one turn, and a widget that is shown between them draws the rows both have. The widget is one
+/// tab stop with roving focus, and its keys are those of `treeStep`. Its accessible role is a tree, each row a tree
+/// item that is expandable, expanded and selected as the row is, and that says its level and its place among the
+/// rows where the toolkit has no field for them. Nothing it reports changes what it shows until the next `setRows`.
+class TreeWidget : public ContainerWidget {
+public:
+    /// @brief Describes the visible rows. Never calls a handler.
+    /// @param rows One entry per child, in the children's order.
+    virtual void setRows(std::vector<TreeRow> const& rows) = 0;
+
+    /// @brief Marks the selected row. Never calls a handler.
+    /// @param key The row's key; disengaged selects none, and a key no row has marks none.
+    virtual void setSelected(std::optional<Key> const& key) = 0;
+
+    /// @brief Sets the accessible name. Never calls a handler.
+    /// @param label The name; empty leaves the tree unnamed.
+    virtual void setLabel(std::string_view label) = 0;
+
+    /// @brief Allows moving rows from the keyboard (Ctrl+Up, Down, Left and Right), as `treeStep` says.
+    /// @param movable Whether the keyboard moves rows; a new tree does not.
+    virtual void setMovable(bool movable) = 0;
+
+    /// @brief Sets the handler of a user opening or closing a row.
+    /// @param onToggle Called with the row's key and whether it is now open; empty clears it.
+    virtual void setOnToggle(std::function<void(Key, bool)> onToggle) = 0;
+
+    /// @brief Sets the handler of a user selecting a row.
+    /// @param onSelect Called with the row's key; empty clears it.
+    virtual void setOnSelect(std::function<void(Key)> onSelect) = 0;
+
+    /// @brief Sets the handler of a user moving a row from the keyboard.
+    /// @param onMove Called with the moved row's key, the key of the row it goes beside or into, and where; empty
+    ///        clears it.
+    virtual void setOnMove(std::function<void(Key, Key, DropPosition)> onMove) = 0;
 };
 
 /// @brief A message across the top of a region, with an optional action button and an optional dismissal.
@@ -1894,6 +2023,21 @@ public:
     /// @return The widget.
     [[nodiscard]] virtual std::unique_ptr<FilePickerWidget> createFilePicker(ContainerWidget* parent,
                                                                              FilePickerMode mode) = 0;
+
+    /// @brief Makes a colour field.
+    /// @param parent The container to append to, or null for a root.
+    /// @return The widget.
+    [[nodiscard]] virtual std::unique_ptr<ColorInputWidget> createColorInput(ContainerWidget* parent) = 0;
+
+    /// @brief Makes a picture.
+    /// @param parent The container to append to, or null for a root.
+    /// @return The widget.
+    [[nodiscard]] virtual std::unique_ptr<ImageWidget> createImage(ContainerWidget* parent) = 0;
+
+    /// @brief Makes a tree.
+    /// @param parent The container to append to, or null for a root.
+    /// @return The widget.
+    [[nodiscard]] virtual std::unique_ptr<TreeWidget> createTree(ContainerWidget* parent) = 0;
 
     /// @brief Makes a banner.
     /// @param parent The container to append to, or null for a root.

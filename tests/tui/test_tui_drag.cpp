@@ -13,6 +13,7 @@
 #include <morph/ui/view.hpp>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tui/container_widgets.hpp"
@@ -84,6 +85,17 @@ WidgetBase const* ownerAt(Harness& harness, ::core::tui::Point cell) {
 /// The first cell of where @p widget was drawn last.
 ::core::tui::Point cornerOf(ui::Widget const& widget) {
     return WidgetBase::of(widget).view().screenBounds().position();
+}
+
+/// The display column of byte @p offset in @p row: the rows are UTF-8 and each glyph the tests look at is one cell.
+std::size_t displayColumnOf(std::string const& row, std::size_t offset) {
+    std::size_t columns = 0;
+    for (std::size_t at = 0; at < offset; ++at) {
+        if ((static_cast<unsigned char>(row.at(at)) & 0xC0U) != 0x80U) {
+            ++columns;
+        }
+    }
+    return columns;
 }
 
 }  // namespace
@@ -655,4 +667,131 @@ TEST_CASE("tui drag: Esc inside an open dialog ends the drag, and only the next 
     CHECK(dropped == 0);
     static_cast<void>(harness.key(core::tui::KeyCode::Escape));
     CHECK(dismissals == 1);
+}
+
+TEST_CASE(
+    "tui drag: a target in a row that takes before and after draws an insertion line on the edge it is dropped at",
+    "[tui][drag]") {
+    Harness harness{30, 8};
+    Board board{harness};
+    std::vector<ui::DropPosition> landed;
+    board.done->setDropTarget([](ui::Key const&) { return true; },
+                              [&](ui::Key const&, ui::DropPosition position) { landed.push_back(position); },
+                              ui::DropPositions{.before = true, .after = true, .into = false});
+    static_cast<void>(harness.draw());
+    auto const bounds = WidgetBase::of(*board.done).view().screenBounds();
+    // The board is a row, so the target is split along its width and the line runs down the edge.
+    auto const lineColumns = [](std::vector<std::string> const& rows) {
+        std::vector<std::size_t> columns;
+        for (auto const& row : rows) {
+            auto const found = row.find("\xe2\x94\x83");
+            if (found != std::string::npos) {
+                columns.push_back(displayColumnOf(row, found));
+            }
+        }
+        return columns;
+    };
+    harness.sgr("\x1b[<0;1;1M");
+    harness.sgr(report(32, {.x = bounds.x + 1, .y = bounds.y}, 'M'));
+    auto const before = lineColumns(harness.draw());
+    REQUIRE_FALSE(before.empty());
+    CHECK(std::cmp_equal(before.front(), bounds.x));
+    harness.sgr(report(32, {.x = bounds.x + bounds.width - 2, .y = bounds.y}, 'M'));
+    auto const after = lineColumns(harness.draw());
+    REQUIRE_FALSE(after.empty());
+    CHECK(std::cmp_equal(after.front(), bounds.x + bounds.width - 1));
+    harness.sgr(report(0, {.x = bounds.x + bounds.width - 2, .y = bounds.y}, 'm'));
+    CHECK(landed == std::vector<ui::DropPosition>{ui::DropPosition::After});
+}
+
+namespace {
+
+// A column holding a draggable card and a target of the given text, which takes @p positions and records where drops
+// land.
+struct ListTarget {
+    ListTarget(Harness& harness, std::string const& text, ui::DropPositions positions)
+        : column{harness.make<StackImpl>(nullptr, ui::Axis::Vertical)},
+          card{harness.make<TextImpl>(column.get())},
+          target{harness.make<TextImpl>(column.get())} {
+        card->setText("card");
+        card->setDragKey(key(7));
+        target->setText(text);
+        target->setDropTarget([](ui::Key const&) { return true; },
+                              [this](ui::Key const&, ui::DropPosition position) { landed.push_back(position); },
+                              positions);
+    }
+
+    /// Drags the card onto @p cell and releases it there; returns what was drawn just before the release.
+    std::vector<std::string> dragTo(Harness& harness, ::core::tui::Point cell) {
+        harness.sgr(report(0, {.x = 0, .y = 0}, 'M'));
+        harness.sgr(report(32, {.x = 1, .y = 0}, 'M'));
+        harness.sgr(report(32, cell, 'M'));
+        auto const drawn = harness.draw();
+        harness.sgr(report(0, cell, 'm'));
+        return drawn;
+    }
+
+    std::unique_ptr<StackImpl> column;
+    std::unique_ptr<TextImpl> card;
+    std::unique_ptr<TextImpl> target;
+    std::vector<ui::DropPosition> landed;
+};
+
+}  // namespace
+
+TEST_CASE("tui drag: the first cell of a target can be before and the last after, whatever its size", "[tui][drag]") {
+    Harness harness{30, 8};
+    ListTarget list{harness, "one\ntwo", {.before = true, .after = true, .into = true}};
+    static_cast<void>(harness.draw());
+    auto const bounds = WidgetBase::of(*list.target).view().screenBounds();
+    REQUIRE(bounds.height == 2);
+    static_cast<void>(list.dragTo(harness, {.x = bounds.x + 1, .y = bounds.y}));
+    static_cast<void>(list.dragTo(harness, {.x = bounds.x + 1, .y = bounds.y + 1}));
+    CHECK(list.landed == std::vector<ui::DropPosition>{ui::DropPosition::Before, ui::DropPosition::After});
+}
+
+TEST_CASE("tui drag: a target of three cells that takes into has its middle cell for into", "[tui][drag]") {
+    Harness harness{30, 8};
+    ListTarget list{harness, "one\ntwo\nthree", {.before = true, .after = true, .into = true}};
+    static_cast<void>(harness.draw());
+    auto const bounds = WidgetBase::of(*list.target).view().screenBounds();
+    REQUIRE(bounds.height == 3);
+    for (int row = 0; row < 3; ++row) {
+        static_cast<void>(list.dragTo(harness, {.x = bounds.x + 1, .y = bounds.y + row}));
+    }
+    CHECK(list.landed ==
+          std::vector<ui::DropPosition>{ui::DropPosition::Before, ui::DropPosition::Into, ui::DropPosition::After});
+}
+
+TEST_CASE("tui drag: a one-cell target is split across its list's axis", "[tui][drag]") {
+    Harness harness{30, 8};
+    ListTarget list{harness, "one", {.before = true, .after = true, .into = false}};
+    static_cast<void>(harness.draw());
+    auto const bounds = WidgetBase::of(*list.target).view().screenBounds();
+    REQUIRE(bounds.height == 1);
+    REQUIRE(bounds.width >= 4);
+    static_cast<void>(list.dragTo(harness, {.x = bounds.x, .y = bounds.y}));
+    static_cast<void>(list.dragTo(harness, {.x = bounds.x + bounds.width - 1, .y = bounds.y}));
+    CHECK(list.landed == std::vector<ui::DropPosition>{ui::DropPosition::Before, ui::DropPosition::After});
+}
+
+TEST_CASE("tui drag: a target in a column draws its insertion line across the target's leading or trailing row",
+          "[tui][drag]") {
+    Harness harness{30, 8};
+    ListTarget list{harness, "one\ntwo", {.before = true, .after = true, .into = false}};
+    static_cast<void>(harness.draw());
+    auto const bounds = WidgetBase::of(*list.target).view().screenBounds();
+    auto const lineRows = [](std::vector<std::string> const& rows) {
+        std::vector<int> found;
+        for (std::size_t row = 0; row < rows.size(); ++row) {
+            if (rows.at(row).contains("\xe2\x94\x81\xe2\x94\x81\xe2\x94\x81\xe2\x94\x81")) {
+                found.push_back(static_cast<int>(row));
+            }
+        }
+        return found;
+    };
+    auto const before = list.dragTo(harness, {.x = bounds.x + 1, .y = bounds.y});
+    CHECK(lineRows(before) == std::vector<int>{bounds.y});
+    auto const after = list.dragTo(harness, {.x = bounds.x + 1, .y = bounds.y + 1});
+    CHECK(lineRows(after) == std::vector<int>{bounds.y + 1});
 }

@@ -525,13 +525,15 @@ void FileTransfer::upload(FileInfo info, std::string bytes, std::string model, s
 }
 
 void FileTransfer::download(std::string ref, std::function<void(double)> progress,
-                            std::function<void(std::expected<DownloadedFile, std::string>)> done) const {
+                            std::function<void(std::expected<DownloadedFile, std::string>)> done,
+                            std::size_t maxBytes) const {
     auto const run = std::make_shared<Download>(Download{
         .shared = _shared,
         .ref = std::move(ref),
         .file = {},  // NOLINT(readability-trailing-comma): the last designator is empty braces.
         .progress = std::move(progress),
         .done = std::move(done),
+        .maxBytes = maxBytes,
     });
     readChunk(run);
 }
@@ -606,23 +608,24 @@ void FileTransfer::readChunk(std::shared_ptr<Download> const& run) {
             bytes = ::morph::session::detail::base64UrlDecode(*reply->data);
         }
         if (!bytes) {
-            if (run->done) {
-                run->done(std::unexpected(reply ? std::string{"the ui-file read reply is malformed"}
-                                                : std::move(reply.error())));
-            }
+            run->finish(std::unexpected(reply ? std::string{"the ui-file read reply is malformed"}
+                                              : std::move(reply.error())));
             return;
         }
         run->file.bytes += *bytes;
         run->file.name = reply->name.value_or("");
         run->file.type = reply->type.value_or("");
         std::size_t const total = *reply->total;
+        if (total > run->maxBytes) {
+            run->finish(std::unexpected("the file is " + std::to_string(total) + " bytes, over the " +
+                                        std::to_string(run->maxBytes) + "-byte limit"));
+            return;
+        }
         if (run->progress && total > 0) {
             run->progress(static_cast<double>(run->file.bytes.size()) / static_cast<double>(total));
         }
         if (run->file.bytes.size() >= total || bytes->empty()) {
-            if (run->done) {
-                run->done(std::move(run->file));
-            }
+            run->finish(std::move(run->file));
             return;
         }
         readChunk(run);

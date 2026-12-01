@@ -48,7 +48,8 @@ the mount drives are [`backend_contract.md`](backend_contract.md); the frontend 
 | `layout` | `LayoutHints{width, height, minWidth, maxWidth, minHeight, maxHeight, alignSelf, bleed}` | content × content, unbounded, the container's alignment | Set once. `Sizing::content()`, `fixed(units)`, `stretch(weight)` or `percent(n)` per dimension, in backend units (a character cell on the TUI); a `percent` (n from 1 to 100) is that share of the container's width inside its padding, gaps and a splitter's handles not taken off first, and sizes a width only, along a row that does not wrap or as a horizontal splitter's pane (the mount refuses it anywhere else, and as a height, a grid track or a table column, with `std::logic_error`; the bounds clamp it as they do every sizing, so a pane is usually a percent with a `maxWidth`); each bound an optional number of units the extent is clamped into, whatever the sizing; `alignSelf`, an optional `Align` that places the widget across its stack's or grid row's axis in place of the container's. The mount refuses (`std::logic_error`, naming the node's test id) a negative bound, a minimum above its maximum, a fixed amount outside its bounds, and an `alignSelf` on a node whose parent is not a stack or a grid. `bleed` (a `bool`, default false) lays the node's sides at its direct parent's edges, past the parent's horizontal padding: a column's, a panel's (its inner edges) or a tabs node's pages' (their `pageInset`); a backend gives the parent's padding to the child through its own layout, and the node's natural width ignores the bleed |
 | `dragKey` | `Prop<std::optional<Key>>` | `nullopt` | Engaged: the widget can be dragged, and a drop delivers this key |
 | `accepts` | `std::function<bool(Key const&)>` | empty | Which keys a drop target takes; empty takes every key. Used only when `onDrop` is set |
-| `onDrop` | `std::function<void(Key)>` | empty | Set: the widget is a drop target, called with the dropped key |
+| `onDrop` | `std::function<void(Key, DropPosition)>` | empty | Set: the widget is a drop target, called with the dropped key and where on the widget it landed |
+| `dropPositions` | `DropPositions{before, after, into}` | `into` alone | The positions a drop may land at; a target that takes `into` alone is always called with `DropPosition::Into` |
 
 A `gap` (Column, Row, Grid, ForEach) or `padding` (Column, Row, Panel) is a **spacing step**, 0 to `kMaxSpacingStep` (5), not a
 size: how far apart two things sit is a coarser question than how wide one is, and a step means the same on both
@@ -122,6 +123,9 @@ lowers them to the kinds below.
 | `DateTimeInput` | `dateTimeInput` | `value` (`std::optional<time::Timestamp>`; `nullopt` or an empty `Timestamp` shows an empty field), `onChange` (`nullopt` for a cleared field; the change is the commit, since both backends report one only when an edit is finished), `onCommit` (the same value, after `onChange`), `mode` (`DateMode{Date, DateTime}`), `offsetMinutes` (the display zone's offset from UTC), `pattern` (the pattern it shows and reads its value in; empty is ISO) — the last three set once; `label` and `showLabel` (below) |
 | `Slider` | `slider` | `value` (`std::int64_t`), `minimum`, `maximum`, `step` (the three set once), `onChange` (each step while a drag lasts), `onCommit` (a finished move: a release after a drag, a key step, or a wheel step) |
 | `FilePicker` | `filePicker` | `path`, `mode` (`FilePickerMode{Open, Save}`, set once), `onPicked` |
+| `ColorInput` | `colorInput` | `value` (`std::string`: `#rrggbb`, or empty for none), `swatches` (`std::vector<ColorSwatch{color, label}>`, in order; `color` is `#rrggbb` in lower case, `label` names the swatch for assistive technology, empty names it by its colour), `onChange` (the colour the user typed or chose, `#rrggbb` in lower case; text that is not a colour reports nothing), `onCommit` (the same colour, after `onChange`: Enter or focus leaving the hex field after an edit, or a swatch's press), `label` and `showLabel` (below). `parseHexColor` is the one reader of what the hex field accepts (`#rrggbb` or `rrggbb`, either case); the mount calls `setSwatches` only when they are bound or not empty |
+| `Tree` | `tree` | `model` (a `ForEach` model of the visible rows' content, one widget per row, keyed by the row's key), `rows` (`std::vector<TreeRow{key, depth, hasChildren, expanded}>`, the same rows in the same order as `model`'s), `selected` (`std::optional<Key>`), `label` (accessible name), `onToggle(key, open)`, `onSelect(key)`, `onMove(key, target, position)` (set: rows can be dragged and moved from the keyboard; the mount makes each row's widget the drag source and drop target of the move, taking all three positions, and refuses a drop on the row itself or in its own subtree before `onMove`) |
+| `Image` | `image` | `source` (`ImageSource{state, bytes, mediaType, reason}`: `Loading`, `Ready` or `Failed`; `bytes` is a `shared_ptr<std::string const>`, made by `imageBytes`, so the picture is shared and not copied where the source crosses a slot, a signal or a widget), `alt` (empty marks the picture decorative; it is also what shows while the picture loads and after it fails), `fit` (`ImageFit{Contain, Cover, Width, None}`, set once; the mount tells the widget only a fit other than `Contain`), `scale` (multiplies the size `Width` and `None` give; told only when bound or not 1), `regions` (`ImageRegion{id, x, y, width, height, label}` in the picture's pixels, in list order), `selectedRegion` (a region's id, empty for none), `onRegion` (the id of the region pressed or activated), `onClick` (a press that hits no region). It is not an input: it has no `FieldState`. `imageRegionAt` is the one hit test; a picture over `kMaxImagePixels` is not decoded |
 | `Banner` | `banner` | `tone` (`Tone{Neutral, Info, Ok, Warn, Err}`), `text`, `spans` (as a `Text`'s), `action` (`ActionButton{label, onClick}`; an empty label shows no button), `dismissible` (set once), `actionStyle` (`BannerActionStyle{Ghost, Button, Link}`, set once) and `actionStretch` (a `bool`, set once; the mount calls `BannerWidget::setActionStyle` only when the style is not `Ghost` or the action stretches), `onDismiss` — a dismissal leaves the banner shown: the application hides it |
 | `Badge` | `badge` | `tone`, `text`, `icon` (set once), `style` (`BadgeStyle{Filled, Outline, Quiet}`, set once; the mount tells the widget only `Outline` or `Quiet`), `onRemove` (set once; given, the badge is removable and takes the focus), `removeLabel` (the remove control's accessible name; empty: `Remove ` and the text), `shape` (a `ControlShape`, set once; only `Round` is told) and `mono` (a `bool`, set once; only `true` is told) |
 | `Progress` | `progress` | `value` (`std::optional<double>`, 0 to 1; `nullopt` is indeterminate), `label` |
@@ -144,7 +148,7 @@ Every node but `Custom` also carries `Common`:
 |---|---|
 | `visible`, `enabled` | Whether the widget is shown and accepts input; both apply to everything inside it |
 | `layout` | The size request (`LayoutHints{width, height}` of `Sizing` content, fixed, stretch or percent, the optional bounds `minWidth`, `maxWidth`, `minHeight`, `maxHeight`, `alignSelf` and `bleed`), set once |
-| `dragKey`, `accepts`, `onDrop` | Drag and drop ([backend contract](backend_contract.md#drag-and-drop)) |
+| `dragKey`, `accepts`, `onDrop`, `dropPositions` | Drag and drop ([backend contract](backend_contract.md#drag-and-drop)) |
 | `a11y` | `Accessibility{name, role}`: what assistive technology announces; `role` is set once |
 | `testId` | The stable identifier an automated test finds the widget by, set once |
 | `tooltip` | Text shown while the pointer rests on the widget |
@@ -153,7 +157,7 @@ Every node but `Custom` also carries `Common`:
 | `autofocus` | The widget takes keyboard focus when the content it is part of mounts ([below](#focus)) |
 | `focusId` | The name `Mounted::focus` finds the widget by after mount ([below](#focus)); bound, it is the name it has now: an element of a pooled table cell takes the key of the row the cell shows. The interpreter makes it a key unique per declaration, row and component use (its node's pointer, the component use's key and the row keys) |
 
-Text and the six inputs (TextInput, Checkbox, Select, DateTimeInput, Slider, FilePicker) also carry
+Text and the seven inputs (TextInput, Checkbox, Select, DateTimeInput, Slider, FilePicker, ColorInput) also carry
 `field`, a `FieldState`:
 
 | Field | Meaning |
@@ -166,7 +170,7 @@ Text and the six inputs (TextInput, Checkbox, Select, DateTimeInput, Slider, Fil
 | `labelHint` | A hint drawn after the field's caption and its required mark, such as the range a value must lie in; applied only when bound or not empty, and drawn only while the input shows a caption. Not on a text: the mount refuses a `Text` that has one |
 | `tone` | An evaluation of the value that does not make it invalid (`Tone`; `Neutral` is none): the control is outlined in the tone and the description drawn in its colour. A field with errors is drawn as `Err` whatever its tone. Not on a text |
 
-**Field chrome.** A TextInput, Select and DateTimeInput carry the field's `label` and `showLabel` (set once;
+**Field chrome.** A TextInput, Select, DateTimeInput and ColorInput carry the field's `label` and `showLabel` (set once;
 default `false`). With `showLabel` the input draws the label as a visible caption above its control; without
 it the caption is drawn elsewhere or not at all. Inside a form the field's cell (the column `formView` draws per
 field, or a row with the caption beside the control under `FieldLayout::Inline`) owns the caption, and the input owns the required mark and the unit: `formView` sets `label` to the field's
@@ -174,9 +178,9 @@ label and leaves `showLabel` false, so a kit never draws the caption twice.
 
 The `Prop` fields — the ones a binding may drive — are `Common`'s `visible`, `enabled`, `dragKey`,
 `a11y.name` and `tooltip`, every `FieldState` field, and: Text `text` and `role`; Button `label`; TextInput `value`, `placeholder`, `unit` and `label`; Checkbox
-`label` and `checked`; Select `options`, `selected` and `label`; DateTimeInput `label`; a MenuItem's `label`, `checked` and `enabled`; Panel `title` and
+`label` and `checked`; Select `options`, `selected` and `label`; DateTimeInput `label`; ColorInput `value`, `swatches` and `label`; a MenuItem's `label`, `checked` and `enabled`; Panel `title` and
 `collapsed`; Switch `selector`; Tabs `selected`; Dialog `open` and `title`; Busy `active` and
-`label`; Table `selection`; DateTimeInput `value`; Slider `value`; FilePicker `path`; Banner `tone`,
+`label`; Table `selection`; DateTimeInput `value`; Slider `value`; FilePicker `path`; Image `source`, `alt`, `scale`, `regions` and `selectedRegion`; Banner `tone`,
 `text` and the action's `label`; Badge `tone` and `text`; Progress `value` and `label`; Steps `items` and
 `current`; KeyValue `items`; EmptyState `title`, `text` and the action's `label`; Drawer `open` and `title`;
 Splitter `sizes`; Collapsible `title` and `open`; Chart `data`. Every other
@@ -669,6 +673,7 @@ is a request the application may refuse. An input whose value is a slot is contr
 | Slider | `value` | `onChange` |
 | DateTimeInput | `value` | `onChange` |
 | FilePicker | `path` | `onPicked` |
+| ColorInput | `value` | `onChange` (the colour) |
 | Panel (collapsible) | `collapsed` | `onToggle` |
 | Tabs | `selected` | `onSelect` (the bar's highlight) |
 | Dialog, Drawer | `open` | `onDismiss` (a request to close) |
@@ -712,6 +717,8 @@ test that triggers one installs `morph::testing::OwnerProbeRecorder`.
 | Content a binding mounts throws partway: a Switch case, a Tabs page, a Dialog's content, a row | `reactive::detail::site::kEffectThrew` | Nothing of the content is left behind. A Switch shows nothing, a Tabs keeps the previous page, a Dialog stays closed, a row is left out ([below](#content-that-fails)). |
 | A Table row's cells are not exactly one non-null node per column | `reactive::detail::site::kEffectThrew` | The row is left out, as a row that fails to mount is. |
 | A ForEach or Table snapshot repeats a key | `ui::detail::site::kDuplicateKey`, once per later occurrence | The later row is skipped; the first decides value and place. |
+| A tree's rows are not the rows of its content, by count or key, once the turn has settled | `ui::detail::site::kTreeRowsOutOfStep` | Nothing is refused: the indent and marks may sit on the wrong content until the rows agree again. |
+| A node's `dropPositions` takes none of the three positions | `ui::detail::site::kDropTakesNoPosition` | The node is no drop target. |
 | A widget callback or a drop's `accepts` throws | `ui::detail::site::kCallbackThrew` | It goes no further; the backend's call returns normally; a predicate that threw refuses the drop; earlier writes still flush. |
 
 A report repeats on every run that meets the same condition: a snapshot that still repeats a key,
@@ -784,7 +791,7 @@ rows appear at the next change of the rows.
 
 ## Out of scope
 
-Not in the palette: themes beyond `TextRole`, images, charts other than points and bars against a numeric axis (histograms,
+Not in the palette: themes beyond `TextRole`, charts other than points and bars against a numeric axis (histograms,
 areas, pies, stacked bars), chart interaction, and translation catalogues — a
 binding produces translated text. The document's further kinds and properties join with the
 interpreter ([The palette](#the-palette)).

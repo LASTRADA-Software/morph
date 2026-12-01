@@ -205,17 +205,28 @@ void ItemBase::showDragKey(std::optional<ui::Key> const& key) const {
     write("dragKey", text);
 }
 
-void ItemBase::takeDrops(std::function<bool(ui::Key const&)> accepts, std::function<void(ui::Key)> onDrop) const {
+void ItemBase::takeDrops(std::function<bool(ui::Key const&)> accepts,
+                         std::function<void(ui::Key, ui::DropPosition)> onDrop,
+                         ui::DropPositions const& positions) const {
     write("dropEnabled", static_cast<bool>(onDrop));
+    // The split of the target is `ui::dropPositionAt`'s alone: QML asks whether the position it names is the one the
+    // pointer, a fraction of the way along the list's axis, would drop at.
+    _relay->answer(QStringLiteral("dropPositionIs"), [positions](QVariant const& payload) {
+        QVariantList const parts = payload.toList();
+        return ui::dropPositionAt(positions, parts.value(1).toDouble()) ==
+               ui::dropPositionNamed(parts.value(0).toString().toStdString());
+    });
     _relay->answer(QStringLiteral("accepts"), [accepts](QVariant const& payload) {
         std::optional<ui::Key> const key = decodeKey(payload.toString());
         return key.has_value() && accepts && accepts(*key);
     });
     _relay->on(QStringLiteral("drop"),
-               [accepts = std::move(accepts), onDrop = std::move(onDrop)](QVariant const& payload) {
-                   std::optional<ui::Key> const key = decodeKey(payload.toString());
-                   if (key && accepts && accepts(*key) && onDrop) {
-                       onDrop(*key);
+               [accepts = std::move(accepts), onDrop = std::move(onDrop), positions](QVariant const& payload) {
+                   QVariantList const parts = payload.toList();
+                   std::optional<ui::Key> const key = decodeKey(parts.value(0).toString());
+                   ui::DropPosition const position = ui::dropPositionNamed(parts.value(1).toString().toStdString());
+                   if (key && accepts && accepts(*key) && onDrop && positions.allows(position)) {
+                       onDrop(*key, position);
                    }
                });
 }

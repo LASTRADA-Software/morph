@@ -464,7 +464,7 @@ namespace detail {
 namespace {
 
 // NOLINTBEGIN(modernize-use-designated-initializers): the table reads as rows.
-constexpr std::array<EventKey, 46> kEventKeys = {{
+constexpr std::array<EventKey, 53> kEventKeys = {{
     {"button", "onClick", EventClass::Press},
     {"button", "onActivate", EventClass::Press},
     {"textInput", "onChange", EventClass::Press},
@@ -489,7 +489,14 @@ constexpr std::array<EventKey, 46> kEventKeys = {{
     {"dateTimeInput", "onCommit", EventClass::Press},
     {"slider", "onChange", EventClass::Press},
     {"slider", "onCommit", EventClass::Press},
+    {"colorInput", "onChange", EventClass::Press},
+    {"colorInput", "onCommit", EventClass::Press},
     {"filePicker", "onPick", EventClass::ChosenFile},
+    {"tree", "onToggle", EventClass::Press},
+    {"tree", "onSelect", EventClass::Press},
+    {"tree", "onMove", EventClass::Press},
+    {"image", "onRegion", EventClass::Press},
+    {"image", "onClick", EventClass::Press},
     {"banner", "onDismiss", EventClass::Press},
     {"badge", "onRemove", EventClass::Press},
     {"collapsible", "onToggle", EventClass::Press},

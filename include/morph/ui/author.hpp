@@ -2195,6 +2195,30 @@ public:
         return out;
     }
 
+    /// @brief Makes the node a drop target that tells where on it a drop landed.
+    /// @param accepts   The payloads it accepts.
+    /// @param positions The positions it takes, from `"before"`, `"after"` and `"into"`; written as a constant list.
+    /// @param onDrop    The commands run with `{key, position}` as `event`.
+    /// @return The node with it.
+    [[nodiscard]] Node drop(AnyHandle const& accepts, std::initializer_list<std::string_view> positions,
+                            Commands const& onDrop) const {
+        Node out = *this;
+        Json part = Json::object_t{};
+        if (accepts.present()) {
+            detail::put(part, "accepts", accepts.json());
+        }
+        Json names = Json::array_t{};
+        for (std::string_view const name : positions) {
+            std::get<Json::array_t>(names.data).emplace_back(std::string{name});
+        }
+        Json literal = Json::object_t{};
+        detail::put(literal, "lit", std::move(names));
+        detail::put(part, "positions", std::move(literal));
+        detail::put(part, "onDrop", onDrop.json());
+        detail::put(out._json, "drop", std::move(part));
+        return out;
+    }
+
     /// @brief A key binding.
     /// @param chord    The chord, such as `Ctrl+S`.
     /// @param commands The commands.
@@ -4683,6 +4707,50 @@ struct ForEachOptions {
     return node.scope(scope).put("children", children).done();
 }
 
+/// @brief Options of `tree`.
+struct TreeOptions {
+    /// @brief The row key, read in the row scope; absent takes the row's `id`, else the row.
+    AnyHandle key;
+    /// @brief The child rows of a row: a list, read in the row scope; absent gives a row no children.
+    AnyHandle nested;
+    /// @brief The keys of the open rows, a list; rows open only as it lists them.
+    AnyHandle expanded;
+    /// @brief The key of the selected row.
+    AnyHandle selected;
+    /// @brief The accessible name.
+    AnyHandle label;
+    /// @brief Commands run when a row is opened or closed, with `{key, open}` as `event`; needs `expanded`.
+    Commands onToggle;
+    /// @brief Commands run when a row is selected, with its key as `event`.
+    Commands onSelect;
+    /// @brief Commands run when a row is moved, with `{key, target, position}` as `event`; its presence lets rows be
+    ///        dragged and moved from the keyboard.
+    Commands onMove;
+};
+
+/// @brief A `tree` node: its children once per visible row, each row a scope of its own.
+/// @param rows    The top-level rows.
+/// @param options The key, the child rows, the open keys, the selection and the events.
+/// @param builder Declares on a row's scope and returns the nodes that draw the row.
+/// @return The node.
+[[nodiscard]] inline Node tree(AnyHandle const& rows, TreeOptions const& options, ScopeBuilder const& builder) {
+    DeclScope scope;
+    Nodes const children = builder(scope);
+    return detail::NodeWriter{"tree"}
+        .put("rows", rows)
+        .put("nested", options.nested)
+        .put("key", options.key)
+        .put("expanded", options.expanded)
+        .put("selected", options.selected)
+        .put("label", options.label)
+        .put("onToggle", options.onToggle)
+        .put("onSelect", options.onSelect)
+        .put("onMove", options.onMove)
+        .scope(scope)
+        .put("children", children)
+        .done();
+}
+
 /// @brief A column of a `table`.
 struct TableColumn {
     /// @brief The column's id, which a `columns` customization point names.
@@ -5053,6 +5121,75 @@ struct SliderOptions {
         .put("min", options.min)
         .put("max", options.max)
         .put("step", options.step)
+        .put("onChange", options.onChange)
+        .put("onCommit", options.onCommit)
+        .done();
+}
+
+/// @brief Options of `image`.
+struct ImageOptions {
+    /// @brief The file: a file reference, or inline bytes under `from` `bytes`.
+    AnyHandle file;
+    /// @brief `ref`, the default, or `bytes`.
+    AnyHandle from;
+    /// @brief The media type of inline bytes.
+    AnyHandle type;
+    /// @brief The text alternative; `""` marks the image decorative.
+    AnyHandle alt;
+    /// @brief `contain`, the default, `cover`, `width` or `none`.
+    AnyHandle fit;
+    /// @brief The factor `width` and `none` multiply the size by.
+    AnyHandle scale;
+    /// @brief The clickable regions: a list of `{id, x, y, width, height, label}` records, in image pixels.
+    AnyHandle regions;
+    /// @brief The id of the region drawn highlighted.
+    AnyHandle selectedRegion;
+    /// @brief Commands run when a region is pressed, with its id as `event`.
+    Commands onRegion;
+    /// @brief Commands run when a press hits no region.
+    Commands onClick;
+};
+
+/// @brief An `image` node.
+/// @param options The image.
+/// @return The node.
+[[nodiscard]] inline Node image(ImageOptions const& options) {
+    return detail::NodeWriter{"image"}
+        .put("file", options.file)
+        .put("from", options.from)
+        .put("type", options.type)
+        .put("alt", options.alt)
+        .put("fit", options.fit)
+        .put("scale", options.scale)
+        .put("regions", options.regions)
+        .put("selectedRegion", options.selectedRegion)
+        .put("onRegion", options.onRegion)
+        .put("onClick", options.onClick)
+        .done();
+}
+
+/// @brief Options of `colorInput`.
+struct ColorInputOptions {
+    /// @brief The colour, `#rrggbb`.
+    AnyHandle value;
+    /// @brief The label: the accessible name.
+    AnyHandle label;
+    /// @brief The swatches: a list of `#rrggbb` texts or `{color, label}` records.
+    AnyHandle swatches;
+    /// @brief Commands run on a change, with the colour as `event`.
+    Commands onChange;
+    /// @brief Commands run on a commit, with the colour as `event`.
+    Commands onCommit;
+};
+
+/// @brief A `colorInput` node.
+/// @param options The colour input.
+/// @return The node.
+[[nodiscard]] inline Node colorInput(ColorInputOptions const& options) {
+    return detail::NodeWriter{"colorInput"}
+        .put("value", options.value)
+        .put("label", options.label)
+        .put("swatches", options.swatches)
         .put("onChange", options.onChange)
         .put("onCommit", options.onCommit)
         .done();
@@ -5924,8 +6061,9 @@ namespace detail {
 /// @param node The node.
 /// @return The rule, or empty.
 [[nodiscard]] inline std::string brokenRule(DocNode const& node) {
-    static constexpr std::array<std::string_view, 6> kInputs = {"textInput", "dateTimeInput", "slider",
-                                                                "select",    "checkbox",      "filePicker"};
+    static constexpr std::array<std::string_view, 7> kInputs = {
+        "textInput", "dateTimeInput", "slider", "select", "checkbox", "filePicker", "colorInput",
+    };
     std::string_view const kind = node.kind;
     if (std::ranges::find(kInputs, kind) != kInputs.end()) {
         if (names(node, "label") || hasA11yName(node)) {
@@ -6006,11 +6144,12 @@ inline std::optional<Refusal> accessibilityOf(DocNode const& node, std::string c
 
 /// @brief The accessibility rules of spec 5 §11, which registration runs after the load-time validation.
 ///
-/// Every text input, date-time input, slider, select, checkbox and file picker has a `label` or an `a11y.name`; a
-/// button without a `label`, every `custom` node and every `table` has an `a11y.name`; every `dialog` and `drawer`
-/// has a `title` or an `a11y.name`, and every `group` a `label` or an `a11y.name`. An `icon` never counts, and neither
-/// does a label or name written as the constant `""` or `null`. A form field takes its field's label, so a `form` is
-/// not checked. The view and every component's fallback are walked; the client does not run these rules.
+/// Every text input, date-time input, slider, select, checkbox, file picker and colour input has a `label` or an
+/// `a11y.name`; a button without a `label`, every `custom` node and every `table` has an `a11y.name`; every `dialog`
+/// and `drawer` has a `title` or an `a11y.name`, and every `group` a `label` or an `a11y.name`. An `icon` never
+/// counts, and neither does a label or name written as the constant `""` or `null`. A form field takes its field's
+/// label, so a `form` is not checked. The view and every component's fallback are walked; the client does not run
+/// these rules.
 /// @param document The loaded document.
 /// @return The first rule broken, with the node's path, or nothing.
 [[nodiscard]] inline std::optional<Refusal> checkAccessibility(Document const& document) {

@@ -25,6 +25,7 @@
 #include <morph/ui/mount.hpp>
 #include <morph/ui/stretch_columns.hpp>
 #include <morph/ui/table_rows.hpp>
+#include <morph/ui/tree.hpp>
 #include <morph/ui/value.hpp>
 #include <morph/ui/view.hpp>
 #include <numeric>
@@ -1350,6 +1351,135 @@ Widget& Mounter::mountKind(reactive::Scope& scope, FilePicker const& spec, Conta
     applyField(scope, widget, spec.field);
     widget.setOnPicked(inputEvent(
         spec.onPicked, controlled(scope, spec.path, [&widget](std::string const& path) { widget.setPath(path); })));
+    return widget;
+}
+
+Widget& Mounter::mountKind(reactive::Scope& scope, ColorInput const& spec, ContainerWidget* parent) {
+    ColorInputWidget& widget = scope.adopt(_backend->createColorInput(parent));
+    applyCommon(scope, widget, spec.common);
+    applyField(scope, widget, spec.field);
+    // The swatches before the value, so a value that is one of them is shown as chosen; an input with none is not
+    // told so.
+    if (spec.swatches.isBound() || !spec.swatches.constant().empty()) {
+        bind(scope, spec.swatches,
+             [&widget](std::vector<ColorSwatch> const& swatches) { widget.setSwatches(swatches); });
+    }
+    widget.setOnChange(inputEvent(spec.onChange, controlled(scope, spec.value, [&widget](std::string const& value) {
+                                      widget.setValue(value);
+                                  })));
+    widget.setOnCommit(event(spec.onCommit));
+    applyCaption(scope, widget, spec.label, spec.showLabel);
+    return widget;
+}
+
+Widget& Mounter::mountKind(reactive::Scope& scope, Image const& spec, ContainerWidget* parent) {
+    ImageWidget& widget = scope.adopt(_backend->createImage(parent));
+    applyCommon(scope, widget, spec.common);
+    bind(scope, spec.source, [&widget](ImageSource const& source) { widget.setSource(source); });
+    bind(scope, spec.alt, [&widget](std::string const& alt) { widget.setAlt(alt); });
+    if (spec.fit != ImageFit::Contain) {
+        widget.setFit(spec.fit);
+    }
+    if (spec.scale.isBound() || spec.scale.constant() != 1.0) {
+        bind(scope, spec.scale, [&widget](double scale) { widget.setScale(scale); });
+    }
+    if (spec.regions.isBound() || !spec.regions.constant().empty()) {
+        bind(scope, spec.regions, [&widget](std::vector<ImageRegion> const& regions) { widget.setRegions(regions); });
+    }
+    if (spec.selectedRegion.isBound() || !spec.selectedRegion.constant().empty()) {
+        bind(scope, spec.selectedRegion,
+             [&widget](std::string const& regionId) { widget.setSelectedRegion(regionId); });
+    }
+    widget.setOnRegion(event(spec.onRegion));
+    widget.setOnClick(event(spec.onClick));
+    return widget;
+}
+
+namespace {
+
+// A row's key in the set of the keys a tree has mounted, for as long as the row's widget lives.
+struct MountedRowKey {
+    MountedRowKey(std::shared_ptr<std::set<Key>> keys, Key key) : _keys{std::move(keys)}, _key{std::move(key)} {
+        _keys->insert(_key);
+    }
+    MountedRowKey(MountedRowKey const&) = delete;
+    MountedRowKey& operator=(MountedRowKey const&) = delete;
+    MountedRowKey(MountedRowKey&&) = delete;
+    MountedRowKey& operator=(MountedRowKey&&) = delete;
+    // NOLINTNEXTLINE(bugprone-exception-escape): erasing a key compares keys, which does not throw
+    ~MountedRowKey() { _keys->erase(_key); }
+
+private:
+    std::shared_ptr<std::set<Key>> _keys;
+    Key _key;
+};
+
+}  // namespace
+
+Widget& Mounter::mountKind(reactive::Scope& scope, Tree const& spec, ContainerWidget* parent) {
+    TreeWidget& widget = scope.adopt(_backend->createTree(parent));
+    applyCommon(scope, widget, spec.common);
+    // The rows as last described, read by the drop predicates of the row widgets: whether a drag may land on a row
+    // depends on where both rows are now.
+    auto const layout = scope.make<std::shared_ptr<std::vector<TreeRow>>>(std::make_shared<std::vector<TreeRow>>());
+    // The keys of the rows that have a widget, and a token that expires with the mount.
+    auto const mounted = scope.make<std::shared_ptr<std::set<Key>>>(std::make_shared<std::set<Key>>());
+    auto const alive = scope.make<std::shared_ptr<bool>>(std::make_shared<bool>(true));
+    bind(scope, spec.rows,
+         [this, &widget, layout, mounted, weak = std::weak_ptr{alive}](std::vector<TreeRow> const& rows) {
+             *layout = rows;
+             widget.setRows(rows);
+             // Both halves of the tree change in one turn; once it has settled they must describe the same rows, or
+             // the indent and the marks would sit on the wrong content.
+             _rt->owner().post([this, layout, mounted, weak] {
+                 if (weak.expired()) {
+                     return;
+                 }
+                 bool const inStep =
+                     layout->size() == mounted->size() &&
+                     std::ranges::all_of(*layout, [&](TreeRow const& row) { return mounted->contains(row.key); });
+                 if (!inStep) {
+                     _rt->core()->report(site::kTreeRowsOutOfStep);
+                 }
+             });
+         });
+    bind(scope, spec.selected, [&widget](std::optional<Key> const& key) { widget.setSelected(key); });
+    if (spec.label.isBound() || !spec.label.constant().empty()) {
+        bind(scope, spec.label, [&widget](std::string const& label) { widget.setLabel(label); });
+    }
+    widget.setOnToggle(event(spec.onToggle));
+    widget.setOnSelect(event(spec.onSelect));
+    if (spec.onMove) {
+        widget.setMovable(true);
+        widget.setOnMove(event(spec.onMove));
+    }
+    // A row's content is the drag source and the drop target of a move, so every frontend's own drag reports it.
+    auto const hook = [this, layout, mounted, onMove = spec.onMove](reactive::Scope& rowScope, Node const&,
+                                                                    Widget& row, Key const& key) {
+        rowScope.make<MountedRowKey>(mounted, key);
+        if (!onMove) {
+            return;
+        }
+        row.setDragKey(key);
+        row.setDropTarget([layout, key](Key const& moved) { return treeMoveAllowed(*layout, moved, key); },
+                          event(std::function<void(Key, DropPosition)>{
+                              [layout, onMove, key](Key const& moved, DropPosition position) {
+                                  // Below an open row is above its first child, where the insertion line is drawn;
+                                  // below a row that is closed or has none is after it.
+                                  Key target = key;
+                                  auto const place = treeIndexOf(*layout, key);
+                                  if (position == DropPosition::After && place && layout->at(*place).hasChildren &&
+                                      layout->at(*place).expanded && *place + 1 < layout->size()) {
+                                      target = layout->at(*place + 1).key;
+                                      position = DropPosition::Before;
+                                  }
+                                  if (treeMoveAllowed(*layout, moved, target)) {
+                                      onMove(moved, target, position);
+                                  }
+                              }}),
+                          DropPositions{.before = true, .after = true, .into = true});
+    };
+    mountRows(scope, spec.model, widget, hook, nullptr);
     return widget;
 }
 

@@ -487,7 +487,7 @@ TEST_CASE("tui widgets: a handler may destroy its own widget", "[tui][widgets][l
                                  text.reset();
                                  ++calls;
                              });
-        WidgetBase::of(*text).drop(ui::Key{std::int64_t{7}});
+        WidgetBase::of(*text).drop(ui::Key{std::int64_t{7}}, ui::DropPosition::Into);
         CHECK(text == nullptr);
     }
     SECTION("a drop target, by its accepts predicate") {

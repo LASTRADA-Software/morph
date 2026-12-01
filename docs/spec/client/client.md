@@ -14,6 +14,7 @@ application host.
 - [The shell](#the-shell)
 - [Sign-in mapping](#sign-in-mapping)
 - [The application host](#the-application-host)
+- [Files in the browser](#files-in-the-browser)
 - [MCP on stdio](#mcp-on-stdio)
 - [Tests](#tests)
 - [Chat](#chat)
@@ -215,6 +216,46 @@ there itself. An empty mapper is `std::invalid_argument`.
   `buildFrame()`, re-wired on every rebuild (sign-in, sign-out, a catalog reload all replace the frame), mapping
   `notify`'s role (`"info"`, `"success"`, `"warning"`, `"error"`; empty or unknown default to `Tone::Info`) to a
   `Tone`.
+
+- `fetchFile(reference, done)` reads a file's bytes by reference through the source's file store, a chunk at a time
+  (`FileTransfer::download`), and answers them with the file's media type: what an `image` shows.
+
+## Files in the browser
+
+A page has no file paths. The browser's file dialog, which a Qt for WebAssembly `FileDialog` shows, browses a file
+system the page holds in memory, a `download` there lands where the user cannot see it, and a dropped file has no
+path. In the WebAssembly build the client therefore moves a file's bytes, not its path.
+
+- **A token stands for a picked file.** `BrowserFileTable` (an `IBrowserFiles`, behind an interface so the host is
+  tested natively) holds the files the browser read, each under `browser-file:` and a number: `add` gives the token,
+  `find` points at the file (no copy), `release` forgets it. A token names no path, and is never given twice. Where a
+  path would be reported (a file picker's `onPick`) the widget reports the token.
+- **The host reads a token where it reads a path, and never releases it.** `ApplicationHost::setBrowserFiles(table)`
+  gives the host the table. `readFile` and `uploadFor` (the chunked upload) take the file from it when the picked file
+  is a token the table knows, and fail a token it no longer holds ("the picked file is no longer available"). A read
+  or an upload leaves the entry, so a preview read then an upload, a retried upload and a second upload all find the
+  file. Without a table, a token is an ordinary text and reads as a path.
+- **A token is released when nothing shows it.** The picker that shows a token tells the client when its value changes
+  to another or is cleared, and when it is destroyed, which is when its screen closes
+  (`qt_quick::Backend::setBrowserFileReleaser`; the generic client releases the table's entry); `signOut` releases
+  every token. A document that keeps a token in a state after its picker is gone keeps a token the client may have
+  released, and an upload of it fails as above.
+- **A save is the browser's own.** `ApplicationHost::setBrowserSaver(saver)` makes `download` and `saveFile` with
+  `save: "dialog"` hand the file to `saver`, which offers it to the browser (`qt_quick::saveBrowserFile`: a `Blob` behind
+  a temporary link with a `download` name), in place of writing into the downloads directory. A preview is not affected
+  and stays unsupported.
+- **Picking.** A `filePicker` that opens files, on WebAssembly, asks the backend for the browser's chooser from the
+  press of its button: `qt_quick::Backend::setBrowserFilePicker(picker)` gives the function the client sets. The
+  function opens `<input type="file">` (`qt_quick::pickBrowserFiles`, which the browser allows only inside the click),
+  reads the files into the table and answers one token for each, queued to the Qt event loop and not from the page's
+  script; the picker reports the first as its path. With no
+  function set, and for a picker that saves, the toolkit's dialog opens.
+- **Shell wiring.** `ShellOptions::browserFiles` and `browserSaver` are what the shell passes to its host; the
+  generic client sets them in the WebAssembly build, with the page's chooser and save.
+- **Not covered.** A `filePicker`'s `accept` and `multiple` are not carried to the backend by the view tree, so the
+  browser's chooser takes any file, one at a time. A file dropped onto a `dropZone` reports whatever Qt for
+  WebAssembly gives its `DropArea`: reading the event's `File`s into the table is not wired, so a drop reports no
+  token.
 
 ## MCP on stdio
 

@@ -370,7 +370,7 @@ namespace {
 /// @param format The formatting facts.
 /// @return It.
 [[nodiscard]] bool sameShown(std::string_view kind, Value const& lhs, Value const& rhs, FormatContext const& format) {
-    if (kind == "textInput" || kind == "filePicker") {
+    if (kind == "textInput" || kind == "filePicker" || kind == "colorInput") {
         return textOf(lhs, format) == textOf(rhs, format);
     }
     if (kind == "dateTimeInput") {
@@ -463,7 +463,7 @@ void ScreenCore::wireElement(ElementState& element) {
         return;
     }
     bool const input = kind == "textInput" || kind == "checkbox" || kind == "select" || kind == "dateTimeInput" ||
-                       kind == "slider" || kind == "filePicker";
+                       kind == "slider" || kind == "filePicker" || kind == "colorInput";
     if (input) {
         std::string_view key = "value";
         if (kind == "checkbox") {

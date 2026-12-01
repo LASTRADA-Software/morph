@@ -210,6 +210,12 @@ public:
     std::function<void(std::expected<InlineFile, std::string>)> readDone;
     /// @brief The cap the last inline read was given.
     std::size_t readCap = 0;
+    /// @brief The references `fetchFile` was asked for, with the completion that answers each, in order.
+    std::vector<std::pair<std::string, std::function<void(std::expected<InlineFile, std::string>)>>> fetches;
+    /// @brief The cap each `fetchFile` was given, in order.
+    std::vector<std::size_t> fetchCaps;
+    /// @brief Whether `fetchFile` answers at once and then returns false.
+    bool answerThenRefuse = false;
     /// @brief The files `saveFile` was given, in order; each is answered `null` at once.
     std::vector<InlineFile> saved;
     /// @brief Whether `upload` and `download` answer "not supported".
@@ -291,6 +297,19 @@ public:
         log.push_back("readFile " + glz::write_json(valueToJson(file)).value_or("") + " " + std::to_string(maxBytes));
         readCap = maxBytes;
         readDone = std::move(done);
+        return !refuseTransfers;
+    }
+    bool fetchFile(Value const& file, std::size_t maxBytes,
+                   std::function<void(std::expected<InlineFile, std::string>)> done) override {
+        std::string const ref = file.asString() != nullptr ? *file.asString() : std::string{};
+        log.push_back("fetchFile " + ref);
+        fetchCaps.push_back(maxBytes);
+        if (answerThenRefuse) {
+            // A host that breaks the contract: it answers, then says it could not.
+            done(InlineFile{.name = "p", .mediaType = "image/png", .bytes = "abc"});
+            return false;
+        }
+        fetches.emplace_back(ref, std::move(done));
         return !refuseTransfers;
     }
     bool saveFile(InlineFile const& file, std::string const& option,

@@ -905,6 +905,17 @@ ui::Screen paletteScreen() {
                         ui::drawer(side, {ui::text({.text = "Side"})}, {.side = "end"}).a11y("Side panel"),
                         ui::busy(header.pending(), "Loading"), ui::busy(false)});
 
+        auto parts = ui::tree(results.value(),
+                              {.key = ui::row(&ResultView::id),
+                               .nested = ui::row("parts"),
+                               .expanded = ui::list({1, 2}),
+                               .selected = ui::ref("choice"),
+                               .label = "Parts",
+                               .onToggle = ui::set(choice, ui::event()),
+                               .onSelect = ui::set(choice, ui::event()),
+                               .onMove = ui::set(choice, ui::event())},
+                              [](ui::RowScope&) { return ui::text({.text = ui::row("id")}); });
+
         auto lists = ui::column(
             {ui::forEach(results.value(), {.key = ui::row(&ResultView::id), .axis = "vertical", .gap = 2},
                          [](ui::RowScope& rowScope) {
@@ -998,11 +1009,28 @@ ui::Screen paletteScreen() {
                           .a11y("Common", "button")
                           .drag(ui::ref("choice"))
                           .drop(ui::AnyHandle{"text"}, ui::set(choice, ui::event()))
-                          .drop({}, ui::set(choice, "any"))
+                          .drop({}, {"before", "into"}, ui::set(choice, "any"))
                           .key("Ctrl+Shift+C", ui::set(checked, true))
                           .key("Alt+X", ui::set(checked, false));
 
-        return ui::column({inputs, layout, menus, overlays, lists, feedback, forms, common,
+        auto tint =
+            ui::colorInput({.value = choice,
+                            .label = "Tint",
+                            .swatches = ui::list({"#ff0000", ui::obj({{"color", "#00ff00"}, {"label", "Green"}})}),
+                            .onChange = ui::set(choice, "x"),
+                            .onCommit = ui::set(checked, true)});
+
+        auto picture =
+            ui::image({.file = "file:1",
+                       .alt = "Page",
+                       .fit = "width",
+                       .scale = 2,
+                       .regions = ui::list({ui::obj({{"id", "a"}, {"x", 0}, {"y", 0}, {"width", 4}, {"height", 4}})}),
+                       .selectedRegion = "a",
+                       .onRegion = ui::set(choice, ui::event()),
+                       .onClick = ui::set(checked, true)});
+
+        return ui::column({inputs, tint, picture, parts, layout, menus, overlays, lists, feedback, forms, common,
                            ui::button({.icon = "x"}).a11y(ui::t("lims.close", "Close"), {})});
     });
 }
@@ -1313,7 +1341,8 @@ TEST_CASE("nodes and commands accept JSON no builder spells", "[ui][author]") {
 }
 
 TEST_CASE("accessibility: inputs have a label or an a11y name", "[ui][author][a11y]") {
-    for (std::string const kind : {"textInput", "dateTimeInput", "slider", "select", "checkbox", "filePicker"}) {
+    for (std::string const kind :
+         {"textInput", "dateTimeInput", "slider", "select", "checkbox", "filePicker", "colorInput"}) {
         CAPTURE(kind);
         auto const bare = accessibility(R"({"vocab": "ui/1", "id": "a", "view": {"kind": ")" + kind + R"("}})");
         REQUIRE(bare.has_value());

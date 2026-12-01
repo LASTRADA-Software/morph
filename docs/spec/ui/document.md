@@ -22,6 +22,7 @@ Read this before changing what a document may say. The expression language insid
 - [Scopes and names](#scopes-and-names)
 - [Load-time rules](#load-time-rules)
 - [The catalog](#the-catalog)
+- [The expression profile](#the-expression-profile)
 - [Refusals](#refusals)
 - [Warnings](#warnings)
 - [Design decisions](#design-decisions)
@@ -275,12 +276,12 @@ node sits across its `row`'s, `column`'s, `grid` row's or `forEach`'s axis, in p
 `autofocus`, `testId` (strings), `surface` (an expression of a surface's name, so it follows the data; a plain
 string is a literal one: a value that names no surface draws as no surface does, `null` is no surface, and any other
 value that is not a string is reported once at the node's `surface` path and drawn as no surface), `a11y`
-(`{name, role}`), `drag` (`{payload}`), `drop` (`{accepts, onDrop}`) and `keys`. `sizing` is the width's —
+(`{name, role}`), `drag` (`{payload}`), `drop` (`{accepts, positions, onDrop}`) and `keys`. A drop's `event` is the dropped key. With `positions`, a literal, non-empty list drawn from `before`, `after` and `into` (each at most once; the loader refuses any other, and a computed list), the node takes a drop in front of it, behind it or onto it, only the positions listed, and `event` is `{key, position}` (`position` is one of those names); `accepts` still lists keys only. A list without `into` splits the node in halves, one with it in quarters, middle and quarter (the backend contract says how). `sizing` is the width's —
 `"content"`, `{"lit": {"fixed": n}}`, `{"lit": {"stretch": w}}` (in a row or a column the stretching children share the length left by weight, from zero, so two of weight 1 are equal whatever their content) or `{"lit": {"percent": n}}` (n from 1 to 100: that share of the width inside the padding of the row or horizontal splitter the node is in, gaps and handles not taken off first, so a pane is usually a percent with a `maxWidth`) — or both dimensions as a record of them, one
 left out being content: `"sizing": {"lit": {"width": {"stretch": 1}, "height": {"stretch": 1}}}`. A node's sizing means the
 same inside a `switch` case, an overlay or a row as at the root: the content's stretch reaches the container it is
 mounted in, and several nodes in a case or a default are spaced as the vertical list around the switch spaces its nodes. **Text and the inputs** also take `readonly`, `required`, `stale`
-(conditions) and `errors`. **The six inputs** also take `description`, a line drawn under the control and announced
+(conditions) and `errors`. **The seven inputs** also take `description`, a line drawn under the control and announced
 as its accessible description, and `tone` (`ok`, `warn`, `err`, `info`; `neutral` or `null` for none), an evaluation
 of the value that outlines the control and colours the description and, unlike `errors`, does not make the value
 invalid; a tone of no known name is reported once and drawn as none. They take `labelHint` too, a hint drawn after the
@@ -311,6 +312,9 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `dateTimeInput` | `value`, `mode`, `label`, `showLabel`, `onChange`, `onCommit` | as `textInput` |
 | `slider` | `value`, `min`, `max`, `step`, `label`, `onChange`, `onCommit` | as `textInput` |
 | `filePicker` | `accept`, `multiple`, `mode`, `label`, `onPick` | |
+| `colorInput` | `value` (`#rrggbb`, written lower case; `null` or `""` for none), `swatches` (a list of `#rrggbb` texts, or of `{color, label}` records for a named swatch), `label`, `showLabel`, `onChange`, `onCommit` (`event` is the new colour, `#rrggbb` in lower case) | as `textInput` |
+| `tree` | `rows` (required), `nested`, `key`, `children`, `expanded`, `onToggle`, `selected`, `onSelect`, `label`, `onMove`; see [Trees](#trees) | |
+| `image` | `file` (required), `from`, `type`, `alt` (required), `fit`, `scale`, `regions`, `selectedRegion`, `onRegion`, `onClick` (`event` is the region's `id`; `null` for `onClick`); see [Images](#images) | |
 | `banner` | `tone`, `text`, `spans` (as on `text`; a run may also carry `action`, below), `dismissible`, `action` (`{label, onClick}`), `actionStyle` (a literal name: `ghost`, the default, an unframed button at the trailing edge; `button`, a framed normal button there; `link`, the action drawn inside the message, underlined in the accent, wrapping with the sentence; to assistive technology a link stays a button named by the action's label, and runs the action rather than navigating), `actionStretch` (a literal boolean, default `false`: the action takes a line of its own under the message, as wide as the banner; the loader refuses it beside `actionStyle: "link"` and without an `action`), `onDismiss`. In a `link` banner's `spans` at most one run may carry `"action": true`: its text is the link, at that place in the sentence; without such a run the link follows the message, its text the action's label. The loader refuses an `action` run in any other kind's spans, in a banner whose style is not `link`, and a second one in the same spans | |
 | `badge` | `tone`, `text`, `icon`, `style` (`filled`, the default; `outline`: the surface's fill, with the tone's outline colour as border and its colour as text; or `quiet`: the surface's fill with the control border and the muted text colour, whatever the tone), `shape` (`default` or `round`) and `mono` (a literal flag), as on `button`, `onRemove` (commands: the badge draws a remove control after its text and takes the focus, and removing it runs them; a removable badge is a filter chip), `removeLabel` (the control's accessible name, only with `onRemove`; default `Remove ` and the text, translated with `t`) | |
 | `progress` | `value` (0 to 1; a decimal is read exactly, at whatever places it carries), `label` | |
@@ -404,6 +408,73 @@ or more series where one has no `label`; `x` on some series and not on others; m
 `yPlaces` that is not a literal integer from 0 to 18; a line `style` other than the three; a series `style` other than `line` and `bars`; `joined: true` beside `style: bars`; a literal `tone` that names no
 tone; literal `yMin` above literal `yMax`. A computed value that breaks one of these is reported when it is
 evaluated.
+
+### Trees
+
+A `tree` shows rows that have rows, flattened depth first, each indented and with a disclosure mark. `rows`, `nested`,
+`key` and `children` are read as a `forEach`'s are: `rows` is the top-level list, and `key`, `nested` and `children` are
+read in each row's scope.
+
+| Key | Meaning |
+|---|---|
+| `rows` | required: the top-level list |
+| `nested` | per row, the list of its child rows, an expression in the row's scope (`{"row": "children"}`); absent gives no row children |
+| `key` | per row; unique across the whole tree. Absent takes the row's `id`, else the row. A key used twice is reported once and the later row and its subtree are left out |
+| `children` | required: the nodes that draw one row, as a `forEach`'s |
+| `expanded` | the keys of the open rows, a list; a row shows its children only while its key is listed and it has some |
+| `onToggle` | commands; `event` is `{key, open}`: the row the user opened or closed, and what it is to become. Nothing opens until `expanded` changes |
+| `selected` | the selected row's key, or `null` |
+| `onSelect` | commands; `event` is the selected row's key |
+| `label` | the accessible name |
+| `onMove` | commands; `event` is `{key, target, position}`; when present rows can be dragged and moved from the keyboard. Nothing moves until the data does |
+
+The loader refuses a tree with no `children`, and an `onToggle` with no `expanded`: rows open only as `expanded` lists
+them, so a tree that reports a toggle and has no `expanded` could never show it. More than 20,000 visible rows are
+reported once and the rest left out.
+
+The tree is one tab stop with roving focus, and its keys are those of the WAI-ARIA tree pattern: Up and Down; Right
+opens a closed row or goes to its first child; Left closes an open row or goes to its parent; Home and End; `*` opens the
+closed siblings of the focused row that have children; Enter selects. With `onMove`: Ctrl+Up and Ctrl+Down move the row
+before its previous sibling or after its next one, Ctrl+Right moves it into its previous sibling as that row's last
+child, and Ctrl+Left moves it after its parent. A drag of a row's content onto another row uses all three drop positions
+(`into`, `before` and `after`). A move onto the row itself or into its own subtree is refused before `onMove` runs.
+In a tree `after` a row means after the row's whole subtree: a drop in the lower part of an open row, where the
+insertion line is drawn just under the row, reports the row's first child as `target` with `position` `before`, and
+Ctrl+Down keeps meaning after the next sibling, which is past the subtree. An `expanded` that is not a list is reported
+once at its path and no row is open. A row's own `drag` or `drop` node under a tree with `onMove` takes the drag instead
+of the row, and is reported at its path.
+Rows that are not shown (the children of a closed row) are neither dragged nor dropped on.
+
+### Images
+
+An `image` shows a picture a server rendered. It is a palette node, so it reaches every client and backend; the
+interpreter fetches the bytes ([`interpreter.md`](interpreter.md#images)), and a backend draws them.
+
+| Key | Meaning |
+|---|---|
+| `file` | required: an expression of the file. A file-store reference by default; inline bytes under `from: "bytes"`; `null` is a file that has not arrived, so the image is loading |
+| `from` | `ref` (default) or `bytes`: base64 text or a list of integers 0 to 255, under the session's inline cap |
+| `type` | the media type of inline bytes (`image/png`, `image/jpeg`, `image/svg+xml`); only with `from: "bytes"`. A reference carries its own |
+| `alt` | required: the text alternative. The literal `""` marks the image decorative, hidden from assistive technology |
+| `fit` | a literal name: `contain` (default), `cover`, `width` (fill the width, the height from the aspect ratio), `none` (the picture's own size) |
+| `scale` | a number above 0, default 1; it multiplies the size `width` or `none` gives |
+| `regions` | a list of `{id, x, y, width, height, label}` records in the picture's own pixels; `id` is text, the four numbers are numbers and `width` and `height` are above 0 |
+| `selectedRegion` | the `id` drawn highlighted, or `null` |
+| `onRegion` | commands; `event` is the pressed region's `id` |
+| `onClick` | commands for a press that hits no region; `event` is `null` |
+
+The loader refuses, each at its path: no `file` or no `alt`; a `from` that is not `ref` or `bytes`; a `fit` that is not
+one of the four; `type` without `from: "bytes"`; a literal `scale` that is not above 0 or that stands beside a `fit` that
+gives it no size to multiply (`contain`, `cover`, or none, which is `contain`); and a literal `regions` that is not a list
+of records, or one whose `id` is not text or whose `x`, `y`, `width` or `height` is not a number, or whose size is not above
+0. A computed `scale` or `regions` that breaks one of these is reported once at its path and taken as 1, or the region
+left out. Inline bytes over the cap, or that do not decode, are reported once and fail the image.
+
+Regions are transparent hit areas over the fitted picture, each focusable in list order and named by its `label`, else
+its `id`; Enter or Space on one runs `onRegion`. A paged viewer is composition, not a node: a `column` holding a zoom
+`slider` bound to a state, over a `scroll` holding a `forEach` of `image` nodes with `fit: "width"` and
+`scale: {"ref": "zoom"}`, each with its page's `regions`. Every image in a `forEach` is fetched when it mounts, up to four
+at a time and the rest in document order; there is no load-on-scroll, so a long viewer fetches every page.
 
 ## Scopes and names
 
@@ -549,6 +620,14 @@ an action's schema JSON; it is not a load-time rule but what the interpreter bui
 form from. Two more do the same for the forms engine's screens: `view(actionId)` answers the `v-*`
 view document whose `v-query` is the action (a `collection` node's), and `wizard(actionId)` the
 `w-*` wizard document whose first step is the action (a `wizard` node's).
+
+## The expression profile
+
+`LoadOptions::profile` is an `ExpressionProfile` ([`expressions.md`](expressions.md), "Profiles"), `full()` by default.
+The loader passes it to every `checkExpression` call, so a document that uses a form or function outside it is
+refused at load, at the expression's path: ``the form `env` is not available here``. A host that renders a document
+where the session, the client environment, queries, mutations or the message catalogue do not exist loads it with
+`ExpressionProfile::sessionFree()`.
 
 ## Refusals
 

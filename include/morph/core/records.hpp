@@ -16,6 +16,7 @@
 
 #include "../detail/reflected_member.hpp"
 #include "model_key.hpp"
+#include "record_info.hpp"
 #include "registry.hpp"
 
 /// @file
@@ -44,28 +45,6 @@ struct derivedFrom {};
 
 /// @brief Option for `BRIDGE_REGISTER_RECORD`: the record's keys must not reach other principals.
 struct privateKeys {};
-
-/// @brief What one `BRIDGE_REGISTER_RECORD` declared.
-struct RecordInfo {
-    /// The wire name of the record type.
-    std::string name;
-    /// The record's C++ type; records and effects are matched by this identity.
-    std::type_index type;
-    /// The glaze JSON name of the key member; empty for a keyless record or one without an `id` member.
-    std::optional<std::string> keyField;
-    /// The glaze JSON name of the member holding the key a record had before an action changed it, collected beside
-    /// `keyField` at the same paths; empty for a record whose key does not change. `"from"` on a table's record.
-    std::optional<std::string> previousKeyField;
-    /// The source types this record is derived from.
-    std::vector<std::type_index> derivedFrom;
-    /// True when the record's keys must not reach other principals.
-    bool privateKeys = false;
-    /// True when the key's raw type is `std::string`; false when it is integral or there is no key.
-    bool keyIsString = false;
-    /// True for a table's record, registered by `BRIDGE_REGISTER_TABLE`: keyed by `key`, and keyed even when it is
-    /// derived from other records, since a source's change reaches it as a whole-record change.
-    bool table = false;
-};
 
 namespace detail {
 
@@ -175,6 +154,7 @@ void applyKey(RecordInfo& info) {
                     target.keyField = std::move(name);
                 }
                 target.keyIsString = keyTypeIsString<Raw>();
+                target.keyType = std::type_index{typeid(std::remove_cvref_t<Raw>)};
             }
         };
         (apply.template operator()<Opts>(info), ...);
@@ -183,16 +163,9 @@ void applyKey(RecordInfo& info) {
         static_assert(model::ModelKey<Raw>, "BRIDGE_REGISTER_RECORD: the `id` member must be a ModelKey");
         info.keyField = "id";
         info.keyIsString = keyTypeIsString<Raw>();
+        info.keyType = std::type_index{typeid(Raw)};
     }
 }
-
-/// @brief The process-level record list, appended to by static registrars.
-/// @return The mutable list.
-MORPH_API std::vector<RecordInfo>& mutableRecordRegistry();
-
-/// @brief The records declared so far, raw and unvalidated.
-/// @return The entries in registration order.
-inline std::vector<RecordInfo> const& recordRegistry() { return mutableRecordRegistry(); }
 
 /// @brief Static-init helper for `BRIDGE_REGISTER_RECORD`.
 /// @tparam T The record type.

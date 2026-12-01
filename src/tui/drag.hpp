@@ -62,7 +62,9 @@ private:
     /// The drop target under @p point, or null. Runs `accepts` predicates; one may end the gesture, and then this
     /// answers null.
     [[nodiscard]] WidgetBase* findTarget(::core::tui::Point point);
-    void setTarget(WidgetBase* target);
+    void setTarget(WidgetBase* target, ui::DropPosition position);
+    /// Where on @p target the pointer at @p point drops, from `dropPositionAt` along the target's list axis.
+    [[nodiscard]] static ui::DropPosition positionAt(WidgetBase const& target, ::core::tui::Point point);
     void start();
     /// What the label shows: the first line of the first text in the source or a shown widget inside it, in
     /// `children()` order, or else its key.
@@ -74,6 +76,7 @@ private:
     ::core::tui::Point _pressedAt{};
     bool _dragging = false;
     WidgetBase* _target = nullptr;
+    ui::DropPosition _position = ui::DropPosition::Into;
     std::unique_ptr<Label> _label;
     std::unique_ptr<Outline> _outline;
 };

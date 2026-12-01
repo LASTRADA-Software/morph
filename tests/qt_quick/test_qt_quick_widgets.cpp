@@ -7,6 +7,8 @@
 
 #include <QAccessible>
 #include <QAccessibleInterface>
+#include <QBuffer>
+#include <QByteArray>
 #include <QColor>
 #include <QDate>
 #include <QDateTime>
@@ -991,6 +993,470 @@ TEST_CASE("qt_quick widgets: a file picker shows its path and reports a pick; a 
     CHECK(base(*picker).shownText() == "/tmp/b.csv");
     picker->setReadOnly(true);
     base(*picker).call("pick", QStringLiteral("file:///tmp/c.csv"));
+    CHECK(picked.size() == 1);
+}
+
+namespace {
+
+/// Every item under @p root, by the visual tree, whose object name is @p name: a repeater's delegates are children of
+/// the item they are laid out in, not QObject children of it.
+QList<QQuickItem*> itemsNamed(QQuickItem const& root, QString const& name) {
+    QList<QQuickItem*> found;
+    QList<QQuickItem*> pending = root.childItems();
+    while (!pending.isEmpty()) {
+        QQuickItem* const item = pending.takeFirst();
+        if (item->objectName() == name) {
+            found.append(item);
+        }
+        pending.append(item->childItems());
+    }
+    return found;
+}
+
+}  // namespace
+
+TEST_CASE("qt_quick widgets: a colour input shows its value and swatches and reports a typed colour",
+          "[qt_quick][color]") {
+    Scene scene;
+    auto input = scene.backend().createColorInput(nullptr);
+    std::vector<std::string> events;
+    input->setOnChange([&events](std::string const& colour) { events.push_back("change " + colour); });
+    input->setOnCommit([&events](std::string const& colour) { events.push_back("commit " + colour); });
+    input->setSwatches({{.color = "#ff0000", .label = "Red"}, {.color = "#00ff00", .label = ""}});
+    input->setValue("#336699");
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*input);
+    CHECK(base(*input).shownText() == "#336699");
+    CHECK(events.empty());
+    auto const swatches = itemsNamed(item, QStringLiteral("swatch"));
+    REQUIRE(swatches.size() == 2);
+    auto const previews = itemsNamed(item, QStringLiteral("preview"));
+    REQUIRE(previews.size() == 1);
+    QQuickItem const* const preview = previews.front();
+    CHECK(preview->property("color").value<QColor>().name() == QStringLiteral("#336699"));
+
+    base(*input).call("fire", QStringLiteral("edit"), QVariant{QStringLiteral("FF8800")});
+    CHECK(events == std::vector<std::string>{"change #ff8800", "commit #ff8800"});
+    CHECK(base(*input).shownText() == "#ff8800");
+    CHECK(preview->property("color").value<QColor>().name() == QStringLiteral("#ff8800"));
+}
+
+TEST_CASE("qt_quick widgets: a colour input refuses text that is not a colour and a swatch reports its colour",
+          "[qt_quick][color]") {
+    Scene scene;
+    auto input = scene.backend().createColorInput(nullptr);
+    std::vector<std::string> events;
+    input->setOnChange([&events](std::string colour) { events.push_back(std::move(colour)); });
+    input->setSwatches({{.color = "#ff0000", .label = "Red"}});
+    input->setValue("#336699");
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*input);
+    // The relay takes the same event name the QML fires.
+    base(*input).call("pickSwatch", QStringLiteral("#ff0000"));
+    CHECK(events == std::vector<std::string>{"#ff0000"});
+    CHECK(base(*input).shownText() == "#ff0000");
+    CHECK(item.property("refusal").toString().isEmpty());
+
+    auto const refusals = itemsNamed(item, QStringLiteral("refusal"));
+    REQUIRE(refusals.size() == 1);
+    QQuickItem const* const refusal = refusals.front();
+    base(*input).call("fire", QStringLiteral("edit"), QVariant{QStringLiteral("#12")});
+    CHECK(events.size() == 1);
+    CHECK(item.property("refusal").toString() == QStringLiteral("not a colour: `#12`"));
+    CHECK(refusal->isVisible());
+    CHECK(base(*input).shownText() == "#ff0000");
+
+    // A value the application shows replaces the refusal, and a read-only input takes no swatch.
+    input->setValue("#00ff00");
+    CHECK(item.property("refusal").toString().isEmpty());
+    input->setReadOnly(true);
+    base(*input).call("pickSwatch", QStringLiteral("#ff0000"));
+    CHECK(events.size() == 1);
+}
+
+namespace {
+
+/// A PNG of @p width by @p height pixels, as the bytes a picture's source carries.
+std::string pngBytes(int width, int height) {
+    QImage picture{width, height, QImage::Format_RGB32};
+    picture.fill(QColor{QStringLiteral("#336699")});
+    QByteArray bytes;
+    QBuffer buffer{&bytes};
+    buffer.open(QIODevice::WriteOnly);
+    picture.save(&buffer, "PNG");
+    return std::string{bytes.constData(), static_cast<std::size_t>(bytes.size())};
+}
+
+}  // namespace
+
+TEST_CASE("qt_quick widgets: an image shows its text alternative while it loads and when it fails, then the picture",
+          "[qt_quick][image]") {
+    Scene scene;
+    auto image = scene.backend().createImage(nullptr);
+    image->setAlt("Page 1");
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*image);
+    auto const alt = itemsNamed(item, QStringLiteral("alt"));
+    REQUIRE(alt.size() == 1);
+    CHECK(alt.front()->isVisible());
+    CHECK(alt.front()->property("text").toString() == QStringLiteral("Page 1"));
+    CHECK(base(*image).shownText() == "Page 1");
+
+    image->setSource({.state = ui::ImageSource::State::Failed, .reason = "not found"});
+    scene.settle();
+    CHECK(alt.front()->isVisible());
+    CHECK(alt.front()->property("text").toString() == QStringLiteral("Page 1 (not found)"));
+
+    std::string const png = pngBytes(40, 20);
+    image->setSource({.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes(png), .mediaType = "image/png"});
+    // Qt Quick decodes off the main thread: the picture is shown once it has arrived.
+    auto const pictures = itemsNamed(item, QStringLiteral("picture"));
+    REQUIRE(pictures.size() == 1);
+    REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+    CHECK_FALSE(alt.front()->isVisible());
+    CHECK(item.property("naturalWidth").toDouble() == 40.0);
+    CHECK(item.property("naturalHeight").toDouble() == 20.0);
+}
+
+TEST_CASE("qt_quick widgets: a drop target draws an insertion line on the edge across its list's axis",
+          "[qt_quick][drop]") {
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a test helper; a swapped card and target fails the case's own assertion
+    auto const dragOver = [](Scene& scene, QQuickItem const& card, QQuickItem const& target, QPointF inTarget) {
+        QPoint const start = Scene::centreOf(card);
+        QPoint const end = target.mapToScene(inTarget).toPoint();
+        QTest::mousePress(&scene.window(), Qt::LeftButton, {}, start);
+        for (int step = 1; step <= 10; ++step) {
+            QTest::mouseMove(&scene.window(), start + ((end - start) * step / 10));
+        }
+        scene.settle();
+    };
+    auto const line = [](QQuickItem const& item) {
+        auto const found = itemsNamed(item, QStringLiteral("dropLine"));
+        REQUIRE(found.size() == 1);
+        return found.front();
+    };
+    for (ui::Axis const axis : {ui::Axis::Vertical, ui::Axis::Horizontal}) {
+        Scene scene;
+        auto list = scene.backend().createStack(nullptr, axis);
+        auto card = scene.backend().createText(list.get());
+        card->setText("card");
+        card->setDragKey(ui::Key{std::int64_t{1}});
+        auto target = scene.backend().createPanel(list.get());
+        target->setLayout({.width = ui::Sizing::fixed(30), .height = ui::Sizing::fixed(8)});
+        std::vector<ui::DropPosition> landed;
+        target->setDropTarget([](ui::Key const&) { return true; },
+                              [&landed](ui::Key const&, ui::DropPosition position) { landed.push_back(position); },
+                              ui::DropPositions{.before = true, .after = true, .into = false});
+        scene.settle();
+        QQuickItem const& targetItem = Scene::itemOf(*target);
+        bool const along = axis == ui::Axis::Horizontal;
+        CHECK(targetItem.property("listAxis").toInt() == (along ? 1 : 0));
+        QPointF const leading = along ? QPointF{targetItem.width() * 0.1, targetItem.height() / 2}
+                                      : QPointF{targetItem.width() / 2, targetItem.height() * 0.1};
+        QPointF const trailing = along ? QPointF{targetItem.width() * 0.9, targetItem.height() / 2}
+                                       : QPointF{targetItem.width() / 2, targetItem.height() * 0.9};
+        dragOver(scene, Scene::itemOf(*card), targetItem, leading);
+        QQuickItem const* const drawn = line(targetItem);
+        CHECK(drawn->isVisible());
+        CHECK(drawn->x() == 0.0);
+        CHECK(drawn->y() == 0.0);
+        // Across the axis: a line down a row's edge, or along a column's.
+        CHECK((along ? drawn->height() == targetItem.height() : drawn->width() == targetItem.width()));
+        CHECK(targetItem.property("dropPosition").toString() == QStringLiteral("before"));
+        QTest::mouseMove(&scene.window(), targetItem.mapToScene(trailing).toPoint());
+        scene.settle();
+        CHECK(targetItem.property("dropPosition").toString() == QStringLiteral("after"));
+        CHECK((along ? line(targetItem)->x() > 0.0 : line(targetItem)->y() > 0.0));
+        QTest::mouseRelease(&scene.window(), Qt::LeftButton, {}, targetItem.mapToScene(trailing).toPoint());
+        scene.settle();
+        CHECK(landed == std::vector<ui::DropPosition>{ui::DropPosition::After});
+    }
+}
+
+TEST_CASE("qt_quick widgets: a tree indents each row's content by its depth and draws a mark for a row with children",
+          "[qt_quick][tree]") {
+    Scene scene;
+    auto tree = scene.backend().createTree(nullptr);
+    std::vector<std::unique_ptr<ui::TextWidget>> labels;
+    for (std::string const text : {"one", "two", "three"}) {
+        labels.push_back(scene.backend().createText(tree.get()));
+        labels.back()->setText(text);
+    }
+    tree->setRows({{.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = true, .expanded = true},
+                   {.key = ui::Key{std::int64_t{2}}, .depth = 1, .hasChildren = false, .expanded = false},
+                   {.key = ui::Key{std::int64_t{3}}, .depth = 0, .hasChildren = true, .expanded = false}});
+    scene.settle();
+    CHECK(base(*labels.at(0)).item()->property("treeDepth").toInt() == 0);
+    CHECK(base(*labels.at(1)).item()->property("treeDepth").toInt() == 1);
+    QQuickItem const& item = Scene::itemOf(*tree);
+    auto const marks = itemsNamed(item, QStringLiteral("disclosure"));
+    REQUIRE(marks.size() == 3);
+    CHECK(marks.at(0)->property("text").toString() == QString::fromUtf8("\xe2\x96\xbe"));
+    CHECK(marks.at(1)->property("text").toString().isEmpty());
+    CHECK(marks.at(2)->property("text").toString() == QString::fromUtf8("\xe2\x96\xb8"));
+    // The second row's content is further right than the first's.
+    CHECK(base(*labels.at(1)).item()->x() > base(*labels.at(0)).item()->x());
+}
+
+TEST_CASE("qt_quick widgets: a tree's rows keep their depth when children are appended, moved and removed",
+          "[qt_quick][tree]") {
+    auto const depthOf = [](ui::TextWidget& label) { return base(label).item()->property("treeDepth").toInt(); };
+    auto const rowsOf = [](std::vector<int> const& depths) {
+        std::vector<ui::TreeRow> rows;
+        rows.reserve(depths.size());
+        for (std::size_t at = 0; at < depths.size(); ++at) {
+            rows.push_back({.key = ui::Key{static_cast<std::int64_t>(at)},
+                            .depth = depths.at(at),
+                            .hasChildren = false,
+                            .expanded = false});
+        }
+        return rows;
+    };
+    for (bool const rowsFirst : {true, false}) {
+        Scene scene;
+        auto tree = scene.backend().createTree(nullptr);
+        auto first = scene.backend().createText(tree.get());
+        auto last = scene.backend().createText(tree.get());
+        tree->setRows(rowsOf({0, 0}));
+        // An expand: the new row is appended, then moved into its place, and the rows say so before or after.
+        auto inserted = scene.backend().createText(tree.get());
+        if (rowsFirst) {
+            tree->setRows(rowsOf({0, 1, 0}));
+            tree->moveChild(*inserted, 1);
+        } else {
+            tree->moveChild(*inserted, 1);
+            tree->setRows(rowsOf({0, 1, 0}));
+        }
+        scene.settle();
+        CHECK(depthOf(*first) == 0);
+        CHECK(depthOf(*inserted) == 1);
+        CHECK(depthOf(*last) == 0);
+        // A move: the row that was last goes to the front and takes the first row's depth.
+        tree->moveChild(*last, 0);
+        scene.settle();
+        CHECK(depthOf(*last) == 0);
+        CHECK(depthOf(*first) == 1);
+        CHECK(depthOf(*inserted) == 0);
+        // A removal: the rows left take the depths of their places.
+        first.reset();
+        tree->setRows(rowsOf({0, 1}));
+        scene.settle();
+        CHECK(depthOf(*last) == 0);
+        CHECK(depthOf(*inserted) == 1);
+    }
+}
+
+TEST_CASE("qt_quick widgets: a press on a tree's mark reports a toggle, a key on the focused tree reports its step",
+          "[qt_quick][tree]") {
+    Scene scene;
+    auto tree = scene.backend().createTree(nullptr);
+    std::vector<std::unique_ptr<ui::TextWidget>> labels;
+    for (std::string const text : {"one", "two"}) {
+        labels.push_back(scene.backend().createText(tree.get()));
+        labels.back()->setText(text);
+    }
+    tree->setRows({{.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = true, .expanded = false},
+                   {.key = ui::Key{std::int64_t{2}}, .depth = 0, .hasChildren = false, .expanded = false}});
+    std::vector<std::string> events;
+    tree->setOnToggle([&](ui::Key const& key, bool open) {
+        events.push_back("toggle " + std::to_string(std::get<std::int64_t>(key)) + (open ? " open" : " closed"));
+    });
+    tree->setOnSelect(
+        [&](ui::Key const& key) { events.push_back("select " + std::to_string(std::get<std::int64_t>(key))); });
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*tree);
+    auto const marks = itemsNamed(item, QStringLiteral("disclosure"));
+    REQUIRE(marks.size() == 2);
+    scene.click(*marks.at(0));
+    CHECK(events == std::vector<std::string>{"toggle 1 open"});
+    events.clear();
+    base(*tree).takeFocus();
+    scene.settle();
+    scene.key(Qt::Key_Down);
+    scene.key(Qt::Key_Return);
+    CHECK(events == std::vector<std::string>{"select 2"});
+    CHECK(item.property("focusedIndex").toInt() == 1);
+}
+
+TEST_CASE("qt_quick widgets: a picture of more than 64 megapixels is shown as failed with its size",
+          "[qt_quick][image]") {
+    Scene scene;
+    auto image = scene.backend().createImage(nullptr);
+    image->setAlt("Huge");
+    // A PNG header that announces 10000 x 7000 pixels is enough: the size is read before any pixel is decoded.
+    QImage const tiny{1, 1, QImage::Format_RGB32};
+    QByteArray bytes;
+    QBuffer buffer{&bytes};
+    buffer.open(QIODevice::WriteOnly);
+    tiny.save(&buffer, "PNG");
+    auto const patch = [&bytes](qsizetype at, quint32 value) {
+        for (int shift = 0; shift < 4; ++shift) {
+            bytes[at + shift] = static_cast<char>((value >> static_cast<unsigned>(24 - (8 * shift))) & 0xFFU);
+        }
+    };
+    patch(16, 10000);
+    patch(20, 7000);
+    // The header's checksum covers the chunk's type and data (bytes 12 to 28), so it is written again.
+    quint32 checksum = 0xFFFFFFFFU;
+    for (qsizetype at = 12; at < 29; ++at) {
+        checksum ^= static_cast<quint8>(bytes.at(at));
+        for (int bit = 0; bit < 8; ++bit) {
+            checksum = (checksum >> 1U) ^ ((checksum & 1U) != 0 ? 0xEDB88320U : 0U);
+        }
+    }
+    patch(29, ~checksum);
+    image->setSource({
+        .state = ui::ImageSource::State::Ready,
+        .bytes = ui::imageBytes(std::string{bytes.constData(), static_cast<std::size_t>(bytes.size())}),
+        .mediaType = "image/png",
+    });
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*image);
+    CHECK(item.property("phase").toString() == QStringLiteral("failed"));
+    CHECK(item.property("failure").toString().contains(QStringLiteral("10000 x 7000")));
+    CHECK_FALSE(item.property("shown").toBool());
+}
+
+TEST_CASE(
+    "qt_quick widgets: a press on a picture reports the region it hits, else the click; a focused region reports "
+    "on Enter",
+    "[qt_quick][image]") {
+    Scene scene;
+    auto image = scene.backend().createImage(nullptr);
+    std::vector<std::string> events;
+    image->setOnRegion([&events](std::string const& regionId) { events.push_back("region " + regionId); });
+    image->setOnClick([&events] { events.emplace_back("click"); });
+    image->setRegions({
+        {.id = "a", .x = 0, .y = 0, .width = 10, .height = 10, .label = "Alpha"},
+        {.id = "b", .x = 5, .y = 5, .width = 10, .height = 10},
+    });
+    image->setSelectedRegion("b");
+    image->setSource(
+        {.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes(pngBytes(40, 20)), .mediaType = "image/png"});
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(*image);
+    REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+
+    // A press arrives in the widget's own coordinates and is mapped to the picture's pixels: the widget is drawn at
+    // several times the 40 x 20 picture, so a mapping that left a point as it is would hit other regions.
+    item.setWidth(200);
+    item.setHeight(100);
+    REQUIRE(QTest::qWaitFor([&] { return item.property("factor").toDouble() > 1.5; }, 5000));
+    double const scale = std::min(item.width() / 40.0, item.height() / 20.0);
+    CHECK(item.property("factor").toDouble() == Catch::Approx(scale));
+    auto const press = [&image](double x, double y) { base(*image).call("press", x, y); };
+    press(1.0 * scale, 1.0 * scale);    // picture (1, 1): region a
+    press(7.0 * scale, 7.0 * scale);    // picture (7, 7): both hold it, b lies over a
+    press(30.0 * scale, 15.0 * scale);  // picture (30, 15): none
+    // At natural size these coordinates would be (1, 1) and (7, 7) too: a press at the widget's own pixel (7, 7) is
+    // the picture's (1.4, 1.4), region a, so it tells the two mappings apart.
+    press(7.0, 7.0);
+    CHECK(events == std::vector<std::string>{"region a", "region b", "click", "region a"});
+
+    auto const regions = itemsNamed(item, QStringLiteral("region"));
+    REQUIRE(regions.size() == 2);
+    CHECK(regions.front()->property("border").isValid());
+    events.clear();
+    base(*image).call("activate", QStringLiteral("a"));
+    CHECK(events == std::vector<std::string>{"region a"});
+}
+
+TEST_CASE("qt_quick widgets: a width fit with a zoom is as wide as it is drawn, and a cover fit cuts what overflows",
+          "[qt_quick][image]") {
+    Scene scene;
+    auto image = scene.backend().createImage(nullptr);
+    image->setRegions({
+        {.id = "in", .x = 0, .y = 0, .width = 10, .height = 10},
+        {.id = "out", .x = 500, .y = 0, .width = 10, .height = 10},
+    });
+    image->setSource(
+        {.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes(pngBytes(40, 20)), .mediaType = "image/png"});
+    image->setFit(ui::ImageFit::Width);
+    image->setScale(3.0);
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(*image);
+    REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+    // The item is the drawn size, three times the width it fills, and not the width its container gave it.
+    double const available = item.property("availableWidth").toDouble();
+    double const fills = available > 0 ? available : 40.0;
+    CHECK(item.implicitWidth() == Catch::Approx(fills * 3.0));
+    CHECK(item.implicitHeight() == Catch::Approx(fills * 3.0 / 2.0));
+    CHECK(item.width() == Catch::Approx(item.implicitWidth()));
+    CHECK_FALSE(item.clip());
+
+    image->setFit(ui::ImageFit::Cover);
+    item.setWidth(100);
+    item.setHeight(100);
+    scene.settle();
+    CHECK(item.clip());
+    // A region the cut leaves outside the item is neither drawn nor reachable by focus.
+    auto const regions = itemsNamed(item, QStringLiteral("region"));
+    REQUIRE(regions.size() == 2);
+    CHECK(regions.front()->isVisible());
+    CHECK_FALSE(regions.back()->isVisible());
+}
+
+TEST_CASE("qt_quick widgets: a file picker tells the client when the value it showed is gone",
+          "[qt_quick][browser-files]") {
+    Scene scene;
+    std::vector<std::string> released;
+    scene.backend().setBrowserFileReleaser([&released](std::string const& shown) { released.push_back(shown); });
+    {
+        auto picker = scene.backend().createFilePicker(nullptr, ui::FilePickerMode::Open);
+        picker->setOnPicked([](std::string const&) {});
+        picker->setPath("browser-file:1");
+        CHECK(released.empty());
+        picker->setPath("browser-file:1");  // the same value again: nothing went
+        CHECK(released.empty());
+        picker->setPath("browser-file:2");
+        CHECK(released == std::vector<std::string>{"browser-file:1"});
+        base(*picker).call("pick", QStringLiteral("browser-file:3"));
+        CHECK(released == std::vector<std::string>{"browser-file:1", "browser-file:2"});
+        picker->setPath("");
+        CHECK(released.back() == "browser-file:3");
+        picker->setPath("browser-file:4");
+        CHECK(released.size() == 3);  // nothing was shown before it, so nothing went
+    }
+    // The picker goes with its screen, and takes the value it showed with it.
+    CHECK(released.size() == 4);
+    CHECK(released.back() == "browser-file:4");
+}
+
+TEST_CASE("qt_quick widgets: a file picker asks the browser's chooser, and reports the token it answers",
+          "[qt_quick][browser-files]") {
+    Scene scene;
+    auto picker = scene.backend().createFilePicker(nullptr, ui::FilePickerMode::Open);
+    std::vector<std::string> picked;
+    picker->setOnPicked([&picked](std::string const& path) { picked.push_back(path); });
+    int asked = 0;
+    std::function<void(std::vector<std::string>)> finish;
+    scene.backend().setBrowserFilePicker([&asked, &finish](std::function<void(std::vector<std::string>)> done) {
+        ++asked;
+        finish = std::move(done);
+    });
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(*picker);
+    // Native builds do not run on a page, so the page's input is turned on here.
+    item.setProperty("browserPicker", true);
+    base(*picker).call("browse");
+    CHECK(asked == 1);
+    CHECK(picked.empty());
+    REQUIRE(finish);
+    finish({"browser-file:7", "browser-file:8"});
+    CHECK(picked == std::vector<std::string>{"browser-file:7"});
+    CHECK(base(*picker).shownText() == "browser-file:7");
+
+    // A read-only picker opens nothing.
+    picker->setReadOnly(true);
+    base(*picker).call("browse");
+    CHECK(asked == 1);
+
+    // An answer that arrives after the picker is gone reports nothing.
+    picker->setReadOnly(false);
+    base(*picker).call("browse");
+    CHECK(asked == 2);
+    picker.reset();
+    finish({"browser-file:9"});
     CHECK(picked.size() == 1);
 }
 

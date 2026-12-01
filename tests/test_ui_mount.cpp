@@ -752,7 +752,7 @@ TEST_CASE("ui::Mounted: a drag key reaches a drop target that accepts it", "[ui]
     Runtime runtime{owner};
     RecordingBackend backend;
     std::vector<ui::Key> dropped;
-    auto const keep = [&dropped](ui::Key key) { dropped.push_back(std::move(key)); };
+    auto const keep = [&dropped](ui::Key key, ui::DropPosition) { dropped.push_back(std::move(key)); };
     ui::Mounted const view{
         runtime, backend,
         ui::column(
@@ -825,7 +825,7 @@ TEST_CASE("ui::Mounted: a node is created, then given Common, then its own props
                                         .enabled = [&] { return enabled.get(); },
                                         .layout = {.width = ui::Sizing::fixed(3)},
                                         .dragKey = std::optional<ui::Key>{ui::Key{std::string{"k"}}},
-                                        .onDrop = [](ui::Key const&) {}}}),
+                                        .onDrop = [](ui::Key const&, ui::DropPosition) {}}}),
                  ui::Node{},
                  ui::grid({.columns = 3,
                            .cells = {{.node = ui::text({.text = "one"})},
@@ -941,21 +941,23 @@ TEST_CASE("ui::Mounted: a callback that throws is reported, and what it wrote be
     std::vector<ui::Key> dropped;
     ui::Mounted const view{
         runtime, backend,
-        ui::column(
-            {.children = {
-                 ui::button({.label = [&] { return "clicked " + std::to_string(clicks.get()); },
-                             .onClick =
-                                 [&] {
-                                     clicks.set(1);
-                                     throw std::runtime_error{"the handler failed"};
-                                 }}),
-                 ui::text({.text = "card", .common = {.dragKey = std::optional<ui::Key>{ui::Key{"k"}}}}),
-                 ui::panel({.title = "Target",
-                            .common = {.accepts = [](ui::Key const&) -> bool {
-                                           throw std::runtime_error{"the predicate failed"};
-                                       },
-                                       .onDrop = [&dropped](ui::Key key) { dropped.push_back(std::move(key)); }}}),
-             }})};
+        ui::column({.children = {
+                        ui::button({.label = [&] { return "clicked " + std::to_string(clicks.get()); },
+                                    .onClick =
+                                        [&] {
+                                            clicks.set(1);
+                                            throw std::runtime_error{"the handler failed"};
+                                        }}),
+                        ui::text({.text = "card", .common = {.dragKey = std::optional<ui::Key>{ui::Key{"k"}}}}),
+                        ui::panel({.title = "Target",
+                                   .common = {.accepts = [](ui::Key const&) -> bool {
+                                                  throw std::runtime_error{"the predicate failed"};
+                                              },
+                                              .onDrop =
+                                                  [&dropped](ui::Key key, ui::DropPosition) {
+                                                      dropped.push_back(std::move(key));
+                                                  }}}),
+                    }})};
     CHECK_NOTHROW(backend.click(2));
     CHECK(probe.count(ui::detail::site::kCallbackThrew) == 1);
     owner.runAll();
@@ -2596,4 +2598,42 @@ TEST_CASE("table menus: a header's menu adds the caller's entries after the buil
     std::vector<ui::MenuEntry> const off = f.backend.menuOf(f.table, 0);
     CHECK_FALSE(off.front().enabled);  // the built-in entry
     CHECK(off.back().enabled);         // the caller's own stay as they are
+}
+
+TEST_CASE("ui::Mounted: a node whose drop positions take none is reported and is no drop target", "[ui]") {
+    Owner owner;
+    Probe const probe{owner.coreExecutor()};
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    int drops = 0;
+    ui::Mounted const view{
+        runtime, backend,
+        ui::column({.children = {
+                        ui::text({.text = "card", .common = {.dragKey = std::optional<ui::Key>{ui::Key{"k"}}}}),
+                        ui::panel({.title = "Nowhere",
+                                   .common = {.onDrop = [&drops](ui::Key const&, ui::DropPosition) { ++drops; },
+                                              .dropPositions = {.before = false, .after = false, .into = false}}}),
+                    }})};
+    CHECK(probe.count(ui::detail::site::kDropTakesNoPosition) == 1);
+    CHECK_FALSE(backend.hasProp(3, "drop"));
+    CHECK_FALSE(backend.drag(2, 3));
+    CHECK(drops == 0);
+}
+
+TEST_CASE("ui::Mounted: a tree whose rows are not the rows of its content is reported once the turn settles", "[ui]") {
+    Owner owner;
+    Probe const probe{owner.coreExecutor()};
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    ui::Tree spec;
+    // Two rows described, one row of content.
+    spec.rows = ui::Prop<std::vector<ui::TreeRow>>{std::vector<ui::TreeRow>{
+        {.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = false, .expanded = false},
+        {.key = ui::Key{std::int64_t{2}}, .depth = 0, .hasChildren = false, .expanded = false}}};
+    ui::Mounted const view{
+        runtime, backend,
+        ui::tree<int>([] { return std::vector<int>{1}; }, [](int const& row) { return ui::Key{std::int64_t{row}}; },
+                      [](Signal<int> const&) { return ui::text({.text = "row"}); }, std::move(spec))};
+    owner.runAll();
+    CHECK(probe.count(ui::detail::site::kTreeRowsOutOfStep) == 1);
 }

@@ -126,10 +126,18 @@ public:
     /// @param text The text to end up with.
     virtual void type(Widget& widget, std::string_view text) = 0;
 
-    /// @brief Drags one widget onto another as a user would.
+    /// @brief Drags one widget onto another as a user would, releasing it at the position along the target's list
+    ///        axis that @p position names: the leading edge for `Before`, the middle for `Into`, the trailing edge for
+    ///        `After`.
     /// @param source The dragged widget.
     /// @param target The widget it is dropped on.
-    virtual void drag(Widget& source, Widget& target) = 0;
+    /// @param position Where on the target the pointer is released.
+    virtual void dragTo(Widget& source, Widget& target, DropPosition position) = 0;
+
+    /// @brief Drags one widget onto the middle of another as a user would.
+    /// @param source The dragged widget.
+    /// @param target The widget it is dropped on.
+    void drag(Widget& source, Widget& target) { dragTo(source, target, DropPosition::Into); }
 
     /// @brief Dismisses a dialog or drawer as a user would (Esc on the TUI), or a dismissible banner, or removes a
     ///        removable badge with its remove control.
@@ -848,8 +856,9 @@ struct Entry {
                                                             .collapsed = [&collapsed] { return collapsed.get(); }})},
                                     .common = {.visible = [&hidden] { return !hidden.get(); },
                                                .enabled = [&disabled] { return !disabled.get(); }}})};
-    Mounted const target{runtime, probe.backend(),
-                         ui::panel({.title = "Target", .common = {.onDrop = [&drops](Key const&) { ++drops; }}})};
+    Mounted const target{
+        runtime, probe.backend(),
+        ui::panel({.title = "Target", .common = {.onDrop = [&drops](Key const&, DropPosition) { ++drops; }}})};
     probe.settle();
     Widget const* const column = childOf(probe, childOf(probe, &gated.root(), 0), 0);
     Widget* const button = childOf(probe, column, 0);
@@ -1018,6 +1027,43 @@ struct Entry {
     return checks.result();
 }
 
+/// @brief The image source `settersCallNoHandler` shows in @p phase: loading, failed and ready in turn. The ready
+///        picture is bytes no decoder reads, which a backend shows as failed and which none of them may report as a
+///        press.
+/// @param phase The phase.
+/// @return The source.
+[[nodiscard]] inline ImageSource phasedImageSource(int phase) {
+    switch (phase % 3) {
+        case 0:
+            return ImageSource{};
+        case 1:
+            return ImageSource{.state = ImageSource::State::Failed, .reason = "p" + std::to_string(phase)};
+        default:
+            return ImageSource{
+                .state = ImageSource::State::Ready, .bytes = imageBytes("not a picture"), .mediaType = "image/png"};
+    }
+}
+
+/// @brief The selection `settersCallNoHandler` requests in @p phase: a key the rows lack, then two they hold.
+/// @param phase The phase.
+/// @return The requested keys.
+[[nodiscard]] inline std::vector<Key> phasedSelection(int phase) {
+    if (phase < 2) {
+        return {Key{std::int64_t{3}}};
+    }
+    return {Key{std::int64_t{1}}, Key{std::int64_t{2}}};
+}
+
+/// @brief The sort `settersCallNoHandler` requests: the first column descending, or none.
+/// @param descending Whether to sort.
+/// @return The requested sort.
+[[nodiscard]] inline std::vector<TableSort> phasedSort(bool descending) {
+    if (descending) {
+        return {TableSort{.column = 0, .direction = SortDirection::Descending}};
+    }
+    return {};
+}
+
 /// @brief Case: no setter calls a handler. Setting a value, replacing options, items or rows, requesting a selection,
 ///        opening or closing — none of it is a user's doing, so none of it reaches `onChange`, `onToggle`,
 ///        `onSelect`, `onSelectionChange` and the like.
@@ -1072,6 +1118,27 @@ struct Entry {
                  ui::dateTimeInput({.value = instant, .onChange = note("DateTimeInput onChange")}),
                  ui::filePicker({.path = [&phase] { return "/p" + std::to_string(phase.get()); },
                                  .onPicked = note("FilePicker onPicked")}),
+                 ui::image({.source = [&phase] { return phasedImageSource(phase.get()); },
+                            .alt = [&phase] { return "alt" + std::to_string(phase.get()); },
+                            .fit = ImageFit::Width,
+                            .scale = [&phase] { return 1.0 + phase.get(); },
+                            .regions =
+                                [&phase] {
+                                    return std::vector<ImageRegion>{
+                                        {.id = "a", .x = 0, .y = 0, .width = 10.0 + phase.get(), .height = 10}};
+                                },
+                            .selectedRegion = [odd] { return odd() ? "a" : ""; },
+                            .onRegion = note("Image onRegion"),
+                            .onClick = note("Image onClick")}),
+                 ui::colorInput({.value = [&phase] { return phase.get() % 2 == 1 ? "#336699" : "#cc9900"; },
+                                 .swatches =
+                                     [&phase] {
+                                         return std::vector<ColorSwatch>{
+                                             {.color = "#336699", .label = "Blue"},
+                                             {.color = phase.get() % 2 == 1 ? "#000000" : "#ffffff"}};
+                                     },
+                                 .onChange = note("ColorInput onChange"),
+                                 .onCommit = note("ColorInput onCommit")}),
                  ui::panel({.title = "p", .collapsible = true, .collapsed = odd, .onToggle = note("Panel onToggle")}),
                  ui::tabs({.tabs = {{.label = "A", .node = ui::text({.text = "first"})},
                                     {.label = "B", .node = ui::text({.text = "second"})}},
@@ -1087,19 +1154,9 @@ struct Entry {
                                 }}),
                  entryTable(rows,
                             {.selectionMode = SelectionMode::Multiple,
-                             .selection =
-                                 [&phase] {
-                                     return phase.get() < 2
-                                                ? std::vector<Key>{Key{std::int64_t{3}}}
-                                                : std::vector<Key>{Key{std::int64_t{1}}, Key{std::int64_t{2}}};
-                                 },
+                             .selection = [&phase] { return phasedSelection(phase.get()); },
                              .onSelectionChange = note("Table onSelectionChange"),
-                             .sort =
-                                 [odd] {
-                                     return odd() ? std::vector<TableSort>{TableSort{
-                                                        .column = 0, .direction = SortDirection::Descending}}
-                                                  : std::vector<TableSort>{};
-                                 },
+                             .sort = [odd] { return phasedSort(odd()); },
                              .onSort = note("Table onSort"),
                              .onActivate = note("Table onActivate")},
                             true),
@@ -1384,9 +1441,9 @@ private:
                        ui::text({.text = "card", .common = {.dragKey = std::optional<Key>{Key{std::int64_t{7}}}}})};
     Mounted const target{
         probe.runtime(), probe.backend(),
-        ui::panel({.title = "Done", .common = {.accepts = std::move(accepts), .onDrop = [&dropped](Key key) {
-                                                   dropped.push_back(std::move(key));
-                                               }}})};
+        ui::panel({.title = "Done",
+                   .common = {.accepts = std::move(accepts),
+                              .onDrop = [&dropped](Key key, DropPosition) { dropped.push_back(std::move(key)); }}})};
     probe.settle();
     probe.drag(card.root(), target.root());
     probe.settle();
@@ -1421,6 +1478,128 @@ private:
     Checks checks;
     checks.that(dropOntoPanel(probe, {}) == std::vector<Key>{Key{std::int64_t{7}}},
                 "a drop target without accepts refused a key");
+    return checks.result();
+}
+
+/// @brief Case: a drop on a target that takes all three positions reports the one the pointer was released at, and a
+///        target that takes `Before` and `After` only reports the half it was released in.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> dropReportsItsPosition(ConformanceProbe& probe) {
+    Checks checks;
+    // Mounts a card and a target that takes @p taken, releases the card at each of @p releases in turn and returns
+    // where each drop landed.
+    auto const landings = [&probe](DropPositions taken, std::vector<DropPosition> const& releases) {
+        std::vector<DropPosition> landed;
+        Mounted const card{
+            probe.runtime(), probe.backend(),
+            ui::text({.text = "card", .common = {.dragKey = std::optional<Key>{Key{std::int64_t{7}}}}})};
+        Mounted const target{
+            probe.runtime(), probe.backend(),
+            ui::panel(
+                {.title = "Target",
+                 .child = ui::text({.text = "one\ntwo\nthree\nfour"}),
+                 .common = {.onDrop = [&landed](Key const&, DropPosition position) { landed.push_back(position); },
+                            .dropPositions = taken}})};
+        probe.settle();
+        for (DropPosition const position : releases) {
+            probe.dragTo(card.root(), target.root(), position);
+        }
+        return landed;
+    };
+    std::vector<DropPosition> const releases{DropPosition::Before, DropPosition::Into, DropPosition::After};
+    checks.that(landings({.before = true, .after = true, .into = true}, releases) == releases,
+                "a drop released at the leading edge, the middle and the trailing edge of a target that takes all "
+                "three did not report before, into and after");
+    checks.that(
+        landings({.before = true, .after = true, .into = false}, {DropPosition::Before, DropPosition::After}) ==
+            std::vector<DropPosition>{DropPosition::Before, DropPosition::After},
+        "a drop on a target without into did not report the half it was released in");
+    return checks.result();
+}
+
+/// @brief Case: a tree reports what its keys and its drags do, and changes nothing itself.
+///
+/// Four rows: `1` open with children `2` and `3`, and `4` closed with a child that is not shown. Down and Enter select
+/// row 2; Left from an open row reports it closed and, from a child, only moves focus to its parent; Right on a closed
+/// row reports it open; Ctrl+Down moves a row after its next sibling; and a row dragged into its own subtree reports
+/// no move, while one dragged onto another reports it.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> treeReportsKeysAndMoves(ConformanceProbe& probe) {
+    struct Part {
+        std::int64_t id;
+        std::string name;
+    };
+    std::vector<std::string> log;
+    auto const keyText = [](Key const& key) { return std::to_string(std::get<std::int64_t>(key)); };
+    Tree spec;
+    spec.rows = Prop<std::vector<TreeRow>>{std::vector<TreeRow>{
+        {.key = Key{std::int64_t{1}}, .depth = 0, .hasChildren = true, .expanded = true},
+        {.key = Key{std::int64_t{2}}, .depth = 1, .hasChildren = false, .expanded = false},
+        {.key = Key{std::int64_t{3}}, .depth = 1, .hasChildren = false, .expanded = false},
+        {.key = Key{std::int64_t{4}}, .depth = 0, .hasChildren = true, .expanded = false},
+    }};
+    spec.onToggle = [&](Key const& key, bool open) {
+        log.push_back("toggle " + keyText(key) + (open ? " open" : " closed"));
+    };
+    spec.onSelect = [&](Key const& key) { log.push_back("select " + keyText(key)); };
+    spec.onMove = [&](Key const& key, Key const& target, DropPosition position) {
+        log.push_back("move " + keyText(key) + " " + std::string{dropPositionName(position)} + " " + keyText(target));
+    };
+    Mounted const view{probe.runtime(), probe.backend(),
+                       ui::tree<Part>(
+                           [] {
+                               return std::vector<Part>{{.id = 1, .name = "one"},
+                                                        {.id = 2, .name = "two"},
+                                                        {.id = 3, .name = "three"},
+                                                        {.id = 4, .name = "four"}};
+                           },
+                           [](Part const& entry) { return Key{entry.id}; },
+                           [](reactive::Signal<Part> const& entry) { return ui::text({.text = entry.peek().name}); },
+                           std::move(spec))};
+    probe.settle();
+    auto* const tree = dynamic_cast<ContainerWidget*>(&view.root());
+    Checks checks;
+    if (tree == nullptr || probe.childCount(*tree) != 4) {
+        return "a tree did not hold one child per visible row";
+    }
+    probe.press(*tree, "Down");
+    probe.press(*tree, "Enter");
+    probe.press(*tree, "Left");
+    probe.press(*tree, "Up");
+    probe.press(*tree, "Left");
+    checks.that(
+        log == std::vector<std::string>{"select 2", "toggle 1 closed"},
+        "Down, Enter, Left, Up and Left on a tree did not select row 2, move to its parent and report it closed; "
+        "got " +
+            std::to_string(log.size()) + " reports");
+    log.clear();
+    for (int step = 0; step < 3; ++step) {
+        probe.press(*tree, "Down");
+    }
+    probe.press(*tree, "Right");
+    checks.that(log == std::vector<std::string>{"toggle 4 open"}, "Right on a closed row did not report it open");
+    log.clear();
+    for (int step = 0; step < 3; ++step) {
+        probe.press(*tree, "Up");
+    }
+    probe.press(*tree, "Down");
+    probe.press(*tree, "Ctrl+Down");
+    checks.that(log == std::vector<std::string>{"move 2 after 3"},
+                "Ctrl+Down on row 2 did not report a move after its next sibling");
+    log.clear();
+    Widget* const one = probe.childAt(*tree, 0);
+    Widget* const two = probe.childAt(*tree, 1);
+    Widget* const three = probe.childAt(*tree, 2);
+    Widget* const four = probe.childAt(*tree, 3);
+    if (one == nullptr || two == nullptr || three == nullptr || four == nullptr) {
+        return "a tree did not hold one child per visible row";
+    }
+    probe.drag(*one, *two);
+    checks.that(log.empty(), "a row dragged onto a row of its own subtree reported a move");
+    probe.drag(*three, *four);
+    checks.that(log == std::vector<std::string>{"move 3 into 4"}, "a row dragged onto another did not report a move");
     return checks.result();
 }
 
@@ -4925,7 +5104,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 67> const cases{{
+    static std::array<ConformanceCase, 69> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -4963,6 +5142,8 @@ struct MinColumnGridSpec {
         {.name = "a drag onto an accepting target delivers the key", .run = detail::dragOntoAcceptingTarget},
         {.name = "a drag onto a refusing target delivers nothing", .run = detail::dragOntoRefusingTarget},
         {.name = "a drop target without accepts takes every key", .run = detail::dropTargetWithoutAcceptsTakesAll},
+        {.name = "a drop reports where on the target it landed", .run = detail::dropReportsItsPosition},
+        {.name = "a tree reports what its keys and its drags do", .run = detail::treeReportsKeysAndMoves},
         {.name = "a chord goes to the innermost widget that declares it", .run = detail::innermostChordWins},
         {.name = "a chord pressed inside a hidden container runs nothing", .run = detail::hiddenChordRunsNothing},
         {.name = "a chord the focused widget declares comes before its own key", .run = detail::ownChordBeforeOwnKey},

@@ -244,6 +244,10 @@ struct InlineFile {
     std::string bytes;
 };
 
+/// @brief The most bytes an `image` fetches by reference: 64 MiB, the file a `MemoryFileStore` takes at most. A larger
+///        file fails the image after the first chunk of it has said how large it is.
+inline constexpr std::size_t kMaxImageFileBytes = std::size_t{64} * 1024 * 1024;
+
 /// @brief The inline cap a session has unless it is given another: 1 MiB.
 inline constexpr std::size_t kDefaultInlineFileBytes = std::size_t{1024} * 1024;
 
@@ -367,6 +371,16 @@ public:
     /// @return Whether the host can save files.
     virtual bool saveFile(InlineFile const& file, std::string const& option,
                           std::function<void(std::expected<Value, std::string>)> done);
+
+    /// @brief Fetches a file by its reference as bytes, for an `image` to draw. The interpreter keeps what it fetched
+    ///        for the screen's life, and runs at most four fetches at a time, so a host answers each call and may be
+    ///        asked for another before it has answered.
+    /// @param file     The file's reference.
+    /// @param maxBytes The most bytes it takes (`kMaxImageFileBytes`); a larger file fails.
+    /// @param done     Called once with the file, its media type as the file store holds it, or the failure's text.
+    /// @return Whether the host can fetch files. A host that returns false has not called @p done.
+    virtual bool fetchFile(Value const& file, std::size_t maxBytes,
+                           std::function<void(std::expected<InlineFile, std::string>)> done);
 
     /// @brief The user chose at a customization point through a `customize` editor; the host stores the choice.
     /// @param screen The screen's id.
@@ -1383,6 +1397,31 @@ using Bindings = std::vector<Binding>;
 class ScreenCore;
 class RtScope;
 struct ElementState;
+
+/// @brief An image's claim on a file reference it shows, so the screen keeps what it fetched while an image shows it
+///        and lets it go once none does. Owned by the scope the image is lowered in, so the claim ends with it.
+class ImageClaim {
+public:
+    /// @brief A claim on nothing.
+    /// @param core  The screen the claim is on.
+    /// @param alive Expires with the screen.
+    ImageClaim(ScreenCore& core, std::weak_ptr<bool> alive) : _core{&core}, _alive{std::move(alive)} {}
+    ImageClaim(ImageClaim const&) = delete;
+    ImageClaim& operator=(ImageClaim const&) = delete;
+    ImageClaim(ImageClaim&&) = delete;
+    ImageClaim& operator=(ImageClaim&&) = delete;
+    /// @brief Gives the reference up.
+    MORPH_API ~ImageClaim();
+
+    /// @brief Claims @p reference and gives up the one held before.
+    /// @param reference The reference the image shows now; empty for none.
+    MORPH_API void follow(std::string const& reference);
+
+private:
+    ScreenCore* _core;
+    std::weak_ptr<bool> _alive;
+    std::string _held;
+};
 class MutationRuntime;
 struct CheckRuntime;
 struct BoundaryRuntime;
@@ -2493,6 +2532,7 @@ private:
     Node lowerDialog(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     Node lowerSwitch(DocNode const& node, LowerCtx const& ctx);
     Node lowerRows(DocNode const& node, LowerCtx const& ctx, ElementState* element);
+    Node lowerTree(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     /// A model-backed table: a list of at most one table, keyed by its description's revision, over its rows.
     Node lowerModelTable(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     /// A grid of a form: a table over a form node's collection, its rows the field's and its cells its members.
@@ -2642,6 +2682,7 @@ private:
                                       std::vector<DocNode const*> const& content, std::string key);
     bool focusTarget(Command const& command, RtScope const& scope, Bindings const* bindings);
     void commonOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, Common& common);
+    void dropOf(DocNode const& drop, LowerCtx const& ctx, Common& common);
     void layoutOf(DocNode const& node, LowerCtx const& ctx, LayoutHints& layout);
     void fieldOf(DocNode const& node, LowerCtx const& ctx, ElementState* element, FieldState& field);
     std::vector<MenuItem> menuItems(std::span<DocNodePtr const> parts, LowerCtx const& ctx);
@@ -2664,6 +2705,46 @@ private:
                                              Value const& name);
     void runUpload(Command const& command, CommandCtx const& ctx, Value const& file, Done done);
     bool unsupported(Command const& command, std::string_view what);
+
+    /// @brief What an `image` shows for its `file`: a reference is fetched through the host once for the screen, and
+    ///        inline bytes are decoded under the cap. A value that is neither is reported at @p path and fails the
+    ///        image; `null` is a file that has not arrived, so the image is loading.
+    /// @param file      The `file` expression's value.
+    /// @param bytes     Whether the file is inline bytes (`from: bytes`) rather than a reference.
+    /// @param mediaType The media type of inline bytes.
+    /// @param path      The `file` key's path, where a problem is reported.
+    /// @param claim     The image's claim on the reference it shows now.
+    /// @return The source. A reference's reads the fetch's state, so the caller tracks it.
+    ImageSource imageSourceOf(Value const& file, bool bytes, std::string const& mediaType, std::string const& path,
+                              ImageClaim& claim);
+    /// @brief Starts queued image fetches while fewer than four run.
+    void pumpImages();
+    friend class ImageClaim;
+
+    /// @brief Counts an image's claim on a reference.
+    /// @param reference The reference.
+    void claimImage(std::string const& reference);
+    /// @brief Ends an image's claim; a reference nothing claims any more is dropped, once the owner has finished the
+    ///        turn that ended it.
+    /// @param reference The reference.
+    void releaseImage(std::string const& reference);
+
+    /// @brief One fetched file reference: what it holds now, and where it was first asked for.
+    struct ImageFetch {
+        /// @brief The state the images that show the reference read.
+        std::unique_ptr<reactive::Signal<ImageSource>> source;
+        /// @brief The `file` key's path of the first image that asked.
+        std::string path;
+        /// @brief How many images show it.
+        std::size_t claims = 0;
+    };
+    /// @brief The references images show now, by reference; a reference is immutable, so what was fetched is kept for
+    ///        as long as an image shows it, and dropped after.
+    std::map<std::string, ImageFetch, std::less<>> _images;
+    /// @brief The references waiting for a fetch slot, in the order they were first asked for.
+    std::deque<std::string> _imageQueue;
+    /// @brief The fetches in flight.
+    std::size_t _imagesFetching = 0;
 
     /// @brief A bound property: a constant for a literal, a numbered slot otherwise.
     template <typename T, typename Convert>

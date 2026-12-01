@@ -141,12 +141,37 @@ public:
     }
 
     // A press on the source, a move a cell along and then onto the target, and the release there.
-    void drag(ui::Widget& source, ui::Widget& target) override {
+    void dragTo(ui::Widget& source, ui::Widget& target, ui::DropPosition position) override {
         settle();
         auto const from = drawnCell(source);
-        auto const to = drawnCell(target);
+        auto to = drawnCell(target);
         if (!from || !to) {
             return;
+        }
+        // The first cell of the target along its list's axis for `Before`, its last for `After`, its middle one for
+        // `Into`.
+        auto const bounds = WidgetBase::of(target).view().screenBounds();
+        bool const along = WidgetBase::of(target).listAxis().value_or(ui::Axis::Vertical) == ui::Axis::Horizontal;
+        int const extent = along ? bounds.width : bounds.height;
+        int offset = extent / 2;
+        if (position == ui::DropPosition::Before) {
+            offset = 0;
+        } else if (position == ui::DropPosition::After) {
+            offset = extent - 1;
+        }
+        if (extent == 1) {
+            // A one-cell target is split across its axis, so the pointer goes to the leading, middle or trailing cell
+            // of that.
+            int const cross = along ? bounds.height : bounds.width;
+            int crossOffset = cross / 2;
+            if (position == ui::DropPosition::Before) {
+                crossOffset = 0;
+            } else if (position == ui::DropPosition::After) {
+                crossOffset = cross - 1;
+            }
+            (along ? to->y : to->x) += crossOffset;
+        } else {
+            (along ? to->x : to->y) += offset;
         }
         send(core::tui::MouseEvent{.type = Type::Press, .button = 0, .x = from->x + 1, .y = from->y + 1});
         send(core::tui::MouseEvent{.type = Type::Move, .button = 0, .x = from->x + 2, .y = from->y + 1});

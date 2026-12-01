@@ -308,8 +308,8 @@ void headCommandLists(Document const& doc, std::vector<Commands const*>& lists) 
 }
 
 [[nodiscard]] bool statefulKind(std::string_view kind) {
-    static constexpr std::array<std::string_view, 12> kStateful = {
-        "textInput", "checkbox", "select", "dateTimeInput", "slider",     "filePicker",
+    static constexpr std::array<std::string_view, 13> kStateful = {
+        "textInput", "checkbox", "select", "dateTimeInput", "slider",     "filePicker", "colorInput",
         "dialog",    "drawer",   "table",  "form",          "collection", "wizard",
     };
     return listed(kStateful, kind);
@@ -821,6 +821,14 @@ bool InterpreterHost::download(Value const& file, std::string const& option, Val
 
 bool InterpreterHost::readFile(Value const& file, std::size_t maxBytes,
                                std::function<void(std::expected<InlineFile, std::string>)> done) {
+    static_cast<void>(file);
+    static_cast<void>(maxBytes);
+    static_cast<void>(done);
+    return false;
+}
+
+bool InterpreterHost::fetchFile(Value const& file, std::size_t maxBytes,
+                                std::function<void(std::expected<InlineFile, std::string>)> done) {
     static_cast<void>(file);
     static_cast<void>(maxBytes);
     static_cast<void>(done);

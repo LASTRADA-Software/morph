@@ -80,8 +80,9 @@ public:
     void setEnabled(bool /*enabled*/) override {}
     void setLayout(ui::LayoutHints const& /*hints*/) override {}
     void setDragKey(std::optional<ui::Key> const& /*key*/) override {}
-    void setDropHandler(std::function<bool(ui::Key const&)> /*accepts*/,
-                        std::function<void(ui::Key)> /*onDrop*/) override {}
+    void setDropTarget(std::function<bool(ui::Key const&)> /*accepts*/,
+                       std::function<void(ui::Key, ui::DropPosition)> /*onDrop*/,
+                       ui::DropPositions const& /*positions*/) override {}
     void setAccessibleName(std::string_view /*name*/) override {}
     void setAccessibleRole(std::string_view /*role*/) override {}
     void setTestId(std::string_view /*testId*/) override {}
@@ -102,8 +103,9 @@ public:
     void setEnabled(bool /*enabled*/) override {}
     void setLayout(ui::LayoutHints const& /*hints*/) override {}
     void setDragKey(std::optional<ui::Key> const& /*key*/) override {}
-    void setDropHandler(std::function<bool(ui::Key const&)> /*accepts*/,
-                        std::function<void(ui::Key)> /*onDrop*/) override {}
+    void setDropTarget(std::function<bool(ui::Key const&)> /*accepts*/,
+                       std::function<void(ui::Key, ui::DropPosition)> /*onDrop*/,
+                       ui::DropPositions const& /*positions*/) override {}
     void setAccessibleName(std::string_view /*name*/) override {}
     void setAccessibleRole(std::string_view /*role*/) override {}
     void setTestId(std::string_view /*testId*/) override {}

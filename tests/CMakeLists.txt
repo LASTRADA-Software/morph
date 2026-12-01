@@ -277,6 +277,8 @@ set(MORPH_FORMS_TEST_SOURCES
     test_forms_meta_options.cpp
     test_forms_blank_as.cpp
     test_forms_since.cpp
+    test_forms_schema_compare.cpp
+    test_forms_record_refs.cpp
     test_forms_instance_constraints.cpp
     test_widget_hints.cpp
     test_datetime.cpp
@@ -316,6 +318,10 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_cov_h_page_layout.cpp
     test_ui_cov_h_interp_download.cpp
     test_ui_cov_h_interp_lowering.cpp
+    test_ui_color_input.cpp
+    test_ui_image.cpp
+    test_ui_drop_position.cpp
+    test_ui_tree.cpp
     test_ui_cov_interp_lowering.cpp
     test_ui_cov_interp_elements.cpp
     test_ui_cov_interp_rows.cpp
@@ -1103,6 +1109,15 @@ target_link_libraries(morph_client_only_runtime_throw PRIVATE morph_guard_probe_
 morph_suppress_test_dialogs(morph_client_only_runtime_throw)
 add_test(NAME morph_client_only_runtime_throw COMMAND morph_client_only_runtime_throw)
 set_tests_properties(morph_client_only_runtime_throw PROPERTIES TIMEOUT 60)
+
+# `x-key`/`x-ref` under MORPH_CLIENT_ONLY: no registry, so no inference and no x-key, and a declared ref is emitted
+# unchecked rather than refused; the probe exits 0 when that holds.
+add_executable(morph_client_only_schema_ref compile_checks/client_only_schema_ref.cpp)
+target_compile_definitions(morph_client_only_schema_ref PRIVATE MORPH_CLIENT_ONLY)
+target_link_libraries(morph_client_only_schema_ref PRIVATE morph_guard_probe_deps)
+morph_suppress_test_dialogs(morph_client_only_schema_ref)
+add_test(NAME morph_client_only_schema_ref COMMAND morph_client_only_schema_ref)
+set_tests_properties(morph_client_only_schema_ref PROPERTIES TIMEOUT 60)
 # ── BRIDGE_DECLARE_MODEL/BRIDGE_DECLARE_ACTION link-time canary ─────────────
 # Configure-time proof that a model/action declared via BRIDGE_DECLARE_MODEL/
 # BRIDGE_DECLARE_ACTION but never registered via BRIDGE_REGISTER_MODEL_SOURCE/
@@ -1173,7 +1188,8 @@ set_tests_properties(morph_client_only_facade PROPERTIES TIMEOUT 60)
 if(DEFINED AF_SANITIZER)
     foreach(_morph_guard_probe IN ITEMS morph_client_only_guard_links morph_client_only_runtime_throw
                                         morph_client_only_facade morph_declare_source_canary
-                                        morph_effects_unseen_links morph_duplicate_model_id)
+                                        morph_effects_unseen_links morph_duplicate_model_id
+                                        morph_client_only_schema_ref)
         apply_sanitizers(${_morph_guard_probe} ${AF_SANITIZER})
     endforeach()
     unset(_morph_guard_probe)
