@@ -124,6 +124,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d8/d0e/express
 <p>The <span class="tt">expr/1</span> expression language of the UI document: parsing a JSON expression into an <span class="tt">Expr</span> tree, checking it against the names a document declares, and evaluating it.  
 <a href="#details">More...</a></p>
 <div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
+<code>#include &lt;bitset&gt;</code><br />
 <code>#include &lt;chrono&gt;</code><br />
 <code>#include &lt;compare&gt;</code><br />
 <code>#include &lt;cstddef&gt;</code><br />
@@ -157,6 +158,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What an expression's names resolve to, for <span class="tt"><a class="el" href="#a7eab9ad1ffb69ee0880cc9a034e51977" title="Checks an expression against the names a document declares.">checkExpression</a></span>: the document's scopes implement it.  <a href="../../d9/df3/classmorph_1_1ui_1_1NameResolver.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3APermissiveResolver" id="r_morph_3A_3Aui_3A_3APermissiveResolver"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d5/d72/classmorph_1_1ui_1_1PermissiveResolver.html">morph::ui::PermissiveResolver</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A resolver that accepts every name as <span class="tt">any</span>: for an expression checked outside a document.  <a href="../../d5/d72/classmorph_1_1ui_1_1PermissiveResolver.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AExpressionProfile" id="r_morph_3A_3Aui_3A_3AExpressionProfile"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d0/ddd/structmorph_1_1ui_1_1ExpressionProfile.html">morph::ui::ExpressionProfile</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which forms and functions an expression may use, for <span class="tt"><a class="el" href="#a7eab9ad1ffb69ee0880cc9a034e51977" title="Checks an expression against the names a document declares.">checkExpression</a></span>.  <a href="../../d0/ddd/structmorph_1_1ui_1_1ExpressionProfile.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AUnitInfo" id="r_morph_3A_3Aui_3A_3AUnitInfo"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d42/structmorph_1_1ui_1_1UnitInfo.html">morph::ui::UnitInfo</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One unit of the server's unit systems, as <span class="tt">x-unitAlternatives</span> declares it.  <a href="../../d6/d42/structmorph_1_1ui_1_1UnitInfo.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AFormatContext" id="r_morph_3A_3Aui_3A_3AFormatContext"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">morph::ui::FormatContext</a></td></tr>
@@ -308,8 +311,19 @@ Functions</h2></td></tr>
 <tr class="memdesc:a44616384989459c972ca98a28328346c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The names of the <span class="tt">expr/1</span> library, in <span class="tt"><a class="el" href="#acdf25e669057d3af5e395c162caedc32" title="The functions of the expr/1 library.">FunctionId</a></span> order.  <br /></td></tr>
 <tr class="memitem:ab6c3c70c366d52d57f7391af27a2d7ee" id="r_ab6c3c70c366d52d57f7391af27a2d7ee"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../df/d58/structmorph_1_1ui_1_1Type.html">Type</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab6c3c70c366d52d57f7391af27a2d7ee">morph::ui::detail::typeAlong</a> (<a class="el" href="../../df/d58/structmorph_1_1ui_1_1Type.html">Type</a> const &amp;type, std::string_view head, std::span&lt; std::string const &gt; path)</td></tr>
 <tr class="memdesc:ab6c3c70c366d52d57f7391af27a2d7ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">The type a field path reads from a value of a known type.  <br /></td></tr>
+<tr class="memitem:a46a601a515cc91f00622d44bd86be6b4" id="r_a46a601a515cc91f00622d44bd86be6b4"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a46a601a515cc91f00622d44bd86be6b4">morph::ui::exprKindName</a> (<a class="el" href="#aea78ed2130ba9860f8c92a691d34f663">ExprKind</a> kind) noexcept</td></tr>
+<tr class="memdesc:a46a601a515cc91f00622d44bd86be6b4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The key a form is written with in a document, as the static check's refusals name it: <span class="tt">lit</span>, <span class="tt">ref</span>, <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e" title="Children laid out left to right.">row</a></span>, <span class="tt">query</span>, ..., and <span class="tt">fn</span> for every <span class="tt">Call</span>.  <br /></td></tr>
+<tr class="memitem:a70ff2a2f14a8fc2f1e7cc731553ca419" id="r_a70ff2a2f14a8fc2f1e7cc731553ca419"><td class="memItemLeft">constexpr std::string_view&#160;</td><td class="memItemRight"><a class="el" href="#a70ff2a2f14a8fc2f1e7cc731553ca419">morph::ui::functionIdName</a> (<a class="el" href="#acdf25e669057d3af5e395c162caedc32">FunctionId</a> function) noexcept</td></tr>
+<tr class="memdesc:a70ff2a2f14a8fc2f1e7cc731553ca419"><td class="mdescLeft">&#160;</td><td class="mdescRight">The name a document calls a library function by.  <br /></td></tr>
+<tr class="memitem:a97025d4cf44e482bfa25e1bd27a6cb8d" id="r_a97025d4cf44e482bfa25e1bd27a6cb8d"><td class="memTemplParams" colspan="2">template&lt;typename Enum, std::string_view(*)(Enum) noexcept Name&gt; </td></tr>
+<tr class="memitem:a97025d4cf44e482bfa25e1bd27a6cb8d template"><td class="memItemLeft">consteval std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a97025d4cf44e482bfa25e1bd27a6cb8d">morph::ui::detail::countNamed</a> () noexcept</td></tr>
+<tr class="memdesc:a97025d4cf44e482bfa25e1bd27a6cb8d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number of leading enumerators of an enum over <span class="tt">uint8_t</span> that have a name: the first value whose name is empty ends the count.  <br /></td></tr>
+<tr class="memitem:a6c5e88f5e1d6ea8493cb977eba55a493" id="r_a6c5e88f5e1d6ea8493cb977eba55a493"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="#aea78ed2130ba9860f8c92a691d34f663">ExprKind</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6c5e88f5e1d6ea8493cb977eba55a493">morph::ui::exprKindFromName</a> (std::string_view name) noexcept</td></tr>
+<tr class="memdesc:a6c5e88f5e1d6ea8493cb977eba55a493"><td class="mdescLeft">&#160;</td><td class="mdescRight">The form a document key names; the inverse of <span class="tt"><a class="el" href="#a46a601a515cc91f00622d44bd86be6b4" title="The key a form is written with in a document, as the static check&#39;s refusals name it: lit,...">exprKindName</a></span>.  <br /></td></tr>
 <tr class="memitem:a7eab9ad1ffb69ee0880cc9a034e51977" id="r_a7eab9ad1ffb69ee0880cc9a034e51977"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../df/d58/structmorph_1_1ui_1_1Type.html">Type</a>, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7eab9ad1ffb69ee0880cc9a034e51977">morph::ui::checkExpression</a> (<a class="el" href="../../d0/df6/structmorph_1_1ui_1_1Expr.html">Expr</a> const &amp;expr, <a class="el" href="../../d9/df3/classmorph_1_1ui_1_1NameResolver.html">NameResolver</a> const &amp;resolver)</td></tr>
 <tr class="memdesc:a7eab9ad1ffb69ee0880cc9a034e51977"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks an expression against the names a document declares.  <br /></td></tr>
+<tr class="memitem:a29a68d09811564cbc559d99f5f5f50cf" id="r_a29a68d09811564cbc559d99f5f5f50cf"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../df/d58/structmorph_1_1ui_1_1Type.html">Type</a>, <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a29a68d09811564cbc559d99f5f5f50cf">morph::ui::checkExpression</a> (<a class="el" href="../../d0/df6/structmorph_1_1ui_1_1Expr.html">Expr</a> const &amp;expr, <a class="el" href="../../d9/df3/classmorph_1_1ui_1_1NameResolver.html">NameResolver</a> const &amp;resolver, <a class="el" href="../../d0/ddd/structmorph_1_1ui_1_1ExpressionProfile.html">ExpressionProfile</a> const &amp;profile)</td></tr>
+<tr class="memdesc:a29a68d09811564cbc559d99f5f5f50cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks an expression as <span class="tt"><a class="el" href="#a7eab9ad1ffb69ee0880cc9a034e51977" title="Checks an expression against the names a document declares.">checkExpression</a></span> does, and refuses a form or function outside <code class="param">profile</code>.  <br /></td></tr>
 <tr class="memitem:ae3771e33bd02a9e1322f05589e8cf442" id="r_ae3771e33bd02a9e1322f05589e8cf442"><td class="memItemLeft">MORPH_API <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae3771e33bd02a9e1322f05589e8cf442">morph::ui::walk</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value, std::span&lt; std::string const &gt; path)</td></tr>
 <tr class="memdesc:ae3771e33bd02a9e1322f05589e8cf442"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a path out of a value: a record's field by name, a list's element by index.  <br /></td></tr>
 <tr class="memitem:af2be1db045edea37fd07e36cc8b72704" id="r_af2be1db045edea37fd07e36cc8b72704"><td class="memItemLeft">MORPH_API <a class="el" href="../../d7/d2a/structmorph_1_1ui_1_1DateValue.html">DateValue</a>&#160;</td><td class="memItemRight"><a class="el" href="#af2be1db045edea37fd07e36cc8b72704">morph::ui::readDateValue</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
@@ -333,6 +347,10 @@ Functions</h2></td></tr>
 Variables</h2></td></tr>
 <tr class="memitem:aeca143432acc810f13e46e50cd41bf53" id="r_aeca143432acc810f13e46e50cd41bf53"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aeca143432acc810f13e46e50cd41bf53">morph::ui::kMaxExpressionNodes</a> = 256</td></tr>
 <tr class="memdesc:aeca143432acc810f13e46e50cd41bf53"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most nodes one expression may have; a document with a larger expression is refused at load.  <br /></td></tr>
+<tr class="memitem:ab7a3757d47798b6606eb0030a360b946" id="r_ab7a3757d47798b6606eb0030a360b946"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ab7a3757d47798b6606eb0030a360b946">morph::ui::kExprKindCount</a> = <a class="el" href="#a97025d4cf44e482bfa25e1bd27a6cb8d">detail::countNamed</a>&lt;<a class="el" href="#aea78ed2130ba9860f8c92a691d34f663">ExprKind</a>, &amp;<a class="el" href="#a46a601a515cc91f00622d44bd86be6b4">exprKindName</a>&gt;()</td></tr>
+<tr class="memdesc:ab7a3757d47798b6606eb0030a360b946"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number of <span class="tt"><a class="el" href="#aea78ed2130ba9860f8c92a691d34f663" title="The forms of an expr/1 expression (spec 5 §4).">ExprKind</a></span> enumerators: those <span class="tt"><a class="el" href="#a46a601a515cc91f00622d44bd86be6b4" title="The key a form is written with in a document, as the static check&#39;s refusals name it: lit,...">exprKindName</a></span> names, which is every one when it compiles.  <br /></td></tr>
+<tr class="memitem:a8f91a2f3e2ec2571e411639004f11e30" id="r_a8f91a2f3e2ec2571e411639004f11e30"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a8f91a2f3e2ec2571e411639004f11e30">morph::ui::kFunctionIdCount</a> = <a class="el" href="#a97025d4cf44e482bfa25e1bd27a6cb8d">detail::countNamed</a>&lt;<a class="el" href="#acdf25e669057d3af5e395c162caedc32">FunctionId</a>, &amp;<a class="el" href="#a70ff2a2f14a8fc2f1e7cc731553ca419">functionIdName</a>&gt;()</td></tr>
+<tr class="memdesc:a8f91a2f3e2ec2571e411639004f11e30"><td class="mdescLeft">&#160;</td><td class="mdescRight">The number of <span class="tt"><a class="el" href="#acdf25e669057d3af5e395c162caedc32" title="The functions of the expr/1 library.">FunctionId</a></span> enumerators: those <span class="tt"><a class="el" href="#a70ff2a2f14a8fc2f1e7cc731553ca419" title="The name a document calls a library function by.">functionIdName</a></span> names, which is every one when it compiles.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The <span class="tt">expr/1</span> expression language of the UI document: parsing a JSON expression into an <span class="tt">Expr</span> tree, checking it against the names a document declares, and evaluating it. </p>
@@ -354,7 +372,7 @@ Variables</h2></td></tr>
 
 <p>A shared, immutable expression node. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00143">143</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
 
 </div>
 </div>
@@ -372,7 +390,7 @@ Variables</h2></td></tr>
 
 <p>The units a client knows, by id. A unit missing from the table is its own canonical unit. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00318">318</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00574">574</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
 
 </div>
 </div>
@@ -390,7 +408,7 @@ Variables</h2></td></tr>
 
 <p>Formats a date for display: the instant already shifted to the display zone, the style (<span class="tt">short</span>, <span class="tt">medium</span> or <span class="tt">long</span>), and whether to show the time. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00322">322</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00578">578</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
 
 </div>
 </div>
@@ -465,7 +483,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00060">60</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
 
 </div>
 </div>
@@ -491,7 +509,7 @@ Variables</h2></td></tr>
 
 <p>The functions of the <span class="tt">expr/1</span> library. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
 
 </div>
 </div>
@@ -529,7 +547,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00411">411</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00667">667</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
 
 </div>
 </div>
@@ -566,7 +584,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">text</code> is a well-formed name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00043">43</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00044">44</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
 
 </div>
 </div>
@@ -602,7 +620,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True for <span class="tt">map</span>, <span class="tt">filter</span>, <span class="tt">sort</span> and <span class="tt">runs</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00171">171</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
 
 </div>
 </div>
@@ -791,8 +809,153 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a46a601a515cc91f00622d44bd86be6b4" name="a46a601a515cc91f00622d44bd86be6b4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a46a601a515cc91f00622d44bd86be6b4">&#9670;&#160;</a></span>exprKindName()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string_view morph::ui::exprKindName </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#aea78ed2130ba9860f8c92a691d34f663">ExprKind</a></td>          <td class="paramname"><span class="paramname"><em>kind</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The key a form is written with in a document, as the static check's refusals name it: <span class="tt">lit</span>, <span class="tt">ref</span>, <span class="tt">row</span>, <span class="tt">query</span>, ..., and <span class="tt">fn</span> for every <span class="tt">Call</span>. </p>
+<p>An exhaustive <span class="tt">switch</span> with no <span class="tt">default</span>, so an enumerator added without a name is a <span class="tt">-Wswitch</span> error where this is compiled; <span class="tt">kExprKindCount</span> is the number of enumerators that have one. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">kind</td><td>The form. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The key; empty for a value that is no enumerator. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00315">315</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a70ff2a2f14a8fc2f1e7cc731553ca419" name="a70ff2a2f14a8fc2f1e7cc731553ca419"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a70ff2a2f14a8fc2f1e7cc731553ca419">&#9670;&#160;</a></span>functionIdName()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string_view morph::ui::functionIdName </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#acdf25e669057d3af5e395c162caedc32">FunctionId</a></td>          <td class="paramname"><span class="paramname"><em>function</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The name a document calls a library function by. </p>
+<p>An exhaustive <span class="tt">switch</span> with no <span class="tt">default</span>, like <span class="tt">exprKindName</span>; <span class="tt">kFunctionIdCount</span> is the number of enumerators that have a name, and the library table in <span class="tt">expression.cpp</span> is checked against both. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">function</td><td>The function. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The name; empty for a value that is no enumerator. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00373">373</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a97025d4cf44e482bfa25e1bd27a6cb8d" name="a97025d4cf44e482bfa25e1bd27a6cb8d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a97025d4cf44e482bfa25e1bd27a6cb8d">&#9670;&#160;</a></span>countNamed()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Enum, std::string_view(*)(Enum) noexcept Name&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::detail::countNamed </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel consteval">consteval</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The number of leading enumerators of an enum over <span class="tt">uint8_t</span> that have a name: the first value whose name is empty ends the count. </p>
+<dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">Enum</td><td>The enum. </td></tr>
+    <tr><td class="paramname">Name</td><td>Its name function. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00494">494</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6c5e88f5e1d6ea8493cb977eba55a493" name="a6c5e88f5e1d6ea8493cb977eba55a493"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6c5e88f5e1d6ea8493cb977eba55a493">&#9670;&#160;</a></span>exprKindFromName()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::optional&lt; ExprKind &gt; morph::ui::exprKindFromName </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>name</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The form a document key names; the inverse of <span class="tt">exprKindName</span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">name</td><td>A key such as <span class="tt">query</span> or <span class="tt">fn</span>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The form, or <span class="tt">std::nullopt</span> when no form is written with that key. </dd></dl>
+
+</div>
+</div>
 <a id="a7eab9ad1ffb69ee0880cc9a034e51977" name="a7eab9ad1ffb69ee0880cc9a034e51977"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7eab9ad1ffb69ee0880cc9a034e51977">&#9670;&#160;</a></span>checkExpression()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a7eab9ad1ffb69ee0880cc9a034e51977">&#9670;&#160;</a></span>checkExpression() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -823,6 +986,52 @@ Variables</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">expr</td><td>The expression. </td></tr>
     <tr><td class="paramname">resolver</td><td>What the document's names resolve to. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The expression's static type (<span class="tt">any</span> where it cannot be known), or the refusal. </dd></dl>
+
+</div>
+</div>
+<a id="a29a68d09811564cbc559d99f5f5f50cf" name="a29a68d09811564cbc559d99f5f5f50cf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a29a68d09811564cbc559d99f5f5f50cf">&#9670;&#160;</a></span>checkExpression() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::expected&lt; Type, Refusal &gt; morph::ui::checkExpression </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d0/df6/structmorph_1_1ui_1_1Expr.html">Expr</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>expr</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d9/df3/classmorph_1_1ui_1_1NameResolver.html">NameResolver</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>resolver</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d0/ddd/structmorph_1_1ui_1_1ExpressionProfile.html">ExpressionProfile</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>profile</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Checks an expression as <span class="tt">checkExpression</span> does, and refuses a form or function outside <code class="param">profile</code>. </p>
+<p>A node outside the profile is refused at its own path: <span class="tt">the form `query` is not available here</span> or <span class="tt">the
+function `t` is not available here</span>. The evaluator is unchanged, because a checked expression never reaches a refused node. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">expr</td><td>The expression. </td></tr>
+    <tr><td class="paramname">resolver</td><td>What the document's names resolve to. </td></tr>
+    <tr><td class="paramname">profile</td><td>The forms and functions the expression may use. </td></tr>
   </table>
   </dd>
 </dl>
@@ -1224,7 +1433,59 @@ Variables</h2></td></tr>
 
 <p>The most nodes one expression may have; a document with a larger expression is refused at load. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00038">38</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00039">39</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab7a3757d47798b6606eb0030a360b946" name="ab7a3757d47798b6606eb0030a360b946"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab7a3757d47798b6606eb0030a360b946">&#9670;&#160;</a></span>kExprKindCount</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kExprKindCount = detail::countNamed&lt;ExprKind, &amp;exprKindName&gt;()</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The number of <span class="tt">ExprKind</span> enumerators: those <span class="tt">exprKindName</span> names, which is every one when it compiles. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00507">507</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8f91a2f3e2ec2571e411639004f11e30" name="a8f91a2f3e2ec2571e411639004f11e30"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8f91a2f3e2ec2571e411639004f11e30">&#9670;&#160;</a></span>kFunctionIdCount</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kFunctionIdCount = detail::countNamed&lt;FunctionId, &amp;functionIdName&gt;()</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The number of <span class="tt">FunctionId</span> enumerators: those <span class="tt">functionIdName</span> names, which is every one when it compiles. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d0e/expression_8hpp_source.html#l00510">510</a> of file <a class="el" href="../../d8/d0e/expression_8hpp_source.html">expression.hpp</a>.</p>
 
 </div>
 </div>

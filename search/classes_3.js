@@ -48,8 +48,9 @@ var searchData=
   ['draftproposal_45',['DraftProposal',['../df/d58/structmorph_1_1ui_1_1chat_1_1ChatClient_1_1DraftProposal.html',1,'morph::ui::chat::ChatClient']]],
   ['drawer_46',['Drawer',['../d3/df7/structmorph_1_1ui_1_1Drawer.html',1,'morph::ui']]],
   ['drawerwidget_47',['DrawerWidget',['../de/d3c/classmorph_1_1ui_1_1DrawerWidget.html',1,'morph::ui']]],
-  ['dropzone_48',['DropZone',['../d0/dcb/structmorph_1_1ui_1_1DropZone.html',1,'morph::ui']]],
-  ['dropzoneoptions_49',['DropZoneOptions',['../d7/d14/structmorph_1_1ui_1_1author_1_1DropZoneOptions.html',1,'morph::ui::author']]],
-  ['dropzonewidget_50',['DropZoneWidget',['../df/df5/classmorph_1_1ui_1_1DropZoneWidget.html',1,'morph::ui']]],
-  ['duplicateregistrationerror_51',['DuplicateRegistrationError',['../d9/dcf/structmorph_1_1model_1_1DuplicateRegistrationError.html',1,'morph::model']]]
+  ['droppositions_48',['DropPositions',['../d8/de7/structmorph_1_1ui_1_1DropPositions.html',1,'morph::ui']]],
+  ['dropzone_49',['DropZone',['../d0/dcb/structmorph_1_1ui_1_1DropZone.html',1,'morph::ui']]],
+  ['dropzoneoptions_50',['DropZoneOptions',['../d7/d14/structmorph_1_1ui_1_1author_1_1DropZoneOptions.html',1,'morph::ui::author']]],
+  ['dropzonewidget_51',['DropZoneWidget',['../df/df5/classmorph_1_1ui_1_1DropZoneWidget.html',1,'morph::ui']]],
+  ['duplicateregistrationerror_52',['DuplicateRegistrationError',['../d9/dcf/structmorph_1_1model_1_1DuplicateRegistrationError.html',1,'morph::model']]]
 ];

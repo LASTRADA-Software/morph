@@ -29,11 +29,13 @@ var searchData=
   ['bridgedispatcher_26',['BridgeDispatcher',['../db/d70/classmorph_1_1ui_1_1BridgeDispatcher.html',1,'morph::ui']]],
   ['bridgehandler_27',['BridgeHandler',['../d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html',1,'morph::bridge']]],
   ['bridgehandler_3c_20m_2c_20bridge_3a_3anosharing_20_3e_28',['BridgeHandler&lt; M, bridge::NoSharing &gt;',['../d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html',1,'morph::bridge']]],
-  ['bundle_29',['Bundle',['../dc/dcf/structmorph_1_1ui_1_1Bundle.html',1,'morph::ui']]],
-  ['bundlefile_30',['BundleFile',['../db/d11/structmorph_1_1ui_1_1BundleFile.html',1,'morph::ui']]],
-  ['busy_31',['Busy',['../dc/dd1/structmorph_1_1ui_1_1Busy.html',1,'morph::ui']]],
-  ['busywidget_32',['BusyWidget',['../d3/d98/classmorph_1_1ui_1_1BusyWidget.html',1,'morph::ui']]],
-  ['button_33',['Button',['../d2/d47/structmorph_1_1ui_1_1Button.html',1,'morph::ui']]],
-  ['buttonoptions_34',['ButtonOptions',['../d2/d41/structmorph_1_1ui_1_1author_1_1ButtonOptions.html',1,'morph::ui::author']]],
-  ['buttonwidget_35',['ButtonWidget',['../d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html',1,'morph::ui']]]
+  ['browserfile_29',['BrowserFile',['../d0/d82/structmorph_1_1client_1_1BrowserFile.html',1,'morph::client']]],
+  ['browserfiletable_30',['BrowserFileTable',['../d4/dbe/classmorph_1_1client_1_1BrowserFileTable.html',1,'morph::client']]],
+  ['bundle_31',['Bundle',['../dc/dcf/structmorph_1_1ui_1_1Bundle.html',1,'morph::ui']]],
+  ['bundlefile_32',['BundleFile',['../db/d11/structmorph_1_1ui_1_1BundleFile.html',1,'morph::ui']]],
+  ['busy_33',['Busy',['../dc/dd1/structmorph_1_1ui_1_1Busy.html',1,'morph::ui']]],
+  ['busywidget_34',['BusyWidget',['../d3/d98/classmorph_1_1ui_1_1BusyWidget.html',1,'morph::ui']]],
+  ['button_35',['Button',['../d2/d47/structmorph_1_1ui_1_1Button.html',1,'morph::ui']]],
+  ['buttonoptions_36',['ButtonOptions',['../d2/d41/structmorph_1_1ui_1_1author_1_1ButtonOptions.html',1,'morph::ui::author']]],
+  ['buttonwidget_37',['ButtonWidget',['../d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html',1,'morph::ui']]]
 ];

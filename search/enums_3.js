@@ -6,5 +6,6 @@ var searchData=
   ['dateunit_3',['DateUnit',['../d1/dc0/author_8hpp.html#a055448b193ac304e4bc324089e2074af',1,'morph::ui::author']]],
   ['derivestate_4',['DeriveState',['../dd/da5/derive_8hpp.html#a4a75ffd3d8164ff2a27ecedc0e353435',1,'morph::forms']]],
   ['developmenttools_5',['DevelopmentTools',['../d3/d6d/dev__tools_8hpp.html#a76ec372e6ca8eb0e0cb057048f9e0ffc',1,'morph::ui']]],
-  ['dictationsample_6',['DictationSample',['../d8/db0/qt__dictation__recorder_8hpp.html#a6fb6d81701508378205e03be73dbd14f',1,'morph::qt']]]
+  ['dictationsample_6',['DictationSample',['../d8/db0/qt__dictation__recorder_8hpp.html#a6fb6d81701508378205e03be73dbd14f',1,'morph::qt']]],
+  ['dropposition_7',['DropPosition',['../d8/d11/view_8hpp.html#a4c73ed8047c52d4bbf76f46a57905d32',1,'morph::ui']]]
 ];

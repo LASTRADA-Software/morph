@@ -39,6 +39,10 @@ var hierarchy =
     [ "morph::bridge::NoSharing", "d8/d38/structmorph_1_1bridge_1_1NoSharing.html", null ],
     [ "morph::bridge::RawHandler", "d8/d3a/classmorph_1_1bridge_1_1RawHandler.html", null ],
     [ "morph::client::Args", "dd/dc3/structmorph_1_1client_1_1Args.html", null ],
+    [ "morph::client::BrowserFile", "d0/d82/structmorph_1_1client_1_1BrowserFile.html", null ],
+    [ "morph::client::IBrowserFiles", "de/d70/classmorph_1_1client_1_1IBrowserFiles.html", [
+      [ "morph::client::BrowserFileTable", "d4/dbe/classmorph_1_1client_1_1BrowserFileTable.html", null ]
+    ] ],
     [ "morph::client::LocalApp", "dd/dd4/structmorph_1_1client_1_1LocalApp.html", null ],
     [ "morph::client::LocalSetup", "d8/d04/structmorph_1_1client_1_1LocalSetup.html", null ],
     [ "morph::client::RemoteTransport", "d5/db6/structmorph_1_1client_1_1RemoteTransport.html", null ],
@@ -143,6 +147,7 @@ var hierarchy =
     [ "morph::forms::RuleExpr", "d8/d29/classmorph_1_1forms_1_1RuleExpr.html", null ],
     [ "morph::forms::RuleList&lt; Rules &gt;", "d3/d8b/structmorph_1_1forms_1_1RuleList.html", null ],
     [ "morph::forms::RuleOperand", "d4/d24/structmorph_1_1forms_1_1RuleOperand.html", null ],
+    [ "morph::forms::SchemaChange", "de/d3a/structmorph_1_1forms_1_1SchemaChange.html", null ],
     [ "morph::forms::SchemaError", "de/dd1/structmorph_1_1forms_1_1SchemaError.html", null ],
     [ "morph::forms::Section&lt; Action, Title, Binds &gt;", "dc/df1/structmorph_1_1forms_1_1Section.html", null ],
     [ "morph::forms::SectionGroup&lt; Title, Sections &gt;", "d6/d7b/structmorph_1_1forms_1_1SectionGroup.html", null ],
@@ -292,6 +297,7 @@ var hierarchy =
       [ "morph::reactive::Signal< std::optional< morph::ui::WorkspaceTabId > >", "dc/d97/classmorph_1_1reactive_1_1Signal.html", null ],
       [ "morph::reactive::Signal< morph::ui::detail::RtScope * >", "dc/d97/classmorph_1_1reactive_1_1Signal.html", null ],
       [ "morph::reactive::Signal< std::shared_ptr< morph::ui::detail::CacheEntry > >", "dc/d97/classmorph_1_1reactive_1_1Signal.html", null ],
+      [ "morph::reactive::Signal< morph::ui::ImageSource >", "dc/d97/classmorph_1_1reactive_1_1Signal.html", null ],
       [ "morph::reactive::Signal< RowT >", "dc/d97/classmorph_1_1reactive_1_1Signal.html", null ],
       [ "morph::reactive::Computed< T >", "d4/d6f/classmorph_1_1reactive_1_1Computed.html", null ],
       [ "morph::reactive::Effect", "de/ddc/classmorph_1_1reactive_1_1Effect.html", null ],
@@ -617,6 +623,7 @@ var hierarchy =
     [ "morph::ui::author::CheckboxOptions", "d6/d46/structmorph_1_1ui_1_1author_1_1CheckboxOptions.html", null ],
     [ "morph::ui::author::CheckOptions", "d7/daf/structmorph_1_1ui_1_1author_1_1CheckOptions.html", null ],
     [ "morph::ui::author::CollapsibleOptions", "d1/d0f/structmorph_1_1ui_1_1author_1_1CollapsibleOptions.html", null ],
+    [ "morph::ui::author::ColorInputOptions", "da/d43/structmorph_1_1ui_1_1author_1_1ColorInputOptions.html", null ],
     [ "morph::ui::author::Command", "df/ddf/classmorph_1_1ui_1_1author_1_1Command.html", null ],
     [ "morph::ui::author::Commands", "dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html", null ],
     [ "morph::ui::author::ComponentOptions", "d0/df2/structmorph_1_1ui_1_1author_1_1ComponentOptions.html", null ],
@@ -659,6 +666,7 @@ var hierarchy =
     [ "morph::ui::author::HeadBadgeOptions", "d1/d61/structmorph_1_1ui_1_1author_1_1HeadBadgeOptions.html", null ],
     [ "morph::ui::author::HeadSearchOptions", "d6/d39/structmorph_1_1ui_1_1author_1_1HeadSearchOptions.html", null ],
     [ "morph::ui::author::HeadSelectOptions", "dd/d42/structmorph_1_1ui_1_1author_1_1HeadSelectOptions.html", null ],
+    [ "morph::ui::author::ImageOptions", "d2/d60/structmorph_1_1ui_1_1author_1_1ImageOptions.html", null ],
     [ "morph::ui::author::InstanceSpec", "dd/dd9/classmorph_1_1ui_1_1author_1_1InstanceSpec.html", null ],
     [ "morph::ui::author::KeyValueOptions", "d5/daf/structmorph_1_1ui_1_1author_1_1KeyValueOptions.html", null ],
     [ "morph::ui::author::MenuButtonOptions", "d5/d72/structmorph_1_1ui_1_1author_1_1MenuButtonOptions.html", null ],
@@ -702,6 +710,7 @@ var hierarchy =
     [ "morph::ui::author::TextOptions", "d8/dde/structmorph_1_1ui_1_1author_1_1TextOptions.html", null ],
     [ "morph::ui::author::Tour", "da/d79/structmorph_1_1ui_1_1author_1_1Tour.html", null ],
     [ "morph::ui::author::TourStep", "de/dbc/structmorph_1_1ui_1_1author_1_1TourStep.html", null ],
+    [ "morph::ui::author::TreeOptions", "db/d7d/structmorph_1_1ui_1_1author_1_1TreeOptions.html", null ],
     [ "morph::ui::author::UploadOptions", "db/db5/structmorph_1_1ui_1_1author_1_1UploadOptions.html", null ],
     [ "morph::ui::Backend", "d3/d00/structmorph_1_1ui_1_1Backend.html", null ],
     [ "morph::ui::Badge", "d1/df1/structmorph_1_1ui_1_1Badge.html", null ],
@@ -799,6 +808,8 @@ var hierarchy =
     [ "morph::ui::ChooserGroup", "d6/d6e/structmorph_1_1ui_1_1ChooserGroup.html", null ],
     [ "morph::ui::ChooserState", "d1/d1e/structmorph_1_1ui_1_1ChooserState.html", null ],
     [ "morph::ui::Collapsible", "d0/db5/structmorph_1_1ui_1_1Collapsible.html", null ],
+    [ "morph::ui::ColorInput", "d1/d10/structmorph_1_1ui_1_1ColorInput.html", null ],
+    [ "morph::ui::ColorSwatch", "d0/ded/structmorph_1_1ui_1_1ColorSwatch.html", null ],
     [ "morph::ui::Column", "d1/d05/structmorph_1_1ui_1_1Column.html", null ],
     [ "morph::ui::ColumnChooserView", "d5/d3f/structmorph_1_1ui_1_1ColumnChooserView.html", null ],
     [ "morph::ui::ColumnExtents", "d6/d15/classmorph_1_1ui_1_1ColumnExtents.html", null ],
@@ -876,6 +887,7 @@ var hierarchy =
     [ "morph::ui::detail::GestureNeeds", "d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html", null ],
     [ "morph::ui::detail::HeadMenuModel", "df/d9e/structmorph_1_1ui_1_1detail_1_1HeadMenuModel.html", null ],
     [ "morph::ui::detail::HeadToolModel", "d4/d0d/structmorph_1_1ui_1_1detail_1_1HeadToolModel.html", null ],
+    [ "morph::ui::detail::ImageClaim", "dd/d6c/classmorph_1_1ui_1_1detail_1_1ImageClaim.html", null ],
     [ "morph::ui::detail::IsSlotBinding&lt; T &gt;", "d7/d03/structmorph_1_1ui_1_1detail_1_1IsSlotBinding.html", null ],
     [ "morph::ui::detail::IsSlotBinding&lt; SlotBinding&lt; F &gt; &gt;", "d2/df5/structmorph_1_1ui_1_1detail_1_1IsSlotBinding_3_01SlotBinding_3_01F_01_4_01_4.html", null ],
     [ "morph::ui::detail::JsonDecimal", "db/dfc/structmorph_1_1ui_1_1detail_1_1JsonDecimal.html", null ],
@@ -930,6 +942,7 @@ var hierarchy =
     [ "morph::ui::DocumentScreenHostOptions", "da/df6/structmorph_1_1ui_1_1DocumentScreenHostOptions.html", null ],
     [ "morph::ui::DownloadedFile", "d5/d44/structmorph_1_1ui_1_1DownloadedFile.html", null ],
     [ "morph::ui::Drawer", "d3/df7/structmorph_1_1ui_1_1Drawer.html", null ],
+    [ "morph::ui::DropPositions", "d8/de7/structmorph_1_1ui_1_1DropPositions.html", null ],
     [ "morph::ui::DropZone", "d0/dcb/structmorph_1_1ui_1_1DropZone.html", null ],
     [ "morph::ui::EmptyState", "d8/d99/structmorph_1_1ui_1_1EmptyState.html", null ],
     [ "morph::ui::Environment", "dc/d40/classmorph_1_1ui_1_1Environment.html", [
@@ -939,6 +952,7 @@ var hierarchy =
     [ "morph::ui::EvaluateReply", "d9/d06/structmorph_1_1ui_1_1EvaluateReply.html", null ],
     [ "morph::ui::ExplorerOptions", "db/d26/structmorph_1_1ui_1_1ExplorerOptions.html", null ],
     [ "morph::ui::Expr", "d0/df6/structmorph_1_1ui_1_1Expr.html", null ],
+    [ "morph::ui::ExpressionProfile", "d0/ddd/structmorph_1_1ui_1_1ExpressionProfile.html", null ],
     [ "morph::ui::FetchedRow", "de/d10/structmorph_1_1ui_1_1FetchedRow.html", null ],
     [ "morph::ui::FetchRequest", "dc/da0/structmorph_1_1ui_1_1FetchRequest.html", null ],
     [ "morph::ui::FieldState", "d1/d36/structmorph_1_1ui_1_1FieldState.html", null ],
@@ -1012,6 +1026,9 @@ var hierarchy =
     [ "morph::ui::IHistory", "d6/d55/classmorph_1_1ui_1_1IHistory.html", [
       [ "morph::ui::testing::MemoryHistory", "d8/de9/classmorph_1_1ui_1_1testing_1_1MemoryHistory.html", null ]
     ] ],
+    [ "morph::ui::Image", "d5/d42/structmorph_1_1ui_1_1Image.html", null ],
+    [ "morph::ui::ImageRegion", "d2/dcf/structmorph_1_1ui_1_1ImageRegion.html", null ],
+    [ "morph::ui::ImageSource", "d1/d5a/structmorph_1_1ui_1_1ImageSource.html", null ],
     [ "morph::ui::InboxEntry", "d0/d4d/structmorph_1_1ui_1_1InboxEntry.html", null ],
     [ "morph::ui::InlineFile", "dd/dc7/structmorph_1_1ui_1_1InlineFile.html", null ],
     [ "morph::ui::InspectedNode", "da/de6/structmorph_1_1ui_1_1InspectedNode.html", null ],
@@ -1304,6 +1321,11 @@ var hierarchy =
     [ "morph::ui::TourStepDecl", "d9/dc8/structmorph_1_1ui_1_1TourStepDecl.html", null ],
     [ "morph::ui::TourSync", "db/d6a/classmorph_1_1ui_1_1TourSync.html", null ],
     [ "morph::ui::TourView", "d5/d65/structmorph_1_1ui_1_1TourView.html", null ],
+    [ "morph::ui::Tree", "da/d10/structmorph_1_1ui_1_1Tree.html", null ],
+    [ "morph::ui::TreeMove", "d7/d48/structmorph_1_1ui_1_1TreeMove.html", null ],
+    [ "morph::ui::TreeRow", "df/d20/structmorph_1_1ui_1_1TreeRow.html", null ],
+    [ "morph::ui::TreeStep", "dc/d88/structmorph_1_1ui_1_1TreeStep.html", null ],
+    [ "morph::ui::TreeToggle", "de/d8a/structmorph_1_1ui_1_1TreeToggle.html", null ],
     [ "morph::ui::Type", "df/d58/structmorph_1_1ui_1_1Type.html", null ],
     [ "morph::ui::TypedMeasure", "dc/d50/structmorph_1_1ui_1_1TypedMeasure.html", null ],
     [ "morph::ui::UiClient", "d1/d97/classmorph_1_1ui_1_1UiClient.html", null ],
@@ -1460,6 +1482,13 @@ var hierarchy =
               [ "morph::ui::testing::detail::FakeTabs", "d8/d0c/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTabs.html", null ]
             ] ]
           ] ]
+        ] ],
+        [ "morph::ui::TreeWidget", "d9/d66/classmorph_1_1ui_1_1TreeWidget.html", [
+          [ "morph::ui::testing::detail::FakeLeaf< TreeWidget >", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html", [
+            [ "morph::ui::testing::detail::FakeContainer< TreeWidget >", "d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html", [
+              [ "morph::ui::testing::detail::FakeTree", "dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html", null ]
+            ] ]
+          ] ]
         ] ]
       ] ],
       [ "morph::ui::CustomWidget", "d2/dd1/classmorph_1_1ui_1_1CustomWidget.html", [
@@ -1477,6 +1506,13 @@ var hierarchy =
           [ "morph::ui::testing::detail::FakeLeaf< CheckboxWidget >", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html", [
             [ "morph::ui::testing::detail::FakeField< CheckboxWidget >", "de/de7/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeField.html", [
               [ "morph::ui::testing::detail::FakeCheckbox", "de/d3d/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeCheckbox.html", null ]
+            ] ]
+          ] ]
+        ] ],
+        [ "morph::ui::ColorInputWidget", "d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html", [
+          [ "morph::ui::testing::detail::FakeLeaf< ColorInputWidget >", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html", [
+            [ "morph::ui::testing::detail::FakeField< ColorInputWidget >", "de/de7/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeField.html", [
+              [ "morph::ui::testing::detail::FakeColorInput", "d3/d57/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeColorInput.html", null ]
             ] ]
           ] ]
         ] ],
@@ -1521,6 +1557,11 @@ var hierarchy =
               [ "morph::ui::testing::detail::FakeText", "d6/d74/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeText.html", null ]
             ] ]
           ] ]
+        ] ]
+      ] ],
+      [ "morph::ui::ImageWidget", "d6/d53/classmorph_1_1ui_1_1ImageWidget.html", [
+        [ "morph::ui::testing::detail::FakeLeaf< ImageWidget >", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html", [
+          [ "morph::ui::testing::detail::FakeImage", "dd/d68/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeImage.html", null ]
         ] ]
       ] ],
       [ "morph::ui::KeyValueWidget", "dd/df9/classmorph_1_1ui_1_1KeyValueWidget.html", [
@@ -1597,6 +1638,7 @@ var hierarchy =
         [ "morph::forms::ConflictingOptionsError", "db/d03/structmorph_1_1forms_1_1ConflictingOptionsError.html", null ],
         [ "morph::forms::IncompleteOptionsError", "d9/d5c/structmorph_1_1forms_1_1IncompleteOptionsError.html", null ],
         [ "morph::forms::InvalidSinceError", "d7/df1/structmorph_1_1forms_1_1InvalidSinceError.html", null ],
+        [ "morph::forms::UnknownRecordRefError", "d1/d17/structmorph_1_1forms_1_1UnknownRecordRefError.html", null ],
         [ "morph::forms::UnsatisfiableFormError", "d0/d10/structmorph_1_1forms_1_1UnsatisfiableFormError.html", null ],
         [ "morph::model::DuplicateRegistrationError", "d9/dcf/structmorph_1_1model_1_1DuplicateRegistrationError.html", null ],
         [ "morph::model::EffectsRegistrationError", "d6/dea/structmorph_1_1model_1_1EffectsRegistrationError.html", null ],

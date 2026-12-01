@@ -36,5 +36,6 @@ var searchData=
   ['exactlyoneof_33',['ExactlyOneOf',['../d9/d06/structmorph_1_1forms_1_1ExactlyOneOf.html',1,'morph::forms']]],
   ['explorer_34',['Explorer',['../d9/df4/classmorph_1_1ui_1_1Explorer.html',1,'morph::ui']]],
   ['exploreroptions_35',['ExplorerOptions',['../db/d26/structmorph_1_1ui_1_1ExplorerOptions.html',1,'morph::ui']]],
-  ['expr_36',['Expr',['../d0/df6/structmorph_1_1ui_1_1Expr.html',1,'morph::ui']]]
+  ['expr_36',['Expr',['../d0/df6/structmorph_1_1ui_1_1Expr.html',1,'morph::ui']]],
+  ['expressionprofile_37',['ExpressionProfile',['../d0/ddd/structmorph_1_1ui_1_1ExpressionProfile.html',1,'morph::ui']]]
 ];

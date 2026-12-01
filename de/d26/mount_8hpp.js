@@ -34,6 +34,8 @@ var mount_8hpp =
     [ "morph::ui::detail::reorderChildren", "de/d26/mount_8hpp.html#a734be25e7d3c4f0ac1fd7f0d95503158", null ],
     [ "morph::ui::detail::site::kCallbackThrew", "d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#ae3ef51d9e47df3944fd53f9ae7f0f5ee", null ],
     [ "morph::ui::detail::site::kRowSpanInvalid", "d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a7d367df8e02d6e3592504769196ffe88", null ],
+    [ "morph::ui::detail::site::kDropTakesNoPosition", "d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a79a6ca893008e454ed74bc2949474231", null ],
+    [ "morph::ui::detail::site::kTreeRowsOutOfStep", "d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a3f2808fcf5b112d4b5a54ebd934bb2a7", null ],
     [ "morph::ui::detail::site::kRowSpanOverrun", "d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#af6dba1d1b6371b56e6544252bd8f2bb5", null ],
     [ "morph::ui::detail::site::kRowSpanOverlap", "d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#abe3dd73be49738032dd0edbde1543f2b", null ],
     [ "morph::ui::detail::site::kRowSpanVirtualized", "d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#abb930401bbf27e0a17eddc99c8564593", null ]

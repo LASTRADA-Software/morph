@@ -7,5 +7,6 @@ var structmorph_1_1record_1_1RecordInfo =
     [ "derivedFrom", "d9/dfd/structmorph_1_1record_1_1RecordInfo.html#a3ac1a0b4534cccb20fbfb2d366e9cb4c", null ],
     [ "privateKeys", "d9/dfd/structmorph_1_1record_1_1RecordInfo.html#ad1d84413735e2981659c89fd11335f4d", null ],
     [ "keyIsString", "d9/dfd/structmorph_1_1record_1_1RecordInfo.html#a5a438e41dbd004300514c134ff24e4ae", null ],
+    [ "keyType", "d9/dfd/structmorph_1_1record_1_1RecordInfo.html#aa11a79f08906c2b4e24a776fcc283007", null ],
     [ "table", "d9/dfd/structmorph_1_1record_1_1RecordInfo.html#af1ce69d18c2d382915e2bb301567fc7a", null ]
 ];

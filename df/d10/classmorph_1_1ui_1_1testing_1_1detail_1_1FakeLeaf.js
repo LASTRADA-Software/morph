@@ -6,7 +6,7 @@ var classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf =
     [ "setEnabled", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html#aa2a186efea65691285d01736b53a37ba", null ],
     [ "setLayout", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html#adc8aaa48f9af0cbf89fb8ec51ac2d97f", null ],
     [ "setDragKey", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html#ab21499df9e1789d033f6a3d9b1bc04bf", null ],
-    [ "setDropHandler", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html#af502844d9854cd422b004b6f6dc65b57", null ],
+    [ "setDropTarget", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html#a7b422a2aab07c21fac859d1ffbf8ea04", null ],
     [ "setAccessibleName", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html#a76928c3db7bfe56d2a9bf7ae5850e282", null ],
     [ "setAccessibleRole", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html#ab2a4163fa4c102032c44026161596a3f", null ],
     [ "setTestId", "df/d10/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeLeaf.html#aed53e3f643f7685ce70d185ee4452742", null ],

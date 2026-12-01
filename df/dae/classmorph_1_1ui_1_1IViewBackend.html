@@ -191,6 +191,12 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 <tr class="memdesc:a734309f8c777004f7d206c3146819ac9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a slider.  <br /></td></tr>
 <tr class="memitem:aae0f5189a7f38e639594687d7e4ffb96" id="r_aae0f5189a7f38e639594687d7e4ffb96"><td class="memItemLeft">virtual std::unique_ptr&lt; <a class="el" href="../../d4/d2a/classmorph_1_1ui_1_1FilePickerWidget.html">FilePickerWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aae0f5189a7f38e639594687d7e4ffb96">createFilePicker</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *parent, <a class="el" href="../../d8/d11/view_8hpp.html#a9d01587a3c42b6527cd565009f5e618b">FilePickerMode</a> mode)=0</td></tr>
 <tr class="memdesc:aae0f5189a7f38e639594687d7e4ffb96"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a file path field.  <br /></td></tr>
+<tr class="memitem:a48d1ae9c502cd620b6ba500931bfeecc" id="r_a48d1ae9c502cd620b6ba500931bfeecc"><td class="memItemLeft">virtual std::unique_ptr&lt; <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html">ColorInputWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a48d1ae9c502cd620b6ba500931bfeecc">createColorInput</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *parent)=0</td></tr>
+<tr class="memdesc:a48d1ae9c502cd620b6ba500931bfeecc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a colour field.  <br /></td></tr>
+<tr class="memitem:a12e03fd0b75772397da651d1e558002c" id="r_a12e03fd0b75772397da651d1e558002c"><td class="memItemLeft">virtual std::unique_ptr&lt; <a class="el" href="../../d6/d53/classmorph_1_1ui_1_1ImageWidget.html">ImageWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a12e03fd0b75772397da651d1e558002c">createImage</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *parent)=0</td></tr>
+<tr class="memdesc:a12e03fd0b75772397da651d1e558002c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a picture.  <br /></td></tr>
+<tr class="memitem:a6fb2ed13c6f4288840bb7e432eea5814" id="r_a6fb2ed13c6f4288840bb7e432eea5814"><td class="memItemLeft">virtual std::unique_ptr&lt; <a class="el" href="../../d9/d66/classmorph_1_1ui_1_1TreeWidget.html">TreeWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6fb2ed13c6f4288840bb7e432eea5814">createTree</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *parent)=0</td></tr>
+<tr class="memdesc:a6fb2ed13c6f4288840bb7e432eea5814"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a tree.  <br /></td></tr>
 <tr class="memitem:aa606329bb8d42736501d43a80e5a1d8e" id="r_aa606329bb8d42736501d43a80e5a1d8e"><td class="memItemLeft">virtual std::unique_ptr&lt; <a class="el" href="../../d6/d9f/classmorph_1_1ui_1_1BannerWidget.html">BannerWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa606329bb8d42736501d43a80e5a1d8e">createBanner</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *parent)=0</td></tr>
 <tr class="memdesc:aa606329bb8d42736501d43a80e5a1d8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a banner.  <br /></td></tr>
 <tr class="memitem:a7acf9f5029789f509edda0d84090018a" id="r_a7acf9f5029789f509edda0d84090018a"><td class="memItemLeft">virtual std::unique_ptr&lt; <a class="el" href="../../d1/d05/classmorph_1_1ui_1_1BadgeWidget.html">BadgeWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a7acf9f5029789f509edda0d84090018a">createBadge</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *parent)=0</td></tr>
@@ -231,7 +237,7 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Makes widgets. Each factory appends the new widget to <code class="param">parent</code>, or makes a root when it is null, and never returns null, except <span class="tt"><a class="el" href="#a6528c7bb0bdc2531fe0d2349859a11b8" title="Loads the component a custom node names, if this backend can. The only factory that may return null: ...">createCustom</a></span>, whose null shows a custom node's fallback. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01765">1765</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01894">1894</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a277c320382211edad7639e600c070e76" name="a277c320382211edad7639e600c070e76"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a277c320382211edad7639e600c070e76">&#9670;&#160;</a></span>createText()</h2>
@@ -1072,6 +1078,114 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 
 </div>
 </div>
+<a id="a48d1ae9c502cd620b6ba500931bfeecc" name="a48d1ae9c502cd620b6ba500931bfeecc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a48d1ae9c502cd620b6ba500931bfeecc">&#9670;&#160;</a></span>createColorInput()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::unique_ptr&lt; <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html">ColorInputWidget</a> &gt; morph::ui::IViewBackend::createColorInput </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *</td>          <td class="paramname"><span class="paramname"><em>parent</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel pure-virtual">pure virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Makes a colour field. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">parent</td><td>The container to append to, or null for a root. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The widget. </dd></dl>
+
+<p>Implemented in <a class="el" href="../../d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a25fdfe5718fddd28de2059f5b5894d08">morph::qt_quick::Backend</a>, <a class="el" href="../../d2/d8e/classmorph_1_1tui_1_1Backend.html#a249cd5666bafecb70d919b18ce3a1c9e">morph::tui::Backend</a>, and <a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a3f85736eb6f56a882678e3bfecace6f3">morph::ui::testing::RecordingBackend</a>.</p>
+
+</div>
+</div>
+<a id="a12e03fd0b75772397da651d1e558002c" name="a12e03fd0b75772397da651d1e558002c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a12e03fd0b75772397da651d1e558002c">&#9670;&#160;</a></span>createImage()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::unique_ptr&lt; <a class="el" href="../../d6/d53/classmorph_1_1ui_1_1ImageWidget.html">ImageWidget</a> &gt; morph::ui::IViewBackend::createImage </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *</td>          <td class="paramname"><span class="paramname"><em>parent</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel pure-virtual">pure virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Makes a picture. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">parent</td><td>The container to append to, or null for a root. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The widget. </dd></dl>
+
+<p>Implemented in <a class="el" href="../../d5/df0/classmorph_1_1qt__quick_1_1Backend.html#ae73a892871ebeefdd2e0d3fd7e62d2d7">morph::qt_quick::Backend</a>, <a class="el" href="../../d2/d8e/classmorph_1_1tui_1_1Backend.html#a45dcf03f4e9477bcc15faa3dd80ae75f">morph::tui::Backend</a>, and <a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a8060a48d1e326f434b270681e73ef856">morph::ui::testing::RecordingBackend</a>.</p>
+
+</div>
+</div>
+<a id="a6fb2ed13c6f4288840bb7e432eea5814" name="a6fb2ed13c6f4288840bb7e432eea5814"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6fb2ed13c6f4288840bb7e432eea5814">&#9670;&#160;</a></span>createTree()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::unique_ptr&lt; <a class="el" href="../../d9/d66/classmorph_1_1ui_1_1TreeWidget.html">TreeWidget</a> &gt; morph::ui::IViewBackend::createTree </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *</td>          <td class="paramname"><span class="paramname"><em>parent</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel pure-virtual">pure virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Makes a tree. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">parent</td><td>The container to append to, or null for a root. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The widget. </dd></dl>
+
+<p>Implemented in <a class="el" href="../../d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a71e2a42cd9c281b1f03ee149252716b8">morph::qt_quick::Backend</a>, <a class="el" href="../../d2/d8e/classmorph_1_1tui_1_1Backend.html#a06f210343ec2202eb28e8825d8c5f9fb">morph::tui::Backend</a>, and <a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a0d521f0dbc971f15622737f5c614b884">morph::ui::testing::RecordingBackend</a>.</p>
+
+</div>
+</div>
 <a id="aa606329bb8d42736501d43a80e5a1d8e" name="aa606329bb8d42736501d43a80e5a1d8e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa606329bb8d42736501d43a80e5a1d8e">&#9670;&#160;</a></span>createBanner()</h2>
 
@@ -1700,7 +1814,7 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 
 <p>Reimplemented in <a class="el" href="../../d5/df0/classmorph_1_1qt__quick_1_1Backend.html#adde0ea72203067f7dfad04f4d9722b9c">morph::qt_quick::Backend</a>, <a class="el" href="../../d2/d8e/classmorph_1_1tui_1_1Backend.html#aac2537b94a6db1de629824b8aaf8dd59">morph::tui::Backend</a>, and <a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#af11a44d5c900e9facccbc7a73f6dd797">morph::ui::testing::RecordingBackend</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01993">1993</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l02137">2137</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -1732,7 +1846,7 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 
 <p>Reimplemented in <a class="el" href="../../d5/df0/classmorph_1_1qt__quick_1_1Backend.html#a74fecb995b7823971293e3148dce48bc">morph::qt_quick::Backend</a>, and <a class="el" href="../../dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#ac0f7aca26c49515b6510878ec994090f">morph::ui::testing::RecordingBackend</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l02001">2001</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l02145">2145</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>

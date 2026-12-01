@@ -49,12 +49,13 @@ var searchData=
   ['excludetested_46',['excludeTested',['../d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html#a2992b4eeb887cbf5587ee047f180eadd',1,'morph::table::CompiledFilter::GroupColumn']]],
   ['executetimeout_47',['executeTimeout',['../de/dc7/structmorph_1_1backend_1_1LimitPolicy.html#af5dddc630c20f1a242075b6f885a4c9c',1,'morph::backend::LimitPolicy']]],
   ['exitaftermount_48',['exitAfterMount',['../dd/dc3/structmorph_1_1client_1_1Args.html#a4264c4f5277246518cccc8ed0515a2d5',1,'morph::client::Args']]],
-  ['expected_49',['expected',['../d2/d3f/structmorph_1_1ui_1_1TableStateSave.html#aab45b52c6508db5d07a129c01981c0ae',1,'morph::ui::TableStateSave::expected'],['../dc/d02/structmorph_1_1ui_1_1TableStatePublish.html#ac26667f3f6975cceae3c78e95650e968',1,'morph::ui::TableStatePublish::expected']]],
-  ['expectedbytes_50',['expectedBytes',['../d4/d6e/structmorph_1_1table_1_1LevelCacheOptions.html#ad6a1943002cf660a308446473bb0c5e9',1,'morph::table::LevelCacheOptions']]],
-  ['expectedowner_51',['expectedOwner',['../dc/d5d/structmorph_1_1testing_1_1OwnerProbeRecorder_1_1Seen.html#aa240be3f5c531aab60d149e6e882adce',1,'morph::testing::OwnerProbeRecorder::Seen']]],
-  ['expiresatms_52',['expiresAtMs',['../d8/dd5/structmorph_1_1session_1_1SessionToken.html#ac236bda69845ab2d93db16f42e8557c1',1,'morph::session::SessionToken']]],
-  ['external_53',['external',['../d3/df7/structmorph_1_1ui_1_1chat_1_1ChatToolContext.html#a41431eba98fda8bcd385dbb0e60e8e0a',1,'morph::ui::chat::ChatToolContext']]],
-  ['extra_54',['extra',['../d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#a2c2f04f797ed8de798e7fa1a510f649c',1,'morph::ui::author::StepperOptions::extra'],['../d9/d50/structmorph_1_1ui_1_1Command.html#a72d8d48cf5e28433fe4338f42c172d02',1,'morph::ui::Command::extra']]],
-  ['eyebrow_55',['eyebrow',['../d4/d02/structmorph_1_1ui_1_1Document.html#a4432684ee062e5a740d9bddbe99c1691',1,'morph::ui::Document::eyebrow'],['../d5/d48/structmorph_1_1ui_1_1HeadParts.html#a05e329d523a429228c7a234c6b4cede9',1,'morph::ui::HeadParts::eyebrow']]],
-  ['eyebrowspans_56',['eyebrowSpans',['../d4/d02/structmorph_1_1ui_1_1Document.html#a4b63a5df8afc0aea3ce60b13ca9e8f41',1,'morph::ui::Document']]]
+  ['expanded_49',['expanded',['../db/d7d/structmorph_1_1ui_1_1author_1_1TreeOptions.html#acef454fb836dd17bc0fcc8a6c2663a2d',1,'morph::ui::author::TreeOptions::expanded'],['../df/d20/structmorph_1_1ui_1_1TreeRow.html#a420c8bd1dfcdd8b901261ec9279c5185',1,'morph::ui::TreeRow::expanded']]],
+  ['expected_50',['expected',['../d2/d3f/structmorph_1_1ui_1_1TableStateSave.html#aab45b52c6508db5d07a129c01981c0ae',1,'morph::ui::TableStateSave::expected'],['../dc/d02/structmorph_1_1ui_1_1TableStatePublish.html#ac26667f3f6975cceae3c78e95650e968',1,'morph::ui::TableStatePublish::expected']]],
+  ['expectedbytes_51',['expectedBytes',['../d4/d6e/structmorph_1_1table_1_1LevelCacheOptions.html#ad6a1943002cf660a308446473bb0c5e9',1,'morph::table::LevelCacheOptions']]],
+  ['expectedowner_52',['expectedOwner',['../dc/d5d/structmorph_1_1testing_1_1OwnerProbeRecorder_1_1Seen.html#aa240be3f5c531aab60d149e6e882adce',1,'morph::testing::OwnerProbeRecorder::Seen']]],
+  ['expiresatms_53',['expiresAtMs',['../d8/dd5/structmorph_1_1session_1_1SessionToken.html#ac236bda69845ab2d93db16f42e8557c1',1,'morph::session::SessionToken']]],
+  ['external_54',['external',['../d3/df7/structmorph_1_1ui_1_1chat_1_1ChatToolContext.html#a41431eba98fda8bcd385dbb0e60e8e0a',1,'morph::ui::chat::ChatToolContext']]],
+  ['extra_55',['extra',['../d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#a2c2f04f797ed8de798e7fa1a510f649c',1,'morph::ui::author::StepperOptions::extra'],['../d9/d50/structmorph_1_1ui_1_1Command.html#a72d8d48cf5e28433fe4338f42c172d02',1,'morph::ui::Command::extra']]],
+  ['eyebrow_56',['eyebrow',['../d4/d02/structmorph_1_1ui_1_1Document.html#a4432684ee062e5a740d9bddbe99c1691',1,'morph::ui::Document::eyebrow'],['../d5/d48/structmorph_1_1ui_1_1HeadParts.html#a05e329d523a429228c7a234c6b4cede9',1,'morph::ui::HeadParts::eyebrow']]],
+  ['eyebrowspans_57',['eyebrowSpans',['../d4/d02/structmorph_1_1ui_1_1Document.html#a4b63a5df8afc0aea3ce60b13ca9e8f41',1,'morph::ui::Document']]]
 ];

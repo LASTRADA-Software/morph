@@ -140,6 +140,10 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:ab1108a227fc282b3b46818d471d40634"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a screen's <span class="tt">download</span> saves a file, under the name the screen suggests; the working directory when empty.  <br /></td></tr>
 <tr class="memitem:acde215398b689ebb7d4ed8e73521cd13" id="r_acde215398b689ebb7d4ed8e73521cd13"><td class="memItemLeft"><a class="el" href="../../d6/d55/classmorph_1_1ui_1_1IHistory.html">ui::IHistory</a> *&#160;</td><td class="memItemRight"><a class="el" href="#acde215398b689ebb7d4ed8e73521cd13">history</a> = nullptr</td></tr>
 <tr class="memdesc:acde215398b689ebb7d4ed8e73521cd13"><td class="mdescLeft">&#160;</td><td class="mdescRight">The history the shown screen's route is kept in (spec 3 §10), such as the browser's: back and forward open the route of the entry moved to, and the route it holds at start is opened once the session has the screen. Borrowed: it outlives the shell; null keeps no history.  <br /></td></tr>
+<tr class="memitem:a0ca56843fe0a655c667cdc83694fd628" id="r_a0ca56843fe0a655c667cdc83694fd628"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../de/d70/classmorph_1_1client_1_1IBrowserFiles.html">IBrowserFiles</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0ca56843fe0a655c667cdc83694fd628">browserFiles</a></td></tr>
+<tr class="memdesc:a0ca56843fe0a655c667cdc83694fd628"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the files a browser picked or dropped are held, for the application host to read where it would read a path (<span class="tt"><a class="el" href="../../d4/d77/classmorph_1_1client_1_1ApplicationHost.html#aff97188f6c683c4121cc4b026afb5583" title="Gives the host the table the browser&#39;s picked and dropped files are in. A file command whose file is ...">ApplicationHost::setBrowserFiles</a></span>). Empty outside a browser.  <br /></td></tr>
+<tr class="memitem:aaf266dc1293a70e212aa3992909b326a" id="r_aaf266dc1293a70e212aa3992909b326a"><td class="memItemLeft">std::function&lt; void(<a class="el" href="../../d0/d82/structmorph_1_1client_1_1BrowserFile.html">BrowserFile</a> const  &amp;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aaf266dc1293a70e212aa3992909b326a">browserSaver</a></td></tr>
+<tr class="memdesc:aaf266dc1293a70e212aa3992909b326a"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a file a document saves reaches the user in a browser (<span class="tt"><a class="el" href="../../d4/d77/classmorph_1_1client_1_1ApplicationHost.html#aa11503cbbfd83c0ebfed530dfd76ca35" title="Sets how a saved file reaches the user in a browser: given a file download or saveFile saved with sav...">ApplicationHost::setBrowserSaver</a></span>). Empty saves into the downloads directory.  <br /></td></tr>
 <tr class="memitem:a33b5efc267a4f9fcadcb069da886a2de" id="r_a33b5efc267a4f9fcadcb069da886a2de"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a33b5efc267a4f9fcadcb069da886a2de">dev</a> = false</td></tr>
 <tr class="memdesc:a33b5efc267a4f9fcadcb069da886a2de"><td class="mdescLeft">&#160;</td><td class="mdescRight">Development mode (spec 5 §12): every second the shell polls the source's <span class="tt">ui-hello</span> digest, and when it changed, remounts every open tab whose document changed, keeping its state. A shell built without the development tools never polls. A production client leaves it off: the digest is then read once.  <br /></td></tr>
 <tr class="memitem:a59cdb13b13b9844bdd5bb4b5e27b39f5" id="r_a59cdb13b13b9844bdd5bb4b5e27b39f5"><td class="memItemLeft">std::function&lt; void(std::vector&lt; std::string &gt; const  &amp;remounted)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a59cdb13b13b9844bdd5bb4b5e27b39f5">onReloaded</a></td></tr>
@@ -156,7 +160,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a client shell reports, and how it starts. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00142">142</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a734be3fed57fb719dc41c3b0b803571b" name="a734be3fed57fb719dc41c3b0b803571b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a734be3fed57fb719dc41c3b0b803571b">&#9670;&#160;</a></span>startScreen</h2>
@@ -172,7 +176,7 @@ Public Attributes</h2></td></tr>
 
 <p>The screen mounted first; empty for the first the source lists. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00169">169</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -190,7 +194,7 @@ Public Attributes</h2></td></tr>
 
 <p>The start screen's params. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00146">146</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00171">171</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -208,7 +212,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with each problem: why the source did not open, a document that did not load, a refused mount, an interpreter diagnostic. Empty ignores them; the shell shows the first three either way. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00149">149</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -226,7 +230,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the id of each screen once it is mounted. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00151">151</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00176">176</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -244,7 +248,7 @@ Public Attributes</h2></td></tr>
 
 <p>Where a screen's <span class="tt">download</span> saves a file, under the name the screen suggests; the working directory when empty. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00154">154</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00179">179</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -262,7 +266,43 @@ Public Attributes</h2></td></tr>
 
 <p>The history the shown screen's route is kept in (spec 3 §10), such as the browser's: back and forward open the route of the entry moved to, and the route it holds at start is opened once the session has the screen. Borrowed: it outlives the shell; null keeps no history. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00158">158</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00183">183</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a0ca56843fe0a655c667cdc83694fd628" name="a0ca56843fe0a655c667cdc83694fd628"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0ca56843fe0a655c667cdc83694fd628">&#9670;&#160;</a></span>browserFiles</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;<a class="el" href="../../de/d70/classmorph_1_1client_1_1IBrowserFiles.html">IBrowserFiles</a>&gt; morph::client::ShellOptions::browserFiles</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Where the files a browser picked or dropped are held, for the application host to read where it would read a path (<span class="tt"><a class="el" href="../../d4/d77/classmorph_1_1client_1_1ApplicationHost.html#aff97188f6c683c4121cc4b026afb5583" title="Gives the host the table the browser&#39;s picked and dropped files are in. A file command whose file is ...">ApplicationHost::setBrowserFiles</a></span>). Empty outside a browser. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00186">186</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aaf266dc1293a70e212aa3992909b326a" name="aaf266dc1293a70e212aa3992909b326a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaf266dc1293a70e212aa3992909b326a">&#9670;&#160;</a></span>browserSaver</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(<a class="el" href="../../d0/d82/structmorph_1_1client_1_1BrowserFile.html">BrowserFile</a> const&amp;)&gt; morph::client::ShellOptions::browserSaver</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>How a file a document saves reaches the user in a browser (<span class="tt"><a class="el" href="../../d4/d77/classmorph_1_1client_1_1ApplicationHost.html#aa11503cbbfd83c0ebfed530dfd76ca35" title="Sets how a saved file reaches the user in a browser: given a file download or saveFile saved with sav...">ApplicationHost::setBrowserSaver</a></span>). Empty saves into the downloads directory. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00189">189</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -280,7 +320,7 @@ Public Attributes</h2></td></tr>
 
 <p>Development mode (spec 5 §12): every second the shell polls the source's <span class="tt">ui-hello</span> digest, and when it changed, remounts every open tab whose document changed, keeping its state. A shell built without the development tools never polls. A production client leaves it off: the digest is then read once. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00162">162</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00193">193</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -298,7 +338,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called after each development reload with the ids of the screens it remounted; empty ignores it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00164">164</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -316,7 +356,7 @@ Public Attributes</h2></td></tr>
 
 <p>The locale the shell starts in; empty is <span class="tt">en</span>. Its message catalogue, number, money and date formats are installed before the first mount. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00198">198</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -334,7 +374,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called after each change of locale, with the new one, for the client to store the choice; empty ignores it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00201">201</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -352,7 +392,7 @@ Public Attributes</h2></td></tr>
 
 <p>Maps a sign-in mutation's reply to the principal and token the shell installs. Required. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00172">172</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00203">203</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>
@@ -370,7 +410,7 @@ Public Attributes</h2></td></tr>
 
 <p>Makes the recorder the chat panel dictates with, once, on the owner, when the chat is built; empty offers no dictation. The shell owns what it returns and stops a recording whenever the panel leaves view. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00176">176</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 
 </div>
 </div>

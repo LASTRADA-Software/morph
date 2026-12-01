@@ -26,6 +26,7 @@ var classmorph_1_1ui_1_1author_1_1Node =
     [ "a11y", "d2/d81/classmorph_1_1ui_1_1author_1_1Node.html#a77c9fa70fd89e4624e0221e9503c87f5", null ],
     [ "drag", "d2/d81/classmorph_1_1ui_1_1author_1_1Node.html#a19083af9f40b1b1aca2bad4ac9edacbf", null ],
     [ "drop", "d2/d81/classmorph_1_1ui_1_1author_1_1Node.html#adfa8e8f9a4b50682e9a396a7b2c25d67", null ],
+    [ "drop", "d2/d81/classmorph_1_1ui_1_1author_1_1Node.html#afee8da6513d10d9a47545b6f424aacca", null ],
     [ "key", "d2/d81/classmorph_1_1ui_1_1author_1_1Node.html#ab34abdb1271de777ea93dc8f171b1cac", null ],
     [ "readonly", "d2/d81/classmorph_1_1ui_1_1author_1_1Node.html#a05d2da767a69a6188cfa08dcce151692", null ],
     [ "required", "d2/d81/classmorph_1_1ui_1_1author_1_1Node.html#aaf93bcb43ee2618e8e8e173a8b2ae1e8", null ],

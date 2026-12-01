@@ -149,8 +149,14 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ae8b33f4324b983007e8d43799303fb12"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fetches a file by reference and saves it in the downloads directory. A preview is not supported.  <br /></td></tr>
 <tr class="memitem:af1f1ae388616dd25c5ae157159bb194c" id="r_af1f1ae388616dd25c5ae157159bb194c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#af1f1ae388616dd25c5ae157159bb194c">readFile</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">ui::Value</a> const &amp;file, std::size_t maxBytes, std::function&lt; void(std::expected&lt; <a class="el" href="../../dd/dc7/structmorph_1_1ui_1_1InlineFile.html">ui::InlineFile</a>, std::string &gt;)&gt; done) override</td></tr>
 <tr class="memdesc:af1f1ae388616dd25c5ae157159bb194c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a picked file whose bytes a document moves inline; its size is read first, and one over the cap is refused without reading it.  <br /></td></tr>
+<tr class="memitem:af1c838c76d4f522480ba973730a1952d" id="r_af1c838c76d4f522480ba973730a1952d"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#af1c838c76d4f522480ba973730a1952d">fetchFile</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">ui::Value</a> const &amp;file, std::size_t maxBytes, std::function&lt; void(std::expected&lt; <a class="el" href="../../dd/dc7/structmorph_1_1ui_1_1InlineFile.html">ui::InlineFile</a>, std::string &gt;)&gt; done) override</td></tr>
+<tr class="memdesc:af1c838c76d4f522480ba973730a1952d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a file's bytes from the source's file store by reference, a chunk at a time, for an <span class="tt">image</span>.  <br /></td></tr>
 <tr class="memitem:a38974752bea20b24ebd3bbedaf6a8b07" id="r_a38974752bea20b24ebd3bbedaf6a8b07"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a38974752bea20b24ebd3bbedaf6a8b07">saveFile</a> (<a class="el" href="../../dd/dc7/structmorph_1_1ui_1_1InlineFile.html">ui::InlineFile</a> const &amp;file, std::string const &amp;option, std::function&lt; void(std::expected&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">ui::Value</a>, std::string &gt;)&gt; done) override</td></tr>
 <tr class="memdesc:a38974752bea20b24ebd3bbedaf6a8b07"><td class="mdescLeft">&#160;</td><td class="mdescRight">Saves a file a document holds the bytes of in the downloads directory. A preview is not supported.  <br /></td></tr>
+<tr class="memitem:aff97188f6c683c4121cc4b026afb5583" id="r_aff97188f6c683c4121cc4b026afb5583"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aff97188f6c683c4121cc4b026afb5583">setBrowserFiles</a> (std::shared_ptr&lt; <a class="el" href="../../de/d70/classmorph_1_1client_1_1IBrowserFiles.html">IBrowserFiles</a> &gt; files)</td></tr>
+<tr class="memdesc:aff97188f6c683c4121cc4b026afb5583"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gives the host the table the browser's picked and dropped files are in. A file command whose file is a token of it (<span class="tt"><a class="el" href="../../d6/d8a/client_2browser__files_8hpp.html#a28c647fbb72b74f57879823457271458" title="What a token stands for in the WebAssembly build: browser-file: and a number. It names no path,...">kBrowserFileScheme</a></span>) reads the file from the table, in place of a path; a token the table no longer holds fails the command. A command does not release the token, so a preview read then an upload, or a retried upload, reads the same file: the table's owner releases a token when nothing shows it, and <span class="tt"><a class="el" href="#a27329f2fae90f50a71d574f94a29e828" title="Calls signedOut.">signOut</a></span> releases them all.  <br /></td></tr>
+<tr class="memitem:aa11503cbbfd83c0ebfed530dfd76ca35" id="r_aa11503cbbfd83c0ebfed530dfd76ca35"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa11503cbbfd83c0ebfed530dfd76ca35">setBrowserSaver</a> (std::function&lt; void(<a class="el" href="../../d0/d82/structmorph_1_1client_1_1BrowserFile.html">BrowserFile</a> const &amp;)&gt; saver)</td></tr>
+<tr class="memdesc:aa11503cbbfd83c0ebfed530dfd76ca35"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how a saved file reaches the user in a browser: given a file <span class="tt"><a class="el" href="#ae8b33f4324b983007e8d43799303fb12" title="Fetches a file by reference and saves it in the downloads directory. A preview is not supported.">download</a></span> or <span class="tt"><a class="el" href="#a38974752bea20b24ebd3bbedaf6a8b07" title="Saves a file a document holds the bytes of in the downloads directory. A preview is not supported.">saveFile</a></span> saved with <span class="tt">save: "dialog"</span>, the saver offers it to the browser's own save. While one is set, those commands call it in place of writing into the downloads directory; a preview is not affected.  <br /></td></tr>
 <tr class="memitem:a1a758fe8d26187e8658ed85f66d3e354" id="r_a1a758fe8d26187e8658ed85f66d3e354"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1a758fe8d26187e8658ed85f66d3e354">setNotifySink</a> (std::function&lt; bool(std::string const &amp;, std::string const &amp;)&gt; sink)</td></tr>
 <tr class="memdesc:a1a758fe8d26187e8658ed85f66d3e354"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what <span class="tt"><a class="el" href="#a16cc7b5bf142001c02b539c4ebe3d530" title="Calls the notify sink if one is set.">notify</a></span> calls to show a transient message; empty falls through to the base class's <span class="tt">false</span>.  <br /></td></tr>
 <tr class="memitem:ab99285ade337aaa0ceebb81c119ed4a8" id="r_ab99285ade337aaa0ceebb81c119ed4a8"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab99285ade337aaa0ceebb81c119ed4a8">setLocaleSink</a> (std::function&lt; void(std::string const &amp;)&gt; sink)</td></tr>
@@ -190,6 +196,8 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
 <tr class="memdesc:a6e75cdcafb27fbb7ab456a6a8d354417 pub_methods_classmorph_1_1ui_1_1InterpreterHost"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a file's bytes for <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#ab78043816cfecddb91537d09372ebf48" title="Sends a file through the server&#39;s file side channel (files/1).">upload</a></span> into bytes. A host reads the file's size first and refuses one over <code class="param">maxBytes</code> without reading it; the interpreter refuses a reply over the cap as well.  <br /></td></tr>
 <tr class="memitem:a01f21ef4c55d0118a50e691086462137 pub_methods_classmorph_1_1ui_1_1InterpreterHost" id="r_a01f21ef4c55d0118a50e691086462137"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a01f21ef4c55d0118a50e691086462137">saveFile</a> (<a class="el" href="../../dd/dc7/structmorph_1_1ui_1_1InlineFile.html">InlineFile</a> const &amp;file, std::string const &amp;option, std::function&lt; void(std::expected&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>, std::string &gt;)&gt; done)</td></tr>
 <tr class="memdesc:a01f21ef4c55d0118a50e691086462137 pub_methods_classmorph_1_1ui_1_1InterpreterHost"><td class="mdescLeft">&#160;</td><td class="mdescRight">Saves a file a document holds the bytes of, for <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a6bac462c1175a7d0e5110c525fdbfbe4" title="Fetches a file by reference to save it, or to a local temporary reference for a viewer.">download</a></span> from bytes.  <br /></td></tr>
+<tr class="memitem:a3c839b68d39a250fbb58de0a1145a5b6 pub_methods_classmorph_1_1ui_1_1InterpreterHost" id="r_a3c839b68d39a250fbb58de0a1145a5b6"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a3c839b68d39a250fbb58de0a1145a5b6">fetchFile</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;file, std::size_t maxBytes, std::function&lt; void(std::expected&lt; <a class="el" href="../../dd/dc7/structmorph_1_1ui_1_1InlineFile.html">InlineFile</a>, std::string &gt;)&gt; done)</td></tr>
+<tr class="memdesc:a3c839b68d39a250fbb58de0a1145a5b6 pub_methods_classmorph_1_1ui_1_1InterpreterHost"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fetches a file by its reference as bytes, for an <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a5bad09eb8e88a82dc681ed6dae330361" title="A picture with regions.">image</a></span> to draw. The interpreter keeps what it fetched for the screen's life, and runs at most four fetches at a time, so a host answers each call and may be asked for another before it has answered.  <br /></td></tr>
 <tr class="memitem:a8b9c1e20321481e181ce2fbd3c54d6d6 pub_methods_classmorph_1_1ui_1_1InterpreterHost" id="r_a8b9c1e20321481e181ce2fbd3c54d6d6"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a8b9c1e20321481e181ce2fbd3c54d6d6">preferenceChanged</a> (std::string const &amp;screen, std::string const &amp;point, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
 <tr class="memdesc:a8b9c1e20321481e181ce2fbd3c54d6d6 pub_methods_classmorph_1_1ui_1_1InterpreterHost"><td class="mdescLeft">&#160;</td><td class="mdescRight">The user chose at a customization point through a <span class="tt">customize</span> editor; the host stores the choice.  <br /></td></tr>
 <tr class="memitem:a4871fa26b8ebb36507e289469a4ac83b pub_methods_classmorph_1_1ui_1_1InterpreterHost" id="r_a4871fa26b8ebb36507e289469a4ac83b"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a4871fa26b8ebb36507e289469a4ac83b">permissionsStale</a> ()</td></tr>
@@ -199,7 +207,7 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
 <div class="textblock"><p>The application's side of the commands a document host does not answer itself (spec 6): sign-in and sign-out, which install a principal into the source, and the file commands, which read a picked file from disk and save a downloaded one, moving the bytes over the source's file side channel or inline. </p>
 <p>A shell of an application's own builds one and passes it as <span class="tt">DocumentScreenHostOptions::application</span>; <span class="tt"><a class="el" href="../../d5/d98/shell_8hpp.html#a1b9fa1205f0cd79041966d46432b40f7" title="Mounts the client&#39;s shell for what source delivered.">mountShell</a></span> builds its own. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d98/shell_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../d5/d98/shell_8hpp_source.html">shell.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a36d576956d954fbc68e5b4541c7c69c3" name="a36d576956d954fbc68e5b4541c7c69c3"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a36d576956d954fbc68e5b4541c7c69c3">&#9670;&#160;</a></span>ApplicationHost()</h2>
@@ -468,6 +476,51 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
 
 </div>
 </div>
+<a id="af1c838c76d4f522480ba973730a1952d" name="af1c838c76d4f522480ba973730a1952d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af1c838c76d4f522480ba973730a1952d">&#9670;&#160;</a></span>fetchFile()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::client::ApplicationHost::fetchFile </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">ui::Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>file</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>maxBytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::function&lt; void(std::expected&lt; <a class="el" href="../../dd/dc7/structmorph_1_1ui_1_1InlineFile.html">ui::InlineFile</a>, std::string &gt;)&gt;</td>          <td class="paramname"><span class="paramname"><em>done</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reads a file's bytes from the source's file store by reference, a chunk at a time, for an <span class="tt">image</span>. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">file</td><td>The reference. </td></tr>
+    <tr><td class="paramname">maxBytes</td><td>The most bytes it takes; a larger file fails after its first chunk. </td></tr>
+    <tr><td class="paramname">done</td><td>Called with the file and its media type, or the failure. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether it can: the source has a file side channel and <code class="param">file</code> is a reference. </dd></dl>
+
+</div>
+</div>
 <a id="a38974752bea20b24ebd3bbedaf6a8b07" name="a38974752bea20b24ebd3bbedaf6a8b07"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a38974752bea20b24ebd3bbedaf6a8b07">&#9670;&#160;</a></span>saveFile()</h2>
 
@@ -510,6 +563,56 @@ InterpreterHost &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Inter
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether it can. </dd></dl>
+
+</div>
+</div>
+<a id="aff97188f6c683c4121cc4b026afb5583" name="aff97188f6c683c4121cc4b026afb5583"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aff97188f6c683c4121cc4b026afb5583">&#9670;&#160;</a></span>setBrowserFiles()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::client::ApplicationHost::setBrowserFiles </td>
+          <td>(</td>
+          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="../../de/d70/classmorph_1_1client_1_1IBrowserFiles.html">IBrowserFiles</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>files</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Gives the host the table the browser's picked and dropped files are in. A file command whose file is a token of it (<span class="tt"><a class="el" href="../../d6/d8a/client_2browser__files_8hpp.html#a28c647fbb72b74f57879823457271458" title="What a token stands for in the WebAssembly build: browser-file: and a number. It names no path,...">kBrowserFileScheme</a></span>) reads the file from the table, in place of a path; a token the table no longer holds fails the command. A command does not release the token, so a preview read then an upload, or a retried upload, reads the same file: the table's owner releases a token when nothing shows it, and <span class="tt"><a class="el" href="#a27329f2fae90f50a71d574f94a29e828" title="Calls signedOut.">signOut</a></span> releases them all. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">files</td><td>The table; empty goes back to paths only. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="aa11503cbbfd83c0ebfed530dfd76ca35" name="aa11503cbbfd83c0ebfed530dfd76ca35"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa11503cbbfd83c0ebfed530dfd76ca35">&#9670;&#160;</a></span>setBrowserSaver()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::client::ApplicationHost::setBrowserSaver </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void(<a class="el" href="../../d0/d82/structmorph_1_1client_1_1BrowserFile.html">BrowserFile</a> const &amp;)&gt;</td>          <td class="paramname"><span class="paramname"><em>saver</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets how a saved file reaches the user in a browser: given a file <span class="tt"><a class="el" href="#ae8b33f4324b983007e8d43799303fb12" title="Fetches a file by reference and saves it in the downloads directory. A preview is not supported.">download</a></span> or <span class="tt"><a class="el" href="#a38974752bea20b24ebd3bbedaf6a8b07" title="Saves a file a document holds the bytes of in the downloads directory. A preview is not supported.">saveFile</a></span> saved with <span class="tt">save: "dialog"</span>, the saver offers it to the browser's own save. While one is set, those commands call it in place of writing into the downloads directory; a preview is not affected. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">saver</td><td>Called with the file; empty goes back to the downloads directory. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>

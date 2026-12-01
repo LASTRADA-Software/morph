@@ -134,6 +134,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('da/d6a/records
 <code>#include &lt;vector&gt;</code><br />
 <code>#include &quot;<a class="el" href="../../df/d31/reflected__member_8hpp_source.html">../detail/reflected_member.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="../../d1/dd8/model__key_8hpp_source.html">model_key.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../d9/d3d/record__info_8hpp_source.html">record_info.hpp</a>&quot;</code><br />
 <code>#include &quot;registry.hpp&quot;</code><br />
 </div>
 <p><a href="../../da/d6a/records_8hpp_source.html">Go to the source code of this file.</a></p>
@@ -148,8 +149,6 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Option for <span class="tt"><a class="el" href="#a0830c2ad91fb179514eb8103710496e8" title="Registers a record type under a wire name, with optional key, derivation and privacy options.">BRIDGE_REGISTER_RECORD</a></span>: a change to any of <code class="param">S</code> is a change to this record type.  <a href="../../df/dd5/structmorph_1_1record_1_1derivedFrom.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Arecord_3A_3AprivateKeys" id="r_morph_3A_3Arecord_3A_3AprivateKeys"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d5/dd1/structmorph_1_1record_1_1privateKeys.html">morph::record::privateKeys</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Option for <span class="tt"><a class="el" href="#a0830c2ad91fb179514eb8103710496e8" title="Registers a record type under a wire name, with optional key, derivation and privacy options.">BRIDGE_REGISTER_RECORD</a></span>: the record's keys must not reach other principals.  <a href="../../d5/dd1/structmorph_1_1record_1_1privateKeys.html#details">More...</a><br /></td></tr>
-<tr class="memitem:morph_3A_3Arecord_3A_3ARecordInfo" id="r_morph_3A_3Arecord_3A_3ARecordInfo"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">morph::record::RecordInfo</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What one <span class="tt"><a class="el" href="#a0830c2ad91fb179514eb8103710496e8" title="Registers a record type under a wire name, with optional key, derivation and privacy options.">BRIDGE_REGISTER_RECORD</a></span> declared.  <a href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Arecord_3A_3Adetail_3A_3AKeyOption_3C_20T_20_3E" id="r_morph_3A_3Arecord_3A_3Adetail_3A_3AKeyOption_3C_20T_20_3E"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d5/d1b/structmorph_1_1record_1_1detail_1_1KeyOption.html">morph::record::detail::KeyOption&lt; T &gt;</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Detects a <span class="tt"><a class="el" href="../../de/d37/structmorph_1_1record_1_1key.html" title="Option for BRIDGE_REGISTER_RECORD: the record&#39;s key is the named member instead of id.">key</a>&lt;&gt;</span> option and exposes its member pointer.  <a href="../../d5/d1b/structmorph_1_1record_1_1detail_1_1KeyOption.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Arecord_3A_3Adetail_3A_3AIsDerivedFrom_3C_20T_20_3E" id="r_morph_3A_3Arecord_3A_3Adetail_3A_3AIsDerivedFrom_3C_20T_20_3E"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../df/d42/structmorph_1_1record_1_1detail_1_1IsDerivedFrom.html">morph::record::detail::IsDerivedFrom&lt; T &gt;</a></td></tr>
@@ -174,10 +173,6 @@ Functions</h2></td></tr>
 <tr class="memitem:a2e2265c366bf6810a7576d6f7d1ce7e6" id="r_a2e2265c366bf6810a7576d6f7d1ce7e6"><td class="memTemplParams" colspan="2">template&lt;typename T, typename... Opts&gt; </td></tr>
 <tr class="memitem:a2e2265c366bf6810a7576d6f7d1ce7e6 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2e2265c366bf6810a7576d6f7d1ce7e6">morph::record::detail::applyKey</a> (<a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">RecordInfo</a> &amp;info)</td></tr>
 <tr class="memdesc:a2e2265c366bf6810a7576d6f7d1ce7e6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fills the key fields of <code class="param">info</code> from the options.  <br /></td></tr>
-<tr class="memitem:ab6196702fb6020fb1670bbea5dfbd709" id="r_ab6196702fb6020fb1670bbea5dfbd709"><td class="memItemLeft">MORPH_API std::vector&lt; <a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">RecordInfo</a> &gt; &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ab6196702fb6020fb1670bbea5dfbd709">morph::record::detail::mutableRecordRegistry</a> ()</td></tr>
-<tr class="memdesc:ab6196702fb6020fb1670bbea5dfbd709"><td class="mdescLeft">&#160;</td><td class="mdescRight">The process-level record list, appended to by static registrars.  <br /></td></tr>
-<tr class="memitem:a090439d44e04c1bf913032f128974d6f" id="r_a090439d44e04c1bf913032f128974d6f"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d9/dfd/structmorph_1_1record_1_1RecordInfo.html">RecordInfo</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a090439d44e04c1bf913032f128974d6f">morph::record::detail::recordRegistry</a> ()</td></tr>
-<tr class="memdesc:a090439d44e04c1bf913032f128974d6f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The records declared so far, raw and unvalidated.  <br /></td></tr>
 <tr class="memitem:ac86457e76a79f8c1bdf14989469778aa" id="r_ac86457e76a79f8c1bdf14989469778aa"><td class="memTemplParams" colspan="2">template&lt;typename T, typename... Opts&gt; </td></tr>
 <tr class="memitem:ac86457e76a79f8c1bdf14989469778aa template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ac86457e76a79f8c1bdf14989469778aa">morph::record::detail::registerRecordOnce</a> (std::string_view name) noexcept</td></tr>
 <tr class="memdesc:ac86457e76a79f8c1bdf14989469778aa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Static-init helper for <span class="tt"><a class="el" href="#a0830c2ad91fb179514eb8103710496e8" title="Registers a record type under a wire name, with optional key, derivation and privacy options.">BRIDGE_REGISTER_RECORD</a></span>.  <br /></td></tr>
@@ -229,7 +224,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00276">276</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00249">249</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -268,7 +263,7 @@ template&lt;typename K&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>True when the raw key type is <span class="tt">std::string</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00107">107</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00086">86</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -313,7 +308,7 @@ template&lt;typename Class, typename Member&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The glaze JSON key of the member, or empty when glaze does not reflect it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00122">122</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -351,7 +346,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The index, or <span class="tt">glz::reflect&lt;T&gt;::keys.size()</span> when no member is named <span class="tt">id</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00144">144</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00123">123</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -387,57 +382,7 @@ template&lt;typename T, typename... Opts&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00159">159</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
-
-</div>
-</div>
-<a id="ab6196702fb6020fb1670bbea5dfbd709" name="ab6196702fb6020fb1670bbea5dfbd709"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab6196702fb6020fb1670bbea5dfbd709">&#9670;&#160;</a></span>mutableRecordRegistry()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">MORPH_API std::vector&lt; RecordInfo &gt; &amp; morph::record::detail::mutableRecordRegistry </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>The process-level record list, appended to by static registrars. </p>
-<dl class="section return"><dt>Returns</dt><dd>The mutable list. </dd></dl>
-
-</div>
-</div>
-<a id="a090439d44e04c1bf913032f128974d6f" name="a090439d44e04c1bf913032f128974d6f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a090439d44e04c1bf913032f128974d6f">&#9670;&#160;</a></span>recordRegistry()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::vector&lt; RecordInfo &gt; const  &amp; morph::record::detail::recordRegistry </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p>The records declared so far, raw and unvalidated. </p>
-<dl class="section return"><dt>Returns</dt><dd>The entries in registration order. </dd></dl>
-
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00138">138</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -482,7 +427,7 @@ template&lt;typename T, typename... Opts&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00203">203</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00176">176</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>
@@ -527,7 +472,7 @@ template&lt;typename T, typename... Opts&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Always true, so the result can initialise a namespace-scope variable. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00233">233</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d6a/records_8hpp_source.html#l00206">206</a> of file <a class="el" href="../../da/d6a/records_8hpp_source.html">records.hpp</a>.</p>
 
 </div>
 </div>

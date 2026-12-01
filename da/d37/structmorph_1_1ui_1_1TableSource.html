@@ -153,7 +153,7 @@ Public Attributes</h2></td></tr>
 <div class="textblock"><p>Where a table's rows come from when they come by view index: the rows, and cells as the mount builds them. </p>
 <p>The mount realizes the rows in and near view. A realized row holds a signal the mount keeps equal to its record, and one cell per column, each with a signal of its own set to the same record: the cell's view is built once from it, and a change of the row re-evaluates only the cells whose record changed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01550">1550</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01642">1642</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="aa91e96fd562812a1ce16841a0e87a5cd" name="aa91e96fd562812a1ce16841a0e87a5cd"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa91e96fd562812a1ce16841a0e87a5cd">&#9670;&#160;</a></span>rows</h2>
@@ -169,7 +169,7 @@ Public Attributes</h2></td></tr>
 
 <p>The rows, by view index. Must not be null. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01552">1552</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01644">1644</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -187,7 +187,7 @@ Public Attributes</h2></td></tr>
 
 <p>One cell's view for the column at an index into <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#ad8b8d3471b33c430e55d42137d013ddb" title="The columns, in order; set once.">Table::columns</a></span> (which holds every column and does not change with the layout), built once per cell widget from a signal the mount sets to the record of the row the cell shows. Must not be empty. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01556">1556</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01648">1648</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -205,7 +205,7 @@ Public Attributes</h2></td></tr>
 
 <p>The row's own parts, built once per realized row key from a signal the mount keeps equal to its record; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01559">1559</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01651">1651</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -223,7 +223,7 @@ Public Attributes</h2></td></tr>
 
 <p>The default cell, shared by every column whose <span class="tt"><a class="el" href="#a49b3b4e1a0a88ddc26f3037382fcf9de" title="Per Table::columns index, whether the column&#39;s cells come from cellView, pooled per column,...">ownCell</a></span> entry is <span class="tt">false</span>: built once per cell from a signal holding the column it shows (an index into <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#ad8b8d3471b33c430e55d42137d013ddb" title="The columns, in order; set once.">Table::columns</a></span>, which the mount sets when it moves a pooled cell to another column of the same <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a14948061dae38a78ef544a3b4d9873e5" title="How a Text is styled; each backend maps a role to its theme.">TextRole</a></span>) and one the mount sets to the row's record. Empty: every column's cells come from <span class="tt"><a class="el" href="#a2635fb3cfc08f2c683cf002a4f6b3c64" title="One cell&#39;s view for the column at an index into Table::columns (which holds every column and does not...">cellView</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01565">1565</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01657">1657</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -241,7 +241,7 @@ Public Attributes</h2></td></tr>
 
 <p>Per <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#ad8b8d3471b33c430e55d42137d013ddb" title="The columns, in order; set once.">Table::columns</a></span> index, whether the column's cells come from <span class="tt"><a class="el" href="#a2635fb3cfc08f2c683cf002a4f6b3c64" title="One cell&#39;s view for the column at an index into Table::columns (which holds every column and does not...">cellView</a></span>, pooled per column, rather than from <span class="tt"><a class="el" href="#a9b5ec34eb6296b39f90fdc155fbc5b35" title="The default cell, shared by every column whose ownCell entry is false: built once per cell from a sig...">defaultCellView</a></span>, pooled per role; a missing entry reads as <span class="tt">true</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01568">1568</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01660">1660</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -259,7 +259,7 @@ Public Attributes</h2></td></tr>
 
 <p><a class="el" href="../../d1/d05/structmorph_1_1ui_1_1Column.html" title="Children stacked top to bottom.">Column</a> ids named to every <span class="tt"><a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a7bfa0190eaa4bacba5e9953096d0843d" title="Tells the model which rows and which columns are in or near view; a server-mode model fetches them.">TableRows::visible</a></span> call, whatever the column window holds: what the row's own parts read. The ids of the columns in the window, and what their cells read, are added per call. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01571">1571</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01663">1663</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -277,7 +277,7 @@ Public Attributes</h2></td></tr>
 
 <p>Per <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#ad8b8d3471b33c430e55d42137d013ddb" title="The columns, in order; set once.">Table::columns</a></span> index, the row fields that column's cell reads beside its own id, named to <span class="tt"><a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a7bfa0190eaa4bacba5e9953096d0843d" title="Tells the model which rows and which columns are in or near view; a server-mode model fetches them.">TableRows::visible</a></span> while the column is in the window; a missing entry reads as none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01574">1574</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01666">1666</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -295,7 +295,7 @@ Public Attributes</h2></td></tr>
 
 <p>Per <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#ad8b8d3471b33c430e55d42137d013ddb" title="The columns, in order; set once.">Table::columns</a></span> index, the level of that column; empty, or an empty entry: the column has none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01576">1576</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01668">1668</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -313,7 +313,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the rows are windowed whatever their count, as a server's rows are. <span class="tt">false</span> realizes every row while the view holds fewer than <span class="tt"><a class="el" href="../../db/ddd/structmorph_1_1ui_1_1Virtualization.html#ae4a626d58a451b0ccaf116350449c5cc" title="Below this many rows, every row&#39;s widget is realized regardless of scroll position,...">Virtualization::threshold</a></span>, as a short table over a document's rows does, and only then draws <span class="tt"><a class="el" href="../../d2/dd7/structmorph_1_1ui_1_1TableRowLook.html#a3b11d4b7f6a227e70cf5b6ab973b876e" title="The cells of this row that cover the rows below, bound in the row&#39;s scope; disengaged for none.">TableRowLook::spans</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01580">1580</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01672">1672</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -331,7 +331,7 @@ Public Attributes</h2></td></tr>
 
 <p>Per <span class="tt"><a class="el" href="../../de/de3/structmorph_1_1ui_1_1Table.html#ad8b8d3471b33c430e55d42137d013ddb" title="The columns, in order; set once.">Table::columns</a></span> index, whether that column's cells each show one row only: their view shares state with the row's own parts, so when a realized row is given to another key they are destroyed and built for it rather than rebound by their signal. Set it for a column whose cell reads state its row declares; each such cell then costs a build where a rebind would do. A missing entry reads as <span class="tt">false</span>: the column's cells are rebound to any row. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01586">1586</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01678">1678</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

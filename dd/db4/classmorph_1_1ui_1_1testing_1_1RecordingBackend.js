@@ -21,6 +21,9 @@ var classmorph_1_1ui_1_1testing_1_1RecordingBackend =
     [ "createTable", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a82cca3a8a5d6e27000bb00bcb8de9c29", null ],
     [ "createDateTimeInput", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a52ff4ee5dbef7581ba6cd235a08728cc", null ],
     [ "createSlider", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a44662c683ff5bd439265eefc1343e5c2", null ],
+    [ "createImage", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a8060a48d1e326f434b270681e73ef856", null ],
+    [ "createTree", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a0d521f0dbc971f15622737f5c614b884", null ],
+    [ "createColorInput", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a3f85736eb6f56a882678e3bfecace6f3", null ],
     [ "createFilePicker", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#ad8a495e08bcca5ac1fd49c282b705d97", null ],
     [ "createBanner", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a37cba18346d4f2fbd67bbfdf11f9ff13", null ],
     [ "createBadge", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a8f4158f32008de041cab79af1a946ed6", null ],
@@ -132,6 +135,13 @@ var classmorph_1_1ui_1_1testing_1_1RecordingBackend =
     [ "setDateTime", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a04b1ecbb022e61b1c07accc8e44d1294", null ],
     [ "slide", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a3acb04a162ad6ebcf50eaddbd1be1594", null ],
     [ "dragSlider", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#aada42fb00c856cb7540d28161ce5f213", null ],
+    [ "pressImage", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a30a85a1471a0a65d72e5cacc215790c4", null ],
+    [ "activateRegion", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#ad6d177ac05e1b83cb1fb009837cf51db", null ],
+    [ "pressTreeKey", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a2bfa34010a71da6bd68072a3e20c4b93", null ],
+    [ "pressTreeRow", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a3bfb156c7bd1afe6a96535c94d9d706e", null ],
+    [ "toggleTreeRow", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a5c1eb231693513ff4cd706ca81fe399e", null ],
+    [ "typeColor", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#af2b5802605e13a0c6b7b12f4044df0e0", null ],
+    [ "pickSwatch", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a1db0965bda426fbaacd0b4b21e5a641f", null ],
     [ "pick", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a2d99de1e9b61ade3677a29892a55f9f1", null ],
-    [ "drag", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a44d4e6aec562919cb4e1419df983928d", null ]
+    [ "drag", "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html#a97f2203074b247a227d41ba9445e459d", null ]
 ];

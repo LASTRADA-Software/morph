@@ -12,6 +12,7 @@ var dir_f4f834d56fe0f61e6e55d2e865621a21 =
     [ "i18n.hpp", "dc/d3c/forms_2i18n_8hpp.html", "dc/d3c/forms_2i18n_8hpp" ],
     [ "instance_constraints.hpp", "da/d45/instance__constraints_8hpp.html", "da/d45/instance__constraints_8hpp" ],
     [ "layout.hpp", "dd/d6c/layout_8hpp.html", "dd/d6c/layout_8hpp" ],
+    [ "schema_compare.hpp", "d9/d9f/schema__compare_8hpp.html", "d9/d9f/schema__compare_8hpp" ],
     [ "sections.hpp", "d0/d29/sections_8hpp.html", "d0/d29/sections_8hpp" ],
     [ "version.hpp", "d6/df2/forms_2version_8hpp.html", "d6/df2/forms_2version_8hpp" ],
     [ "views.hpp", "de/d49/views_8hpp.html", "de/d49/views_8hpp" ],

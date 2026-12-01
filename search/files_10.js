@@ -1,15 +1,16 @@
 var searchData=
 [
   ['rational_2ehpp_0',['rational.hpp',['../d1/de8/rational_8hpp.html',1,'']]],
-  ['record_5fname_2ehpp_1',['record_name.hpp',['../de/d6f/record__name_8hpp.html',1,'']]],
-  ['recording_5fbackend_2ehpp_2',['recording_backend.hpp',['../de/dd9/recording__backend_8hpp.html',1,'']]],
-  ['records_2ehpp_3',['records.hpp',['../da/d6a/records_8hpp.html',1,'']]],
-  ['reflected_5fmember_2ehpp_4',['reflected_member.hpp',['../df/d31/reflected__member_8hpp.html',1,'']]],
-  ['reply_5frouter_2ehpp_5',['reply_router.hpp',['../d6/d41/reply__router_8hpp.html',1,'']]],
-  ['result_5fwalker_2ehpp_6',['result_walker.hpp',['../dc/d7e/result__walker_8hpp.html',1,'']]],
-  ['route_2ehpp_7',['route.hpp',['../d4/d2f/route_8hpp.html',1,'']]],
-  ['route_5fhistory_2ehpp_8',['route_history.hpp',['../de/df5/route__history_8hpp.html',1,'']]],
-  ['row_5fselection_2ehpp_9',['row_selection.hpp',['../da/dcb/row__selection_8hpp.html',1,'']]],
-  ['rules_2ehpp_10',['rules.hpp',['../d8/d26/rules_8hpp.html',1,'']]],
-  ['runtime_2ehpp_11',['runtime.hpp',['../dc/d29/reactive_2runtime_8hpp.html',1,'(Global Namespace)'],['../d3/dab/table_2runtime_8hpp.html',1,'(Global Namespace)']]]
+  ['record_5finfo_2ehpp_1',['record_info.hpp',['../d9/d3d/record__info_8hpp.html',1,'']]],
+  ['record_5fname_2ehpp_2',['record_name.hpp',['../de/d6f/record__name_8hpp.html',1,'']]],
+  ['recording_5fbackend_2ehpp_3',['recording_backend.hpp',['../de/dd9/recording__backend_8hpp.html',1,'']]],
+  ['records_2ehpp_4',['records.hpp',['../da/d6a/records_8hpp.html',1,'']]],
+  ['reflected_5fmember_2ehpp_5',['reflected_member.hpp',['../df/d31/reflected__member_8hpp.html',1,'']]],
+  ['reply_5frouter_2ehpp_6',['reply_router.hpp',['../d6/d41/reply__router_8hpp.html',1,'']]],
+  ['result_5fwalker_2ehpp_7',['result_walker.hpp',['../dc/d7e/result__walker_8hpp.html',1,'']]],
+  ['route_2ehpp_8',['route.hpp',['../d4/d2f/route_8hpp.html',1,'']]],
+  ['route_5fhistory_2ehpp_9',['route_history.hpp',['../de/df5/route__history_8hpp.html',1,'']]],
+  ['row_5fselection_2ehpp_10',['row_selection.hpp',['../da/dcb/row__selection_8hpp.html',1,'']]],
+  ['rules_2ehpp_11',['rules.hpp',['../d8/d26/rules_8hpp.html',1,'']]],
+  ['runtime_2ehpp_12',['runtime.hpp',['../dc/d29/reactive_2runtime_8hpp.html',1,'(Global Namespace)'],['../d3/dab/table_2runtime_8hpp.html',1,'(Global Namespace)']]]
 ];

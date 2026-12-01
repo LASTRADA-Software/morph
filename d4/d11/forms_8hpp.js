@@ -22,6 +22,7 @@ var forms_8hpp =
     [ "morph::forms::ConflictingOptionsError", "db/d03/structmorph_1_1forms_1_1ConflictingOptionsError.html", "db/d03/structmorph_1_1forms_1_1ConflictingOptionsError" ],
     [ "morph::forms::IncompleteOptionsError", "d9/d5c/structmorph_1_1forms_1_1IncompleteOptionsError.html", "d9/d5c/structmorph_1_1forms_1_1IncompleteOptionsError" ],
     [ "morph::forms::InvalidSinceError", "d7/df1/structmorph_1_1forms_1_1InvalidSinceError.html", "d7/df1/structmorph_1_1forms_1_1InvalidSinceError" ],
+    [ "morph::forms::UnknownRecordRefError", "d1/d17/structmorph_1_1forms_1_1UnknownRecordRefError.html", "d1/d17/structmorph_1_1forms_1_1UnknownRecordRefError" ],
     [ "morph::forms::QuantityDecodeError", "d9/d1c/structmorph_1_1forms_1_1QuantityDecodeError.html", "d9/d1c/structmorph_1_1forms_1_1QuantityDecodeError" ],
     [ "morph::forms::EmptyCapableField", "d7/df7/conceptmorph_1_1forms_1_1EmptyCapableField.html", null ],
     [ "morph::forms::EngageableField", "d7/db5/conceptmorph_1_1forms_1_1EngageableField.html", null ],

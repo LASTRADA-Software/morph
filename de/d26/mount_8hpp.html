@@ -237,6 +237,10 @@ Variables</h2></td></tr>
 <tr class="memdesc:ae3ef51d9e47df3944fd53f9ae7f0f5ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">An exception escaped a widget callback; the mount caught it, so it never reaches the backend.  <br /></td></tr>
 <tr class="memitem:a7d367df8e02d6e3592504769196ffe88" id="r_a7d367df8e02d6e3592504769196ffe88"><td class="memItemLeft">constexpr char const  *&#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a7d367df8e02d6e3592504769196ffe88">morph::ui::detail::site::kRowSpanInvalid</a> = &quot;morph::ui: a <a class="el" href="../../d8/d11/view_8hpp.html#acf831cc5b89c22045d627630e96bf21b">table</a> <a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e">row</a>'s span is not a span of the table&quot;</td></tr>
 <tr class="memdesc:a7d367df8e02d6e3592504769196ffe88"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table row's span names no column, covers no rows, is a heading's, or repeats a column of its row; it is refused and its cell stays in its own row.  <br /></td></tr>
+<tr class="memitem:a79a6ca893008e454ed74bc2949474231" id="r_a79a6ca893008e454ed74bc2949474231"><td class="memItemLeft">constexpr char const  *&#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a79a6ca893008e454ed74bc2949474231">morph::ui::detail::site::kDropTakesNoPosition</a> = &quot;morph::ui: a drop target takes no position&quot;</td></tr>
+<tr class="memdesc:a79a6ca893008e454ed74bc2949474231"><td class="mdescLeft">&#160;</td><td class="mdescRight">A node's drop target takes no position (<span class="tt"><a class="el" href="../../d8/de7/structmorph_1_1ui_1_1DropPositions.html" title="The positions a drop target takes; the default is Into alone, a drop onto the target itself.">DropPositions</a></span> with none of the three); the node is no drop target.  <br /></td></tr>
+<tr class="memitem:a3f2808fcf5b112d4b5a54ebd934bb2a7" id="r_a3f2808fcf5b112d4b5a54ebd934bb2a7"><td class="memItemLeft">constexpr char const  *&#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#a3f2808fcf5b112d4b5a54ebd934bb2a7">morph::ui::detail::site::kTreeRowsOutOfStep</a> = &quot;morph::ui: a <a class="el" href="../../d8/d11/view_8hpp.html#a18f04eba86868fd91476c03eeded9bac">tree</a>'s rows are not the rows of its content&quot;</td></tr>
+<tr class="memdesc:a3f2808fcf5b112d4b5a54ebd934bb2a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">A tree's mounted rows are not the rows it was described by, by count or key: the indent and marks of the rows would not match their content. Reported once per change of the rows, after the change has settled.  <br /></td></tr>
 <tr class="memitem:af6dba1d1b6371b56e6544252bd8f2bb5" id="r_af6dba1d1b6371b56e6544252bd8f2bb5"><td class="memItemLeft">constexpr char const  *&#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#af6dba1d1b6371b56e6544252bd8f2bb5">morph::ui::detail::site::kRowSpanOverrun</a></td></tr>
 <tr class="memdesc:af6dba1d1b6371b56e6544252bd8f2bb5"><td class="mdescLeft">&#160;</td><td class="mdescRight">A table row's span runs past the last row or over a heading row; it is refused.  <br /></td></tr>
 <tr class="memitem:abe3dd73be49738032dd0edbde1543f2b" id="r_abe3dd73be49738032dd0edbde1543f2b"><td class="memItemLeft">constexpr char const  *&#160;</td><td class="memItemRight"><a class="el" href="../../d2/d9d/namespacemorph_1_1ui_1_1detail_1_1site.html#abe3dd73be49738032dd0edbde1543f2b">morph::ui::detail::site::kRowSpanOverlap</a> = &quot;morph::ui: a <a class="el" href="../../d8/d11/view_8hpp.html#acf831cc5b89c22045d627630e96bf21b">table</a> <a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e">row</a>'s span starts in a <a class="el" href="../../d8/d11/view_8hpp.html#a2e0b69fba76cbc2b3df8ba03895cf808">column</a> another span covers&quot;</td></tr>
@@ -264,7 +268,7 @@ Variables</h2></td></tr>
 
 <p>Called for each newly mounted row with its widget and key; a Table tells its widget the row's key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00325">325</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00331">331</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>
@@ -299,7 +303,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00344">344</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d26/mount_8hpp_source.html#l00350">350</a> of file <a class="el" href="../../de/d26/mount_8hpp_source.html">mount.hpp</a>.</p>
 
 </div>
 </div>

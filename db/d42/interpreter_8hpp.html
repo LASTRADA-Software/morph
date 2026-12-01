@@ -217,6 +217,8 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What <span class="tt"><a class="el" href="../../da/d2a/classmorph_1_1ui_1_1Interpreter.html#afbe6a85edd865414be8871055de28fd0" title="Mounts a screen.">Interpreter::mount</a></span> is given beside the document.  <a href="../../d3/d5c/structmorph_1_1ui_1_1MountOptions.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3ABinding" id="r_morph_3A_3Aui_3A_3Adetail_3A_3ABinding"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d6f/structmorph_1_1ui_1_1detail_1_1Binding.html">morph::ui::detail::Binding</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A name bound for the expressions of one place: a command's <span class="tt">event</span>, a step's <span class="tt">as</span>, <span class="tt">result</span> in a <span class="tt">patch</span>, <span class="tt">body</span> in an <span class="tt">optimistic</span>, <span class="tt">props</span> in a fallback, <span class="tt">boundary</span> in a boundary's <span class="tt">error</span>.  <a href="../../dc/d6f/structmorph_1_1ui_1_1detail_1_1Binding.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3AImageClaim" id="r_morph_3A_3Aui_3A_3Adetail_3A_3AImageClaim"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../dd/d6c/classmorph_1_1ui_1_1detail_1_1ImageClaim.html">morph::ui::detail::ImageClaim</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">An image's claim on a file reference it shows, so the screen keeps what it fetched while an image shows it and lets it go once none does. Owned by the scope the image is lowered in, so the claim ends with it.  <a href="../../dd/d6c/classmorph_1_1ui_1_1detail_1_1ImageClaim.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3AStateSlot" id="r_morph_3A_3Aui_3A_3Adetail_3A_3AStateSlot"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d4/d6d/structmorph_1_1ui_1_1detail_1_1StateSlot.html">morph::ui::detail::StateSlot</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One state declaration at run time.  <a href="../../d4/d6d/structmorph_1_1ui_1_1detail_1_1StateSlot.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3Adetail_3A_3AModelAlias" id="r_morph_3A_3Aui_3A_3Adetail_3A_3AModelAlias"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d7/d28/structmorph_1_1ui_1_1detail_1_1ModelAlias.html">morph::ui::detail::ModelAlias</a></td></tr>
@@ -401,6 +403,8 @@ Functions</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
+<tr class="memitem:a2dc82d83c48e0f2c8af757bb86ef52de" id="r_a2dc82d83c48e0f2c8af757bb86ef52de"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a2dc82d83c48e0f2c8af757bb86ef52de">morph::ui::kMaxImageFileBytes</a> = std::size_t{64} * 1024 * 1024</td></tr>
+<tr class="memdesc:a2dc82d83c48e0f2c8af757bb86ef52de"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most bytes an <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a5bad09eb8e88a82dc681ed6dae330361" title="A picture with regions.">image</a></span> fetches by reference: 64 MiB, the file a <span class="tt"><a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html" title="An IFileStore in memory: bounded per file and per principal; an upload that stalls expires.">MemoryFileStore</a></span> takes at most. A larger file fails the image after the first chunk of it has said how large it is.  <br /></td></tr>
 <tr class="memitem:aebc25a37be046be9a7d590742ec3064e" id="r_aebc25a37be046be9a7d590742ec3064e"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aebc25a37be046be9a7d590742ec3064e">morph::ui::kDefaultInlineFileBytes</a> = std::size_t{1024} * 1024</td></tr>
 <tr class="memdesc:aebc25a37be046be9a7d590742ec3064e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The inline cap a session has unless it is given another: 1 MiB.  <br /></td></tr>
 <tr class="memitem:ae1e54e8866c65852b7bac732d1f3d9ad" id="r_ae1e54e8866c65852b7bac732d1f3d9ad"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ae1e54e8866c65852b7bac732d1f3d9ad">morph::ui::kMaxInlineFileBytes</a> = ((std::size_t{8} * 1024 * 1024) - (std::size_t{64} * 1024)) * 3 / 4</td></tr>
@@ -453,7 +457,7 @@ Variables</h2></td></tr>
 
 <p>Sends a <span class="tt">watch</span> or <span class="tt">unwatch</span> request for a session's cache (spec 8 §7): the kind, and the <span class="tt">WatchBody</span> as JSON. <span class="tt">ui::watcherOver</span> builds one over a remote source's exchange. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00389">389</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00403">403</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -471,7 +475,7 @@ Variables</h2></td></tr>
 
 <p>New rows by the canonical text of their key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00603">603</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00617">617</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -489,7 +493,7 @@ Variables</h2></td></tr>
 
 <p>The host names limited to some documents, each with the ids of the documents that may name it. A name not listed is in scope for every document. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00660">660</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00674">674</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -507,7 +511,7 @@ Variables</h2></td></tr>
 
 <p>The names bound at one place, innermost last. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01381">1381</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01395">1395</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -525,7 +529,7 @@ Variables</h2></td></tr>
 
 <p>One run of a mutation, as a command sees it: whether it succeeded, and the reply. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01885">1885</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01924">1924</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -543,7 +547,7 @@ Variables</h2></td></tr>
 
 <p>Called once when a command finishes: whether it succeeded. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02005">2005</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02044">2044</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -561,7 +565,7 @@ Variables</h2></td></tr>
 
 <p>A list of lowered <span class="tt">actionButton</span> parts, in document order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02044">2044</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02083">2083</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -594,7 +598,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00494">494</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00508">508</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -626,7 +630,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00631">631</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00645">645</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -660,7 +664,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00727">727</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00741">741</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -692,7 +696,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01985">1985</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02024">2024</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -726,7 +730,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02730">2730</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02811">2811</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -758,7 +762,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02740">2740</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02821">2821</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1841,6 +1845,32 @@ Variables</h2></td></tr>
 </div>
 </div>
 <a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="a2dc82d83c48e0f2c8af757bb86ef52de" name="a2dc82d83c48e0f2c8af757bb86ef52de"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2dc82d83c48e0f2c8af757bb86ef52de">&#9670;&#160;</a></span>kMaxImageFileBytes</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kMaxImageFileBytes = std::size_t{64} * 1024 * 1024</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The most bytes an <span class="tt">image</span> fetches by reference: 64 MiB, the file a <span class="tt">MemoryFileStore</span> takes at most. A larger file fails the image after the first chunk of it has said how large it is. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00249">249</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
 <a id="aebc25a37be046be9a7d590742ec3064e" name="aebc25a37be046be9a7d590742ec3064e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aebc25a37be046be9a7d590742ec3064e">&#9670;&#160;</a></span>kDefaultInlineFileBytes</h2>
 
@@ -1863,7 +1893,7 @@ Variables</h2></td></tr>
 
 <p>The inline cap a session has unless it is given another: 1 MiB. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00248">248</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00252">252</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1889,7 +1919,7 @@ Variables</h2></td></tr>
 
 <p>The largest inline cap a session takes: base64 grows bytes by 4/3, and 64 KiB of an envelope are left for the rest of the body, so the encoded file still fits <span class="tt">wire::kMaxEnvelopeBytes</span> (8 MiB). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00252">252</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00256">256</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1915,7 +1945,7 @@ Variables</h2></td></tr>
 
 <p>How long a table's status-line message stays, unless the next gesture on the table clears it first. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00454">454</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00468">468</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1941,7 +1971,7 @@ Variables</h2></td></tr>
 
 <p>The field of a table's heading entry that holds the heading row's key; the rest of the entry is the run record its heading reads. A data row with this field would be taken for a heading. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01435">1435</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01474">1474</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1967,7 +1997,7 @@ Variables</h2></td></tr>
 
 <p>How many command lists the inspector's log keeps. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02102">2102</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02141">2141</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1993,7 +2023,7 @@ Variables</h2></td></tr>
 
 <p>How often, in lowered nodes, the inspector's node list drops the nodes whose scope is gone. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02105">2105</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02144">2144</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

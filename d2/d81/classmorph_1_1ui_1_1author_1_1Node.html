@@ -180,6 +180,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a19083af9f40b1b1aca2bad4ac9edacbf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes the node draggable.  <br /></td></tr>
 <tr class="memitem:adfa8e8f9a4b50682e9a396a7b2c25d67" id="r_adfa8e8f9a4b50682e9a396a7b2c25d67"><td class="memItemLeft"><a class="el" href="#ab4fdc36d9af74cf3d98e27c1121e658c">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#adfa8e8f9a4b50682e9a396a7b2c25d67">drop</a> (<a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a> const &amp;accepts, <a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html">Commands</a> const &amp;onDrop) const</td></tr>
 <tr class="memdesc:adfa8e8f9a4b50682e9a396a7b2c25d67"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes the node a drop target.  <br /></td></tr>
+<tr class="memitem:afee8da6513d10d9a47545b6f424aacca" id="r_afee8da6513d10d9a47545b6f424aacca"><td class="memItemLeft"><a class="el" href="#ab4fdc36d9af74cf3d98e27c1121e658c">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#afee8da6513d10d9a47545b6f424aacca">drop</a> (<a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a> const &amp;accepts, std::initializer_list&lt; std::string_view &gt; positions, <a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html">Commands</a> const &amp;onDrop) const</td></tr>
+<tr class="memdesc:afee8da6513d10d9a47545b6f424aacca"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes the node a drop target that tells where on it a drop landed.  <br /></td></tr>
 <tr class="memitem:ab34abdb1271de777ea93dc8f171b1cac" id="r_ab34abdb1271de777ea93dc8f171b1cac"><td class="memItemLeft"><a class="el" href="#ab4fdc36d9af74cf3d98e27c1121e658c">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab34abdb1271de777ea93dc8f171b1cac">key</a> (std::string const &amp;chord, <a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html">Commands</a> const &amp;commands) const</td></tr>
 <tr class="memdesc:ab34abdb1271de777ea93dc8f171b1cac"><td class="mdescLeft">&#160;</td><td class="mdescRight">A key binding.  <br /></td></tr>
 <tr class="memitem:a05d2da767a69a6188cfa08dcce151692" id="r_a05d2da767a69a6188cfa08dcce151692"><td class="memItemLeft"><a class="el" href="#ab4fdc36d9af74cf3d98e27c1121e658c">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="#a05d2da767a69a6188cfa08dcce151692">readonly</a> (<a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a> const &amp;condition) const</td></tr>
@@ -1110,7 +1112,7 @@ Public Member Functions</h2></td></tr>
 </div>
 </div>
 <a id="adfa8e8f9a4b50682e9a396a7b2c25d67" name="adfa8e8f9a4b50682e9a396a7b2c25d67"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#adfa8e8f9a4b50682e9a396a7b2c25d67">&#9670;&#160;</a></span>drop()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#adfa8e8f9a4b50682e9a396a7b2c25d67">&#9670;&#160;</a></span>drop() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1147,6 +1149,53 @@ Public Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>The node with it. </dd></dl>
 
 <p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02187">2187</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="afee8da6513d10d9a47545b6f424aacca" name="afee8da6513d10d9a47545b6f424aacca"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afee8da6513d10d9a47545b6f424aacca">&#9670;&#160;</a></span>drop() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#ab4fdc36d9af74cf3d98e27c1121e658c">Node</a> morph::ui::author::Node::drop </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>accepts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::initializer_list&lt; std::string_view &gt;</td>          <td class="paramname"><span class="paramname"><em>positions</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html">Commands</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>onDrop</em></span>&#160;) const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Makes the node a drop target that tells where on it a drop landed. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">accepts</td><td>The payloads it accepts. </td></tr>
+    <tr><td class="paramname">positions</td><td>The positions it takes, from <span class="tt">"before"</span>, <span class="tt">"after"</span> and <span class="tt">"into"</span>; written as a constant list. </td></tr>
+    <tr><td class="paramname">onDrop</td><td>The commands run with <span class="tt">{<a class="el" href="#ab34abdb1271de777ea93dc8f171b1cac" title="A key binding.">key</a>, position}</span> as <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#aadf2ee53bf6bd77c3ba71a176208ff94" title="The payload of the event whose command list runs.">event</a></span>. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The node with it. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02203">2203</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -1187,7 +1236,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node with it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02202">2202</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02226">2226</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -1223,7 +1272,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node with it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02212">2212</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02236">2236</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -1259,7 +1308,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node with it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02217">2217</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02241">2241</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -1295,7 +1344,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node with them. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02222">2222</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02246">2246</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -1331,7 +1380,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node with it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02227">2227</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02251">2251</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -1367,7 +1416,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node with it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02233">2233</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02257">2257</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -1403,7 +1452,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node with it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02239">2239</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02263">2263</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -1439,7 +1488,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The node with it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02245">2245</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l02269">2269</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>

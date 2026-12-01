@@ -154,6 +154,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a410dca2d1bf22d65bb14655de56d3a5c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Loads a custom component by name.  <br /></td></tr>
 <tr class="memitem:afa41f91973a4cf36cb090445998ca07c" id="r_afa41f91973a4cf36cb090445998ca07c"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#afa41f91973a4cf36cb090445998ca07c">widthClass</a> () const override</td></tr>
 <tr class="memdesc:afa41f91973a4cf36cb090445998ca07c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The host item's width class: its width in <span class="tt">Theme.unitWidth</span>s, classed by <span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a89aa196c5dae970e88e32ce861f11346" title="A width in the vocabulary&#39;s units (what fixed(n) counts) as a width class: compact below 80 units,...">ui::widthClassOf</a></span>.  <br /></td></tr>
+<tr class="memitem:a8c744588005bd55797708334d8816e8d" id="r_a8c744588005bd55797708334d8816e8d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8c744588005bd55797708334d8816e8d">setBrowserFilePicker</a> (std::function&lt; void(std::function&lt; void(std::vector&lt; std::string &gt;)&gt; done)&gt; picker)</td></tr>
+<tr class="memdesc:a8c744588005bd55797708334d8816e8d"><td class="mdescLeft">&#160;</td><td class="mdescRight">What opens the browser's own file chooser for a file picker that opens files: on WebAssembly a page's file dialog browses a file system of its own, so the picker asks this instead, and gets back what the client holds for the file picked, in place of a path.  <br /></td></tr>
+<tr class="memitem:a18fc58010147a9bd307dd115325c6b20" id="r_a18fc58010147a9bd307dd115325c6b20"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a18fc58010147a9bd307dd115325c6b20">setBrowserFileReleaser</a> (std::function&lt; void(std::string const &amp;)&gt; releaser)</td></tr>
+<tr class="memdesc:a18fc58010147a9bd307dd115325c6b20"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tells the client that a file picker no longer shows a value, so a token it held (see <span class="tt"><a class="el" href="#a8c744588005bd55797708334d8816e8d" title="What opens the browser&#39;s own file chooser for a file picker that opens files: on WebAssembly a page&#39;s...">setBrowserFilePicker</a></span>) can be released: the picker's value changed to another, or the picker was destroyed with its screen. The function gets whatever the picker showed, token or path, and ignores what is not a token.  <br /></td></tr>
 <tr class="memitem:a68ad617309b86656c83951abbab8cf42" id="r_a68ad617309b86656c83951abbab8cf42"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a68ad617309b86656c83951abbab8cf42">setOnWidthClass</a> (std::function&lt; void(std::string const &amp;)&gt; onWidthClass) override</td></tr>
 <tr class="memdesc:a68ad617309b86656c83951abbab8cf42"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers the one listener told of each later change of <span class="tt"><a class="el" href="#afa41f91973a4cf36cb090445998ca07c" title="The host item&#39;s width class: its width in Theme.unitWidths, classed by ui::widthClassOf.">widthClass()</a></span>, on the owner and outside any layout pass; a backend reports to the shell mounted on it. It is not called at once: the caller reads <span class="tt"><a class="el" href="#afa41f91973a4cf36cb090445998ca07c" title="The host item&#39;s width class: its width in Theme.unitWidths, classed by ui::widthClassOf.">widthClass()</a></span> for the current class.     <br /></td></tr>
 <tr class="memitem:adde0ea72203067f7dfad04f4d9722b9c" id="r_adde0ea72203067f7dfad04f4d9722b9c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#adde0ea72203067f7dfad04f4d9722b9c">copyText</a> (std::string_view text) override</td></tr>
@@ -202,6 +206,12 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a650329bb17e64202b4d899ccc47ce87e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a date or date-and-time field.     <br /></td></tr>
 <tr class="memitem:ac5a3428db49fc05ea3304ab0b7b86451" id="r_ac5a3428db49fc05ea3304ab0b7b86451"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html">ui::SliderWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac5a3428db49fc05ea3304ab0b7b86451">createSlider</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *parent) override</td></tr>
 <tr class="memdesc:ac5a3428db49fc05ea3304ab0b7b86451"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a slider.     <br /></td></tr>
+<tr class="memitem:a71e2a42cd9c281b1f03ee149252716b8" id="r_a71e2a42cd9c281b1f03ee149252716b8"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../d9/d66/classmorph_1_1ui_1_1TreeWidget.html">ui::TreeWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a71e2a42cd9c281b1f03ee149252716b8">createTree</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *parent) override</td></tr>
+<tr class="memdesc:a71e2a42cd9c281b1f03ee149252716b8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a tree.     <br /></td></tr>
+<tr class="memitem:ae73a892871ebeefdd2e0d3fd7e62d2d7" id="r_ae73a892871ebeefdd2e0d3fd7e62d2d7"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../d6/d53/classmorph_1_1ui_1_1ImageWidget.html">ui::ImageWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae73a892871ebeefdd2e0d3fd7e62d2d7">createImage</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *parent) override</td></tr>
+<tr class="memdesc:ae73a892871ebeefdd2e0d3fd7e62d2d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a picture.     <br /></td></tr>
+<tr class="memitem:a25fdfe5718fddd28de2059f5b5894d08" id="r_a25fdfe5718fddd28de2059f5b5894d08"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html">ui::ColorInputWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a25fdfe5718fddd28de2059f5b5894d08">createColorInput</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *parent) override</td></tr>
+<tr class="memdesc:a25fdfe5718fddd28de2059f5b5894d08"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a colour field.     <br /></td></tr>
 <tr class="memitem:a0a912efae289a523152dcf6a8e8ce77a" id="r_a0a912efae289a523152dcf6a8e8ce77a"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../d4/d2a/classmorph_1_1ui_1_1FilePickerWidget.html">ui::FilePickerWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0a912efae289a523152dcf6a8e8ce77a">createFilePicker</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *parent, <a class="el" href="../../d8/d11/view_8hpp.html#a9d01587a3c42b6527cd565009f5e618b">ui::FilePickerMode</a> mode) override</td></tr>
 <tr class="memdesc:a0a912efae289a523152dcf6a8e8ce77a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes a file path field.     <br /></td></tr>
 <tr class="memitem:ab62e7fa2aa361e6efbbec5fa4396590f" id="r_ab62e7fa2aa361e6efbbec5fa4396590f"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../d6/d9f/classmorph_1_1ui_1_1BannerWidget.html">ui::BannerWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab62e7fa2aa361e6efbbec5fa4396590f">createBanner</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *parent) override</td></tr>
@@ -390,6 +400,56 @@ Static Public Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>The class. </dd></dl>
 
 <p>Implements <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a78d8a5bc452f99b64b0e44c27de571b0">morph::ui::IViewBackend</a>.</p>
+
+</div>
+</div>
+<a id="a8c744588005bd55797708334d8816e8d" name="a8c744588005bd55797708334d8816e8d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8c744588005bd55797708334d8816e8d">&#9670;&#160;</a></span>setBrowserFilePicker()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::qt_quick::Backend::setBrowserFilePicker </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void(std::function&lt; void(std::vector&lt; std::string &gt;)&gt; done)&gt;</td>          <td class="paramname"><span class="paramname"><em>picker</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What opens the browser's own file chooser for a file picker that opens files: on WebAssembly a page's file dialog browses a file system of its own, so the picker asks this instead, and gets back what the client holds for the file picked, in place of a path. </p>
+<p>The function is called from the user's press of the picker's button, and must start the chooser there: a browser opens one only from a click. It calls its completion once, on the Qt event loop, with one token for each file picked (none when the user cancelled); the picker reports the first as its path. A picker that saves, and every picker while no function is set, uses the toolkit's file dialog. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">picker</td><td>Given the completion; empty goes back to the file dialog. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a18fc58010147a9bd307dd115325c6b20" name="a18fc58010147a9bd307dd115325c6b20"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a18fc58010147a9bd307dd115325c6b20">&#9670;&#160;</a></span>setBrowserFileReleaser()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::qt_quick::Backend::setBrowserFileReleaser </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void(std::string const &amp;)&gt;</td>          <td class="paramname"><span class="paramname"><em>releaser</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Tells the client that a file picker no longer shows a value, so a token it held (see <span class="tt"><a class="el" href="#a8c744588005bd55797708334d8816e8d" title="What opens the browser&#39;s own file chooser for a file picker that opens files: on WebAssembly a page&#39;s...">setBrowserFilePicker</a></span>) can be released: the picker's value changed to another, or the picker was destroyed with its screen. The function gets whatever the picker showed, token or path, and ignores what is not a token. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">releaser</td><td>Given the value that went; empty tells nothing. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -1289,6 +1349,114 @@ Static Public Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>The widget.    </dd></dl>
 
 <p>Implements <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a734309f8c777004f7d206c3146819ac9">morph::ui::IViewBackend</a>.</p>
+
+</div>
+</div>
+<a id="a71e2a42cd9c281b1f03ee149252716b8" name="a71e2a42cd9c281b1f03ee149252716b8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a71e2a42cd9c281b1f03ee149252716b8">&#9670;&#160;</a></span>createTree()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::unique_ptr&lt; <a class="el" href="../../d9/d66/classmorph_1_1ui_1_1TreeWidget.html">ui::TreeWidget</a> &gt; morph::qt_quick::Backend::createTree </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *</td>          <td class="paramname"><span class="paramname"><em>parent</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Makes a tree.    </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">parent</td><td>The container to append to, or null for a root. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The widget.    </dd></dl>
+
+<p>Implements <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a6fb2ed13c6f4288840bb7e432eea5814">morph::ui::IViewBackend</a>.</p>
+
+</div>
+</div>
+<a id="ae73a892871ebeefdd2e0d3fd7e62d2d7" name="ae73a892871ebeefdd2e0d3fd7e62d2d7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae73a892871ebeefdd2e0d3fd7e62d2d7">&#9670;&#160;</a></span>createImage()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::unique_ptr&lt; <a class="el" href="../../d6/d53/classmorph_1_1ui_1_1ImageWidget.html">ui::ImageWidget</a> &gt; morph::qt_quick::Backend::createImage </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *</td>          <td class="paramname"><span class="paramname"><em>parent</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Makes a picture.    </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">parent</td><td>The container to append to, or null for a root. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The widget.    </dd></dl>
+
+<p>Implements <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a12e03fd0b75772397da651d1e558002c">morph::ui::IViewBackend</a>.</p>
+
+</div>
+</div>
+<a id="a25fdfe5718fddd28de2059f5b5894d08" name="a25fdfe5718fddd28de2059f5b5894d08"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a25fdfe5718fddd28de2059f5b5894d08">&#9670;&#160;</a></span>createColorInput()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::unique_ptr&lt; <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html">ui::ColorInputWidget</a> &gt; morph::qt_quick::Backend::createColorInput </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ui::ContainerWidget</a> *</td>          <td class="paramname"><span class="paramname"><em>parent</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Makes a colour field.    </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">parent</td><td>The container to append to, or null for a root. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The widget.    </dd></dl>
+
+<p>Implements <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a48d1ae9c502cd620b6ba500931bfeecc">morph::ui::IViewBackend</a>.</p>
 
 </div>
 </div>

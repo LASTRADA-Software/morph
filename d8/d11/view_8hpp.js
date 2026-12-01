@@ -4,6 +4,7 @@ var view_8hpp =
     [ "morph::ui::detail::IsSlotBinding&lt; T &gt;", "d7/d03/structmorph_1_1ui_1_1detail_1_1IsSlotBinding.html", null ],
     [ "morph::ui::detail::IsSlotBinding&lt; SlotBinding&lt; F &gt; &gt;", "d2/df5/structmorph_1_1ui_1_1detail_1_1IsSlotBinding_3_01SlotBinding_3_01F_01_4_01_4.html", null ],
     [ "morph::ui::Prop&lt; T &gt;", "db/d73/classmorph_1_1ui_1_1Prop.html", "db/d73/classmorph_1_1ui_1_1Prop" ],
+    [ "morph::ui::DropPositions", "d8/de7/structmorph_1_1ui_1_1DropPositions.html", "d8/de7/structmorph_1_1ui_1_1DropPositions" ],
     [ "morph::ui::TableSort", "d6/dab/structmorph_1_1ui_1_1TableSort.html", "d6/dab/structmorph_1_1ui_1_1TableSort" ],
     [ "morph::ui::TableColumnGroup", "d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html", "d9/dc0/structmorph_1_1ui_1_1TableColumnGroup" ],
     [ "morph::ui::MenuEntry", "d6/d3f/structmorph_1_1ui_1_1MenuEntry.html", "d6/d3f/structmorph_1_1ui_1_1MenuEntry" ],
@@ -65,6 +66,13 @@ var view_8hpp =
     [ "morph::ui::DateTimeInput", "d7/d5d/structmorph_1_1ui_1_1DateTimeInput.html", "d7/d5d/structmorph_1_1ui_1_1DateTimeInput" ],
     [ "morph::ui::Slider", "dc/d36/structmorph_1_1ui_1_1Slider.html", "dc/d36/structmorph_1_1ui_1_1Slider" ],
     [ "morph::ui::FilePicker", "d3/da2/structmorph_1_1ui_1_1FilePicker.html", "d3/da2/structmorph_1_1ui_1_1FilePicker" ],
+    [ "morph::ui::ColorSwatch", "d0/ded/structmorph_1_1ui_1_1ColorSwatch.html", "d0/ded/structmorph_1_1ui_1_1ColorSwatch" ],
+    [ "morph::ui::ColorInput", "d1/d10/structmorph_1_1ui_1_1ColorInput.html", "d1/d10/structmorph_1_1ui_1_1ColorInput" ],
+    [ "morph::ui::ImageRegion", "d2/dcf/structmorph_1_1ui_1_1ImageRegion.html", "d2/dcf/structmorph_1_1ui_1_1ImageRegion" ],
+    [ "morph::ui::ImageSource", "d1/d5a/structmorph_1_1ui_1_1ImageSource.html", "d1/d5a/structmorph_1_1ui_1_1ImageSource" ],
+    [ "morph::ui::Image", "d5/d42/structmorph_1_1ui_1_1Image.html", "d5/d42/structmorph_1_1ui_1_1Image" ],
+    [ "morph::ui::TreeRow", "df/d20/structmorph_1_1ui_1_1TreeRow.html", "df/d20/structmorph_1_1ui_1_1TreeRow" ],
+    [ "morph::ui::Tree", "da/d10/structmorph_1_1ui_1_1Tree.html", "da/d10/structmorph_1_1ui_1_1Tree" ],
     [ "morph::ui::ActionButton", "da/d14/structmorph_1_1ui_1_1ActionButton.html", "da/d14/structmorph_1_1ui_1_1ActionButton" ],
     [ "morph::ui::Banner", "dd/d5b/structmorph_1_1ui_1_1Banner.html", "dd/d5b/structmorph_1_1ui_1_1Banner" ],
     [ "morph::ui::Badge", "d1/df1/structmorph_1_1ui_1_1Badge.html", "d1/df1/structmorph_1_1ui_1_1Badge" ],
@@ -129,6 +137,11 @@ var view_8hpp =
     [ "morph::ui::Axis", "d8/d11/view_8hpp.html#ae4ee7d904483365c5e7cee041ab772d5", [
       [ "Vertical", "d8/d11/view_8hpp.html#ae4ee7d904483365c5e7cee041ab772d5a06ce2a25e5d12c166a36f654dbea6012", null ],
       [ "Horizontal", "d8/d11/view_8hpp.html#ae4ee7d904483365c5e7cee041ab772d5ac1b5fa03ecdb95d4a45dd1c40b02527f", null ]
+    ] ],
+    [ "morph::ui::DropPosition", "d8/d11/view_8hpp.html#a4c73ed8047c52d4bbf76f46a57905d32", [
+      [ "Into", "d8/d11/view_8hpp.html#a4c73ed8047c52d4bbf76f46a57905d32ad4d6c78681563d3b727178c942c74ae7", null ],
+      [ "Before", "d8/d11/view_8hpp.html#a4c73ed8047c52d4bbf76f46a57905d32a9060587edeb01a63e3d3edc959678d1e", null ],
+      [ "After", "d8/d11/view_8hpp.html#a4c73ed8047c52d4bbf76f46a57905d32a7bfcadb5535fe8aad5032762b7bfe159", null ]
     ] ],
     [ "morph::ui::DateMode", "d8/d11/view_8hpp.html#a15576986d2ce9f961f0e364a012bb8d5", [
       [ "Date", "d8/d11/view_8hpp.html#a15576986d2ce9f961f0e364a012bb8d5a44749712dbec183e983dcd78a7736c41", null ],
@@ -197,16 +210,27 @@ var view_8hpp =
       [ "Unloaded", "d8/d11/view_8hpp.html#a71205b58489fd1c7702014195e702007aa5ae20aa7fda5bd38bf0dce98e65bd2d", null ],
       [ "Failed", "d8/d11/view_8hpp.html#a71205b58489fd1c7702014195e702007ad7c8c85bf79bbe1b7188497c32c3b0ca", null ]
     ] ],
+    [ "morph::ui::ImageFit", "d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4", [
+      [ "Contain", "d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4a0e75eff17752bae4ab31af7ad9b45484", null ],
+      [ "Cover", "d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4ac795dfff10a7c952f4c5438951e9ece9", null ],
+      [ "Width", "d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4a32954654ac8fe66a1d09be19001de2d4", null ],
+      [ "None", "d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4a6adf97f83acf6453d4a6a4b1070f3754", null ]
+    ] ],
     [ "morph::ui::CaptionPlacement", "d8/d11/view_8hpp.html#a4895b959624a0e401159d80a03c07cd7", [
       [ "Beside", "d8/d11/view_8hpp.html#a4895b959624a0e401159d80a03c07cd7a4457981bf51ac9aea27bc33c2455b74a", null ],
       [ "Above", "d8/d11/view_8hpp.html#a4895b959624a0e401159d80a03c07cd7a5b469fd01889ec12f1e84c6e66829fc1", null ]
     ] ],
     [ "morph::ui::slot", "d8/d11/view_8hpp.html#afe853c762b44f650b9af349a90268916", null ],
+    [ "morph::ui::dropPositionName", "d8/d11/view_8hpp.html#a4a2d0444bcd8fe22ea91bedca55cc989", null ],
+    [ "morph::ui::dropPositionNamed", "d8/d11/view_8hpp.html#adc6ecdfff9144d0efdc33ee12ccb779e", null ],
+    [ "morph::ui::dropPositionAt", "d8/d11/view_8hpp.html#a752efb553f3c703e213f13828de585eb", null ],
     [ "morph::ui::sortMarkText", "d8/d11/view_8hpp.html#a3e67928cef1d0a65b4f03b08c4625d4a", null ],
     [ "morph::ui::sortDescription", "d8/d11/view_8hpp.html#a91476d97bb87956f4f02e0e274c1c355", null ],
     [ "morph::ui::spansText", "d8/d11/view_8hpp.html#afc8c00853770fef86dfc343e8bbc9472", null ],
     [ "morph::ui::spacingStep", "d8/d11/view_8hpp.html#ab2af508a04a46458578e47351c7010f5", null ],
     [ "morph::ui::clampedPadding", "d8/d11/view_8hpp.html#a9482c177840bbed564a5e9c0061dcd7e", null ],
+    [ "morph::ui::imageBytes", "d8/d11/view_8hpp.html#a5a0e555481e448480c378d5893fc4864", null ],
+    [ "morph::ui::imageRegionAt", "d8/d11/view_8hpp.html#aed34fc8ae1e37b2c7ed4adbb5fc6e832", null ],
     [ "morph::ui::detail::makeNode", "d8/d11/view_8hpp.html#af3ac51f2206acd9b65bd704485a54838", null ],
     [ "morph::ui::text", "d8/d11/view_8hpp.html#aad8adfeaad75b31095ad25cdff3b0888", null ],
     [ "morph::ui::accentedCell", "d8/d11/view_8hpp.html#aa492cdfdf9294a4785127547cb7e3edc", null ],
@@ -231,6 +255,10 @@ var view_8hpp =
     [ "morph::ui::dateTimeInput", "d8/d11/view_8hpp.html#a3833826c9c7de9c8be32215cff26333f", null ],
     [ "morph::ui::slider", "d8/d11/view_8hpp.html#a1fb4cd9745144090739a2c3090317869", null ],
     [ "morph::ui::filePicker", "d8/d11/view_8hpp.html#a7b6960c32c90e80875246a325e417d57", null ],
+    [ "morph::ui::image", "d8/d11/view_8hpp.html#a5bad09eb8e88a82dc681ed6dae330361", null ],
+    [ "morph::ui::tree", "d8/d11/view_8hpp.html#a18f04eba86868fd91476c03eeded9bac", null ],
+    [ "morph::ui::tree", "d8/d11/view_8hpp.html#ae2cd5568e9df07d28a90b0bf57aff5cf", null ],
+    [ "morph::ui::colorInput", "d8/d11/view_8hpp.html#a94cb62653f15a779f9f5dbda124ac412", null ],
     [ "morph::ui::banner", "d8/d11/view_8hpp.html#a2c7ee7ece22895a24c60e16d70b3c402", null ],
     [ "morph::ui::badge", "d8/d11/view_8hpp.html#a22956b2dabf60d44db940378bc46d1f7", null ],
     [ "morph::ui::progress", "d8/d11/view_8hpp.html#ab3fea168c0c7e0b7311d45fe1a455173", null ],
@@ -252,5 +280,6 @@ var view_8hpp =
     [ "morph::ui::table", "d8/d11/view_8hpp.html#acf831cc5b89c22045d627630e96bf21b", null ],
     [ "morph::ui::table", "d8/d11/view_8hpp.html#a4400bff106cad6dffe2a86cacdfe12dc", null ],
     [ "morph::ui::table", "d8/d11/view_8hpp.html#aa2891f2aa027a3b632ce82c1436e8c60", null ],
-    [ "morph::ui::kMaxSpacingStep", "d8/d11/view_8hpp.html#a73af4ee1334aa6fcc401bed2eb6fba3f", null ]
+    [ "morph::ui::kMaxSpacingStep", "d8/d11/view_8hpp.html#a73af4ee1334aa6fcc401bed2eb6fba3f", null ],
+    [ "morph::ui::kMaxImagePixels", "d8/d11/view_8hpp.html#abc93c0076224514b2b03676daf80564e", null ]
 ];

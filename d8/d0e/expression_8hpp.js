@@ -3,6 +3,7 @@ var expression_8hpp =
     [ "morph::ui::Expr", "d0/df6/structmorph_1_1ui_1_1Expr.html", "d0/df6/structmorph_1_1ui_1_1Expr" ],
     [ "morph::ui::NameResolver", "d9/df3/classmorph_1_1ui_1_1NameResolver.html", "d9/df3/classmorph_1_1ui_1_1NameResolver" ],
     [ "morph::ui::PermissiveResolver", "d5/d72/classmorph_1_1ui_1_1PermissiveResolver.html", "d5/d72/classmorph_1_1ui_1_1PermissiveResolver" ],
+    [ "morph::ui::ExpressionProfile", "d0/ddd/structmorph_1_1ui_1_1ExpressionProfile.html", "d0/ddd/structmorph_1_1ui_1_1ExpressionProfile" ],
     [ "morph::ui::UnitInfo", "d6/d42/structmorph_1_1ui_1_1UnitInfo.html", "d6/d42/structmorph_1_1ui_1_1UnitInfo" ],
     [ "morph::ui::FormatContext", "db/d4c/structmorph_1_1ui_1_1FormatContext.html", "db/d4c/structmorph_1_1ui_1_1FormatContext" ],
     [ "morph::ui::Environment", "dc/d40/classmorph_1_1ui_1_1Environment.html", "dc/d40/classmorph_1_1ui_1_1Environment" ],
@@ -53,7 +54,12 @@ var expression_8hpp =
     [ "morph::ui::parseExpression", "d8/d0e/expression_8hpp.html#a64ab66516f4068e19c8955db2cdba35a", null ],
     [ "morph::ui::functionNames", "d8/d0e/expression_8hpp.html#a44616384989459c972ca98a28328346c", null ],
     [ "morph::ui::detail::typeAlong", "d8/d0e/expression_8hpp.html#ab6c3c70c366d52d57f7391af27a2d7ee", null ],
+    [ "morph::ui::exprKindName", "d8/d0e/expression_8hpp.html#a46a601a515cc91f00622d44bd86be6b4", null ],
+    [ "morph::ui::functionIdName", "d8/d0e/expression_8hpp.html#a70ff2a2f14a8fc2f1e7cc731553ca419", null ],
+    [ "morph::ui::detail::countNamed", "d8/d0e/expression_8hpp.html#a97025d4cf44e482bfa25e1bd27a6cb8d", null ],
+    [ "morph::ui::exprKindFromName", "d8/d0e/expression_8hpp.html#a6c5e88f5e1d6ea8493cb977eba55a493", null ],
     [ "morph::ui::checkExpression", "d8/d0e/expression_8hpp.html#a7eab9ad1ffb69ee0880cc9a034e51977", null ],
+    [ "morph::ui::checkExpression", "d8/d0e/expression_8hpp.html#a29a68d09811564cbc559d99f5f5f50cf", null ],
     [ "morph::ui::walk", "d8/d0e/expression_8hpp.html#ae3771e33bd02a9e1322f05589e8cf442", null ],
     [ "morph::ui::readDateValue", "d8/d0e/expression_8hpp.html#af2be1db045edea37fd07e36cc8b72704", null ],
     [ "morph::ui::detail::numeric", "d8/d0e/expression_8hpp.html#a94955ba2948b5dc503bb12e2a22f6f6b", null ],
@@ -63,5 +69,7 @@ var expression_8hpp =
     [ "morph::ui::detail::sameElement", "d8/d0e/expression_8hpp.html#ac427f8dfd33d4e51983f9020873bc1ba", null ],
     [ "morph::ui::detail::unitDisplay", "d8/d0e/expression_8hpp.html#a2acbb450108370d526ab2bdaea80b4f3", null ],
     [ "morph::ui::evaluate", "d8/d0e/expression_8hpp.html#a44b6b7bce3881e4c19594de28faba604", null ],
-    [ "morph::ui::kMaxExpressionNodes", "d8/d0e/expression_8hpp.html#aeca143432acc810f13e46e50cd41bf53", null ]
+    [ "morph::ui::kMaxExpressionNodes", "d8/d0e/expression_8hpp.html#aeca143432acc810f13e46e50cd41bf53", null ],
+    [ "morph::ui::kExprKindCount", "d8/d0e/expression_8hpp.html#ab7a3757d47798b6606eb0030a360b946", null ],
+    [ "morph::ui::kFunctionIdCount", "d8/d0e/expression_8hpp.html#a8f91a2f3e2ec2571e411639004f11e30", null ]
 ];

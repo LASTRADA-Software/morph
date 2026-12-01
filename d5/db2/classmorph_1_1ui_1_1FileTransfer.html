@@ -132,14 +132,14 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a8bae4bc3f42a17f957e7700d76ac53a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">A transfer over <code class="param">exchange</code>, its requests carrying <code class="param">session</code>.  <br /></td></tr>
 <tr class="memitem:a55331756291c0086e67f3900e464ac2b" id="r_a55331756291c0086e67f3900e464ac2b"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a55331756291c0086e67f3900e464ac2b">upload</a> (<a class="el" href="../../d2/d7e/structmorph_1_1ui_1_1FileInfo.html">FileInfo</a> info, std::string bytes, std::string model, std::string action, std::function&lt; void(double)&gt; progress, std::function&lt; void(std::expected&lt; std::string, std::string &gt;)&gt; done) const</td></tr>
 <tr class="memdesc:a55331756291c0086e67f3900e464ac2b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Uploads a file, authorised as the mutation that will reference it.  <br /></td></tr>
-<tr class="memitem:a205aa615074bb10f4b828d2e4ad0f2e8" id="r_a205aa615074bb10f4b828d2e4ad0f2e8"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a205aa615074bb10f4b828d2e4ad0f2e8">download</a> (std::string ref, std::function&lt; void(double)&gt; progress, std::function&lt; void(std::expected&lt; <a class="el" href="../../d5/d44/structmorph_1_1ui_1_1DownloadedFile.html">DownloadedFile</a>, std::string &gt;)&gt; done) const</td></tr>
-<tr class="memdesc:a205aa615074bb10f4b828d2e4ad0f2e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Downloads a file by its reference.  <br /></td></tr>
+<tr class="memitem:add0d82d2170c5a0e18c9cbd4af455242" id="r_add0d82d2170c5a0e18c9cbd4af455242"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#add0d82d2170c5a0e18c9cbd4af455242">download</a> (std::string ref, std::function&lt; void(double)&gt; progress, std::function&lt; void(std::expected&lt; <a class="el" href="../../d5/d44/structmorph_1_1ui_1_1DownloadedFile.html">DownloadedFile</a>, std::string &gt;)&gt; done, std::size_t maxBytes=std::numeric_limits&lt; std::size_t &gt;::max()) const</td></tr>
+<tr class="memdesc:add0d82d2170c5a0e18c9cbd4af455242"><td class="mdescLeft">&#160;</td><td class="mdescRight">Downloads a file by its reference.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The client of the file side channel (<span class="tt">files/1</span>, spec 6 §18): uploads and downloads through <span class="tt">ui-file</span>, one chunk of at most <span class="tt"><a class="el" href="../../d0/dab/bundle_8hpp.html#a0212bed079eaa7757c1a4965685710fd" title="The most file bytes one ui-file chunk carries, before base64url.">kMaxFileChunkBytes</a></span> in flight at a time, reporting progress after each. </p>
 <p>What it moves is bytes: reading the file the user picked is the platform's, and an application's <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#ab78043816cfecddb91537d09372ebf48" title="Sends a file through the server&#39;s file side channel (files/1).">InterpreterHost::upload</a></span> reads it and hands the bytes here. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d56/service__client_8hpp_source.html#l00363">363</a> of file <a class="el" href="../../dd/d56/service__client_8hpp_source.html">service_client.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d56/service__client_8hpp_source.html#l00364">364</a> of file <a class="el" href="../../dd/d56/service__client_8hpp_source.html">service_client.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a8bae4bc3f42a17f957e7700d76ac53a7" name="a8bae4bc3f42a17f957e7700d76ac53a7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8bae4bc3f42a17f957e7700d76ac53a7">&#9670;&#160;</a></span>FileTransfer()</h2>
@@ -232,8 +232,8 @@ Public Member Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a205aa615074bb10f4b828d2e4ad0f2e8" name="a205aa615074bb10f4b828d2e4ad0f2e8"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a205aa615074bb10f4b828d2e4ad0f2e8">&#9670;&#160;</a></span>download()</h2>
+<a id="add0d82d2170c5a0e18c9cbd4af455242" name="add0d82d2170c5a0e18c9cbd4af455242"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#add0d82d2170c5a0e18c9cbd4af455242">&#9670;&#160;</a></span>download()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -251,7 +251,12 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::function&lt; void(std::expected&lt; <a class="el" href="../../d5/d44/structmorph_1_1ui_1_1DownloadedFile.html">DownloadedFile</a>, std::string &gt;)&gt;</td>          <td class="paramname"><span class="paramname"><em>done</em></span>&#160;) const</td>
+          <td class="paramtype">std::function&lt; void(std::expected&lt; <a class="el" href="../../d5/d44/structmorph_1_1ui_1_1DownloadedFile.html">DownloadedFile</a>, std::string &gt;)&gt;</td>          <td class="paramname"><span class="paramname"><em>done</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>maxBytes</em></span><span class="paramdefsep"> = </span><span class="paramdefval">std::numeric_limits&lt;&#160;std::size_t&#160;&gt;::max()</span>&#160;) const</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -262,6 +267,7 @@ Public Member Functions</h2></td></tr>
     <tr><td class="paramname">ref</td><td>The reference a reply carried. </td></tr>
     <tr><td class="paramname">progress</td><td>Called with 0 to 1 after each chunk; may be empty. </td></tr>
     <tr><td class="paramname">done</td><td>Called once with the file, or why the download failed. </td></tr>
+    <tr><td class="paramname">maxBytes</td><td>The most bytes it accepts; a file the first reply says is larger fails after that one chunk. </td></tr>
   </table>
   </dd>
 </dl>

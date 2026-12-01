@@ -35,10 +35,12 @@ var searchData=
   ['conditions_32',['Conditions',['../d7/de8/table__config_8hpp.html#a28fae5eff2822d2a518716542789c258a229eb04083e06f419f9ac494329f957d',1,'morph::ui']]],
   ['conflict_33',['Conflict',['../d5/d36/state__store_8hpp.html#aa051e1d8af9a7bdccb7b679a2d1d68b7af1d4ac54357cc0932f385d56814ba7e4',1,'morph::table']]],
   ['connected_34',['Connected',['../d1/da3/shell__parts__view_8hpp.html#a080e0e0758b25e537386491ddfbd4602a2ec0d16e4ca169baedb9b2d50ec5c6d7',1,'morph::ui']]],
-  ['contains_35',['Contains',['../d7/de8/table__config_8hpp.html#a3fd67e0b2653d11ff838258105b1d192ab270372be5b4433b4736daaf25e1c74e',1,'morph::ui']]],
-  ['content_36',['Content',['../d1/d89/structmorph_1_1ui_1_1Sizing.html#af1925b095bf46a1b60325c973d4031d4af15c1cae7882448b3fb0404682e17e61',1,'morph::ui::Sizing']]],
-  ['copy_37',['Copy',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca5fb63579fc981698f97d55bfecb213ea',1,'morph::ui']]],
-  ['copywithheaders_38',['CopyWithHeaders',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca10971223b1a0789bf21b0969c5b4142b',1,'morph::ui']]],
-  ['current_39',['Current',['../dd/da5/derive_8hpp.html#a4a75ffd3d8164ff2a27ecedc0e353435a222a267cc5778206b253be35ee3ddab5',1,'Currentmorph::forms'],['../da/dcb/row__selection_8hpp.html#abd55823a68a74213a2a6e7b0ed77eff7a222a267cc5778206b253be35ee3ddab5',1,'Currentmorph::table']]],
-  ['custom_40',['Custom',['../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895ca90589c47f06eb971d548591f23c285af',1,'morph::table']]]
+  ['contain_35',['Contain',['../d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4a0e75eff17752bae4ab31af7ad9b45484',1,'morph::ui']]],
+  ['contains_36',['Contains',['../d7/de8/table__config_8hpp.html#a3fd67e0b2653d11ff838258105b1d192ab270372be5b4433b4736daaf25e1c74e',1,'morph::ui']]],
+  ['content_37',['Content',['../d1/d89/structmorph_1_1ui_1_1Sizing.html#af1925b095bf46a1b60325c973d4031d4af15c1cae7882448b3fb0404682e17e61',1,'morph::ui::Sizing']]],
+  ['copy_38',['Copy',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca5fb63579fc981698f97d55bfecb213ea',1,'morph::ui']]],
+  ['copywithheaders_39',['CopyWithHeaders',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca10971223b1a0789bf21b0969c5b4142b',1,'morph::ui']]],
+  ['cover_40',['Cover',['../d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4ac795dfff10a7c952f4c5438951e9ece9',1,'morph::ui']]],
+  ['current_41',['Current',['../dd/da5/derive_8hpp.html#a4a75ffd3d8164ff2a27ecedc0e353435a222a267cc5778206b253be35ee3ddab5',1,'Currentmorph::forms'],['../da/dcb/row__selection_8hpp.html#abd55823a68a74213a2a6e7b0ed77eff7a222a267cc5778206b253be35ee3ddab5',1,'Currentmorph::table']]],
+  ['custom_42',['Custom',['../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895ca90589c47f06eb971d548591f23c285af',1,'morph::table']]]
 ];
