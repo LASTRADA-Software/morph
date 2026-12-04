@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <QByteArray>
 #include <QCoreApplication>
 #include <QHostAddress>
 #include <QMetaObject>
@@ -445,9 +446,10 @@ void QtWebSocketServer::onTextMessage(const QString& message) {
         state.handshakeTimer = nullptr;
     }
 
-    // Hoisted: both rejection branches below address their reply to the call it
-    // answers, and neither decodes the frame to do it.
-    const auto utf8 = message.toUtf8();
+    // The one UTF-16 -> UTF-8 conversion of this frame: the size cap, the
+    // call-id peek and the dispatched string all read these bytes, because on
+    // a busy server the conversions run on the thread that owns every socket.
+    const QByteArray utf8 = message.toUtf8();
     const auto peekedCallId = [&utf8] {
         // Address the rejection to the call it answers. The frame is never
         // decoded (that is the point of the cap), so the id is recovered by a
@@ -485,7 +487,7 @@ void QtWebSocketServer::onTextMessage(const QString& message) {
     QPointer<QtWebSocketServer> const self{this};
     QPointer<QWebSocket> const weakSocket{socket};
     _server.handle(
-        message.toStdString(),
+        std::string{utf8.constData(), static_cast<std::size_t>(utf8.size())},
         [self, weakSocket, backlog = state.backlog](const std::string& reply) {
             // queueEnvelope's queued callable is owned by Qt, which the analyzer cannot see; it reports the leak here.
             // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
