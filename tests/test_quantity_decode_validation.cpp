@@ -12,6 +12,7 @@
 #include <morph/util/rational.hpp>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "test_support.hpp"
 
@@ -252,4 +253,124 @@ TEST_CASE("Forms::NoDrift::LocalBackendRejectsOutOfBoundsQuantityViaOnError", "[
 
     REQUIRE(morph::testing::waitUntil([&] { return done.load(); }));
     REQUIRE(sawDecodeError.load());
+}
+
+// ---------------------------------------------------------------------------
+// Nested aggregates: a grid's rows (`std::vector<Row>`), a nested struct and
+// an engaged `std::optional` of one go through the same two gates as the
+// top level, on the wire path a form's grid submits through.
+// ---------------------------------------------------------------------------
+
+using Mass2 = morph::units::Quantity<QDVUnit::mass, 2>;
+
+struct QDVRow {
+    Mass2 mass;
+    Percent share;
+};
+
+struct QDVBatch {
+    Mass2 top;
+    std::vector<QDVRow> rows;
+    QDVRow nested;
+    std::optional<QDVRow> extra;
+};
+
+namespace {
+
+Percent percentOf(std::int64_t value) { return Percent{Rational{Numerator{value}, Denominator{1}, DecimalPlaces{1}}}; }
+
+// 12.345 tagged with three places: finer than `Mass2` declares.
+Mass2 massAtThreePlaces() { return Mass2{Rational{Numerator{12'345}, Denominator{1'000}, DecimalPlaces{3}}}; }
+
+void requireTwoPlaces(Mass2 const& mass) {
+    REQUIRE(mass.value().has_value());
+    CHECK(mass.value()->decimalPlaces.value == 2);
+    CHECK(*mass.value() == Rational{Numerator{1'235}, Denominator{100}, DecimalPlaces{2}});
+}
+
+}  // namespace
+
+TEST_CASE("Forms::CheckQuantityBounds::ReportsTheRowPathOfAnOutOfBoundsRowValue", "[forms][decode]") {
+    QDVBatch batch{};
+    batch.rows = {QDVRow{.mass = {}, .share = percentOf(50)}, QDVRow{.mass = {}, .share = percentOf(250)}};
+    auto const offender = morph::forms::checkQuantityBounds(batch);
+    REQUIRE(offender.has_value());
+    CHECK(*offender == "rows[1].share");
+}
+
+TEST_CASE("Forms::CheckQuantityBounds::ReportsTheMemberPathInANestedStruct", "[forms][decode]") {
+    QDVBatch batch{};
+    batch.nested.share = percentOf(-1);
+    auto const offender = morph::forms::checkQuantityBounds(batch);
+    REQUIRE(offender.has_value());
+    CHECK(*offender == "nested.share");
+}
+
+TEST_CASE("Forms::CheckQuantityBounds::ChecksAnEngagedOptionalAndSkipsAnEmptyOne", "[forms][decode]") {
+    QDVBatch batch{};
+    CHECK_FALSE(morph::forms::checkQuantityBounds(batch).has_value());
+    batch.extra = QDVRow{.mass = {}, .share = percentOf(101)};
+    auto const offender = morph::forms::checkQuantityBounds(batch);
+    REQUIRE(offender.has_value());
+    CHECK(*offender == "extra.share");
+}
+
+TEST_CASE("Forms::ReconcileDeclaredPrecision::RoundsNestedQuantities", "[forms][decode]") {
+    QDVBatch batch{};
+    batch.top = massAtThreePlaces();
+    batch.rows = {QDVRow{.mass = massAtThreePlaces(), .share = {}}};
+    batch.nested.mass = massAtThreePlaces();
+    batch.extra = QDVRow{.mass = massAtThreePlaces(), .share = {}};
+
+    morph::forms::reconcileDeclaredPrecision(batch);
+
+    requireTwoPlaces(batch.top);
+    requireTwoPlaces(batch.rows.at(0).mass);
+    requireTwoPlaces(batch.nested.mass);
+    REQUIRE(batch.extra.has_value());
+    requireTwoPlaces(batch.extra->mass);
+    CHECK_FALSE(batch.rows.at(0).share.hasValue());
+}
+
+struct QDVBatchModel {
+    static inline std::optional<QDVBatch> last;
+
+    QDVResult execute(const QDVBatch& batch) {
+        last = batch;
+        return QDVResult{.accepted = true};
+    }
+};
+
+BRIDGE_REGISTER_MODEL(QDVBatchModel, "QDV_BatchModel")
+BRIDGE_REGISTER_ACTION(QDVBatchModel, QDVBatch, "QDV_Batch")
+
+TEST_CASE("Forms::NoDrift::ActionDispatcherRoundsRowQuantitiesToDeclaredPrecision", "[forms][decode][dispatch]") {
+    auto holder = morph::model::detail::ModelFactory::create<QDVBatchModel>();
+    QDVBatch batch{};
+    batch.rows = {QDVRow{.mass = massAtThreePlaces(), .share = {}}};
+    batch.nested.mass = massAtThreePlaces();
+    auto const payload = morph::model::ActionTraits<QDVBatch>::toJson(batch);
+
+    QDVBatchModel::last.reset();
+    morph::model::detail::ActionDispatcher::instance().dispatch("QDV_BatchModel", "QDV_Batch", *holder, payload);
+
+    REQUIRE(QDVBatchModel::last.has_value());
+    requireTwoPlaces(QDVBatchModel::last->rows.at(0).mass);
+    requireTwoPlaces(QDVBatchModel::last->nested.mass);
+}
+
+TEST_CASE("Forms::NoDrift::ActionDispatcherRejectsAnOutOfBoundsRowValue", "[forms][decode][dispatch]") {
+    auto holder = morph::model::detail::ModelFactory::create<QDVBatchModel>();
+    QDVBatch batch{};
+    batch.rows = {QDVRow{.mass = {}, .share = percentOf(250)}};
+    auto const payload = morph::model::ActionTraits<QDVBatch>::toJson(batch);
+
+    QDVBatchModel::last.reset();
+    try {
+        morph::model::detail::ActionDispatcher::instance().dispatch("QDV_BatchModel", "QDV_Batch", *holder, payload);
+        FAIL("expected QuantityDecodeError");
+    } catch (const morph::forms::QuantityDecodeError& err) {
+        CHECK(std::string{err.what()}.contains("rows[0].share"));
+    }
+    CHECK_FALSE(QDVBatchModel::last.has_value());
 }

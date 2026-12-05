@@ -772,9 +772,10 @@ struct morph::units::UnitTraits<Unit> {
   `double`.
 
 **The forms-layer seam.** `morph::forms::checkQuantityBounds<A>(action)`
-(`forms.hpp`) walks every reflected `Quantity` member of an action the same
-way `reconcileDeclaredPrecision` does, and returns the wire name of the first
-member failing `withinDeclaredBounds()` (or `std::nullopt`).
+(`forms.hpp`) walks every reflected `Quantity` member of an action, nested
+aggregates and a `std::vector`'s elements included, the same way
+`reconcileDeclaredPrecision` does, and returns the path of the first member
+failing `withinDeclaredBounds()` (`share`, `rows[1].share`; or `std::nullopt`).
 `morph::forms::enforceQuantityBounds<A>(action)` throws
 `morph::forms::QuantityDecodeError` naming that field. Both dispatch runners
 that decode wire JSON into an action — `ActionDispatcher::registerAction`'s

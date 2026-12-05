@@ -3980,9 +3980,13 @@ template <auto MemberPtr>
     return FieldMeta{.field = detail::memberWireName<MemberPtr>(), .label = label, .help = help};
 }
 
-/// @brief Rounds every `Quantity` member of @p action to its **declared**
-///        precision, so the stored value matches the precision the schema
-///        advertises via `x-decimalPlaces`.
+/// @brief Rounds every `Quantity` member of @p action, and of every nested
+///        aggregate in it, to its **declared** precision, so the stored value
+///        matches the precision the schema advertises via `x-decimalPlaces`.
+///
+/// The walk descends into the shapes the schema describes members of: a nested
+/// struct member, each element of a `std::vector` of them (a grid's rows), and
+/// either of those inside an engaged `std::optional` (`detail::forEachNested`).
 ///
 /// A wire payload carries each `Quantity` with its own runtime `dp`, which a
 /// client may set to anything. Left alone, the field is stored at the client's
@@ -4027,6 +4031,7 @@ constexpr void reconcileDeclaredPrecision(A& action) {
             };
             (retag.template operator()<I>(), ...);
         }(std::make_index_sequence<memberCount>{});
+        detail::forEachNested(action, [](auto& nested) { ::morph::forms::reconcileDeclaredPrecision(nested); });
     } else {
         static_cast<void>(action);
     }
@@ -4042,38 +4047,40 @@ constexpr void reconcileDeclaredPrecision(A& action) {
 /// wire validation — `checkQuantityBounds`".
 struct QuantityDecodeError : std::runtime_error {
     /// @brief Constructs the error with a message naming the offending field.
-    /// @param fieldName The wire (JSON) name of the out-of-bounds field.
+    /// @param fieldName The path of the out-of-bounds field: its wire (JSON) name, or `rows[0].share` for a nested
+    /// one.
     explicit QuantityDecodeError(std::string_view fieldName)
         : std::runtime_error("quantity field out of declared bounds: " + std::string{fieldName}) {}
 };
 
-/// @brief Checks every `Quantity` member of @p action against its unit's
-///        declared bounds (`morph::units::Quantity::withinDeclaredBounds`,
-///        driven by the optional `UnitTraits<E>::bounds(E)` customisation
-///        point).
+namespace detail {
+
+/// @brief The path of the first `Quantity` in @p object, at any depth, outside its unit's declared bounds.
 ///
-/// This is the **pre-decode wire validation seam**: called on the decode path
-/// — right after `ActionTraits<A>::fromJson` and `reconcileDeclaredPrecision`,
-/// before `recomputeAll`/`ActionValidator<A>::ready` — so a wire payload
-/// carrying a value outside a field's declared physical/unit bounds (e.g. a
-/// percentage above 100, a mass below zero) is rejected uniformly at the
-/// framework level, before an action's own `validate()` (a business-rule
-/// check, not a decode-level one) ever runs. No-op — always returns
-/// `std::nullopt` — for actions with no `Quantity` members, or whose
-/// `Quantity` members' units declare no `bounds()`: zero behaviour change,
-/// backward compatible, exactly like `reconcileDeclaredPrecision`.
-/// @tparam A     Action type (a reflectable aggregate).
-/// @param action Decoded action to check.
-/// @return The wire name of the first out-of-bounds `Quantity` member
-///         encountered (in declaration order), or `std::nullopt` when every
-///         `Quantity` member is within its declared bounds (or the unit
-///         declares none).
+/// Descends into the shapes `forEachNested` visits: a nested aggregate member is written `prefix + name + "."`, an
+/// element of a `std::vector` of them `prefix + name + "[i]."`, the form a grid's field errors key a cell by.
+/// @tparam A     The object's type.
+/// @param object The object to check.
+/// @param prefix The path of @p object itself, ending in `.` unless it is the action.
+/// @return The offending member's path, or `std::nullopt` when every `Quantity` is within its bounds.
 template <typename A>
-[[nodiscard]] inline std::optional<std::string> checkQuantityBounds(const A& action) {
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one dispatch over the member shapes the walk descends into.
+[[nodiscard]] std::optional<std::string> firstOutOfBoundsQuantity(A const& object, std::string const& prefix) {
     using Plain = std::remove_cvref_t<A>;
     std::optional<std::string> offender;
     if constexpr (glz::reflectable<Plain> || glz::glaze_object_t<Plain>) {
-        detail::forEachNamedMember(action, [&]<std::size_t I>(std::string_view name, const auto& member) {
+        auto inElements = [&](std::string_view name, auto const& elements) {
+            std::size_t index = 0;
+            for (auto const& element : elements) {
+                offender =
+                    firstOutOfBoundsQuantity(element, prefix + std::string{name} + "[" + std::to_string(index) + "].");
+                if (offender.has_value()) {
+                    return;
+                }
+                ++index;
+            }
+        };
+        forEachNamedMember(object, [&]<std::size_t I>(std::string_view name, auto const& member) {
             static_cast<void>(I);
             if (offender.has_value()) {
                 return;
@@ -4081,18 +4088,71 @@ template <typename A>
             using Member = std::remove_cvref_t<decltype(member)>;
             if constexpr (units::isQuantity<Member>) {
                 if (!member.withinDeclaredBounds()) {
-                    offender = std::string{name};
+                    offender = prefix + std::string{name};
                 }
+            } else if constexpr (IsStdVector<Member>::value) {
+                if constexpr (NestedAggregate<typename IsStdVector<Member>::ValueType>) {
+                    inElements(name, member);
+                }
+            } else if constexpr (isStdOptional<Member>) {
+                using Value = Member::value_type;
+                if constexpr (NestedAggregate<Value>) {
+                    if (member.has_value()) {
+                        offender = firstOutOfBoundsQuantity(*member, prefix + std::string{name} + ".");
+                    }
+                } else if constexpr (IsStdVector<Value>::value) {
+                    if constexpr (NestedAggregate<typename IsStdVector<Value>::ValueType>) {
+                        if (member.has_value()) {
+                            inElements(name, *member);
+                        }
+                    }
+                }
+            } else if constexpr (NestedAggregate<Member>) {
+                offender = firstOutOfBoundsQuantity(member, prefix + std::string{name} + ".");
             }
         });
     } else {
-        static_cast<void>(action);
+        static_cast<void>(object);
+        static_cast<void>(prefix);
     }
     return offender;
 }
 
+}  // namespace detail
+
+/// @brief Checks every `Quantity` member of @p action, and of every nested
+///        aggregate in it, against its unit's declared bounds
+///        (`morph::units::Quantity::withinDeclaredBounds`, driven by the
+///        optional `UnitTraits<E>::bounds(E)` customisation point).
+///
+/// This is the **pre-decode wire validation seam**: called on the decode path
+/// — right after `ActionTraits<A>::fromJson` and `reconcileDeclaredPrecision`,
+/// before `recomputeAll`/`ActionValidator<A>::ready` — so a wire payload
+/// carrying a value outside a field's declared physical/unit bounds (e.g. a
+/// percentage above 100, a mass below zero) is rejected uniformly at the
+/// framework level, before an action's own `validate()` (a business-rule
+/// check, not a decode-level one) ever runs. The walk descends into the shapes
+/// `reconcileDeclaredPrecision` does: a nested struct member, each element of a
+/// `std::vector` of them (a grid's rows), and either inside an engaged
+/// `std::optional`. No-op — always returns `std::nullopt` — for actions with no
+/// `Quantity` members, or whose `Quantity` members' units declare no
+/// `bounds()`: zero behaviour change, backward compatible, exactly like
+/// `reconcileDeclaredPrecision`.
+/// @tparam A     Action type (a reflectable aggregate).
+/// @param action Decoded action to check.
+/// @return The path of the first out-of-bounds `Quantity` encountered (in
+///         declaration order, depth first): its wire name for a top-level
+///         member, `nested.mass` for a member of a nested struct and
+///         `rows[0].share` for a member of a vector's element; or
+///         `std::nullopt` when every `Quantity` is within its declared bounds
+///         (or the unit declares none).
+template <typename A>
+[[nodiscard]] inline std::optional<std::string> checkQuantityBounds(const A& action) {
+    return detail::firstOutOfBoundsQuantity(action, std::string{});
+}
+
 /// @brief Runs `checkQuantityBounds<A>(action)` and throws `QuantityDecodeError`
-/// naming the first out-of-bounds field, if any. The throwing counterpart used
+/// naming the path of the first out-of-bounds field, if any. The throwing counterpart used
 /// directly on the decode path (registry.hpp/bridge.hpp call sites); a caller
 /// that wants the field name without an exception uses `checkQuantityBounds`
 /// itself.
