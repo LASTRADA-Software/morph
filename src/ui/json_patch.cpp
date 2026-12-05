@@ -128,11 +128,13 @@ static_assert(kPatchOps.at(static_cast<std::size_t>(glz::patch_op_type::add)).se
     std::string out;
     out.reserve(token.size());
     for (std::size_t at = 0; at < token.size(); ++at) {
-        if (token[at] == '~' && at + 1 < token.size() && (token[at + 1] == '0' || token[at + 1] == '1')) {
-            out += token[at + 1] == '0' ? '~' : '/';
+        char const letter = token.at(at);
+        char const next = at + 1 < token.size() ? token.at(at + 1) : '\0';
+        if (letter == '~' && (next == '0' || next == '1')) {
+            out += next == '0' ? '~' : '/';
             ++at;
         } else {
-            out += token[at];
+            out += letter;
         }
     }
     return out;
@@ -186,14 +188,14 @@ struct Place {
 }
 
 // How many bytes @p op grows the written @p document by, estimated before it runs; nullopt when a path it names does
-// not exist, which the operation itself then refuses. A `copy` is measured at its `from`, so a copy that would pass
-// the budget is refused before it is made.
+// not exist or it lacks the `value` or `from` it needs, which the operation itself then refuses. A `copy` is measured
+// at its `from`, so a copy that would pass the budget is refused before it is made.
 [[nodiscard]] std::optional<std::int64_t> growthOf(Json const& document, Operation const& op) {
     switch (op.op) {
         case glz::patch_op_type::add:
         case glz::patch_op_type::replace: {
             auto const place = placeOf(document, op.path);
-            if (!place) {
+            if (!place || !op.value) {
                 return std::nullopt;
             }
             return growthOfPutting(*place, writtenSize(*op.value), op.op);
@@ -207,6 +209,9 @@ struct Place {
         }
         case glz::patch_op_type::move:
         case glz::patch_op_type::copy: {
+            if (!op.from) {
+                return std::nullopt;
+            }
             auto const source = placeOf(document, *op.from);
             auto const target = placeOf(document, op.path);
             if (!source || source->current == nullptr || !target) {
@@ -217,9 +222,9 @@ struct Place {
             return op.op == glz::patch_op_type::copy ? put : put - bytes - separatorSize(*source);
         }
         case glz::patch_op_type::test:
+        default:
             return 0;
     }
-    return 0;
 }
 
 // A reference token as it is written in a JSON Pointer: `~` first, so the `~` of `~1` is not escaped again.

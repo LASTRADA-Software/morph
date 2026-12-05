@@ -22,7 +22,6 @@ namespace morph::ui {
 /// one that failed. Each operation is one of `add`, `remove`, `replace`, `move`, `copy` and `test`; `add` and
 /// `replace` and `test` carry a `value`, `move` and `copy` a `from`, and every operation a `path`. The path `""` is
 /// the whole document. A path that does not exist is refused, and no intermediate container is made for it.
-/// @param document The document to patch, taken by value so the caller's copy is untouched.
 ///
 /// Under a budget, each operation's effect on the document's length as compact JSON is estimated before it runs, from
 /// the values it puts and takes away (a `copy` is measured at its `from`), and the operation that would take the
