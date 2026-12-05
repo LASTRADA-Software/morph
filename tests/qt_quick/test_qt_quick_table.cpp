@@ -35,7 +35,7 @@
 #include <morph/qt_quick/theme.hpp>
 #include <morph/reactive/signal.hpp>
 #include <morph/ui/backend.hpp>
-#include <morph/ui/grid.hpp>
+#include <morph/ui/grid_sources.hpp>
 #include <morph/ui/locale_table.hpp>
 #include <morph/ui/mount.hpp>
 #include <morph/ui/theme.hpp>

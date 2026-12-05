@@ -5,7 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
-#include <morph/ui/grid.hpp>
+#include <morph/ui/grid_sources.hpp>
 #include <string>
 #include <vector>
 
