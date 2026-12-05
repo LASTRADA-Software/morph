@@ -6,9 +6,9 @@
 #
 #   list            (default) one rung name per line, in ladder order.
 #   ci-path-regex   the extended regular expression that
-#                   .github/workflows/ci.yml's `ladder-tests` and
-#                   `ladder-sanitizers` jobs match `git diff --name-only`
-#                   output against, to decide whether the ladder needs to run.
+#                   .github/workflows/ci.yml's `ladder-tests` job matches
+#                   `git diff --name-only` output against, to decide whether
+#                   the ladder needs to run.
 #
 # Why this exists: a hand-copied rung list drifts in every copy that is not
 # load-bearing, and a path filter that stops short of a rung skips both ladder

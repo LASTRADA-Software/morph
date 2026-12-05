@@ -18,6 +18,12 @@ name: Nightly slow checks
 # and export files it guards change rarely. `install-export-selftest` tests
 # that checker rather than any change: it builds morph once per mutation,
 # which takes well over an hour.
+#
+# `linux-qt` (Qt6 WebSockets) and `ladder-sanitizers` (every rung under
+# ASan+UBSan) build at two compiles at a time: at one per CPU, their heaviest
+# test files go past a hosted runner's 16 GB, and at two they are too slow for
+# every pull request. They build in the shared CI image against their own pace
+# seeds, which each night's run publishes.
 
 on:
   schedule:
@@ -521,12 +527,332 @@ jobs:
           path: /tmp/failure-excerpt-install-export.txt
           retention-days: 7
 
+  # ── Linux: Qt WebSocket backend build + tests ─────────────────────────
+  # gcc-debug with MORPH_BUILD_QT=ON. Nightly because the build's heaviest
+  # test files do not fit a hosted runner's memory at one compile per CPU,
+  # and at the two compiles that do fit, the build is too slow for every
+  # pull request.
+  linux-qt:
+    name: Linux / Qt6 WebSockets (nightly)
+    runs-on: ubuntu-24.04
+    env:
+      LC_ALL: C.UTF-8
+      LANG: C.UTF-8
+    # `packages: write` to pull the shared CI image and this job's compile-cache
+    # seed, and on master to push the seed back; a job-level block replaces the
+    # file's floor, so `contents: read` is restated for checkout.
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # CPM's source cache (CMakeLists.txt defaults CPM_SOURCE_CACHE to
+      # .cache/cpm): restored, a configure clones nothing; missed, it clones
+      # and this step saves the result for the next run.
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      # The shared CI image carries GCC 15, ninja, catch2 and Qt 6.8.1 with
+      # WebSockets and Multimedia, and pace-cc; see the pace-image action.
+      - name: Start the shared CI image and its compile-cache seed
+        uses: ./.github/actions/pace-image
+        with:
+          seed: qt-gcc-debug
+          probe-compiler: g++-15
+
+      # Configure is retried when it comes out with caching off: its pace-kv
+      # probe allows 2 s, which a seed store just opened can miss once. The
+      # launcher flags are left unset, because setting one makes
+      # CompileCache.cmake skip pace-cc.
+      - name: Configure (gcc-debug with MORPH_BUILD_QT=ON)
+        env:
+          PRESET: gcc-debug
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/configure.log"
+          for attempt in 1 2 3; do
+            ${IN_IMAGE} cmake --preset "$PRESET" \
+              -DMORPH_LINK_JOBS=1 \
+              -DMORPH_BUILD_QT=ON \
+              -DCMAKE_C_COMPILER=gcc-15 -DCMAKE_CXX_COMPILER=g++-15 2>&1 | tee "$log"
+            if ! grep -q "caching disabled" "$log"; then
+              exit 0
+            fi
+            echo "::warning::configure attempt $attempt came out with caching disabled; retrying"
+            rm -rf "build/$PRESET"
+            sleep 5
+          done
+          echo "::warning::the compile cache stayed disabled; this job builds uncached"
+
+      # The build ends with several heavy test files at once, more than the
+      # runner's 16 GB and 3 GB of swap hold at one compile per CPU: going past
+      # it shows as the runner losing communication, or exit 143, with no
+      # compiler error. The Build step runs two compiles at a time and prints
+      # the swap used. Extra swap costs nothing unless it is needed.
+      - name: Add swap for the build's heaviest compiles
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -m
+
+      - name: Build
+        id: build
+        run: |
+          ${IN_IMAGE} cmake --build --preset gcc-debug --parallel 2
+          free -m
+          grep -E '^(pswpin|pswpout) ' /proc/vmstat
+
+      # ── moc output that climbs out of the build tree ─────────────────
+      # Runs here rather than alongside the repo's other lint gates because
+      # what it inspects is generated: it needs an AUTOMOC target to have
+      # actually been built. The checker's own self-test needs none of that and
+      # runs in drift-guard.yml's automoc-include-lint job instead, so it still
+      # reports when a build fails.
+      - name: Check no generated moc include ascends
+        run: bash scripts/check_automoc_includes.sh build/gcc-debug
+
+      - name: Test (offscreen Qt platform)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ${IN_IMAGE} ctest --preset gcc-debug --parallel "$(nproc)"
+
+      # Cumulative hit/miss for this job, read from inside the image where the
+      # cache daemon runs. Without it the cache is unfalsifiable: a seed that
+      # never hits and one that does look identical from the outside.
+      - name: Report pace-cc effectiveness
+        if: always()
+        run: ${IN_IMAGE} pace-cc --show-stats || true
+
+      # Each night's run keeps the seed current. A failed test does not make the objects wrong, so only a failed build
+      # holds the publish back.
+      - name: Publish this job's compile-cache seed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/pace-image-publish
+
+  # ── Linux: every rung's tests under AddressSanitizer + UBSan ──────────
+  # Before this job, no rung test ran under any sanitizer: ci.yml's ladder-tests
+  # builds plain gcc-debug, and the linux-sanitizers matrix deliberately skips
+  # the ladder (only its clang-coverage leg sets MORPH_BUILD_LADDER). So every
+  # rung's models, presenters and QML adapters — the code the ladder exists to
+  # exercise — were compiled and run with no memory or UB instrumentation
+  # anywhere in CI.
+  #
+  # ASan and UBSan, not TSan. `apply_sanitizers(<target> asan)` compiles with
+  # -fsanitize=address,undefined (cmake/compiler_options.cmake), so this one
+  # preset delivers both and a separate ubsan leg for the ladder would re-run
+  # a strict subset. TSan is deliberately absent: a rung's tests drive Qt on
+  # every path, and against an uninstrumented system Qt that produces warnings
+  # bottoming out in Qt-internal frames which cannot be classified as real
+  # races or false positives from outside a TSan-instrumented Qt build —
+  # measured at 165 warnings deep. The way through is to write the one test
+  # that matters so it constructs no QtExecutor at all and run only that test
+  # under TSan, in a leg of its own. Thread-sanitising a rung means following
+  # that pattern per test, not adding a blanket -DAF_SANITIZER=tsan leg here.
+  #
+  # -LE stress mirrors ci.yml's ladder-tests: the stress cases are
+  # long-running by design and ASan's shadow-memory overhead compounds that.
+  #
+  # Nightly because an instrumented build of every rung does not fit a hosted
+  # runner's memory at one compile per CPU, and at the two compiles that do
+  # fit, the build is too slow for every pull request.
+  ladder-sanitizers:
+    name: Application ladder / ASan+UBSan (nightly)
+    runs-on: ubuntu-24.04
+    env:
+      LC_ALL: C.UTF-8
+      LANG: C.UTF-8
+    # `packages: write` to pull the shared CI image and this job's compile-cache
+    # seed, and on master to push the seed back; a job-level block replaces the
+    # file's floor, so `contents: read` is restated for checkout.
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # CPM's source cache (CMakeLists.txt defaults CPM_SOURCE_CACHE to
+      # .cache/cpm): restored, a configure clones nothing; missed, it clones
+      # and this step saves the result for the next run.
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      # The shared CI image carries clang 22, ninja, catch2, Qt 6.8.1 and the
+      # ladder's system packages, and pace-cc; see the pace-image action.
+      - name: Start the shared CI image and its compile-cache seed
+        uses: ./.github/actions/pace-image
+        with:
+          seed: ladder-clang-asan
+          probe-compiler: clang++-${{ env.CLANG_VERSION }}
+
+      # No -DCMAKE_..._COMPILER_LAUNCHER: an explicit launcher makes
+      # CompileCache.cmake skip its own detection, which prefers pace-cc.
+      # Configure is retried when it comes out with caching off: its pace-kv
+      # probe allows 2 s, which a seed store just opened can miss once.
+      # MORPH_BUILD_UNIT_TESTS=OFF: this job runs the ladder and the Qt
+      # transport suites only, and the morph_*_tests unit suites and morph_table_tests were a
+      # third of its compiles. "Linux / clang-asan" builds and runs them under
+      # the same sanitizers.
+      - name: Configure (clang-asan, ladder + Qt on)
+        env:
+          PRESET: clang-asan
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/configure.log"
+          for attempt in 1 2 3; do
+            ${IN_IMAGE} cmake --preset "$PRESET" \
+              -DMORPH_BUILD_QT=ON \
+              -DMORPH_BUILD_LADDER=ON \
+              -DMORPH_LADDER_RUNGS=all \
+              -DMORPH_BUILD_UNIT_TESTS=OFF \
+              -DMORPH_LINK_JOBS=1 \
+              -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} 2>&1 | tee "$log"
+            if ! grep -q "caching disabled" "$log"; then
+              exit 0
+            fi
+            echo "::warning::configure attempt $attempt came out with caching disabled; retrying"
+            rm -rf "build/$PRESET"
+            sleep 5
+          done
+          echo "::warning::the compile cache stayed disabled; this job builds uncached"
+
+      # ASan roughly doubles a compile's memory, and the rungs' largest test
+      # files under it went past the runner's 16 GB at one compile per CPU: the
+      # compiler was killed with no error of its own. Two compiles at a time,
+      # one link, and extra swap that costs nothing unless it is needed.
+      - name: Add swap for the build's heaviest compiles
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -m
+
+      # QT_QPA_PLATFORM=offscreen at build time as well as test time: Catch2's
+      # catch_discover_tests() runs each Qt-linked test binary once during the
+      # build to enumerate its cases — see ci.yml's ladder-tests Build step.
+      - name: Build
+        id: build
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          ${IN_IMAGE} cmake --build --preset clang-asan --parallel 2
+          free -m
+          grep -E '^(pswpin|pswpout) ' /proc/vmstat
+
+      # A sanitizer job whose binaries are not actually instrumented is worse
+      # than no job: it runs the full suite, costs the full runtime and always
+      # passes, so a missing apply_sanitizers() call in morph_add_rung.cmake
+      # would read as "rungs are ASan-clean" rather than "rungs were never
+      # checked". That is not hypothetical — before the AF_SANITIZER blocks
+      # landed in cmake/morph_add_rung.cmake and examples/common/CMakeLists.txt,
+      # -DAF_SANITIZER=asan instrumented the unit-test binaries and nothing under
+      # examples/.
+      #
+      # Not a hand-rolled `nm | grep __asan_` over
+      # `examples/*/ladder_*_tests`, which is the same shape of blind
+      # spot one level up: it asserts the instrumentation of the binaries
+      # someone thought to name, and this job also builds tests/qt,
+      # examples/qt_tls_client and examples/concepts, none of which that glob
+      # reaches. The shared script walks what ctest will actually
+      # run instead of a pattern, so a suite added tomorrow is covered by
+      # having been added.
+      #
+      # QT_QPA_PLATFORM=offscreen, matching the Build step above and the Test
+      # step below, for the reason the identical step elsewhere gives: this
+      # sweep opens with `ctest
+      # --show-only=json-v1`, and listing a DISCOVERY_MODE PRE_TEST suite *runs*
+      # its binary -- so a Qt-linked PRE_TEST suite in this configure would
+      # abort headless and take the entire listing down, every other suite
+      # included. Today every Qt-linked suite this job builds is POST_BUILD
+      # (cmake/morph_add_rung.cmake, examples/common/CMakeLists.txt,
+      # tests/qt/CMakeLists.txt), so discovery already happened under the Build
+      # step's copy of this variable. That is an accident of one keyword, not a
+      # property of this step: flip any of those suites to PRE_TEST and the
+      # variable becomes load-bearing here too.
+      - name: Every ctest binary is instrumented
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ${IN_IMAGE} bash scripts/check_sanitizer_instrumentation.sh build/clang-asan asan
+
+      # detect_leaks=0: LeakSanitizer reports allocations the Qt platform
+      # plugins and QML engine intentionally keep for process lifetime, which
+      # are not leaks this repo can fix or meaningfully suppress per-frame.
+      # The memory-error and UB checks — what this job is actually for — stay
+      # fully on. Drop this once a Qt-aware suppression file proves workable.
+      - name: Test (offscreen Qt platform, ladder tests only, stress excluded)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ${IN_IMAGE} ctest --preset clang-asan --parallel "$(nproc)" -L ladder -LE stress --output-on-failure
+
+      # The Qt transport suites, which no other sanitizer leg runs.
+      # Instrumenting a suite nothing runs swaps one vacuous control for
+      # another, so both halves belong here: this is the only leg that
+      # builds Qt under a sanitizer, so if these run anywhere it is here.
+      # linux-sanitizers deliberately keeps Qt out of its matrix (see its
+      # Configure comment).
+      #
+      # Measured before adding this step, on clang 22 with these same options:
+      # all 67 cases across tests/qt, tests/net_qt_interop and
+      # qt_tls_example_runs pass clean under -fsanitize=address,undefined. This
+      # job's configure leaves MORPH_BUILD_NET off, so the filter below selects
+      # the 57 that exist here -- tests/qt plus the TLS example.
+      #
+      # `--no-tests=error` because `-R` over test names is exactly the filter
+      # that goes stale silently: a renamed TEST_CASE would otherwise leave
+      # ctest reporting success having run nothing.
+      # `!cancelled()`, for the reason the other test steps give, which bites hardest
+      # here: this is the only leg in CI that runs the Qt transport suites
+      # under any sanitizer, so if the ladder step above goes red and this one
+      # is skipped, that surface is measured nowhere at all. Not `always()` --
+      # see ci.yml's ladder-tests note. The job still fails on a red step.
+      - name: Test (the Qt transport suites, which no sanitizer leg ran)
+        if: "!cancelled()"
+        env:
+          QT_QPA_PLATFORM: offscreen
+          # detect_leaks=0 for the reason the ladder step above gives: Qt's
+          # platform plugins and QML engine keep allocations for process
+          # lifetime. The memory-error and UB checks stay fully on.
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          ${IN_IMAGE} ctest --preset clang-asan --parallel "$(nproc)" --no-tests=error --output-on-failure \
+            -R 'morph::qt::|qt_tls_example_runs'
+
+      # Cumulative hit/miss for this job, read from inside the image where the
+      # cache daemon runs. Without it the cache is unfalsifiable: a seed that
+      # never hits and one that does look identical from the outside.
+      - name: Report pace-cc effectiveness
+        if: always()
+        run: ${IN_IMAGE} pace-cc --show-stats || true
+
+      # Each night's run keeps the seed current. A failed test does not make the objects wrong, so only a failed build
+      # holds the publish back.
+      - name: Publish this job's compile-cache seed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/pace-image-publish
+
   # ── Reconcile GitHub issues against tonight's result ──────────────────
   #
   # Runs regardless of the jobs above (`if: always()`), because a
   # recovery (a previously-red job going green) has to close a stale issue
   # just as reliably as a new failure has to open one -- an `if: failure()`
   # gate here would only ever open issues and never close them.
+  #
+  # Master only: a workflow_dispatch on another branch measures that branch,
+  # and must neither file nor close issues about master.
   #
   # One issue per job, found by an exact-match marker in the issue body
   # (`<!-- nightly-marker: <job-id> -->`), not by title or label alone: a
@@ -542,8 +868,8 @@ jobs:
   # same auth every workflow already has; no new secret.
   reconcile-issues:
     name: File or close issues for tonight's result
-    needs: [valgrind, linux-all-features, tracy-capture, install-export, install-export-selftest]
-    if: always()
+    needs: [valgrind, linux-all-features, tracy-capture, install-export, install-export-selftest, linux-qt, ladder-sanitizers]
+    if: always() && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     permissions:
       # Elevated only on this one job, not the workflow's top-level
@@ -583,6 +909,12 @@ jobs:
           gh label create "nightly-check:install-export-selftest" --repo "$REPO" \
             --description "Auto-filed by nightly-slow-checks.yml for the install/export checker self-test" \
             --color BFDADC 2>/dev/null || true
+          gh label create "nightly-check:linux-qt" --repo "$REPO" \
+            --description "Auto-filed by nightly-slow-checks.yml for the Qt6 WebSockets leg" \
+            --color BFDADC 2>/dev/null || true
+          gh label create "nightly-check:ladder-sanitizers" --repo "$REPO" \
+            --description "Auto-filed by nightly-slow-checks.yml for the application ladder ASan+UBSan leg" \
+            --color BFDADC 2>/dev/null || true
 
       - name: Reconcile
         env:
@@ -595,6 +927,8 @@ jobs:
           TRACY_CAPTURE_RESULT: ${{ needs.tracy-capture.result }}
           INSTALL_EXPORT_RESULT: ${{ needs.install-export.result }}
           INSTALL_EXPORT_SELFTEST_RESULT: ${{ needs.install-export-selftest.result }}
+          LINUX_QT_RESULT: ${{ needs.linux-qt.result }}
+          LADDER_SANITIZERS_RESULT: ${{ needs.ladder-sanitizers.result }}
         run: |
           set -euo pipefail
 
@@ -681,3 +1015,7 @@ jobs:
             "$INSTALL_EXPORT_RESULT" "/tmp/excerpts/failure-excerpt-install-export.txt"
           reconcile_one "nightly-check:install-export-selftest" "Install/export checker self-test" \
             "$INSTALL_EXPORT_SELFTEST_RESULT" "/tmp/excerpts/failure-excerpt-install-export-selftest.txt"
+          reconcile_one "nightly-check:linux-qt" "Linux / Qt6 WebSockets" "$LINUX_QT_RESULT" \
+            "/tmp/excerpts/failure-excerpt-linux-qt.txt"
+          reconcile_one "nightly-check:ladder-sanitizers" "Application ladder / ASan+UBSan" \
+            "$LADDER_SANITIZERS_RESULT" "/tmp/excerpts/failure-excerpt-ladder-sanitizers.txt"

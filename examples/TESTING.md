@@ -378,8 +378,8 @@ Open framework facts every WASM client must respect (verified):
   WebAssembly demo build), so bank is added exactly once.
 - **The rung names live in `examples/rungs.txt`, and nowhere else.** A
   hand-copied list drifts in every copy that is not load-bearing: a
-  `ladder-tests`/`ladder-sanitizers` path filter that stops short of a rung
-  makes a change confined to that rung match nothing and skip both jobs.
+  `ladder-tests` path filter that stops short of a rung makes a change
+  confined to that rung match nothing and skip the job.
   Nothing reports it, because a path filter that matches nothing succeeds
   exactly as loudly as one that correctly found nothing to do;
   `scripts/coverage.sh` and `codecov.yml` drift the same way. The list is
@@ -395,9 +395,8 @@ Open framework facts every WASM client must respect (verified):
     call `morph_add_rung`, which the file allows.)
   - `scripts/ladder_rungs.sh` is the shared reader. `list` prints the rung
     names; `ci-path-regex` prints the whole changed-paths regex, rungs plus
-    the non-rung paths that must also trigger the ladder. Both
-    `ladder-tests` and `ladder-sanitizers` call it, so their filters are one
-    expression and cannot diverge from each other or from the list.
+    the non-rung paths that must also trigger the ladder. `ladder-tests`
+    calls it, so its filter cannot diverge from the list.
     `scripts/coverage.sh` reads it too.
   - Two consumers cannot read it: `codecov.yml`'s per-rung components (read
     by Codecov, not by us), and
@@ -471,17 +470,17 @@ Open framework facts every WASM client must respect (verified):
   value per property name in the `catch_discover_tests` call, plus a
   generated `TEST_INCLUDE_FILES` post-pass for the extra labels.
 - **Sanitizer wiring.** **`Application ladder / ASan+UBSan`**
-  (`ladder-sanitizers`) configures `--preset clang-asan` with
+  (`ladder-sanitizers`, in `nightly-slow-checks.yml`) configures
+  `--preset clang-asan` with
   `-DMORPH_BUILD_QT=ON -DMORPH_BUILD_LADDER=ON -DMORPH_LADDER_RUNGS=all`
   and runs `ctest -L ladder -LE stress`, so every rung's tests, bank's
   included, run under both sanitizers. One preset covers both:
   `apply_sanitizers(<target> asan)` compiles with
   `-fsanitize=address,undefined` (`cmake/compiler_options.cmake`), so a
-  separate ubsan leg for the ladder would re-run a strict subset. It shares
-  `ladder-tests`' changed-paths filter — not a copy of it, but the same
-  generated expression, from `scripts/ladder_rungs.sh ci-path-regex`; the
-  two build the same tree and differ only in instrumentation, so the filters
-  must not be able to diverge. `ASAN_OPTIONS=detect_leaks=0` because
+  separate ubsan leg for the ladder would re-run a strict subset. It runs
+  nightly, unfiltered, at two compiles at a time: instrumented, the rungs'
+  largest test files go past a hosted runner's 16 GB at one compile per CPU.
+  `ASAN_OPTIONS=detect_leaks=0` because
   LeakSanitizer reports allocations Qt's platform plugins and QML engine keep
   for process lifetime; the memory-error and UB checks stay on. The job runs
   `scripts/check_sanitizer_instrumentation.sh` before trusting a green run —
@@ -529,9 +528,9 @@ CI tiers. No separate nightly schedule: the ladder runs in the ordinary
 per-push/per-PR jobs, same as the rest of this repo's CI, and its cost is
 managed by a changed-paths filter, not by deferring work to an off-hours run.
 
-That filter is a **boolean**, not a per-rung selection: `ladder-tests` and
-`ladder-sanitizers` each diff the changed paths and decide whether to run the
-ladder *at all*. When they do run, both pass `-DMORPH_LADDER_RUNGS=all` and
+That filter is a **boolean**, not a per-rung selection: `ladder-tests` diffs
+the changed paths and decides whether to run the ladder *at all*. When it runs,
+it and the nightly `ladder-sanitizers` pass `-DMORPH_LADDER_RUNGS=all` and
 build every rung. `MORPH_LADDER_RUNGS` is never computed from changed paths —
 every occurrence in `.github/workflows/ci.yml` is the literal `all`.
 Per-rung scoping (`examples/<rung>/**` → that rung; `examples/common/**` or
@@ -545,7 +544,7 @@ Per-rung scoping (`examples/<rung>/**` → that rung; `examples/common/**` or
   via aqtinstall and configures `MORPH_BUILD_QT_QUICK=ON`. It also runs
   `scripts/check_ctest_name_collisions.sh`, since it is the one configuration
   with every rung at once.
-- **`ladder-sanitizers`**: ASan + UBSan over the same tree, above.
+- **`ladder-sanitizers`** (nightly): ASan + UBSan over the same tree, above.
 - **`linux-coverage`**: the `clang-coverage` leg, above.
 
 ## Two coverage numbers
