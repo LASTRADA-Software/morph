@@ -24,3 +24,6 @@ bv-clang/
 # Python bytecode caches (scripts/scenario/ is stdlib-only Python).
 __pycache__/
 *.pyc
+# The browser tests' Playwright install (tests/browser/package.json).
+/tests/browser/node_modules/
+/tests/browser/package-lock.json

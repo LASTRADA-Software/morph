@@ -1,0 +1,12 @@
+{
+  "name": "morph-browser-tests",
+  "private": true,
+  "description": "Drives the WebAssembly client in a headless browser against a native morph server.",
+  "type": "module",
+  "scripts": {
+    "file-transfer": "node file_transfer.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
+}

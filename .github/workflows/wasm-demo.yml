@@ -16,6 +16,7 @@ on:
       - 'examples/common/app/**'
       - 'examples/forms/screens/**'
       - 'examples/gallery/**'
+      - 'tests/browser/**'
       - 'include/morph/**'
       - 'src/**'
       - 'cmake/**'
@@ -30,6 +31,7 @@ on:
       - 'examples/common/app/**'
       - 'examples/forms/screens/**'
       - 'examples/gallery/**'
+      - 'tests/browser/**'
       - 'include/morph/**'
       - 'src/**'
       - 'cmake/**'
@@ -46,6 +48,7 @@ permissions:
 env:
   QT_VERSION: 6.10.0
   EMSDK_VERSION: 4.0.7    # the emscripten Qt 6.10 was built against
+  CLANG_VERSION: "22"     # the host build of the browser tests' server
 
 jobs:
   build-wasm:
@@ -122,6 +125,35 @@ jobs:
         run: |
           export EM_CACHE="$PWD/.emcache"
           cmake --build build-wasm --target morph_examples_client
+
+      # The browser's file transfer, end to end (tests/browser/file_transfer.mjs): the bundle just built, in headless
+      # Chromium, picks a file through the browser's chooser, uploads it in chunks to a native server, and saves the
+      # server's report through the browser's own download. The server is built for the host, with the Qt above.
+      - name: Install Clang ${{ env.CLANG_VERSION }} for the host server
+        run: |
+          curl -sSL --fail -o /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+          test -s /tmp/llvm.sh
+          sudo bash /tmp/llvm.sh ${{ env.CLANG_VERSION }}
+
+      - name: Build the browser tests' server
+        run: |
+          HOST=${{ runner.temp }}/qt/Qt/${{ env.QT_VERSION }}/gcc_64
+          cmake -S . -B build-host -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$HOST" \
+            -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
+            -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} \
+            -DMORPH_BUILD_TESTS=ON -DMORPH_BUILD_EXAMPLES=OFF -DMORPH_BUILD_QT=ON
+          cmake --build build-host --target file_transfer_server
+
+      - name: File transfer in a headless browser
+        working-directory: tests/browser
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node file_transfer.mjs \
+            --client "$GITHUB_WORKSPACE/build-wasm/examples/client" \
+            --server "$GITHUB_WORKSPACE/build-host/tests/browser/file_transfer_server"
 
       - name: Stage bundle
         run: |
