@@ -1893,6 +1893,54 @@ TEST_CASE("morph::qt::QtWebSocketServer: an oversized frame's err reply carries 
     pumpUntil([&] { return sock.state() == QAbstractSocket::UnconnectedState; }, 50);
 }
 
+TEST_CASE("morph::qt::QtWebSocketServer: maxMessageBytes counts UTF-8 bytes, and a non-ASCII frame under it is served",
+          "[qt][ws][limits]") {
+    // U+20AC is one UTF-16 code unit and three UTF-8 bytes, so a frame of them
+    // has a QString length a third of its byte length. The cap is a byte cap:
+    // 400 of them (1200 bytes) exceed 1024 though the QString is far shorter,
+    // and 200 of them (600 bytes) pass and are served.
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::qt::QtWebSocketServerConfig cfg;
+    cfg.maxMessageBytes = 1024;
+    morph::qt::QtWebSocketServer wsServer{*server, 0, std::nullopt, cfg};
+    REQUIRE(wsServer.listen());
+
+    QUrl const url{QString("ws://127.0.0.1:%1").arg(wsServer.port())};
+    QWebSocket sock;
+    sock.open(url);
+    pumpUntil([&] { return sock.state() == QAbstractSocket::ConnectedState; }, 100);
+    REQUIRE(sock.state() == QAbstractSocket::ConnectedState);
+
+    auto const euros = [](int count) {
+        std::string text;
+        for (int i = 0; i < count; ++i) {
+            text += "\xE2\x82\xAC";
+        }
+        return text;
+    };
+
+    morph::wire::Envelope big = morph::wire::makeRegister("WsEchoModel", euros(400));
+    big.callId = 7001;
+    QString const bigFrame = QString::fromStdString(morph::wire::encode(big));
+    REQUIRE(bigFrame.size() < 1024);
+    auto const rejected = morph::wire::decode(sendRawAndAwaitReply(sock, bigFrame));
+    REQUIRE(rejected.kind == "err");
+    REQUIRE(rejected.message.contains("maxMessageBytes"));
+    REQUIRE(rejected.callId == 7001U);
+
+    morph::wire::Envelope small = morph::wire::makeRegister("WsEchoModel", euros(200));
+    small.callId = 7002;
+    auto const served =
+        morph::wire::decode(sendRawAndAwaitReply(sock, QString::fromStdString(morph::wire::encode(small))));
+    REQUIRE(served.kind == "ok");
+    REQUIRE(served.callId == 7002U);
+
+    sock.close();
+    pumpUntil([&] { return sock.state() == QAbstractSocket::UnconnectedState; }, 50);
+}
+
 TEST_CASE("morph::qt::QtWebSocketServer: default config behaves exactly as before (regression)", "[qt][ws][limits]") {
     ensureApp();
     morph::exec::ThreadPoolExecutor serverPool{2};

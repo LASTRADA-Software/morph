@@ -52,6 +52,7 @@ and react to backend changes.
 - [`SimulatedRemoteBackend` — adapter for testing](#simulatedremotebackend--adapter-for-testing)
 - [`QtWebSocketBackend` — client-side WebSocket transport](#qtwebsocketbackend--client-side-websocket-transport)
 - [`QtWebSocketServer` — server-side WebSocket transport](#qtwebsocketserver--server-side-websocket-transport)
+  - [Throughput, and when to use `morph::net` instead](#throughput-and-when-to-use-morphnet-instead)
 - [`SocketBackend` / `SocketServer` — raw-socket WebSocket transport](#socketbackend--socketserver--raw-socket-websocket-transport)
   - [The structural registration surface, natively](#the-structural-registration-surface-natively)
 - [Lifetime & ownership](#lifetime--ownership)
@@ -1915,6 +1916,47 @@ reason as `QtWebSocketBackendConfig`) bounds per-connection resource usage:
 | `sendTimeout` | `30000` ms, as `morph::net` | A per-connection one-shot timer aborts a connection whose oldest frame handed to the socket is still unwritten after `sendTimeout` (see "Server-initiated events" above). `0` disables it. |
 | `bindAddress` | `QHostAddress::LocalHost` | The address `listen()` binds to (see "Flow" above). |
 | `allowPlaintextExposure` | `false` | Deliberate opt-out of the exposure guard: set `true` only to knowingly serve plaintext on a non-loopback `bindAddress` (see "Flow" above). |
+
+### Throughput, and when to use `morph::net` instead
+
+Every socket read, frame, write and text conversion of a `QtWebSocketServer`
+runs on the thread that owns the `QCoreApplication` — the one thread that
+created the server and its `QWebSocketServer`. Model work runs on the
+`RemoteServer`'s pool, but the transport itself is bound to one core, so its
+throughput does not grow with clients or with cores. `morph::net::SocketServer`
+has the same single-loop shape, but its loop does far less per message.
+
+Each inbound text frame is converted from UTF-16 to UTF-8 once, and that one
+buffer serves the `maxMessageBytes` check, the `callId` peek and the string
+handed to `RemoteServer::handle()`. Each reply is converted back to UTF-16 for
+`QWebSocket::sendTextMessage`, which Qt encodes to UTF-8 again on the wire. That
+round trip is the price of keeping text frames, the opcode the protocol, the
+`morph::net` transport and existing clients all use.
+
+Measured with `scripts/scenario/bench_bookmarks.py --workload framework` (every
+action a `Login` round trip that never touches storage) against
+`ladder_bookmarks_server` with 4 model workers:
+
+| Users | `QtWebSocketServer` | `morph::net::SocketServer` |
+|---|---|---|
+| 2,500 | 4,513/s, p99 4.5 ms, 233 µs CPU per action | 4,542/s, p99 0.24 ms, 58 µs |
+| 5,000 | 3,777/s, p99 419 ms, 275 µs | 9,085/s, p99 0.32 ms, 57 µs |
+| 10,000 | 4,728/s, p99 370 ms, 1.6% of connects failed | 18,126/s, p99 2.3 ms, 65 µs |
+| 15,000 | 4,693/s, p99 400 ms, 3.8% of connects failed | 17,238/s, p99 59 ms, 0.19% failed |
+
+At 5,000 users the Qt server's main thread sat at 0.96 of a core and each model
+worker at 0.02. The Qt figures were taken before the benchmark recorded host
+load, on a host with a load average of about 2–3, so the absolute numbers may be
+low; the ratio — about four times the CPU per round trip and a ceiling near
+4,700 round trips/s — is large enough not to depend on that. Latency above
+10,000 users is inflated by the load generator; the throughput ceiling and the
+one busy thread are server-side.
+
+So: `QtWebSocketServer` suits a server embedded in a Qt application, a server
+that needs TLS, and up to a few thousand concurrent users. A deployment that
+must carry more than that should serve over `morph::net::SocketServer`
+(plaintext `ws://`, Linux and macOS; terminate TLS in front of it). Both speak
+the same wire format, so clients need no change.
 
 ## `SocketBackend` / `SocketServer` — raw-socket WebSocket transport
 
