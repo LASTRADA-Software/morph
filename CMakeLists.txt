@@ -1398,6 +1398,11 @@ if(MORPH_BUILD_QT)
         add_subdirectory(tests/qt)
     endif()
 
+    # The servers a WebAssembly client is tested against in a headless browser.
+    if(MORPH_BUILD_TESTS AND NOT EMSCRIPTEN)
+        add_subdirectory(tests/browser)
+    endif()
+
     if(MORPH_BUILD_QT_QUICK AND MORPH_BUILD_TESTS AND NOT EMSCRIPTEN)
         add_subdirectory(tests/qt_quick)
     endif()
