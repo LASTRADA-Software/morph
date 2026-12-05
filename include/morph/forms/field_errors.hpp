@@ -87,8 +87,8 @@ template <typename A, typename Member>
 /// The same three checks, made field by field instead of answering one boolean, so a caller can attach each failure
 /// to the element that shows the field. A field fails at most one check, reported in this order: `required` (a
 /// required empty-capable field with no value), `out of range` (a `Quantity` outside its unit's bounds), `out of
-/// bounds` (a declared `minimum`, `maximum` or `multipleOf` violated). The walk is as flat as theirs: only the
-/// action's own top-level members.
+/// bounds` (a declared `minimum`, `maximum` or `multipleOf` violated). The walk covers only the action's own
+/// top-level members; `checkQuantityBounds` also descends into nested aggregates.
 ///
 /// The action's own `validate()` is not consulted: it answers for the whole action, not for a field.
 /// @tparam A     Action type (a reflectable aggregate).

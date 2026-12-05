@@ -2662,7 +2662,7 @@ schema and expect no report, and change each shape keyword and expect one.
 | `detail::forEachNamedMember(action, visitor)` | function template | Calls `visitor.operator()<I>(name, member)` for every key glaze reflects on `action`, with the value glaze reads and writes under that key (`morph::detail::reflectedMember<I>`). Under a `glz::meta` the walk follows the meta: its order, its names, and only the members it lists, so a member the meta hides is never offered and every caller (`memberWireName`, schema derivation, `reconcileDeclaredPrecision`) sees the same pairing glaze serialises. Without a meta it walks declaration order. |
 | `detail::findMember(node, key)` | function template | The checked read over a `glz::generic_u64` object node: a pointer to the member, or `nullptr` when `node` is not an object or has no such key. Never inserts, never throws; `const`-preserving. See [Reading the DOM with `findMember`](#reading-the-dom-with-findmember). |
 | `detail::mergeSchemaExtras<A>(raw)` | function | Post-processes a glaze-generated schema to inject `required`, `x-decimalPlaces`, `x-order`, `x-unitAlternatives`, `x-optionsAction`, `title`, `description`/`x-placeholder`/`x-readonly`/`x-hidden` etc. onto the property nodes. Called by `schemaJson<A>()`. |
-| `reconcileDeclaredPrecision<A>(action)` | function | **Rounds** every `Quantity` member of `action` in place to its declared precision (`atDeclaredPrecision()`, an exact `Rational` re-rounding — not a retag), so a decoded wire value *equals* the schema's advertised `x-decimalPlaces`, not merely displays at it. Empty members stay empty. No-op for non-`Quantity` members and for action types glaze cannot reflect. Under a `glz::meta` only the members the meta lists are rounded. Called on both wire dispatch paths (`bridge.hpp`, `registry.hpp`); not on the in-process `localOp` path, which decodes no JSON. |
+| `reconcileDeclaredPrecision<A>(action)` | function | **Rounds** every `Quantity` member of `action`, and of every nested aggregate in it (a nested struct, each element of a `std::vector` of them, either inside an engaged `std::optional`), in place to its declared precision (`atDeclaredPrecision()`, an exact `Rational` re-rounding — not a retag), so a decoded wire value *equals* the schema's advertised `x-decimalPlaces`, not merely displays at it. Empty members stay empty. No-op for non-`Quantity` members and for action types glaze cannot reflect. Under a `glz::meta` only the members the meta lists are rounded. Called on both wire dispatch paths (`bridge.hpp`, `registry.hpp`); not on the in-process `localOp` path, which decodes no JSON. |
 | `FieldMeta` | struct | Per-field descriptor: `field`, `label`, `help`, `placeholder`, `i18nKey`, `widget` (control-selection override, see [Widget hints](#widget-hints--multiline--ranged)), `readOnly`, `hidden`, the scalar bounds `minimum`/`maximum`/`multipleOf`, `unit`/`decimals`, `blankAs`, and `optionsAction`/`valueField`/`labelField`, plus the `withPlaceholder`/`withReadOnly`/`withHidden`/`withMinimum`/`withMaximum`/`withMultipleOf`/`withUnit`/`withDecimals`/`withBlankAs` fluent copies. See "Field metadata" above. |
 | `detail::HasFieldMetadata<A>` | concept | `true` when `A` has a `static constexpr`/`static const` iterable `fieldMetadata`. |
 | `detail::findFieldMeta<A>(name)` | function | Returns the `FieldMeta` entry naming `name`, or `nullptr`. |
@@ -3068,7 +3068,11 @@ dispatch path (`executeJson` → `ActionExecuteRegistry`) these are **reconciled
 after decoding and before dispatch, `morph::forms::reconcileDeclaredPrecision`
 **rounds** every `Quantity` member of the action to `declaredPrecision()`, so the
 value the handler stores is at the precision the schema advertised, not at the
-client's submitted `dp`. An empty `Quantity` stays empty. The reconciliation is a
+client's submitted `dp`. The walk reaches every `Quantity` the schema advertises
+`x-decimalPlaces` for: a member of a nested struct, of each element of a
+`std::vector` of them (a grid's rows), and of either inside an engaged
+`std::optional` (`detail::forEachNested`), not only the top level's. An empty
+`Quantity` stays empty. The reconciliation is a
 no-op for actions with no `Quantity` members and for action types glaze cannot
 reflect. `ActionDispatcher::registerAction`'s runner performs the same
 reconciliation on the server-side wire path (see
@@ -3118,14 +3122,19 @@ Reconciling declared precision (above) still leaves a wire payload that is
 merely *representable*, not necessarily *physically or contractually
 sensible* — a percentage of `250`, a mass of `-5`. `morph::forms::
 checkQuantityBounds<A>(action)` closes that gap: it walks every reflected
-`Quantity` member of a decoded action and checks
+`Quantity` member of a decoded action, and of every nested aggregate in it (the
+shapes `reconcileDeclaredPrecision` descends into), and checks
 `Quantity::withinDeclaredBounds()` (see
 [quantity_type.md, "Pre-decode wire validation"](../util/quantity_type.md#pre-decode-wire-validation--declared-bounds))
 against the optional `UnitTraits<E>::bounds(E)` a unit may declare. It returns
-the wire name of the first offending field, or `std::nullopt` — a no-op for
-actions with no `Quantity` members, or whose units declare no bounds.
+the path of the first offending field, or `std::nullopt`. The path is the wire
+name for a top-level member, `nested.share` for a member of a nested struct and
+`rows[1].share` for a member of a vector's element, the form a grid keys a
+cell's field error by (`specimens[3].mass`, [editing.md](../table/editing.md)).
+The check is a no-op for actions with no `Quantity` members, or whose units
+declare no bounds.
 `morph::forms::enforceQuantityBounds<A>(action)` is the throwing counterpart,
-raising `morph::forms::QuantityDecodeError` naming that field.
+raising `morph::forms::QuantityDecodeError` naming that path.
 
 Both wire-decoding dispatch runners — `ActionDispatcher::registerAction`'s
 server-side runner and `ActionExecuteRegistry::registerAction`'s client
