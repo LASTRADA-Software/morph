@@ -4,6 +4,7 @@
 #include <array>
 #include <compare>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <glaze/glaze.hpp>
 #include <glaze/json/patch.hpp>
@@ -115,6 +116,110 @@ static_assert(kPatchOps.at(static_cast<std::size_t>(glz::patch_op_type::add)).se
         return "the path is not a valid JSON Pointer";
     }
     return "the operation cannot be applied there";
+}
+
+// The length of @p value written as compact JSON.
+[[nodiscard]] std::int64_t writtenSize(Json const& value) {
+    return static_cast<std::int64_t>(glz::write_json(value).value_or(std::string{}).size());
+}
+
+// The reference token @p token of a JSON Pointer as the name it stands for: `~1` is `/` and `~0` is `~`.
+[[nodiscard]] std::string unescapedToken(std::string_view token) {
+    std::string out;
+    out.reserve(token.size());
+    for (std::size_t at = 0; at < token.size(); ++at) {
+        if (token[at] == '~' && at + 1 < token.size() && (token[at + 1] == '0' || token[at + 1] == '1')) {
+            out += token[at + 1] == '0' ? '~' : '/';
+            ++at;
+        } else {
+            out += token[at];
+        }
+    }
+    return out;
+}
+
+// Where a path leads: the container that holds its last token, and the value already there, if any.
+struct Place {
+    Json const* parent = nullptr;
+    std::string key;
+    Json const* current = nullptr;
+};
+
+// The place @p path names in @p document, or nullopt when its parent does not exist. The path "" is the whole
+// document, which has no parent.
+[[nodiscard]] std::optional<Place> placeOf(Json const& document, std::string_view path) {
+    if (path.empty()) {
+        return Place{.parent = nullptr, .key = {}, .current = &document};
+    }
+    std::size_t const slash = path.rfind('/');
+    if (slash == std::string_view::npos) {
+        return std::nullopt;
+    }
+    std::string_view const parentPath = path.substr(0, slash);
+    Json const* const parent = parentPath.empty() ? &document : glz::navigate_to(&document, parentPath);
+    if (parent == nullptr) {
+        return std::nullopt;
+    }
+    return Place{
+        .parent = parent, .key = unescapedToken(path.substr(slash + 1)), .current = glz::navigate_to(&document, path)};
+}
+
+// The bytes a member or element takes in its container besides its value: a member's quoted name and colon, and the
+// comma that separates it from its neighbour.
+[[nodiscard]] std::int64_t separatorSize(Place const& place) {
+    if (place.parent != nullptr && std::holds_alternative<Object>(place.parent->data)) {
+        return writtenSize(Json(place.key)) + 2;
+    }
+    return place.parent == nullptr ? 0 : 1;
+}
+
+// How many bytes the written document grows by when a value of @p bytes is put at @p place: in place of the value
+// already there when the operation replaces it, as `replace`, an `add` to an object or to "" do; otherwise as a new
+// member or element. An `add` to an array inserts.
+[[nodiscard]] std::int64_t growthOfPutting(Place const& place, std::int64_t bytes, glz::patch_op_type kind) {
+    bool const inserts = kind != glz::patch_op_type::replace && place.parent != nullptr &&
+                         std::holds_alternative<Array>(place.parent->data);
+    if (place.current != nullptr && !inserts) {
+        return bytes - writtenSize(*place.current);
+    }
+    return bytes + separatorSize(place);
+}
+
+// How many bytes @p op grows the written @p document by, estimated before it runs; nullopt when a path it names does
+// not exist, which the operation itself then refuses. A `copy` is measured at its `from`, so a copy that would pass
+// the budget is refused before it is made.
+[[nodiscard]] std::optional<std::int64_t> growthOf(Json const& document, Operation const& op) {
+    switch (op.op) {
+        case glz::patch_op_type::add:
+        case glz::patch_op_type::replace: {
+            auto const place = placeOf(document, op.path);
+            if (!place) {
+                return std::nullopt;
+            }
+            return growthOfPutting(*place, writtenSize(*op.value), op.op);
+        }
+        case glz::patch_op_type::remove: {
+            auto const place = placeOf(document, op.path);
+            if (!place || place->current == nullptr) {
+                return std::nullopt;
+            }
+            return -(writtenSize(*place->current) + separatorSize(*place));
+        }
+        case glz::patch_op_type::move:
+        case glz::patch_op_type::copy: {
+            auto const source = placeOf(document, *op.from);
+            auto const target = placeOf(document, op.path);
+            if (!source || source->current == nullptr || !target) {
+                return std::nullopt;
+            }
+            std::int64_t const bytes = writtenSize(*source->current);
+            std::int64_t const put = growthOfPutting(*target, bytes, glz::patch_op_type::add);
+            return op.op == glz::patch_op_type::copy ? put : put - bytes - separatorSize(*source);
+        }
+        case glz::patch_op_type::test:
+            return 0;
+    }
+    return 0;
 }
 
 // A reference token as it is written in a JSON Pointer: `~` first, so the `~` of `~1` is not escaped again.
@@ -237,7 +342,8 @@ void diffInto(Array& out, std::string const& path, Json const& before, Json cons
 }  // namespace
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a document and a patch are told apart by what they are named.
-std::expected<Json, std::string> applyJsonPatch(Json document, Json const& patch) {
+std::expected<Json, std::string> applyJsonPatch(Json document, Json const& patch,
+                                                std::optional<std::size_t> maxBytes) {
     auto const* const entries = std::get_if<Array>(&patch.data);
     if (entries == nullptr) {
         return std::unexpected(std::string{"a patch must be a JSON array of operations"});
@@ -252,9 +358,22 @@ std::expected<Json, std::string> applyJsonPatch(Json document, Json const& patch
         }
         ops.push_back(std::move(*op));
     }
-    // One operation at a time, so a refusal can name it.
+    // One operation at a time, so a refusal can name it. Under a budget the written size is kept as a running
+    // estimate, measured once and then moved by each operation's own growth: writing the whole document after every
+    // operation would cost its size each time.
+    std::int64_t size = maxBytes ? writtenSize(document) : 0;
     index = 0;
     for (Operation const& op : ops) {
+        if (maxBytes) {
+            if (auto const growth = growthOf(document, op)) {
+                size = std::max<std::int64_t>(0, size + *growth);
+                if (std::cmp_greater(size, *maxBytes)) {
+                    return std::unexpected("op " + std::to_string(index) + " (" + std::string{nameOf(op.op)} + " " +
+                                           op.path + "): the document would be longer than " +
+                                           std::to_string(*maxBytes) + " bytes");
+                }
+            }
+        }
         glz::error_ctx const error = glz::patch(document, std::vector<Operation>{op},
                                                 glz::patch_opts{.create_intermediate = false, .atomic = false});
         if (error) {

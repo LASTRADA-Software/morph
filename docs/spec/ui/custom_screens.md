@@ -433,13 +433,17 @@ turn.
   at 200 bytes, and both stay within the answer's cap: the outline counts the lines with their node's, and the node
   lists the descriptions that fit and says when it left some out.
 - **A call to `propose_screen`** carries `patch`, an RFC 6902 array (`add`, `remove`, `replace`, `move`, `copy`, `test`)
-  of at most `ChatLimits::maxProposalBytes` (64 KiB) as JSON; the bound is on the patch alone. A whole document is one
+  of at most `ChatLimits::maxProposalBytes` (64 KiB) as JSON. A whole document is one
   `replace` of the path `""`, with the document as `value`. There is no base to name: the patch applies to the turn's
   current document, which only the server changes within a turn. The operations apply one at a time to a copy, so a refusal
   names the failing one as `op <index> (<kind> <path>): <reason>`, counting from 0, and nothing is applied unless every
   operation applies. A call is a tool error, with the reason, when the arguments are malformed, an operation does not
   apply, the result is not one JSON object whose `id` is the id of the open screen (the client mounts a draft only under the
-  screen's own id), or the result is longer than `maxDraftBytes`. Then `check` runs on the result under the turn's session
+  screen's own id), or the result is longer than `maxDraftBytes`. The patch applies under `maxDraftBytes` as its budget,
+  so the operation that would grow the document past it is refused before it runs (`op <index> (<kind> <path>): the
+  document would be longer than <N> bytes`): a patch within its own bound cannot build a much larger document by
+  copying a node into its own children, which doubles it at each copy. The written result is measured again, since the
+  budget is an estimate of compact JSON and the draft is written with control bytes escaped. Then `check` runs on the result under the turn's session
   against the screen's base (the screen's own id for an application screen, the stored `basedOn` for a custom one), which
   are the checks of a save. A refusal comes back as `The patch was refused at <pointer> of the patched document: <reason>`.
   Only an accepted result is set as `TurnState::draft` and sent as the `draft` event, so a second patch in the same turn
