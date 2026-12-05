@@ -880,7 +880,8 @@ void propose(std::shared_ptr<CustomScreens> const& screens, std::string const& a
         done(failed("The screen's document could not be read: " + tree.error()));
         return;
     }
-    auto patched = applyJsonPatch(*tree, **patch);
+    // Bounded while it applies, not only once it has: a copy of a node into its own children doubles the document.
+    auto patched = applyJsonPatch(*tree, **patch, context.limits.maxDraftBytes);
     if (!patched) {
         done(refused(context, "The patch was refused, and nothing was applied: " + patched.error()));
         return;

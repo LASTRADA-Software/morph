@@ -194,3 +194,69 @@ TEST_CASE("applying_operations_goes_in_order_and_an_empty_patch_changes_nothing"
     REQUIRE(patched.has_value());
     CHECK(same(*patched, json(R"({"a":[0,3],"d":1,"e":{"c":1}})")));
 }
+
+namespace {
+
+/// A patch of @p count operations that each copy `/view` into its own `children`, doubling the document every time.
+Json doublingPatch(int count) {
+    std::string text = "[";
+    for (int op = 0; op < count; ++op) {
+        text += std::string{op == 0 ? "" : ","} + R"({"op":"copy","from":"/view","path":"/view/children/-"})";
+    }
+    return json(text + "]");
+}
+
+}  // namespace
+
+// Mutation: drop the budget check, or check it only after the operation has run.
+TEST_CASE("a_patch_that_doubles_the_document_is_refused_at_the_operation_that_passes_the_budget", "[ui][json_patch]") {
+    Json const document = json(R"({"id":"s","view":{"kind":"column","children":[{"kind":"text","text":"x"}]}})");
+    auto const small = morph::ui::applyJsonPatch(document, doublingPatch(3), 4096);
+    REQUIRE(small.has_value());
+    // Twelve doublings build about 300 KB; under a 4 KiB budget the seventh is refused before it runs.
+    auto const result = morph::ui::applyJsonPatch(document, doublingPatch(12), 4096);
+    REQUIRE_FALSE(result.has_value());
+    CHECK(result.error().starts_with("op 6 (copy /view/children/-): the document would be longer than 4096 bytes"));
+}
+
+// Mutation: estimate a member's or an element's separator wrongly, or measure a copy at its target.
+TEST_CASE("the_budget_admits_a_result_of_exactly_its_length_and_not_one_byte_more", "[ui][json_patch]") {
+    std::vector<std::string_view> const patches = {
+        R"([{"op":"add","path":"/b","value":{"c":[1,2,"three"]}}])",
+        R"([{"op":"add","path":"/a/1","value":"inserted"},{"op":"add","path":"/a/-","value":null}])",
+        R"([{"op":"add","path":"/x~1y","value":"escaped name"}])",
+        R"([{"op":"copy","from":"/a","path":"/d"},{"op":"copy","from":"/a","path":"/a/0"}])",
+        R"([{"op":"replace","path":"/a","value":[1,2,3,4,5,6,7,8,9]}])",
+        R"([{"op":"add","path":"","value":{"whole":"new document, longer than the old"}}])",
+        R"([{"op":"move","from":"/a","path":"/a-much-longer-name"}])",
+    };
+    Json const document = json(R"({"a":[1,2],"n":0})");
+    for (std::string_view const text : patches) {
+        INFO(text);
+        auto const unbounded = morph::ui::applyJsonPatch(document, json(text));
+        REQUIRE(unbounded.has_value());
+        std::size_t const length = written(*unbounded).size();
+        INFO(written(*unbounded));
+        CHECK(morph::ui::applyJsonPatch(document, json(text), length).has_value());
+        auto const refused = morph::ui::applyJsonPatch(document, json(text), length - 1);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().contains("the document would be longer than " + std::to_string(length - 1)));
+    }
+}
+
+// Mutation: count what a `replace` or a `remove` takes away as nothing, so room freed earlier in the patch is lost.
+TEST_CASE("room_a_patch_frees_is_room_it_may_fill_again", "[ui][json_patch]") {
+    Json const document = json(R"({"a":")" + std::string(1000, 'x') + R"(","b":")" + std::string(1000, 'y') + R"("})");
+    std::size_t const budget = written(document).size();
+    auto const replaced = morph::ui::applyJsonPatch(
+        document,
+        json(R"([{"op":"replace","path":"/a","value":""},{"op":"add","path":"/c","value":")" + std::string(900, 'z') +
+             R"("}])"),
+        budget);
+    CHECK(replaced.has_value());
+    auto const removed = morph::ui::applyJsonPatch(
+        document,
+        json(R"([{"op":"remove","path":"/b"},{"op":"add","path":"/c","value":")" + std::string(900, 'z') + R"("}])"),
+        budget);
+    CHECK(removed.has_value());
+}

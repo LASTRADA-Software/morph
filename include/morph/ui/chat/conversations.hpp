@@ -53,7 +53,8 @@ struct ChatLimits {
     ///        kept in a conversation would make every later request on that record too large.
     std::size_t maxConversationBytes = std::size_t{1024} * 1024;
     /// @brief The longest patch the assistant sends to change a screen. It bounds the proposal only: the document it
-    ///        is applied to and the draft that results are bounded by `maxDraftBytes`.
+    ///        is applied to, the document while it applies and the draft that results are bounded by
+    ///        `maxDraftBytes`.
     std::size_t maxProposalBytes = std::size_t{64} * 1024;
     /// @brief The longest document the assistant is given as a draft or offered to edit, and the longest draft a turn
     ///        carries or accepts. A turn carrying a larger draft is refused, and a larger screen is not offered for
