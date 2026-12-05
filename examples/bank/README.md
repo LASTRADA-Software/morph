@@ -23,7 +23,7 @@ It ships the models, a full test suite, a scripted CLI driver, a server, and
 
 Bank is **rung 2** of [the application ladder](../LADDER.md): the medium-sized
 application, between bookmarks (small) and lims (large). It is listed in
-[`examples/rungs.txt`](../rungs.txt), so `ci.yml`'s `ladder-tests` and
+[`examples/rungs.txt`](../rungs.txt), so `ci.yml`'s `ladder-tests`, the nightly
 `ladder-sanitizers`, `scripts/coverage.sh` and `codecov.yml`'s `bank` component
 cover it like every other rung, and its test cases carry the `bank.` prefix and
 the `ladder-bank` label.

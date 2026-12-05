@@ -124,7 +124,7 @@ apply_bigobj(bank_lib)
 # someone remembered.
 #
 # Instrumenting bank_lib does mean instrumenting the vendored Lightweight ORM
-# headers it compiles in; ci.yml's `ladder-sanitizers` job is the leg that runs
+# headers it compiles in; nightly-slow-checks.yml's `ladder-sanitizers` job is the leg that runs
 # it, with every rung.
 #
 # All of the blocks below are required together, not one of them optional. An

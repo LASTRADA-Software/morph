@@ -18,7 +18,7 @@
 # Consumers, all derived from this file at run time:
 #   examples/CMakeLists.txt          which rungs add_subdirectory() considers
 #   scripts/ladder_rungs.sh          the reader; builds ci.yml's path regex
-#   .github/workflows/ci.yml         ladder-tests / ladder-sanitizers filters
+#   .github/workflows/ci.yml         ladder-tests filter
 #   scripts/coverage.sh              which rung test binaries are profiled
 #
 # Consumers that CANNOT read it; keep them in step by hand:
