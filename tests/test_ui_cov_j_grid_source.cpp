@@ -12,7 +12,7 @@
 #include <morph/forms/engine/form_session.hpp>
 #include <morph/reactive/testing/manual_scheduler.hpp>
 #include <morph/table/query.hpp>
-#include <morph/ui/grid.hpp>
+#include <morph/ui/grid_sources.hpp>
 #include <morph/ui/locale_table.hpp>
 #include <string>
 #include <utility>

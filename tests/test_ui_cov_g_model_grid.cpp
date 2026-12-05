@@ -6,7 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
-#include <morph/ui/grid.hpp>
+#include <morph/ui/grid_sources.hpp>
 #include <morph/ui/value.hpp>
 #include <optional>
 #include <string>

@@ -7,7 +7,7 @@
 #include <morph/forms/engine/collection_view.hpp>
 #include <morph/forms/engine/form_view.hpp>
 #include <morph/forms/engine/wizard_view.hpp>
-#include <morph/ui/grid.hpp>
+#include <morph/ui/grid_sources.hpp>
 
 #include "interpreter_table_detail.hpp"
 

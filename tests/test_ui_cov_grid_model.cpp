@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <morph/table/view_change.hpp>
-#include <morph/ui/grid.hpp>
+#include <morph/ui/grid_sources.hpp>
 #include <morph/ui/value.hpp>
 #include <string>
 #include <vector>
