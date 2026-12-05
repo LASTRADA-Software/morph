@@ -710,6 +710,7 @@ target_sources(morph
         include/morph/ui/table_rows.hpp
         include/morph/ui/form_rows.hpp
         include/morph/ui/grid.hpp
+        include/morph/ui/grid_sources.hpp
         include/morph/ui/cell_format.hpp
         include/morph/ui/page_layout.hpp
         include/morph/ui/message.hpp
