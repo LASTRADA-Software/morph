@@ -370,7 +370,7 @@ TEST_CASE("Forms::NoDrift::ActionDispatcherRejectsAnOutOfBoundsRowValue", "[form
         morph::model::detail::ActionDispatcher::instance().dispatch("QDV_BatchModel", "QDV_Batch", *holder, payload);
         FAIL("expected QuantityDecodeError");
     } catch (const morph::forms::QuantityDecodeError& err) {
-        CHECK(std::string{err.what()}.find("rows[0].share") != std::string::npos);
+        CHECK(std::string{err.what()}.contains("rows[0].share"));
     }
     CHECK_FALSE(QDVBatchModel::last.has_value());
 }
