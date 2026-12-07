@@ -49,10 +49,12 @@ inline constexpr std::string_view kScreenNodeTool = "screen_node";
 ///   this turn and otherwise the document the turn began on; there is no base to name, since the server is the only
 ///   writer within a turn. A whole new document is one `replace` of the path `""`. The call is refused as a tool
 ///   error when the arguments are malformed, an operation does not apply (the error names its index, counted from 0,
-///   its kind and path, and nothing is applied), the result is not an object with the open screen's `id`, is longer
-///   than `ChatLimits::maxDraftBytes`, or fails the checks of a save under the turn's session (the error keeps the
-///   pointer into the patched document). Only an accepted result becomes the turn's draft. The refusal that is the
-///   `ChatLimits::maxProposalsPerTurn`th of a turn ends the turn, and the screen stays as it was.
+///   its kind and path, and nothing is applied), an operation would grow the document past
+///   `ChatLimits::maxDraftBytes` (refused before it runs, so a short patch cannot build a large document), the result
+///   is not an object with the open screen's `id`, is longer than `ChatLimits::maxDraftBytes`, or fails the checks of
+///   a save under the turn's session (the error keeps the pointer into the patched document). Only an accepted result
+///   becomes the turn's draft. The refusal that is the `ChatLimits::maxProposalsPerTurn`th of a turn ends the turn,
+///   and the screen stays as it was.
 /// - **The conversation** keeps a patch under about 4 KiB as the model wrote it, and of a larger one only its size
 ///   and content hash.
 ///

@@ -660,7 +660,13 @@ document loaded without it has none.
   must be one of ...`, `op N: `path` must be a string ...`, `op N: `add` needs a `value``, `op N: `move` needs a
   `from``) and then applied one at a time, so a refusal names the operation that failed, counted from 0, with its name
   and path (`op 1 (remove /missing): the path does not exist in the document`). Either every operation applies and the
-  patched document is returned, or none does. `propose_screen` applies the assistant's patch through it.
+  patched document is returned, or none does. An optional `maxBytes` budget bounds the document while the patch
+  applies: before each operation runs, its effect on the length as compact JSON is estimated from the values it puts and
+  takes away (a `copy` measured at its `from`, a `replace` or a `remove` credited with what it takes out), and the
+  operation that would take the running estimate past the budget is refused as `op N (name path): the document would be
+  longer than B bytes`. The whole document is written once, at the start, rather than after every operation, which
+  would cost its length each time. `propose_screen` applies the assistant's patch through it with `maxDraftBytes` as
+  the budget; the server's own patches from `diffJson` apply without one.
 - **`diffJson(before, after)`** answers the patch that turns `before` into `after`; it cannot fail. Objects are compared
   member by member and arrays element by element, so a change is one operation at its own pointer: a member only in
   `before` is a `remove`, one only in `after` an `add`, and a value that differs and is not a container on both sides a

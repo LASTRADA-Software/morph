@@ -776,6 +776,26 @@ TEST_CASE("the_proposal_bound_limits_the_patch_and_the_draft_bound_the_document"
     CHECK(second.asked().at(1).messages.at(2).results.at(0).text.contains("would be longer than"));
 }
 
+// Mutation: apply the patch without the draft bound and measure only the result, which builds the doubled document.
+TEST_CASE("a_small_patch_that_doubles_the_document_is_refused_before_it_passes_the_draft_bound", "[chat][propose]") {
+    std::string patch = "[";
+    for (int op = 0; op < 18; ++op) {
+        patch += std::string{op == 0 ? "" : ","} + R"({"op":"copy","from":"/view","path":"/view/children/-"})";
+    }
+    patch += "]";
+    REQUIRE(patch.size() < chat::ChatLimits{}.maxProposalBytes);
+    Rig rig;
+    rig.fake->script(patching(patch));
+    rig.fake->script(said("sorry"));
+    auto const state = rig.finished(rig.start("lims.base"));
+    CHECK_FALSE(state.draft.has_value());
+    auto const result = rig.asked().at(1).messages.at(2).results.at(0);
+    CHECK(result.isError);
+    CHECK(result.text.contains("nothing was applied"));
+    CHECK(result.text.contains("(copy /view/children/-): the document would be longer than " +
+                               std::to_string(chat::ChatLimits{}.maxDraftBytes) + " bytes"));
+}
+
 // Mutation: let a read tool answer past its byte cap.
 TEST_CASE("a_read_tools_answer_is_capped_and_a_bad_pointer_is_an_error", "[chat][propose]") {
     Rig rig;
