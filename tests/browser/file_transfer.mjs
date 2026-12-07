@@ -141,11 +141,18 @@ function check(condition, message) {
     }
 }
 
-// The accessible element named @p name, once Qt has mirrored it.
-async function accessible(page, role, name) {
-    const element = page.getByRole(role, { name, exact: true });
-    await element.first().waitFor({ state: 'attached', timeout });
-    return element.first();
+// The button Qt mirrors for the accessible item named @p name, once it has mirrored it. Only an element Qt has placed
+// counts: it gives each mirrored item an inline position over the widget, and an item it could not place at the time
+// (a "null geometry" in its log) can stay behind under the same name without one, where a click reaches nothing.
+function placedButton(page, name) {
+    return page.locator(`button[aria-label="${name}"][style*="position"]`).first();
+}
+
+// placedButton(), once there is one.
+async function accessibleButton(page, name) {
+    const element = placedButton(page, name);
+    await element.waitFor({ state: 'attached', timeout });
+    return element;
 }
 
 // Every text the page's accessibility layer shows: an element's `aria-label`, else its own text. Qt keeps the layer
@@ -184,6 +191,40 @@ async function textMatching(page, pattern) {
     }
 }
 
+// The screen's buttons, as Qt mirrors them once a screen reader is asked for: each must be placed for a click on it to
+// reach the widget.
+const kButtons = ['Browse…', 'Upload', 'Download report'];
+const kPlaceTimeout = 15000;
+const kPageAttempts = 3;
+
+// Loads the page at @p url and asks Qt for its accessibility layer, until Qt has placed every button the test clicks.
+// Qt for WebAssembly does not always place a mirrored item: on some loads it reports the item's window as missing
+// ("setting null geometry" in its log) and keeps an element with no position, which a click does not reach and which
+// nothing on that page places later. Such a load is retried; it says nothing about the file transfer.
+async function openScreen(page, url) {
+    for (let attempt = 1; ; ++attempt) {
+        await page.goto(url);
+        const enable = page.getByRole('button', { name: 'Enable Screen Reader' });
+        await enable.waitFor({ state: 'attached', timeout });
+        await enable.dispatchEvent('click');
+        const placed = await Promise.all(
+            kButtons.map((name) =>
+                placedButton(page, name)
+                    .waitFor({ state: 'attached', timeout: kPlaceTimeout })
+                    .then(() => true, () => false),
+            ),
+        );
+        if (placed.every(Boolean)) {
+            return;
+        }
+        const missing = kButtons.filter((_, index) => !placed[index]).join(', ');
+        if (attempt === kPageAttempts) {
+            throw new Error(`Qt placed no accessible element for ${missing} in ${kPageAttempts} loads of the page`);
+        }
+        console.log(`Qt placed no accessible element for ${missing}; loading the page again`);
+    }
+}
+
 async function main() {
     const bytes = sampleBytes();
     const { child, url } = await startServer();
@@ -198,20 +239,15 @@ async function main() {
         tab = await context.newPage();
         tab.on('console', (message) => console.log(`[page] ${message.text()}`));
         tab.on('pageerror', (error) => failures.push(`page error: ${error.message}`));
-        await tab.goto(`http://127.0.0.1:${http.address().port}/`);
-
-        // Qt mirrors the accessible items only once a screen reader is asked for.
-        const enable = tab.getByRole('button', { name: 'Enable Screen Reader' });
-        await enable.waitFor({ state: 'attached', timeout });
-        await enable.dispatchEvent('click');
+        await openScreen(tab, `http://127.0.0.1:${http.address().port}/`);
 
         // Pick: the browser's chooser opens from the button's press, and the test answers it.
-        const browse = await accessible(tab, 'button', 'Browse…');
+        const browse = await accessibleButton(tab, 'Browse…');
         const [chooser] = await Promise.all([tab.waitForEvent('filechooser', { timeout }), browse.click({ force: true })]);
         await chooser.setFiles({ name: kFileName, mimeType: 'application/octet-stream', buffer: bytes });
 
         // Upload: in chunks, with the progress the screen shows reaching 100 %.
-        const upload = await accessible(tab, 'button', 'Upload');
+        const upload = await accessibleButton(tab, 'Upload');
         await upload.click({ force: true });
         const sent = await textMatching(tab, /^Sent 1(\.0+)?$/);
         console.log(`progress: ${sent}`);
@@ -221,7 +257,7 @@ async function main() {
               `expected ${kFileBytes} bytes in ${kExpectedChunks} chunks, the screen says "${received}"`);
 
         // Download: the browser's own save, under the suggested name, with the server's report.
-        const download = await accessible(tab, 'button', 'Download report');
+        const download = await accessibleButton(tab, 'Download report');
         const [saved] = await Promise.all([tab.waitForEvent('download', { timeout }), download.click({ force: true })]);
         const suggested = saved.suggestedFilename();
         check(suggested === `${kFileName}.report.txt`, `the download is named "${suggested}"`);

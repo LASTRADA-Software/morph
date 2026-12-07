@@ -258,7 +258,9 @@ path. In the WebAssembly build the client therefore moves a file's bytes, not it
   the server wrote about the upload through the browser's download, under the name the screen suggests. The report
   holds the bytes, the chunks and the hash the server received, so the saved file shows the bytes crossed intact both
   ways. The client draws onto a canvas, so the test finds widgets through Qt's accessibility layer, whose elements
-  sit in the window's shadow root; a click on one is the user gesture the browser needs to open a chooser. The WASM
+  sit in the window's shadow root; a click on one is the user gesture the browser needs to open a chooser. Qt for
+  WebAssembly does not place a mirrored item on every load (it logs a "null geometry" and keeps an element no click
+  reaches), so the test loads the page again, up to three times, until every button it clicks is placed. The WASM
   workflow runs it on every change to the client.
 - **Not covered.** A `filePicker`'s `accept` and `multiple` are not carried to the backend by the view tree, so the
   browser's chooser takes any file, one at a time. A file dropped onto a `dropZone` reports whatever Qt for

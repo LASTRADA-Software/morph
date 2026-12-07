@@ -153,7 +153,16 @@ jobs:
           npx playwright install --with-deps chromium
           node file_transfer.mjs \
             --client "$GITHUB_WORKSPACE/build-wasm/examples/client" \
-            --server "$GITHUB_WORKSPACE/build-host/tests/browser/file_transfer_server"
+            --server "$GITHUB_WORKSPACE/build-host/tests/browser/file_transfer_server" \
+            --artifacts "${{ runner.temp }}/browser-artifacts"
+
+      - name: Upload the browser test's screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-file-transfer
+          path: ${{ runner.temp }}/browser-artifacts
+          if-no-files-found: ignore
 
       - name: Stage bundle
         run: |
