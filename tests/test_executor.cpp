@@ -7,26 +7,6 @@
 #include <morph/core/executor.hpp>
 #include <thread>
 
-TEST_CASE("morph::exec::ThreadPoolExecutor runs posted tasks", "[executor]") {
-    morph::exec::ThreadPoolExecutor pool{2};
-    std::atomic<int> count{0};
-    for (int i = 0; i < 10; ++i) {
-        pool.post([&] { count.fetch_add(1); });
-    }
-    // Give workers time to drain
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    REQUIRE(count.load() == 10);
-}
-
-TEST_CASE("morph::exec::ThreadPoolExecutor swallows exceptions from tasks", "[executor]") {
-    morph::exec::ThreadPoolExecutor pool{1};
-    std::atomic<bool> reached{false};
-    pool.post([] { throw std::runtime_error("boom"); });
-    pool.post([&] { reached.store(true); });
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    REQUIRE(reached.load());
-}
-
 namespace {
 
 using namespace std::chrono_literals;
@@ -44,6 +24,23 @@ bool waitFor(std::function<bool()> const& pred, std::chrono::milliseconds timeou
 }
 
 }  // namespace
+
+TEST_CASE("morph::exec::ThreadPoolExecutor runs posted tasks", "[executor]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    std::atomic<int> count{0};
+    for (int i = 0; i < 10; ++i) {
+        pool.post([&] { count.fetch_add(1); });
+    }
+    REQUIRE(waitFor([&] { return count.load() == 10; }));
+}
+
+TEST_CASE("morph::exec::ThreadPoolExecutor swallows exceptions from tasks", "[executor]") {
+    morph::exec::ThreadPoolExecutor pool{1};
+    std::atomic<bool> reached{false};
+    pool.post([] { throw std::runtime_error("boom"); });
+    pool.post([&] { reached.store(true); });
+    REQUIRE(waitFor([&] { return reached.load(); }));
+}
 
 TEST_CASE("morph::exec::ThreadPoolExecutor loses no task to a post racing a worker going to sleep",
           "[executor][pool-spin]") {
