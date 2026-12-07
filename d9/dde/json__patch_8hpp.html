@@ -123,17 +123,19 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d9/dde/json__p
 
 <p>RFC 6902 JSON Patch over a JSON value: applying one, and computing the one that turns a document into another.  
 <a href="#details">More...</a></p>
-<div class="textblock"><code>#include &lt;expected&gt;</code><br />
+<div class="textblock"><code>#include &lt;cstddef&gt;</code><br />
+<code>#include &lt;expected&gt;</code><br />
 <code>#include &lt;morph/export.hpp&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../d6/dda/value_8hpp_source.html">morph/ui/value.hpp</a>&gt;</code><br />
+<code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 </div>
 <p><a href="../../d9/dde/json__patch_8hpp_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a285013364d8767422932a87b583fac3a" id="r_a285013364d8767422932a87b583fac3a"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a285013364d8767422932a87b583fac3a">morph::ui::applyJsonPatch</a> (<a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> document, <a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;patch)</td></tr>
-<tr class="memdesc:a285013364d8767422932a87b583fac3a"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code class="param">document</code> with the RFC 6902 operations of <code class="param">patch</code> applied in order.  <br /></td></tr>
+<tr class="memitem:ab53f08d19fd7a3fc87f1887750263c1b" id="r_ab53f08d19fd7a3fc87f1887750263c1b"><td class="memItemLeft">MORPH_API std::expected&lt; <a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a>, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab53f08d19fd7a3fc87f1887750263c1b">morph::ui::applyJsonPatch</a> (<a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> document, <a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;patch, std::optional&lt; std::size_t &gt; maxBytes=std::nullopt)</td></tr>
+<tr class="memdesc:ab53f08d19fd7a3fc87f1887750263c1b"><td class="mdescLeft">&#160;</td><td class="mdescRight"><code class="param">document</code> with the RFC 6902 operations of <code class="param">patch</code> applied in order.  <br /></td></tr>
 <tr class="memitem:aaf71e20f33ae423ad7fbd3568c9a8d67" id="r_aaf71e20f33ae423ad7fbd3568c9a8d67"><td class="memItemLeft">MORPH_API <a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a>&#160;</td><td class="memItemRight"><a class="el" href="#aaf71e20f33ae423ad7fbd3568c9a8d67">morph::ui::diffJson</a> (<a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;before, <a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;after)</td></tr>
 <tr class="memdesc:aaf71e20f33ae423ad7fbd3568c9a8d67"><td class="mdescLeft">&#160;</td><td class="mdescRight">An RFC 6902 patch that turns <code class="param">before</code> into <code class="param">after</code>.  <br /></td></tr>
 </table>
@@ -143,8 +145,8 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition in file <a class="el" href="../../d9/dde/json__patch_8hpp_source.html">json_patch.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
-<a id="a285013364d8767422932a87b583fac3a" name="a285013364d8767422932a87b583fac3a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a285013364d8767422932a87b583fac3a">&#9670;&#160;</a></span>applyJsonPatch()</h2>
+<a id="ab53f08d19fd7a3fc87f1887750263c1b" name="ab53f08d19fd7a3fc87f1887750263c1b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab53f08d19fd7a3fc87f1887750263c1b">&#9670;&#160;</a></span>applyJsonPatch()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -160,7 +162,12 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>patch</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>patch</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::optional&lt; std::size_t &gt;</td>          <td class="paramname"><span class="paramname"><em>maxBytes</em></span><span class="paramdefsep"> = </span><span class="paramdefval">std::nullopt</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -171,14 +178,17 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p><code class="param">document</code> with the RFC 6902 operations of <code class="param">patch</code> applied in order. </p>
-<p>Either every operation applies and the patched document is returned, or none does and the refusal names the first one that failed. Each operation is one of <span class="tt">add</span>, <span class="tt">remove</span>, <span class="tt">replace</span>, <span class="tt">move</span>, <span class="tt">copy</span> and <span class="tt">test</span>; <span class="tt">add</span> and <span class="tt">replace</span> and <span class="tt">test</span> carry a <span class="tt">value</span>, <span class="tt">move</span> and <span class="tt">copy</span> a <span class="tt">from</span>, and every operation a <span class="tt">path</span>. The path <span class="tt">""</span> is the whole document. A path that does not exist is refused, and no intermediate container is made for it. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Either every operation applies and the patched document is returned, or none does and the refusal names the first one that failed. Each operation is one of <span class="tt">add</span>, <span class="tt">remove</span>, <span class="tt">replace</span>, <span class="tt">move</span>, <span class="tt">copy</span> and <span class="tt">test</span>; <span class="tt">add</span> and <span class="tt">replace</span> and <span class="tt">test</span> carry a <span class="tt">value</span>, <span class="tt">move</span> and <span class="tt">copy</span> a <span class="tt">from</span>, and every operation a <span class="tt">path</span>. The path <span class="tt">""</span> is the whole document. A path that does not exist is refused, and no intermediate container is made for it.</p>
+<p>Under a budget, each operation's effect on the document's length as compact JSON is estimated before it runs, from the values it puts and takes away (a <span class="tt">copy</span> is measured at its <span class="tt">from</span>), and the operation that would take the estimate past <code class="param">maxBytes</code> is refused before it is applied. A small patch therefore cannot build a large document, however many times it copies one part into another. The estimate leaves out what the writer adds beyond compact JSON, so a caller that holds the result to a written length still measures it. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">document</td><td>The document to patch, taken by value so the caller's copy is untouched. </td></tr>
     <tr><td class="paramname">patch</td><td>A JSON array of operation objects; an empty array changes nothing. </td></tr>
+    <tr><td class="paramname">maxBytes</td><td>The longest the document may grow to as compact JSON while the patch applies, or nullopt for no bound. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The patched document, or a refusal: <span class="tt">op N is not a JSON object</span> or <span class="tt">op N: ...</span> for an operation that is malformed, and <span class="tt">op N (name path): ...</span> for one that cannot be applied, with N counted from 0. A <code class="param">patch</code> that is not an array is refused with a message of its own. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The patched document, or a refusal: <span class="tt">op N is not a JSON object</span> or <span class="tt">op N: ...</span> for an operation that is malformed, <span class="tt">op N (name path): ...</span> for one that cannot be applied, and <span class="tt">op N (name path): the document
+        would be longer than B bytes</span> for one that would pass <code class="param">maxBytes</code>, with N counted from 0. A <code class="param">patch</code> that is not an array is refused with a message of its own. </dd></dl>
 
 </div>
 </div>

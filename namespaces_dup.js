@@ -1645,7 +1645,7 @@ var namespaces_dup =
         [ "identityKey", "dd/d78/host_8hpp.html#ae039bd1b0db75f60a0c9fda0fc0bd085", null ],
         [ "sameIdentity", "dd/d78/host_8hpp.html#a3c1c3dcf594607d3803ddd9217290f2a", null ],
         [ "tableInputsOf", "db/d42/interpreter_8hpp.html#abd64aae62ded3e3369dc290135a82070", null ],
-        [ "applyJsonPatch", "d9/dde/json__patch_8hpp.html#a285013364d8767422932a87b583fac3a", null ],
+        [ "applyJsonPatch", "d9/dde/json__patch_8hpp.html#ab53f08d19fd7a3fc87f1887750263c1b", null ],
         [ "diffJson", "d9/dde/json__patch_8hpp.html#aaf71e20f33ae423ad7fbd3568c9a8d67", null ],
         [ "prettyJson", "df/d1f/json__source_8hpp.html#a4afed397dcb30da64191cc0f8d9a6c09", null ],
         [ "compactJson", "df/d1f/json__source_8hpp.html#ae73e16170406d9213f57a8a81c6f959e", null ],

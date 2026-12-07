@@ -145,7 +145,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ad82cd2c549927ce74835da0a8c75d07e" id="r_ad82cd2c549927ce74835da0a8c75d07e"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ad82cd2c549927ce74835da0a8c75d07e">maxConversationBytes</a> = std::size_t{1024} * 1024</td></tr>
 <tr class="memdesc:ad82cd2c549927ce74835da0a8c75d07e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most one conversation holds; past it the oldest messages are dropped. Without it, one large result kept in a conversation would make every later request on that record too large.  <br /></td></tr>
 <tr class="memitem:a4ff5cb7f95113d323d16a26e006f1bbf" id="r_a4ff5cb7f95113d323d16a26e006f1bbf"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a4ff5cb7f95113d323d16a26e006f1bbf">maxProposalBytes</a> = std::size_t{64} * 1024</td></tr>
-<tr class="memdesc:a4ff5cb7f95113d323d16a26e006f1bbf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest patch the assistant sends to change a screen. It bounds the proposal only: the document it is applied to and the draft that results are bounded by <span class="tt"><a class="el" href="#ac2ad2de9ba65af1506900bdaf2564d75" title="The longest document the assistant is given as a draft or offered to edit, and the longest draft a tu...">maxDraftBytes</a></span>.  <br /></td></tr>
+<tr class="memdesc:a4ff5cb7f95113d323d16a26e006f1bbf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest patch the assistant sends to change a screen. It bounds the proposal only: the document it is applied to, the document while it applies and the draft that results are bounded by <span class="tt"><a class="el" href="#ac2ad2de9ba65af1506900bdaf2564d75" title="The longest document the assistant is given as a draft or offered to edit, and the longest draft a tu...">maxDraftBytes</a></span>.  <br /></td></tr>
 <tr class="memitem:ac2ad2de9ba65af1506900bdaf2564d75" id="r_ac2ad2de9ba65af1506900bdaf2564d75"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ac2ad2de9ba65af1506900bdaf2564d75">maxDraftBytes</a> = std::size_t{256} * 1024</td></tr>
 <tr class="memdesc:ac2ad2de9ba65af1506900bdaf2564d75"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest document the assistant is given as a draft or offered to edit, and the longest draft a turn carries or accepts. A turn carrying a larger draft is refused, and a larger screen is not offered for editing.  <br /></td></tr>
 <tr class="memitem:a45bb750dccc7232b36bf8d1ae352a663" id="r_a45bb750dccc7232b36bf8d1ae352a663"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a45bb750dccc7232b36bf8d1ae352a663">maxInlineDocumentBytes</a> = std::size_t{16} * 1024</td></tr>
@@ -326,9 +326,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The longest patch the assistant sends to change a screen. It bounds the proposal only: the document it is applied to and the draft that results are bounded by <span class="tt"><a class="el" href="#ac2ad2de9ba65af1506900bdaf2564d75" title="The longest document the assistant is given as a draft or offered to edit, and the longest draft a tu...">maxDraftBytes</a></span>. </p>
+<p>The longest patch the assistant sends to change a screen. It bounds the proposal only: the document it is applied to, the document while it applies and the draft that results are bounded by <span class="tt"><a class="el" href="#ac2ad2de9ba65af1506900bdaf2564d75" title="The longest document the assistant is given as a draft or offered to edit, and the longest draft a tu...">maxDraftBytes</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00057">57</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00058">58</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
@@ -346,7 +346,7 @@ Public Attributes</h2></td></tr>
 
 <p>The longest document the assistant is given as a draft or offered to edit, and the longest draft a turn carries or accepts. A turn carrying a larger draft is refused, and a larger screen is not offered for editing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00062">62</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
@@ -364,7 +364,7 @@ Public Attributes</h2></td></tr>
 
 <p>The longest document the system text carries whole. A larger one is described by an outline, and the assistant reads the rest through the screen's read tools. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
@@ -382,7 +382,7 @@ Public Attributes</h2></td></tr>
 
 <p>The refused proposals one turn may make. The turn that makes this many ends, with the last refusal told to the person, and leaves the window as it was. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00067">67</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00068">68</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
@@ -400,7 +400,7 @@ Public Attributes</h2></td></tr>
 
 <p>How long the chat waits for one extra tool's offer or handler, for the document source, or for the transcriber, to answer. Past it the call counts as failed (an offer as declined, the source as failing the turn, a transcription as failed) and a late answer is ignored, so a tool that never answers cannot hold a turn or a dictation. Zero or less: no deadline, and a transcriber that never answers holds its slots until <span class="tt">ui-chat-end</span> or the connection closing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00073">73</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00074">74</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
@@ -418,7 +418,7 @@ Public Attributes</h2></td></tr>
 
 <p>How long an untouched conversation is kept. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00075">75</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00076">76</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
@@ -436,7 +436,7 @@ Public Attributes</h2></td></tr>
 
 <p>The longest clip a person may dictate, in seconds; the client stops recording there. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00077">77</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00078">78</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
@@ -454,7 +454,7 @@ Public Attributes</h2></td></tr>
 
 <p>The largest clip the server takes, in bytes after decoding; the client stops recording before a clip would pass it. At most <span class="tt"><a class="el" href="../../dc/dc9/conversations_8hpp.html#a2eb5b7128f37d594e9d036c0bebf1a63" title="The largest dictated clip a server may accept, in bytes before base64: what fits one envelope once gr...">kMaxDictationBytes</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00081">81</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
@@ -472,7 +472,7 @@ Public Attributes</h2></td></tr>
 
 <p>Transcriptions one principal may have running across connections. One connection may have one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00083">83</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
@@ -490,7 +490,7 @@ Public Attributes</h2></td></tr>
 
 <p>How long a finished transcription stays readable before it is forgotten. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dc9/conversations_8hpp_source.html#l00085">85</a> of file <a class="el" href="../../dc/dc9/conversations_8hpp_source.html">conversations.hpp</a>.</p>
 
 </div>
 </div>
