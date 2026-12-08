@@ -315,13 +315,13 @@ requires (std::same_as&lt;detail::ConditionActionType&lt;Cond0&gt;, detail::Cond
 <tr class="memdesc:a3b81894e5b0752e560c4d21726af2731"><td class="mdescLeft">&#160;</td><td class="mdescRight">Builds a <span class="tt"><a class="el" href="../../df/db5/structmorph_1_1forms_1_1FieldMeta.html" title="Per-field presentation overrides and scalar bounds: label, help, placeholder, read-only,...">FieldMeta</a></span> for the member named by <code class="param">MemberPtr</code>, so the wire key is never restated as a string.  <br /></td></tr>
 <tr class="memitem:a6a9c6b0f07868b9478b18542088f5003" id="r_a6a9c6b0f07868b9478b18542088f5003"><td class="memTemplParams" colspan="2">template&lt;typename A&gt; </td></tr>
 <tr class="memitem:a6a9c6b0f07868b9478b18542088f5003 template"><td class="memItemLeft">constexpr void&#160;</td><td class="memItemRight"><a class="el" href="#a6a9c6b0f07868b9478b18542088f5003">morph::forms::reconcileDeclaredPrecision</a> (A &amp;action)</td></tr>
-<tr class="memdesc:a6a9c6b0f07868b9478b18542088f5003"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rounds every <span class="tt">Quantity</span> member of <code class="param">action</code> to its <b>declared</b> precision, so the stored value matches the precision the schema advertises via <span class="tt">x-decimalPlaces</span>.  <br /></td></tr>
+<tr class="memdesc:a6a9c6b0f07868b9478b18542088f5003"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rounds every <span class="tt">Quantity</span> member of <code class="param">action</code>, and of every nested aggregate in it, to its <b>declared</b> precision, so the stored value matches the precision the schema advertises via <span class="tt">x-decimalPlaces</span>.  <br /></td></tr>
 <tr class="memitem:a85e1fc53438e4be699176ce06cb74cdf" id="r_a85e1fc53438e4be699176ce06cb74cdf"><td class="memTemplParams" colspan="2">template&lt;typename A&gt; </td></tr>
 <tr class="memitem:a85e1fc53438e4be699176ce06cb74cdf template"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a85e1fc53438e4be699176ce06cb74cdf">morph::forms::checkQuantityBounds</a> (const A &amp;action)</td></tr>
-<tr class="memdesc:a85e1fc53438e4be699176ce06cb74cdf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks every <span class="tt">Quantity</span> member of <code class="param">action</code> against its unit's declared bounds (<span class="tt"><a class="el" href="../../d5/dda/structmorph_1_1units_1_1Quantity.html#a64cf21ec870fa8929edf4942421666f4" title="Pre-decode validation seam: whether the current payload falls within this field&#39;s unit-declared bound...">morph::units::Quantity::withinDeclaredBounds</a></span>, driven by the optional <span class="tt">UnitTraits&lt;E&gt;::bounds(E)</span> customisation point).  <br /></td></tr>
+<tr class="memdesc:a85e1fc53438e4be699176ce06cb74cdf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks every <span class="tt">Quantity</span> member of <code class="param">action</code>, and of every nested aggregate in it, against its unit's declared bounds (<span class="tt"><a class="el" href="../../d5/dda/structmorph_1_1units_1_1Quantity.html#a64cf21ec870fa8929edf4942421666f4" title="Pre-decode validation seam: whether the current payload falls within this field&#39;s unit-declared bound...">morph::units::Quantity::withinDeclaredBounds</a></span>, driven by the optional <span class="tt">UnitTraits&lt;E&gt;::bounds(E)</span> customisation point).  <br /></td></tr>
 <tr class="memitem:a2efd8d0c4e186eab6d6798766ce4c530" id="r_a2efd8d0c4e186eab6d6798766ce4c530"><td class="memTemplParams" colspan="2">template&lt;typename A&gt; </td></tr>
 <tr class="memitem:a2efd8d0c4e186eab6d6798766ce4c530 template"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2efd8d0c4e186eab6d6798766ce4c530">morph::forms::enforceQuantityBounds</a> (const A &amp;action)</td></tr>
-<tr class="memdesc:a2efd8d0c4e186eab6d6798766ce4c530"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs <span class="tt"><a class="el" href="#a85e1fc53438e4be699176ce06cb74cdf" title="Checks every Quantity member of action against its unit&#39;s declared bounds (morph::units::Quantity::wi...">checkQuantityBounds</a>&lt;A&gt;(action)</span> and throws <span class="tt"><a class="el" href="../../d9/d1c/structmorph_1_1forms_1_1QuantityDecodeError.html" title="Thrown when a decoded action has a Quantity field whose engaged value falls outside its unit&#39;s declar...">QuantityDecodeError</a></span> naming the first out-of-bounds field, if any. The throwing counterpart used directly on the decode path (<a class="el" href="../../d1/da2/registry_8hpp_source.html">registry.hpp</a>/bridge.hpp call sites); a caller that wants the field name without an exception uses <span class="tt"><a class="el" href="#a85e1fc53438e4be699176ce06cb74cdf" title="Checks every Quantity member of action against its unit&#39;s declared bounds (morph::units::Quantity::wi...">checkQuantityBounds</a></span> itself.  <br /></td></tr>
+<tr class="memdesc:a2efd8d0c4e186eab6d6798766ce4c530"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs <span class="tt"><a class="el" href="#a85e1fc53438e4be699176ce06cb74cdf" title="Checks every Quantity member of action, and of every nested aggregate in it, against its unit&#39;s decla...">checkQuantityBounds</a>&lt;A&gt;(action)</span> and throws <span class="tt"><a class="el" href="../../d9/d1c/structmorph_1_1forms_1_1QuantityDecodeError.html" title="Thrown when a decoded action has a Quantity field whose engaged value falls outside its unit&#39;s declar...">QuantityDecodeError</a></span> naming the path of the first out-of-bounds field, if any. The throwing counterpart used directly on the decode path (<a class="el" href="../../d1/da2/registry_8hpp_source.html">registry.hpp</a>/bridge.hpp call sites); a caller that wants the field name without an exception uses <span class="tt"><a class="el" href="#a85e1fc53438e4be699176ce06cb74cdf" title="Checks every Quantity member of action, and of every nested aggregate in it, against its unit&#39;s decla...">checkQuantityBounds</a></span> itself.  <br /></td></tr>
 <tr class="memitem:a189f23031917866a3f217aa288506601" id="r_a189f23031917866a3f217aa288506601"><td class="memTemplParams" colspan="2">template&lt;typename A&gt; </td></tr>
 <tr class="memitem:a189f23031917866a3f217aa288506601 template"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a> (const A &amp;action) noexcept</td></tr>
 <tr class="memdesc:a189f23031917866a3f217aa288506601"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether every required empty-capable member of <code class="param">action</code> is engaged (has a value).  <br /></td></tr>
@@ -376,7 +376,7 @@ Variables</h2></td></tr>
 <div class="line">    <span class="keyword">static</span> <span class="keyword">constexpr</span> std::array optionalFields{std::string_view{<span class="stringliteral">&quot;moisture&quot;</span>}};</div>
 <div class="line">    [[nodiscard]] <span class="keywordtype">bool</span> <a class="code hl_function" href="../../dd/def/query_8hpp.html#ae93ef5c4abccbddcfd26a0a68797030b">validate</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> <a class="code hl_function" href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a>(*<span class="keyword">this</span>); }</div>
 <div class="line">};</div>
-<div class="ttc" id="aforms_8hpp_html_a189f23031917866a3f217aa288506601"><div class="ttname"><a href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a></div><div class="ttdeci">constexpr bool allRequiredEngaged(const A &amp;action) noexcept</div><div class="ttdoc">Whether every required empty-capable member of action is engaged (has a value).</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l04131">forms.hpp:4131</a></div></div>
+<div class="ttc" id="aforms_8hpp_html_a189f23031917866a3f217aa288506601"><div class="ttname"><a href="#a189f23031917866a3f217aa288506601">morph::forms::allRequiredEngaged</a></div><div class="ttdeci">constexpr bool allRequiredEngaged(const A &amp;action) noexcept</div><div class="ttdoc">Whether every required empty-capable member of action is engaged (has a value).</div><div class="ttdef"><b>Definition</b> <a href="../../d4/d11/forms_8hpp_source.html#l04191">forms.hpp:4191</a></div></div>
 <div class="ttc" id="aquery_8hpp_html_ae93ef5c4abccbddcfd26a0a68797030b"><div class="ttname"><a href="../../dd/def/query_8hpp.html#ae93ef5c4abccbddcfd26a0a68797030b">morph::table::validate</a></div><div class="ttdeci">MORPH_API std::expected&lt; TableQuery, TableError &gt; validate(TableQuery query, std::span&lt; ColumnInfo const &gt; columns, QueryLimits const &amp;limits={}, std::function&lt; bool(std::string_view)&gt; const &amp;mayRead={}, std::span&lt; ColumnGroupInfo const &gt; groups={})</div><div class="ttdoc">Checks query against the table&#39;s columns and limits.</div></div>
 </div><!-- fragment --></dd></dl>
 <dl class="section user"><dt>Declaring computed fields</dt><dd>A derived, read-only field is declared with a <span class="tt">static constexpr</span> map from a destination member to its declared input members and a pure derivation: <div class="fragment"><div class="line"><span class="keyword">struct </span>LineItem {</div>
@@ -1553,7 +1553,8 @@ template&lt;typename A&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Rounds every <span class="tt">Quantity</span> member of <code class="param">action</code> to its <b>declared</b> precision, so the stored value matches the precision the schema advertises via <span class="tt">x-decimalPlaces</span>. </p>
+<p>Rounds every <span class="tt">Quantity</span> member of <code class="param">action</code>, and of every nested aggregate in it, to its <b>declared</b> precision, so the stored value matches the precision the schema advertises via <span class="tt">x-decimalPlaces</span>. </p>
+<p>The walk descends into the shapes the schema describes members of: a nested struct member, each element of a <span class="tt">std::vector</span> of them (a grid's rows), and either of those inside an engaged <span class="tt">std::optional</span> (<span class="tt">detail::forEachNested</span>).</p>
 <p>A wire payload carries each <span class="tt">Quantity</span> with its own runtime <span class="tt">dp</span>, which a client may set to anything. Left alone, the field is stored at the client's <span class="tt">dp</span>, silently contradicting the schema's <span class="tt">x-decimalPlaces</span> (which is the field's compile-time <em>declared</em> precision, <span class="tt">Quantity&lt;U, Dec&gt;::declaredDecimals</span>). Calling this on the decode path — right after <span class="tt">ActionTraits&lt;A&gt;::fromJson</span> and before dispatch — rounds each <span class="tt">Quantity</span> to <span class="tt">declaredPrecision()</span> so the two agree. <span class="tt">atDeclaredPrecision()</span> performs an <b>exact <span class="tt">Rational</span> re-rounding</b> (half away from zero, the rule the decimal formatter uses), so the value a handler stores is the value the form displays — not a finer one hidden behind a coarser tag. An empty <span class="tt">Quantity</span> is left empty; non-<span class="tt">Quantity</span> members are untouched.</p>
 <p>This is the enforcement half of the <span class="tt">x-decimalPlaces</span> contract: the schema advertises the declared precision and the dispatch path stores at that precision, rather than honouring whatever <span class="tt">dp</span> the client sent. Precision beyond the declared amount is therefore <b>discarded, not hidden</b> — that is the point, and it is why the operation normalises rather than rejects: the same call also lands on server-derived <span class="tt">Quantity</span> values (see <span class="tt">recomputeOne</span>), which routinely carry more decimals than the destination field declares. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
@@ -1568,7 +1569,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04009">4009</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04013">4013</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1597,8 +1598,8 @@ template&lt;typename A&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Checks every <span class="tt">Quantity</span> member of <code class="param">action</code> against its unit's declared bounds (<span class="tt"><a class="el" href="../../d5/dda/structmorph_1_1units_1_1Quantity.html#a64cf21ec870fa8929edf4942421666f4" title="Pre-decode validation seam: whether the current payload falls within this field&#39;s unit-declared bound...">morph::units::Quantity::withinDeclaredBounds</a></span>, driven by the optional <span class="tt">UnitTraits&lt;E&gt;::bounds(E)</span> customisation point). </p>
-<p>This is the <b>pre-decode wire validation seam</b>: called on the decode path — right after <span class="tt">ActionTraits&lt;A&gt;::fromJson</span> and <span class="tt">reconcileDeclaredPrecision</span>, before <span class="tt">recomputeAll</span>/<span class="tt">ActionValidator&lt;A&gt;::ready</span> — so a wire payload carrying a value outside a field's declared physical/unit bounds (e.g. a percentage above 100, a mass below zero) is rejected uniformly at the framework level, before an action's own <span class="tt">validate()</span> (a business-rule check, not a decode-level one) ever runs. No-op — always returns <span class="tt">std::nullopt</span> — for actions with no <span class="tt">Quantity</span> members, or whose <span class="tt">Quantity</span> members' units declare no <span class="tt">bounds()</span>: zero behaviour change, backward compatible, exactly like <span class="tt">reconcileDeclaredPrecision</span>. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
+<p>Checks every <span class="tt">Quantity</span> member of <code class="param">action</code>, and of every nested aggregate in it, against its unit's declared bounds (<span class="tt"><a class="el" href="../../d5/dda/structmorph_1_1units_1_1Quantity.html#a64cf21ec870fa8929edf4942421666f4" title="Pre-decode validation seam: whether the current payload falls within this field&#39;s unit-declared bound...">morph::units::Quantity::withinDeclaredBounds</a></span>, driven by the optional <span class="tt">UnitTraits&lt;E&gt;::bounds(E)</span> customisation point). </p>
+<p>This is the <b>pre-decode wire validation seam</b>: called on the decode path — right after <span class="tt">ActionTraits&lt;A&gt;::fromJson</span> and <span class="tt">reconcileDeclaredPrecision</span>, before <span class="tt">recomputeAll</span>/<span class="tt">ActionValidator&lt;A&gt;::ready</span> — so a wire payload carrying a value outside a field's declared physical/unit bounds (e.g. a percentage above 100, a mass below zero) is rejected uniformly at the framework level, before an action's own <span class="tt">validate()</span> (a business-rule check, not a decode-level one) ever runs. The walk descends into the shapes <span class="tt">reconcileDeclaredPrecision</span> does: a nested struct member, each element of a <span class="tt">std::vector</span> of them (a grid's rows), and either inside an engaged <span class="tt">std::optional</span>. No-op — always returns <span class="tt">std::nullopt</span> — for actions with no <span class="tt">Quantity</span> members, or whose <span class="tt">Quantity</span> members' units declare no <span class="tt">bounds()</span>: zero behaviour change, backward compatible, exactly like <span class="tt">reconcileDeclaredPrecision</span>. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">A</td><td>Action type (a reflectable aggregate). </td></tr>
   </table>
@@ -1610,9 +1611,9 @@ template&lt;typename A&gt; </div>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The wire name of the first out-of-bounds <span class="tt">Quantity</span> member encountered (in declaration order), or <span class="tt">std::nullopt</span> when every <span class="tt">Quantity</span> member is within its declared bounds (or the unit declares none). </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The path of the first out-of-bounds <span class="tt">Quantity</span> encountered (in declaration order, depth first): its wire name for a top-level member, <span class="tt">nested.mass</span> for a member of a nested struct and <span class="tt">rows[0].share</span> for a member of a vector's element; or <span class="tt">std::nullopt</span> when every <span class="tt">Quantity</span> is within its declared bounds (or the unit declares none). </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04072">4072</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04150">4150</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1641,7 +1642,7 @@ template&lt;typename A&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Runs <span class="tt">checkQuantityBounds&lt;A&gt;(action)</span> and throws <span class="tt">QuantityDecodeError</span> naming the first out-of-bounds field, if any. The throwing counterpart used directly on the decode path (<a class="el" href="../../d1/da2/registry_8hpp_source.html">registry.hpp</a>/bridge.hpp call sites); a caller that wants the field name without an exception uses <span class="tt">checkQuantityBounds</span> itself. </p>
+<p>Runs <span class="tt">checkQuantityBounds&lt;A&gt;(action)</span> and throws <span class="tt">QuantityDecodeError</span> naming the path of the first out-of-bounds field, if any. The throwing counterpart used directly on the decode path (<a class="el" href="../../d1/da2/registry_8hpp_source.html">registry.hpp</a>/bridge.hpp call sites); a caller that wants the field name without an exception uses <span class="tt">checkQuantityBounds</span> itself. </p>
 <dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">A</td><td>Action type (a reflectable aggregate). </td></tr>
@@ -1661,7 +1662,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04104">4104</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04164">4164</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1707,7 +1708,7 @@ itself valid" writes that in its own <span class="tt">validate()</span> alongsid
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when no required empty-capable field is empty. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04131">4131</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04191">4191</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1754,7 +1755,7 @@ template&lt;typename A&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when no declared bound is violated, and trivially <span class="tt">true</span> for an action that declares no <span class="tt">fieldMetadata</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04182">4182</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04242">4242</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1798,7 +1799,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04223">4223</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04283">4283</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1842,7 +1843,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04242">4242</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04302">4302</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>
@@ -1893,7 +1894,7 @@ template&lt;typename A&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04294">4294</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d11/forms_8hpp_source.html#l04354">4354</a> of file <a class="el" href="../../d4/d11/forms_8hpp_source.html">forms.hpp</a>.</p>
 
 </div>
 </div>

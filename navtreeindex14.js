@@ -1,5 +1,17 @@
 var NAVTREEINDEX14 =
 {
+"d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html":[3,0,0,28,2,49],
+"d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html#a4d6b28c105fcd235dbfc210e553b4a28":[1,0,0,1,0,47,0],
+"d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html#a4d6b28c105fcd235dbfc210e553b4a28":[3,0,0,28,2,49,0],
+"d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html#ad8313ee59dcd62e86de499d6ed5374c7":[1,0,0,1,0,47,2],
+"d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html#ad8313ee59dcd62e86de499d6ed5374c7":[3,0,0,28,2,49,2],
+"d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html#ada2636a975913aef830efc601e2e2b8f":[1,0,0,1,0,47,1],
+"d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html#ada2636a975913aef830efc601e2e2b8f":[3,0,0,28,2,49,1],
+"d3/dc8/structmorph_1_1ui_1_1author_1_1SliderOptions.html":[3,0,0,28,0,65],
+"d3/dc8/structmorph_1_1ui_1_1author_1_1SliderOptions.html#a2fa2ba334edbb93b3a38c426f2dab960":[3,0,0,28,0,65,2],
+"d3/dc8/structmorph_1_1ui_1_1author_1_1SliderOptions.html#a77fbc8af10035b471891303fdb066402":[3,0,0,28,0,65,6],
+"d3/dc8/structmorph_1_1ui_1_1author_1_1SliderOptions.html#a9c2227861afae2e28762ac8a89a0ef8c":[3,0,0,28,0,65,0],
+"d3/dc8/structmorph_1_1ui_1_1author_1_1SliderOptions.html#a9e8fd04ab28958518a70b33ca52716ed":[3,0,0,28,0,65,1],
 "d3/dc8/structmorph_1_1ui_1_1author_1_1SliderOptions.html#ad7cf91821eec6742c48e74a7ac01db64":[3,0,0,28,0,65,4],
 "d3/dc8/structmorph_1_1ui_1_1author_1_1SliderOptions.html#adcc51797dfd1bbcf57aa20afe3e2326d":[3,0,0,28,0,65,5],
 "d3/dc8/structmorph_1_1ui_1_1author_1_1SliderOptions.html#af2a8f75f27e4becfa8577992cc7c8a89":[3,0,0,28,0,65,3],
@@ -237,17 +249,5 @@ var NAVTREEINDEX14 =
 "d4/d07/structmorph_1_1forms_1_1Derived_1_1Value.html":[3,0,0,10,15,0],
 "d4/d07/structmorph_1_1forms_1_1Derived_1_1Value.html#ab3ee6231f2951f977b9ffff376f8b005":[3,0,0,10,15,0,0],
 "d4/d07/structmorph_1_1forms_1_1Derived_1_1Value.html#af67849f3cc63fc54c8e2f016a06b2971":[3,0,0,10,15,0,1],
-"d4/d08/typed__form_8hpp.html":[4,0,0,3,1,11],
-"d4/d08/typed__form_8hpp_source.html":[4,0,0,3,1,11],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html":[3,0,0,18,4],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a0d712428fa45193506db2c03b41793aa":[3,0,0,18,4,1],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a0fae273d4dbcd3c6f0a23a410516cf7c":[3,0,0,18,4,13],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a10ef7a77a5721cf872b8c2be3382afab":[3,0,0,18,4,6],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a2e72e36877b55424f38b5597a6562a6d":[3,0,0,18,4,9],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a2f431095fdb54604e0ff6a46edf2cab9":[3,0,0,18,4,2],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a374300e019ee7e66a133f35c60dd8c74":[3,0,0,18,4,15],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a4042d6d10cde25328cce8bfc25e47694":[3,0,0,18,4,3],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a538a814bdd796e082a35ba5ebe0b2e34":[3,0,0,18,4,12],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a5b0bba2d347ea69930d4166c541528fd":[3,0,0,18,4,7],
-"d4/d0b/classmorph_1_1qt_1_1QtWebSocketBackend.html#a68b32a73162878f79091c4ebbd808084":[3,0,0,18,4,11]
+"d4/d08/typed__form_8hpp.html":[4,0,0,3,1,11]
 };

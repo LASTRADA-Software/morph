@@ -249,7 +249,7 @@ var searchData=
   ['applysortedit_246',['applySortEdit',['../d0/de4/table__dialogs_8hpp.html#a4ef8d62664f9fc67e78cccf25a923ed9',1,'morph::ui']]],
   ['applysortgesture_247',['applySortGesture',['../d7/de8/table__config_8hpp.html#aa3cc702f930fa09df43bf3516dabdfbd',1,'morph::ui']]],
   ['applytheme_248',['applyTheme',['../de/d77/qt__quick_2theme_8hpp.html#a1db984d3143d21d6d6ff92dd4161b54e',1,'morph::qt_quick']]],
-  ['applyunitoverlay_249',['applyUnitOverlay',['../dc/d8a/grid_8hpp.html#aaf80b1ae3a8d8d713881d73137cde7c0',1,'morph::ui::detail']]],
+  ['applyunitoverlay_249',['applyUnitOverlay',['../d0/d01/grid__sources_8hpp.html#aaf80b1ae3a8d8d713881d73137cde7c0',1,'morph::ui::detail']]],
   ['applyview_250',['ApplyView',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209ecaf3c1afb16a20ca187a7de2dc39ec8305',1,'morph::ui']]],
   ['applyviewchange_251',['applyViewChange',['../d6/d59/view__change_8hpp.html#afee1b11a7cb3b4eecf824bd8e72b4bb0',1,'morph::table']]],
   ['applyviewoperation_252',['applyViewOperation',['../d5/d36/state__store_8hpp.html#a62f3c145ed891363b04d944e724c3234',1,'morph::table']]],

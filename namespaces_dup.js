@@ -248,8 +248,8 @@ var namespaces_dup =
           [ "memberCell", "d3/d82/form__rows_8hpp.html#a52aed97651e2ec98472cc4fbe0967d2f", null ],
           [ "perRowCell", "d3/d82/form__rows_8hpp.html#ae939d21d19fdc3b408603d8aee4737ae", null ],
           [ "readCommandLine", "de/df6/ui_2frontend_8hpp.html#aac0bfdcb4036d082eaf433c9ba09c5bd", null ],
-          [ "applyUnitOverlay", "dc/d8a/grid_8hpp.html#aaf80b1ae3a8d8d713881d73137cde7c0", null ],
-          [ "fieldText", "dc/d8a/grid_8hpp.html#ab9fb9e2d1909f020e82011a635cb7b45", null ],
+          [ "applyUnitOverlay", "d0/d01/grid__sources_8hpp.html#aaf80b1ae3a8d8d713881d73137cde7c0", null ],
+          [ "fieldText", "d0/d01/grid__sources_8hpp.html#ab9fb9e2d1909f020e82011a635cb7b45", null ],
           [ "isHexDigit", "de/d06/hex__color_8hpp.html#a400add67be79e5380e14067ea7866ef9", null ],
           [ "makeTableStates", "db/d42/interpreter_8hpp.html#adbde540b3813ca52a9752a2297953104", null ],
           [ "failureText", "db/d42/interpreter_8hpp.html#a379c06074a98491c271bd093676fd85f", null ],
@@ -1222,9 +1222,9 @@ var namespaces_dup =
           [ "Rows", "dc/d8a/grid_8hpp.html#a376c1f6392f6881e666e6caf90988e51a530f488f7a9800411efc6926ab189708", null ],
           [ "Columns", "dc/d8a/grid_8hpp.html#a376c1f6392f6881e666e6caf90988e51a168b82d33f8073018c50a4f658a02559", null ]
         ] ],
-        [ "EditMode", "dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fec", [
-          [ "Cell", "dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9feca1a66ab62bfc858b7bcf9e01aa9cd1841", null ],
-          [ "Row", "dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3", null ]
+        [ "EditMode", "d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fec", [
+          [ "Cell", "d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9feca1a66ab62bfc858b7bcf9e01aa9cd1841", null ],
+          [ "Row", "d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3", null ]
         ] ],
         [ "CloseChoice", "dd/d78/host_8hpp.html#a132a37e3f053472429b743bf0708cc0a", [
           [ "Save", "dd/d78/host_8hpp.html#a132a37e3f053472429b743bf0708cc0aac9cc8cce247e49bae79f15173ce97354", null ],
@@ -1636,9 +1636,9 @@ var namespaces_dup =
         [ "pasteMessage", "dc/d8a/grid_8hpp.html#ac95212130102e07bff91ff23caa9659c", null ],
         [ "cellReadOnly", "dc/d8a/grid_8hpp.html#a30dd2c016565f8125a991103fd5013f0", null ],
         [ "summaryScopeRows", "dc/d8a/grid_8hpp.html#a7769f082be118b6443b6213b4f1d5ef1", null ],
-        [ "formatOf", "dc/d8a/grid_8hpp.html#a28fd956aa76b3e7c111b2488a07cbffa", null ],
-        [ "makeFormGrid", "dc/d8a/grid_8hpp.html#a7ec85f1975df4cb3e0c1ce7f5ed1708d", null ],
-        [ "formGrid", "dc/d8a/grid_8hpp.html#a02af0d20263e8e93f90f82fce580fa0e", null ],
+        [ "formatOf", "d0/d01/grid__sources_8hpp.html#a28fd956aa76b3e7c111b2488a07cbffa", null ],
+        [ "makeFormGrid", "d0/d01/grid__sources_8hpp.html#a7ec85f1975df4cb3e0c1ce7f5ed1708d", null ],
+        [ "formGrid", "d0/d01/grid__sources_8hpp.html#a02af0d20263e8e93f90f82fce580fa0e", null ],
         [ "parseHexColor", "de/d06/hex__color_8hpp.html#aa5aaa5dc13f21a1bbffb4e55cc62df99", null ],
         [ "isHexColorLiteral", "de/d06/hex__color_8hpp.html#a71d8de43da6270170347deb56b5d3836", null ],
         [ "notAColorMessage", "de/d06/hex__color_8hpp.html#a9a0397484f61d51e7de339cf60ec5894", null ],

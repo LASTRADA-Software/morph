@@ -233,7 +233,7 @@ Static Public Attributes</h2></td></tr>
 <div class="textblock"><p>A grid's focus, its cell editor and its walk over a <span class="tt"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html" title="What a grid edits: its rows by view index, which a model&#39;s table holds only a window of,...">GridSource</a></span>, and the table node that shows them. </p>
 <p>The editor's text is the cell's draft, live: an opening keeps the draft the cell held, a commit closes the editor and calls <span class="tt"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#ad96a2ab94b24a6f34e7546ec969d2186" title="An edit is meant: called once per change a user commits.">GridSource::committed</a></span> once when the draft changed, and <span class="tt">Escape</span> writes the kept draft back. A paste, a fill, a clear and each row operation is one change too: it calls <span class="tt"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#ad96a2ab94b24a6f34e7546ec969d2186" title="An edit is meant: called once per change a user commits.">GridSource::committed</a></span> once, however many cells or rows it touches. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01980">1980</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00640">640</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="aa8466ddb05af5b212f055c397f410bc5" name="aa8466ddb05af5b212f055c397f410bc5"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa8466ddb05af5b212f055c397f410bc5">&#9670;&#160;</a></span>GridController()</h2>
@@ -429,7 +429,7 @@ Static Public Attributes</h2></td></tr>
 <p>The cell whose editor is open. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The cell, or none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02023">2023</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00683">683</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -566,7 +566,7 @@ Static Public Attributes</h2></td></tr>
 <p>How many refusals and notices were given: it moves on each, so one equal to the last is posted again. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02054">2054</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00714">714</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -621,7 +621,7 @@ Static Public Attributes</h2></td></tr>
 <p>The choices the latest notice offers. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The entries. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02062">2062</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00722">722</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -807,7 +807,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
 <p>The cell selection. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The range by its corners; none while no cell range is selected. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02099">2099</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00759">759</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -872,7 +872,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02111">2111</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00771">771</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -1048,7 +1048,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02171">2171</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00831">831</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -1083,7 +1083,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02177">2177</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00837">837</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -1118,7 +1118,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02181">2181</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00841">841</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -1190,7 +1190,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
 
 <p>The status line's refusal of typing on a read-only cell. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02195">2195</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00855">855</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>
@@ -1216,7 +1216,7 @@ row", enabled while the row is modified, each restoring the loaded value and the
 
 <p>The standing state while a round of derived values failed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l02197">2197</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l00857">857</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
 
 </div>
 </div>

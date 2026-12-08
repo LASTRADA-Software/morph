@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d5/d59/classmo
 <p>The cells of a model's table as a grid edits them: rows the window holds, each editable column's cells the field of its edit action, drafts and their errors held by <span class="tt"><a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html" title="Commits cell edits row by row, in order.">table::CellEdits</a></span> by row key and column.  
  <a href="#details">More...</a></p>
 
-<p><code>#include &lt;<a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>&gt;</code></p>
+<p><code>#include &lt;<a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>&gt;</code></p>
 <div class="dynheader">
 Inheritance diagram for morph::ui::ModelGridSource:</div>
 <div class="dyncontent">
@@ -137,7 +137,7 @@ Inheritance diagram for morph::ui::ModelGridSource:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:ad3abb91f3157be68cada072223dc0996" id="r_ad3abb91f3157be68cada072223dc0996"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#ad3abb91f3157be68cada072223dc0996">ModelGridSource</a> (std::shared_ptr&lt; <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html">TableRows</a> &gt; rows, <a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html">table::CellEdits</a> &amp;edits, std::vector&lt; <a class="el" href="../../d3/dbb/structmorph_1_1ui_1_1ModelColumn.html">ModelColumn</a> &gt; columns, <a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fec">EditMode</a> mode, <a class="el" href="../../dc/d4b/structmorph_1_1ui_1_1ModelGridContext.html">ModelGridContext</a> context)</td></tr>
+<tr class="memitem:ad3abb91f3157be68cada072223dc0996" id="r_ad3abb91f3157be68cada072223dc0996"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#ad3abb91f3157be68cada072223dc0996">ModelGridSource</a> (std::shared_ptr&lt; <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html">TableRows</a> &gt; rows, <a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html">table::CellEdits</a> &amp;edits, std::vector&lt; <a class="el" href="../../d3/dbb/structmorph_1_1ui_1_1ModelColumn.html">ModelColumn</a> &gt; columns, <a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fec">EditMode</a> mode, <a class="el" href="../../dc/d4b/structmorph_1_1ui_1_1ModelGridContext.html">ModelGridContext</a> context)</td></tr>
 <tr class="memdesc:ad3abb91f3157be68cada072223dc0996"><td class="mdescLeft">&#160;</td><td class="mdescRight">A model's table as a grid.  <br /></td></tr>
 <tr class="memitem:adac9760da39fa255b1ab4ab0fd4cba03" id="r_adac9760da39fa255b1ab4ab0fd4cba03"><td class="memItemLeft"><a id="adac9760da39fa255b1ab4ab0fd4cba03" name="adac9760da39fa255b1ab4ab0fd4cba03"></a>
 &#160;</td><td class="memItemRight"><b>ModelGridSource</b> (ModelGridSource const &amp;)=delete</td></tr>
@@ -191,7 +191,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a7e80026de30a294e7f1ee1d95ffd36aa" id="r_a7e80026de30a294e7f1ee1d95ffd36aa"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7e80026de30a294e7f1ee1d95ffd36aa">write</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column, std::string draft) override</td></tr>
 <tr class="memdesc:a7e80026de30a294e7f1ee1d95ffd36aa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes a user's draft into the cell: its field takes it, and the draft is held with the field's error. A draft that is the row's own value again is no draft.  <br /></td></tr>
 <tr class="memitem:ae7ffc95f75aa72563691983d85cf3a27" id="r_ae7ffc95f75aa72563691983d85cf3a27"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae7ffc95f75aa72563691983d85cf3a27">committed</a> () override</td></tr>
-<tr class="memdesc:ae7ffc95f75aa72563691983d85cf3a27"><td class="mdescLeft">&#160;</td><td class="mdescRight">An edit is meant: each cell written since the last commit is held with its encoding and, when it encodes and the cell takes edits, sent as its own request (<span class="tt"><a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9feca1a66ab62bfc858b7bcf9e01aa9cd1841" title="Each committed cell is its own request.">EditMode::Cell</a></span>) or kept for its row's request (<span class="tt"><a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span>).  <br /></td></tr>
+<tr class="memdesc:ae7ffc95f75aa72563691983d85cf3a27"><td class="mdescLeft">&#160;</td><td class="mdescRight">An edit is meant: each cell written since the last commit is held with its encoding and, when it encodes and the cell takes edits, sent as its own request (<span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9feca1a66ab62bfc858b7bcf9e01aa9cd1841" title="Each committed cell is its own request.">EditMode::Cell</a></span>) or kept for its row's request (<span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span>).  <br /></td></tr>
 <tr class="memitem:ad87d9ae10001a43fedf25b9cf0dd749f" id="r_ad87d9ae10001a43fedf25b9cf0dd749f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad87d9ae10001a43fedf25b9cf0dd749f">editorOpened</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) override</td></tr>
 <tr class="memdesc:ad87d9ae10001a43fedf25b9cf0dd749f"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's editor opened: its session is loaded with the cell, and a choice fetches its options.  <br /></td></tr>
 <tr class="memitem:a446f1c6fe007113130108e343c8ff864" id="r_a446f1c6fe007113130108e343c8ff864"><td class="memItemLeft"><a class="el" href="../../d2/d44/structmorph_1_1ui_1_1CellMarks.html">CellMarks</a>&#160;</td><td class="memItemRight"><a class="el" href="#a446f1c6fe007113130108e343c8ff864">marks</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const override</td></tr>
@@ -205,7 +205,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a5d0cc4ef996a3083baeb3b821df04fe9" id="r_a5d0cc4ef996a3083baeb3b821df04fe9"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5d0cc4ef996a3083baeb3b821df04fe9">refusal</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const override</td></tr>
 <tr class="memdesc:a5d0cc4ef996a3083baeb3b821df04fe9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why typing on a read-only cell is refused: the cell is not loaded, the row is being saved, or the row is locked, in that order.  <br /></td></tr>
 <tr class="memitem:a5045e7e3763113a3c69d135ebe88f2b3" id="r_a5045e7e3763113a3c69d135ebe88f2b3"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5045e7e3763113a3c69d135ebe88f2b3">focusRow</a> (std::optional&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt; const &amp;key) override</td></tr>
-<tr class="memdesc:a5045e7e3763113a3c69d135ebe88f2b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Focus moved: in <span class="tt"><a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span> the cells held for every other row are sent, a request per row.  <br /></td></tr>
+<tr class="memdesc:a5045e7e3763113a3c69d135ebe88f2b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Focus moved: in <span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span> the cells held for every other row are sent, a request per row.  <br /></td></tr>
 <tr class="memitem:a0cf2e0de8dd76a2fafdd0a0f351e67b0" id="r_a0cf2e0de8dd76a2fafdd0a0f351e67b0"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a0cf2e0de8dd76a2fafdd0a0f351e67b0">commitHeld</a> () override</td></tr>
 <tr class="memdesc:a0cf2e0de8dd76a2fafdd0a0f351e67b0"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">Ctrl+Enter</span>: every row's held cells are sent.  <br /></td></tr>
 <tr class="memitem:aaf2163e3b4aa2d6ad4cdd0ea013ffccd" id="r_aaf2163e3b4aa2d6ad4cdd0ea013ffccd"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aaf2163e3b4aa2d6ad4cdd0ea013ffccd">selectsCells</a> () const override</td></tr>
@@ -213,7 +213,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a5eabd08e54f4a276a97880b876989f6a" id="r_a5eabd08e54f4a276a97880b876989f6a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5eabd08e54f4a276a97880b876989f6a">followFocusWith</a> (<a class="el" href="../../da/dba/structmorph_1_1ui_1_1FocusLink.html">FocusLink</a> link) override</td></tr>
 <tr class="memdesc:a5eabd08e54f4a276a97880b876989f6a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keeps what moves the focus with a row's key.  <br /></td></tr>
 <tr class="memitem:afcde1aa9fedb260a2f508ee9e4bcdec1" id="r_afcde1aa9fedb260a2f508ee9e4bcdec1"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#afcde1aa9fedb260a2f508ee9e4bcdec1">refocusWith</a> (std::function&lt; void(<a class="el" href="../../dc/d4e/structmorph_1_1ui_1_1CellRef.html">CellRef</a> const &amp;)&gt; refocus) override</td></tr>
-<tr class="memdesc:afcde1aa9fedb260a2f508ee9e4bcdec1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keeps what brings focus back to the first refused cell of a row commit in <span class="tt"><a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span>.  <br /></td></tr>
+<tr class="memdesc:afcde1aa9fedb260a2f508ee9e4bcdec1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keeps what brings focus back to the first refused cell of a row commit in <span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span>.  <br /></td></tr>
 <tr class="memitem:a6f929409dde5860c36405856ad1ec169" id="r_a6f929409dde5860c36405856ad1ec169"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a6f929409dde5860c36405856ad1ec169">resends</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const override</td></tr>
 <tr class="memdesc:a6f929409dde5860c36405856ad1ec169"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a cell's draft was refused when its row's held cells were sent, so its next commit sends it.  <br /></td></tr>
 <tr class="inherit_header pub_methods_classmorph_1_1ui_1_1GridSource"><td colspan="2">Public Member Functions inherited from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html">morph::ui::GridSource</a></td></tr>
@@ -269,7 +269,7 @@ Static Public Attributes</h2></td></tr>
 <div class="textblock"><p>The cells of a model's table as a grid edits them: rows the window holds, each editable column's cells the field of its edit action, drafts and their errors held by <span class="tt"><a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html" title="Commits cell edits row by row, in order.">table::CellEdits</a></span> by row key and column. </p>
 <p>The rows are the window's view: <span class="tt"><a class="el" href="#a29cb45e8f2ffe045a26566a6623facce" title="The key of the row at a view position. Tracked: it answers once the row arrives.">keyAt</a></span> is empty for a row not fetched yet, which stops a walk there. <span class="tt"><a class="el" href="#a5a5d2a012720d2a92461040ecb1ab2a3" title="The decorator over the rows the mount is handed.">view()</a></span> is a decorator over the rows that sets their one change slot itself: on each change it first ends the modified marks of every row the change brought (<span class="tt"><a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html#af07b8b4746bca26e20d639e2eca47edf" title="The window fetched a row: its modified marks end, and so do the drafts its row commits settled....">table::CellEdits::rowFetched</a></span>), then calls the handler the mount set on it. The table's own edits are sent through the <span class="tt">CellEdits</span>' commit function, never as runs of the session, so they make no row busy: a cell being saved is stale, and its row takes further edits, queued behind it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01589">1589</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00994">994</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ad3abb91f3157be68cada072223dc0996" name="ad3abb91f3157be68cada072223dc0996"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad3abb91f3157be68cada072223dc0996">&#9670;&#160;</a></span>ModelGridSource()</h2>
@@ -295,7 +295,7 @@ Static Public Attributes</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fec">EditMode</a></td>          <td class="paramname"><span class="paramname"><em>mode</em></span>, </td>
+          <td class="paramtype"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fec">EditMode</a></td>          <td class="paramname"><span class="paramname"><em>mode</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -420,7 +420,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>Tells every reader of the cells that something they depend on and cannot track changed: the rows' busy and failed states. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01623">1623</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01028">1028</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -687,7 +687,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#aba74d748cea6a88b04027ac761caa1a6">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01666">1666</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01071">1071</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -812,7 +812,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a967738abf9ecdef75f265fb983bc2448">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01686">1686</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01091">1091</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1049,7 +1049,7 @@ Static Public Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>An edit is meant: each cell written since the last commit is held with its encoding and, when it encodes and the cell takes edits, sent as its own request (<span class="tt"><a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9feca1a66ab62bfc858b7bcf9e01aa9cd1841" title="Each committed cell is its own request.">EditMode::Cell</a></span>) or kept for its row's request (<span class="tt"><a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span>). </p>
+<p>An edit is meant: each cell written since the last commit is held with its encoding and, when it encodes and the cell takes edits, sent as its own request (<span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9feca1a66ab62bfc858b7bcf9e01aa9cd1841" title="Each committed cell is its own request.">EditMode::Cell</a></span>) or kept for its row's request (<span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span>). </p>
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#ad96a2ab94b24a6f34e7546ec969d2186">morph::ui::GridSource</a>.</p>
 
@@ -1236,7 +1236,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a7080400d60aa9a5328e3bb45eaf6b34d">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01751">1751</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01156">1156</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1304,7 +1304,7 @@ Static Public Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Focus moved: in <span class="tt"><a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span> the cells held for every other row are sent, a request per row. </p>
+<p>Focus moved: in <span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span> the cells held for every other row are sent, a request per row. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">key</td><td>The row focus is on now; nothing when it is on none. </td></tr>
@@ -1373,7 +1373,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a71867c6d424ee88f3fff4b8854e50a3b">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01769">1769</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01174">1174</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1410,7 +1410,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a0b3287541c7142f0f0f3c937e416b1ee">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01773">1773</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01178">1178</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1437,7 +1437,7 @@ Static Public Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Keeps what brings focus back to the first refused cell of a row commit in <span class="tt"><a class="el" href="../../dc/d8a/grid_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span>. </p>
+<p>Keeps what brings focus back to the first refused cell of a row commit in <span class="tt"><a class="el" href="../../d0/d01/grid__sources_8hpp.html#ac0516d3c180b555325b80c6a747e9fecaa70367aa7cb74e510f4f9413ccf059d3" title="A row&#39;s committed cells are collected while focus stays in the row, and sent as one request.">EditMode::Row</a></span>. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">refocus</td><td>Focuses a cell while the table has focus. </td></tr>
@@ -1447,7 +1447,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a68712d154f813118b5867daf4c3c543a">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01777">1777</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01182">1182</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1515,7 +1515,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>A held cell's refusal when its row became read-only for no reason the cell can name. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01786">1786</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01191">1191</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1541,7 +1541,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>The status line's refusal of typing on a cell not loaded yet. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01788">1788</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01193">1193</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1567,7 +1567,7 @@ Static Public Attributes</h2></td></tr>
 
 <p>The status line's refusal of typing on a measure in a unit its field cannot hold. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01790">1790</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01195">1195</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1593,12 +1593,12 @@ Static Public Attributes</h2></td></tr>
 
 <p>The status line's refusal of typing in a row another run is saving. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d8a/grid_8hpp_source.html#l01792">1792</a> of file <a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l01197">1197</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
 <hr/>The documentation for this class was generated from the following file:<ul>
-<li>morph/ui/<a class="el" href="../../dc/d8a/grid_8hpp_source.html">grid.hpp</a></li>
+<li>morph/ui/<a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a></li>
 </ul>
 </div><!-- contents -->
 </div><!-- doc-content -->

@@ -1,5 +1,7 @@
 var NAVTREEINDEX58 =
 {
+"dd/dd7/structmorph_1_1table_1_1SaveResult.html#a879d4db44ff85b7dbf90bafb382d6d2e":[3,0,0,24,91,0],
+"dd/dd7/structmorph_1_1table_1_1SaveResult.html#a9b1cd6699546ab3536c13982212c67be":[3,0,0,24,91,2],
 "dd/dd7/structmorph_1_1table_1_1SaveResult.html#acc6eb6b76d4f6f4ab4c3692ec9a5993c":[3,0,0,24,91,1],
 "dd/dd8/structmorph_1_1table_1_1ReplaceView.html":[3,0,0,24,75],
 "dd/dd8/structmorph_1_1table_1_1ReplaceView.html#a52b145ac6d22b8357dbe0702a5f7e681":[3,0,0,24,75,0],
@@ -180,12 +182,12 @@ var NAVTREEINDEX58 =
 "de/d01/qt__transcriber_8hpp.html":[4,0,0,7,5],
 "de/d01/qt__transcriber_8hpp_source.html":[4,0,0,7,5],
 "de/d02/core_2backend_8hpp_source.html":[4,0,0,1,4],
-"de/d06/hex__color_8hpp.html":[4,0,0,15,33],
+"de/d06/hex__color_8hpp.html":[4,0,0,15,34],
 "de/d06/hex__color_8hpp.html#a400add67be79e5380e14067ea7866ef9":[1,0,0,1,0,114],
 "de/d06/hex__color_8hpp.html#a71d8de43da6270170347deb56b5d3836":[1,0,0,1,765],
 "de/d06/hex__color_8hpp.html#a9a0397484f61d51e7de339cf60ec5894":[1,0,0,1,766],
 "de/d06/hex__color_8hpp.html#aa5aaa5dc13f21a1bbffb4e55cc62df99":[1,0,0,1,764],
-"de/d06/hex__color_8hpp_source.html":[4,0,0,15,33],
+"de/d06/hex__color_8hpp_source.html":[4,0,0,15,34],
 "de/d09/structmorph_1_1table_1_1detail_1_1LevelCacheAccess.html":[3,0,0,24,0,11],
 "de/d0b/transport_8hpp.html":[4,0,0,0,5],
 "de/d0b/transport_8hpp_source.html":[4,0,0,0,5],
@@ -247,7 +249,5 @@ var NAVTREEINDEX58 =
 "de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#a9264e8a16ec67f36330883f6b031bfd7":[3,0,0,28,329,4],
 "de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#a929059a2e9ada890ae15707756e71386":[1,0,0,1,328,2],
 "de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#a929059a2e9ada890ae15707756e71386":[3,0,0,28,329,2],
-"de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#aa16caf2cef35aeba99f5c506e909a099":[1,0,0,1,328,1],
-"de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#aa16caf2cef35aeba99f5c506e909a099":[3,0,0,28,329,1],
-"de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#accc5e1d411667a3e6f05047aa512a254":[1,0,0,1,328,3]
+"de/d20/classmorph_1_1ui_1_1QueueingDispatcher.html#aa16caf2cef35aeba99f5c506e909a099":[1,0,0,1,328,1]
 };

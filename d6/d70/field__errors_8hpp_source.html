@@ -209,8 +209,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d6/d70/field__
 <div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span><span class="comment">/// The same three checks, made field by field instead of answering one boolean, so a caller can attach each failure</span></div>
 <div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span><span class="comment">/// to the element that shows the field. A field fails at most one check, reported in this order: `required` (a</span></div>
 <div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span><span class="comment">/// required empty-capable field with no value), `out of range` (a `Quantity` outside its unit&#39;s bounds), `out of</span></div>
-<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span><span class="comment">/// bounds` (a declared `minimum`, `maximum` or `multipleOf` violated). The walk is as flat as theirs: only the</span></div>
-<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span><span class="comment">/// action&#39;s own top-level members.</span></div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span><span class="comment">/// bounds` (a declared `minimum`, `maximum` or `multipleOf` violated). The walk covers only the action&#39;s own</span></div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span><span class="comment">/// top-level members; `checkQuantityBounds` also descends into nested aggregates.</span></div>
 <div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span><span class="comment">///</span></div>
 <div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span><span class="comment">/// The action&#39;s own `validate()` is not consulted: it answers for the whole action, not for a field.</span></div>
 <div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span><span class="comment">/// @tparam A     Action type (a reflectable aggregate).</span></div>

@@ -1,5 +1,7 @@
 var NAVTREEINDEX53 =
 {
+"dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#ab6b9e8406f27d622f20159d1ae2f2ba6":[1,0,0,1,511,9],
+"dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#ab6b9e8406f27d622f20159d1ae2f2ba6":[3,0,0,28,512,9],
 "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#abc6a091967258120903898523f80631c":[1,0,0,1,511,13],
 "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#abc6a091967258120903898523f80631c":[3,0,0,28,512,13],
 "dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#ad35a5becbb5ed259184235829675c7dc":[1,0,0,1,511,3],
@@ -247,7 +249,5 @@ var NAVTREEINDEX53 =
 "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#a77fd1512b5a76fc738e285455f2742f7":[3,0,0,28,0,77,2],
 "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#ab22b266823bd1f460563d3776046bce3":[3,0,0,28,0,77,6],
 "dd/d11/structmorph_1_1ui_1_1author_1_1ChartOptions.html#abf5a229613c3bcd6e46c2a28ed887715":[3,0,0,28,0,77,5],
-"dd/d13/structmorph_1_1ui_1_1OptimisticDecl.html":[1,0,0,1,294],
-"dd/d13/structmorph_1_1ui_1_1OptimisticDecl.html":[3,0,0,28,295],
-"dd/d13/structmorph_1_1ui_1_1OptimisticDecl.html#a01d25deb56be8b6562f02c7741fb79b3":[1,0,0,1,294,0]
+"dd/d13/structmorph_1_1ui_1_1OptimisticDecl.html":[1,0,0,1,294]
 };

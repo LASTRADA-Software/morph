@@ -180,7 +180,7 @@ var searchData=
   ['kprincipal_177',['kPrincipal',['../d4/dde/namespacemorph_1_1ui_1_1shell__names.html#a22870e96a4170eff143abc198448e1f7',1,'morph::ui::shell_names']]],
   ['kproposescreentool_178',['kProposeScreenTool',['../d0/d7b/propose__screen_8hpp.html#a5b0d8a20491b283a41dcac3d51c545c9',1,'morph::ui::chat']]],
   ['kpruneloweredat_179',['kPruneLoweredAt',['../db/d42/interpreter_8hpp.html#aa2de76267a8222a91458a4530b03c49e',1,'morph::ui::detail']]],
-  ['kreadonlytext_180',['kReadOnlyText',['../d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a2be221a3e8394277e0fc19130b5187df',1,'morph::ui::ModelGridSource::kReadOnlyText'],['../d4/da4/classmorph_1_1ui_1_1GridController.html#a9d579ef206eb87ef4f2965ff6767256b',1,'morph::ui::GridController::kReadOnlyText']]],
+  ['kreadonlytext_180',['kReadOnlyText',['../d4/da4/classmorph_1_1ui_1_1GridController.html#a9d579ef206eb87ef4f2965ff6767256b',1,'morph::ui::GridController::kReadOnlyText'],['../d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a2be221a3e8394277e0fc19130b5187df',1,'morph::ui::ModelGridSource::kReadOnlyText']]],
   ['kreadtokentypes_181',['kReadTokenTypes',['../d9/df6/ui_2theme_8hpp.html#ad403b4e4dc551660a29a4f7b189a1c05',1,'morph::ui::detail']]],
   ['krecentmisuses_182',['kRecentMisuses',['../d9/de9/graph_8hpp.html#a365428dd69063eae903b8c358eb36e88',1,'morph::reactive::detail']]],
   ['krequired_183',['kRequired',['../dd/d39/document_8hpp.html#ae45f8af84d5bf653404e5b226dee105f',1,'morph::ui::detail']]],
