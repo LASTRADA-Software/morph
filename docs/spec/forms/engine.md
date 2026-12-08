@@ -339,7 +339,7 @@ before it.
 
 The scalar controls (every kind but an Object and an ObjectArray) are `detail::engine::scalarControl(session,
 field)` in `forms/engine/field_control.hpp`, which a grid's cell editor draws too; `form_view.hpp` includes it and
-`ui/grid.hpp`, and neither of those includes `form_view.hpp`.
+`ui/grid_sources.hpp`, and neither of those includes `form_view.hpp`.
 
 **Not supported:** a document's subtree overrides.
 

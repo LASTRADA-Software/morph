@@ -530,7 +530,8 @@ Every key is optional, and a table that names none of them is what [`table.md`](
 | `forms/derive.hpp` (new) | `DeriveOf<Action>`, `Derived`; the `derived()` field metadata and `x-derived`. |
 | `forms/engine` | `FormSession::loadDerived`, the round's debounce, sequence and row-key mapping, over `evaluate` and the derive action; per-cell snapshots of `ObjectArray` rows, `modified(path)`, `revert(path)`; `computedFields` on a row type, recomputed by `recomputeAll`; options of a `Choice` depending on its row. |
 | `ui/form_rows.hpp` (new) | `FormRowsSource`: a `DataSource` over an `ObjectArray` field's rows. |
-| `ui/grid.hpp` (new) | The cell editor host, the walk, cell-range selection and its value, paste, fill and clear, row operations; summary rows and fixed grids' lowering, with blocks. |
+| `ui/grid.hpp` (new) | The cell editor host (`GridController` over a `GridSource`), the walk, cell-range selection and its value, paste, fill and clear, row operations; summary rows. It does not include the forms engine. |
+| `ui/grid_sources.hpp` (new) | The sources that edit through a form: `FormGridSource` and `makeFormGrid`, `FixedGridSource` (fixed grids' lowering, with blocks), `ModelGridSource`. Apart from `ui/grid.hpp` because each needs the forms engine, which is a large part of what a translation unit that includes them parses. |
 | `ui/view.hpp`, `ui/mount.hpp`, `ui/backend.hpp` | The focus chain and `focusNext` / `focusPrevious`. |
 | `ui/interpreter.hpp` | The lowering of a grid, a fixed grid and an editable model column; the keys of [Document vocabulary](#document-vocabulary) and its element values. |
 | `ui/view.hpp`, `ui/mount.hpp` | Bands, spans and summary rows in the mount; the read-only, modified, stale and locked cell and row marks. |

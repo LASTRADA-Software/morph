@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "../../reactive/control.hpp"
-#include "../../ui/grid.hpp"
+#include "../../ui/grid_sources.hpp"
 #include "../../ui/view.hpp"
 #include "../../util/datetime.hpp"
 #include "../layout.hpp"
