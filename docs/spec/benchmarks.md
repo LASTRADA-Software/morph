@@ -44,10 +44,13 @@ selected by the `[.benchmark]` tag the manifest passes.
 | Binary | Needs | Suite | Measures |
 |---|---|---|---|
 | `morph_bench`, `morph_bench_alloc`, `morph_bench_instr`, `morph_bench_teardown`, `morph_bench_scaling` | | `dispatch`, `exec` | dispatch latency, allocations and instructions per call, teardown scaling, model strand throughput |
-| `morph_bench_table` | `MORPH_BUILD_UNIT_TESTS` | `table` | the table engine, wire pages, caches and window, on the calling thread and in process |
+| `morph_bench_table` | `MORPH_BUILD_UNIT_TESTS` | `table` | the table engine, wire pages, caches and window, on the calling thread and in process; an update batch of 1 and of 1,000 rows at 1,000 to 100,000 rows with no sort and with one numeric, one text and four sort keys, which is what the key columns' repair costs beyond the source write |
 | `morph_bench_table_net` | `MORPH_BUILD_NET`, `MORPH_BUILD_UNIT_TESTS` | `table-net` | the table over a socket: many clients on one view, a bounded view cache, a sort and a filter with 50 ms each way, a values list, a window waiting on a slow level |
-| `morph_bench_interpreter` | `MORPH_BUILD_UNIT_TESTS` | `interpreter` | a `ui/1` document with a table mounted on the recording backend, a rows table's sort and edit, a collection of 20,000 rows, the engine behind a rows table, the query cache, and the memory of a held rows table |
-| `morph_bench_mount` | | `mount` | mounting a table of 500 to 20,000 rows on the recording backend, a multi-cell row against a one-cell row |
+| `morph_bench_interpreter` | `MORPH_BUILD_UNIT_TESTS` | `interpreter` | a `ui/1` document with a table mounted on the recording backend, a rows table's sort and edit, a collection of 20,000 rows (its sort also records the backend operations, child moves and property writes it takes), the engine behind a rows table, the query cache, and the memory of a held rows table |
+| `morph_bench_mount` | | `mount` | mounting a table of 500 to 20,000 rows on the recording backend, a multi-cell row against a one-cell row; a column of 1,000 texts, its mount and the one signal write they all follow, with the property writes the backend logs; a keyed list of 1,000 to 20,000 rows brought into another order (reversed, one row moved, shuffled), with the child moves the backend logs |
+| `morph_bench_reactive` | | `reactive` | one computed over 10 to 10,000 sources (first read, recompute after one write) and the teardown of 1,000 to 100,000 observers of one signal, oldest first and newest first; each with the time per source or per observer, which is flat down the sweep when the cost is linear |
+| `morph_bench_startup` | `MORPH_BUILD_CLIENT`, Linux | `startup` | a local source on the recording backend from building 1, 10 and 40 screens to the first screen mounted, by phase, with the loads of screen documents counted by wrapping the loader at link time, and the share of the first frame they take |
+| `morph_bench_tui_frame` | `MORPH_BUILD_TUI` | `tui` | one terminal frame (fit, then draw) over a tree of about 50, 500 and 5,000 widgets, idle, with a spinner and with one widget changed, with the widgets measured and the measure calls counted by probe widgets |
 | `morph_bench_qt_quick_table` | `MORPH_BUILD_QT_QUICK`, `MORPH_BUILD_UNIT_TESTS` | `qt-quick` | mount time, widgets alive, frame CPU time over a 120-frame scroll and the memory of a realized row, for a rows table of 2,000 x 300 and a source table of 100,000 x 300 with the column window, on the offscreen platform and the software scene graph (set by the binary itself) |
 | `ladder_lims_bench`, `ladder_lims_bench_qt` | see [the application benchmarks](#the-application-benchmarks) | `lims`, `lims-qt` | the lims application as a whole |
 
@@ -55,6 +58,12 @@ Each binary records a wall time as a distribution of repeated runs, and every qu
 machine as a count or a size: widgets realized, rows and cells held, bytes held, views computed, requests a change
 costs. A count a benchmark records is one a second run of the same build reproduces; an RSS-derived size carries a
 `tolerance`.
+
+`morph_bench_startup` counts loads from outside the library: it links with `--wrap` on `morph::ui::loadDocumentText`
+(GNU ld and lld), so every call from the library is tallied by a function in the benchmark and forwarded to the
+loader. Nothing in `include/morph` or `src` is instrumented. A renamed or re-signed loader leaves
+the wrapped name undefined, so the link fails rather than counting nothing. `morph_bench_tui_frame` builds a tree of probe widgets that count the times they are asked
+for a natural size; the figures are the leaves' calls, and the containers' own measuring is seen through them.
 
 ### The bookmarks load benchmark
 
