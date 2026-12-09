@@ -53,7 +53,7 @@ carries enough to be read on its own.
 |---|---|---|
 | `schema` | int | `1`. A reader refuses a line with a schema it does not know rather than guess at it. |
 | `suite` | string | the subsystem: `dispatch`, `table`, `exec`, ... |
-| `case` | string | the scenario, human-readable, stable between commits — it is the comparison key |
+| `case` | string | the scenario, human-readable, stable between commits — with `metric` and `params` it is the comparison key |
 | `metric` | string | what was measured in the case: `wall`, `allocations`, `instructions`, `throughput`, `ratio`, `bytes` |
 | `unit` | string | `ms`, `us`, `ns`, `count`, `ops/s`, `bytes`, `ratio` |
 | `kind` | string | `count`, `time`, `rate` or `size` — decides how two values are compared (below) |
@@ -66,7 +66,8 @@ carries enough to be read on its own.
 | `run` | string | identifies one invocation of the runner; every line of one run shares it |
 | `commit`, `build_type`, `compiler`, `os`, `host`, `timestamp` | string | where the figure came from |
 
-`(suite, case, metric)` is the identity of a series. Two lines with the same
+`(suite, case, metric, params)` is the identity of a series: one scenario
+measured at 1, 4 and 8 threads is three series. Two lines with the same
 identity and the same `run` are the same measurement repeated; the reader
 keeps the last.
 
@@ -94,7 +95,7 @@ writes nothing, so running one benchmark by hand is unchanged.
 
 ## Comparing two runs
 
-`compare.py OLD NEW` pairs series by identity and prints one Markdown table per
+`compare.py OLD NEW` pairs series by identity (taking the newest record of each when a file holds several runs) and prints one Markdown table per
 suite. How a pair is judged depends on `kind`:
 
 | kind | Verdict |
