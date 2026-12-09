@@ -897,6 +897,7 @@ jobs:
           log="$RUNNER_TEMP/configure.log"
           for attempt in 1 2 3; do
             ${IN_IMAGE} cmake --preset bench \
+              -DMORPH_BUILD_NET=ON \
               -DMORPH_BUILD_QT=ON \
               -DMORPH_BUILD_QT_QUICK=ON \
               -DMORPH_BUILD_EXAMPLES=ON \
