@@ -52,13 +52,15 @@ selected by the `[.benchmark]` tag the manifest passes.
 | `morph_bench_ws_frame` | `MORPH_BUILD_NET` | `ws-frame` | one WebSocket frame of 64 bytes to 1 MiB: encode (masked and unmasked) against a plain copy of the same bytes, decode, and the time per frame of draining 100 to 10,000 buffered frames, with allocations per frame |
 | `morph_bench_ws_roundtrip` | `MORPH_BUILD_NET` | `ws-roundtrip` | the latency distribution of one small request and reply over a loopback WebSocket, one call at a time |
 | `morph_bench_offline_drain` | `MORPH_BUILD_OFFLINE_SQLITE`, POSIX | `offline` | enqueueing, draining and draining after one refusal per item a backlog of 100, 1,000 and 10,000 items through the in-memory, file and SQLite (`synchronous` normal and full) queues: time, items per second, syncs to the file system per item, and for the file queue bytes written per item |
-| `morph_bench_table_net` | `MORPH_BUILD_NET`, `MORPH_BUILD_UNIT_TESTS` | `table-net` | the table over a socket: many clients on one view, a bounded view cache, a sort and a filter with 50 ms each way, a values list, a window waiting on a slow level |
+| `morph_bench_table_net` | `MORPH_BUILD_NET`, `MORPH_BUILD_UNIT_TESTS` | `table-net` | the table over a socket: many clients on one view, a bounded view cache, a sort and a filter with 50 ms each way, a values list, a window waiting on a slow level; the view cache is bounded to 8 MiB, so fifty views evict one another and every request that shares a view computes it once |
 | `morph_bench_interpreter` | `MORPH_BUILD_UNIT_TESTS` | `interpreter` | a `ui/1` document with a table mounted on the recording backend, a rows table's sort and edit, a collection of 20,000 rows (its sort also records the backend operations, child moves and property writes it takes), the engine behind a rows table, the query cache, and the memory of a held rows table |
 | `morph_bench_mount` | | `mount` | mounting a table of 500 to 20,000 rows on the recording backend, a multi-cell row against a one-cell row; a column of 1,000 texts, its mount and the one signal write they all follow, with the property writes the backend logs; a keyed list of 1,000 to 20,000 rows brought into another order (reversed, one row moved, shuffled), with the child moves the backend logs |
 | `morph_bench_reactive` | | `reactive` | one computed over 10 to 10,000 sources (first read, recompute after one write) and the teardown of 1,000 to 100,000 observers of one signal, oldest first and newest first; each with the time per source or per observer, which is flat down the sweep when the cost is linear |
 | `morph_bench_startup` | `MORPH_BUILD_CLIENT`, Linux | `startup` | a local source on the recording backend from building 1, 10 and 40 screens to the first screen mounted, by phase, with the loads of screen documents counted by wrapping the loader at link time, and the share of the first frame they take |
 | `morph_bench_tui_frame` | `MORPH_BUILD_TUI` | `tui` | one terminal frame (fit, then draw) over a tree of about 50, 500 and 5,000 widgets, idle, with a spinner and with one widget changed, with the widgets measured and the measure calls counted by probe widgets |
 | `morph_bench_qt_quick_table` | `MORPH_BUILD_QT_QUICK`, `MORPH_BUILD_UNIT_TESTS` | `qt-quick` | mount time, widgets alive, frame CPU time over a 120-frame scroll and the memory of a realized row, for a rows table of 2,000 x 300 and a source table of 100,000 x 300 with the column window, on the offscreen platform and the software scene graph (set by the binary itself) |
+| `morph_bench_qt_quick_rows` | `MORPH_BUILD_QT_QUICK`, `MORPH_BUILD_UNIT_TESTS` | `qt-quick` | a `rows` table of 20,000 and a collection of 20,000 mounted from a document (header click and rename to the frame, the list's reply, a sort); the cost of a scroll step against the rows the table has measured, for a document table and for a table the author's code gives; a table below the threshold at 100 to 400 rows (mount, sort, one row added, removed, moved, the rows reversed, every row removed) |
+| `morph_bench_qt_quick_layout` | `MORPH_BUILD_QT_QUICK`, `MORPH_BUILD_UNIT_TESTS` | `qt-quick` | a stack and a grid of 50 to 400 children (mount, one child hidden and shown, the window resized, `place()` calls queued to the event loop), and 1,000 texts, short and wrapping |
 | `ladder_lims_bench`, `ladder_lims_bench_qt` | see [the application benchmarks](#the-application-benchmarks) | `lims`, `lims-qt` | the lims application as a whole |
 
 Each binary records a wall time as a distribution of repeated runs, and every quantity that does not depend on the
@@ -252,7 +254,7 @@ python3 scripts/bench/wasm_run.py build-qt -o wasm-qt.jsonl --build-type MinSize
 |---|---|
 | `first frame: <page>` | `since_navigation` (fetch, compile and instantiate the module, then the first frame) and `since_main` (time) |
 | `<table>: mount` | `mount` (time, one sample), `realized_rows` (count) |
-| `U1: rows 20000`, `U2: rows 20000` | `handler` (click to the end of the owner's work) and `frame` (click to the frame showing the result), time, one sample each; no record when the first row did not change |
+| `U1: rows 20000`, `U2: rows 20000` | `handler` (click to the end of the owner's work) and `frame` (click to the frame showing the result), time, one sample each; the page reports `failed:` when the first row has not changed after 600 frames |
 | each scroll | `work` (per-frame work, one sample per frame, `gate` at the p50 budget of 8 ms) and `interval` (time between two swapped frames) |
 
 Each page reports `failed:` for a guard of its own, for an exception that escapes `main` and for a stall of two
@@ -266,6 +268,68 @@ on `work` is drawn by the report and read by nothing. A time to the first frame 
 
 The pages run on the software scene graph over SwiftShader WebGL, so their frame times are a CPU figure for the
 machine they ran on, and say nothing about a GPU.
+
+### WebAssembly build flags
+
+`scripts/bench/wasm_flags.py VARIANT...` configures one build tree of `morph_bench_table` per flag set under
+`build/wasm-flags/`, runs it under Node, and writes the records with the param `flags=<variant>` plus a size record
+of the variant's `.wasm`. `--list` prints the variants and their CMake options; `--no-run` only builds. The exception
+model is the cache variable `MORPH_WASM_EXCEPTIONS` (`js`, the default, is `-fexceptions`; `wasm` is
+`-fwasm-exceptions`).
+
+| Variant | Differs from `demo` | `.wasm` bytes | Median time against `demo` (geometric mean of the cases, range) |
+|---|---|---:|---|
+| `demo` | `MinSizeRel` (`-Os`), JavaScript exceptions, no LTO: what the demo workflow builds | 3,613,947 | 1.00 |
+| `demo+asyncify` | `-sASYNCIFY` at link time, which the client needs | 6,237,966 | 1.04 (0.41 to 2.22) |
+| `demo+wasm-exceptions` | `-fwasm-exceptions` | 3,112,628 | 0.60 (0.06 to 1.63) |
+| `demo+lto` | `-flto` | 3,408,947 | 1.03 (0.21 to 1.81) |
+| `O2` | `Release` with `-O2` | 4,357,084 | 0.90 (0.42 to 2.04) |
+| `O3` | `Release` (`-O3`) | 4,331,869 | 0.76 (0.30 to 1.36) |
+
+One run of each, 60 to 65 time cases paired by identity, on a shared workstation, so the ranges are wide and a
+single case moves by a factor of two between two runs of the same build; the geometric mean is the figure to read, and
+only the size column is exact. What follows from them:
+
+- Asyncify adds 73% to the module. Its time is within the noise.
+- Native WebAssembly exceptions make the module 14% smaller and the benchmark's time lower. Why is inferred, not measured: JavaScript
+  exceptions unwind through the JavaScript runtime, which every refusal and failed call the benchmark throws pays for.
+- `-Os` gives the smallest module of the optimization levels, `-O3` the fastest, and `-O2` sits between them at the
+  size of `-O3`.
+- LTO shrinks the module by 6% and does not make it faster.
+
+Two combinations do not build, and they are the ones the Qt client would need:
+
+- **`-fwasm-exceptions` against the Qt for WebAssembly kit.** The `wasm_singlethread` 6.10.0 kit is built with
+  JavaScript exceptions (`-fexceptions`) and has its `wasm-exceptions` and JSPI features off. Every object and
+  library of a link must use one model, so a morph target with `-fwasm-exceptions` does not link against it; only a
+  build without Qt, such as the table benchmark, can use the option. Moving the client to it needs a Qt kit built with
+  `-feature-wasm-exceptions`.
+- **`-sASYNCIFY` with `-fwasm-exceptions`.** `wasm-opt --asyncify` stops with `UNREACHABLE executed at
+  Asyncify.cpp:1146`, and `em++` warns beforehand that "ASYNCIFY=1 is not compatible with -fwasm-exceptions". The
+  client uses Asyncify, so the pair is closed to it for now.
+
+## Qt Quick rows and layout
+
+`morph_bench_qt_quick_rows` and `morph_bench_qt_quick_layout` mount documents on the offscreen platform and the
+software scene graph, as `morph_bench_qt_quick_table` does. A time runs from the change to the end of the frame that
+follows it; every quantity a second run reproduces is a count and gates. Param names carry the scaling dimension, so
+a sweep is one series per size.
+
+| Case | Params | Metrics |
+|---|---|---|
+| `U1`, `U2`, `U5` | | click to handler and to frame, `rows realized`; U5 is a collection of 20,000 with the list's reply and a sort |
+| `R1 scroll step against rows measured` | `table` (`document` or `authored`), `rows`, `rows per step`, `rows scrolled`, `pass` | time per scroll step and per frame (p50), `rows measured` (count, tolerance 5%) |
+| `R2 rows table below the threshold: <change>` | `table`, `rows`, `columns` | time, and `rows realized` at mount |
+| `L1 stack`, `L2 grid` | `container`, `children` | mount, one child hidden and shown, the window resized; `widgets alive`; for the grid `queued place calls`, the events the mount (and a toggle) post to the event loop |
+| `L3 texts` | `texts`, `kind` | the mount of 1,000 texts, short or wrapping; `widgets alive` |
+
+A `rows` table of a document goes through the table engine as a source table: it measures no rows (`rows measured` is
+0 throughout) and a scroll step costs the same at every depth. The cost the scroll step has against measured rows is
+that of a table built from the author's code (`table=authored`), whose measured rows grow with the rows scrolled, so
+the authored table is measured at 2,000 rows with a step of 40 rows.
+
+The `place()` calls that run synchronously are not countable from outside the backend; the count is the calls that
+reach the event loop.
 
 ## Sizes
 
