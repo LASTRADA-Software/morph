@@ -888,8 +888,9 @@ jobs:
           probe-compiler: clang++-${{ env.CLANG_VERSION }}
 
       # The lims benchmarks need the ladder and Qt Quick on top of the preset.
-      # MORPH_BUILD_UNIT_TESTS=OFF: the unit suites are not benchmarks and were
-      # most of the compiles.
+      # The unit tests stay on: the table benchmark is built from their
+      # fixtures, and a benchmark that silently stopped being built would show
+      # up in the comparison as a removed series, not as a failure.
       - name: Configure (bench preset, lims benchmarks on)
         run: |
           set -euo pipefail
@@ -901,7 +902,6 @@ jobs:
               -DMORPH_BUILD_EXAMPLES=ON \
               -DMORPH_BUILD_LADDER=ON \
               -DMORPH_LADDER_RUNGS=all \
-              -DMORPH_BUILD_UNIT_TESTS=OFF \
               -DMORPH_LINK_JOBS=1 \
               -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
               -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} 2>&1 | tee "$log"
