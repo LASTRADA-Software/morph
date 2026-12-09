@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Run every benchmark a build registered and collect one result file.
 
-    run.py BUILD_DIR [-o results.jsonl] [--filter REGEX] [--timeout SECONDS] [--list]
+    run.py BUILD_DIR [-o results.jsonl] [--filter REGEX] [--timeout SECONDS] [--list] [--valgrind]
 
 Reads BUILD_DIR/tests/bench/bench_manifest.json (written by
 morph_add_benchmark), runs each binary with the arguments it was registered
 with, and stamps every record with one run id, the checkout's commit and the
 host. A binary that exits non-zero is reported and the run continues; the exit
 status is 1 if any binary failed or the run wrote no record at all, and 0 otherwise (exit 77, "nothing could be
-measured here", counts as skipped). See docs/spec/benchmarks.md.
+measured here", counts as skipped). With --valgrind only the benchmarks that registered valgrind arguments run, each under
+callgrind with instrumentation off outside the regions the binary brackets, and the records are retired-instruction
+counts alone. See docs/spec/benchmarks.md.
 """
 
 from __future__ import annotations
@@ -18,8 +20,10 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -48,6 +52,17 @@ def command_for(entry: dict) -> list[str]:
     return [*prefix, path, *entry.get("args", [])]
 
 
+def valgrind_command(entry: dict, out_pattern: str) -> list[str]:
+    """The command that runs a manifest entry's instruction cases under callgrind.
+
+    Instrumentation starts off, so only the regions the binary brackets with client requests are counted, and
+    `out_pattern` is where callgrind writes one file per dump, which the binary reads back."""
+    return [
+        "valgrind", "--tool=callgrind", "--instr-atstart=no", "--quiet", f"--callgrind-out-file={out_pattern}",
+        entry["path"], *entry["valgrind_args"],
+    ]
+
+
 def checkout_commit(start: Path) -> str:
     try:
         out = subprocess.run(
@@ -69,6 +84,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=1800, help="per-binary timeout in seconds")
     parser.add_argument("--append", action="store_true", help="append to the output file instead of replacing it")
     parser.add_argument("--list", action="store_true", help="print the manifest and exit")
+    parser.add_argument("--valgrind", action="store_true",
+                        help="run the benchmarks that registered valgrind arguments under callgrind, for "
+                             "instruction counts that do not depend on the machine")
     args = parser.parse_args(argv)
 
     try:
@@ -78,9 +96,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     pattern = re.compile(args.filter)
     entries = [e for e in entries if pattern.search(e["name"])]
+    if args.valgrind:
+        entries = [e for e in entries if e.get("valgrind_args")]
+        if not args.list and shutil.which("valgrind") is None:
+            print("run.py: --valgrind needs valgrind on PATH", file=sys.stderr)
+            return 2
     if args.list:
         for entry in entries:
-            print(entry["name"], *entry.get("args", []))
+            print(entry["name"], *(entry["valgrind_args"] if args.valgrind else entry.get("args", [])))
         return 0
     if not entries:
         print("run.py: no benchmark matches", file=sys.stderr)
@@ -99,9 +122,16 @@ def main(argv: list[str] | None = None) -> int:
         MORPH_BENCH_HOST=env.get("MORPH_BENCH_HOST") or platform.node() or "unknown",
     )
 
+    callgrind_dir = tempfile.mkdtemp(prefix="bench-callgrind-") if args.valgrind else None
     failed, skipped = [], []
     for entry in entries:
-        command = command_for(entry)
+        if callgrind_dir is not None:
+            out_pattern = os.path.join(callgrind_dir, "cg.%p.out")
+            env["MORPH_BENCH_CALLGRIND_OUT"] = out_pattern
+            env["MORPH_BENCH_INSTRUCTIONS_ONLY"] = "1"
+            command = valgrind_command(entry, out_pattern)
+        else:
+            command = command_for(entry)
         print(f"── {entry['name']}", flush=True)
         began = time.monotonic()
         try:
@@ -123,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
             why = f"timed out after {args.timeout:.0f} s" if code is None else f"exit {code}"
             print(f"   FAILED ({why})", flush=True)
 
+    if callgrind_dir is not None:
+        shutil.rmtree(callgrind_dir, ignore_errors=True)
     try:
         records = [r for r in benchlib.load(output) if r["run"] == run_id]
     except benchlib.BenchFormatError as error:

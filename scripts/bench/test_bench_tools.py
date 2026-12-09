@@ -319,6 +319,69 @@ class RunTest(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("MORPH_BUILD_BENCHMARKS", result.stderr)
 
+    def valgrind_rig(self, tmp: str):
+        """A build directory with one benchmark that registered valgrind arguments, one that did not, and a stand-in
+        `valgrind` that drops its own options and runs the command that follows."""
+        build = Path(tmp) / "build"
+        (build / run.MANIFEST.parent).mkdir(parents=True)
+        counted = self.fake_benchmark(build, "counted", """
+            import json, os, sys
+            rec = {"schema": 1, "suite": "s", "case": " ".join(sys.argv[1:]), "metric": "instructions per op",
+                   "unit": "instructions", "kind": "count", "better": "lower", "value": 1, "n": 1,
+                   "params": {"counter": "callgrind", "only": os.environ.get("MORPH_BENCH_INSTRUCTIONS_ONLY", ""),
+                              "pattern": os.environ.get("MORPH_BENCH_CALLGRIND_OUT", "").endswith("cg.%p.out")},
+                   "run": os.environ["MORPH_BENCH_RUN"], "commit": "c", "host": "h", "timestamp": "2026-12-09T10:00:00Z"}
+            open(os.environ["MORPH_BENCH_OUT"], "a").write(json.dumps(rec) + "\\n")
+        """)
+        plain = self.fake_benchmark(build, "plain", "import sys; sys.exit(3)\n")
+        manifest = {"benchmarks": [
+            {"name": "a_counted", "path": str(counted), "args": ["[.benchmark]"], "valgrind_args": ["[instructions]"]},
+            {"name": "b_plain", "path": str(plain), "args": []},
+        ]}
+        (build / run.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir()
+        self.fake_benchmark(bin_dir, "valgrind", """
+            import os, sys
+            rest = [a for a in sys.argv[1:] if not a.startswith("--")]
+            os.execv(rest[0], rest)
+        """)
+        return build, bin_dir
+
+    def test_valgrind_runs_only_the_benchmarks_that_registered_arguments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build, bin_dir = self.valgrind_rig(tmp)
+            out = build / "out.jsonl"
+            env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+            quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, check=False)
+            result = subprocess.run([sys.executable, str(HERE / "run.py"), str(build), "--valgrind", "-o", str(out)], **quiet)
+            self.assertEqual(result.returncode, 0)
+            (record_,) = benchlib.load(out)
+            self.assertEqual(record_["case"], "[instructions]")
+            self.assertEqual(record_["params"]["only"], "1")
+            self.assertTrue(record_["params"]["pattern"])
+            listed = subprocess.run([sys.executable, str(HERE / "run.py"), str(build), "--valgrind", "--list"],
+                                    capture_output=True, text=True, env=env, check=False)
+            self.assertEqual(listed.stdout.split(), ["a_counted", "[instructions]"])
+
+    def test_valgrind_without_the_tool_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build, _ = self.valgrind_rig(tmp)
+            env = dict(os.environ, PATH=str(Path(tmp) / "empty"))
+            result = subprocess.run([sys.executable, str(HERE / "run.py"), str(build), "--valgrind"],
+                                    capture_output=True, text=True, env=env, check=False)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("valgrind", result.stderr)
+
+    def test_the_valgrind_command_names_the_output_pattern(self):
+        command = run.valgrind_command({"path": "/b/x", "valgrind_args": ["[instructions]"]}, "/t/cg.%p.out")
+        self.assertEqual(command[0], "valgrind")
+        self.assertIn("--tool=callgrind", command)
+        self.assertIn("--instr-atstart=no", command)
+        self.assertIn("--callgrind-out-file=/t/cg.%p.out", command)
+        self.assertEqual(command[-2:], ["/b/x", "[instructions]"])
+
+
 class DropParamTest(unittest.TestCase):
     def test_series_that_differ_only_in_a_dropped_param_pair_up(self):
         native = record(params={"rows": 1000}, median=10.0, value=10.0, p10=9.9, p90=10.1)

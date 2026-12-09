@@ -475,6 +475,21 @@ public:
         write(metric, unit, "count", "lower", {value}, tolerance);
     }
 
+    /// Records retired instructions per operation as a count, tagged with the counter that produced them.
+    /// @param metric Metric name.
+    /// @param value Instructions per operation.
+    /// @param source The counter's name (`perf` or `callgrind`), carried as the `counter` parameter of this record
+    ///        alone: counts from two counters are different series.
+    /// @param tolerance Relative band within which a change is not a regression.
+    void instructions(std::string const& metric, double value, std::string_view source,
+                      std::optional<double> tolerance = std::nullopt) {
+        std::string encoded;
+        detail::appendString(encoded, source);
+        _params.emplace_back("counter", std::move(encoded));
+        write(metric, "instructions", "count", "lower", {value}, tolerance);
+        _params.pop_back();
+    }
+
     /// Records a size; lower is better.
     /// @param metric Metric name.
     /// @param value The figure.
