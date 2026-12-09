@@ -26,7 +26,7 @@ endif()
 if(DEFINED AF_SANITIZER)
     apply_sanitizers(morph_bench_ws_frame ${AF_SANITIZER})
 endif()
-morph_add_benchmark(morph_bench_ws_frame ARGS "[.benchmark]")
+morph_add_benchmark(morph_bench_ws_frame ARGS "[.benchmark]" VALGRIND_ARGS "[instructions]")
 
 # One small request and its reply over a loopback WebSocket, call by call.
 add_executable(morph_bench_ws_roundtrip bench_ws_roundtrip.cpp)

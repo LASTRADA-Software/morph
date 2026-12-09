@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "bench/bench_harness.hpp"
+#include "bench/bench_instruction_meter.hpp"
 #include "forms_engine_support.hpp"
 #include "qt_quick/wide_rows_document.hpp"
 #include "table/wide_table_model.hpp"
@@ -922,4 +923,83 @@ TEST_CASE("interpreter bench: a third sort key on 100,000 rows", "[.benchmark][i
     }
     printRow("D7: Shift-click a third key, click to settled", kRows, spreadOf(adds));
     recordCount("D7: Shift-click a third key, click to settled", kRows, "realized rows", realizedRows);
+}
+
+// Retired instructions on the interpreter: a document mounted, a state change re-running the bound texts, and a
+// collection of 5,000 rows mounted from a reply and then sorted from its header. Each region runs on a harness built
+// before it; a failed check inside a region aborts, because Catch's assertion machinery would be counted.
+TEST_CASE("interpreter bench: instructions per mount, state change, collection mount and sort",
+          "[.benchmark][interpreter][instructions]") {
+    auto const check = [](bool ok) {
+        if (!ok) {
+            std::abort();
+        }
+    };
+    std::string const doc = benchDocument(200);
+    {
+        morph::bench::Case bench{"interpreter", "instructions of a document with a table"};
+        bench.param("rows", 200);
+        morph::bench::recordInstructions(
+            bench, "instructions per mount", 1, morph::bench::kDefaultInstructionTolerance,
+            [] { return std::make_unique<Harness>(); },
+            [&](std::unique_ptr<Harness>& h) {
+                auto const screen = h->mount(doc);
+                check(leafWidgets(*h) > 0);
+            });
+        struct Mounted {
+            Harness h;
+            std::unique_ptr<ui::Screen> screen;
+            int bump = 0;
+        };
+        constexpr int kClicks = 100;
+        morph::bench::recordInstructions(
+            bench, "instructions per state change", kClicks, morph::bench::kDefaultInstructionTolerance,
+            [&] {
+                auto mounted = std::make_unique<Mounted>();
+                mounted->screen = mounted->h.mount(doc);
+                mounted->bump = mounted->h.byTestId("Button", "bump");
+                return mounted;
+            },
+            [&](std::unique_ptr<Mounted>& mounted) {
+                for (int i = 0; i < kClicks; ++i) {
+                    mounted->h.backend.click(mounted->bump);
+                    mounted->h.settle();
+                }
+            });
+    }
+    constexpr std::size_t kRows = 5000;
+    bench::WideTableSource const source{{.rows = kRows, .columns = 30, .seed = 1}};
+    std::string const original = listReply(source, 0);
+    constexpr std::string_view kDocument = R"({
+  "vocab": "ui/1", "id": "bench",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "view": { "kind": "collection", "model": "sample", "action": "Lims_ListSamples" } })";
+    struct Collection {
+        Harness h;
+        std::unique_ptr<ui::Screen> screen;
+    };
+    auto const mounted = [&] {
+        auto collection = std::make_unique<Collection>();
+        collection->screen = collection->h.mount(kDocument);
+        return collection;
+    };
+    morph::bench::Case bench{"interpreter", "instructions of a collection"};
+    bench.param("rows", kRows);
+    morph::bench::recordInstructions(
+        bench, "instructions per collection mount", 1, morph::bench::kDefaultInstructionTolerance, mounted,
+        [&](std::unique_ptr<Collection>& collection) {
+            collection->h.reply(collection->h.dispatcher.last("Lims_ListSamples"), original);
+        });
+    morph::bench::recordInstructions(
+        bench, "instructions per collection sort", 1, morph::bench::kDefaultInstructionTolerance,
+        [&] {
+            auto collection = mounted();
+            collection->h.reply(collection->h.dispatcher.last("Lims_ListSamples"), original);
+            return collection;
+        },
+        [&](std::unique_ptr<Collection>& collection) {
+            int const table = collection->h.byTestId("Table", "collection_rows");
+            collection->h.backend.clickHeader(table, 1, ui::HeaderClick::Plain);
+            collection->h.settle();
+        });
 }

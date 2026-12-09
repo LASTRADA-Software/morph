@@ -240,7 +240,7 @@ int run(bool baseline, double budget) {
         if (budget > 0.0) {
             record.gateMax(budget);
         }
-        record.count("instructions", perCall, "count", 0.10);
+        record.instructions("instructions", perCall, "perf", 0.10);
     }
     if (budget > 0.0) {
         if (perCall > budget) {

@@ -34,6 +34,7 @@
 
 #include "bench/bench_alloc_counter.hpp"
 #include "bench/bench_harness.hpp"
+#include "bench/bench_instruction_meter.hpp"
 #include "bench/bench_remote_rig.hpp"
 
 // External linkage, so glaze can mangle the reflected type names.
@@ -159,5 +160,61 @@ TEST_CASE("session benchmark: executes per second with and without a signing aut
         std::println("{:<8} {:.0f} executes per second, {:.2f} allocations per call", kind,
                      morph::bench::summarize(samples).median,
                      static_cast<double>(counted.allocations) / kCountedCalls);
+    }
+}
+
+// The execute's tolerance is the spread measured between runs of one binary over 20 runs on the hardware (4% without
+// an authorizer, 9.5% with) and 10 under Valgrind (2.3%): the two pool threads' wake-ups land in the region unevenly.
+// Retired instructions per token verification, and per remote execute with and without the signing authorizer. The
+// execute runs the server on its pool, so the meter is opened before the rig builds the pool and counts the pool's
+// threads too; the calls are made one at a time and the region ends when the strands have finished what a reply
+// leaves.
+TEST_CASE("session benchmark: instructions per admit and per execute", "[.benchmark][session][instructions]") {
+    constexpr int kCalls = 200;
+    {
+        auto const authorizer = signingAuthorizer();
+        ::morph::session::Context session;
+        session.token = signedToken();
+        session.requestId = "0f8fad5b-d9cb-469f-a165-70867728950e";
+        morph::bench::Case bench{"session", "authorizer admit"};
+        bench.param("token bytes", session.token.size());
+        morph::bench::recordInstructions(
+            bench, "instructions per admit", kCalls, morph::bench::kDefaultInstructionTolerance, [&] {
+                bool allowed = true;
+                for (int i = 0; i < kCalls; ++i) {
+                    allowed = allowed && authorizer->admit(session, "Bench_AuthModel", "Bench_AuthPing").allowed;
+                }
+                if (!allowed) {
+                    std::abort();
+                }
+            });
+    }
+    std::string const token = signedToken();
+    for (std::string_view const kind : {"none", "signing"}) {
+        morph::bench::Case bench{"session", "remote execute with a signed token"};
+        bench.param("authorizer", kind);
+        struct State {
+            std::unique_ptr<morph::bench::RemoteRig> rig;
+            std::string message;
+        };
+        morph::bench::recordInstructions(
+            bench, "instructions per execute", kCalls,
+            kind == "none" ? morph::bench::InstructionTolerance{.perf = 0.1, .callgrind = 0.06}
+                           : morph::bench::InstructionTolerance{.perf = 0.2, .callgrind = 0.06},
+            [&] {
+                State state;
+                state.rig = std::make_unique<morph::bench::RemoteRig>("Bench_AuthModel",
+                                                                      kind == "none" ? nullptr : signingAuthorizer());
+                state.message = executeMessage(state.rig->instance(), token);
+                state.rig->call(state.message);
+                state.rig->quiesce();
+                return state;
+            },
+            [](State& state) {
+                for (int i = 0; i < kCalls; ++i) {
+                    state.rig->call(state.message);
+                }
+                state.rig->quiesce();
+            });
     }
 }

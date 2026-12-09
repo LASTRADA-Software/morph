@@ -51,6 +51,7 @@
 #include <vector>
 
 #include "bench/bench_harness.hpp"
+#include "bench/bench_instruction_meter.hpp"
 
 namespace ui = morph::ui;
 
@@ -355,4 +356,85 @@ TEST_CASE("mount benchmark: reordering a keyed list", "[.benchmark][mount]") {
             bench.count("widgets destroyed", static_cast<double>(destroys));
         }
     }
+}
+
+namespace {
+
+// A runtime, its backend and the mounted tree, at stable addresses: the tree reads the runtime and the backend.
+struct MountRig {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    Signal<int> tick{runtime, 0};
+    Signal<std::vector<Row>> list{runtime, {}};
+    std::unique_ptr<ui::Mounted> mounted;
+};
+
+}  // namespace
+
+// Retired instructions of the mount layer: a table of 2,000 three-cell rows mounted, a column of 1,000 texts mounted
+// and then following one signal write, and a keyed list of 5,000 rows shuffled. The rigs are built before the counted
+// region, which holds the mount or the write and the owner's drain.
+TEST_CASE("mount benchmark: instructions per row mounted, per text mounted and per row moved",
+          "[.benchmark][mount][instructions]") {
+    constexpr std::size_t kTableRows = 2000;
+    constexpr std::size_t kTexts = 1000;
+    constexpr std::size_t kListRows = 5000;
+    morph::bench::Case bench{"mount", "instructions of the mount layer"};
+    {
+        std::vector<Row> const data = rowsOf(kTableRows);
+        morph::bench::recordInstructions(
+            bench, "instructions per row mounted, multi-cell table", static_cast<double>(kTableRows),
+            morph::bench::kDefaultInstructionTolerance, [] { return std::make_unique<MountRig>(); },
+            [&](std::unique_ptr<MountRig>& rig) {
+                rig->mounted = std::make_unique<ui::Mounted>(rig->runtime, rig->backend, multiCellTable(data));
+            });
+    }
+    auto const texts = [&](MountRig& rig) {
+        std::vector<ui::Node> children;
+        children.reserve(kTexts);
+        for (std::size_t i = 0; i < kTexts; ++i) {
+            auto const read = [&rig, i] {
+                return "item " + std::to_string(i) + " tick " + std::to_string(rig.tick.get());
+            };
+            children.push_back(ui::text({.text = read}));
+        }
+        return ui::column({.children = std::move(children)});
+    };
+    morph::bench::recordInstructions(
+        bench, "instructions per text mounted", static_cast<double>(kTexts),
+        morph::bench::kDefaultInstructionTolerance, [] { return std::make_unique<MountRig>(); },
+        [&](std::unique_ptr<MountRig>& rig) {
+            rig->mounted = std::make_unique<ui::Mounted>(rig->runtime, rig->backend, texts(*rig));
+        });
+    morph::bench::recordInstructions(
+        bench, "instructions per text following one signal write", static_cast<double>(kTexts),
+        morph::bench::kDefaultInstructionTolerance,
+        [&] {
+            auto rig = std::make_unique<MountRig>();
+            rig->mounted = std::make_unique<ui::Mounted>(rig->runtime, rig->backend, texts(*rig));
+            return rig;
+        },
+        [](std::unique_ptr<MountRig>& rig) {
+            rig->tick.set(1);
+            rig->owner.runAll(1'000'000);
+        });
+    std::vector<Row> const data = rowsOf(kListRows);
+    morph::bench::recordInstructions(
+        bench, "instructions per row of a shuffled keyed list", static_cast<double>(kListRows),
+        morph::bench::kDefaultInstructionTolerance,
+        [&] {
+            auto rig = std::make_unique<MountRig>();
+            rig->list.set(data);
+            rig->mounted = std::make_unique<ui::Mounted>(
+                rig->runtime, rig->backend,
+                ui::forEach<Row>(
+                    rig->list, [](Row const& row) { return ui::Key{row.id}; },
+                    [](Signal<Row> const& row) { return ui::text({.text = [&row] { return row.get().name; }}); }));
+            return rig;
+        },
+        [&](std::unique_ptr<MountRig>& rig) {
+            rig->list.set(reordered(data, Reorder::Shuffle));
+            rig->owner.runAll(1'000'000);
+        });
 }

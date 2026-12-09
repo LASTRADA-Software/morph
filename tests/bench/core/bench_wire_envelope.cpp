@@ -15,8 +15,9 @@
 // codec round trip can be read off the same file.
 //
 // Allocations and bytes requested are counted on the calling thread's whole process; the work is single-threaded, so
-// they are exact. Instructions need Linux `perf_event_open`; where it cannot be opened those metrics are not written
-// and the binary says so, while every other metric still is.
+// they are exact. Instructions come from `bench_instruction_meter.hpp`: the hardware counter, or Valgrind's count when
+// the binary runs under it (then only the instructions are measured). Where neither can be read those metrics are not
+// written and the binary says so, while every other metric still is.
 //
 // Build: `-DMORPH_BUILD_BENCHMARKS=ON`, target `morph_bench_wire`.
 
@@ -38,7 +39,7 @@
 
 #include "bench/bench_alloc_counter.hpp"
 #include "bench/bench_harness.hpp"
-#include "bench/bench_instruction_counter.hpp"
+#include "bench/bench_instruction_meter.hpp"
 
 // External linkage, so glaze can mangle the reflected type names.
 // One row of a table page: a mix of ids, numbers, short and longer strings and a flag, the shape a generic table page
@@ -175,6 +176,20 @@ void measure(morph::bench::Case& bench, std::string const& what, std::function<v
     for (int i = 0; i < 5; ++i) {
         op();
     }
+    // An encode of a small payload is a few thousand instructions, and the alignment of the buffers its copies run
+    // over moves it by up to 9% between runs on the hardware and 2% under Valgrind; a decode or a codec pass is far
+    // longer and moves by less than 1%.
+    morph::bench::InstructionTolerance const band =
+        what == "encode" ? morph::bench::InstructionTolerance{.perf = 0.2, .callgrind = 0.05}
+                         : morph::bench::InstructionTolerance{.perf = 0.03, .callgrind = 0.02};
+    morph::bench::recordInstructions(bench, "instructions per " + what, kInstructionOps, band, [&] {
+        for (int i = 0; i < kInstructionOps; ++i) {
+            op();
+        }
+    });
+    if (morph::bench::instructionsOnly()) {
+        return;
+    }
     morph::bench::startAllocCount();
     for (int i = 0; i < kCountedOps; ++i) {
         op();
@@ -182,18 +197,6 @@ void measure(morph::bench::Case& bench, std::string const& what, std::function<v
     auto const counted = morph::bench::stopAllocCount();
     bench.count("allocations " + what, static_cast<double>(counted.allocations) / kCountedOps);
     bench.size("requested bytes " + what, static_cast<double>(counted.bytes) / kCountedOps);
-
-    std::string why;
-    if (auto counter = morph::bench::InstructionCounter::open(why)) {
-        counter->start();
-        for (int i = 0; i < kInstructionOps; ++i) {
-            op();
-        }
-        auto const retired = counter->stop();
-        bench.count("instructions " + what, static_cast<double>(retired) / kInstructionOps, "count", 0.02);
-    } else {
-        std::println("instructions {} not measured: {}", what, why);
-    }
     bench.time("time " + what, microsPerOp(op), "us");
 }
 
@@ -216,7 +219,7 @@ void measureForm(std::string const& caseName, std::size_t rows, Form const& form
 
 }  // namespace
 
-TEST_CASE("wire benchmark: an ok reply around a table page", "[.benchmark][wire]") {
+TEST_CASE("wire benchmark: an ok reply around a table page", "[.benchmark][wire][instructions]") {
     for (std::size_t const rows : {std::size_t{50}, std::size_t{200}}) {
         BenchWirePage const page = makePage(rows);
         std::string const body = writeJson(page);
@@ -239,7 +242,7 @@ TEST_CASE("wire benchmark: an ok reply around a table page", "[.benchmark][wire]
     }
 }
 
-TEST_CASE("wire benchmark: a changes event", "[.benchmark][wire]") {
+TEST_CASE("wire benchmark: a changes event", "[.benchmark][wire][instructions]") {
     morph::wire::ChangesBody changes;
     for (int record = 0; record < 20; ++record) {
         morph::effects::RecordChange change;

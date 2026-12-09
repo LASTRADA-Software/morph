@@ -50,6 +50,7 @@
 #include <vector>
 
 #include "bench/bench_harness.hpp"
+#include "bench/bench_instruction_meter.hpp"
 #include "test_support.hpp"
 
 namespace {
@@ -317,6 +318,50 @@ TEST_CASE("offline benchmark: filling and draining a backlog", "[.benchmark][off
                     static_cast<double>(work.syncs) / asItems, static_cast<double>(work.bytesWritten) / asItems);
             }
         }
+    }
+    std::filesystem::remove_all(directory);
+}
+
+// Retired instructions per item of a backlog of 200 items, filled and then drained with every replay accepted, for the
+// in-memory queue, the file queue and the SQLite queue at `synchronous = normal`. The queue is opened before the
+// counted region, so the figure is the enqueue or the drain alone: user-space instructions, which leave out the
+// kernel's part of every write and sync.
+TEST_CASE("offline benchmark: instructions per item enqueued and drained", "[.benchmark][offline][instructions]") {
+    constexpr std::size_t kItems = 200;
+    // SQLite's page cache and the file queue's buffers move a drain by up to 0.7% between runs under Valgrind.
+    constexpr morph::bench::InstructionTolerance kBand{.perf = 0.02, .callgrind = 0.02};
+    auto const directory = benchDirectory();
+    std::atomic<std::uint64_t> bytesWritten{0};
+    int fileNumber = 0;
+    for (auto const& backend : backends()) {
+        if (backend.synchronous == "full") {
+            continue;
+        }
+        morph::bench::Case bench{"offline", "instructions per item"};
+        tag(bench, backend, kItems);
+        auto const open = [&] {
+            return backend.open(directory / std::format("instructions-{}.db", ++fileNumber), std::nullopt,
+                                bytesWritten);
+        };
+        auto const fill = [](offline::IOfflineQueue& queue) {
+            for (std::size_t i = 0; i < kItems; ++i) {
+                static_cast<void>(queue.enqueue(payloadOf(i)));
+            }
+        };
+        morph::bench::recordInstructions(bench, "instructions per item enqueued", static_cast<double>(kItems), kBand,
+                                         open, [&](auto& queue) { fill(*queue); });
+        morph::bench::recordInstructions(
+            bench, "instructions per item drained", static_cast<double>(kItems), kBand,
+            [&] {
+                auto queue = open();
+                fill(*queue);
+                return queue;
+            },
+            [](auto& queue) {
+                if (drainOnce(*queue, [](std::string const&) { return true; }) != kItems) {
+                    std::abort();
+                }
+            });
     }
     std::filesystem::remove_all(directory);
 }

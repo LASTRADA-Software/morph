@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <expected>
 #include <format>
 #include <functional>
 #include <future>
@@ -56,6 +57,7 @@
 #include <vector>
 
 #include "bench/bench_harness.hpp"
+#include "bench/bench_instruction_meter.hpp"
 #include "table/level_cache_fixtures.hpp"
 #include "table/table_fixtures.hpp"
 #include "table/wide_table_model.hpp"
@@ -1913,4 +1915,74 @@ TEST_CASE("table benchmark: values with units", "[.benchmark][table][measure]") 
     };
     printRow("M4: distinctValues through an engine holding the keys, Measure m", kRows, held("m"));
     printRow("M4: distinctValues through an engine holding the keys, Decimal d", kRows, held("d"));
+}
+
+// Retired instructions per operation on the engine, computing on the calling thread, over a table of 10,000 rows.
+// The engine, the source and the owner are built before the counted region; a failed check inside it aborts rather
+// than asserts, because Catch's assertion machinery would be counted. Single-threaded, so Valgrind counts the same
+// instructions as the hardware.
+TEST_CASE("table benchmark: instructions per sort, filter, grouping and update", "[.benchmark][table][instructions]") {
+    constexpr std::size_t kRows = 10000;
+    constexpr std::size_t kBatch = 1000;
+    morph::bench::Case bench{"table", "instructions per engine operation"};
+    bench.param("rows", kRows);
+    auto const source = tabletest::syntheticSource(kRows, 42);
+    auto const ok = [](std::expected<void, TableError> const& result) {
+        if (!result.has_value()) {
+            std::abort();
+        }
+    };
+    auto const fresh = [&] { return std::make_unique<Engine>(source); };
+    auto const onEngine = [&](char const* metric, auto const& apply) {
+        morph::bench::recordInstructions(bench, metric, 1, morph::bench::kDefaultInstructionTolerance, fresh,
+                                         [&](auto& engine) { apply(*engine); });
+    };
+    onEngine("instructions per sort, one numeric key",
+             [&](Engine& e) { ok(e.setSort({{.column = "price", .dir = kAsc}})); });
+    onEngine("instructions per sort, one text key",
+             [&](Engine& e) { ok(e.setSort({{.column = "name", .dir = kAsc}})); });
+    onEngine("instructions per filter, text contains",
+             [&](Engine& e) { ok(e.setFilter(filterOn("name", FilterEntry{.contains = "ETA"}))); });
+    onEngine("instructions per filter, numeric compare",
+             [&](Engine& e) { ok(e.setFilter(filterOn("price", FilterEntry{.ge = "500"}))); });
+    onEngine("instructions per filter, group", [&](Engine& e) { ok(e.setFilter(groupFilter())); });
+    onEngine("instructions per distinct values list", [&](Engine& e) {
+        if (!e.distinctValues({.column = "name"}).has_value()) {
+            std::abort();
+        }
+    });
+
+    struct Batch {
+        std::shared_ptr<VectorSource> source;
+        std::unique_ptr<morph::exec::MainThreadExecutor> owner;
+        std::unique_ptr<Engine> engine;
+        std::vector<std::pair<std::size_t, std::vector<Cell>>> updates;
+    };
+    auto const prepareBatch = [&] {
+        Batch batch{.source = tabletest::syntheticSource(kRows, 42),
+                    .owner = std::make_unique<morph::exec::MainThreadExecutor>(),
+                    .engine = nullptr,
+                    .updates = {}};
+        batch.engine =
+            std::make_unique<Engine>(batch.source, EngineOptions{.owner = batch.owner.get(), .worker = nullptr});
+        ok(batch.engine->setSort({{.column = "price", .dir = kAsc}}));
+        batch.owner->drain();
+        // NOLINTNEXTLINE(bugprone-random-generator-seed,cert-msc32-c,cert-msc51-cpp) -- a fixed seed keeps the case reproducible
+        std::mt19937 rng{7};
+        for (std::size_t i = 0; i < kBatch; ++i) {
+            auto const row = rng() % kRows;
+            batch.updates.emplace_back(row, tabletest::syntheticRow(static_cast<std::int64_t>(row), rng));
+        }
+        return batch;
+    };
+    morph::bench::recordInstructions(bench, "instructions per row update, sorted by a numeric key", kBatch,
+                                     morph::bench::kDefaultInstructionTolerance, prepareBatch, [](Batch& batch) {
+                                         for (auto& [row, cells] : batch.updates) {
+                                             batch.source->updateRow(row, std::move(cells));
+                                         }
+                                         batch.owner->drain();
+                                         if (batch.engine->pending()) {
+                                             std::abort();
+                                         }
+                                     });
 }

@@ -28,6 +28,7 @@
 
 #include "bench/bench_alloc_counter.hpp"
 #include "bench/bench_harness.hpp"
+#include "bench/bench_instruction_meter.hpp"
 
 namespace {
 
@@ -196,4 +197,60 @@ TEST_CASE("ws frame benchmark: many frames buffered at once", "[.benchmark][ws]"
         std::println("drain {:>6} frames of {} bytes: {:.0f} ns per frame", frames, kPayload,
                      morph::bench::summarize(samples).median);
     }
+}
+
+// Retired instructions per frame: encode and decode of a 64-byte and a 4 KiB payload, masked and not, and the drain of
+// 1,000 buffered 64-byte frames. Each region repeats its frame, so the figure is the mean over a batch.
+TEST_CASE("ws frame benchmark: instructions per frame", "[.benchmark][ws][instructions]") {
+    constexpr std::size_t kBatch = 200;
+    for (std::size_t const size : {std::size_t{64}, std::size_t{4096}}) {
+        std::string const payload = payloadOf(size);
+        for (bool const masked : {true, false}) {
+            morph::bench::Case bench{"ws-frame", "instructions per frame"};
+            bench.param("payload bytes", size).param("mask", maskedName(masked));
+            morph::bench::recordInstructions(bench, "instructions per frame encoded", static_cast<double>(kBatch),
+                                             morph::bench::kDefaultInstructionTolerance, [&] {
+                                                 for (std::size_t i = 0; i < kBatch; ++i) {
+                                                     std::string const out =
+                                                         encodeWsFrame(WsOpcode::kText, payload, masked);
+                                                     sink() += out.size();
+                                                 }
+                                             });
+            std::string const frame = encodeWsFrame(WsOpcode::kText, payload, masked);
+            morph::bench::recordInstructions(bench, "instructions per frame decoded", static_cast<double>(kBatch),
+                                             morph::bench::kDefaultInstructionTolerance, [&] {
+                                                 for (std::size_t i = 0; i < kBatch; ++i) {
+                                                     WsFrameReader reader{masked};
+                                                     reader.feed(frame);
+                                                     auto extracted = reader.tryExtractFrame();
+                                                     if (!extracted || extracted->payload.size() != size) {
+                                                         std::abort();
+                                                     }
+                                                     sink() += extracted->payload.size();
+                                                 }
+                                             });
+        }
+    }
+    constexpr std::size_t kFrames = 1000;
+    constexpr std::size_t kPayload = 64;
+    std::string const payload = payloadOf(kPayload);
+    std::string buffer;
+    for (std::size_t i = 0; i < kFrames; ++i) {
+        buffer += encodeWsFrame(WsOpcode::kText, payload, true);
+    }
+    morph::bench::Case bench{"ws-frame", "instructions per buffered frame"};
+    bench.param("frames", kFrames).param("payload bytes", kPayload).param("mask", "masked");
+    morph::bench::recordInstructions(bench, "instructions per frame drained", static_cast<double>(kFrames),
+                                     morph::bench::kDefaultInstructionTolerance, [&] {
+                                         WsFrameReader reader{true};
+                                         reader.feed(buffer);
+                                         std::size_t drained = 0;
+                                         while (auto extracted = reader.tryExtractFrame()) {
+                                             drained += extracted->payload.size();
+                                         }
+                                         if (drained != kFrames * kPayload) {
+                                             std::abort();
+                                         }
+                                         sink() += drained;
+                                     });
 }

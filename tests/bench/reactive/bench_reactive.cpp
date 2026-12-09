@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "bench/bench_harness.hpp"
+#include "bench/bench_instruction_meter.hpp"
 
 namespace {
 
@@ -275,4 +276,93 @@ TEST_CASE("reactive benchmark: teardown of N observers of one signal", "[.benchm
             bench.count("nodes alive after teardown", static_cast<double>(counts.at(i).at(2)));
         }
     }
+}
+
+namespace {
+
+// A runtime and what is built on it, at stable addresses: the computations read the signals by reference.
+struct ReactiveRig {
+    Owner owner;
+    Runtime runtime{owner};
+    Signal<int> shared{runtime, 0};
+    std::unique_ptr<Sources> sources;
+    std::unique_ptr<Computed<std::int64_t>> sum;
+    std::vector<std::unique_ptr<Effect>> effects;
+    std::size_t reads = 0;
+};
+
+std::int64_t totalOf(Sources const& sources) {
+    std::int64_t total = 0;
+    for (auto const& signal : sources.signals) {
+        total += signal->get();
+    }
+    return total;
+}
+
+}  // namespace
+
+// Retired instructions of the reactive graph: a computed over 1,000 sources read for the first time and recomputed
+// after one source changed, one write reaching 10,000 observers, and the teardown of those observers. The rigs are
+// built before the counted region.
+TEST_CASE("reactive benchmark: instructions per source read and per observer notified",
+          "[.benchmark][reactive][instructions]") {
+    constexpr std::size_t kSources = 1000;
+    constexpr std::size_t kObservers = 10000;
+    morph::bench::Case bench{"reactive", "instructions of the reactive graph"};
+    auto const withSources = [&] {
+        auto rig = std::make_unique<ReactiveRig>();
+        rig->sources = std::make_unique<Sources>(rig->runtime, kSources);
+        return rig;
+    };
+    auto const makeSum = [](ReactiveRig& rig) {
+        rig.sum = std::make_unique<Computed<std::int64_t>>(rig.runtime, [&rig] { return totalOf(*rig.sources); });
+    };
+    morph::bench::recordInstructions(bench, "instructions per source, first read", kSources,
+                                     morph::bench::kDefaultInstructionTolerance, withSources,
+                                     [&](std::unique_ptr<ReactiveRig>& rig) {
+                                         makeSum(*rig);
+                                         if (std::cmp_not_equal(rig->sum->get(), kSources)) {
+                                             std::abort();
+                                         }
+                                     });
+    morph::bench::recordInstructions(
+        bench, "instructions per source, recompute after one write", kSources,
+        morph::bench::kDefaultInstructionTolerance,
+        [&] {
+            auto rig = withSources();
+            makeSum(*rig);
+            static_cast<void>(rig->sum->get());
+            return rig;
+        },
+        [](std::unique_ptr<ReactiveRig>& rig) {
+            rig->sources->signals.front()->set(2);
+            static_cast<void>(rig->sum->get());
+        });
+    auto const withObservers = [&] {
+        auto rig = std::make_unique<ReactiveRig>();
+        rig->effects.reserve(kObservers);
+        for (std::size_t i = 0; i < kObservers; ++i) {
+            rig->effects.push_back(std::make_unique<Effect>(rig->runtime, [r = rig.get()] {
+                static_cast<void>(r->shared.get());
+                ++r->reads;
+            }));
+        }
+        return rig;
+    };
+    morph::bench::recordInstructions(bench, "instructions per observer notified by one write", kObservers,
+                                     morph::bench::kDefaultInstructionTolerance, withObservers,
+                                     [](std::unique_ptr<ReactiveRig>& rig) {
+                                         rig->shared.set(1);
+                                         rig->owner.runAll(1'000'000);
+                                         if (rig->reads < 2 * kObservers) {
+                                             std::abort();
+                                         }
+                                     });
+    morph::bench::recordInstructions(bench, "instructions per observer torn down", kObservers,
+                                     morph::bench::kDefaultInstructionTolerance, withObservers,
+                                     [](std::unique_ptr<ReactiveRig>& rig) {
+                                         for (auto& effect : rig->effects) {
+                                             effect.reset();
+                                         }
+                                     });
 }

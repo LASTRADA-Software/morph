@@ -48,6 +48,7 @@
 
 #include "bench/bench_alloc_counter.hpp"
 #include "bench/bench_harness.hpp"
+#include "bench/bench_instruction_meter.hpp"
 
 // External linkage, so glaze can mangle the reflected type names.
 struct BenchFanRow {
@@ -220,6 +221,32 @@ TEST_CASE("fan-out benchmark: one changed record, C connections, W watchers", "[
             std::println("C={:<5} W={}: {:.2f} us per change, {:.1f} allocations per change", connections, watchers,
                          morph::bench::summarize(samples).median,
                          static_cast<double>(counted.allocations) / kChangesPerBatch);
+        }
+    }
+}
+
+// Retired instructions per change, and per event delivered, for one batch fanned out on the server strand. The meter
+// is opened before the rig, so the pool's threads are created after it and counted. W = 5 watchers: the lookup, the
+// building and writing of five events per change; W = 0: the lookup alone.
+// The pool's two threads are on the strand's side of the change: which of them takes a task, and whether one wakes
+// inside the region, moves the figure by up to 2.5% under Valgrind and 2.4% on the hardware between runs of one
+// binary.
+constexpr morph::bench::InstructionTolerance kPoolTolerance{.perf = 0.06, .callgrind = 0.06};
+
+TEST_CASE("fan-out benchmark: instructions per change and per event delivered", "[.benchmark][fanout][instructions]") {
+    for (std::size_t const watchers : {std::size_t{0}, std::size_t{5}}) {
+        for (std::size_t const connections : {std::size_t{10}, std::size_t{1000}}) {
+            morph::bench::Case bench{"fanout", "instructions of one changed record fanned out to its watchers"};
+            bench.param("connections", connections).param("watchers", watchers);
+            auto const perChange = morph::bench::recordInstructions(
+                bench, "instructions per change", static_cast<double>(kChangesPerBatch), kPoolTolerance,
+                [&] { return std::make_unique<Rig>(connections, watchers); },
+                [](std::unique_ptr<Rig>& rig) { static_cast<void>(rig->runBatch()); });
+            if (perChange && watchers > 0) {
+                bench.instructions("instructions per event delivered",
+                                   perChange->perOperation / static_cast<double>(watchers),
+                                   morph::bench::sourceName(perChange->source), perChange->tolerance);
+            }
         }
     }
 }
