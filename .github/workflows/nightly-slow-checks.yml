@@ -8,7 +8,11 @@ name: Nightly slow checks
 # Both restore the compiler cache master publishes and never write it: their
 # builds are not part of the set ci.yml's sccache-publish job merges.
 #
-# A third job, `tracy-capture`, is not a copy of anything in ci.yml: it is
+# `benchmarks` runs the whole benchmark suite and appends the result to the
+# `bench-results` branch, the baseline the pull-request benchmark gate reads
+# (docs/spec/benchmarks.md, "In CI").
+#
+# Another job, `tracy-capture`, is not a copy of anything in ci.yml: it is
 # the check that morph's profiler zones fire under a real capture. See its
 # own comment.
 #
@@ -844,6 +848,158 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
         uses: ./.github/actions/pace-image-publish
 
+  # ── Benchmarks: the full run, kept as a time series ───────────────────
+  # Builds every benchmark in Release, including the lims application
+  # benchmarks on the recording backend and on Qt Quick offscreen, runs them
+  # all, and appends the result to the `bench-results` branch, which holds one
+  # file per run and an HTML report over the newest runs. Pull requests
+  # (ci.yml, `benchmark-gate`) compare their counts with the newest file there.
+  #
+  # Only a run on master publishes: a workflow_dispatch on another branch
+  # measures that branch, and its result is kept as an artifact, never as a
+  # baseline.
+  #
+  # `contents: write` is for the results branch and is on this job alone.
+  # `packages: write` is for the shared CI image's compile-cache seed, which
+  # this run keeps current for the benchmark gate in ci.yml too.
+  benchmarks:
+    name: Benchmarks (nightly)
+    runs-on: ubuntu-24.04
+    env:
+      LC_ALL: C.UTF-8
+      LANG: C.UTF-8
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      - name: Start the shared CI image and its compile-cache seed
+        uses: ./.github/actions/pace-image
+        with:
+          seed: bench-clang-release
+          probe-compiler: clang++-${{ env.CLANG_VERSION }}
+
+      # The lims benchmarks need the ladder and Qt Quick on top of the preset.
+      # MORPH_BUILD_UNIT_TESTS=OFF: the unit suites are not benchmarks and were
+      # most of the compiles.
+      - name: Configure (bench preset, lims benchmarks on)
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/configure.log"
+          for attempt in 1 2 3; do
+            ${IN_IMAGE} cmake --preset bench \
+              -DMORPH_BUILD_QT=ON \
+              -DMORPH_BUILD_QT_QUICK=ON \
+              -DMORPH_BUILD_EXAMPLES=ON \
+              -DMORPH_BUILD_LADDER=ON \
+              -DMORPH_LADDER_RUNGS=all \
+              -DMORPH_BUILD_UNIT_TESTS=OFF \
+              -DMORPH_LINK_JOBS=1 \
+              -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
+              -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} 2>&1 | tee "$log"
+            if ! grep -q "caching disabled" "$log"; then
+              exit 0
+            fi
+            echo "::warning::configure attempt $attempt came out with caching disabled; retrying"
+            rm -rf build/bench
+            sleep 5
+          done
+          echo "::warning::the compile cache stayed disabled; this job builds uncached"
+
+      - name: Add swap for the build's heaviest compiles
+        run: |
+          sudo fallocate -l 12G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -m
+
+      # Four compiles at a time, and only the targets the manifest names.
+      # Qt's discovery runs of the Qt benchmark binaries need a platform.
+      - name: Build the benchmark binaries
+        id: build
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          mapfile -t targets < <(python3 scripts/bench/run.py build/bench --list | awk '{print $1}')
+          test "${#targets[@]}" -gt 0
+          ${IN_IMAGE} cmake --build build/bench --parallel 4 --target "${targets[@]}"
+          free -m
+
+      - name: Check the absolute ceilings
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ${IN_IMAGE} ctest --test-dir build/bench -L bench --no-tests=error --output-on-failure
+
+      - name: Run every benchmark
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          echo "BENCH_NAME=$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::12}" >> "$GITHUB_ENV"
+          ${IN_IMAGE} python3 scripts/bench/run.py build/bench -o bench-nightly.jsonl
+
+      - name: Render the report
+        run: python3 scripts/bench/report.py bench-nightly.jsonl -o bench-report.html
+
+      - name: Upload the results and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-nightly
+          path: |
+            bench-nightly.jsonl
+            bench-report.html
+          if-no-files-found: ignore
+          retention-days: 30
+
+      # The script creates the branch as an orphan when it does not exist,
+      # never forces, and starts over from the new tip when a second run
+      # pushed first. The commit is the bot's, in a clone of its own, so the
+      # job's checkout is untouched.
+      - name: Publish to the bench-results branch
+        if: ${{ github.ref == 'refs/heads/master' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/bench/results_branch.py publish \
+            --remote "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            --branch bench-results --result bench-nightly.jsonl --name "$BENCH_NAME" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Report pace-cc effectiveness
+        if: always()
+        run: ${IN_IMAGE} pace-cc --show-stats || true
+
+      - name: Publish this job's compile-cache seed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/pace-image-publish
+
+      - name: Capture a failure excerpt for the issue filer
+        if: failure()
+        run: |
+          {
+            echo "Job: Benchmarks (nightly)"
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+          } > /tmp/failure-excerpt-benchmarks.txt
+
+      - name: Upload failure excerpt
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-excerpt-benchmarks
+          path: /tmp/failure-excerpt-benchmarks.txt
+          retention-days: 7
+
   # ── Reconcile GitHub issues against tonight's result ──────────────────
   #
   # Runs regardless of the jobs above (`if: always()`), because a
@@ -868,7 +1024,7 @@ jobs:
   # same auth every workflow already has; no new secret.
   reconcile-issues:
     name: File or close issues for tonight's result
-    needs: [valgrind, linux-all-features, tracy-capture, install-export, install-export-selftest, linux-qt, ladder-sanitizers]
+    needs: [valgrind, linux-all-features, tracy-capture, install-export, install-export-selftest, linux-qt, ladder-sanitizers, benchmarks]
     if: always() && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     permissions:
@@ -915,6 +1071,9 @@ jobs:
           gh label create "nightly-check:ladder-sanitizers" --repo "$REPO" \
             --description "Auto-filed by nightly-slow-checks.yml for the application ladder ASan+UBSan leg" \
             --color BFDADC 2>/dev/null || true
+          gh label create "nightly-check:benchmarks" --repo "$REPO" \
+            --description "Auto-filed by nightly-slow-checks.yml for the benchmark run" \
+            --color BFDADC 2>/dev/null || true
 
       - name: Reconcile
         env:
@@ -929,6 +1088,7 @@ jobs:
           INSTALL_EXPORT_SELFTEST_RESULT: ${{ needs.install-export-selftest.result }}
           LINUX_QT_RESULT: ${{ needs.linux-qt.result }}
           LADDER_SANITIZERS_RESULT: ${{ needs.ladder-sanitizers.result }}
+          BENCHMARKS_RESULT: ${{ needs.benchmarks.result }}
         run: |
           set -euo pipefail
 
@@ -1019,3 +1179,5 @@ jobs:
             "/tmp/excerpts/failure-excerpt-linux-qt.txt"
           reconcile_one "nightly-check:ladder-sanitizers" "Application ladder / ASan+UBSan" \
             "$LADDER_SANITIZERS_RESULT" "/tmp/excerpts/failure-excerpt-ladder-sanitizers.txt"
+          reconcile_one "nightly-check:benchmarks" "Benchmarks" "$BENCHMARKS_RESULT" \
+            "/tmp/excerpts/failure-excerpt-benchmarks.txt"

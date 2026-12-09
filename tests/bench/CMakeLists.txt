@@ -1,10 +1,14 @@
 # The benchmark suite: allocation and instruction budgets, teardown scaling,
 # dispatch latency and the table measurements. Built under
 # -DMORPH_BUILD_BENCHMARKS=ON or -DMORPH_BUILD_LOAD_TESTS=ON; never part of the
-# default unit-test targets or the fast ctest sweep. The count gates registered
-# below run in the nightly workflow (.github/workflows/nightly-slow-checks.yml,
-# the all-features job), not in ci.yml. See docs/spec/benchmarks.md and
-# docs/spec/testing_strategy.md.
+# default unit-test targets or the fast ctest sweep. The ceilings registered
+# below (allocation and instruction budgets, teardown scaling) are ctest cases
+# labelled `bench`. They run in ci.yml's benchmark-gate job on every pull
+# request and in nightly-slow-checks.yml's benchmarks job, as `ctest -L bench`
+# on the bench preset, and in the nightly all-features job's full ctest run.
+# The relative gate, a pull request's counts against the newest nightly result,
+# is scripts/bench/pr_gate.py in benchmark-gate. See docs/spec/benchmarks.md
+# ("In CI") and docs/spec/testing_strategy.md.
 
 # morph_add_benchmark() and the manifest are defined in cmake/MorphBenchmark.cmake, so a target defined anywhere
 # (examples/lims/bench, for one) can register.

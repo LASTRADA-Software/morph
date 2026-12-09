@@ -1309,6 +1309,124 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
         uses: ./.github/actions/pace-image-publish
 
+  # ── Benchmarks: count gate ────────────────────────────────────────────
+  # Builds the benchmark binaries in Release, runs them, and compares the
+  # counts (allocations, instructions, bytes, ...) with the newest nightly
+  # result on the `bench-results` branch. A count that got worse fails the job;
+  # wall times and rates are recorded in the report artifact and never gate,
+  # because on a hosted runner they move with the neighbours.
+  #
+  # The baseline is the last nightly on master, not this pull request's merge
+  # base, so a change that landed on master since last night shows up here as
+  # a difference too. No baseline yet is not a regression, but the job says so
+  # in an annotation and in its summary rather than passing in silence.
+  #
+  # The `bench` preset builds the core benchmarks only. The lims application
+  # benchmarks need the whole ladder and Qt Quick and are built by the nightly
+  # run (nightly-slow-checks.yml, `benchmarks`), so they are not in this gate.
+  benchmark-gate:
+    name: Benchmarks / count gate
+    # Pull requests only: the baseline is a night old, so on a push to master
+    # the gate would fail every merge that follows a regression until the next
+    # nightly run replaced it. The nightly run keeps this job's compile-cache
+    # seed current.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    # `packages: read` so the job can pull the shared CI image, a private
+    # package; a job-level block replaces the file's floor, so `contents: read`
+    # is restated for checkout.
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      - name: Start the shared CI image and its compile-cache seed
+        uses: ./.github/actions/pace-image
+        with:
+          seed: bench-clang-release
+          probe-compiler: clang++-${{ env.CLANG_VERSION }}
+
+      # The launcher flags are left unset: setting one makes CompileCache.cmake
+      # skip pace-cc. Configure is retried when it comes out with caching off.
+      - name: Configure (bench preset)
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/configure.log"
+          for attempt in 1 2 3; do
+            ${IN_IMAGE} cmake --preset bench \
+              -DMORPH_LINK_JOBS=1 \
+              -DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
+              -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} 2>&1 | tee "$log"
+            if ! grep -q "caching disabled" "$log"; then
+              exit 0
+            fi
+            echo "::warning::configure attempt $attempt came out with caching disabled; retrying"
+            rm -rf build/bench
+            sleep 5
+          done
+          echo "::warning::the compile cache stayed disabled; this job builds uncached"
+
+      # Only the targets the manifest names, at four compiles at a time: more
+      # than that outgrows a hosted runner's 16 GB, and the runner dies with
+      # exit 143 or "lost communication" rather than a compiler error.
+      - name: Build the benchmark binaries
+        run: |
+          set -euo pipefail
+          mapfile -t targets < <(python3 scripts/bench/run.py build/bench --list | awk '{print $1}')
+          test "${#targets[@]}" -gt 0
+          ${IN_IMAGE} cmake --build build/bench --parallel 4 --target "${targets[@]}"
+
+      # The absolute ceilings (allocation and instruction budgets, teardown
+      # scaling) are ctest cases labelled `bench`; the comparison below is the
+      # relative gate, against the last nightly. The instruction budget reports
+      # itself skipped where the runner offers no hardware counter.
+      - name: Check the absolute ceilings
+        run: ${IN_IMAGE} ctest --test-dir build/bench -L bench --no-tests=error --output-on-failure
+
+      - name: Run the benchmarks
+        run: ${IN_IMAGE} python3 scripts/bench/run.py build/bench -o bench-pr.jsonl
+
+      - name: Fetch the baseline (the newest nightly result)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/bench/results_branch.py fetch \
+            --remote "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            --branch bench-results -o bench-baseline.jsonl
+
+      - name: Render the report
+        run: |
+          reports=(bench-pr.jsonl)
+          if [ -s bench-baseline.jsonl ]; then reports=(bench-baseline.jsonl bench-pr.jsonl); fi
+          python3 scripts/bench/report.py "${reports[@]}" -o bench-report.html
+
+      - name: Gate on counts
+        run: python3 scripts/bench/pr_gate.py --baseline bench-baseline.jsonl --new bench-pr.jsonl
+
+      - name: Upload the results and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-pr
+          path: |
+            bench-pr.jsonl
+            bench-baseline.jsonl
+            bench-report.html
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Report pace-cc effectiveness
+        if: always()
+        run: ${IN_IMAGE} pace-cc --show-stats || true
+
   # ── clang-format (whole tree) ─────────────────────────────────────────
   #
   # .clang-format is in the tree, and an unenforced one drifts fast: measured
