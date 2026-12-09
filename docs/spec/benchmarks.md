@@ -12,6 +12,8 @@ one command to render a set of runs as an HTML report.
 | Manifest | `<build>/tests/bench/bench_manifest.json` | every benchmark binary and the arguments it runs with |
 | Runner | `scripts/bench/run.py` | runs the manifest, stamps the run, writes one `.jsonl` |
 | Comparison | `scripts/bench/compare.py` | two result files, Markdown table, exit status for the count gates |
+| PR gate | `scripts/bench/pr_gate.py` | `compare.py` over counts only, with a baseline that may be missing |
+| Results branch | `scripts/bench/results_branch.py` | fetch the newest nightly result, publish one to `bench-results` |
 | Report | `scripts/bench/report.py` | one or more result files, one self-contained HTML page |
 
 The scripts are Python 3.10+ standard library only, so a CI runner and a
@@ -126,7 +128,7 @@ runner a wall time moves with the neighbours, and a gate loose enough to hold
 there catches nothing. Counts — allocations, instructions, bytes, cells read,
 widgets realised — move with the code and not with the machine, so they are
 what a gate reads. `compare.py --gate` exits 1 when any count regressed and
-0 otherwise; without `--gate` it always exits 0 after printing.
+0 otherwise (`--counts-only` leaves the rows of times and rates out of the tables); without `--gate` it always exits 0 after printing.
 
 A series present on one side only is listed as added or removed, never
 silently dropped.
@@ -147,6 +149,61 @@ script and charts inline), readable offline and attachable to a CI run.
 
 Runs are labelled by short commit and, where two runs share a commit, by
 `run`.
+
+## In CI
+
+Two workflows run the suite, and a git branch keeps what the nightly one measures.
+
+| What | Where | Trigger | Gates |
+|---|---|---|---|
+| `benchmark-gate` | `.github/workflows/ci.yml` | pull requests | the `bench` ctest ceilings, then the counts against the newest nightly result |
+| `benchmarks` | `.github/workflows/nightly-slow-checks.yml` | 03:17 UTC, and manual dispatch | the `bench` ctest ceilings; a failed run files an issue like the other nightly jobs |
+
+**Per pull request.** `benchmark-gate` builds the `bench` preset (core benchmarks only: the lims application benchmarks
+need the ladder and Qt Quick) inside the shared CI image, builds just the targets the manifest names, and then:
+
+1. runs `ctest -L bench`, the absolute ceilings registered in `tests/bench/CMakeLists.txt` (allocation and instruction
+   budgets, teardown scaling). The instruction budget skips itself where the runner has no hardware counter;
+2. runs `run.py` and fetches the newest result on the `bench-results` branch;
+3. runs `scripts/bench/pr_gate.py`, which is `compare.py --gate --changes-only` with the rows of times and rates left
+   out (`--counts-only`): it writes the Markdown to the job summary and exits 1 when a count or size regressed.
+   Wall times are in the HTML report and never gate;
+4. uploads the run's JSONL, the baseline and the HTML report (two runs, so every row carries a verdict) as the
+   `bench-pr` artifact.
+
+The baseline is the last nightly on master, not the pull request's merge base: a change that landed on master since
+last night appears in a pull request's comparison too, and clears when the next nightly replaces the baseline. A
+missing baseline (the branch does not exist yet) is not a regression and is not silent: the job writes a warning
+annotation and a "No baseline: nothing was gated" paragraph in its summary, and passes.
+
+**Nightly.** `benchmarks` builds the `bench` preset with the lims application benchmarks on (Qt, Qt Quick, the ladder),
+runs `ctest -L bench` and the whole manifest, uploads the JSONL and the report as the `bench-nightly` artifact, and, on
+master only, publishes to `bench-results`. A dispatch from another branch measures that branch and publishes nothing.
+This job alone has `contents: write`.
+
+**The `bench-results` branch** is an orphan branch with no source on it:
+
+```
+results/<UTC stamp>-<short sha>.jsonl     one run, as run.py wrote it; names sort oldest first
+report/index.html                         report.py over the newest 60 runs, so the trend sparklines have data
+```
+
+`scripts/bench/results_branch.py publish` adds a file and regenerates the report in one commit by `github-actions[bot]`.
+It creates the branch when the remote has none, never forces, and when another run pushed first it starts again from
+the branch's new tip (a rebase would conflict on the regenerated report every time, a rebuilt commit cannot). It gives
+up after five rejected pushes. A result file the reader refuses is not published.
+
+**Reading the baseline locally**
+
+```sh
+git fetch origin bench-results
+git show origin/bench-results:report/index.html > trend.html          # the trend report
+python3 scripts/bench/results_branch.py fetch --remote "$(git remote get-url origin)" -o baseline.jsonl
+python3 scripts/bench/compare.py baseline.jsonl bench-mine.jsonl --gate --changes-only --counts-only
+```
+
+A Debug build, another compiler or another standard library shifts every count, so the comparison is only meaningful
+between runs of the same preset.
 
 ## Writing a benchmark
 
