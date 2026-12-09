@@ -223,6 +223,81 @@ TEST_CASE("table benchmark: 1,000 cell updates while sorted", "[.benchmark][tabl
     }
 }
 
+// One update batch against a sorted table, with the number and kind of key columns the sort holds as the variable, at
+// 100,000 rows and below. A batch patches the key columns the engine holds, so what the batch costs beyond the same
+// source write with no sort is the cost of repairing those columns and the order; the "no sort" rows hold no key
+// column and are that baseline. A batch of one against a batch of 1,000 separates what a batch costs whatever its size
+// from what each update adds.
+TEST_CASE("table benchmark: an update batch by key columns held", "[.benchmark][table]") {
+    struct Keys {
+        char const* name;
+        std::vector<SortKey> sort;
+    };
+    std::vector<Keys> const variants{
+        {.name = "no sort", .sort = {}},
+        {.name = "sort: one numeric key", .sort = {{.column = "price", .dir = kAsc}}},
+        {.name = "sort: one text key", .sort = {{.column = "name", .dir = kAsc}}},
+        {.name = "sort: four keys",
+         .sort = {{.column = "name", .dir = kAsc},
+                  {.column = "price", .dir = kDesc},
+                  {.column = "mass", .dir = kAsc},
+                  {.column = "on", .dir = kAsc}}},
+    };
+    std::println(
+        "\nOne update batch while sorted, coalesced into one repair on the owner\n\n"
+        "| keys | rows | batch | median ms | p10-p90 ms | key columns built | repairs "
+        "|\n|---|---:|---:|---:|---:|---:|---:|");
+    for (auto const size : kSizes) {
+        for (auto const& variant : variants) {
+            for (std::size_t const batch : {std::size_t{1}, std::size_t{1000}}) {
+                std::vector<double> samples;
+                std::size_t keyColumns = 0;
+                std::size_t repairs = 0;
+                std::size_t fullSorts = 0;
+                for (int run = 0; run < runsFor(size); ++run) {
+                    auto const source = tabletest::syntheticSource(size, 42);
+                    morph::exec::MainThreadExecutor owner;
+                    Engine engine{source, EngineOptions{.owner = &owner, .worker = nullptr}};
+                    if (!variant.sort.empty()) {
+                        require(engine.setSort(variant.sort));
+                    }
+                    REQUIRE(spinUntil(owner, [&] { return !engine.pending(); }));
+                    // NOLINTNEXTLINE(bugprone-random-generator-seed,cert-msc32-c,cert-msc51-cpp) -- a fixed seed keeps the case reproducible
+                    std::mt19937 rng{7};
+                    std::vector<std::pair<std::size_t, std::vector<Cell>>> updates;
+                    for (std::size_t i = 0; i < batch; ++i) {
+                        auto const row = rng() % size;
+                        updates.emplace_back(row, tabletest::syntheticRow(static_cast<std::int64_t>(row), rng));
+                    }
+                    auto const before = engine.stats();
+                    auto const began = Clock::now();
+                    for (auto& [row, cells] : updates) {
+                        source->updateRow(row, std::move(cells));
+                    }
+                    bool const sorted = !variant.sort.empty();
+                    REQUIRE(spinUntil(owner,
+                                      [&] { return !engine.pending() && (!sorted || engine.stats().repairs > 0); }));
+                    owner.drain();
+                    samples.push_back(std::chrono::duration<double, std::milli>(Clock::now() - began).count());
+                    keyColumns = before.keyBuilds;
+                    repairs = engine.stats().repairs - before.repairs;
+                    fullSorts += engine.stats().fullSorts - before.fullSorts;
+                }
+                CHECK(fullSorts == 0);
+                auto const stats = morph::bench::summarize(samples);
+                std::println("| {} | {} | {} | {:.3f} | {:.3f}-{:.3f} | {} | {} |", variant.name, size, batch,
+                             stats.median, stats.p10, stats.p90, keyColumns, repairs);
+                static_cast<void>(std::fflush(stdout));
+                morph::bench::Case bench{"table", std::string{"update batch by key columns: "} + variant.name};
+                bench.param("rows", size).param("batch", batch);
+                bench.time("wall", samples);
+                bench.count("key columns built", static_cast<double>(keyColumns));
+                bench.count("repairs", static_cast<double>(repairs));
+            }
+        }
+    }
+}
+
 TEST_CASE("table benchmark: owner blocking with and without a worker", "[.benchmark][table][threads]") {
     std::println(
         "\nThe longest single owner step, per request (sort on three keys, then a text filter)\n\n| execution | rows "
