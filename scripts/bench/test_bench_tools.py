@@ -302,6 +302,18 @@ class DropParamTest(unittest.TestCase):
         self.assertIn("+150.0%", together)
         self.assertEqual(gating, 0)
 
+    def test_the_command_line_flag_pairs_the_series(self):
+        native = record(params={"rows": 1000})
+        wasm = record(params={"rows": 1000, "platform": "wasm"}, run="r2")
+        with tempfile.TemporaryDirectory() as tmp:
+            a = write_jsonl(Path(tmp), "a.jsonl", [native])
+            b = write_jsonl(Path(tmp), "b.jsonl", [wasm])
+            apart = subprocess.run([sys.executable, str(HERE / "compare.py"), str(a), str(b)], capture_output=True, text=True, check=False)
+            paired = subprocess.run([sys.executable, str(HERE / "compare.py"), str(a), str(b), "--drop-param", "platform"],
+                                    capture_output=True, text=True, check=False)
+        self.assertIn("2 series", apart.stdout)
+        self.assertIn("1 series", paired.stdout)
+
     def test_dropping_the_last_param_leaves_a_record_with_none(self):
         (only,) = benchlib.without_params([record(params={"platform": "wasm"})], ["platform"])
         self.assertNotIn("params", only)
@@ -403,7 +415,7 @@ class WasmConsoleTest(unittest.TestCase):
         self.assertEqual(wasm_run.parse_console(other).records, [])
 
     def test_a_failed_line_is_reported_and_done_is_matched_whole(self):
-        out = wasm_run.parse_console(["failed: no flick", "not done yet"])
+        out = wasm_run.parse_console(["failed: no flick", "not done yet", "done soon"])
         self.assertEqual(out.failures, ["failed: no flick"])
         self.assertFalse(out.done)
 
