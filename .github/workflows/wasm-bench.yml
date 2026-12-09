@@ -1,0 +1,151 @@
+name: WASM Bench
+
+# Builds the benchmarks that run in WebAssembly and records them as schema-1 JSON Lines
+# (docs/spec/benchmarks.md, "WebAssembly"): the table engine's cases under Node, the Qt Quick pages of
+# tests/qt_quick/wasm in headless Chromium, and the size of every .wasm module and of libmorph.a.
+#
+# A separate workflow from wasm-demo.yml, which deploys to GitHub Pages and so holds `contents: write` and
+# rebuilds on every change to the demo's sources. This one reads only, and is triggered by the benchmark sources,
+# the harness and the scripts, none of which the demo cares about. It repeats the demo's Qt and emsdk setup, the
+# same versions, because a workflow cannot reuse another's steps.
+#
+# Wall time never fails the job. It fails when a page or the Node run produces no record at all.
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'tests/bench/**'
+      - 'tests/qt_quick/wasm/**'
+      - 'scripts/bench/**'
+      - 'include/morph/**'
+      - 'src/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/wasm-bench.yml'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'tests/bench/**'
+      - 'tests/qt_quick/wasm/**'
+      - 'scripts/bench/**'
+      - 'include/morph/**'
+      - 'src/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/wasm-bench.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: wasm-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: 6.10.0
+  EMSDK_VERSION: 4.0.7    # the emscripten Qt 6.10 was built against
+
+jobs:
+  wasm-bench:
+    name: Benchmarks (WebAssembly)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y ninja-build
+
+      - name: Install Qt (host desktop)
+        uses: jurplel/install-qt-action@v4.3.1
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtwebsockets
+          dir: ${{ runner.temp }}/qt
+          cache: true
+
+      - name: Install Qt (wasm, single-threaded)
+        uses: jurplel/install-qt-action@v4.3.1
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: wasm
+          arch: wasm_singlethread
+          modules: qtwebsockets
+          dir: ${{ runner.temp }}/qt
+          cache: true
+
+      - name: Set up emsdk
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: emsdk-cache
+
+      - name: Install the browser driver
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Configure (Node, Release)
+        run: |
+          export EM_CACHE="$PWD/.emcache"
+          mkdir -p "$EM_CACHE"
+          emcmake cmake -S . -B build-node -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DMORPH_BUILD_TESTS=ON -DMORPH_BUILD_EXAMPLES=OFF -DMORPH_BUILD_BENCHMARKS=ON
+
+      - name: Configure (Qt pages, MinSizeRel as the demo)
+        run: |
+          export EM_CACHE="$PWD/.emcache"
+          HOST=${{ runner.temp }}/qt/Qt/${{ env.QT_VERSION }}/gcc_64
+          WASM=${{ runner.temp }}/qt/Qt/${{ env.QT_VERSION }}/wasm_singlethread
+          chmod +x "$WASM"/bin/* || true
+          "$WASM/bin/qt-cmake" -S . -B build-qt -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel \
+            -DQT_HOST_PATH="$HOST" -DMORPH_BUILD_EXAMPLES=OFF -DMORPH_BUILD_TESTS=ON \
+            -DMORPH_BUILD_QT=ON -DMORPH_BUILD_QT_QUICK=ON
+
+      - name: Build
+        run: |
+          export EM_CACHE="$PWD/.emcache"
+          cmake --build build-node --target morph_bench_table
+          cmake --build build-qt --target wide_rows_baseline u8_scrolls
+
+      - name: Table benchmarks (Node)
+        run: python3 scripts/bench/run.py build-node -o bench-results/wasm-table.jsonl
+
+      - name: Qt Quick pages (headless Chromium)
+        run: python3 scripts/bench/wasm_run.py build-qt -o bench-results/wasm-qt.jsonl --build-type MinSizeRel --echo
+
+      - name: Sizes
+        run: python3 scripts/bench/sizes.py -o bench-results/wasm-sizes.jsonl --wasm-build build-node --wasm-build build-qt
+
+      - name: Summary
+        if: always()
+        run: |
+          for f in bench-results/*.jsonl; do
+            echo "$f: $(wc -l < "$f") records" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-bench-${{ github.sha }}
+          path: bench-results/
+          if-no-files-found: error
