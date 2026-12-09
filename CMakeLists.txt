@@ -187,6 +187,7 @@ include(cmake/compiler_options.cmake)
 # cmake/CompileCache.cmake for the full selection logic; it declares its own
 # USE_COMPILER_CACHE/PACE_ADDR options.
 include(cmake/CompileCache.cmake)
+include(cmake/MorphBenchmark.cmake)
 
 # ── clang-tidy integration ─────────────────────────────────────────────────
 if(MORPH_BUILD_CLANG_TIDY)

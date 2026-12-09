@@ -8,7 +8,7 @@ one command to render a set of runs as an HTML report.
 | Piece | Path | Role |
 |---|---|---|
 | Harness | `tests/bench/bench_harness.hpp` | warm-up, repetitions, statistics, one JSON Lines record per metric |
-| Registration | `morph_add_benchmark()` in `tests/bench/CMakeLists.txt` | adds a target to the build manifest the runner reads |
+| Registration | `morph_add_benchmark()` in `cmake/MorphBenchmark.cmake` | adds a target, defined anywhere in the tree, to the build manifest the runner reads |
 | Manifest | `<build>/tests/bench/bench_manifest.json` | every benchmark binary and the arguments it runs with |
 | Runner | `scripts/bench/run.py` | runs the manifest, stamps the run, writes one `.jsonl` |
 | Comparison | `scripts/bench/compare.py` | two result files, Markdown table, exit status for the count gates |
@@ -33,6 +33,23 @@ still builds it too, together with the soak tests. The `bench` preset is
 Release because a Debug figure measures the debug build: inlining, iterator
 checks and assertions move a wall time by an order of magnitude and an
 instruction count by a factor of eight, and none of that ships.
+
+### The application benchmarks
+
+`examples/lims/bench` benchmarks the lims example as a whole application, in memory: the models run in process
+through local mode over an in-memory SQLite database (a shared-cache `file:lims_bench?mode=memory&cache=shared`
+database, kept alive by one connection held open for the run; `MORPH_LIMS_BENCH_STORE=shm` puts it in a file under
+`/dev/shm` instead), the mockups' scenario is written through the app's own set-up, and the screens mount through the
+client's shell. Every record carries a `store` param naming which store ran. The second pass adds
+`MORPH_LIMS_BENCH_EXTRA` samples (2,000 unless set), each with results, through the models' own actions.
+
+| Binary | Needs | Suite | Measures |
+|---|---|---|---|
+| `ladder_lims_bench` | `MORPH_BUILD_LADDER`, `MORPH_BUILD_EXAMPLES`, `MORPH_BUILD_BENCHMARKS` | `lims` | each screen's mount and settle, widgets and backend operations (counts), four user flows step by step, the lab's list and search actions |
+| `ladder_lims_bench_qt` | the above and `MORPH_BUILD_QT`, `MORPH_BUILD_QT_QUICK` | `lims-qt` | each screen's first frame and its item count (a count), and the same flows with the frame each step needs, on the offscreen platform and the software scene graph (set by the binary itself) |
+
+A step's time ends when the owner has run the work that makes the step's effect visible; the harness checks that
+condition after each task, so the figure is the latency and not a multiple of a polling slice.
 
 ## Record format (schema 1)
 

@@ -440,7 +440,7 @@ public:
     /// @param samples One value per repetition.
     /// @param unit Unit of the samples.
     void time(std::string const& metric, std::vector<double> samples, std::string const& unit = "ms") {
-        emit(metric, unit, "time", "lower", std::move(samples), std::nullopt);
+        write(metric, unit, "time", "lower", std::move(samples), std::nullopt);
     }
 
     /// Records a throughput distribution; higher is better.
@@ -448,7 +448,7 @@ public:
     /// @param samples One value per repetition.
     /// @param unit Unit of the samples.
     void rate(std::string const& metric, std::vector<double> samples, std::string const& unit = "ops/s") {
-        emit(metric, unit, "rate", "higher", std::move(samples), std::nullopt);
+        write(metric, unit, "rate", "higher", std::move(samples), std::nullopt);
     }
 
     /// Records an exact count; lower is better.
@@ -458,7 +458,7 @@ public:
     /// @param tolerance Relative band within which a change is not a regression.
     void count(std::string const& metric, double value, std::string const& unit = "count",
                std::optional<double> tolerance = std::nullopt) {
-        emit(metric, unit, "count", "lower", {value}, tolerance);
+        write(metric, unit, "count", "lower", {value}, tolerance);
     }
 
     /// Records a size; lower is better.
@@ -468,11 +468,11 @@ public:
     /// @param tolerance Relative band within which a change is not a regression.
     void size(std::string const& metric, double value, std::string const& unit = "bytes",
               std::optional<double> tolerance = std::nullopt) {
-        emit(metric, unit, "size", "lower", {value}, tolerance);
+        write(metric, unit, "size", "lower", {value}, tolerance);
     }
 
 private:
-    void emit(std::string const& metric, std::string const& unit, char const* kind, char const* better,
+    void write(std::string const& metric, std::string const& unit, char const* kind, char const* better,
               std::vector<double> samples, std::optional<double> tolerance) {
         auto const gate = std::exchange(_gate, std::nullopt);
         if (samples.empty()) {

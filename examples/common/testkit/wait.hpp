@@ -55,6 +55,40 @@ template <std::predicate Pred>
     return true;
 }
 
+/// @brief How a wait on a `MainThreadExecutor` steps its owner.
+enum class PumpMode {
+    /// Runs the owner in 10 ms slices, blocking for posted work. What the tests use: their conditions were written
+    /// against this granularity, and a slice gives work posted from other threads time to land.
+    Sliced,
+    /// Runs one task at a time and checks the condition after each, polling every 50 us when nothing is queued. What
+    /// a benchmark uses: a slice would round every timed wait up to 10 ms.
+    Precise,
+};
+
+/// @brief Runs @p owner's tasks until @p pred holds or the budget runs out, stepping the owner as @p mode says.
+/// @param owner  The executor the test's runtime and replies run on.
+/// @param mode   How the owner is stepped.
+/// @param pred   Checked before each slice or task.
+/// @param budget The unscaled budget.
+/// @return Whether @p pred held in time.
+template <std::predicate Pred>
+[[nodiscard]] bool pumpUntil(exec::MainThreadExecutor& owner, PumpMode mode, Pred pred,
+                             std::chrono::milliseconds budget = kWaitBudget) {
+    if (mode == PumpMode::Sliced) {
+        return pumpUntil(owner, std::move(pred), budget);
+    }
+    auto const deadline = detail::deadlineFrom(budget);
+    while (!pred()) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        if (!owner.runOnce()) {
+            std::this_thread::sleep_for(std::chrono::microseconds{50});
+        }
+    }
+    return true;
+}
+
 /// @brief Runs @p owner's tasks one at a time until @p pred holds or the budget runs out.
 /// @param owner  The executor the test steps.
 /// @param pred   Checked before each step.
