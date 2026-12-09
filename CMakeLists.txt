@@ -1474,6 +1474,9 @@ endif()
 if(MORPH_BUILD_OFFLINE_SQLITE AND MORPH_BUILD_TESTS)
     add_subdirectory(tests/offline_sqlite)
 endif()
+if(MORPH_BUILD_OFFLINE_SQLITE AND MORPH_BUILD_TESTS AND (MORPH_BUILD_BENCHMARKS OR MORPH_BUILD_LOAD_TESTS) AND UNIX)
+    add_subdirectory(tests/bench/offline)
+endif()
 
 # ── morph::client, the generic client's source and shell (optional, compiled) ──
 # Here, after every optional component and the Tests section: the library links
