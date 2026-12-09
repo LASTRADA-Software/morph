@@ -48,6 +48,11 @@ only.
 
     python3 scripts/scenario/bench_bookmarks.py --users 32 --duration 30
     python3 scripts/scenario/bench_bookmarks.py --sweep 8,32,128,256,320 --json out.json
+
+``--bench-out FILE`` appends the run as schema-1 benchmark records (docs/spec/benchmarks.md), one case per user count,
+so ``scripts/bench/compare.py`` and ``report.py`` read it beside the C++ suite's results. The script starts a server and
+spends seconds of wall time per count, so it is not in the build manifest ``scripts/bench/run.py`` reads: run it by hand
+and concatenate the file with a ``run.py`` result.
 """
 
 from __future__ import annotations
@@ -56,8 +61,10 @@ import argparse
 import asyncio
 import base64
 import dataclasses
+import datetime
 import hashlib
 import json
+import math
 import multiprocessing
 import os
 import pathlib
@@ -76,6 +83,9 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "bench"))
+
+import benchlib  # noqa: E402
 from morph_scenario import Reply, TransportError, make_envelope, parse_ws_url  # noqa: E402
 from run_scenarios import DriverError, ServerProcess, find_server  # noqa: E402
 
@@ -738,11 +748,30 @@ def percentile(sorted_values: list[float], fraction: float) -> float:
     return sorted_values[rank]
 
 
-def summarize(values_ns: list[int], window: float) -> dict[str, float]:
+def quantile(sorted_values: list[float], q: float) -> float:
+    """Linear interpolation between the two nearest ranks, as the C++ harness computes its percentiles."""
+    h = q * (len(sorted_values) - 1)
+    low, high = math.floor(h), math.ceil(h)
+    return sorted_values[low] + (h - low) * (sorted_values[high] - sorted_values[low])
+
+
+def distribution(sorted_values: list[float]) -> dict[str, float]:
+    """The benchmark record's statistics of ascending samples; empty for no samples."""
+    if not sorted_values:
+        return {}
+    n = len(sorted_values)
+    mean = sum(sorted_values) / n
+    stddev = math.sqrt(sum((v - mean) ** 2 for v in sorted_values) / (n - 1)) if n > 1 else 0.0
+    return {"n": n, "min": sorted_values[0], "p10": quantile(sorted_values, 0.1),
+            "median": quantile(sorted_values, 0.5), "p90": quantile(sorted_values, 0.9),
+            "max": sorted_values[-1], "mean": mean, "stddev": stddev}
+
+
+def summarize(values_ns: list[int], window: float) -> dict[str, Any]:
     values = sorted(v / 1e6 for v in values_ns)
     return {"count": len(values), "per_second": len(values) / window, "p50_ms": percentile(values, 0.50),
             "p95_ms": percentile(values, 0.95), "p99_ms": percentile(values, 0.99),
-            "max_ms": values[-1] if values else float("nan")}
+            "max_ms": values[-1] if values else float("nan"), "distribution_ms": distribution(values)}
 
 
 def run_once(binary: pathlib.Path, args: argparse.Namespace, users: int) -> dict[str, Any]:
@@ -879,6 +908,88 @@ def run_once(binary: pathlib.Path, args: argparse.Namespace, users: int) -> dict
 # ─────────────────────────────────────────────────────────────────────────────
 # Reporting
 # ─────────────────────────────────────────────────────────────────────────────
+
+
+def cmake_cache_value(build_dir: pathlib.Path | None, name: str) -> str:
+    """One value of ``build_dir``'s CMakeCache.txt, or an empty string when there is none."""
+    if build_dir is None:
+        return ""
+    try:
+        for line in (build_dir / "CMakeCache.txt").read_text(encoding="utf-8").splitlines():
+            if line.startswith(f"{name}:"):
+                return line.partition("=")[2].strip()
+    except OSError:
+        pass
+    return ""
+
+
+def bench_stamp(args: argparse.Namespace) -> dict[str, str]:
+    """What identifies the run in every record: the environment overrides the C++ harness reads, else best effort."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    commit = os.environ.get("MORPH_BENCH_COMMIT", "")
+    if not commit:
+        try:
+            commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=pathlib.Path(__file__).resolve().parent,
+                                    capture_output=True, text=True, check=True, timeout=30).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            commit = "unknown"
+    compiler = cmake_cache_value(args.build_dir, "CMAKE_CXX_COMPILER")
+    return {"run": os.environ.get("MORPH_BENCH_RUN") or now.strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(2).hex(),
+            "commit": commit,
+            "build_type": cmake_cache_value(args.build_dir, "CMAKE_BUILD_TYPE") or "unknown",
+            "compiler": pathlib.Path(compiler).name if compiler else "unknown",
+            "os": "linux", "host": os.environ.get("MORPH_BENCH_HOST") or socket.gethostname() or "unknown",
+            "timestamp": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def bench_records(result: dict[str, Any], stamp: dict[str, str]) -> list[dict[str, Any]]:
+    """One run as schema-1 records: a case per user count, a metric per figure.
+
+    Latencies are times and carry the window's distribution; throughputs are rates; failures are a count, so any
+    refused request gates; resident memory and the database are sizes with a band, because they move a little between
+    otherwise identical runs.
+    """
+    server = result["server"]
+    params = {"users": result["users"], "workload": result["workload"], "transport": result["transport"],
+              "store": result["store"], "client_processes": result["client_processes"]}
+    case = f"concurrent users, {result['workload']} workload"
+    records: list[dict[str, Any]] = []
+
+    def add(metric: str, unit: str, kind: str, value: float, better: str = "lower", **extra: Any) -> None:
+        if isinstance(value, float) and not math.isfinite(value):
+            return
+        records.append({"schema": 1, "suite": "bookmarks", "case": case, "metric": metric, "unit": unit,
+                        "kind": kind, "better": better, "value": value, "n": extra.pop("n", 1), **extra,
+                        "params": params, **stamp})
+
+    def latency(name: str, summary: dict[str, Any]) -> None:
+        dist = summary["distribution_ms"]
+        if dist:
+            add(f"{name} latency", "ms", "time", dist["median"], **dist)
+
+    latency("action", result["action_latency"])
+    for step, summary in sorted(result["steps"].items()):
+        latency(step, summary)
+    add("sessions", "ops/s", "rate", result["sessions_per_second"], "higher")
+    add("actions", "ops/s", "rate", result["actions_per_second"], "higher")
+    add("failures", "count", "count", result["failures"])
+    add("server cpu per action", "us", "time", server["cpu_us_per_action"])
+    for metric, key in (("server rss idle", "rss_idle_mib"), ("server rss peak", "rss_peak_mib"),
+                        ("database", "db_mib")):
+        add(metric, "bytes", "size", round(server[key] * 2**20), tolerance=0.1)
+    return records
+
+
+def write_bench_records(path: pathlib.Path, results: list[dict[str, Any]], args: argparse.Namespace) -> int:
+    """Appends every result's records to ``path``, after checking each against the schema; returns how many."""
+    stamp = bench_stamp(args)
+    records = [record for result in results for record in bench_records(result, stamp)]
+    lines = [json.dumps(record, separators=(",", ":")) for record in records]
+    for number, line in enumerate(lines, start=1):
+        benchlib._check(json.loads(line), f"record {number}")
+    with open(path, "a", encoding="utf-8") as out:
+        out.write("".join(line + "\n" for line in lines))
+    return len(records)
 
 
 def meets_slo(result: dict[str, Any], args: argparse.Namespace) -> bool:
@@ -1021,6 +1132,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tracy-tools", default="",
                         help="directories holding tracy-capture and tracy-csvexport, ':'-separated (default: PATH)")
     parser.add_argument("--json", type=pathlib.Path, default=None, help="also write every result here")
+    parser.add_argument("--bench-out", type=pathlib.Path, default=None,
+                        help="append the results here as schema-1 benchmark records (docs/spec/benchmarks.md)")
     args = parser.parse_args(argv)
     args.actions = (int(args.actions[0]), int(args.actions[1]))
     if args.seed_bookmarks is None:
@@ -1075,6 +1188,9 @@ def main(argv: list[str] | None = None) -> int:
         args.json.write_text(json.dumps({"server": str(binary), "args": settings, "runs": results}, indent=2,
                                         default=str))
         print(f"\nwrote {args.json}")
+    if args.bench_out is not None:
+        written = write_bench_records(args.bench_out, results, args)
+        print(f"\nappended {written} benchmark records to {args.bench_out}")
     return 0
 
 
