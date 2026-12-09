@@ -68,6 +68,9 @@ inline AllocCount stopAllocCount() {
 
 }  // namespace morph::bench
 
+// The replacement allocation functions live here on purpose: each benchmark binary includes this header from one
+// translation unit only, and a replacement must be a non-inline definition.
+// NOLINTBEGIN(misc-definitions-in-headers)
 // NOLINTNEXTLINE(misc-new-delete-overloads)
 void* operator new(std::size_t size) {
     std::size_t const request = size == 0 ? 1 : size;
@@ -90,3 +93,4 @@ void operator delete(void* block) noexcept {
 void operator delete(void* block, std::size_t /*size*/) noexcept { ::operator delete(block); }
 void operator delete[](void* block) noexcept { ::operator delete(block); }
 void operator delete[](void* block, std::size_t /*size*/) noexcept { ::operator delete(block); }
+// NOLINTEND(misc-definitions-in-headers)

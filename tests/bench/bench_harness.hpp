@@ -40,10 +40,10 @@
 #endif
 
 #ifndef MORPH_BENCH_CONFIGURE_COMMIT
-#define MORPH_BENCH_CONFIGURE_COMMIT "unknown"
+#define MORPH_BENCH_CONFIGURE_COMMIT "unknown"  // NOLINT(cppcoreguidelines-macro-usage): CMake overrides it with -D
 #endif
 #ifndef MORPH_BENCH_BUILD_TYPE
-#define MORPH_BENCH_BUILD_TYPE "unknown"
+#define MORPH_BENCH_BUILD_TYPE "unknown"  // NOLINT(cppcoreguidelines-macro-usage): CMake overrides it with -D
 #endif
 
 namespace morph::bench {
@@ -241,6 +241,7 @@ inline void appendNumber(std::string& out, double value) {
         return;
     }
     std::array<char, 32> buffer{};
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     auto const [end, error] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
     out.append(buffer.data(), error == std::errc{} ? end : buffer.data());
 }
@@ -377,7 +378,7 @@ inline void appendToOut(std::string const& line) {
         return;
     }
     if (std::string_view{path} == "-") {
-        std::fputs((line + '\n').c_str(), stdout);
+        static_cast<void>(std::fputs((line + '\n').c_str(), stdout));
         static_cast<void>(std::fflush(stdout));
         return;
     }

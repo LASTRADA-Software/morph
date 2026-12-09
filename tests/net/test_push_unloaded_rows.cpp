@@ -183,7 +183,7 @@ namespace {
 // The wide fixture's server with the cache of `UrModel` attached beside it.
 struct Server : WideServer {
     explicit Server(bench::WideTableOptions small)
-        : WideServer{std::move(small),
+        : WideServer{small,
                      {.rows = 2'000,
                       .columns = 300,
                       .seed = 7,

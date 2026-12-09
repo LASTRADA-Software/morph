@@ -72,6 +72,7 @@ int fsync(int fd) {
     return real(fd);
 }
 
+// NOLINTNEXTLINE(readability-inconsistent-declaration-parameter-name)
 int fdatasync(int fd) {
     syncCalls().fetch_add(1, std::memory_order_relaxed);
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)

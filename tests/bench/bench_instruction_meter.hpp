@@ -40,9 +40,9 @@
 #include <format>
 #include <fstream>
 #include <sstream>
-#define MORPH_BENCH_HAVE_CALLGRIND 1
+#define MORPH_BENCH_HAVE_CALLGRIND 1  // NOLINT(cppcoreguidelines-macro-usage): tested by #if
 #else
-#define MORPH_BENCH_HAVE_CALLGRIND 0
+#define MORPH_BENCH_HAVE_CALLGRIND 0  // NOLINT(cppcoreguidelines-macro-usage): tested by #if
 #endif
 
 namespace morph::bench {
@@ -151,7 +151,7 @@ private:
     }
 
     // The tool names the n-th dump of a process `<out-file>.<n>`, with `%p` in the out-file replaced by the pid.
-    std::optional<std::uint64_t> readDump(int dump) const {
+    [[nodiscard]] std::optional<std::uint64_t> readDump(int dump) const {
         std::string path = _pattern;
         if (auto const at = path.find("%p"); at != std::string::npos) {
             path.replace(at, 2, std::to_string(::getpid()));
@@ -166,7 +166,7 @@ private:
             }
         }
         in.close();
-        std::remove(path.c_str());
+        static_cast<void>(std::remove(path.c_str()));
         return total;
     }
 #endif
@@ -205,7 +205,7 @@ struct InstructionResult {
 /// @return The figure that was recorded; nothing when no counter could be read here.
 template <typename Prepare, typename Run>
 std::optional<InstructionResult> recordInstructions(Case& bench, std::string const& metric, double ops,
-                                                    InstructionTolerance tolerance, Prepare&& prepare, Run&& run) {
+                                                    InstructionTolerance tolerance, Prepare prepare, Run run) {
     std::string why;
     auto meter = InstructionMeter::open(why);
     if (!meter) {
@@ -213,10 +213,11 @@ std::optional<InstructionResult> recordInstructions(Case& bench, std::string con
         return std::nullopt;
     }
     {
-        auto warm = prepare();
+        // Not const: `run` may take its state by non-const reference.
+        auto warm = prepare();  // NOLINT(misc-const-correctness)
         run(warm);
     }
-    auto state = prepare();
+    auto state = prepare();  // NOLINT(misc-const-correctness)
     meter->start();
     run(state);
     auto const retired = meter->stop();
@@ -233,7 +234,7 @@ std::optional<InstructionResult> recordInstructions(Case& bench, std::string con
 /// @overload For a region with no state to build: @p body runs twice, once uncounted.
 template <typename Body>
 std::optional<InstructionResult> recordInstructions(Case& bench, std::string const& metric, double ops,
-                                                    InstructionTolerance tolerance, Body&& body) {
+                                                    InstructionTolerance tolerance, Body body) {
     return recordInstructions(bench, metric, ops, tolerance, [] { return 0; }, [&body](int) { body(); });
 }
 

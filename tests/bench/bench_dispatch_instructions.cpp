@@ -207,7 +207,7 @@ int run(bool baseline, double budget) {
         ::morph::bridge::BridgeHandler<BenchInstrModel> handler{bridge, &owner};
 
         int settled = 0;  // touched only by the owner's tasks and this thread between them
-        auto roundTrip = [&](int value) {
+        auto const roundTrip = [&](int value) {
             int const target = settled + 1;
             handler.execute(BenchInstrPing{.x = static_cast<double>(value)})
                 .then([&settled](const BenchInstrPong&) { ++settled; })

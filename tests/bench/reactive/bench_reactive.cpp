@@ -126,7 +126,7 @@ TEST_CASE("reactive benchmark: one computed over k sources", "[.benchmark][react
                                                      }
                                                      return total;
                                                  }};
-                REQUIRE(sum.get() == static_cast<std::int64_t>(k));
+                REQUIRE(std::cmp_equal(sum.get(), k));
             }
             double const firstMs = millisSince(began) / static_cast<double>(inner);
 
@@ -140,7 +140,7 @@ TEST_CASE("reactive benchmark: one computed over k sources", "[.benchmark][react
                                                  }
                                                  return total;
                                              }};
-            REQUIRE(sum.get() == static_cast<std::int64_t>(k));
+            REQUIRE(std::cmp_equal(sum.get(), k));
             std::size_t const runsBefore = runs;
             seen.liveBefore = runtime.core()->liveNodes();
             began = Clock::now();

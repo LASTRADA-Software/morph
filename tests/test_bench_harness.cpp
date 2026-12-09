@@ -174,7 +174,7 @@ TEST_CASE("bench harness: repeat discards warm-up runs", "[bench_harness]") {
 TEST_CASE("bench harness: an output of `-` writes the record to standard output", "[bench_harness]") {
     auto const path = std::filesystem::temp_directory_path() / "morph_bench_stdout_sink.txt";
     std::filesystem::remove(path);
-    std::fflush(stdout);
+    static_cast<void>(std::fflush(stdout));
     int const saved = ::dup(STDOUT_FILENO);
     int const target = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
     REQUIRE(saved >= 0);
@@ -184,7 +184,7 @@ TEST_CASE("bench harness: an output of `-` writes the record to standard output"
     setOut("-");
     morph::bench::Case{"suite", "scenario"}.time("wall", {1.0, 2.0, 3.0});
     setOut("");
-    std::fflush(stdout);
+    static_cast<void>(std::fflush(stdout));
     ::dup2(saved, STDOUT_FILENO);
     ::close(saved);
 

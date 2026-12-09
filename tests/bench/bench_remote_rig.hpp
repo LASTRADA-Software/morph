@@ -51,7 +51,7 @@ public:
         _server->handle(
             std::string{message},
             [&answered, &ok](std::string const& reply) {
-                ok = reply.find("\"kind\":\"ok\"") != std::string::npos;
+                ok = reply.contains(R"("kind":"ok")");
                 answered.release();
             },
             _cid);

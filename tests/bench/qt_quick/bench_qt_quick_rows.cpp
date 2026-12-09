@@ -40,6 +40,7 @@
 #include <print>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -135,10 +136,9 @@ std::vector<QQuickItem*> visualDescendants(QQuickItem const* root) {
     while (!pending.empty()) {
         QQuickItem const* const item = pending.back();
         pending.pop_back();
-        for (QQuickItem* const child : item->childItems()) {
-            out.push_back(child);
-            pending.push_back(child);
-        }
+        QList<QQuickItem*> const children = item->childItems();
+        out.insert(out.end(), children.begin(), children.end());
+        pending.insert(pending.end(), children.begin(), children.end());
     }
     return out;
 }
@@ -241,8 +241,8 @@ TEST_CASE("qt quick rows: U1 U2 a rows table of 20,000 over document state", "[.
         REQUIRE(table->property("totalRows").toInt() == static_cast<int>(kRows));
         realized = table->property("realizedCount").toInt();
         REQUIRE(realized > 0);
-        REQUIRE(realized < static_cast<int>(kRows));
-        QQuickItem* const header = descendantNamed(table, QStringLiteral("header1"));
+        REQUIRE(std::cmp_less(realized, kRows));
+        QQuickItem const* const header = descendantNamed(table, QStringLiteral("header1"));
         REQUIRE(header != nullptr);
         auto const sorted = clickUntilFirstRowChanges(harness, *table, *header);
         REQUIRE_FALSE(table->property("sortMarks").toMap().isEmpty());
@@ -297,7 +297,7 @@ TEST_CASE("qt quick rows: U5 a collection of 20,000 rows: reply and sort", "[.be
         REQUIRE(table->property("totalRows").toInt() == static_cast<int>(kRows));
         realized = table->property("realizedCount").toInt();
         REQUIRE(realized > 0);
-        QQuickItem* const header = descendantNamed(table, QStringLiteral("header1"));
+        QQuickItem const* const header = descendantNamed(table, QStringLiteral("header1"));
         REQUIRE(header != nullptr);
         auto const sorted = clickUntilFirstRowChanges(harness, *table, *header);
         if (run >= 0) {
@@ -559,7 +559,7 @@ TEST_CASE("qt quick rows: R2 a rows table below the threshold: mount, sort and o
             auto const screen = harness.mount(document);
             double const mounted = millisSince(began);
             QQuickItem const* const table = Harness::itemOf(QStringLiteral("rows"));
-            REQUIRE(heldBy(*table).total == static_cast<int>(size));
+            REQUIRE(std::cmp_equal(heldBy(*table).total, size));
             realized = heldBy(*table).realized;
             REQUIRE(realized > 0);
             double const sorted =
@@ -584,7 +584,7 @@ TEST_CASE("qt quick rows: R2 a rows table below the threshold: mount, sort and o
                 double const added = harness.clickTimed(QStringLiteral("append"));
                 REQUIRE(heldBy(*table).total == static_cast<int>(size) + 1);
                 double const removed = harness.clickTimed(QStringLiteral("remove"));
-                REQUIRE(heldBy(*table).total == static_cast<int>(size));
+                REQUIRE(std::cmp_equal(heldBy(*table).total, size));
                 if (run >= 0) {
                     adds.push_back(added);
                     removes.push_back(removed);
