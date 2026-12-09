@@ -2,10 +2,10 @@
 """Read and extend the branch that keeps the nightly benchmark results.
 
     results_branch.py fetch   --remote URL --branch NAME -o BASELINE.jsonl
-    results_branch.py publish --remote URL --branch NAME --result RUN.jsonl --name STAMP [--keep N]
+    results_branch.py publish --remote URL --branch NAME --result RUN.jsonl --name STAMP
 
-The branch holds one file per run, results/<name>.jsonl, and a report over the
-newest runs at report/index.html. `fetch` copies the newest result out (the
+The branch holds one file per run, results/<name>.jsonl, and the report of the
+newest run at report/index.html. `fetch` copies the newest result out (the
 baseline a pull request is compared against) and `publish` adds one.
 `publish` creates the branch as an orphan when the remote has none, never
 forces, and, when another run pushed first, starts again from the branch's new
@@ -93,10 +93,8 @@ def fetch_latest(remote: str, branch: str, output: Path) -> str | None:
         return names[-1]
 
 
-def write_report(work: Path, keep: int, title: str) -> None:
-    records: list[dict] = []
-    for name in result_names(work)[-keep:]:
-        records += benchlib.load(work / RESULTS_DIR / name)
+def write_report(work: Path, title: str) -> None:
+    records = benchlib.load(work / RESULTS_DIR / result_names(work)[-1])
     target = work / REPORT_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(report.render(records, title), encoding="utf-8")
@@ -107,12 +105,11 @@ def publish(
     branch: str,
     result: Path,
     name: str,
-    keep: int = 60,
     attempts: int = 5,
     identity: tuple[str, str] = (BOT_NAME, BOT_EMAIL),
     on_before_push: Callable[[], None] | None = None,
 ) -> int:
-    """Add `result` as results/<name>.jsonl and refresh the report over the newest `keep` runs.
+    """Add `result` as results/<name>.jsonl and refresh the report of the newest run.
 
     Returns how many attempts it took. `on_before_push` runs between building the commit and pushing it; a test
     uses it to interleave a competing writer.
@@ -125,7 +122,7 @@ def publish(
             checkout_tip(work, remote, branch)
             (work / RESULTS_DIR).mkdir(exist_ok=True)
             (work / RESULTS_DIR / f"{name}.jsonl").write_text(text, encoding="utf-8")
-            write_report(work, keep, f"morph benchmarks: newest {keep} runs on {branch}")
+            write_report(work, f"morph benchmarks: newest run on {branch}")
             git(work, "add", "--all")
             git(work, "-c", f"user.name={identity[0]}", "-c", f"user.email={identity[1]}",
                 "commit", "-q", "-m", f"bench: results for {name}")
@@ -152,7 +149,6 @@ def main(argv: list[str] | None = None) -> int:
     fetch.add_argument("-o", "--output", type=Path, required=True)
     publish_cmd.add_argument("--result", type=Path, required=True)
     publish_cmd.add_argument("--name", required=True, help="<UTC stamp>-<short sha>; sorts oldest first")
-    publish_cmd.add_argument("--keep", type=int, default=60, help="runs the report covers")
     args = parser.parse_args(argv)
     # git runs in a scratch directory, where a relative path to a local repository means something else.
     if Path(args.remote).exists():
@@ -162,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
             name = fetch_latest(args.remote, args.branch, args.output)
             print(f"baseline: {name}" if name else "baseline: none")
             return 0
-        attempts = publish(args.remote, args.branch, args.result, args.name, args.keep)
+        attempts = publish(args.remote, args.branch, args.result, args.name)
         print(f"published results/{args.name}.jsonl to {args.branch} ({attempts} attempt(s))")
         return 0
     except (BranchError, OSError, benchlib.BenchFormatError, subprocess.SubprocessError) as error:

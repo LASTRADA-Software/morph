@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Render benchmark result files as one self-contained HTML page.
+"""Render the results of one benchmark run as one self-contained HTML page.
 
     report.py RESULTS.jsonl [MORE.jsonl ...] -o report.html [--title TEXT]
 
-Every run found in the inputs is shown, oldest first by timestamp. With one
-run the page shows each series' value and spread; with two the first is the
-baseline and each row adds the change and its verdict; with three or more each
-row adds a trend across the runs. The page makes no network requests. See
-docs/spec/benchmarks.md.
+The page shows one run: every input must come from the same commit (a run may
+span several files, such as the native suite and the WebAssembly legs). It
+opens on an overview, one square per series grouped by suite and platform and
+shaded by how far one run's numbers can be trusted, then the widest spreads
+and, where a series was measured on more than one platform, each platform's
+factor against native. Below that, one section per suite holds a row per
+series with its value, spread and sample count. Comparing runs is compare.py's
+job, and inputs from more than one commit are refused. The page makes no
+network requests. See docs/spec/benchmarks.md.
 """
 
 from __future__ import annotations
@@ -15,7 +19,10 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import math
+import statistics
 import sys
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -23,174 +30,129 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import benchlib  # noqa: E402
 
-BAR_WIDTH = 236
-SPARK_WIDTH = 120
-SPARK_HEIGHT = 30
-
-STATUS_CLASS = {
-    "regression": "bad",
-    "slower": "warn",
-    "improvement": "good",
-    "faster": "good",
-    "noise": "neutral",
-    "single": "neutral",
-    "within": "neutral",
-    "same": "neutral",
-    "added": "info",
-    "removed": "info",
-}
-STATUS_ICON = {"bad": "▲", "warn": "▲", "good": "▼", "neutral": "≈", "info": "•"}
+BAR_WIDTH = 180
+TOP_ROWS = 12
+# Where a timing's p10-p90 spread, as a share of its median, stops being tight and starts being wide.
+TIGHT_SPREAD = 0.05
+WIDE_SPREAD = 0.20
+# Overview keys in display order: (css class, label).
+KEYS = [
+    ("exact", "counts and sizes, exact"),
+    ("tight", "timings, spread under 5%"),
+    ("loose", "timings, spread 5% to 20%"),
+    ("wide", "timings, spread over 20%"),
+    ("single", "timings, one sample"),
+]
+SHORT = {"exact": "exact", "tight": "tight", "loose": "loose", "wide": "wide", "single": "one sample"}
 
 CSS = """
-.viz-root {
-  color-scheme: light;
-  --surface-0: #f6f6f4; --surface-1: #ffffff; --surface-2: #f0f0ee;
-  --rule: #e4e4e0; --rule-strong: #cfcfca;
-  --text-primary: #191919; --text-secondary: #5f5f5c; --text-tertiary: #8a8a86;
-  --series-1: #257de0; --series-1-soft: #cce3fd; --baseline: #9a9a95; --baseline-soft: #e2e2de;
-  --good: #0a7d1d; --good-bg: #e3f4e5; --warn: #a85200; --warn-bg: #fdeedd;
-  --bad: #c42b2c; --bad-bg: #fbe4e4; --neutral: #5f5f5c; --neutral-bg: #efefec;
-  --info: #1b64be; --info-bg: #e3eefb; --gate: #c42b2c;
-}
-@media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme="light"])) .viz-root {
-    color-scheme: dark;
-    --surface-0: #121212; --surface-1: #191919; --surface-2: #222222;
-    --rule: #2c2c2c; --rule-strong: #3a3a3a;
-    --text-primary: #efefef; --text-secondary: #a8a8a8; --text-tertiary: #7c7c7c;
-    --series-1: #338ced; --series-1-soft: #1d3b5e; --baseline: #7c7c7c; --baseline-soft: #333333;
-    --good: #3ccf55; --good-bg: #16301a; --warn: #f0a050; --warn-bg: #3a2814;
-    --bad: #f06b6c; --bad-bg: #3d1a1a; --neutral: #a8a8a8; --neutral-bg: #2a2a2a;
-    --info: #6aabf1; --info-bg: #182a40; --gate: #f06b6c;
-  }
-}
-:root[data-theme="dark"] .viz-root {
-  color-scheme: dark;
-  --surface-0: #121212; --surface-1: #191919; --surface-2: #222222;
-  --rule: #2c2c2c; --rule-strong: #3a3a3a;
-  --text-primary: #efefef; --text-secondary: #a8a8a8; --text-tertiary: #7c7c7c;
-  --series-1: #338ced; --series-1-soft: #1d3b5e; --baseline: #7c7c7c; --baseline-soft: #333333;
-  --good: #3ccf55; --good-bg: #16301a; --warn: #f0a050; --warn-bg: #3a2814;
-  --bad: #f06b6c; --bad-bg: #3d1a1a; --neutral: #a8a8a8; --neutral-bg: #2a2a2a;
-  --info: #6aabf1; --info-bg: #182a40; --gate: #f06b6c;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; }
-body.viz-root {
-  background: var(--surface-0); color: var(--text-primary);
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
-header.top { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
-h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
-h2 { font-size: 16px; font-weight: 650; margin: 0; }
-.sub { color: var(--text-secondary); margin: 0; }
-.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
-button.theme {
-  border: 1px solid var(--rule-strong); background: var(--surface-1); color: var(--text-secondary);
-  border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer;
-}
-.runs { margin: 20px 0 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.run-card {
-  background: var(--surface-1); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px;
-  display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline;
-}
-.run-card .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 6px; }
-.run-card .role { color: var(--text-tertiary); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; grid-column: 1 / -1; }
-.run-card dt { color: var(--text-tertiary); font-size: 12px; }
-.run-card dd { margin: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin: 20px 0 8px; }
-.tile { background: var(--surface-1); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
-.tile .k { color: var(--text-secondary); font-size: 12px; }
-.tile .v { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; margin-top: 2px; }
-.tile .v .icon { font-size: 14px; margin-right: 4px; vertical-align: 3px; }
-.tile.bad .v { color: var(--bad); } .tile.warn .v { color: var(--warn); } .tile.good .v { color: var(--good); }
-.controls {
-  position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
-  padding: 12px 0; margin: 12px 0 4px; background: var(--surface-0); border-bottom: 1px solid var(--rule);
-}
-.controls input[type=search], .controls select {
-  font: inherit; color: var(--text-primary); background: var(--surface-1);
-  border: 1px solid var(--rule-strong); border-radius: 8px; padding: 6px 10px;
-}
-.controls input[type=search] { min-width: 260px; flex: 1 1 260px; max-width: 420px; }
-.controls label { color: var(--text-secondary); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
-.controls .count { margin-left: auto; color: var(--text-tertiary); font-size: 12.5px; }
-.legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--text-secondary); font-size: 12.5px; margin: 10px 0 0; align-items: center; }
-.legend svg { vertical-align: middle; margin-right: 6px; }
-section.suite { margin-top: 26px; background: var(--surface-1); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
-section.suite > header { display: flex; gap: 12px; align-items: baseline; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
-section.suite > header .meta { color: var(--text-tertiary); font-size: 12.5px; }
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 1060px; }
-th, td { padding: 8px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--rule); }
-tr:last-child td { border-bottom: 0; }
-th { font-size: 12px; font-weight: 600; color: var(--text-secondary); background: var(--surface-2); white-space: nowrap; }
-th.num, td.num { text-align: right; white-space: nowrap; }
-td.case { overflow-wrap: anywhere; }
-col.c-metric { width: 170px; } col.c-val { width: 118px; } col.c-change { width: 72px; }
-col.c-verdict { width: 122px; } col.c-spread { width: 262px; } col.c-trend { width: 144px; } col.c-n { width: 48px; }
-.tip table { table-layout: auto; min-width: 0; }
-td.case .name { font-weight: 550; }
-td.case .params { color: var(--text-tertiary); font-size: 12px; }
-td.metric { color: var(--text-secondary); overflow-wrap: anywhere; }
-td.metric .unit { color: var(--text-tertiary); }
-td.n { color: var(--text-tertiary); }
-tbody tr:hover td { background: var(--surface-2); }
-.chip {
-  display: inline-flex; gap: 5px; align-items: center; border-radius: 999px; padding: 2px 9px;
-  font-size: 12px; font-weight: 600; white-space: nowrap;
-}
-.chip.bad { color: var(--bad); background: var(--bad-bg); }
-.chip.warn { color: var(--warn); background: var(--warn-bg); }
-.chip.good { color: var(--good); background: var(--good-bg); }
-.chip.neutral { color: var(--neutral); background: var(--neutral-bg); }
-.chip.info { color: var(--info); background: var(--info-bg); }
-.delta.bad { color: var(--bad); } .delta.warn { color: var(--warn); } .delta.good { color: var(--good); }
-.delta.neutral, .delta.info { color: var(--text-tertiary); }
-svg .whisker { stroke: var(--rule-strong); stroke-width: 1; }
-svg .iqr-new { fill: var(--series-1); }
-svg .iqr-old { fill: var(--baseline); }
-svg .tick { stroke: var(--surface-1); stroke-width: 2; }
-svg .axis-label { fill: var(--text-tertiary); font-size: 10px; }
-svg .dot-new { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
-svg .dot-old { fill: var(--baseline); stroke: var(--surface-1); stroke-width: 2; }
-svg .axis { stroke: var(--rule); stroke-width: 1; }
-svg .gate { stroke: var(--gate); stroke-width: 1.5; }
-svg .gate-far { fill: var(--gate); }
-svg .spark-band { fill: var(--series-1-soft); }
-svg .spark-line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-svg .spark-end { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
-svg .hit { fill: transparent; cursor: default; }
-.tip {
-  position: fixed; pointer-events: none; z-index: 20; min-width: 180px; max-width: 320px;
-  background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--rule-strong);
-  border-radius: 10px; padding: 10px 12px; font-size: 12.5px; box-shadow: 0 6px 24px rgba(0,0,0,.14);
-  opacity: 0; transition: opacity .08s;
-}
-.tip.on { opacity: 1; }
-.tip .t { font-weight: 650; margin-bottom: 6px; }
-.tip table { width: auto; }
-.tip td { padding: 1px 10px 1px 0; border: 0; background: none !important; }
-.tip td.k { color: var(--text-secondary); }
-.tip .run-h { color: var(--text-tertiary); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; padding-top: 4px; }
-.empty { padding: 40px; text-align: center; color: var(--text-tertiary); }
-footer { margin-top: 28px; color: var(--text-tertiary); font-size: 12.5px; }
-.hidden { display: none !important; }
-@media (forced-colors: active) { .chip { border: 1px solid CanvasText; } }
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ebf5);--muted:light-dark(#4a5068,#a3a9c2);
+--faint:light-dark(#6f7590,#7d84a0);--zone:light-dark(#eef2ff,#11172e);--rule:light-dark(#dde3f5,#222a48);
+--strip:light-dark(#1240e0,#1a33a8);--strip-ink:#ffffff;--strip-muted:light-dark(#d4ddff,#b9c6ff);
+--cobalt:light-dark(#1240e0,#6d8bff);--cobalt-soft:light-dark(#c3d0fb,#2b3a78);
+--neutral:light-dark(#b9bfd2,#3c4466);--info-bg:light-dark(#e6ecfe,#1a2550);
+--loose:light-dark(#e8b04a,#b8862c);--wide:light-dark(#cf4f24,#ff7a4d);--wide-ink:light-dark(#b23f17,#ff8a61);--loose-ink:light-dark(#8a5a00,#e8b04a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.strip{background:var(--strip);color:var(--strip-ink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:26px}
+.strip .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:end}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0 0 10px}
+.lede{font-size:17px;margin:0;max-width:62ch;color:var(--strip-ink)}
+.lede .src{display:block;color:var(--strip-muted);font-size:14px;margin-top:6px}
+.figs{display:flex;gap:28px;flex-wrap:wrap}
+.fig-n{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.fig-k{font-size:13px;color:var(--strip-muted);margin-top:4px}
+section.band{padding-block:28px 8px}
+h2{font-size:21px;line-height:1.2;letter-spacing:-.01em;margin:0 0 4px;font-weight:650}
+.note{color:var(--muted);margin:0 0 16px;font-size:14px;max-width:80ch}
+.keys{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.key{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:7px 12px;cursor:pointer;min-height:40px}
+.key:hover{border-color:var(--faint)}
+.key[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.key b{font-size:18px;font-variant-numeric:tabular-nums}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+.map{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px 18px;align-items:start}
+.map .lab{font-weight:600;font-size:14px;white-space:nowrap;padding-top:1px}
+.map .lab span{color:var(--faint);font-weight:400;margin-left:6px;font-variant-numeric:tabular-nums}
+.cells{display:flex;flex-wrap:wrap;gap:3px}
+.cell{width:13px;height:13px;border-radius:3px;display:block}
+.cell:hover,.cell:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.s-exact{background:var(--cobalt)}.s-tight{background:var(--cobalt-soft)}.s-loose{background:var(--loose)}.s-wide{background:var(--wide)}.s-single{background:var(--neutral)}
+.s-loose-text{color:var(--loose-ink)}.s-wide-text{color:var(--wide-ink);font-weight:600}
+.cell.dim{opacity:.18}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:12px 48px}
+.bars{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) max-content;gap:7px 12px;align-items:center;font-size:14px}
+.bars .nm{overflow-wrap:anywhere;line-height:1.3;color:var(--ink);text-decoration:none}
+.bars .nm:hover{text-decoration:underline}
+.bars .nm small{display:block;color:var(--faint);font-size:13px}
+.bars .val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.track{position:relative;height:14px;border-left:1px solid var(--faint)}
+.bar{position:absolute;top:2px;height:10px;border-radius:2px}
+.bar.plat{background:var(--cobalt)}
+.empty-line{color:var(--muted);font-size:14px;margin:4px 0 0}
+details.more{margin-top:12px;font-size:14px}
+details.more summary{cursor:pointer;color:var(--cobalt)}
+details.more .bars{margin-top:10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--rule)}
+thead th{font-size:13px;font-weight:600;color:var(--muted);background:var(--zone);white-space:nowrap}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.runs td,table.runs th{padding:6px 12px}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+.controls{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule);margin-bottom:6px}
+.controls input[type=search],.controls select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--faint);border-radius:8px;padding:7px 10px;min-height:40px}
+.controls input[type=search]{flex:1 1 240px;max-width:420px}
+.controls label{display:inline-flex;gap:6px;align-items:center;color:var(--muted);cursor:pointer}
+.controls .count{margin-left:auto;color:var(--faint);font-size:13px}
+.controls .clear{font:inherit;font-size:14px;background:none;border:0;color:var(--cobalt);cursor:pointer;padding:6px}
+details.suite{border-top:2px solid var(--ink);margin-top:18px}
+details.suite>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,auto) minmax(80px,220px) minmax(0,1fr);gap:6px 18px;align-items:center;padding:12px 0}
+details.suite>summary::-webkit-details-marker{display:none}
+details.suite>summary h3{margin:0;font-size:18px;font-weight:650;letter-spacing:-.01em;white-space:nowrap}
+details.suite>summary h3::before{content:"▸";display:inline-block;width:1.1em;color:var(--faint);transition:transform .12s}
+details.suite[open]>summary h3::before{transform:rotate(90deg)}
+.stack{display:flex;height:10px;border-radius:2px;overflow:hidden;gap:1px;background:var(--rule)}
+.stack span{display:block;height:100%}
+.tally{color:var(--muted);font-size:14px}
+tbody.case th{background:none;font-weight:650;font-size:14px;color:var(--ink);padding-top:14px;border-bottom:0}
+tbody.case th small{color:var(--faint);font-weight:400;margin-left:8px}
+td.metric .unit{color:var(--faint)}
+td.params{color:var(--muted);font-size:13px}
+td.n{color:var(--faint)}
+tr.flash td{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:var(--info-bg)}to{background:transparent}}
+svg .whisker{stroke:var(--faint);stroke-width:1}
+svg .iqr-new{fill:var(--cobalt)}
+svg .tick{stroke:var(--bg);stroke-width:2}
+svg .axis-label{fill:var(--faint);font-size:10px}
+svg .dot-new{fill:var(--cobalt);stroke:var(--bg);stroke-width:2}
+svg .axis{stroke:var(--rule);stroke-width:1}
+svg .gate{stroke:var(--wide);stroke-width:1.5}
+svg .gate-far{fill:var(--wide)}
+svg .hit{fill:transparent}
+.tip{position:fixed;pointer-events:none;z-index:20;min-width:180px;max-width:340px;background:var(--bg);color:var(--ink);border:1px solid var(--faint);border-radius:8px;padding:10px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.12);opacity:0}
+.tip.on{opacity:1}
+.tip .t{font-weight:650;margin-bottom:6px}
+.tip table{width:auto;font-size:13px}
+.tip td{padding:1px 10px 1px 0;border:0}
+.tip td.k{color:var(--muted)}
+.empty{padding:40px 0;color:var(--muted)}
+footer{margin:36px 0 48px;padding-top:14px;border-top:1px solid var(--rule);color:var(--faint);font-size:13px;max-width:90ch}
+.hidden{display:none!important}
+@media(max-width:760px){.strip .wrap{grid-template-columns:minmax(0,1fr)}.opt{display:none}details.suite>summary{grid-template-columns:minmax(0,1fr) minmax(60px,140px)}details.suite>summary .tally{grid-column:1/-1}}
+@media(max-width:600px){.map{grid-template-columns:minmax(0,1fr);gap:4px}.map .cells{margin-bottom:8px}.bars{grid-template-columns:minmax(0,1fr) 64px max-content;gap:7px 8px}th,td{padding:6px 5px}}
+@media(prefers-reduced-motion:reduce){tr.flash td{animation:none}}
+@media(forced-colors:active){.cell{border:1px solid CanvasText}}
 """
 
 SCRIPT = """
-(() => {
-  const root = document.documentElement;
-  const button = document.querySelector('button.theme');
-  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark'
-                                        : matchMedia('(prefers-color-scheme: dark)').matches;
-  const paint = () => { button.textContent = dark() ? '☀ Light' : '☾ Dark'; };
-  button.addEventListener('click', () => { root.dataset.theme = dark() ? 'light' : 'dark'; paint(); });
-  paint();
-
+{
   const tip = document.querySelector('.tip');
   const tips = JSON.parse(document.getElementById('tips').textContent);
   const place = (e) => {
@@ -198,7 +160,7 @@ SCRIPT = """
     let x = e.clientX + pad, y = e.clientY + pad;
     if (x + w > innerWidth - 8) x = e.clientX - w - pad;
     if (y + h > innerHeight - 8) y = e.clientY - h - pad;
-    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    tip.style.left = Math.max(4, x) + 'px'; tip.style.top = Math.max(4, y) + 'px';
   };
   document.addEventListener('pointerover', (e) => {
     const el = e.target.closest('[data-tip]');
@@ -214,27 +176,53 @@ SCRIPT = """
 
   const search = document.getElementById('q');
   const suite = document.getElementById('suite');
-  const changed = document.getElementById('changed');
+  const clear = document.querySelector('.controls .clear');
   const counter = document.querySelector('.controls .count');
+  const keys = [...document.querySelectorAll('.key[data-status]')];
+  const cells = [...document.querySelectorAll('.cell[data-status]')];
   const rows = [...document.querySelectorAll('tr[data-row]')];
+  const sections = [...document.querySelectorAll('details.suite')];
+  let status = '';
   const apply = () => {
     const words = search.value.toLowerCase().split(/\\s+/).filter(Boolean);
+    const filtering = words.length > 0 || suite.value !== '' || status !== '';
     let shown = 0;
     for (const row of rows) {
       const ok = (!suite.value || row.dataset.suite === suite.value)
-              && (!changed || !changed.checked || row.dataset.changed === '1')
+              && (!status || row.dataset.status === status)
               && words.every((w) => row.dataset.text.includes(w));
       row.classList.toggle('hidden', !ok);
       shown += ok;
     }
-    for (const section of document.querySelectorAll('section.suite')) {
-      section.classList.toggle('hidden', !section.querySelector('tr[data-row]:not(.hidden)'));
+    for (const body of document.querySelectorAll('tbody.case')) {
+      body.classList.toggle('hidden', !body.querySelector('tr[data-row]:not(.hidden)'));
     }
+    for (const section of sections) {
+      const any = section.querySelector('tr[data-row]:not(.hidden)');
+      section.classList.toggle('hidden', !any);
+      section.open = filtering ? !!any : section.dataset.open === '1';
+    }
+    for (const cell of cells) cell.classList.toggle('dim', status !== '' && cell.dataset.status !== status);
+    for (const key of keys) key.setAttribute('aria-pressed', String(key.dataset.status === status));
+    clear.hidden = !filtering;
     counter.textContent = shown + ' of ' + rows.length + ' series';
   };
-  for (const el of [search, suite, changed]) if (el) el.addEventListener('input', apply);
+  for (const el of [search, suite]) el.addEventListener('input', apply);
+  for (const key of keys) key.addEventListener('click', () => { status = status === key.dataset.status ? '' : key.dataset.status; apply(); });
+  clear.addEventListener('click', () => { search.value = ''; suite.value = ''; status = ''; apply(); });
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a.cell, a.jump');
+    if (!link) return;
+    const row = document.getElementById(link.getAttribute('href').slice(1));
+    if (!row) return;
+    e.preventDefault();
+    if (row.classList.contains('hidden')) clear.click();
+    row.closest('details').open = true;
+    row.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+  });
   apply();
-})();
+}
 """
 
 
@@ -283,11 +271,11 @@ def stats_rows(record: dict) -> str:
     return "".join(rows)
 
 
-def range_bar(old: dict | None, new: dict | None, tips: Tips, title: str, old_label: str, new_label: str) -> str:
-    """Min–max whisker, p10–p90 bar and median mark for each side, on an axis zoomed to the row's own range."""
-    records = [r for r in (old, new) if r]
-    unit = (new or old)["unit"]
-    gate = (new or old).get("gate", {})
+def range_bar(record: dict, tips: Tips, title: str) -> str:
+    """Min–max whisker, p10–p90 bar and median mark, on an axis zoomed to the row's own range."""
+    records = [record]
+    unit = record["unit"]
+    gate = record.get("gate", {})
     values = [float(v) for r in records for v in (r.get("min", r["value"]), r.get("max", r["value"]), r["value"])]
     data_low, data_high = min(values), max(values)
     reach = max(data_high - data_low, abs(data_high) * 0.05, 1e-12)
@@ -306,8 +294,7 @@ def range_bar(old: dict | None, new: dict | None, tips: Tips, title: str, old_la
     if min(values) >= 0 and low < 0:
         low = 0.0
     width = BAR_WIDTH
-    lanes = [(old, "old", old_label), (new, "new", new_label)] if old and new else [(records[0], "new", new_label)]
-    plot_h = 14 * len(lanes) + 4
+    plot_h = 18
     height = plot_h + 12
 
     def x(v: float) -> float:
@@ -316,18 +303,17 @@ def range_bar(old: dict | None, new: dict | None, tips: Tips, title: str, old_la
     parts = [f'<line class="axis" x1="4" x2="{width - 4}" y1="{plot_h}" y2="{plot_h}"/>',
              f'<text class="axis-label" x="4" y="{height - 1}">{esc(fmt(low, unit))}</text>',
              f'<text class="axis-label" x="{width - 4}" y="{height - 1}" text-anchor="end">{esc(fmt(high, unit))}</text>']
-    for index, (record, side, _) in enumerate(lanes):
-        cy = 8 + index * 14
-        if record.get("n", 1) > 1 and "p10" in record:
-            parts.append(f'<line class="whisker" x1="{x(record["min"])}" x2="{x(record["max"])}" y1="{cy}" y2="{cy}"/>')
-            left, right = x(record["p10"]), x(record["p90"])
-            bar_w = max(right - left, 4.0)
-            left = min(left, right - bar_w / 2) if right - left < 4.0 else left
-            parts.append(f'<rect class="iqr-{side}" x="{left:.2f}" y="{cy - 4}" width="{bar_w:.2f}" height="8" rx="4"/>')
-            mx = x(record["median"])
-            parts.append(f'<line class="tick" x1="{mx}" x2="{mx}" y1="{cy - 4}" y2="{cy + 4}"/>')
-        else:
-            parts.append(f'<circle class="dot-{side}" cx="{x(record["value"])}" cy="{cy}" r="4.5"/>')
+    cy = 8
+    if record.get("n", 1) > 1 and "p10" in record:
+        parts.append(f'<line class="whisker" x1="{x(record["min"])}" x2="{x(record["max"])}" y1="{cy}" y2="{cy}"/>')
+        left, right = x(record["p10"]), x(record["p90"])
+        bar_w = max(right - left, 4.0)
+        left = min(left, right - bar_w / 2) if right - left < 4.0 else left
+        parts.append(f'<rect class="iqr-new" x="{left:.2f}" y="{cy - 4}" width="{bar_w:.2f}" height="8" rx="4"/>')
+        mx = x(record["median"])
+        parts.append(f'<line class="tick" x1="{mx}" x2="{mx}" y1="{cy - 4}" y2="{cy + 4}"/>')
+    else:
+        parts.append(f'<circle class="dot-new" cx="{x(record["value"])}" cy="{cy}" r="4.5"/>')
     for bound in near_gates.values():
         gx = x(bound)
         parts.append(f'<line class="gate" x1="{gx}" x2="{gx}" y1="0" y2="{plot_h}"/>')
@@ -338,12 +324,9 @@ def range_bar(old: dict | None, new: dict | None, tips: Tips, title: str, old_la
         parts.append(f'<polygon class="gate-far" points="{tip_x},{mid} {base_x},{mid - 4} {base_x},{mid + 4}"/>')
 
     body = [f'<div class="t">{esc(title)}</div><table>']
-    for record, _, label in lanes:
-        if len(lanes) > 1:
-            body.append(f'<tr><td class="run-h" colspan=2>{esc(label)}</td></tr>')
-        body.append(stats_rows(record))
+    body.append(stats_rows(record))
     for kind, bound in gate.items():
-        body.append(f"<tr><td class=k>gate ({esc(kind)})</td><td>{esc(fmt(bound, (new or old)['unit']))}</td></tr>")
+        body.append(f"<tr><td class=k>gate ({esc(kind)})</td><td>{esc(fmt(bound, unit))}</td></tr>")
     body.append("</table>")
     tip = tips.add("".join(body))
     return (
@@ -353,215 +336,269 @@ def range_bar(old: dict | None, new: dict | None, tips: Tips, title: str, old_la
     )
 
 
-def sparkline(points: list[tuple[str, dict | None]], tips: Tips, title: str) -> str:
-    """The headline across runs, with the p10–p90 band where a run has one."""
-    present = [(label, r) for label, r in points if r]
-    if len(present) < 2:
-        return ""
-    lows = [float(r.get("p10", r["value"])) for _, r in present]
-    highs = [float(r.get("p90", r["value"])) for _, r in present]
-    low, high = min(lows), max(highs)
-    span = high - low or abs(high) or 1.0
-    low, high = low - span * 0.1, high + span * 0.1
-    w, h = SPARK_WIDTH, SPARK_HEIGHT
-    step = (w - 8) / (len(points) - 1)
 
-    def y(v: float) -> float:
-        return round(h - 4 - (h - 8) * (float(v) - low) / (high - low), 2)
+@dataclass
+class Series:
+    """One series of the run and how far its number can be trusted."""
 
-    coords = [(round(4 + i * step, 2), r) for i, (_, r) in enumerate(points) if r]
-    band_top = " ".join(f"{cx},{y(r.get('p90', r['value']))}" for cx, r in coords)
-    band_bottom = " ".join(f"{cx},{y(r.get('p10', r['value']))}" for cx, r in reversed(coords))
-    line = " ".join(f"{cx},{y(r['value'])}" for cx, r in coords)
-    end_x, end_r = coords[-1]
-    unit = present[-1][1]["unit"]
-    body = [f'<div class="t">{esc(title)}</div><table>']
-    for label, record in points:
-        value = fmt(record["value"], unit) if record else "—"
-        body.append(f"<tr><td class=k>{esc(label)}</td><td>{esc(value)}</td></tr>")
-    body.append("</table>")
-    tip = tips.add("".join(body))
-    return (
-        f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{esc(title)} trend" data-tip="{tip}">'
-        f'<polygon class="spark-band" points="{band_top} {band_bottom}"/>'
-        f'<polyline class="spark-line" points="{line}"/>'
-        f'<circle class="spark-end" cx="{end_x}" cy="{y(end_r["value"])}" r="3.5"/>'
-        f'<rect class="hit" x="0" y="0" width="{w}" height="{h}"/></svg>'
+    key: tuple
+    record: dict
+    css: str
+    spread: float | None  # p10-p90 width over the median, for a timing with samples
+    row_id: str
+
+    @property
+    def platform(self) -> str:
+        return str(self.record.get("params", {}).get("platform", ""))
+
+
+def relative_spread(record: dict) -> float | None:
+    if record.get("n", 1) <= 1 or "p10" not in record or "p90" not in record:
+        return None
+    centre = abs(float(record.get("median", record["value"])))
+    if centre == 0:
+        return None
+    return (float(record["p90"]) - float(record["p10"])) / centre
+
+
+def collect(runs: list[benchlib.Run]) -> list[Series]:
+    records: dict = {}
+    for run in runs:
+        records.update(run.series)
+    out = []
+    for number, key in enumerate(sorted(records)):
+        record = records[key]
+        spread = relative_spread(record) if record["kind"] in ("time", "rate") else None
+        if record["kind"] in ("count", "size"):
+            css = "exact"
+        elif spread is None:
+            css = "single"
+        else:
+            css = "tight" if spread < TIGHT_SPREAD else "loose" if spread <= WIDE_SPREAD else "wide"
+        out.append(Series(key, record, css, spread, f"r{number}"))
+    return out
+
+
+def label_of(series: Series) -> str:
+    _, case, metric, params = series.key
+    return f"{case} · {metric}" + (f" ({params})" if params else "")
+
+
+def cell_tip(series: Series, tips: Tips) -> int:
+    record = series.record
+    rows = [f'<div class="t">{esc(series.key[1])}</div><table>',
+            f"<tr><td class=k>suite</td><td>{esc(series.key[0])}</td></tr>",
+            f"<tr><td class=k>metric</td><td>{esc(series.key[2])}</td></tr>"]
+    if series.key[3]:
+        rows.append(f"<tr><td class=k>params</td><td>{esc(series.key[3])}</td></tr>")
+    rows.append(f"<tr><td class=k>value</td><td>{esc(fmt(record['value'], record['unit'], record['kind']))}</td></tr>")
+    if series.spread is not None:
+        rows.append(f"<tr><td class=k>p10–p90</td><td>{series.spread * 100:.1f}% of the median</td></tr>")
+    rows.append("</table>")
+    return tips.add("".join(rows))
+
+
+def overview(all_series: list[Series], tips: Tips) -> str:
+    groups: dict[str, list[Series]] = {}
+    for series in all_series:
+        name = series.key[0] + (f" ({series.platform})" if series.platform else "")
+        groups.setdefault(name, []).append(series)
+    counts = {css: sum(s.css == css for s in all_series) for css, _ in KEYS}
+    buttons = "".join(
+        f'<button type="button" class="key" data-status="{css}" aria-pressed="false">'
+        f'<span class="sw s-{css}"></span><b>{counts[css]}</b> {esc(label)}</button>'
+        for css, label in KEYS if counts[css]
     )
-
-
-def run_card(run: benchlib.Run, role: str, swatch: str) -> str:
-    meta = run.meta
-    rows = [
-        ("commit", f'<span class="mono">{esc(run.commit[:12])}</span>'),
-        ("when", esc(run.timestamp.replace("T", " ").replace("Z", " UTC"))),
-        ("build", esc(f"{meta.get('compiler', '')} · {meta.get('build_type', '')}".strip(" ·"))),
-        ("host", esc(f"{meta.get('host', '')} · {meta.get('os', '')}".strip(" ·"))),
-    ]
-    if meta.get("ambiguous_commit"):
-        rows.append(("run", f'<span class="mono">{esc(run.run_id)}</span>'))
-    cells = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
-    swatch_html = f'<span class="swatch" style="background:var({swatch})"></span>' if swatch else ""
-    return f'<dl class="run-card"><span class="role">{swatch_html}{esc(role)}</span>{cells}</dl>'
-
-
-def tile(label: str, value: int, css: str = "", icon: str = "") -> str:
-    icon_html = f'<span class="icon">{icon}</span>' if icon and value else ""
-    return f'<div class="tile {css if value else ""}"><div class="k">{esc(label)}</div><div class="v">{icon_html}{value}</div></div>'
-
-
-def legend(compare: bool) -> str:
-    def swatch(cls: str, side: str) -> str:
-        return (
-            f'<svg width="54" height="12" aria-hidden="true"><line class="whisker" x1="1" x2="53" y1="6" y2="6"/>'
-            f'<rect class="{cls}" x="14" y="2" width="26" height="8" rx="4"/></svg>{side}'
+    rows = []
+    for name in sorted(groups):
+        cells = "".join(
+            f'<a class="cell s-{s.css}" href="#{s.row_id}" data-status="{s.css}" data-tip="{cell_tip(s, tips)}" '
+            f'aria-label="{esc(label_of(s))}"></a>'
+            for s in groups[name]
         )
+        rows.append(f'<div class="lab">{esc(name)}<span>{len(groups[name])}</span></div><div class="cells">{cells}</div>')
+    note = ("One square per series, grouped by suite and platform. Counts and sizes are exact; a timing is shaded by "
+            "the width of its p10–p90 spread as a share of its median, which is how far one run of it can be trusted. "
+            "Pick a key to light up its squares and filter the tables; pick a square to jump to its row.")
+    return (f'<section class="band"><div class="wrap"><h2>Every series at a glance</h2><p class="note">{note}</p>'
+            f'<div class="keys">{buttons}</div><div class="map">{"".join(rows)}</div></div></section>')
 
-    items = [swatch("iqr-new", "p10–p90, whisker min–max" if not compare else "current run")]
-    if compare:
-        items.insert(0, swatch("iqr-old", "baseline"))
-    items.append('<svg width="14" height="12" aria-hidden="true"><line class="gate" x1="7" x2="7" y1="0" y2="12"/></svg>gate the binary enforces (an arrow when it lies far off the axis)')
-    items.append("<span>Each row's axis spans that row's own range; hover a mark for the numbers.</span>")
-    return '<div class="legend">' + "".join(f"<span>{i}</span>" for i in items) + "</div>"
+
+def widest_spreads(all_series: list[Series]) -> str:
+    timed = sorted((s for s in all_series if s.spread is not None), key=lambda s: -s.spread)
+    if not timed:
+        return ""
+    # A log scale: one spread can be a hundred times the next, and a linear bar would flatten the rest.
+    reach = math.log1p(timed[0].spread) or 1.0
+    rows = []
+    for s in timed[:TOP_ROWS]:
+        rows.append(
+            f'<a class="nm jump" href="#{s.row_id}">{esc(s.key[1])}<small>{esc(s.key[0])}: {esc(s.key[2])}'
+            f'{esc(" (" + s.key[3] + ")") if s.key[3] else ""}</small></a>'
+            f'<div class="track"><span class="bar s-{s.css}" style="left:0;width:{max(math.log1p(s.spread) / reach * 100, 0.8):.1f}%"></span></div>'
+            f'<div class="val">{s.spread * 100:.0f}%</div>'
+        )
+    median = statistics.median(s.spread for s in timed) * 100
+    note = (f"The p10–p90 spread of each timing as a share of its median, on a log scale: half of the {len(timed)} timings with samples "
+            f"spread less than {median:.1f}%. A wide spread is the machine as much as the code; repeat the run before "
+            "reading anything into such a timing.")
+    return f'<div><h2>Widest spreads</h2><p class="note">{note}</p><div class="bars">{"".join(rows)}</div></div>'
+
+
+def platform_factors(all_series: list[Series]) -> str:
+    def without_platform(s: Series) -> str:
+        return benchlib.params_label({k: v for k, v in s.record.get("params", {}).items() if k != "platform"})
+
+    native = {(s.key[0], s.key[1], s.key[2], without_platform(s)): s for s in all_series if not s.platform}
+    pairs = []
+    for s in all_series:
+        if not s.platform or s.record["kind"] not in ("time", "rate"):
+            continue
+        params = without_platform(s)
+        base = native.get((s.key[0], s.key[1], s.key[2], params))
+        if not base or not base.record["value"] or not s.record["value"]:
+            continue
+        mine, theirs = float(s.record["value"]), float(base.record["value"])
+        factor = mine / theirs if s.record["better"] == "lower" else theirs / mine
+        pairs.append((factor, s, params))
+    if not pairs:
+        return ""
+    pairs.sort(key=lambda p: -p[0])
+    by_platform: dict[str, list[float]] = {}
+    for factor, s, _ in pairs:
+        by_platform.setdefault(s.platform, []).append(factor)
+    summary = "; ".join(f"{name} takes a median {statistics.median(f):.1f}× native time over {len(f)} timings"
+                        for name, f in sorted(by_platform.items()))
+    reach = math.log(max(p[0] for p in pairs))
+
+    def row(item) -> str:
+        factor, s, params = item
+        share = max(math.log(factor), 0) / reach * 100 if reach > 0 else 0
+        return (f'<a class="nm jump" href="#{s.row_id}">{esc(s.key[1])}<small>{esc(s.platform)}: {esc(s.key[2])}'
+                f'{esc(" (" + params + ")") if params else ""}</small></a>'
+                f'<div class="track"><span class="bar plat" style="left:0;width:{max(share, 0.8):.1f}%"></span></div>'
+                f'<div class="val">{factor:.1f}×</div>')
+
+    top = "".join(row(p) for p in pairs[:TOP_ROWS])
+    rest = ""
+    if len(pairs) > TOP_ROWS:
+        rest = (f'<details class="more"><summary>All {len(pairs)} matched timings</summary>'
+                f'<div class="bars">{"".join(row(p) for p in pairs[TOP_ROWS:])}</div></details>')
+    note = (f"{summary}. Each bar is the platform's time over native time for the same case, on a log scale. "
+            "The legs may have run on different machines, so read the factors as orders of magnitude.")
+    return f'<div><h2>Against native</h2><p class="note">{note}</p><div class="bars">{top}</div>{rest}</div>'
+
+
+def runs_table(runs: list[benchlib.Run]) -> str:
+    def row(run: benchlib.Run) -> str:
+        meta = run.meta
+        build = f"{meta.get('compiler', '')} {meta.get('build_type', '')}".strip()
+        host = f"{meta.get('host', '')} ({meta.get('os', '')})" if meta.get("os") else meta.get("host", "")
+        return (f'<tr><td class="mono">{esc(run.run_id)}</td><td class="num">{esc(run.timestamp.replace("T", " ").replace("Z", ""))}</td>'
+                f'<td>{esc(build)}</td><td>{esc(host)}</td><td class="num">{len(run.series)}</td></tr>')
+
+    head = ('<thead><tr><th>part</th><th class="num">started (UTC)</th><th>build</th><th>host</th>'
+            '<th class="num">series</th></tr></thead>')
+    table = f'<div class="scroll"><table class="runs">{head}<tbody>{"".join(row(r) for r in runs)}</tbody></table></div>'
+    hosts = {r.meta.get("host") for r in runs}
+    note = f"Commit {runs[0].commit[:12]}." + (
+        f" Its parts ran on {len(hosts)} hosts, so timings from different parts also differ by machine."
+        if len(hosts) > 1 else "")
+    return f'<section class="band"><div class="wrap"><h2>The run</h2><p class="note">{esc(note)}</p>{table}</div></section>'
+
+
+def suite_section(suite: str, members: list[Series], tips: Tips, first: bool) -> str:
+    counts = {css: sum(s.css == css for s in members) for css, _ in KEYS}
+    stack = "".join(f'<span class="s-{css}" style="flex:{counts[css]}"></span>' for css, _ in KEYS if counts[css])
+    tally = ", ".join(f"{counts[css]} {SHORT[css]}" for css, _ in KEYS if counts[css])
+    head = ('<th>metric</th><th>params</th><th class="num">value</th><th class="num">spread</th>'
+            '<th class="opt">p10–p90 and min–max</th><th class="num opt">n</th>')
+    bodies: list[str] = []
+    case_rows: dict[str, list[str]] = {}
+    for s in members:
+        _, case, metric, params = s.key
+        record = s.record
+        unit, kind = record["unit"], record["kind"]
+        spread = f"{s.spread * 100:.1f}%" if s.spread is not None else ""
+        cells = (f'<td class="metric">{esc(metric)} <span class="unit">{esc(unit)}</span></td>'
+                 f'<td class="params">{esc(params)}</td>'
+                 f'<td class="num"><b>{esc(fmt(record["value"], unit, kind))}</b></td>'
+                 f'<td class="num spread s-{s.css}-text">{spread}</td>'
+                 f'<td class="opt">{range_bar(record, tips, label_of(s))}</td>'
+                 f'<td class="num n opt">{esc(record.get("n", 1))}</td>')
+        text = esc(f"{suite} {case} {metric} {params}".lower())
+        case_rows.setdefault(case, []).append(
+            f'<tr id="{s.row_id}" data-row data-suite="{esc(suite)}" data-status="{s.css}" data-text="{text}">{cells}</tr>')
+    for case, rows in case_rows.items():
+        bodies.append(f'<tbody class="case"><tr><th colspan="6">{esc(case)}</th></tr>{"".join(rows)}</tbody>')
+    return (f'<details class="suite" id="suite-{esc(suite)}" data-open="{int(first)}"{" open" if first else ""}>'
+            f'<summary><h3>{esc(suite)}</h3><div class="stack" aria-hidden="true">{stack}</div>'
+            f'<span class="tally">{len(members)} series: {esc(tally)}</span></summary>'
+            f'<div class="scroll"><table><thead><tr>{head}</tr></thead>{"".join(bodies)}</table></div></details>')
 
 
 def render(records: list[dict], title: str) -> str:
+    """The page for one run. Raises ValueError when the records come from more than one commit."""
     runs = benchlib.runs_of(records)
+    commits = sorted({run.commit for run in runs})
+    if len(commits) > 1:
+        raise ValueError(f"the inputs hold {len(commits)} commits ({', '.join(c[:9] for c in commits)}); "
+                         "a report shows one run, and compare.py compares runs")
     tips = Tips()
-    compare = len(runs) >= 2
-    trend = len(runs) >= 3
-    baseline, current = (runs[0], runs[-1]) if runs else (None, None)
-
-    keys = sorted({key for run in runs for key in run.series})
-    suites: dict[str, list[tuple]] = {}
-    tally: dict[str, int] = {}
-    for key in keys:
-        suites.setdefault(key[0], []).append(key)
-
-    sections = []
-    for suite in sorted(suites):
-        rows = []
-        for key in suites[suite]:
-            _, case, metric, params = key
-            new = current.series.get(key)
-            old = baseline.series.get(key) if compare else None
-            record = new or old
-            unit = record["unit"]
-            kind = record["kind"]
-            label = f"{case} · {metric}" + (f" ({params})" if params else "")
-            cells = [
-                f'<td class="case"><div class="name">{esc(case)}</div>'
-                + (f'<div class="params">{esc(params)}</div>' if params else "")
-                + "</td>",
-                f'<td class="metric">{esc(metric)} <span class="unit">{esc(unit)}</span></td>',
-            ]
-            changed = "0"
-            if compare:
-                verdict = benchlib.judge(old, new)
-                tally[verdict.status] = tally.get(verdict.status, 0) + 1
-                css = STATUS_CLASS[verdict.status]
-                changed = "0" if css == "neutral" else "1"
-                cells.append(f'<td class="num">{esc(fmt(old["value"], unit, kind)) if old else "—"}</td>')
-                cells.append(f'<td class="num"><b>{esc(fmt(new["value"], unit, kind)) if new else "—"}</b></td>')
-                cells.append(f'<td class="num delta {css}">{esc(benchlib.format_ratio(verdict.ratio))}</td>')
-                cells.append(
-                    f'<td><span class="chip {css}"><span aria-hidden="true">{STATUS_ICON[css]}</span>'
-                    f"{esc(verdict.label)}</span></td>"
-                )
-            else:
-                cells.append(f'<td class="num"><b>{esc(fmt(record["value"], unit, kind))}</b></td>')
-            cells.append(f"<td>{range_bar(old, new, tips, label, baseline.label, current.label)}</td>")
-            if trend:
-                points = [(run.label, run.series.get(key)) for run in runs]
-                cells.append(f"<td>{sparkline(points, tips, label)}</td>")
-            cells.append(f'<td class="num n">{esc(record.get("n", 1))}</td>')
-            text = esc(f"{suite} {case} {metric} {params}".lower())
-            rows.append(f'<tr data-row data-suite="{esc(suite)}" data-changed="{changed}" data-text="{text}">{"".join(cells)}</tr>')
-
-        head = ['<th>case</th>', '<th>metric</th>']
-        if compare:
-            head += [f'<th class="num">{esc(baseline.label)}</th>', f'<th class="num">{esc(current.label)}</th>',
-                     '<th class="num">change</th>', '<th>verdict</th>']
-        else:
-            head.append('<th class="num">value</th>')
-        head.append("<th>spread</th>")
-        if trend:
-            head.append(f"<th>trend · {len(runs)} runs</th>")
-        head.append('<th class="num">n</th>')
-        cols = ['<col>', '<col class="c-metric">']
-        cols += ['<col class="c-val">'] * (2 if compare else 1)
-        if compare:
-            cols += ['<col class="c-change">', '<col class="c-verdict">']
-        cols.append('<col class="c-spread">')
-        if trend:
-            cols.append('<col class="c-trend">')
-        cols.append('<col class="c-n">')
-        sections.append(
-            f'<section class="suite" id="suite-{esc(suite)}"><header><h2>{esc(suite)}</h2>'
-            f'<span class="meta">{len(rows)} series</span></header>'
-            f'<div class="table-wrap"><table><colgroup>{"".join(cols)}</colgroup><thead><tr>{"".join(head)}</tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table></div></section>'
-        )
+    all_series = collect(runs)
+    suites: dict[str, list[Series]] = {}
+    for s in all_series:
+        suites.setdefault(s.key[0], []).append(s)
 
     if runs:
-        cards = [run_card(baseline, "baseline" if compare else "run", "--baseline" if compare else "--series-1")]
-        if compare:
-            cards += [run_card(run, "intermediate", "") for run in runs[1:-1]][:4]
-            cards.append(run_card(current, "current", "--series-1"))
-        run_html = '<div class="runs">' + "".join(cards) + "</div>"
+        n = {css: sum(s.css == css for s in all_series) for css, _ in KEYS}
+        timed = len(all_series) - n["exact"]
+        lead = (f"{len(all_series)} series from one run: {n['exact']} exact counts and sizes, {timed} timings, "
+                f"{n['wide']} of them spread over 20% of their median.")
+        src = (f"Commit {commits[0][:12]}" + (f", in {len(runs)} parts listed at the foot of the page." if len(runs) > 1
+                                               else f", {runs[0].meta.get('compiler', '')} {runs[0].meta.get('build_type', '')}."))
     else:
-        run_html = ""
+        lead, src = "No benchmark records in the input.", ""
+    platforms = {s.platform or "native" for s in all_series}
+    figures = [(len(all_series), "series"), (len(suites), "suites")]
+    if len(platforms) > 1:
+        figures.append((len(platforms), "platforms"))
+    figs = "".join(f'<div><div class="fig-n">{v}</div><div class="fig-k">{esc(k)}</div></div>' for v, k in figures)
+    strip = (f'<header class="strip"><div class="wrap"><div><h1>{esc(title)}</h1><p class="lede">{esc(lead)}'
+             f'<span class="src">{esc(src)}</span></p></div><div class="figs">{figs}</div></div></header>')
 
-    tiles = [tile("series", len(keys)), tile("suites", len(suites))]
-    if compare:
-        gating = tally.get("regression", 0)
-        tiles += [
-            tile("count regressions", gating, "bad", "▲"),
-            tile("slower", tally.get("slower", 0), "warn", "▲"),
-            tile("faster / fewer", tally.get("faster", 0) + tally.get("improvement", 0), "good", "▼"),
-            tile("noise / same", sum(tally.get(s, 0) for s in ("noise", "same", "within", "single"))),
-        ]
-        if tally.get("added", 0) or tally.get("removed", 0):
-            tiles.append(tile("added / removed", tally.get("added", 0) + tally.get("removed", 0)))
+    if not runs:
+        middle = '<div class="wrap"><div class="empty">No benchmark records in the input.</div></div>'
     else:
-        tiles.append(tile("runs", len(runs)))
+        side = [part for part in (widest_spreads(all_series), platform_factors(all_series)) if part]
+        pair = f'<section class="band"><div class="wrap pair">{"".join(side)}</div></section>' if side else ""
+        sections = [suite_section(suite, suites[suite], tips, index == 0) for index, suite in enumerate(sorted(suites))]
+        options = "".join(f'<option value="{esc(s)}">{esc(s)}</option>' for s in sorted(suites))
+        details = (f'<section class="band"><div class="wrap"><h2>Every series by suite</h2>'
+                   f'<p class="note">Hover a range bar for the full statistics.</p>'
+                   f'<div class="controls"><input type="search" id="q" placeholder="Filter by case, metric or parameter" '
+                   f'aria-label="Filter"><select id="suite" aria-label="Suite"><option value="">All suites</option>'
+                   f'{options}</select><button type="button" class="clear" hidden>Clear filters</button>'
+                   f'<span class="count"></span></div>{"".join(sections)}</div></section>')
+        middle = overview(all_series, tips) + pair + details + runs_table(runs)
 
-    options = "".join(f'<option value="{esc(s)}">{esc(s)}</option>' for s in sorted(suites))
-    changed_box = '<label><input type="checkbox" id="changed"> changed only</label>' if compare else ""
-    if compare:
-        subtitle = f"{esc(baseline.label)} → {esc(current.label)}" + (f" · {len(runs)} runs" if trend else "")
-    elif runs:
-        subtitle = esc(current.label)
-    else:
-        subtitle = "no records"
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    body = "".join(sections) if sections else '<div class="empty">No benchmark records in the input.</div>'
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
 <title>{esc(title)}</title>
 <style>{CSS}</style>
 </head>
-<body class="viz-root">
+<body>
+{strip}
 <main>
-<header class="top">
-  <div><h1>{esc(title)}</h1><p class="sub">{subtitle}</p></div>
-  <button class="theme" type="button">☾ Dark</button>
-</header>
-{run_html}
-<div class="tiles">{"".join(tiles)}</div>
-<div class="controls">
-  <input type="search" id="q" placeholder="Filter by case, metric or parameter" aria-label="Filter">
-  <select id="suite" aria-label="Suite"><option value="">All suites</option>{options}</select>
-  {changed_box}
-  <span class="count"></span>
-</div>
-{legend(compare)}
-{body}
-<footer>Generated {generated} by scripts/bench/report.py. Times and rates are never gated: a verdict on them is
-noise when the two p10–p90 intervals overlap. Counts and sizes are compared exactly, within a record's tolerance.</footer>
+{middle}
+<div class="wrap"><footer>Generated {generated} by scripts/bench/report.py. This page shows one run; compare two with
+scripts/bench/compare.py. Counts and sizes are exact and are what pull requests are gated on; times and rates depend on
+the machine and never gate.</footer></div>
 </main>
 <div class="tip" role="tooltip"></div>
 <script type="application/json" id="tips">{tips.json()}</script>
@@ -573,7 +610,7 @@ noise when the two p10–p90 intervals overlap. Counts and sizes are compared ex
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("inputs", nargs="+", type=Path, help="result files (JSON Lines, schema 1)")
+    parser.add_argument("inputs", nargs="+", type=Path, help="result files of one run (JSON Lines, schema 1)")
     parser.add_argument("-o", "--output", type=Path, default=Path("bench-report.html"))
     parser.add_argument("--title", default="morph benchmarks")
     args = parser.parse_args(argv)
@@ -581,11 +618,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         for path in args.inputs:
             records += benchlib.load(path)
-    except (OSError, benchlib.BenchFormatError) as error:
+        page = render(records, args.title)
+    except (OSError, ValueError) as error:  # BenchFormatError is a ValueError
         print(f"report.py: {error}", file=sys.stderr)
         return 2
-    args.output.write_text(render(records, args.title), encoding="utf-8")
-    print(f"report.py: wrote {args.output} ({len(benchlib.runs_of(records))} runs, {len(records)} records)")
+    args.output.write_text(page, encoding="utf-8")
+    print(f"report.py: wrote {args.output} ({len(records)} records)")
     return 0
 
 

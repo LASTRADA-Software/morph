@@ -1403,10 +1403,7 @@ jobs:
             --branch bench-results -o bench-baseline.jsonl
 
       - name: Render the report
-        run: |
-          reports=(bench-pr.jsonl)
-          if [ -s bench-baseline.jsonl ]; then reports=(bench-baseline.jsonl bench-pr.jsonl); fi
-          python3 scripts/bench/report.py "${reports[@]}" -o bench-report.html
+        run: python3 scripts/bench/report.py bench-pr.jsonl -o bench-report.html
 
       - name: Gate on counts
         run: python3 scripts/bench/pr_gate.py --baseline bench-baseline.jsonl --new bench-pr.jsonl

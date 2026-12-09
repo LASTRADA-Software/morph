@@ -190,32 +190,36 @@ class CompareTest(unittest.TestCase):
 
 
 class ReportTest(unittest.TestCase):
-    def runs(self, n: int) -> list[dict]:
-        out = []
-        for i in range(n):
-            ts = f"2026-12-0{i + 1}T10:00:00Z"
-            out += [
-                record(run=f"r{i}", commit=f"{i}" * 12, timestamp=ts, value=10.0 + i, median=10.0 + i, p10=9.5 + i, p90=10.5 + i),
-                count(8 + (i == n - 1), run=f"r{i}", commit=f"{i}" * 12, timestamp=ts, gate={"max": 9.0}),
-            ]
-        return out
+    def test_one_run_shows_values_spread_and_trust(self):
+        page = report.render([record(n=5, median=10.0, p10=9.0, p90=13.0),
+                              record(case="tight", n=5, median=10.0, p10=9.9, p90=10.1), count(8)], "t")
+        self.assertIn("<svg", page)
+        self.assertIn('data-status="wide"', page)  # (13 - 9) / 10 = 40% of the median
+        self.assertIn('data-status="tight"', page)  # 2%
+        self.assertIn('data-status="exact"', page)
+        self.assertIn("40.0%", page)
 
-    def test_one_run_has_no_verdicts(self):
-        page = report.render(self.runs(1), "t")
-        self.assertIn('<svg', page)
-        self.assertNotIn('class="chip', page)
-        self.assertNotIn("trend ·", page)
+    def test_the_report_never_compares(self):
+        page = report.render([record(), count(8)], "t")
+        for word in ("regression", "baseline", "verdict", 'class="chip'):
+            self.assertNotIn(word, page)
 
-    def test_two_runs_show_verdicts_and_count_regressions(self):
-        page = report.render(self.runs(2), "t")
-        self.assertIn('chip bad', page)  # 8 -> 9 allocations
-        self.assertIn("count regressions", page)
-        self.assertNotIn("trend ·", page)
+    def test_two_commits_are_refused(self):
+        with self.assertRaises(ValueError):
+            report.render([record(), record(run="r2", commit="b" * 12)], "t")
+        with tempfile.TemporaryDirectory() as tmp:
+            one, two = Path(tmp) / "a.jsonl", Path(tmp) / "b.jsonl"
+            one.write_text(json.dumps(record()) + "\n", encoding="utf-8")
+            two.write_text(json.dumps(record(run="r2", commit="b" * 12)) + "\n", encoding="utf-8")
+            self.assertEqual(report.main([str(one), str(two), "-o", str(Path(tmp) / "r.html")]), 2)
 
-    def test_three_runs_add_a_trend(self):
-        page = report.render(self.runs(3), "t")
-        self.assertIn("trend · 3 runs", page)
-        self.assertIn("spark-line", page)
+    def test_parts_of_one_run_share_a_page(self):
+        native = record(case="sort", n=5, value=1.0, median=1.0, min=0.8, p10=0.9, p90=1.1, max=1.2, params={"rows": 1000})
+        wasm = record(case="sort", run="r-wasm", n=5, value=3.0, median=3.0, min=2.8, p10=2.9, p90=3.1, max=3.2,
+                      params={"rows": 1000, "platform": "wasm"})
+        page = report.render([native, wasm], "t")
+        self.assertIn("Against native", page)
+        self.assertIn("3.0×", page)
 
     def test_hostile_text_is_escaped(self):
         page = report.render([record(case="<script>alert(1)</script>")], "t")
@@ -543,15 +547,15 @@ class ResultsBranchTest(unittest.TestCase):
         self.assertEqual(results_branch.fetch_latest(str(self.bare), "bench-results", out), "20261210T030000Z-bbb.jsonl")
         self.assertEqual(out.read_text(encoding="utf-8"), second.read_text(encoding="utf-8"))
 
-    def test_the_report_covers_only_the_newest_runs(self):
+    def test_the_report_shows_only_the_newest_run(self):
         for day in (1, 2, 3):
             path = self.run_file(f"r{day}.jsonl", run=f"run{day}", commit=f"{day}" * 12,
                                  timestamp=f"2026-12-0{day}T03:00:00Z")
-            results_branch.publish(str(self.bare), "bench-results", path, f"2026120{day}T030000Z-c{day}", keep=2)
+            results_branch.publish(str(self.bare), "bench-results", path, f"2026120{day}T030000Z-c{day}")
         html = subprocess.run(["git", "-C", str(self.bare), "show", "bench-results:report/index.html"],
                               capture_output=True, text=True, check=True).stdout
-        self.assertIn("222222222222"[:7], html)
-        self.assertIn("333333333333"[:7], html)
+        self.assertIn("333333333333", html)
+        self.assertNotIn("2222222", html)
         self.assertNotIn("1111111", html)
 
     def test_a_push_that_loses_a_race_is_rebuilt_on_the_new_tip(self):

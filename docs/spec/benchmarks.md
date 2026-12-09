@@ -14,7 +14,7 @@ one command to render a set of runs as an HTML report.
 | Comparison | `scripts/bench/compare.py` | two result files, Markdown table, exit status for the count gates |
 | PR gate | `scripts/bench/pr_gate.py` | `compare.py` over counts only, with a baseline that may be missing |
 | Results branch | `scripts/bench/results_branch.py` | fetch the newest nightly result, publish one to `bench-results` |
-| Report | `scripts/bench/report.py` | one or more result files, one self-contained HTML page |
+| Report | `scripts/bench/report.py` | the result files of one run, one self-contained HTML page |
 
 The scripts are Python 3.10+ standard library only, so a CI runner and a
 developer machine need nothing installed to use them.
@@ -26,7 +26,7 @@ cmake --preset bench                       # clang, Release, MORPH_BUILD_BENCHMA
 cmake --build --preset bench
 python3 scripts/bench/run.py build/bench -o bench-$(git rev-parse --short HEAD).jsonl
 python3 scripts/bench/compare.py old.jsonl new.jsonl
-python3 scripts/bench/report.py old.jsonl new.jsonl -o report.html
+python3 scripts/bench/report.py new.jsonl -o report.html
 ```
 
 `MORPH_BUILD_BENCHMARKS` builds `tests/bench` and needs `MORPH_BUILD_TESTS`
@@ -285,19 +285,28 @@ which.
 ## The report
 
 `report.py FILE...` writes one HTML file with no external requests (styles,
-script and charts inline), readable offline and attachable to a CI run.
+script and charts inline), readable offline and attachable to a CI run. It
+shows **one run**: every input must come from the same commit, and inputs from
+more than one commit are refused with exit status 2. A run may span several
+files, such as the native suite and the WebAssembly legs of one commit.
+Comparing runs is `compare.py`'s job, so the page carries no deltas or
+verdicts.
 
-- **One file**: a summary of the run, then one section per suite with a row
-  per series — the headline value, the `p10..p90` spread drawn as a range bar
-  on a shared axis per metric, and the sample count.
-- **Two runs** (the first is the baseline): each row adds the delta and the
-  verdict `compare.py` would give, and the header counts regressions,
-  improvements and noise.
-- **Three or more runs**, ordered by `timestamp`: each row adds a trend
-  sparkline of the headline value across runs.
-
-Runs are labelled by short commit and, where two runs share a commit, by
-`run`.
+- **A strip** with the finding: how many series, how many are exact counts and
+  sizes, how many are timings, and how many of those spread over 20% of their
+  median.
+- **Every series at a glance**: one square per series, grouped by suite and
+  platform. Counts and sizes are exact; a timing is shaded by its `p10..p90`
+  spread as a share of its median (under 5%, 5% to 20%, over 20%, or one
+  sample), which is how far one run of it can be trusted. A key filters the
+  squares and the tables; a square jumps to its row.
+- **Widest spreads**: the timings one run says least about.
+- **Against native**: where a series was also measured with a `platform`
+  parameter, that platform's time over native time for the same case, with the
+  median per platform.
+- **One section per suite**, rows grouped by case: the headline value, its
+  spread, the `p10..p90` and min–max range bar, and the sample count.
+- **The run**: each part's run id, start, build and host.
 
 ## In CI
 
@@ -317,8 +326,7 @@ need the ladder and Qt Quick) inside the shared CI image, builds just the target
 3. runs `scripts/bench/pr_gate.py`, which is `compare.py --gate --changes-only` with the rows of times and rates left
    out (`--counts-only`): it writes the Markdown to the job summary and exits 1 when a count or size regressed.
    Wall times are in the HTML report and never gate;
-4. uploads the run's JSONL, the baseline and the HTML report (two runs, so every row carries a verdict) as the
-   `bench-pr` artifact.
+4. uploads the run's JSONL, the baseline and the HTML report of the run as the `bench-pr` artifact.
 
 The baseline is the last nightly on master, not the pull request's merge base: a change that landed on master since
 last night appears in a pull request's comparison too, and clears when the next nightly replaces the baseline. A
@@ -334,7 +342,7 @@ This job alone has `contents: write`.
 
 ```
 results/<UTC stamp>-<short sha>.jsonl     one run, as run.py wrote it; names sort oldest first
-report/index.html                         report.py over the newest 60 runs, so the trend sparklines have data
+report/index.html                         report.py over the newest run
 ```
 
 `scripts/bench/results_branch.py publish` adds a file and regenerates the report in one commit by `github-actions[bot]`.
@@ -346,7 +354,7 @@ up after five rejected pushes. A result file the reader refuses is not published
 
 ```sh
 git fetch origin bench-results
-git show origin/bench-results:report/index.html > trend.html          # the trend report
+git show origin/bench-results:report/index.html > report.html         # the newest run
 python3 scripts/bench/results_branch.py fetch --remote "$(git remote get-url origin)" -o baseline.jsonl
 python3 scripts/bench/compare.py baseline.jsonl bench-mine.jsonl --gate --changes-only --counts-only
 ```
