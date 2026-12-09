@@ -1,10 +1,55 @@
-# Opt-in throughput/latency benchmark against a trivial echo model (measures
-# framework dispatch overhead, not business logic). Built only under
-# -DMORPH_BUILD_LOAD_TESTS=ON; never part of the default unit-test targets
-# or the fast ctest sweep. See docs/spec/testing_strategy.md.
+# The benchmark suite: allocation and instruction budgets, teardown scaling,
+# dispatch latency and the table measurements. Built under
+# -DMORPH_BUILD_BENCHMARKS=ON or -DMORPH_BUILD_LOAD_TESTS=ON; never part of the
+# default unit-test targets or the fast ctest sweep. The count gates registered
+# below run in the nightly workflow (.github/workflows/nightly-slow-checks.yml,
+# the all-features job), not in ci.yml. See docs/spec/benchmarks.md and
+# docs/spec/testing_strategy.md.
+
+# The commit the tree was configured at, stamped on a record when the runner
+# does not supply one.
+find_package(Git QUIET)
+set(_morph_bench_commit "unknown")
+if(GIT_FOUND)
+    execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse HEAD
+                    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                    OUTPUT_VARIABLE _morph_bench_git_head
+                    OUTPUT_STRIP_TRAILING_WHITESPACE
+                    RESULT_VARIABLE _morph_bench_git_status
+                    ERROR_QUIET)
+    if(_morph_bench_git_status EQUAL 0 AND NOT _morph_bench_git_head STREQUAL "")
+        set(_morph_bench_commit "${_morph_bench_git_head}")
+    endif()
+endif()
+
+set_property(GLOBAL PROPERTY MORPH_BENCHMARK_TARGETS "")
+
+# morph_add_benchmark(<target> [ARGS <arg>...])
+#
+# Registers an already-defined executable target in the manifest the runner
+# reads, with the arguments it runs under, and gives it the compile
+# definitions the harness stamps records with.
+function(morph_add_benchmark target)
+    cmake_parse_arguments(PARSE_ARGV 1 BENCH "" "" "ARGS")
+    target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+    target_compile_definitions(${target} PRIVATE
+        MORPH_BENCH_CONFIGURE_COMMIT="${_morph_bench_commit}"
+        MORPH_BENCH_BUILD_TYPE="$<CONFIG>")
+    set(_args "")
+    foreach(_arg IN LISTS BENCH_ARGS)
+        string(REPLACE "\\" "\\\\" _arg "${_arg}")
+        string(REPLACE "\"" "\\\"" _arg "${_arg}")
+        list(APPEND _args "\"${_arg}\"")
+    endforeach()
+    list(JOIN _args "," _args_json)
+    set_property(GLOBAL APPEND PROPERTY MORPH_BENCHMARK_TARGETS ${target})
+    set_property(GLOBAL PROPERTY MORPH_BENCHMARK_ARGS_${target} "${_args_json}")
+endfunction()
+
 add_executable(morph_bench bench_dispatch_latency.cpp)
 target_link_libraries(morph_bench PRIVATE morph::morph morph_test_main)
 target_include_directories(morph_bench PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+morph_add_benchmark(morph_bench)
 target_compile_definitions(morph_bench PRIVATE BENCH_ARTIFACT_DIR="${CMAKE_CURRENT_BINARY_DIR}")
 apply_warnings(morph_bench)
 
@@ -31,6 +76,7 @@ add_executable(morph_bench_alloc bench_dispatch_allocations.cpp)
 target_link_libraries(morph_bench_alloc PRIVATE morph::morph)
 morph_suppress_test_dialogs(morph_bench_alloc)
 apply_warnings(morph_bench_alloc)
+morph_add_benchmark(morph_bench_alloc)
 # -Wmismatched-new-delete pairs a `new` the compiler inlined with the
 # `std::free` inside the *replaced* `operator delete` and calls it a mismatch.
 # It is not one: replacing the global allocation functions is this program's
@@ -68,7 +114,7 @@ endif()
 #   gcc 16.2.1   / libstdc++ 16.2.1, Debug,   idle       : 8.06, 20 of 20
 #
 # The CI legs that build this target are Linux `clang-debug` and `gcc-debug`
-# (.github/workflows/ci.yml, the "every optional feature" matrix), so the Debug
+# (.github/workflows/nightly-slow-checks.yml, the "all optional features" job), so the Debug
 # rows are the ones the default has to hold for.
 #
 # **There is no spread to leave headroom for, and that is recent.** Before the
@@ -149,6 +195,7 @@ add_executable(morph_bench_instr bench_dispatch_instructions.cpp)
 target_link_libraries(morph_bench_instr PRIVATE morph::morph)
 morph_suppress_test_dialogs(morph_bench_instr)
 apply_warnings(morph_bench_instr)
+morph_add_benchmark(morph_bench_instr)
 
 # Exit code 77 is "the counter could not be opened" (containers,
 # `perf_event_paranoid` above 2, non-Linux). It is registered as ctest's skip
@@ -224,6 +271,7 @@ add_executable(morph_bench_teardown bench_handler_teardown.cpp)
 target_link_libraries(morph_bench_teardown PRIVATE morph::morph)
 morph_suppress_test_dialogs(morph_bench_teardown)
 apply_warnings(morph_bench_teardown)
+morph_add_benchmark(morph_bench_teardown)
 if(DEFINED AF_SANITIZER)
     apply_sanitizers(morph_bench_teardown ${AF_SANITIZER})
 endif()
@@ -250,6 +298,42 @@ add_executable(morph_bench_scaling bench_model_scaling.cpp)
 target_link_libraries(morph_bench_scaling PRIVATE morph::morph)
 morph_suppress_test_dialogs(morph_bench_scaling)
 apply_warnings(morph_bench_scaling)
+morph_add_benchmark(morph_bench_scaling)
 if(DEFINED AF_SANITIZER)
     apply_sanitizers(morph_bench_scaling ${AF_SANITIZER})
 endif()
+
+# ── morph::table measurements ────────────────────────────────────────────────
+#
+# Every case is tagged [.benchmark] (hidden, so no ctest registration): the
+# runner passes the tag. The same fixtures the table unit tests use, so the
+# wide-table source is linked whole.
+if(TARGET morph_wide_table_model)
+    add_executable(morph_bench_table table/bench_table.cpp)
+    target_link_libraries(morph_bench_table PRIVATE morph::morph morph_test_main
+                          "$<LINK_LIBRARY:WHOLE_ARCHIVE,morph_wide_table_model>")
+    target_include_directories(morph_bench_table PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+    target_compile_options(morph_bench_table PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
+    apply_warnings(morph_bench_table)
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(morph_bench_table ${AF_SANITIZER})
+    endif()
+    morph_add_benchmark(morph_bench_table ARGS "[.benchmark]")
+else()
+    message(WARNING "morph_bench_table is not built: it needs the table test fixtures (MORPH_BUILD_UNIT_TESTS=ON).")
+endif()
+
+# ── The manifest ─────────────────────────────────────────────────────────────
+#
+# One entry per registered benchmark: its name, the absolute path of its
+# binary and the arguments it runs under. scripts/bench/run.py reads it.
+get_property(_morph_bench_targets GLOBAL PROPERTY MORPH_BENCHMARK_TARGETS)
+set(_morph_bench_entries "")
+foreach(_target IN LISTS _morph_bench_targets)
+    get_property(_args_json GLOBAL PROPERTY MORPH_BENCHMARK_ARGS_${_target})
+    list(APPEND _morph_bench_entries
+         "{\"name\":\"${_target}\",\"path\":\"$<TARGET_FILE:${_target}>\",\"args\":[${_args_json}]}")
+endforeach()
+list(JOIN _morph_bench_entries "," _morph_bench_entries_json)
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bench_manifest.json"
+     CONTENT "{\"benchmarks\":[${_morph_bench_entries_json}]}\n")

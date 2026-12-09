@@ -2849,7 +2849,7 @@ is never taken over a path the feature did not reach.
 
 ### Benchmarks: server
 
-`morph_table_tests "[.benchmark]"`, beside the existing cases.
+`morph_bench_table "[.benchmark]"`, beside the existing cases.
 
 | Id | Measures | Budget | Catches |
 |---|---|---|---|
@@ -2865,7 +2865,7 @@ is never taken over a path the feature did not reach.
 
 ### Benchmarks: server level cache
 
-`morph_table_tests "[.benchmark]"`, with a loader that sleeps a fixed time per key so that load time is known and
+`morph_bench_table "[.benchmark]"`, with a loader that sleeps a fixed time per key so that load time is known and
 subtracted.
 
 | Id | Measures | Budget | Catches |
@@ -2904,7 +2904,7 @@ subtracted.
 
 ### Benchmarks: client cache and window
 
-`morph_table_tests` and `morph_ui_table_tests`, `"[.benchmark]"`, beside `bench_interpreter.cpp` and `bench_mount.cpp`.
+`morph_bench_table` and `morph_ui_table_tests`, `"[.benchmark]"`, beside `bench_interpreter.cpp` and `bench_mount.cpp`.
 
 | Id | Measures | Budget | Catches |
 |---|---|---|---|

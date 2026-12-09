@@ -99,6 +99,7 @@
 #include <unistd.h>
 #endif
 
+#include "bench/bench_harness.hpp"
 #include "test_support.hpp"
 
 using namespace std::chrono_literals;
@@ -657,6 +658,28 @@ TEST_CASE("bench: RemoteServer dispatch throughput and latency", "[bench]") {
     const double p95Best = *std::ranges::min_element(p95s);
     const double p99Best = *std::ranges::min_element(p99s);
     const double p99Worst = *std::ranges::max_element(p99s);
+
+    // ── Records ──────────────────────────────────────────────────────────────
+    //
+    // One sample per trial. The gates below read the best trial, and the record
+    // carries the same bound so a report can draw it.
+    {
+        ::morph::bench::Case latency{"dispatch", "remote execute, serial latency"};
+        latency.param("samples_per_trial", latencySamples);
+        latency.time("latency_p50", p50s);
+        latency.time("latency_p95", p95s);
+        latency.gateMax(p99MsMax);
+        latency.time("latency_p99", p99s);
+    }
+    for (std::size_t slot = 0; slot < kConcurrencies.size(); ++slot) {
+        ::morph::bench::Case throughput{"dispatch",
+                                        "remote execute, throughput"};
+        throughput.param("concurrency", kConcurrencies.at(slot));
+        if (slot == 0) {
+            throughput.gateMin(minThroughput);
+        }
+        throughput.rate("throughput", throughputColumns.at(slot));
+    }
 
     // ── Report + artifact ────────────────────────────────────────────────────
     //

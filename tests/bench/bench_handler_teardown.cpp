@@ -48,6 +48,8 @@
 #include <string_view>
 #include <vector>
 
+#include "bench/bench_harness.hpp"
+
 // External linkage so glaze's reflection can mangle the type names.
 struct BenchTeardownPing {
     int x = 0;
@@ -138,20 +140,37 @@ double destroyMicrosPerHandler(std::size_t count) {
     return std::chrono::duration<double, std::micro>(end - begin).count() / static_cast<double>(count);
 }
 
+// Every trial's figure is kept so the record carries the spread; the gate reads the best.
 template <int Trials>
-double bestOf(std::size_t count) {
+double bestOf(std::size_t count, std::vector<double>& trials) {
     double best = 0.0;
     for (int i = 0; i < Trials; ++i) {
         double const micros = destroyMicrosPerHandler(count);
+        trials.push_back(micros);
         best = (i == 0) ? micros : std::min(best, micros);
     }
     return best;
 }
 
 int run(double maxRatio) {
-    double const small = bestOf<kSmallTrials>(kSmall);
-    double const large = bestOf<kLargeTrials>(kLarge);
+    std::vector<double> smallTrials;
+    std::vector<double> largeTrials;
+    double const small = bestOf<kSmallTrials>(kSmall, smallTrials);
+    double const large = bestOf<kLargeTrials>(kLarge, largeTrials);
     double const ratio = large / small;
+    ::morph::bench::Case{"dispatch", "handler teardown"}
+        .param("handlers", kSmall)
+        .time("destroy_per_handler", smallTrials, "us");
+    ::morph::bench::Case{"dispatch", "handler teardown"}
+        .param("handlers", kLarge)
+        .time("destroy_per_handler", largeTrials, "us");
+    {
+        ::morph::bench::Case scaling{"dispatch", "handler teardown scaling"};
+        if (maxRatio > 0.0) {
+            scaling.gateMax(maxRatio);
+        }
+        scaling.count("ratio", ratio, "ratio");
+    }
     std::cout << std::format("destroy, {:>6} live handlers : {:8.2f} us per handler (best of {})\n", kSmall, small,
                              kSmallTrials)
               << std::format("destroy, {:>6} live handlers : {:8.2f} us per handler (best of {})\n", kLarge, large,

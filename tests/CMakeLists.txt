@@ -73,7 +73,7 @@ set(MORPH_TABLE_TEST_SOURCES
     table/test_table_state.cpp
     table/test_table_measure.cpp
     table/test_wide_table.cpp
-    table/bench_table.cpp
+    table/test_table_level_cache_cost.cpp
 )
 
 # ── WebAssembly: the table tests alone, run under Node ──────────────────────
@@ -654,6 +654,14 @@ morph_add_unit_test_binary(morph_ui_document_tests ${MORPH_UI_DOCUMENT_TEST_SOUR
 morph_add_unit_test_binary(morph_ui_shell_tests ${MORPH_UI_SHELL_TEST_SOURCES})
 morph_add_unit_test_binary(morph_ui_table_tests ${MORPH_UI_TABLE_TEST_SOURCES})
 
+
+# ── The benchmark harness's statistics and record writer ─────────────────────
+# Header-only and std-only, so its own small binary: it runs in every build, not only under MORPH_BUILD_BENCHMARKS.
+add_executable(morph_bench_harness_tests test_bench_harness.cpp)
+target_link_libraries(morph_bench_harness_tests PRIVATE morph_test_main)
+target_include_directories(morph_bench_harness_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+apply_warnings(morph_bench_harness_tests)
+catch_discover_tests(morph_bench_harness_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
 
 # ── Two-binary journal-path skew test ───────────────────────────────────────
 # The executable form of the journal's data-at-rest contract: an

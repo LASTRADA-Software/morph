@@ -125,6 +125,8 @@
 #include <string_view>
 #include <thread>
 
+#include "bench/bench_harness.hpp"
+
 namespace {
 
 // Per-allocation sizes recorded for the one call `--attribute` inspects. A
@@ -669,6 +671,42 @@ int run(bool attribute, double budget, double lookupBudget, double idLengthBudge
                 "length within --id-length-budget={:.2f}\n",
                 idLengthCost, idLengthBudget);
         }
+    }
+    // Written after every census has finished: formatting a record allocates, and the counter must be off by then.
+    {
+        ::morph::bench::Case local{"dispatch", "local execute round trip"};
+        local.param("calls", kCalls);
+        if (budget > 0.0) {
+            local.gateMax(budget);
+        }
+        local.count("allocations", perCall);
+        local.count("allocated_bytes", static_cast<double>(totalBytes) / kCalls, "bytes");
+    }
+    {
+        ::morph::bench::Case registries{"dispatch", "registry lookups"};
+        registries.param("lookups", kLookups);
+        auto const lookup = [&](char const* name, double value) {
+            if (lookupBudget >= 0.0) {
+                registries.gateMax(lookupBudget);
+            }
+            registries.count(name, value);
+        };
+        lookup("allocations_dispatcher_lookup_long_ids", longIdLookups);
+        lookup("allocations_dispatcher_lookup_short_ids", shortIdLookups);
+        lookup("allocations_migration_find_long_ids", longMigrationFind);
+        lookup("allocations_migration_find_short_ids", shortMigrationFind);
+        registries.count("allocations_registry_create_long_id", longCreate);
+        registries.count("allocations_registry_create_short_id", shortCreate);
+    }
+    {
+        ::morph::bench::Case executeJson{"dispatch", "executeJson round trip"};
+        executeJson.param("calls", kCalls);
+        executeJson.count("allocations_long_ids", longExecuteJson);
+        executeJson.count("allocations_short_ids", shortExecuteJson);
+        if (idLengthBudget >= 0.0) {
+            executeJson.gateMax(idLengthBudget);
+        }
+        executeJson.count("allocations_id_length_cost", longExecuteJson - shortExecuteJson);
     }
     return status;
 }
