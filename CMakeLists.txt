@@ -87,10 +87,22 @@ option(MORPH_BUILD_QT            "Build Qt6 WebSocket backend and tests" OFF)
 option(MORPH_BUILD_NET           "Build the morph::net raw-socket WebSocket transport (POSIX only; see docs/spec/core/backend.md)" OFF)
 option(MORPH_BUILD_TUI           "Build morph::tui, the terminal frontend over core-cpp's core::tui (a compiled library; fetches libunicode if not installed)" OFF)
 # Emscripten aborts on a throw unless catching is enabled, and morph reports refusals, invalid input and failed calls
-# as exceptions: a WebAssembly build compiles and links every target with it.
+# as exceptions: a WebAssembly build compiles and links every target with it. `js` is Emscripten's JavaScript-based
+# handling, which the Qt for WebAssembly kits are built with; `wasm` is WebAssembly's native exceptions, which every
+# object and library of the link must use too, so it only links against libraries built the same way (a build with
+# no Qt, such as the table benchmark under Node).
+set(MORPH_WASM_EXCEPTIONS "js" CACHE STRING "Exception handling of a WebAssembly build: js (-fexceptions) or wasm (-fwasm-exceptions)")
+set_property(CACHE MORPH_WASM_EXCEPTIONS PROPERTY STRINGS js wasm)
 if(EMSCRIPTEN)
-    add_compile_options(-fexceptions)
-    add_link_options(-fexceptions)
+    if(MORPH_WASM_EXCEPTIONS STREQUAL "wasm")
+        add_compile_options(-fwasm-exceptions)
+        add_link_options(-fwasm-exceptions)
+    elseif(MORPH_WASM_EXCEPTIONS STREQUAL "js")
+        add_compile_options(-fexceptions)
+        add_link_options(-fexceptions)
+    else()
+        message(FATAL_ERROR "MORPH_WASM_EXCEPTIONS is '${MORPH_WASM_EXCEPTIONS}'; it is js or wasm")
+    endif()
 endif()
 
 # core-cpp builds no core::tui under Emscripten, so there is nothing for
