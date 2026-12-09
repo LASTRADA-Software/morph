@@ -51,3 +51,22 @@ if(DEFINED AF_SANITIZER)
     apply_sanitizers(morph_bench_qt_quick_rows ${AF_SANITIZER})
 endif()
 morph_add_benchmark(morph_bench_qt_quick_rows ARGS "[.benchmark]")
+
+add_executable(morph_bench_qt_quick_layout
+    bench_qt_quick_main.cpp
+    bench_qt_quick_layout.cpp
+)
+target_link_libraries(morph_bench_qt_quick_layout
+    PRIVATE
+        morph::qt_quick
+        Qt6::Test
+        Qt6::QuickTest
+        Catch2::Catch2
+        morph_test_log_level
+)
+target_include_directories(morph_bench_qt_quick_layout PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/tests)
+apply_warnings(morph_bench_qt_quick_layout)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_bench_qt_quick_layout ${AF_SANITIZER})
+endif()
+morph_add_benchmark(morph_bench_qt_quick_layout ARGS "[.benchmark]")
