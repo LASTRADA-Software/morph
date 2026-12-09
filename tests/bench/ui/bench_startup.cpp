@@ -228,6 +228,10 @@ TEST_CASE("startup benchmark: documents loaded before the first frame", "[.bench
             shares.push_back(loads / static_cast<double>(screens) * last.loadAllMs / total);
         }
         auto const loads = last.authorLoads + last.registryLoads + last.openLoads + last.mountLoads;
+        // The mount reads at least the start screen's document. A count of zero there means the wrap did not take
+        // (a call resolved inside the defining object, or a changed signature), and every count below would be
+        // silently low; a low count reads as an improvement, so it must stop the run instead.
+        REQUIRE(last.mountLoads >= 1);
         std::println("| {} | {} | {:.2f} | {:.2f} | {:.2f} | {:.1f}% |", screens, loads,
                      static_cast<double>(loads) / static_cast<double>(screens), morph::bench::summarize(totals).median,
                      morph::bench::summarize(loadAlls).median, morph::bench::summarize(shares).median * 100);
