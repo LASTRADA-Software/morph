@@ -341,3 +341,20 @@ if(DEFINED AF_SANITIZER)
     apply_sanitizers(morph_bench_reactive ${AF_SANITIZER})
 endif()
 morph_add_benchmark(morph_bench_reactive ARGS "[.benchmark]")
+
+# ── The terminal frontend ────────────────────────────────────────────────────
+#
+# One frame (fit, then draw) over a widget tree of growing size, with the widgets that were measured counted from
+# outside. Built only where morph::tui is (MORPH_BUILD_TUI). The widgets are private to morph_tui, so the target
+# includes src, as the tui tests do.
+if(TARGET morph_tui)
+    add_executable(morph_bench_tui_frame tui/bench_tui_frame.cpp)
+    target_link_libraries(morph_bench_tui_frame PRIVATE morph::tui morph_test_main)
+    target_include_directories(morph_bench_tui_frame PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/tests
+                                                             ${CMAKE_SOURCE_DIR}/tests/tui)
+    apply_warnings(morph_bench_tui_frame)
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(morph_bench_tui_frame ${AF_SANITIZER})
+    endif()
+    morph_add_benchmark(morph_bench_tui_frame ARGS "[.benchmark]")
+endif()
