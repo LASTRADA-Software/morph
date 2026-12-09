@@ -376,3 +376,6 @@ if(MORPH_BUILD_CLIENT AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     endif()
     morph_add_benchmark(morph_bench_startup ARGS "[.benchmark]")
 endif()
+
+# Core measurements that need no transport, and the session benchmark.
+add_subdirectory(core)
