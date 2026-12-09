@@ -23,3 +23,4 @@ endfunction()
 
 morph_bench_core_target(morph_bench_wire bench_wire_envelope.cpp)
 morph_bench_core_target(morph_bench_fanout bench_fanout.cpp)
+morph_bench_core_target(morph_bench_remote bench_remote_execute.cpp)
