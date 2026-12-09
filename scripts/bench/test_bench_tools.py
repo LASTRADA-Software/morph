@@ -130,7 +130,7 @@ class JudgeTest(unittest.TestCase):
     def test_single_sample_times_use_the_noise_band(self):
         old, near, far = count(100, kind="time", unit="ms"), count(103, kind="time", unit="ms"), count(130, kind="time", unit="ms")
         self.assertEqual(benchlib.judge(old, near).status, "noise")
-        self.assertEqual(benchlib.judge(old, far).status, "slower")
+        self.assertEqual(benchlib.judge(old, far).status, "single")
 
     def test_one_sided_series_are_added_or_removed(self):
         self.assertEqual(benchlib.judge(None, count(1)).status, "added")

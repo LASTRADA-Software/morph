@@ -21,8 +21,9 @@ KINDS = ("count", "size", "time", "rate")
 STAT_FIELDS = ("n", "min", "p10", "median", "p90", "max", "mean", "stddev")
 
 # A time or rate with no spread to compare (one sample on either side) cannot
-# be told from noise by interval overlap; a change inside this band is called
-# noise rather than a direction nobody could defend.
+# be told from noise by interval overlap. A change inside this band is called
+# noise; a larger one is reported as unjudged ("one sample"), not as a
+# direction nobody could defend.
 SINGLE_SAMPLE_NOISE_BAND = 0.05
 
 
@@ -123,7 +124,7 @@ def latest(records: Iterable[dict]) -> dict:
 
 @dataclass
 class Verdict:
-    status: str  # same, within, regression, improvement, noise, slower, faster, added, removed
+    status: str  # same, within, regression, improvement, noise, single, slower, faster, added, removed
     ratio: float | None  # new / old headline, when both exist and old is non-zero
     gates: bool  # True when this verdict fails `compare.py --gate`
 
@@ -135,6 +136,7 @@ class Verdict:
             "regression": "regression",
             "improvement": "improvement",
             "noise": "noise",
+            "single": "one sample",
             "slower": "slower",
             "faster": "faster",
             "added": "added",
@@ -177,8 +179,12 @@ def judge(old: dict | None, new: dict | None) -> Verdict:
         overlaps = old_spread[0] <= new_spread[1] and new_spread[0] <= old_spread[1]
         if overlaps:
             return Verdict("noise", ratio, False)
-    elif ratio is not None and abs(ratio - 1.0) <= SINGLE_SAMPLE_NOISE_BAND:
-        return Verdict("noise", ratio, False)
+    else:
+        if after == before:
+            return Verdict("same", ratio, False)
+        if ratio is not None and abs(ratio - 1.0) <= SINGLE_SAMPLE_NOISE_BAND:
+            return Verdict("noise", ratio, False)
+        return Verdict("single", ratio, False)
     if after == before:
         return Verdict("same", ratio, False)
     return Verdict("slower" if worse else "faster", ratio, False)

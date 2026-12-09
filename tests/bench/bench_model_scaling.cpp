@@ -41,6 +41,7 @@
 namespace {
 
 constexpr std::uint64_t kKeys = 1024;
+constexpr int kTrials = 5;
 constexpr std::array<std::size_t, 4> kThreadCounts{1, 2, 4, 8};
 constexpr std::chrono::seconds kTimeout{120};
 
@@ -135,33 +136,48 @@ Result measurePool(std::size_t threads, Body const& body) {
 
 int run() {
     bool ok = true;
-    std::cout << std::format("{} producer threads and {} workers per row; {} keys\n", "T", "T", kKeys);
+    std::cout << std::format("{} producer threads and {} workers per row; {} keys; median of {} trials\n", "T", "T",
+                             kKeys, kTrials);
     for (auto const& body : kBodies) {
         std::cout << std::format("\ntask body {} ({} tasks)\n", body.name, body.total)
                   << "  T   strands tasks/s  eff     bare pool tasks/s  eff\n";
         double strandBase = 0.0;
         double poolBase = 0.0;
         for (std::size_t const threads : kThreadCounts) {
-            auto const strand = measureStrands(threads, body);
-            auto const bare = measurePool(threads, body);
-            if (threads == 1) {
-                strandBase = strand.rate;
-                poolBase = bare.rate;
+            // Each point is repeated so a record carries a spread: one sample of a
+            // scheduler-bound rate cannot be told from noise.
+            std::vector<double> strandRates;
+            std::vector<double> poolRates;
+            bool strandExact = true;
+            bool poolExact = true;
+            for (int trial = 0; trial < kTrials; ++trial) {
+                auto const strand = measureStrands(threads, body);
+                auto const bare = measurePool(threads, body);
+                strandRates.push_back(strand.rate);
+                poolRates.push_back(bare.rate);
+                strandExact = strandExact && strand.exact;
+                poolExact = poolExact && bare.exact;
             }
-            for (auto const& [label, result] : {std::pair{"strands", strand}, std::pair{"bare pool", bare}}) {
+            auto const strandRate = ::morph::bench::summarize(strandRates).median;
+            auto const poolRate = ::morph::bench::summarize(poolRates).median;
+            if (threads == 1) {
+                strandBase = strandRate;
+                poolBase = poolRate;
+            }
+            for (auto const& [label, rates] : {std::pair{"strands", &strandRates}, std::pair{"bare pool", &poolRates}}) {
                 ::morph::bench::Case{"exec", std::format("{} scaling", label)}
                     .param("threads", threads)
                     .param("body", body.name)
-                    .rate("throughput", {result.rate}, "tasks/s");
+                    .rate("throughput", *rates, "tasks/s");
             }
             auto const width = static_cast<double>(threads);
-            std::cout << std::format("  {}   {:>14.0f}  {:5.1f}%   {:>14.0f}  {:5.1f}%\n", threads, strand.rate,
-                                     100.0 * strand.rate / (width * strandBase), bare.rate,
-                                     100.0 * bare.rate / (width * poolBase));
-            if (!strand.exact || !bare.exact) {
+            std::cout << std::format("  {}   {:>14.0f}  {:5.1f}%   {:>14.0f}  {:5.1f}%\n", threads, strandRate,
+                                     100.0 * strandRate / (width * strandBase), poolRate,
+                                     100.0 * poolRate / (width * poolBase));
+            if (!strandExact || !poolExact) {
                 std::cout << std::format(
                     "FAIL: T={} body {}: a task was lost, doubled or late (strands {}, pool {})\n", threads, body.name,
-                    strand.exact ? "exact" : "WRONG", bare.exact ? "exact" : "WRONG");
+                    strandExact ? "exact" : "WRONG", poolExact ? "exact" : "WRONG");
                 ok = false;
             }
         }

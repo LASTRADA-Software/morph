@@ -26,6 +26,7 @@ VERDICT_MARK = {
     "slower": "🟠 slower",
     "faster": "🟢 faster",
     "noise": "⚪ noise",
+    "single": "⚪ one sample",
     "within": "⚪ within band",
     "same": "same",
     "added": "➕ added",
@@ -49,7 +50,7 @@ def compare(old_records: list[dict], new_records: list[dict], changes_only: bool
         verdict = benchlib.judge(before, after)
         tally[verdict.status] = tally.get(verdict.status, 0) + 1
         gating += verdict.gates
-        if changes_only and verdict.status in ("same", "noise", "within"):
+        if changes_only and verdict.status in ("same", "noise", "within", "single"):
             continue
         record = after or before
         suite, case, metric, params = key
@@ -74,7 +75,7 @@ def compare(old_records: list[dict], new_records: list[dict], changes_only: bool
         return f"`{run.label}` {run.meta.get('compiler', '')} {run.meta.get('build_type', '')}".strip()
 
     lines = ["## Benchmark comparison", "", f"old: {side(old_records)}  ", f"new: {side(new_records)}", ""]
-    order = ("regression", "slower", "improvement", "faster", "noise", "within", "same", "added", "removed")
+    order = ("regression", "slower", "improvement", "faster", "noise", "single", "within", "same", "added", "removed")
     summary = ", ".join(f"{tally[s]} {benchlib.Verdict(s, None, False).label}" for s in order if tally.get(s))
     lines += [f"**{len(keys)} series:** {summary or 'none'}", ""]
     if gating:

@@ -169,7 +169,8 @@ int run(double maxRatio) {
         if (maxRatio > 0.0) {
             scaling.gateMax(maxRatio);
         }
-        scaling.count("ratio", ratio, "ratio");
+        // A ratio of two wall times: recorded with them, never compared as a count.
+        scaling.time("ratio", {ratio}, "ratio");
     }
     std::cout << std::format("destroy, {:>6} live handlers : {:8.2f} us per handler (best of {})\n", kSmall, small,
                              kSmallTrials)

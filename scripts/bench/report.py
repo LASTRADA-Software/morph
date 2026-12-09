@@ -33,6 +33,7 @@ STATUS_CLASS = {
     "improvement": "good",
     "faster": "good",
     "noise": "neutral",
+    "single": "neutral",
     "within": "neutral",
     "same": "neutral",
     "added": "info",
@@ -505,7 +506,7 @@ def render(records: list[dict], title: str) -> str:
             tile("count regressions", gating, "bad", "▲"),
             tile("slower", tally.get("slower", 0), "warn", "▲"),
             tile("faster / fewer", tally.get("faster", 0) + tally.get("improvement", 0), "good", "▼"),
-            tile("noise / same", tally.get("noise", 0) + tally.get("same", 0) + tally.get("within", 0)),
+            tile("noise / same", sum(tally.get(s, 0) for s in ("noise", "same", "within", "single"))),
         ]
         if tally.get("added", 0) or tally.get("removed", 0):
             tiles.append(tile("added / removed", tally.get("added", 0) + tally.get("removed", 0)))
