@@ -300,6 +300,14 @@ verdicts.
   spread as a share of its median (under 5%, 5% to 20%, over 20%, or one
   sample), which is how far one run of it can be trusted. A key filters the
   squares and the tables; a square jumps to its row.
+- **Scaling**: every case measured at three or more values of one numeric
+  parameter (threads, rows, connections, screens, observers) gets a small chart
+  of the metric against that parameter, one category at a time, with native and
+  other platforms on the same axes. Each chart states the growth from the
+  smallest size to the largest and the log-log slope (`n^1` grows in
+  proportion, `n^0` stays flat); a throughput by threads or concurrency states
+  its share of linear speed-up instead. Series that are the same at every size
+  are listed together rather than drawn.
 - **Widest spreads**: the timings one run says least about.
 - **Against native**: where a series was also measured with a `platform`
   parameter, that platform's time over native time for the same case, with the

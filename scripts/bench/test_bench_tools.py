@@ -221,6 +221,14 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Against native", page)
         self.assertIn("3.0×", page)
 
+    def test_a_case_measured_at_several_sizes_gets_a_scaling_card(self):
+        sizes = [record(value=v, median=v, p10=v, p90=v, params={"rows": n}) for n, v in ((1000, 1.0), (10000, 10.0), (100000, 100.0))]
+        page = report.render(sizes, "t")
+        self.assertIn('class="scard"', page)
+        self.assertIn("n^1.00", page)
+        two_sizes = report.render(sizes[:2], "t")
+        self.assertNotIn('class="scard"', two_sizes)  # two points are a line, not a scaling
+
     def test_hostile_text_is_escaped(self):
         page = report.render([record(case="<script>alert(1)</script>")], "t")
         body = page.split('<script type="application/json"')[0]

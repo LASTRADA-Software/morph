@@ -52,7 +52,7 @@ CSS = """
 --strip:light-dark(#1240e0,#1a33a8);--strip-ink:#ffffff;--strip-muted:light-dark(#d4ddff,#b9c6ff);
 --cobalt:light-dark(#1240e0,#6d8bff);--cobalt-soft:light-dark(#c3d0fb,#2b3a78);
 --neutral:light-dark(#b9bfd2,#3c4466);--info-bg:light-dark(#e6ecfe,#1a2550);
---loose:light-dark(#e8b04a,#b8862c);--wide:light-dark(#cf4f24,#ff7a4d);--wide-ink:light-dark(#b23f17,#ff8a61);--loose-ink:light-dark(#8a5a00,#e8b04a)}
+--loose:light-dark(#e8b04a,#b8862c);--wide:light-dark(#cf4f24,#ff7a4d);--wide-ink:light-dark(#b23f17,#ff8a61);--loose-ink:light-dark(#8a5a00,#e8b04a);--plat2:light-dark(#c2410c,#fb923c)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -94,6 +94,20 @@ h2{font-size:21px;line-height:1.2;letter-spacing:-.01em;margin:0 0 4px;font-weig
 .track{position:relative;height:14px;border-left:1px solid var(--faint)}
 .bar{position:absolute;top:2px;height:10px;border-radius:2px}
 .bar.plat{background:var(--cobalt)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.scard{margin:0;border:1px solid var(--rule);border-radius:8px;padding:12px 12px 6px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.scard figcaption{font-size:14px;line-height:1.3}
+.scard figcaption small{display:block;color:var(--faint);font-size:13px;margin-top:2px}
+.scard .grow{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.scard .grow .sw{margin-right:6px;vertical-align:-1px}
+.scard svg{display:block;max-width:100%;height:auto;margin-top:auto}
+.scard.flat ul{margin:0;padding:0;list-style:none;font-size:14px;display:grid;gap:6px}
+.scard.flat li small{display:block;color:var(--faint);font-size:13px}
+.schip b{font-size:14px;color:var(--faint)}
+svg .ln{fill:none;stroke-width:2;stroke-linejoin:round}
+svg .ln-native{stroke:var(--cobalt)}svg .ln-other{stroke:var(--plat2)}
+svg .pt{stroke:var(--bg);stroke-width:1.5}svg .pt.ln-native{fill:var(--cobalt)}svg .pt.ln-other{fill:var(--plat2)}
+.sw.ln-native{background:var(--cobalt)}.sw.ln-other{background:var(--plat2)}
 .empty-line{color:var(--muted);font-size:14px;margin:4px 0 0}
 details.more{margin-top:12px;font-size:14px}
 details.more summary{cursor:pointer;color:var(--cobalt)}
@@ -221,6 +235,15 @@ SCRIPT = """
     row.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
     row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
   });
+  const schips = [...document.querySelectorAll('.schip')];
+  const scards = [...document.querySelectorAll('.scard')];
+  const pick = (name) => {
+    for (const chip of schips) chip.setAttribute('aria-pressed', String(chip.dataset.suite === name));
+    for (const card of scards) card.classList.toggle('hidden', card.dataset.suite !== name);
+  };
+  for (const chip of schips) chip.addEventListener('click', () => pick(chip.dataset.suite));
+  const grid = document.querySelector('.sgrid');
+  if (grid) pick(grid.dataset.first);
   apply();
 }
 """
@@ -424,6 +447,162 @@ def overview(all_series: list[Series], tips: Tips) -> str:
             f'<div class="keys">{buttons}</div><div class="map">{"".join(rows)}</div></div></section>')
 
 
+SCALE_W = 280
+SCALE_H = 132
+SCALE_PAD = (34, 10, 22, 8)  # left, right, bottom, top
+
+
+def compact_number(value: float) -> str:
+    for scale, suffix in ((1e9, "G"), (1e6, "M"), (1e3, "k")):
+        if abs(value) >= scale:
+            text = f"{value / scale:.1f}".rstrip("0").rstrip(".")
+            return text + suffix
+    if value == 0 or abs(value) >= 100:
+        return f"{value:.0f}"
+    return f"{value:.3g}"
+
+
+def exponent(points: list[tuple[float, float]]) -> float | None:
+    """The least-squares slope of log(value) over log(x): 1 grows in proportion, 0 stays flat."""
+    usable = [(math.log(x), math.log(y)) for x, y in points if x > 0 and y > 0]
+    if len(usable) < 2:
+        return None
+    mx = sum(a for a, _ in usable) / len(usable)
+    my = sum(b for _, b in usable) / len(usable)
+    den = sum((a - mx) ** 2 for a, _ in usable)
+    return sum((a - mx) * (b - my) for a, b in usable) / den if den else None
+
+
+def scaling_families(all_series: list[Series]) -> dict:
+    """Series that differ only in one numeric parameter, keyed by everything else; platforms share a family."""
+    families: dict = {}
+    for s in all_series:
+        params = s.record.get("params", {})
+        for name, value in params.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            rest = benchlib.params_label({k: v for k, v in params.items() if k not in (name, "platform")})
+            key = (s.key[0], s.key[1], s.key[2], name, rest)
+            families.setdefault(key, {}).setdefault(s.platform or "native", []).append((float(value), s))
+    out = {}
+    for key, lines in families.items():
+        lines = {p: sorted(pts, key=lambda t: t[0]) for p, pts in lines.items()}
+        if max(len({x for x, _ in pts}) for pts in lines.values()) >= 3:
+            out[key] = lines
+    return out
+
+
+def growth_text(record: dict, name: str, pts: list[tuple[float, Series]]) -> str:
+    (x0, s0), (x1, s1) = pts[0], pts[-1]
+    y0, y1 = float(s0.record["value"]), float(s1.record["value"])
+    span = f"×{x1 / x0:g} {name}" if x0 > 0 else f"{compact_number(x0)} to {compact_number(x1)} {name}"
+    if y0 == y1:
+        return f"flat over {span}"
+    if y0 <= 0:
+        return f"{compact_number(y0)} to {compact_number(y1)} over {span}"
+    text = f"×{y1 / y0:.3g} over {span}"
+    if record["kind"] == "rate" and record["better"] == "higher" and name in ("threads", "concurrency") and x0 > 0:
+        text += f", {(y1 / y0) / (x1 / x0) * 100:.0f}% of linear"
+    else:
+        b = exponent([(x, float(s.record["value"])) for x, s in pts])
+        if b is not None:
+            text += f", n^{b:.2f}"
+    return text
+
+
+def scaling_card(key: tuple, lines: dict, tips: Tips) -> str:
+    suite, case, metric, name, rest = key
+    xs = sorted({x for pts in lines.values() for x, _ in pts})
+    ys = [float(s.record["value"]) for pts in lines.values() for _, s in pts]
+    unit = next(iter(lines.values()))[0][1].record["unit"]
+    log_x = xs[0] > 0 and xs[-1] / xs[0] >= 8
+    log_y = min(ys) > 0 and max(ys) / min(ys) >= 8
+    left, right, bottom, top = SCALE_PAD
+    pw, ph = SCALE_W - left - right, SCALE_H - top - bottom
+
+    def tx(v: float) -> float:
+        lo, hi = (math.log(xs[0]), math.log(xs[-1])) if log_x else (xs[0], xs[-1])
+        t = (math.log(v) if log_x else v) - lo
+        return round(left + (pw * t / (hi - lo) if hi > lo else pw / 2), 1)
+
+    y_lo, y_hi = min(ys), max(ys)
+    if not log_y:
+        # A linear axis starts at zero when the data sit above it, so a doubling looks like one.
+        if y_lo >= 0:
+            y_lo = 0.0
+        if y_hi == y_lo:
+            y_hi = y_lo + 1.0
+
+    def ty(v: float) -> float:
+        lo, hi = (math.log(y_lo), math.log(y_hi)) if log_y else (y_lo, y_hi)
+        t = (math.log(v) if log_y else v) - lo
+        return round(top + ph - (ph * t / (hi - lo) if hi > lo else ph / 2), 1)
+
+    parts = [f'<line class="axis" x1="{left}" x2="{SCALE_W - right}" y1="{top + ph}" y2="{top + ph}"/>',
+             f'<line class="axis" x1="{left}" x2="{left}" y1="{top}" y2="{top + ph}"/>',
+             f'<text class="axis-label" x="{left - 4}" y="{top + 8}" text-anchor="end">{esc(compact_number(y_hi))}</text>',
+             f'<text class="axis-label" x="{left - 4}" y="{top + ph}" text-anchor="end">{esc(compact_number(y_lo))}</text>']
+    step = max(1, math.ceil(len(xs) / 6))
+    for index, x in enumerate(xs):
+        if index % step == 0 or index == len(xs) - 1:
+            parts.append(f'<text class="axis-label" x="{tx(x)}" y="{SCALE_H - 6}" text-anchor="middle">'
+                         f'{esc(compact_number(x))}</text>')
+    summaries = []
+    for number, (platform, pts) in enumerate(sorted(lines.items(), key=lambda kv: kv[0] != "native")):
+        css = "ln-native" if platform == "native" else "ln-other"
+        coords = " ".join(f"{tx(x)},{ty(float(s.record['value']))}" for x, s in pts)
+        parts.append(f'<polyline class="ln {css}" points="{coords}"/>')
+        for x, s in pts:
+            tip = tips.add(f'<div class="t">{esc(case)}</div><table><tr><td class=k>{esc(name)}</td>'
+                           f'<td>{esc(compact_number(x))}</td></tr><tr><td class=k>{esc(metric)}</td>'
+                           f'<td>{esc(fmt(s.record["value"], unit, s.record["kind"]))}</td></tr>'
+                           + (f'<tr><td class=k>platform</td><td>{esc(platform)}</td></tr>' if len(lines) > 1 else "")
+                           + "</table>")
+            parts.append(f'<circle class="pt {css}" cx="{tx(x)}" cy="{ty(float(s.record["value"]))}" r="3.5" '
+                         f'data-tip="{tip}"/>')
+        label = f'<span class="sw {css}"></span>{esc(platform)}: ' if len(lines) > 1 else ""
+        summaries.append(f"<div>{label}{esc(growth_text(pts[0][1].record, name, pts))}</div>")
+    scales = ("log–log" if log_x and log_y else "log x" if log_x else "log y" if log_y else "linear")
+    return (f'<figure class="scard" data-suite="{esc(suite)}"><figcaption><b>{esc(case)}</b>'
+            f'<small>{esc(metric)} ({esc(unit)}) by {esc(name)}{esc(", " + rest) if rest else ""}, {scales}</small>'
+            f'</figcaption><div class="grow">{"".join(summaries)}</div>'
+            f'<svg width="{SCALE_W}" height="{SCALE_H}" viewBox="0 0 {SCALE_W} {SCALE_H}" role="img" '
+            f'aria-label="{esc(case)}: {esc(metric)} by {esc(name)}">{"".join(parts)}</svg></figure>')
+
+
+def scaling(all_series: list[Series], tips: Tips) -> str:
+    families = scaling_families(all_series)
+    if not families:
+        return ""
+    by_suite: dict[str, list] = {}
+    for key in sorted(families):
+        by_suite.setdefault(key[0], []).append(key)
+    first = max(by_suite, key=lambda suite: len(by_suite[suite]))
+    chips = "".join(
+        f'<button type="button" class="key schip" data-suite="{esc(suite)}" aria-pressed="{str(suite == first).lower()}">'
+        f'{esc(suite)} <b>{len(keys)}</b></button>' for suite, keys in sorted(by_suite.items()))
+    def flat(key: tuple) -> bool:
+        return len({float(s.record["value"]) for pts in families[key].values() for _, s in pts}) == 1
+
+    cards = "".join(scaling_card(key, families[key], tips) for key in sorted(families) if not flat(key))
+    for suite, keys in sorted(by_suite.items()):
+        constant = [key for key in keys if flat(key)]
+        if not constant:
+            continue
+        items = "".join(
+            f"<li><b>{esc(fmt(next(iter(families[k].values()))[0][1].record['value'], next(iter(families[k].values()))[0][1].record['unit']))}</b> "
+            f"{esc(k[2])} in {esc(k[1])}<small> by {esc(k[3])}{esc(', ' + k[4]) if k[4] else ''}</small></li>"
+            for k in constant)
+        cards += (f'<figure class="scard flat" data-suite="{esc(suite)}"><figcaption><b>The same at every size</b>'
+                  f'<small>{len(constant)} series that do not change with their size</small></figcaption>'
+                  f'<ul>{items}</ul></figure>')
+    note = ("Each card is one case measured at several sizes: threads, rows, connections, screens, observers. "
+            "The growth line reads the smallest size against the largest; n^1 grows in proportion to the size, "
+            "n^0 stays flat. For a throughput by threads it gives the share of linear speed-up.")
+    return (f'<section class="band"><div class="wrap"><h2>Scaling</h2><p class="note">{note}</p>'
+            f'<div class="keys">{chips}</div><div class="sgrid" data-first="{esc(first)}">{cards}</div></div></section>')
+
+
 def widest_spreads(all_series: list[Series]) -> str:
     timed = sorted((s for s in all_series if s.spread is not None), key=lambda s: -s.spread)
     if not timed:
@@ -580,7 +759,7 @@ def render(records: list[dict], title: str) -> str:
                    f'aria-label="Filter"><select id="suite" aria-label="Suite"><option value="">All suites</option>'
                    f'{options}</select><button type="button" class="clear" hidden>Clear filters</button>'
                    f'<span class="count"></span></div>{"".join(sections)}</div></section>')
-        middle = overview(all_series, tips) + pair + details + runs_table(runs)
+        middle = overview(all_series, tips) + scaling(all_series, tips) + pair + details + runs_table(runs)
 
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     return f"""<!doctype html>
