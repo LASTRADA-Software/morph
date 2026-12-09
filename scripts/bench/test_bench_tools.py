@@ -29,6 +29,8 @@ import pr_gate  # noqa: E402
 import report  # noqa: E402
 import results_branch  # noqa: E402
 import run  # noqa: E402
+import sizes  # noqa: E402
+import wasm_run  # noqa: E402
 
 
 def record(**overrides) -> dict:
@@ -264,11 +266,169 @@ class RunTest(unittest.TestCase):
             bad = subprocess.run([sys.executable, str(HERE / "run.py"), str(build), "-o", str(out)], env=env, check=False, **quiet)
             self.assertEqual(bad.returncode, 1)
 
+    def test_a_run_that_wrote_nothing_fails_unless_everything_was_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp)
+            (build / run.MANIFEST.parent).mkdir(parents=True)
+            quiet_one = self.fake_benchmark(build, "quiet", "pass\n")
+            skipped_one = self.fake_benchmark(build, "skipped", "import sys; sys.exit(77)\n")
+            env = dict(os.environ, MORPH_BENCH_COMMIT="c", MORPH_BENCH_HOST="h")
+            quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, check=False)
+            out = build / "out.jsonl"
+
+            def manifest(*entries):
+                (build / run.MANIFEST).write_text(json.dumps({"benchmarks": [
+                    {"name": name, "path": str(path), "args": []} for name, path in entries]}), encoding="utf-8")
+            manifest(("quiet", quiet_one))
+            self.assertEqual(subprocess.run([sys.executable, str(HERE / "run.py"), str(build), "-o", str(out)], **quiet).returncode, 1)
+            manifest(("skipped", skipped_one))
+            self.assertEqual(subprocess.run([sys.executable, str(HERE / "run.py"), str(build), "-o", str(out)], **quiet).returncode, 0)
+
     def test_a_missing_manifest_says_how_to_get_one(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = subprocess.run([sys.executable, str(HERE / "run.py"), tmp], capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 2)
             self.assertIn("MORPH_BUILD_BENCHMARKS", result.stderr)
+
+class DropParamTest(unittest.TestCase):
+    def test_series_that_differ_only_in_a_dropped_param_pair_up(self):
+        native = record(params={"rows": 1000}, median=10.0, value=10.0, p10=9.9, p90=10.1)
+        wasm = record(params={"rows": 1000, "platform": "wasm"}, median=25.0, value=25.0, p10=24.0, p90=26.0)
+        apart, _ = compare.compare([native], [wasm])
+        self.assertIn("added", apart)
+        together, gating = compare.compare(benchlib.without_params([native], ["platform"]),
+                                           benchlib.without_params([wasm], ["platform"]))
+        self.assertIn("slower", together)
+        self.assertIn("+150.0%", together)
+        self.assertEqual(gating, 0)
+
+    def test_dropping_the_last_param_leaves_a_record_with_none(self):
+        (only,) = benchlib.without_params([record(params={"platform": "wasm"})], ["platform"])
+        self.assertNotIn("params", only)
+
+
+class RunCommandTest(unittest.TestCase):
+    def test_a_native_benchmark_runs_directly(self):
+        self.assertEqual(run.command_for({"path": "/b/morph_bench", "args": ["[.benchmark]"]}),
+                         ["/b/morph_bench", "[.benchmark]"])
+
+    def test_a_webassembly_benchmark_runs_under_node(self):
+        self.assertEqual(run.command_for({"path": "/b/morph_bench_table.js", "args": ["[.benchmark]"]}),
+                         ["node", "/b/morph_bench_table.js", "[.benchmark]"])
+
+
+class MakeRecordTest(unittest.TestCase):
+    def test_a_made_record_passes_the_loader_and_keeps_its_tolerance(self):
+        stamp = benchlib.stamp_fields("run-1", "abc", host="h")
+        made = benchlib.make_record("size", "x.wasm", "bytes", "bytes", "size", 12.0, stamp,
+                                    params={"platform": "wasm"}, tolerance=0.02)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_jsonl(Path(tmp), "r.jsonl", [made])
+            (loaded,) = benchlib.load(path)
+        self.assertEqual((loaded["run"], loaded["commit"], loaded["host"], loaded["tolerance"]), ("run-1", "abc", "h", 0.02))
+        self.assertEqual(loaded["params"], {"platform": "wasm"})
+
+    def test_a_build_type_is_stamped_only_when_given(self):
+        self.assertNotIn("build_type", benchlib.stamp_fields("r", "c"))
+        self.assertEqual(benchlib.stamp_fields("r", "c", build_type="MinSizeRel")["build_type"], "MinSizeRel")
+
+
+class SizesTest(unittest.TestCase):
+    def stamp(self):
+        return benchlib.stamp_fields("run-1", "abc", host="h", build_type="Release")
+
+    def test_a_wasm_tree_gives_one_record_per_module_and_ignores_cmake_scratch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tests" / "qt_quick" / "wasm").mkdir(parents=True)
+            (root / "CMakeFiles" / "CMakeScratch").mkdir(parents=True)
+            (root / "tests" / "qt_quick" / "wasm" / "u8_scrolls.wasm").write_bytes(b"x" * 1234)
+            (root / "CMakeFiles" / "CMakeScratch" / "try.wasm").write_bytes(b"y")
+            records = sizes.records_for([], [root], self.stamp())
+        self.assertEqual([(r["case"], r["value"]) for r in records], [("u8_scrolls.wasm", 1234.0)])
+        (record,) = records
+        self.assertEqual((record["kind"], record["unit"], record["better"], record["params"]),
+                         ("size", "bytes", "lower", {"platform": "wasm"}))
+        self.assertEqual(record["tolerance"], sizes.TOLERANCE)
+
+    def test_the_native_library_is_found_and_measured(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "libmorph.a").write_bytes(b"z" * 99)
+            (record,) = sizes.records_for([root], [], self.stamp())
+        self.assertEqual((record["value"], record["params"]), (99.0, {"platform": "native"}))
+
+    def test_a_tree_with_nothing_to_measure_is_an_error_and_not_an_empty_answer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(FileNotFoundError):
+                sizes.records_for([Path(tmp)], [], self.stamp())
+            with self.assertRaises(FileNotFoundError):
+                sizes.records_for([], [Path(tmp)], self.stamp())
+
+    def test_the_tolerance_separates_a_rebuild_from_a_new_dependency(self):
+        def at(value):
+            return sizes.size_record("m.wasm", value, self.stamp())
+        self.assertEqual(benchlib.judge(at(1_000_000), at(1_010_000)).status, "within")
+        regression = benchlib.judge(at(1_000_000), at(1_050_000))
+        self.assertEqual(regression.status, "regression")
+        self.assertTrue(regression.gates)
+        self.assertEqual(benchlib.judge(at(1_000_000), at(900_000)).status, "improvement")
+
+    def test_the_command_line_writes_the_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.wasm").write_bytes(b"1" * 7)
+            out = root / "sizes.jsonl"
+            result = subprocess.run([sys.executable, str(HERE / "sizes.py"), "-o", str(out), "--wasm-build", str(root)],
+                                    capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual([r["value"] for r in benchlib.load(out)], [7.0])
+            missing = subprocess.run([sys.executable, str(HERE / "sizes.py"), "-o", str(out), "--native-build", str(root)],
+                                     capture_output=True, text=True, check=False)
+            self.assertEqual(missing.returncode, 1)
+
+
+class WasmConsoleTest(unittest.TestCase):
+    LINE = json.dumps({"schema": 1, "suite": "qt-quick-wasm", "case": "c", "metric": "mount", "value": 3.0})
+
+    def test_records_are_taken_from_json_lines_and_other_text_is_ignored(self):
+        out = wasm_run.parse_console(["mounted rows=2000 ms=12", self.LINE, "frame ms=16", "{not json", "done"])
+        self.assertEqual(len(out.records), 1)
+        self.assertEqual(out.records[0]["metric"], "mount")
+        self.assertTrue(out.done)
+        self.assertEqual(out.failures, [])
+
+    def test_json_that_is_not_a_schema_1_record_is_not_a_record(self):
+        other = ['{"schema": 2, "suite": "x"}', '{"hello": 1}', "[1, 2]", '{"schema": 1}']
+        self.assertEqual(wasm_run.parse_console(other).records, [])
+
+    def test_a_failed_line_is_reported_and_done_is_matched_whole(self):
+        out = wasm_run.parse_console(["failed: no flick", "not done yet"])
+        self.assertEqual(out.failures, ["failed: no flick"])
+        self.assertFalse(out.done)
+
+    def test_the_run_stamp_overwrites_what_the_page_wrote(self):
+        page = json.loads(self.LINE) | {"run": "adhoc", "commit": "unknown", "host": "?"}
+        (stamped,) = wasm_run.stamped([page], benchlib.stamp_fields("r9", "c9", host="ci"))
+        self.assertEqual((stamped["run"], stamped["commit"], stamped["host"]), ("r9", "c9", "ci"))
+        self.assertEqual(stamped["metric"], "mount")
+
+    def test_a_page_that_printed_nothing_fails(self):
+        self.assertIn("no benchmark record", wasm_run.verdict("p", wasm_run.parse_console(["done"])))
+        self.assertIn("no benchmark record", wasm_run.verdict("p", wasm_run.parse_console([])))
+
+    def test_a_page_that_never_finished_or_that_failed_fails(self):
+        self.assertIn("done", wasm_run.verdict("p", wasm_run.parse_console([self.LINE])))
+        self.assertIn("failed: x", wasm_run.verdict("p", wasm_run.parse_console([self.LINE, "failed: x", "done"])))
+
+    def test_a_page_with_records_that_finished_passes(self):
+        self.assertIsNone(wasm_run.verdict("p", wasm_run.parse_console([self.LINE, "done"])))
+
+    def test_a_missing_page_is_refused_before_a_browser_starts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run([sys.executable, str(HERE / "wasm_run.py"), tmp, "-o", str(Path(tmp) / "o.jsonl")],
+                                    capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 2)
 
 
 class PrGateTest(unittest.TestCase):

@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import json
 import math
+import platform
+import secrets
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
@@ -35,6 +38,48 @@ MIN_TIME_EFFECT = 0.03
 
 class BenchFormatError(ValueError):
     """A result file that does not follow schema 1."""
+
+
+def new_run_id() -> str:
+    """An identifier for one invocation of a runner: UTC second plus four random hex digits."""
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(2)
+
+
+def stamp_fields(run_id: str, commit: str, host: str | None = None, build_type: str | None = None) -> dict:
+    """The fields a runner writes over what a binary stamped itself: the ones only the runner knows.
+
+    `build_type` is left out when None, so a record keeps the one the binary was compiled with.
+    """
+    fields = {
+        "run": run_id,
+        "commit": commit,
+        "host": host or platform.node() or "unknown",
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    if build_type:
+        fields["build_type"] = build_type
+    return fields
+
+
+def make_record(suite: str, case: str, metric: str, unit: str, kind: str, value: float, stamp: dict,
+                params: dict | None = None, tolerance: float | None = None, os_name: str = "linux",
+                compiler: str = "") -> dict:
+    """A one-sample schema-1 record, for a figure a script measures itself (a file size, say).
+
+    Everything a reader requires is present, so the record validates on its own; `stamp` is the dict
+    `stamp_fields` returns.
+    """
+    record = {
+        "schema": SCHEMA, "suite": suite, "case": case, "metric": metric, "unit": unit, "kind": kind,
+        "better": "lower", "value": value, "n": 1,
+    }
+    if params:
+        record["params"] = params
+    if tolerance is not None:
+        record["tolerance"] = tolerance
+    record.update({"build_type": "unknown", "compiler": compiler, "os": os_name})
+    record.update(stamp)
+    return record
 
 
 def _check(record: dict, where: str) -> dict:
@@ -73,6 +118,19 @@ def load(path: str | Path) -> list[dict]:
                 raise BenchFormatError(f"{where}: {error.msg}") from None
             records.append(_check(record, where))
     return records
+
+
+def without_params(records: Iterable[dict], names: Iterable[str]) -> list[dict]:
+    """Copies of `records` with the named params removed, so series that differ only in them pair up."""
+    dropped = set(names)
+    out = []
+    for record in records:
+        params = {k: v for k, v in record.get("params", {}).items() if k not in dropped}
+        copy = {k: v for k, v in record.items() if k != "params"}
+        if params:
+            copy["params"] = params
+        out.append(copy)
+    return out
 
 
 def params_label(params: dict) -> str:

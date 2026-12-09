@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Compare two benchmark result files and print the difference as Markdown.
 
-    compare.py OLD.jsonl NEW.jsonl [--gate] [--changes-only] [--counts-only]
+    compare.py OLD.jsonl NEW.jsonl [--gate] [--changes-only] [--counts-only] [--drop-param NAME ...]
 
 Series are paired by (suite, case, metric, params). Counts and sizes are
 compared exactly (within a record's `tolerance`, if it has one); times and rates
 by the ratio of medians, called noise when the p10..p90 intervals overlap. With
 --gate the exit status is 1 when a count or size regressed, so a CI job can
-fail on it; times never gate. See docs/spec/benchmarks.md.
+fail on it; times never gate. --drop-param removes a param from both sides before
+pairing: `--drop-param platform` sets a native run against a WebAssembly run of the same cases. See docs/spec/benchmarks.md.
 """
 
 from __future__ import annotations
@@ -109,10 +110,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gate", action="store_true", help="exit 1 when a count or size regressed")
     parser.add_argument("--changes-only", action="store_true", help="omit series judged same, noise or within band")
     parser.add_argument("--counts-only", action="store_true", help="omit the rows of times and rates")
+    parser.add_argument("--drop-param", action="append", default=[], metavar="NAME",
+                        help="ignore this param when pairing series (repeatable)")
     parser.add_argument("-o", "--output", type=Path, help="write the Markdown here instead of stdout")
     args = parser.parse_args(argv)
     try:
-        text, gating = compare(benchlib.load(args.old), benchlib.load(args.new), args.changes_only, args.counts_only)
+        old, new = benchlib.load(args.old), benchlib.load(args.new)
+        if args.drop_param:
+            old, new = benchlib.without_params(old, args.drop_param), benchlib.without_params(new, args.drop_param)
+        text, gating = compare(old, new, args.changes_only, args.counts_only)
     except (OSError, benchlib.BenchFormatError) as error:
         print(f"compare.py: {error}", file=sys.stderr)
         return 2

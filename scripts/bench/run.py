@@ -7,7 +7,7 @@ Reads BUILD_DIR/tests/bench/bench_manifest.json (written by
 morph_add_benchmark), runs each binary with the arguments it was registered
 with, and stamps every record with one run id, the checkout's commit and the
 host. A binary that exits non-zero is reported and the run continues; the exit
-status is 1 if any binary failed and 0 otherwise (exit 77, "nothing could be
+status is 1 if any binary failed or the run wrote no record at all, and 0 otherwise (exit 77, "nothing could be
 measured here", counts as skipped). See docs/spec/benchmarks.md.
 """
 
@@ -18,11 +18,9 @@ import json
 import os
 import platform
 import re
-import secrets
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -41,6 +39,13 @@ def read_manifest(build_dir: Path) -> list[dict]:
         )
     entries = json.loads(path.read_text(encoding="utf-8"))["benchmarks"]
     return sorted(entries, key=lambda e: e["name"])
+
+
+def command_for(entry: dict) -> list[str]:
+    """The command line of a manifest entry. A WebAssembly benchmark is a `.js` file that Node runs."""
+    path = entry["path"]
+    prefix = ["node"] if path.endswith(".js") else []
+    return [*prefix, path, *entry.get("args", [])]
 
 
 def checkout_commit(start: Path) -> str:
@@ -81,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         print("run.py: no benchmark matches", file=sys.stderr)
         return 2
 
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(2)
+    run_id = benchlib.new_run_id()
     output = args.output or args.build_dir / f"bench-{run_id}.jsonl"
     output.parent.mkdir(parents=True, exist_ok=True)
     if not args.append:
@@ -96,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
 
     failed, skipped = [], []
     for entry in entries:
-        command = [entry["path"], *entry.get("args", [])]
+        command = command_for(entry)
         print(f"── {entry['name']}", flush=True)
         began = time.monotonic()
         try:
@@ -128,6 +133,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"skipped: {', '.join(skipped)}")
     if failed:
         print(f"FAILED: {', '.join(failed)}")
+        return 1
+    if not records and len(skipped) < len(entries):
+        print("run.py: every benchmark exited 0 and none wrote a record", file=sys.stderr)
         return 1
     return 0
 
