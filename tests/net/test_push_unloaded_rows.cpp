@@ -49,6 +49,7 @@
 #include <variant>
 #include <vector>
 
+#include "net/unloaded_push_fixtures.hpp"
 #include "table/wide_table_model.hpp"
 
 // NOLINTBEGIN(misc-use-internal-linkage): registered types must have external linkage.
@@ -175,85 +176,22 @@ UrSummary UrModel::execute(ReadSummary const& /*action*/) { return UrSummary{.ro
 
 }  // namespace unloaded_rows
 
+using namespace unloaded_push;
+
 namespace {
 
-using namespace std::chrono_literals;
-namespace ui = morph::ui;
-using morph::table::RowId;
-
-constexpr std::string_view kHello = "t-unloaded-hello";
-constexpr auto kCoalesce = 20ms;
-constexpr std::string_view kWide = bench::kWideModelType;
-
-// Negotiates events for the connection its hello arrives on.
-class Hello final : public morph::backend::IEnvelopeService {
-public:
-    using IEnvelopeService::handle;
-
-    [[nodiscard]] bool serves(std::string_view kind) const override { return kind == kHello; }
-
-    [[nodiscard]] std::string handle(morph::wire::Envelope const& request,
-                                     morph::session::IAuthorizer const& /*authorizer*/) override {
-        return morph::wire::encode(morph::wire::makeOk(request.callId));
-    }
-
-    [[nodiscard]] std::string handle(morph::wire::Envelope const& request,
-                                     morph::session::IAuthorizer const& authorizer,
-                                     morph::backend::ConnectionFacts& facts) override {
-        facts.events = true;
-        return handle(request, authorizer);
-    }
-};
-
-// Takes the principal a client names as verified.
-class NamedAuthorizer final : public morph::session::IAuthorizer {
-public:
-    [[nodiscard]] bool authorize(morph::session::Context const& /*ctx*/, std::string_view /*modelType*/,
-                                 std::string_view /*actionType*/) const override {
-        return true;
-    }
-
-    [[nodiscard]] std::optional<std::string> authenticate(morph::session::Context const& ctx) const override {
-        return ctx.principal;
-    }
-};
-
-// One server on a socket over `WideTableModel` configured as given, its recipe cache attached.
-struct Server {
-    explicit Server(bench::WideTableOptions small, bench::WideTableOptions wide = {.rows = 2'000,
-                                                                                   .columns = 300,
-                                                                                   .seed = 7,
-                                                                                   .loadDelay = {},
-                                                                                   .recipePreloaded = 1.0,
-                                                                                   .recipeBatch = 64,
-                                                                                   .recipeFails = false}) {
-        bench::WideTableModel::recipeGate().release();
-        bench::WideTableModel::configure(wide, small);
-        morph::backend::ServerConfig config;
-        config.services.push_back(std::make_shared<Hello>());
-        config.coalesceWindow = kCoalesce;
-        config.tableWork = tableWork;
-        server = std::make_shared<morph::backend::RemoteServer>(pool, std::make_shared<NamedAuthorizer>(),
-                                                                std::move(config));
-        server->attach(bench::WideTableModel::recipeCache());
-        server->attach(unloaded_rows::urState().cache);
-        socket = std::make_unique<morph::net::SocketServer>(*server, 0);
-        REQUIRE(socket->listen());
-        url = "ws://127.0.0.1:" + std::to_string(static_cast<unsigned>(socket->port()));
-    }
-
-    ~Server() { bench::WideTableModel::recipeGate().release(); }
-
-    Server(Server const&) = delete;
-    Server& operator=(Server const&) = delete;
-    Server(Server&&) = delete;
-    Server& operator=(Server&&) = delete;
-
-    morph::exec::ThreadPoolExecutor pool{4};
-    std::shared_ptr<morph::exec::ThreadPoolExecutor> tableWork = std::make_shared<morph::exec::ThreadPoolExecutor>(2);
-    std::shared_ptr<morph::backend::RemoteServer> server;
-    std::unique_ptr<morph::net::SocketServer> socket;
-    std::string url;
+// The wide fixture's server with the cache of `UrModel` attached beside it.
+struct Server : WideServer {
+    explicit Server(bench::WideTableOptions small)
+        : WideServer{std::move(small),
+                     {.rows = 2'000,
+                      .columns = 300,
+                      .seed = 7,
+                      .loadDelay = {},
+                      .recipePreloaded = 1.0,
+                      .recipeBatch = 64,
+                      .recipeFails = false},
+                     unloaded_rows::urState().cache} {}
 };
 
 // One client as `principal`: raw envelopes over a socket, and the `changes` events it receives.
@@ -403,17 +341,6 @@ std::vector<RowId> keyRange(std::int64_t first, std::int64_t last) {
         out.emplace_back(key);
     }
     return out;
-}
-
-bool waitFor(std::function<bool()> const& done, std::chrono::milliseconds budget = 10s) {
-    auto const deadline = std::chrono::steady_clock::now() + budget;
-    while (!done()) {
-        if (std::chrono::steady_clock::now() > deadline) {
-            return false;
-        }
-        std::this_thread::sleep_for(2ms);
-    }
-    return true;
 }
 
 constexpr std::string_view kRecipePage =
@@ -625,138 +552,7 @@ TEST_CASE("table over the bridge: failed keys are not loaded again inside the de
 
 // ── A window and a query cache over the bridge ──────────────────────────────
 
-namespace {
-
-// Forwards every call, counting page requests (a body without `keys`) and keyed requests apart.
-class CountingChannel final : public ui::ModelChannel {
-public:
-    explicit CountingChannel(std::shared_ptr<ui::ModelChannel> inner) : _inner{std::move(inner)} {}
-
-    [[nodiscard]] morph::async::Completion<std::string> execute(std::string const& actionId,
-                                                                std::string const& bodyJson,
-                                                                ui::CallOptions options) override {
-        if (!actionId.ends_with(".describe")) {
-            if (bodyJson.contains(R"("keys")")) {
-                ++keyedRequests;
-            } else {
-                ++pageRequests;
-            }
-        }
-        return _inner->execute(actionId, bodyJson, std::move(options));
-    }
-
-    [[nodiscard]] ui::ChannelFacts facts() const override { return _inner->facts(); }
-
-    // NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes): the request counters the cases read after a run
-    int pageRequests = 0;
-    int keyedRequests = 0;
-    // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
-
-private:
-    std::shared_ptr<ui::ModelChannel> _inner;
-};
-
-// One client as a UI session over the bridge: its watches and events go through the session, its window's fetches
-// through `Session::read`.
-struct SessionClient {
-    explicit SessionClient(std::string const& url, ui::Catalog catalog = {}) {
-        auto made = std::make_unique<morph::net::SocketBackend>(url);
-        socket = made.get();
-        REQUIRE(socket->waitForConnected());
-        exchange = ui::exchangeOver(*socket, owner);
-        bridge = std::make_unique<morph::bridge::Bridge>(std::move(made), owner);
-        dispatcher = std::make_unique<ui::BridgeDispatcher>(*bridge, &owner);
-        ui::SessionOptions options;
-        options.catalog = std::move(catalog);
-        options.watcher = ui::watcherOver(exchange, [] { return morph::session::Context{}; }, &owner);
-        session = std::make_unique<ui::Session>(runtime, std::move(options));
-        socket->setEventHandler([this](morph::wire::EventBody const& event) { session->deliverEvent(event); }, &owner);
-        bool negotiated = false;
-        morph::wire::Envelope hello;
-        hello.kind = std::string{kHello};
-        exchange(std::move(hello), [&negotiated](ui::ExchangeReply const& reply) {
-            negotiated = reply.has_value() && reply->kind == "ok";
-        });
-        REQUIRE(pumpUntil([&] { return negotiated; }));
-        channel = std::make_shared<CountingChannel>(
-            dispatcher->bind(std::string{kWide}, morph::bridge::BindSharing::Private, std::string{}));
-    }
-
-    template <typename Done>
-    bool pumpUntil(Done done, std::chrono::milliseconds budget = 10s) {
-        auto const deadline = std::chrono::steady_clock::now() + budget;
-        while (!done()) {
-            if (std::chrono::steady_clock::now() > deadline) {
-                return false;
-            }
-            if (!owner.runOnce()) {
-                std::this_thread::sleep_for(1ms);
-            }
-        }
-        return true;
-    }
-
-    void pumpFor(std::chrono::milliseconds span) {
-        static_cast<void>(pumpUntil([] { return false; }, span));
-    }
-
-    // Reads an action's reply text through `Session::read`.
-    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): `read(action, body)` is a test helper whose arguments read differently at each call; a swap would fail the case's own assertion
-    std::string read(std::string const& action, std::string const& body) {
-        auto json = ui::parseJson(body);
-        REQUIRE(json);
-        auto value = ui::valueFromJson(*json);
-        REQUIRE(value);
-        std::optional<std::string> text;
-        bool failed = false;
-        auto completion = session->read(channel, action, *value);
-        completion.then([&text](std::string const& reply) { text = reply; })
-            .onError([&failed](std::exception_ptr const&) { failed = true; });
-        REQUIRE(pumpUntil([&] { return text.has_value() || failed; }));
-        REQUIRE(text.has_value());
-        return *text;
-    }
-
-    morph::exec::MainThreadExecutor owner;
-    morph::reactive::Runtime runtime{owner};
-    morph::net::SocketBackend* socket = nullptr;
-    ui::Exchange exchange;
-    std::unique_ptr<morph::bridge::Bridge> bridge;
-    std::unique_ptr<ui::BridgeDispatcher> dispatcher;
-    std::unique_ptr<ui::Session> session;
-    std::shared_ptr<CountingChannel> channel;
-};
-
-bench::WideTableOptions gatedOptions() {
-    return bench::WideTableOptions{.rows = 1'000,
-                                   .columns = 30,
-                                   .seed = 7,
-                                   .loadDelay = {},
-                                   .recipePreloaded = 0.0,
-                                   .recipeBatch = 20,
-                                   .recipeFails = false};
-}
-
-// A window's page fetch as the body of `Table.small`, sorted by key.
-std::string pageBody(morph::table::PageFetch const& fetch) {
-    morph::table::TableQuery query;
-    query.sort = {morph::table::SortKey{.column = "id", .dir = morph::table::SortDirection::Ascending}};
-    query.columns = fetch.columns;
-    query.page = fetch.request;
-    return glz::write_json(query).value_or(std::string{});
-}
-
-// A window's keyed fetch as the body of `Table.small`, under the same sort.
-std::string keyedBody(morph::table::RowsFetch const& fetch) {
-    morph::table::TableQuery query;
-    query.sort = {morph::table::SortKey{.column = "id", .dir = morph::table::SortDirection::Ascending}};
-    query.columns = fetch.columns;
-    query.page = morph::table::PageRequest{.offset = 0, .limit = 200};
-    query.keys = fetch.keys;
-    return glz::write_json(query).value_or(std::string{});
-}
-
-}  // namespace
+namespace {}  // namespace
 
 // Mutations: refresh asking for every held key (the plan holds 230 keys, not 21); refresh dropping the keys the
 // window does not hold (the plan misses the loaded keys of rows past the held ones). Unbuilt on the host that wrote
@@ -921,75 +717,5 @@ TEST_CASE("table over the bridge: the same arrival through the query cache", "[n
     CHECK(client.pumpUntil([&] { return counting.pageRequests() == 2; }));
     client.pumpFor(200ms);
     CHECK(counting.pageRequests() == 2);
-    bench::WideTableModel::recipeGate().release();
-}
-
-// E1 and E2 over the bridge: the first page of the sorted 100,000 x 300 table with `recipe` unloaded, from request
-// to accepted page; and from a loader's return to patched rows, for 20 rows. Unbuilt and not run on the host that
-// wrote it.
-TEST_CASE("table benchmark: E1 E2 a window over the bridge", "[.benchmark][net]") {
-    Server const server{gatedOptions(), bench::WideTableOptions{.rows = 100'000,
-                                                                .columns = 300,
-                                                                .seed = 7,
-                                                                .loadDelay = {},
-                                                                .recipePreloaded = 0.0,
-                                                                .recipeBatch = 20,
-                                                                .recipeFails = false}};
-    bench::WideTableModel::recipeGate().hold();
-    SessionClient client{server.url};
-    morph::table::TableDescription description;
-    REQUIRE_FALSE(
-        glz::read<glz::opts{.error_on_unknown_keys = false}>(description, client.read("Table.wide.describe", "{}")));
-    std::optional<ui::WatchHolder> watch;
-    std::vector<std::vector<RowId>> events;
-    auto watching =
-        client.session->watchRecord("WideTableModel.wide", [&](morph::effects::RecordChange const& change) {
-            std::vector<RowId> keys;
-            for (auto const& key : change.keys.value_or(std::vector<glz::raw_json>{})) {
-                if (auto id = morph::table::rowIdOf(key)) {
-                    keys.push_back(*id);
-                }
-            }
-            events.push_back(std::move(keys));
-        });
-    watching.then([&watch](ui::WatchHolder const& holder) { watch = holder; });
-    REQUIRE(client.pumpUntil([&] { return watch.has_value(); }));
-    morph::table::PageWindow<morph::table::GenericRow> window{200, 8};
-    std::vector<std::string> columns;
-    for (auto const& column : description.columns) {
-        // NOLINTNEXTLINE(performance-inefficient-vector-operation): `columns` is a fixture list built once; sizing it first would not change what the case checks
-        columns.push_back(column.info.id);
-    }
-    auto const started = std::chrono::steady_clock::now();
-    auto const fetches = window.visible(0, 30, columns);
-    REQUIRE_FALSE(fetches.empty());
-    auto page = morph::table::readGenericPage(client.read("Table.wide", pageBody(fetches.front())), description);
-    REQUIRE(page.has_value());
-    REQUIRE(window.accept(fetches.front(), std::move(*page)));
-    auto const e1 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-    std::println("| E1 | first page, request to accepted | {:.3f} ms |", e1);
-
-    std::vector<double> samples;
-    for (int round = 0; round < 20; ++round) {
-        events.clear();
-        auto const calls = bench::WideTableModel::loaderCalls().size();
-        bench::WideTableModel::recipeGate().release(1);
-        REQUIRE(waitFor([&] { return bench::WideTableModel::loaderCalls().size() > calls; }));
-        auto const returned = std::chrono::steady_clock::now();
-        REQUIRE(client.pumpUntil([&] { return !events.empty(); }));
-        auto const plan = window.refresh(events.front());
-        if (plan.kind != morph::table::Refresh::Rows) {
-            continue;
-        }
-        auto reply = morph::table::readGenericPage(client.read("Table.wide", keyedBody(plan.rows)), description);
-        REQUIRE(reply.has_value());
-        static_cast<void>(window.patch(plan.rows, std::move(*reply)));
-        samples.push_back(
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - returned).count());
-    }
-    REQUIRE_FALSE(samples.empty());
-    std::ranges::sort(samples);
-    std::println("| E2 | loader return to patched rows, 20 rows, p50 / p99 | {:.3f} / {:.3f} ms |",
-                 samples[samples.size() / 2], samples.back());
     bench::WideTableModel::recipeGate().release();
 }
