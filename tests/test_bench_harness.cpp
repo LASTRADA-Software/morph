@@ -47,10 +47,11 @@ void setOut(char const* value) {
 #if defined(_WIN32)
     _putenv_s("MORPH_BENCH_OUT", value);
 #else
+    // The test cases run on one thread and no other thread reads the environment.
     if (*value == '\0') {
-        ::unsetenv("MORPH_BENCH_OUT");
+        ::unsetenv("MORPH_BENCH_OUT");  // NOLINT(concurrency-mt-unsafe)
     } else {
-        ::setenv("MORPH_BENCH_OUT", value, 1);
+        ::setenv("MORPH_BENCH_OUT", value, 1);  // NOLINT(concurrency-mt-unsafe)
     }
 #endif
 }
@@ -60,7 +61,7 @@ std::string slurp(std::filesystem::path const& path) {
     return std::string{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
 }
 
-bool contains(std::string const& text, std::string const& part) { return text.find(part) != std::string::npos; }
+bool contains(std::string const& text, std::string const& part) { return text.contains(part); }
 
 }  // namespace
 
