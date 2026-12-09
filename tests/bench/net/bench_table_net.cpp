@@ -57,6 +57,13 @@ using unloaded_push::SessionClient;
 using unloaded_push::waitFor;
 using unloaded_push::WideServer;
 
+// The view cache's bound for C1 to C3. A view of the 100,000-row table that has served a page holds about 4.4 MB (its
+// row order, its order keys and its row lookup); a bound under that evicts a view the moment it is stored, so no
+// request ever finds one and every request that does not overlap a running computation computes again. The bound
+// holds one such view with room to spare, and the fifty sorts of C3, about 0.5 MB each before a page is read from
+// them, overflow it.
+constexpr std::size_t kViewBound = 8UZ << 20U;
+
 }  // namespace
 
 TEST_CASE("table benchmark: C1 C2 C3 many clients over the bridge", "[.benchmark][net]") {
@@ -64,7 +71,7 @@ TEST_CASE("table benchmark: C1 C2 C3 many clients over the bridge", "[.benchmark
     bench::WideTableModel::configure(
         {.rows = 100'000, .columns = 300, .seed = 7, .loadDelay = {}, .recipePreloaded = 1.0},
         {.rows = 1'000, .columns = 30, .seed = 7, .loadDelay = {}, .recipePreloaded = 1.0});
-    ViewServer const server{10UZ * 4 * 100'000};
+    ViewServer const server{kViewBound};
     std::vector<std::unique_ptr<Client>> clients;
     std::vector<std::uint64_t> instances;
     for (int i = 0; i < 50; ++i) {
@@ -120,7 +127,8 @@ TEST_CASE("table benchmark: C1 C2 C3 many clients over the bridge", "[.benchmark
     morph::bench::Case c1{"table-net", "C1 fifty concurrent refetches of one sorted view"};
     c1.param("rows", 100'000).param("columns", 300).param("clients", clients.size());
     c1.time("wall", c1Samples);
-    c1.count("views computed", static_cast<double>(c1Computed));
+    // One computation answers the fifty requests that arrive while it runs, and the entry then answers the rest.
+    c1.gateMax(1).count("views computed", static_cast<double>(c1Computed));
 
     // C2: distinct sorts computed one after another; each sort's own time is a sample.
     auto const computed = server.server->viewStats().computations;
@@ -143,7 +151,7 @@ TEST_CASE("table benchmark: C1 C2 C3 many clients over the bridge", "[.benchmark
     c2.time("wall per view", c2Samples);
     c2.count("views computed", static_cast<double>(c2Computed));
 
-    // C3: fifty sorts against a bound of ten views.
+    // C3: fifty sorts against a bound that holds fewer views than that.
     for (int column = 21; column <= 50; ++column) {
         static_cast<void>(pageOf(clients[0]->execute(
             instances[0], std::string{bench::kWideModelType}, "Table.wide",
@@ -152,11 +160,12 @@ TEST_CASE("table benchmark: C1 C2 C3 many clients over the bridge", "[.benchmark
                 column))));
     }
     auto const stats = server.server->viewStats();
-    std::println("| C3 | after fifty sorts: {} bytes held of a {} bound, {} evictions |", stats.bytes,
-                 10 * 4 * 100'000, stats.evictions);
-    morph::bench::Case c3{"table-net", "C3 fifty sorts against a bound of ten views"};
-    c3.param("rows", 100'000).param("columns", 300);
+    std::println("| C3 | after fifty sorts: {} bytes held of a {} bound, {} evictions |", stats.bytes, kViewBound,
+                 stats.evictions);
+    morph::bench::Case c3{"table-net", "C3 fifty sorts against a bounded view cache"};
+    c3.param("rows", 100'000).param("columns", 300).param("bound bytes", static_cast<double>(kViewBound));
     c3.size("view bytes held", static_cast<double>(stats.bytes));
+    c3.count("views evicted", static_cast<double>(stats.evictions));
 }
 
 namespace {
