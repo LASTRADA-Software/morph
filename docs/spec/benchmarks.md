@@ -36,6 +36,49 @@ Release because a Debug figure measures the debug build: inlining, iterator
 checks and assertions move a wall time by an order of magnitude and an
 instruction count by a factor of eight, and none of that ships.
 
+### The benchmark binaries
+
+Every binary registers with `morph_add_benchmark()` and is run by `scripts/bench/run.py`. The hidden Catch2 cases are
+selected by the `[.benchmark]` tag the manifest passes.
+
+| Binary | Needs | Suite | Measures |
+|---|---|---|---|
+| `morph_bench`, `morph_bench_alloc`, `morph_bench_instr`, `morph_bench_teardown`, `morph_bench_scaling` | | `dispatch`, `exec` | dispatch latency, allocations and instructions per call, teardown scaling, model strand throughput |
+| `morph_bench_table` | `MORPH_BUILD_UNIT_TESTS` | `table` | the table engine, wire pages, caches and window, on the calling thread and in process |
+| `morph_bench_table_net` | `MORPH_BUILD_NET`, `MORPH_BUILD_UNIT_TESTS` | `table-net` | the table over a socket: many clients on one view, a bounded view cache, a sort and a filter with 50 ms each way, a values list, a window waiting on a slow level |
+| `morph_bench_interpreter` | `MORPH_BUILD_UNIT_TESTS` | `interpreter` | a `ui/1` document with a table mounted on the recording backend, a rows table's sort and edit, a collection of 20,000 rows, the engine behind a rows table, the query cache, and the memory of a held rows table |
+| `morph_bench_mount` | | `mount` | mounting a table of 500 to 20,000 rows on the recording backend, a multi-cell row against a one-cell row |
+| `morph_bench_qt_quick_table` | `MORPH_BUILD_QT_QUICK`, `MORPH_BUILD_UNIT_TESTS` | `qt-quick` | mount time, widgets alive, frame CPU time over a 120-frame scroll and the memory of a realized row, for a rows table of 2,000 x 300 and a source table of 100,000 x 300 with the column window, on the offscreen platform and the software scene graph (set by the binary itself) |
+| `ladder_lims_bench`, `ladder_lims_bench_qt` | see [the application benchmarks](#the-application-benchmarks) | `lims`, `lims-qt` | the lims application as a whole |
+
+Each binary records a wall time as a distribution of repeated runs, and every quantity that does not depend on the
+machine as a count or a size: widgets realized, rows and cells held, bytes held, views computed, requests a change
+costs. A count a benchmark records is one a second run of the same build reproduces; an RSS-derived size carries a
+`tolerance`.
+
+### The bookmarks load benchmark
+
+`scripts/scenario/bench_bookmarks.py` starts a `ladder_bookmarks_server`, drives it with simulated users over real
+sockets and reports sessions and actions per second, latency per step, failures, server CPU and memory. It needs a
+built server and spends seconds of wall time per user count, so it is not in the build manifest and `run.py` does not
+run it. Run it by hand and let it write records:
+
+```sh
+python3 scripts/scenario/bench_bookmarks.py --build-dir build/ladder --users 32 --duration 30 \
+    --bench-out bookmarks.jsonl
+cat bench-old.jsonl bookmarks.jsonl > old-with-bookmarks.jsonl     # records from several processes concatenate
+python3 scripts/bench/compare.py old-with-bookmarks.jsonl new-with-bookmarks.jsonl
+```
+
+`--bench-out FILE` appends one case per user count (`concurrent users, <workload> workload`, with `users`,
+`workload`, `transport`, `store` and `client_processes` as params) to `FILE` in suite `bookmarks`: `action latency`
+and each step's latency as a `time` distribution over the measured window (every request is a sample);
+`sessions` and `actions` per second as `rate`; `failures` as a `count`, so any refused request fails `--gate`; `server
+cpu per action` as `time` in microseconds; `server rss idle`, `server rss peak` and `database` as `size` with a
+`tolerance` of 10%. The stamp comes from `MORPH_BENCH_RUN`, `MORPH_BENCH_COMMIT` and `MORPH_BENCH_HOST` when set, as the
+C++ harness reads them, and the build type and compiler from `--build-dir`'s `CMakeCache.txt`. Each record is checked
+against schema 1 before the file is written to.
+
 ### The application benchmarks
 
 `examples/lims/bench` benchmarks the lims example as a whole application, in memory: the models run in process

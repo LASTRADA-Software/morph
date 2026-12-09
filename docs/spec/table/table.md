@@ -2925,7 +2925,7 @@ thirty visible rows and a margin of ten each side: 15,000 cell widgets, 300 crea
 in. For scale, mounting 14,001 nodes takes 19 ms on the recording backend, which creates no Qt items. With the
 columns windowed too ([The renderer](#the-renderer)) the same view is about 50 × 20: 1,000 widgets.
 
-`morph_qt_quick_tests "[.benchmark]"`, a 1,280 × 800 window, a model-backed table of the fixture's `wide`,
+`morph_bench_qt_quick_table "[.benchmark]"`, a 1,280 × 800 window, a model-backed table of the fixture's `wide`,
 100,000 × 300, at a fixed height. The step 0 baseline is a `rows` table of 2,000 × 300, which is the size a mount
 with no column window holds.
 
@@ -3103,7 +3103,7 @@ spread reflects. A row marked *not yet measured* says why; its figure is taken w
 | T2 | 9 | Through the `morph.tableState` model over an in-process server, as the `state` part and alike as the `views` part: a state of 300 columns, 8 sort keys and 32 filters is 7,700 bytes, one store `set` and one entry (gate); a state whose filter ticks 20,000 values is 1,380,070 bytes, 123 segments of at most 12 KiB with a quote and a two-byte character in every value, 125 `set` calls (the intent, the segments, the head) and 124 entries after the save, and reads back byte-equal (gate `"table state: a full state is one entry and one call; …"`) | A, Debug | 2026-11-19 |
 | K3 | 2d | `patch` of 200 rows and the seven other runs' probes, one column: 0.325 ms (0.306–0.374), just above the 0.3 ms budget (P). It builds an index of the 1,600 held keys for each patch | A, Release | 2026-11-19 |
 | K4 | 2d | Debug build only (`cl-debug`), so not comparable with the budgets: a 4,096-key event against an entry of 200 rows, 86.4 ms (74.6–101.4); storing a decoded 200 × 300 page of fractional numbers in an opaque entry, 708.1 ms (623.3–759.6). The Release figure is *not yet measured*: a Release build of `morph_tests` did not fit the session; the case is `"interpreter bench: K4 the query cache under an event and a wide page"` | A, Debug | 2026-11-19 |
-| E1, E2 | 2d | *Not yet measured* — the case `"table benchmark: E1 E2 a window over the bridge"` is a socket benchmark (`[.benchmark][net]`, POSIX only); machine A builds no `morph_net_tests` | — | — |
+| E1, E2 | 2d | *Not yet measured* — the case `"table benchmark: E1 E2 a window over the bridge"` is a socket benchmark in `morph_bench_table_net` (`[.benchmark][net]`, POSIX only); machine A builds no `morph_net_tests` | — | — |
 | D1 | 3 | `distinctValues` through an `Engine` holding the column's keys, a text column of 50,000 distinct values in 100,000 rows, first 200: 35.4 ms (26.8–43.9); an earlier run of the code before its unused reserve was removed, at 40–54% busy, 15.9 ms (15.5–22.1) | A, 51–77% busy | 2026-11-18 |
 | D2 | 3 | The same with the search `"abc"`: 41.4 ms (27.5–42.5), above D1 as in the earlier run (30.9 ms against 15.9) | A, 51–77% busy | 2026-11-18 |
 | D3 | 3 | The same with `o1 ge 20` and `o2 lt 80`, `o2` unloaded in 30% of the rows, `partial` set: 25.3 ms (24.4–26.6) | A, 51–77% busy | 2026-11-18 |
