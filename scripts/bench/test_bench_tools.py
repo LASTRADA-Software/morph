@@ -239,6 +239,13 @@ class ReportTest(unittest.TestCase):
         per_run = [dict(r, metric="sources read per run") for r in sizes]
         self.assertNotIn("expected flat", report.render(per_run, "t"))  # one run reads every source
 
+    def test_instructions_per_task_that_grow_with_threads_are_marked(self):
+        sizes = [count(v, metric="instructions per task", unit="instructions", params={"threads": n})
+                 for n, v in ((1, 1000.0), (2, 1400.0), (4, 2100.0), (8, 3300.0))]
+        page = report.render(sizes, "t")
+        self.assertIn("Cost by threads", page)
+        self.assertIn("expected flat", page)
+
     def test_hostile_text_is_escaped(self):
         page = report.render([record(case="<script>alert(1)</script>")], "t")
         body = page.split('<script type="application/json"')[0]

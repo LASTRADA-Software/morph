@@ -310,8 +310,10 @@ verdicts.
   perfect-speed-up diagonal. Each line is coloured by a reading:
   - a total is good up to a fitted slope of 1.25 (n log n over a hundredfold
     range fits about 1.1 to 1.25), borderline up to 1.5, poor beyond;
-  - a cost per one unit of the size itself (`wall per row`, by rows) is
-    expected flat, with the same margins above 0;
+  - a cost per one unit of the size itself (`wall per row`, by rows), and any
+    cost by threads or concurrency (`instructions per task`, by threads), is
+    expected flat, with the same margins above 0: more threads sharing a fixed
+    job should not add work, so a rise is contention;
   - a speed-up is good from 70% of linear, poor under 35%.
   A ranking under each chart lists the lines worst first, with the sizes, the
   growth, the fitted slope and the reading. Native and other platforms share a

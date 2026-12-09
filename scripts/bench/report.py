@@ -620,7 +620,8 @@ def scaling_line(key: tuple, pts: list) -> dict:
                     text=f"{share * 100:.0f}% of linear", growth=f"×{growth:.3g} at ×{span:g}", fit="")
         return line
     b = exponent([(x, v) for (x, _), v in zip(pts, values)]) or 0.0
-    expected = 0.0 if per_item(metric, name) else 1.0
+    # More threads share a fixed job, so a cost by threads (instructions per task, say) should not grow at all.
+    expected = 0.0 if per_item(metric, name) or name in SPEEDUP_PARAMS else 1.0
     excess = b - expected
     # n log n over a hundredfold range fits a slope of about 1.1 to 1.25, so a sort stays good.
     shape = ("flat" if abs(b) < 0.1 else "falls" if b < 0 else "sublinear" if b < 0.9
@@ -664,8 +665,8 @@ def scaling(all_series: list[Series], tips: Tips) -> str:
             title = f"Cost by {name}"
             note = ("Each line is a cost divided by its cost at the smallest size, against the size divided by the "
                     "smallest size, on log scales; rates are drawn as time per operation. Compare the slopes with the "
-                    "guides: flat, linear, quadratic. Good is a total that grows no faster than n log n and a cost per "
-                    "item that stays flat; borderline is up to half a power steeper, poor is steeper still.")
+                    "guides: flat, linear, quadratic. Good is a total that grows no faster than n log n, and a cost per "
+                    "item or by threads that stays flat; borderline is up to half a power steeper, poor is steeper still.")
         tally = ", ".join(f"{counts[v]} {label}" for v, label in (("bad", "poor"), ("warn", "borderline"), ("good", "good"))
                           if counts[v])
         def rank_row(ln: dict) -> str:
