@@ -15,6 +15,45 @@
 # morph_add_benchmark() and the manifest are defined in cmake/MorphBenchmark.cmake, so a target defined anywhere
 # (examples/lims/bench, for one) can register.
 
+# ── morph::table measurements ────────────────────────────────────────────────
+#
+# Every case is tagged [.benchmark] (hidden, so no ctest registration): the
+# runner passes the tag. The same fixtures the table unit tests use, so the
+# wide-table source is linked whole.
+#
+# Defined first because a WebAssembly build stops after it: the table module needs no Qt and no threads, so it runs
+# under Node, while the other benchmarks here need a thread pool. The heap must be allowed to grow (the default is a
+# fixed 16 MiB and the 100,000 x 300 column store does not fit), and NODERAWFS lets the harness append its records
+# to the file MORPH_BENCH_OUT names on the real file system.
+if(TARGET morph_wide_table_model)
+    add_executable(morph_bench_table table/bench_table.cpp)
+    target_link_libraries(morph_bench_table PRIVATE morph::morph morph_test_main
+                          "$<LINK_LIBRARY:WHOLE_ARCHIVE,morph_wide_table_model>")
+    target_include_directories(morph_bench_table PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+    target_compile_options(morph_bench_table PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
+    set(_morph_bench_table_filter "[.benchmark]")
+    if(EMSCRIPTEN)
+        # A WebAssembly build is single-threaded: the cases tagged [threads] start a worker and are left out.
+        # The pre-js copies Node's environment into the program's, which getenv does not see otherwise.
+        target_link_options(morph_bench_table PRIVATE -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sNODERAWFS=1
+                            --pre-js ${CMAKE_CURRENT_SOURCE_DIR}/table/node_environment.js)
+        set_property(TARGET morph_bench_table APPEND PROPERTY LINK_DEPENDS
+                     ${CMAKE_CURRENT_SOURCE_DIR}/table/node_environment.js)
+        set(_morph_bench_table_filter "[.benchmark]~[threads]")
+    endif()
+    apply_warnings(morph_bench_table)
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(morph_bench_table ${AF_SANITIZER})
+    endif()
+    morph_add_benchmark(morph_bench_table ARGS "${_morph_bench_table_filter}")
+else()
+    message(WARNING "morph_bench_table is not built: it needs the table test fixtures (MORPH_BUILD_UNIT_TESTS=ON).")
+endif()
+
+if(EMSCRIPTEN)
+    return()
+endif()
+
 add_executable(morph_bench bench_dispatch_latency.cpp)
 target_link_libraries(morph_bench PRIVATE morph::morph morph_test_main)
 target_include_directories(morph_bench PRIVATE ${CMAKE_SOURCE_DIR}/tests)
@@ -258,26 +297,6 @@ apply_warnings(morph_bench_scaling)
 morph_add_benchmark(morph_bench_scaling)
 if(DEFINED AF_SANITIZER)
     apply_sanitizers(morph_bench_scaling ${AF_SANITIZER})
-endif()
-
-# ── morph::table measurements ────────────────────────────────────────────────
-#
-# Every case is tagged [.benchmark] (hidden, so no ctest registration): the
-# runner passes the tag. The same fixtures the table unit tests use, so the
-# wide-table source is linked whole.
-if(TARGET morph_wide_table_model)
-    add_executable(morph_bench_table table/bench_table.cpp)
-    target_link_libraries(morph_bench_table PRIVATE morph::morph morph_test_main
-                          "$<LINK_LIBRARY:WHOLE_ARCHIVE,morph_wide_table_model>")
-    target_include_directories(morph_bench_table PRIVATE ${CMAKE_SOURCE_DIR}/tests)
-    target_compile_options(morph_bench_table PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
-    apply_warnings(morph_bench_table)
-    if(DEFINED AF_SANITIZER)
-        apply_sanitizers(morph_bench_table ${AF_SANITIZER})
-    endif()
-    morph_add_benchmark(morph_bench_table ARGS "[.benchmark]")
-else()
-    message(WARNING "morph_bench_table is not built: it needs the table test fixtures (MORPH_BUILD_UNIT_TESTS=ON).")
 endif()
 
 # ── The ui layer on the recording backend ────────────────────────────────────

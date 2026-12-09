@@ -223,7 +223,7 @@ TEST_CASE("table benchmark: 1,000 cell updates while sorted", "[.benchmark][tabl
     }
 }
 
-TEST_CASE("table benchmark: owner blocking with and without a worker", "[.benchmark][table]") {
+TEST_CASE("table benchmark: owner blocking with and without a worker", "[.benchmark][table][threads]") {
     std::println(
         "\nThe longest single owner step, per request (sort on three keys, then a text filter)\n\n| execution | rows "
         "| worst owner step ms (median of runs) | worst of all runs ms | request to result ms (median) "
@@ -693,7 +693,7 @@ std::string jsonOf(T const& value) {
 
 }  // namespace
 
-TEST_CASE("table benchmark: the generic page", "[.benchmark][wire]") {
+TEST_CASE("table benchmark: the generic page", "[.benchmark][wire][threads]") {
     constexpr int kRuns = 31;
     bench::WideTableSource const wide{{.rows = 1'000, .columns = 300, .seed = 1}};
     bench::WideTableSource const small{{.rows = 1'000, .columns = 30, .seed = 1}};
@@ -1030,7 +1030,7 @@ TEST_CASE("table benchmark: partial pages and keyed replies", "[.benchmark][tabl
 
 using namespace levelbench;
 
-TEST_CASE("table benchmark: L1 L2 L3 L6 the level cache", "[.benchmark][levels]") {
+TEST_CASE("table benchmark: L1 L2 L3 L6 the level cache", "[.benchmark][levels][threads]") {
     constexpr int kRuns = 15;
     auto const timed = [](int runs, std::function<void()> const& body) {
         std::vector<double> samples;
@@ -1351,7 +1351,7 @@ TEST_CASE("table benchmark: K1 K2 K3 the window", "[.benchmark][window]") {
 
 // ── Many clients, in process (C1-C3) ────────────────────────────────────────
 
-TEST_CASE("table benchmark: C1 C2 C3 many requests through an in-process server", "[.benchmark][views]") {
+TEST_CASE("table benchmark: C1 C2 C3 many requests through an in-process server", "[.benchmark][views][threads]") {
     bench::WideTableModel::recipeGate().release();
     bench::WideTableModel::configure({.rows = 100'000, .columns = 300, .seed = 7, .loadDelay = {}},
                                      {.rows = 1'000, .columns = 30, .seed = 7, .loadDelay = {}});

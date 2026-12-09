@@ -6,8 +6,10 @@
 // Standard library only. Some benchmarks replace the global operator new, so
 // this header pulls in nothing that allocates behind their back at load time.
 //
-// A record is written only when MORPH_BENCH_OUT names a file; the benchmark's
-// own text output is unchanged either way.
+// A record is written only when MORPH_BENCH_OUT names a file, or is `-`, which
+// writes the record to standard output (a WebAssembly page has no file to
+// write; the browser console carries it). The benchmark's own text output is
+// unchanged either way.
 
 #pragma once
 
@@ -19,6 +21,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <format>
@@ -168,7 +171,9 @@ inline std::string compilerString() {
 }
 
 inline char const* osName() {
-#if defined(_WIN32)
+#if defined(__EMSCRIPTEN__)
+    return "wasm";
+#elif defined(_WIN32)
     return "windows";
 #elif defined(__APPLE__)
     return "macos";
@@ -363,11 +368,17 @@ inline std::string toJsonLine(Metric const& metric, Stamp const& stamp) {
     return out;
 }
 
-/// Appends one line to the file named by MORPH_BENCH_OUT; does nothing when it is unset.
+/// Appends one line to the file named by MORPH_BENCH_OUT, or prints it to standard output when that is `-`; does
+/// nothing when it is unset.
 /// @param line The JSON text, without a newline.
 inline void appendToOut(std::string const& line) {
     auto const* path = detail::envRaw("MORPH_BENCH_OUT");
     if (path == nullptr || *path == '\0') {
+        return;
+    }
+    if (std::string_view{path} == "-") {
+        std::fputs((line + '\n').c_str(), stdout);
+        static_cast<void>(std::fflush(stdout));
         return;
     }
     std::ofstream file{path, std::ios::app};
@@ -379,7 +390,13 @@ class Case {
 public:
     /// @param suite The subsystem: dispatch, table, exec, ...
     /// @param caseName The scenario; stable between commits, it is the comparison key.
-    Case(std::string suite, std::string caseName) : _suite{std::move(suite)}, _case{std::move(caseName)} {}
+    Case(std::string suite, std::string caseName) : _suite{std::move(suite)}, _case{std::move(caseName)} {
+#ifdef __EMSCRIPTEN__
+        // A WebAssembly series is the native scenario on another platform: the param keeps the two apart, and a
+        // native record, which has none, keeps the identity it always had.
+        param("platform", "wasm");
+#endif
+    }
 
     /// Adds a numeric parameter (the scenario's size or shape) to every later record.
     /// @param key Parameter name.

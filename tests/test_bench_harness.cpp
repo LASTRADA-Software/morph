@@ -5,12 +5,18 @@
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <vector>
+
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 #include "bench/bench_harness.hpp"
 
@@ -163,3 +169,29 @@ TEST_CASE("bench harness: repeat discards warm-up runs", "[bench_harness]") {
     CHECK(samples.size() == 5);
     CHECK(calls == 7);
 }
+
+#ifndef _WIN32
+TEST_CASE("bench harness: an output of `-` writes the record to standard output", "[bench_harness]") {
+    auto const path = std::filesystem::temp_directory_path() / "morph_bench_stdout_sink.txt";
+    std::filesystem::remove(path);
+    std::fflush(stdout);
+    int const saved = ::dup(STDOUT_FILENO);
+    int const target = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    REQUIRE(saved >= 0);
+    REQUIRE(target >= 0);
+    ::dup2(target, STDOUT_FILENO);
+    ::close(target);
+    setOut("-");
+    morph::bench::Case{"suite", "scenario"}.time("wall", {1.0, 2.0, 3.0});
+    setOut("");
+    std::fflush(stdout);
+    ::dup2(saved, STDOUT_FILENO);
+    ::close(saved);
+
+    auto const text = slurp(path);
+    std::filesystem::remove(path);
+    CHECK(text.starts_with("{\"schema\":1,\"suite\":\"suite\""));
+    CHECK(text.ends_with("}\n"));
+    CHECK(contains(text, "\"median\":2"));
+}
+#endif
