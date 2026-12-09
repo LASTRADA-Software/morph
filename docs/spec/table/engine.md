@@ -432,7 +432,7 @@ with. `Table.<id>.describe` runs it over the schemas the server serves
 ## Measurements
 
 AMD Ryzen 5 7600X (6 cores, 12 threads), Linux, GCC 16.2.1, Release (`-O3`),
-`morph_table_tests "[.benchmark]"`, on the code as shipped. The machine also
+`morph_bench_table "[.benchmark]"`, on the code as shipped. The machine also
 hosts CI runners, which were busy: load average 14.4 during the run. On the
 idle machine (load 2.6) the same scenarios ran 1.5 to 2 times faster, so read
 these as an upper bound. Median and 10th-90th percentile,
