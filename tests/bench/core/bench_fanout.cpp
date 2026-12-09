@@ -12,8 +12,11 @@
 // With W held fixed the cost of a change is the same at C = 10, 100 and 1,000 if the server finds a record's watchers
 // without visiting every connection, and grows with C if it does not. W = 0 is a change nobody watches.
 //
-// The events delivered per change are W exactly, and the allocations per change are exact because the work runs on one
-// strand task: both are counts. The time is a distribution over repeated batches.
+// The events delivered per change are W exactly. The allocations per change are counted over every thread of the
+// process while the work runs on one strand task, so an idle pool thread now and then lands an allocation in the
+// window: two runs of one build differ by about 0.5%, and the count carries a 2% tolerance. One more allocation per
+// change is a step of 50% or more, so the tolerance still catches it. The time is a distribution over repeated
+// batches.
 //
 // Build: `-DMORPH_BUILD_BENCHMARKS=ON`, target `morph_bench_fanout`.
 
@@ -211,7 +214,8 @@ TEST_CASE("fan-out benchmark: one changed record, C connections, W watchers", "[
             morph::bench::Case bench{"fanout", "one changed record fanned out to its watchers"};
             bench.param("connections", connections).param("watchers", watchers);
             bench.time("time per change", samples, "us");
-            bench.count("allocations per change", static_cast<double>(counted.allocations) / kChangesPerBatch);
+            bench.count("allocations per change", static_cast<double>(counted.allocations) / kChangesPerBatch, "count",
+                        0.02);
             bench.count("events delivered per change", static_cast<double>(delivered) / kChangesPerBatch, "events");
             std::println("C={:<5} W={}: {:.2f} us per change, {:.1f} allocations per change", connections, watchers,
                          morph::bench::summarize(samples).median,
