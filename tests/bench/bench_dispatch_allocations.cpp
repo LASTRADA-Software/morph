@@ -74,7 +74,7 @@
 // is then a property of the code rather than of the machine's load, which is
 // what lets `tests/bench/CMakeLists.txt` compare it against a ceiling.
 //
-// With the gate in place the figure is *exact*: 8.06 per call in every one of
+// With the gate in place the figure is *exact*: 7.06 per call in every one of
 // 84 processes across clang Release, clang Debug and gcc Debug, idle and
 // oversubscribed alike. Take more than one run anyway -- a single process is a single
 // sample -- but if two runs disagree here, something has changed.

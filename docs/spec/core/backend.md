@@ -2748,8 +2748,8 @@ keepalive to tell "idle" from "dead" apart).
 
 `Bridge::executeVia` dispatches through `executeInto`, handing down a sink that
 **is** the typed `CompletionState<R>` its caller holds, so no `.then`/`.onError`
-block forwards an erased completion into the typed one — 8.06 allocations per
-local round trip against 14.06 with that block (see
+block forwards an erased completion into the typed one — six fewer allocations per
+local round trip than with that block (see
 [`bridge.md`](bridge.md#bridgesink--the-typed-state-the-backend-settles)).
 
 **Why a default rather than a pure virtual.** `execute` is implemented by every
