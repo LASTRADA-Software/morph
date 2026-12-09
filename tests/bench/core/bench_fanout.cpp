@@ -122,6 +122,7 @@ public:
 // A server with @c connections connections, @c watchers of which watch the record the batches change.
 class Rig {
 public:
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the sweep names them in this order at every call.
     Rig(std::size_t connections, std::size_t watchers) : _watchers{watchers} {
         ::morph::backend::ServerConfig config;
         config.coalesceWindow = std::chrono::milliseconds{0};
@@ -196,6 +197,7 @@ TEST_CASE("fan-out benchmark: one changed record, C connections, W watchers", "[
                 static_cast<void>(rig.runBatch());
             }
             std::vector<double> samples;
+            samples.reserve(kTimedBatches);
             for (int i = 0; i < kTimedBatches; ++i) {
                 samples.push_back(rig.runBatch());
             }

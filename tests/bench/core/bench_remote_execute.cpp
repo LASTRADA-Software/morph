@@ -121,6 +121,7 @@ std::string executeMessage(std::string_view action, std::uint64_t instance, ::mo
     return ::morph::wire::encode(env);
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the two names read differently at each call.
 void measure(morph::bench::RemoteRig& rig, std::string_view what, std::string_view action,
              ::morph::session::Context session, std::string_view sessionKind) {
     std::string const message = executeMessage(action, rig.instance(), std::move(session));

@@ -206,7 +206,7 @@ void measureForm(std::string const& caseName, std::size_t rows, Form const& form
     parse(form.decode(wire));
     bench.size("wire bytes", static_cast<double>(wire.size()));
     measure(bench, "encode", [&] {
-        auto text = form.encode();
+        auto const text = form.encode();
         check(!text.empty(), "empty encode\n");
     });
     // The decode and the receiver's parse of the payload, which is what a client does with a reply.
@@ -232,7 +232,7 @@ TEST_CASE("wire benchmark: an ok reply around a table page", "[.benchmark][wire]
         codec.param("rows", rows);
         codec.size("payload bytes", static_cast<double>(body.size()));
         measure(codec, "write", [&] {
-            auto text = writeJson(page);
+            auto const text = writeJson(page);
             check(!text.empty(), "empty encode\n");
         });
         measure(codec, "read", [&] { parse(body); });
@@ -245,8 +245,9 @@ TEST_CASE("wire benchmark: a changes event", "[.benchmark][wire]") {
         morph::effects::RecordChange change;
         change.record = std::format("Lims.Specimen{}", record);
         std::vector<glz::raw_json> keys;
+        keys.reserve(8);
         for (int key = 0; key < 8; ++key) {
-            keys.emplace_back(std::format("{}", record * 100 + key));
+            keys.emplace_back(std::format("{}", (record * 100) + key));
         }
         change.keys = std::move(keys);
         changes.records.push_back(std::move(change));

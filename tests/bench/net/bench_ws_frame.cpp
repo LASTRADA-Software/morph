@@ -61,7 +61,8 @@ std::size_t opsPerRun(std::size_t size) {
 
 // Nanoseconds per call of @p op, once per run.
 template <typename Op>
-std::vector<double> nanosPerOp(std::size_t ops, int runs, Op&& op) {
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a count of operations, then of runs.
+std::vector<double> nanosPerOp(std::size_t ops, int runs, Op const& op) {
     std::vector<double> samples;
     for (int run = -2; run < runs; ++run) {
         auto const began = std::chrono::steady_clock::now();
@@ -78,7 +79,7 @@ std::vector<double> nanosPerOp(std::size_t ops, int runs, Op&& op) {
 }
 
 template <typename Op>
-double allocationsPerOp(Op&& op) {
+double allocationsPerOp(Op const& op) {
     op();
     morph::bench::startAllocCount();
     for (std::size_t i = 0; i < kCountedOps; ++i) {
@@ -96,7 +97,9 @@ TEST_CASE("ws frame benchmark: encode against a plain copy", "[.benchmark][ws]")
         std::string const payload = payloadOf(size);
         auto const ops = opsPerRun(size);
         auto const copy = [&] {
-            std::string out{payload};
+            // The copy is what is measured.
+            // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
+            std::string const out{payload};
             sink() += out.size() + static_cast<std::size_t>(out[out.size() / 2]);
         };
         auto const copySamples = nanosPerOp(ops, kRuns, copy);

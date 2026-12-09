@@ -46,7 +46,7 @@ TEST_CASE("ws round trip benchmark: one small message", "[.benchmark][ws]") {
     constexpr int kCalls = 2000;
 
     morph::exec::ThreadPoolExecutor serverPool{2};
-    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    auto const server = std::make_shared<morph::backend::RemoteServer>(serverPool);
     morph::net::SocketServer wsServer{*server, 0};
     REQUIRE(wsServer.listen());
 
