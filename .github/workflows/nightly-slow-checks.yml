@@ -887,6 +887,19 @@ jobs:
           seed: bench-clang-release
           probe-compiler: clang++-${{ env.CLANG_VERSION }}
 
+      # Valgrind's client-request header is what lets a benchmark bracket the regions it counts, and its callgrind
+      # tool is what counts them: instructions retired by the guest, which a hosted runner reproduces exactly where it
+      # refuses the hardware counter. Installed before the configure so the benchmarks are compiled with the header.
+      - name: Install valgrind in the image
+        run: |
+          docker exec -u root ci-image bash -euo pipefail -c '
+            if ! command -v valgrind >/dev/null || [ ! -f /usr/include/valgrind/callgrind.h ]; then
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends valgrind
+            fi
+            valgrind --version
+            test -f /usr/include/valgrind/callgrind.h'
+
       # The lims benchmarks need the ladder and Qt Quick on top of the preset.
       # The unit tests stay on: the table benchmark is built from their
       # fixtures, and a benchmark that silently stopped being built would show
@@ -950,6 +963,11 @@ jobs:
           set -euo pipefail
           echo "BENCH_NAME=$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::12}" >> "$GITHUB_ENV"
           ${IN_IMAGE} python3 scripts/bench/run.py build/bench -o bench-nightly.jsonl
+
+      # The instruction counts under callgrind, which the pull request gate compares against: a hosted runner has no
+      # hardware counter, and these are the same on any machine.
+      - name: Count instructions under valgrind
+        run: ${IN_IMAGE} python3 scripts/bench/run.py build/bench --valgrind --append -o bench-nightly.jsonl
 
       - name: Render the report
         run: python3 scripts/bench/report.py bench-nightly.jsonl -o bench-report.html

@@ -1354,6 +1354,19 @@ jobs:
           seed: bench-clang-release
           probe-compiler: clang++-${{ env.CLANG_VERSION }}
 
+      # Valgrind's client-request header is what lets a benchmark bracket the regions it counts, and its callgrind
+      # tool is what counts them: instructions retired by the guest, which a hosted runner reproduces exactly where it
+      # refuses the hardware counter. Installed before the configure so the benchmarks are compiled with the header.
+      - name: Install valgrind in the image
+        run: |
+          docker exec -u root ci-image bash -euo pipefail -c '
+            if ! command -v valgrind >/dev/null || [ ! -f /usr/include/valgrind/callgrind.h ]; then
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends valgrind
+            fi
+            valgrind --version
+            test -f /usr/include/valgrind/callgrind.h'
+
       # The launcher flags are left unset: setting one makes CompileCache.cmake
       # skip pace-cc. Configure is retried when it comes out with caching off.
       - name: Configure (bench preset)
@@ -1393,6 +1406,12 @@ jobs:
 
       - name: Run the benchmarks
         run: ${IN_IMAGE} python3 scripts/bench/run.py build/bench -o bench-pr.jsonl
+
+      # The cases that count instructions, run under callgrind: the counts are those of the binary and its inputs, the
+      # same on any x86-64 machine, so the gate can read them where timing and the hardware counter cannot be trusted.
+      # They are series of their own (counter=callgrind), appended to the same result file.
+      - name: Count instructions under valgrind
+        run: ${IN_IMAGE} python3 scripts/bench/run.py build/bench --valgrind --append -o bench-pr.jsonl
 
       - name: Fetch the baseline (the newest nightly result)
         env:
