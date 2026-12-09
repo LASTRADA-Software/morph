@@ -262,13 +262,13 @@ struct EditWideRowResult {
 
 }  // namespace bench
 
-BRIDGE_REGISTER_MODEL(bench::WideTableModel, "WideTableModel")
-BRIDGE_REGISTER_TABLE(bench::WideTableModel, "wide", &bench::WideTableModel::wide)
-BRIDGE_REGISTER_TABLE(bench::WideTableModel, "small", &bench::WideTableModel::small)
-BRIDGE_REGISTER_TABLE(bench::WideTableModel, "scoped", &bench::WideTableModel::scoped)
-BRIDGE_REGISTER_ACTION(bench::WideTableModel, bench::EditWideRow, "EditWideRow")
-BRIDGE_REGISTER_ACTION(bench::WideTableModel, bench::ReplaceWideRows, "ReplaceWideRows")
-BRIDGE_REGISTER_EFFECTS(bench::EditWideRow, morph::effects::updatesTable<&bench::WideTableModel::wide>,
-                        morph::effects::updatesTable<&bench::WideTableModel::small>)
-BRIDGE_REGISTER_EFFECTS(bench::ReplaceWideRows, morph::effects::changesTable<&bench::WideTableModel::wide>,
-                        morph::effects::changesTable<&bench::WideTableModel::small>)
+BRIDGE_REGISTER_MODEL(::bench::WideTableModel, "WideTableModel")
+BRIDGE_REGISTER_TABLE(::bench::WideTableModel, "wide", &::bench::WideTableModel::wide)
+BRIDGE_REGISTER_TABLE(::bench::WideTableModel, "small", &::bench::WideTableModel::small)
+BRIDGE_REGISTER_TABLE(::bench::WideTableModel, "scoped", &::bench::WideTableModel::scoped)
+BRIDGE_REGISTER_ACTION(::bench::WideTableModel, ::bench::EditWideRow, "EditWideRow")
+BRIDGE_REGISTER_ACTION(::bench::WideTableModel, ::bench::ReplaceWideRows, "ReplaceWideRows")
+BRIDGE_REGISTER_EFFECTS(::bench::EditWideRow, morph::effects::updatesTable<&::bench::WideTableModel::wide>,
+                        morph::effects::updatesTable<&::bench::WideTableModel::small>)
+BRIDGE_REGISTER_EFFECTS(::bench::ReplaceWideRows, morph::effects::changesTable<&::bench::WideTableModel::wide>,
+                        morph::effects::changesTable<&::bench::WideTableModel::small>)

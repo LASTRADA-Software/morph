@@ -36,6 +36,8 @@
 #include <thread>
 #include <vector>
 
+#include "bench/bench_harness.hpp"
+
 namespace {
 
 constexpr std::uint64_t kKeys = 1024;
@@ -145,6 +147,12 @@ int run() {
             if (threads == 1) {
                 strandBase = strand.rate;
                 poolBase = bare.rate;
+            }
+            for (auto const& [label, result] : {std::pair{"strands", strand}, std::pair{"bare pool", bare}}) {
+                ::morph::bench::Case{"exec", std::format("{} scaling", label)}
+                    .param("threads", threads)
+                    .param("body", body.name)
+                    .rate("throughput", {result.rate}, "tasks/s");
             }
             auto const width = static_cast<double>(threads);
             std::cout << std::format("  {}   {:>14.0f}  {:5.1f}%   {:>14.0f}  {:5.1f}%\n", threads, strand.rate,

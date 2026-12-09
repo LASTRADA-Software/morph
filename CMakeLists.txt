@@ -110,6 +110,7 @@ if(MORPH_BUILD_EXAMPLES AND NOT MORPH_BUILD_CLIENT)
 endif()
 option(MORPH_BUILD_FUZZERS       "Build libFuzzer harnesses over wire::decode/dispatchExecute (Clang only)" OFF)
 option(MORPH_BUILD_LOAD_TESTS    "Build the soak + throughput/latency benchmark targets" OFF)
+option(MORPH_BUILD_BENCHMARKS    "Build the benchmark suite (tests/bench) and its manifest; see docs/spec/benchmarks.md" OFF)
 # Opt-in reference durable IOfflineQueue backed by SQLite (raw sqlite3 C API).
 # Resolved via CMake's bundled FindSQLite3 module against a system SQLite3 dev
 # package -- deliberately NOT added to vcpkg.json, so vcpkg-toolchain presets
@@ -1302,13 +1303,15 @@ if(MORPH_BUILD_FUZZERS)
 endif()
 
 # ── Soak + load/latency benchmark targets (optional) ─────────────────────────
-if(MORPH_BUILD_LOAD_TESTS)
+if(MORPH_BUILD_LOAD_TESTS OR MORPH_BUILD_BENCHMARKS)
     if(NOT MORPH_BUILD_TESTS)
         message(FATAL_ERROR
-            "MORPH_BUILD_LOAD_TESTS requires MORPH_BUILD_TESTS=ON (the soak/bench "
+            "MORPH_BUILD_LOAD_TESTS and MORPH_BUILD_BENCHMARKS require MORPH_BUILD_TESTS=ON (the soak/bench "
             "targets link Catch2, fetched under that option).")
     endif()
-    add_subdirectory(tests/soak)
+    if(MORPH_BUILD_LOAD_TESTS)
+        add_subdirectory(tests/soak)
+    endif()
     add_subdirectory(tests/bench)
 endif()
 

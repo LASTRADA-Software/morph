@@ -3,12 +3,13 @@
 // morph::table measurements (spec 7 §15). Every case is tagged [.benchmark]:
 // hidden, so ctest never runs it; run it by tag on a Release build:
 //
-//   morph_table_tests "[.benchmark]"
+//   morph_bench_table "[.benchmark]"
 //
 // Each scenario runs several times on a fresh engine and prints one Markdown
-// table row: median and the 10th-90th percentile spread, in milliseconds.
-// Catch2's BENCHMARK reports a mean and a standard deviation; the spec asks
-// for medians, so the cases time themselves.
+// table row: median and the 10th-90th percentile spread, in milliseconds, and
+// writes the same samples as a benchmark record (tests/bench/bench_harness.hpp)
+// when MORPH_BENCH_OUT is set. Catch2's BENCHMARK reports a mean and a
+// standard deviation; the spec asks for medians, so the cases time themselves.
 
 #include <algorithm>
 #include <array>
@@ -54,6 +55,8 @@
 #include <variant>
 #include <vector>
 
+#include "bench/bench_harness.hpp"
+#include "table/level_cache_fixtures.hpp"
 #include "table/table_fixtures.hpp"
 #include "table/wide_table_model.hpp"
 #include "test_support.hpp"
@@ -67,19 +70,17 @@ using Clock = std::chrono::steady_clock;
 constexpr auto kAsc = SortDirection::Ascending;
 constexpr auto kDesc = SortDirection::Descending;
 
+// The printed summary and the samples it came from, so a row can be written out as a record as well.
 struct Spread {
     double median = 0;
     double p10 = 0;
     double p90 = 0;
+    std::vector<double> samples;
 };
 
 Spread spreadOf(std::vector<double> samples) {
-    std::ranges::sort(samples);
-    auto const at = [&](double q) {
-        auto const index = static_cast<std::size_t>(std::lround(q * static_cast<double>(samples.size() - 1)));
-        return samples[std::min(index, samples.size() - 1)];
-    };
-    return Spread{.median = at(0.5), .p10 = at(0.1), .p90 = at(0.9)};
+    auto const stats = morph::bench::summarize(samples);
+    return Spread{.median = stats.median, .p10 = stats.p10, .p90 = stats.p90, .samples = std::move(samples)};
 }
 
 int runsFor(std::size_t rows) {
@@ -96,6 +97,7 @@ void printHeader(char const* title) {
 void printRow(std::string const& scenario, std::size_t rows, Spread const& spread) {
     std::println("| {} | {} | {:.2f} | {:.2f}-{:.2f} |", scenario, rows, spread.median, spread.p10, spread.p90);
     static_cast<void>(std::fflush(stdout));
+    morph::bench::Case{"table", scenario}.param("rows", rows).time("wall", spread.samples);
 }
 
 // Times `body` over `runs` fresh engines on `source`; the engine computes in
@@ -1026,101 +1028,7 @@ TEST_CASE("table benchmark: partial pages and keyed replies", "[.benchmark][tabl
 
 // ── The server level cache (L1-L3, L6) ──────────────────────────────────────
 
-namespace {
-
-using LevelValues = std::vector<std::pair<RowId, std::vector<Cell>>>;
-
-// Twenty cells as the recipe level holds them: ten decimals and ten texts of 4 to 60 characters.
-std::vector<Cell> recipeLikeValue(std::int64_t key) {
-    std::vector<Cell> out;
-    out.reserve(20);
-    for (std::int64_t column = 0; column < 10; ++column) {
-        out.emplace_back(tabletest::dec(std::to_string(((key * 31) + column) % 100000) + ".25"));
-    }
-    for (std::int64_t column = 0; column < 10; ++column) {
-        out.emplace_back(std::string(static_cast<std::size_t>(4 + ((key + column) % 57)), 'a'));
-    }
-    return out;
-}
-
-LevelValues recipeLikeValues(std::int64_t first, std::int64_t last) {
-    LevelValues out;
-    out.reserve(static_cast<std::size_t>(last - first));
-    for (auto key = first; key < last; ++key) {
-        // Built in place: moving a temporary RowId into the pair makes GCC 15 at -O3 report its string alternative
-        // as maybe-uninitialized.
-        out.emplace_back(std::piecewise_construct, std::forward_as_tuple(std::in_place_type<std::int64_t>, key),
-                         std::forward_as_tuple(recipeLikeValue(key)));
-    }
-    return out;
-}
-
-std::vector<RowId> rowKeys(std::int64_t first, std::int64_t last) {
-    std::vector<RowId> out;
-    for (auto key = first; key < last; ++key) {
-        out.emplace_back(key);
-    }
-    return out;
-}
-
-// A recipe-shaped cache whose loads run where `loads` runs them, the loader returning values at once.
-std::shared_ptr<CellLevelCache> benchCache(morph::exec::IExecutor* loads) {
-    LevelCacheOptions options;
-    options.records = {"Bench.rows"};
-    options.level = "recipe";
-    options.columns = bench::recipeColumns();
-    options.loads = loads;
-    return std::make_shared<CellLevelCache>(std::move(options), [](std::span<RowId const> keys) {
-        LevelValues out;
-        for (auto const& key : keys) {
-            out.emplace_back(key, recipeLikeValue(std::get<std::int64_t>(key)));
-        }
-        return out;
-    });
-}
-
-morph::effects::Changes keyedChange(std::string record, std::int64_t count) {
-    auto const keys = rowKeys(0, count);
-    return morph::effects::Changes{.records = {{.record = std::move(record), .keys = changeKeys(keys)}},
-                                   .instances = {}};
-}
-
-}  // namespace
-
-// Mutation: a snapshot holding a shared lock that stores take exclusively (the calls return after the reader).
-TEST_CASE("level cache: invalidation does not wait for a reader", "[table][levels][threads]") {
-    auto const cache = benchCache(nullptr);
-    morph::table::detail::LevelCacheAccess::store(*cache, recipeLikeValues(0, 5'000));
-    // The reader holds its snapshot until the calls have returned, or for ten seconds when they wait for it.
-    std::atomic<bool> released{false};
-    std::latch holding{1};
-    std::promise<void> returned;
-    std::thread reader{[&, done = returned.get_future()] {
-        auto const snapshot = cache->snapshot();
-        holding.count_down();
-        static_cast<void>(done.wait_for(std::chrono::seconds{10}));
-        released = true;
-    }};
-    holding.wait();
-    cache->invalidate(rowKeys(0, 1'000));
-    cache->changed(keyedChange("Bench.rows", 4'096));
-    CHECK_FALSE(released.load());
-    returned.set_value();
-    reader.join();
-    CHECK(cache->stats().invalidatedKeys == 4'096);
-}
-
-// Mutation: a store copying every shard (256 copies for a batch of 64 keys).
-TEST_CASE("level cache: a batch copies only the shards it touches", "[table][levels]") {
-    tabletest::ManualExecutor loads;
-    auto const cache = benchCache(&loads);
-    morph::table::detail::LevelCacheAccess::store(*cache, recipeLikeValues(0, 10'000));
-    auto const before = morph::table::detail::LevelCacheAccess::shardCopies(*cache);
-    REQUIRE(cache->want(rowKeys(10'000, 10'064), LevelUse::Display));
-    tabletest::drain(loads);
-    REQUIRE(cache->stats().loadedKeys == 64);
-    CHECK(morph::table::detail::LevelCacheAccess::shardCopies(*cache) - before <= 64);
-}
+using namespace levelbench;
 
 TEST_CASE("table benchmark: L1 L2 L3 L6 the level cache", "[.benchmark][levels]") {
     constexpr int kRuns = 15;

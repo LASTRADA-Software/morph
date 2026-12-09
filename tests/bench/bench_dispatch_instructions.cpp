@@ -71,6 +71,8 @@
 #include <thread>
 #include <utility>
 
+#include "bench/bench_harness.hpp"
+
 #ifdef __linux__
 #include <linux/perf_event.h>
 #include <sys/ioctl.h>
@@ -311,6 +313,14 @@ int run(bool baseline, double budget) {
     if (perCall <= 0.0) {
         std::cout << "SKIP: the counter read back zero; nothing was measured\n";
         return kExitSkipped;
+    }
+    {
+        ::morph::bench::Case record{"dispatch", "local execute round trip"};
+        record.param("calls", kCalls);
+        if (budget > 0.0) {
+            record.gateMax(budget);
+        }
+        record.count("instructions", perCall, "count", 0.10);
     }
     if (budget > 0.0) {
         if (perCall > budget) {
