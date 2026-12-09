@@ -79,6 +79,11 @@
 // oversubscribed alike. Take more than one run anyway -- a single process is a single
 // sample -- but if two runs disagree here, something has changed.
 //
+// A last census runs the typed call twice more: once with nothing subscribed and once with a subscription, on another
+// handler of the same bridge, for a result type the call never produces. It counts allocations and the tasks posted to
+// the owner and to the worker per call. A call no subscriber can receive should cost what it costs with none, so the
+// difference between the two runs is the price of the subscription's presence alone.
+//
 // ── What the registry censuses measure ──────────────────────────────────────
 //
 // x86-64 Linux, clang 22.1.8 / libstdc++ 16.2.1, Release,
@@ -255,6 +260,7 @@ namespace {
 class PumpedCallbackExecutor : public ::morph::exec::IExecutor {
 public:
     void post(std::function<void()> task) override {
+        _posted.fetch_add(1, std::memory_order_relaxed);
         std::scoped_lock const lock{_mtx};
         if (_count == _slots.size()) {
             static_cast<void>(std::fputs("PumpedCallbackExecutor: more tasks queued than it has slots\n", stderr));
@@ -263,6 +269,9 @@ public:
         _slots.at((_head + _count) % _slots.size()) = std::move(task);
         ++_count;
     }
+
+    // Tasks posted to the owner since construction: each is one hop onto it.
+    [[nodiscard]] std::size_t posted() const { return _posted.load(std::memory_order_relaxed); }
 
     // Runs everything queued, including what those tasks queue, on the
     // calling thread: the one that owns this executor.
@@ -290,6 +299,7 @@ private:
     std::array<std::function<void()>, 16> _slots;
     std::size_t _head = 0;
     std::size_t _count = 0;
+    std::atomic<std::size_t> _posted{0};
 };
 
 // A one-thread worker pool whose queue can be held shut. See the file header:
@@ -321,12 +331,16 @@ public:
     }
 
     void post(std::function<void()> task) override {
+        _posted.fetch_add(1, std::memory_order_relaxed);
         {
             std::scoped_lock const lock{_mtx};
             _queue.push_back(std::move(task));
         }
         _cv.notify_all();
     }
+
+    /// @brief Tasks posted to the worker since construction: each is one hop onto it.
+    [[nodiscard]] std::size_t posted() const { return _posted.load(std::memory_order_relaxed); }
 
     /// @brief Stops the worker taking anything new off the queue.
     void hold() {
@@ -370,6 +384,7 @@ private:
     std::deque<std::function<void()>> _queue;
     bool _held = false;
     bool _stopping = false;
+    std::atomic<std::size_t> _posted{0};
     // Last member: the thread it starts runs `loop()`, which touches every
     // member above, so they must all be constructed before it exists.
     std::thread _worker;
@@ -510,6 +525,53 @@ double executeJsonCensus(GatedWorkerExecutor& pool, PumpedCallbackExecutor& call
     return static_cast<double>(after - before) / kCalls;
 }
 
+// What one typed call costs, and how many times it crosses to another thread.
+struct CallCost {
+    double allocations = 0.0;
+    double ownerHops = 0.0;   // tasks posted to the owner
+    double workerHops = 0.0;  // tasks posted to the worker pool
+};
+
+// Allocation and hop census for one typed `execute` on @p handler, the shape `run` measures, with the counters read
+// across the counted calls. Run once with nothing subscribed and once with a subscription on another handler for a
+// result type @p handler never produces: the difference is what the subscription costs a call it can never receive.
+//
+// @param pool         The gated worker the bridge runs on.
+// @param callbackExec The bridge's owner, pumped by this thread.
+// @param handler      Handler the calls are made on.
+// @return Allocations, owner hops and worker hops per completed call, averaged over `kCalls` of them.
+CallCost callCostCensus(GatedWorkerExecutor& pool, PumpedCallbackExecutor& callbackExec,
+                        ::morph::bridge::BridgeHandler<BenchAllocModel>& handler) {
+    Census& state = census();
+    std::atomic<int> settled{0};
+    auto once = [&](int value) {
+        int const target = settled.load(std::memory_order_relaxed) + 1;
+        pool.hold();
+        handler.execute(BenchAllocPing{.x = value})
+            .then([&settled](const BenchAllocPong&) { settled.fetch_add(1, std::memory_order_relaxed); })
+            .onError([&settled](const std::exception_ptr&) { settled.fetch_add(1, std::memory_order_relaxed); });
+        pool.release();
+        while (settled.load(std::memory_order_acquire) < target) {
+            callbackExec.runPending();
+            std::this_thread::yield();
+        }
+    };
+    for (int i = 0; i < kWarmup; ++i) {
+        once(i);
+    }
+    auto const before = state.allocations.load();
+    auto const ownerBefore = callbackExec.posted();
+    auto const workerBefore = pool.posted();
+    state.counting.store(true, std::memory_order_relaxed);
+    for (int i = 0; i < kCalls; ++i) {
+        once(i);
+    }
+    state.counting.store(false, std::memory_order_relaxed);
+    return {.allocations = static_cast<double>(state.allocations.load() - before) / kCalls,
+            .ownerHops = static_cast<double>(callbackExec.posted() - ownerBefore) / kCalls,
+            .workerHops = static_cast<double>(pool.posted() - workerBefore) / kCalls};
+}
+
 int run(bool attribute, double budget, double lookupBudget, double idLengthBudget) {
     Census& state = census();
     GatedWorkerExecutor pool;
@@ -605,6 +667,19 @@ int run(bool attribute, double budget, double lookupBudget, double idLengthBudge
               << std::format("  both ids inside SSO      : {:.2f} allocations per call\n", shortExecuteJson)
               << std::format("  cost of the id length    : {:.2f} allocations per call\n",
                              longExecuteJson - shortExecuteJson);
+
+    // The same call with and without a subscription on a handler for another result type.
+    CallCost const plainCall = callCostCensus(pool, callbackExec, handler);
+    tinyHandler.subscribe<BenchAllocTinyPong>([](BenchAllocTinyPong) {});
+    CallCost const subscribedCall = callCostCensus(pool, callbackExec, handler);
+    tinyHandler.unsubscribe<BenchAllocTinyPong>();
+    std::cout << std::format("\ntyped execute, subscription on an unrelated handler : {} round trips\n", kCalls)
+              << std::format(
+                     "  nothing subscribed       : {:.2f} allocations, {:.2f} owner hops, {:.2f} worker hops\n",
+                     plainCall.allocations, plainCall.ownerHops, plainCall.workerHops)
+              << std::format(
+                     "  one unrelated subscriber : {:.2f} allocations, {:.2f} owner hops, {:.2f} worker hops\n",
+                     subscribedCall.allocations, subscribedCall.ownerHops, subscribedCall.workerHops);
 
     int status = 0;
     if (budget > 0.0) {
@@ -707,6 +782,20 @@ int run(bool attribute, double budget, double lookupBudget, double idLengthBudge
             executeJson.gateMax(idLengthBudget);
         }
         executeJson.count("allocations_id_length_cost", longExecuteJson - shortExecuteJson);
+    }
+    {
+        ::morph::bench::Case subscription{"dispatch", "local execute with an unrelated subscription"};
+        subscription.param("calls", kCalls);
+        for (bool const subscribed : {false, true}) {
+            CallCost const& cost = subscribed ? subscribedCall : plainCall;
+            ::morph::bench::Case row{"dispatch", "local execute with an unrelated subscription"};
+            row.param("calls", kCalls).param("subscribed", subscribed ? "yes" : "no");
+            row.count("allocations", cost.allocations);
+            row.count("owner_hops", cost.ownerHops, "hops");
+            row.count("worker_hops", cost.workerHops, "hops");
+        }
+        subscription.count("allocations_added_by_subscription", subscribedCall.allocations - plainCall.allocations);
+        subscription.count("owner_hops_added_by_subscription", subscribedCall.ownerHops - plainCall.ownerHops, "hops");
     }
     return status;
 }
