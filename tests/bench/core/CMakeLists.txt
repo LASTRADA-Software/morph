@@ -22,3 +22,4 @@ function(morph_bench_core_target target source)
 endfunction()
 
 morph_bench_core_target(morph_bench_wire bench_wire_envelope.cpp)
+morph_bench_core_target(morph_bench_fanout bench_fanout.cpp)
