@@ -140,6 +140,16 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(benchlib.judge(count(1), None).status, "removed")
 
 
+class FormatTest(unittest.TestCase):
+    def test_compact_uses_si_prefixes_and_counts_stay_exact(self):
+        self.assertEqual(benchlib.format_value(15_885_394, "ops/s", compact=True), "15.9 Mops/s")
+        self.assertEqual(benchlib.format_value(250_000, "ops/s", compact=True), "250 kops/s")
+        self.assertEqual(benchlib.format_value(9_999, "ops/s", compact=True), "9,999 ops/s")
+        self.assertEqual(benchlib.format_value(15_885_394, "count"), "15,885,394")
+        self.assertEqual(benchlib.format_value(8.06, "count"), "8.06")
+        self.assertEqual(benchlib.format_value(0.00547, "ms"), "0.00547 ms")
+
+
 class CompareTest(unittest.TestCase):
     def test_gate_fails_on_a_count_regression_only(self):
         with tempfile.TemporaryDirectory() as tmp:

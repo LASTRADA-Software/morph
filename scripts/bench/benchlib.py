@@ -198,10 +198,21 @@ def judge(old: dict | None, new: dict | None) -> Verdict:
     return Verdict("slower" if worse else "faster", ratio, False)
 
 
-def format_value(value: float, unit: str) -> str:
-    """A number at a precision a reader can compare at a glance: integers whole, others to 3 significant digits."""
+def format_value(value: float, unit: str, compact: bool = False) -> str:
+    """A number at a precision a reader can compare at a glance: integers whole, others to 3 significant digits.
+
+    With `compact`, magnitudes from 10,000 up are written with an SI prefix (15.9 M); a count keeps every
+    digit because a change of one is what it exists to show.
+    """
     if value is None:
         return ""
+    if compact and abs(value) >= 1e4:
+        for scale, prefix in ((1e9, "G"), (1e6, "M"), (1e3, "k")):
+            if abs(value) >= scale:
+                scaled = value / scale
+                digits = 0 if abs(scaled) >= 100 else 1 if abs(scaled) >= 10 else 2
+                text = f"{scaled:.{digits}f} {prefix}"
+                return text + (unit if unit not in ("count", "") else "").rstrip()
     if float(value).is_integer() and abs(value) < 1e15:
         text = f"{int(value):,}"
     else:

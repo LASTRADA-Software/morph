@@ -129,12 +129,12 @@ tr:last-child td { border-bottom: 0; }
 th { font-size: 12px; font-weight: 600; color: var(--text-secondary); background: var(--surface-2); white-space: nowrap; }
 th.num, td.num { text-align: right; white-space: nowrap; }
 td.case { overflow-wrap: anywhere; }
-col.c-metric { width: 140px; } col.c-val { width: 112px; } col.c-change { width: 72px; }
+col.c-metric { width: 170px; } col.c-val { width: 118px; } col.c-change { width: 72px; }
 col.c-verdict { width: 122px; } col.c-spread { width: 262px; } col.c-trend { width: 144px; } col.c-n { width: 48px; }
 .tip table { table-layout: auto; min-width: 0; }
 td.case .name { font-weight: 550; }
 td.case .params { color: var(--text-tertiary); font-size: 12px; }
-td.metric { color: var(--text-secondary); white-space: nowrap; }
+td.metric { color: var(--text-secondary); overflow-wrap: anywhere; }
 td.metric .unit { color: var(--text-tertiary); }
 td.n { color: var(--text-tertiary); }
 tbody tr:hover td { background: var(--surface-2); }
@@ -158,6 +158,7 @@ svg .dot-new { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2;
 svg .dot-old { fill: var(--baseline); stroke: var(--surface-1); stroke-width: 2; }
 svg .axis { stroke: var(--rule); stroke-width: 1; }
 svg .gate { stroke: var(--gate); stroke-width: 1.5; }
+svg .gate-far { fill: var(--gate); }
 svg .spark-band { fill: var(--series-1-soft); }
 svg .spark-line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 svg .spark-end { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
@@ -241,8 +242,8 @@ def esc(text) -> str:
     return html.escape(str(text), quote=True)
 
 
-def fmt(value, unit: str) -> str:
-    return benchlib.format_value(value, unit)
+def fmt(value, unit: str, kind: str = "time") -> str:
+    return benchlib.format_value(value, unit, compact=kind in ("time", "rate"))
 
 
 class Tips:
@@ -288,7 +289,13 @@ def range_bar(old: dict | None, new: dict | None, tips: Tips, title: str, old_la
     unit = (new or old)["unit"]
     gate = (new or old).get("gate", {})
     values = [float(v) for r in records for v in (r.get("min", r["value"]), r.get("max", r["value"]), r["value"])]
-    values += [float(v) for v in gate.values()]
+    data_low, data_high = min(values), max(values)
+    reach = max(data_high - data_low, abs(data_high) * 0.05, 1e-12)
+    # A gate within reach of the data is drawn on the axis; one far beyond it
+    # would squash every mark into one edge, so it becomes an edge marker.
+    near_gates = {k: float(v) for k, v in gate.items() if data_low - reach <= float(v) <= data_high + reach}
+    far_gates = {k: float(v) for k, v in gate.items() if k not in near_gates}
+    values += list(near_gates.values())
     low, high = min(values), max(values)
     span = high - low
     if span == 0:
@@ -321,9 +328,14 @@ def range_bar(old: dict | None, new: dict | None, tips: Tips, title: str, old_la
             parts.append(f'<line class="tick" x1="{mx}" x2="{mx}" y1="{cy - 4}" y2="{cy + 4}"/>')
         else:
             parts.append(f'<circle class="dot-{side}" cx="{x(record["value"])}" cy="{cy}" r="4.5"/>')
-    for bound in gate.values():
+    for bound in near_gates.values():
         gx = x(bound)
         parts.append(f'<line class="gate" x1="{gx}" x2="{gx}" y1="0" y2="{plot_h}"/>')
+    for bound in far_gates.values():
+        tip_x = width - 1 if bound > high else 1
+        base_x = width - 6 if bound > high else 6
+        mid = plot_h / 2
+        parts.append(f'<polygon class="gate-far" points="{tip_x},{mid} {base_x},{mid - 4} {base_x},{mid + 4}"/>')
 
     body = [f'<div class="t">{esc(title)}</div><table>']
     for record, _, label in lanes:
@@ -408,7 +420,7 @@ def legend(compare: bool) -> str:
     items = [swatch("iqr-new", "p10–p90, whisker min–max" if not compare else "current run")]
     if compare:
         items.insert(0, swatch("iqr-old", "baseline"))
-    items.append('<svg width="14" height="12" aria-hidden="true"><line class="gate" x1="7" x2="7" y1="0" y2="12"/></svg>gate the binary enforces')
+    items.append('<svg width="14" height="12" aria-hidden="true"><line class="gate" x1="7" x2="7" y1="0" y2="12"/></svg>gate the binary enforces (an arrow when it lies far off the axis)')
     items.append("<span>Each row's axis spans that row's own range; hover a mark for the numbers.</span>")
     return '<div class="legend">' + "".join(f"<span>{i}</span>" for i in items) + "</div>"
 
@@ -435,6 +447,7 @@ def render(records: list[dict], title: str) -> str:
             old = baseline.series.get(key) if compare else None
             record = new or old
             unit = record["unit"]
+            kind = record["kind"]
             label = f"{case} · {metric}" + (f" ({params})" if params else "")
             cells = [
                 f'<td class="case"><div class="name">{esc(case)}</div>'
@@ -448,15 +461,15 @@ def render(records: list[dict], title: str) -> str:
                 tally[verdict.status] = tally.get(verdict.status, 0) + 1
                 css = STATUS_CLASS[verdict.status]
                 changed = "0" if css == "neutral" else "1"
-                cells.append(f'<td class="num">{esc(fmt(old["value"], unit)) if old else "—"}</td>')
-                cells.append(f'<td class="num"><b>{esc(fmt(new["value"], unit)) if new else "—"}</b></td>')
+                cells.append(f'<td class="num">{esc(fmt(old["value"], unit, kind)) if old else "—"}</td>')
+                cells.append(f'<td class="num"><b>{esc(fmt(new["value"], unit, kind)) if new else "—"}</b></td>')
                 cells.append(f'<td class="num delta {css}">{esc(benchlib.format_ratio(verdict.ratio))}</td>')
                 cells.append(
                     f'<td><span class="chip {css}"><span aria-hidden="true">{STATUS_ICON[css]}</span>'
                     f"{esc(verdict.label)}</span></td>"
                 )
             else:
-                cells.append(f'<td class="num"><b>{esc(fmt(record["value"], unit))}</b></td>')
+                cells.append(f'<td class="num"><b>{esc(fmt(record["value"], unit, kind))}</b></td>')
             cells.append(f"<td>{range_bar(old, new, tips, label, baseline.label, current.label)}</td>")
             if trend:
                 points = [(run.label, run.series.get(key)) for run in runs]
