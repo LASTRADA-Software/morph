@@ -53,6 +53,7 @@
 
 #include "bench/bench_alloc_counter.hpp"
 #include "bench/bench_harness.hpp"
+#include "bench/bench_remote_rig.hpp"
 
 // External linkage, so glaze can mangle the reflected type names.
 struct BenchRemotePing {
@@ -85,8 +86,6 @@ BRIDGE_REGISTER_ACTION(BenchRemoteModel, BenchRemoteEdit, "Bench_RemoteEdit")
 BRIDGE_REGISTER_EFFECTS(BenchRemoteEdit, morph::effects::updates<BenchRemoteRow>)
 
 namespace {
-
-using ::morph::backend::RemoteServer;
 
 constexpr int kWarmup = 100;
 constexpr int kCalls = 500;
@@ -122,53 +121,8 @@ std::string executeMessage(std::string_view action, std::uint64_t instance, ::mo
     return ::morph::wire::encode(env);
 }
 
-class Rig {
-public:
-    Rig() : _server{std::make_shared<RemoteServer>(_pool)}, _cid{_server->openConnection()} {
-        auto const reply = ::morph::wire::decode(
-            _server->handleInline(::morph::wire::encode(::morph::wire::makeRegister("Bench_RemoteModel")), _cid));
-        REQUIRE(reply.kind == "ok");
-        _instance = reply.modelId;
-    }
-
-    [[nodiscard]] std::uint64_t instance() const { return _instance; }
-
-    // One call, waited out. The message is copied here, as a transport copies its frame's payload to hand it over.
-    // Returns whether it was answered `ok`; a failed call aborts the run rather than count a refusal as a call.
-    void call(std::string const& message) {
-        std::binary_semaphore answered{0};
-        bool ok = false;
-        _server->handle(
-            std::string{message},
-            [&answered, &ok](std::string const& reply) {
-                ok = reply.find("\"kind\":\"ok\"") != std::string::npos;
-                answered.release();
-            },
-            _cid);
-        answered.acquire();
-        if (!ok) {
-            static_cast<void>(std::fputs("remote execute was refused\n", stderr));
-            std::abort();
-        }
-    }
-
-    // Waits until the server has finished what a reply leaves behind on its strands.
-    void quiesce() {
-        std::this_thread::sleep_for(std::chrono::milliseconds{20});
-        std::latch done{1};
-        _server->strand().post([&done] { done.count_down(); });
-        done.wait();
-    }
-
-private:
-    ::morph::exec::ThreadPoolExecutor _pool{2};
-    std::shared_ptr<RemoteServer> _server;
-    ::morph::backend::ConnectionId _cid;
-    std::uint64_t _instance = 0;
-};
-
-void measure(Rig& rig, std::string_view what, std::string_view action, ::morph::session::Context session,
-             std::string_view sessionKind) {
+void measure(morph::bench::RemoteRig& rig, std::string_view what, std::string_view action,
+             ::morph::session::Context session, std::string_view sessionKind) {
     std::string const message = executeMessage(action, rig.instance(), std::move(session));
     for (int i = 0; i < kWarmup; ++i) {
         rig.call(message);
@@ -203,7 +157,7 @@ void measure(Rig& rig, std::string_view what, std::string_view action, ::morph::
 }  // namespace
 
 TEST_CASE("remote benchmark: allocations of one execute", "[.benchmark][remote]") {
-    Rig rig;
+    morph::bench::RemoteRig rig{"Bench_RemoteModel"};
     for (std::string_view const sessionKind : {"empty", "signed"}) {
         auto const session = sessionKind == "empty" ? ::morph::session::Context{} : realisticSession();
         measure(rig, "no effects", "Bench_RemotePing", session, sessionKind);

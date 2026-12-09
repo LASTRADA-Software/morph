@@ -379,3 +379,4 @@ endif()
 
 # Core measurements that need no transport, and the session benchmark.
 add_subdirectory(core)
+add_subdirectory(session)
