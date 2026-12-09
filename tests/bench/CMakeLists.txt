@@ -358,3 +358,21 @@ if(TARGET morph_tui)
     endif()
     morph_add_benchmark(morph_bench_tui_frame ARGS "[.benchmark]")
 endif()
+
+# ── A client's startup ───────────────────────────────────────────────────────
+#
+# A local source opened and a shell mounted on the recording backend, with the loader of screen documents counted.
+# The count wraps that one symbol at link time (GNU ld and lld, so Linux), which leaves the library uninstrumented;
+# the binary is not built where the linker has no `--wrap`.
+if(MORPH_BUILD_CLIENT AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(morph_bench_startup ui/bench_startup.cpp)
+    target_link_libraries(morph_bench_startup PRIVATE morph::client morph_test_main)
+    target_include_directories(morph_bench_startup PRIVATE ${CMAKE_SOURCE_DIR}/tests ${CMAKE_SOURCE_DIR}/examples/common)
+    target_link_options(morph_bench_startup PRIVATE
+        "LINKER:--wrap=_ZN5morph2ui16loadDocumentTextESt17basic_string_viewIcSt11char_traitsIcEERKNS0_11LoadOptionsE")
+    apply_warnings(morph_bench_startup)
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(morph_bench_startup ${AF_SANITIZER})
+    endif()
+    morph_add_benchmark(morph_bench_startup ARGS "[.benchmark]")
+endif()
