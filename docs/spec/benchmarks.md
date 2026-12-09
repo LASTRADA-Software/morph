@@ -45,8 +45,9 @@ selected by the `[.benchmark]` tag the manifest passes.
 |---|---|---|---|
 | `morph_bench`, `morph_bench_alloc`, `morph_bench_instr`, `morph_bench_teardown`, `morph_bench_scaling` | | `dispatch`, `exec` | dispatch latency, allocations and instructions per call, teardown scaling, model strand throughput; `morph_bench_alloc` also counts allocations and tasks posted to the owner and the worker for a typed call with and without a subscription on another handler for a result type the call never produces |
 | `morph_bench_table` | `MORPH_BUILD_UNIT_TESTS` | `table` | the table engine, wire pages, caches and window, on the calling thread and in process; an update batch of 1 and of 1,000 rows at 1,000 to 100,000 rows with no sort and with one numeric, one text and four sort keys, which is what the key columns' repair costs beyond the source write |
-| `morph_bench_wire` | | `wire` | bytes on the wire, allocations, retired instructions (where the counter opens) and time per encode and per decode of an `ok` reply around a 50-row and a 200-row table page and of a `changes` event, for the escaped body the library writes and a raw-JSON body modelled in the binary, beside the page codec alone |
+| `morph_bench_wire` | | `wire` | bytes on the wire, allocations, retired instructions (hardware counter or callgrind) and time per encode and per decode of an `ok` reply around a 50-row and a 200-row table page and of a `changes` event, for the escaped body the library writes and a raw-JSON body modelled in the binary, beside the page codec alone |
 | `morph_bench_fanout` | | `fanout` | one changed record fanned out to W = 0 and 5 watching connections while C = 10, 100 and 1,000 connections hold watches: time and allocations per change, events delivered per change |
+| `morph_bench_exec` | | `exec` | instructions per task posted to the owner's queue and run by its drain (hardware counter and callgrind), and instructions per remote execute at 1, 2, 4 and 8 calls in flight over a pool of four workers (hardware counter only) |
 | `morph_bench_remote` | | `remote` | allocations, bytes and time of one remote execute handed to `RemoteServer::handle`, for an action with and without declared effects and for an empty and a realistic session |
 | `morph_bench_session_auth` | | `session` | what a signed token costs: allocations and time of one `SigningAuthorizer::admit`, and executes per second and allocations per execute through `RemoteServer` with and without the authorizer |
 | `morph_bench_ws_frame` | `MORPH_BUILD_NET` | `ws-frame` | one WebSocket frame of 64 bytes to 1 MiB: encode (masked and unmasked) against a plain copy of the same bytes, decode, and the time per frame of draining 100 to 10,000 buffered frames, with allocations per frame |
@@ -193,6 +194,94 @@ what a gate reads. `compare.py --gate` exits 1 when any count regressed and
 
 A series present on one side only is listed as added or removed, never
 silently dropped.
+
+## Instruction counts
+
+Wall time depends on the machine, and a hosted CI runner is the least stable one there is, so the gate reads retired
+instructions: a change that makes an operation execute 10% more instructions shows as 10% on any machine. A record
+`instructions per <operation>` is a `count` with unit `instructions` and a `counter` parameter naming the source. The
+two sources count different things and are two series that are never compared with each other.
+
+| `counter` | Source | Needs | Reproduces |
+|---|---|---|---|
+| `perf` | the hardware counter, user space only (`bench_instruction_counter.hpp`) | `perf_event_open`, which a hosted runner and most containers refuse | to a fraction of a percent on one machine; follows the CPU, the kernel's vDSO and the libc's string routines |
+| `callgrind` | Valgrind's count of guest instructions, over a region the binary brackets with client requests | `valgrind` and its header | to the instruction for a single-threaded region on any x86-64 machine, up to about 2% where allocator or thread-pool decisions differ |
+
+Valgrind's string routines are loops, so a region that copies kilobytes counts more instructions than the hardware
+does (draining 1,000 buffered WebSocket frames is 35,147 under callgrind and 2,224 on the hardware). The figures are
+comparable between runs of one source and not between sources.
+
+`bench_instruction_meter.hpp` opens whichever source the process can read (`InstructionMeter::open`; Valgrind's when
+the process runs under it) and `recordInstructions` counts one region: it runs the region once uncounted over fresh
+state, builds the state again, counts the second pass and records the instructions per operation with a tolerance
+per source. The state is built before the region, so the figure is the operation. A check inside a region aborts
+instead of asserting, because Catch's assertion machinery would be counted.
+
+**CI uses `callgrind`.** `run.py --valgrind` runs the binaries that registered `VALGRIND_ARGS` in
+`morph_add_benchmark()` (the cases tagged `[instructions]`) as `valgrind --tool=callgrind --instr-atstart=no`, with
+`MORPH_BENCH_CALLGRIND_OUT` naming the output pattern and `MORPH_BENCH_INSTRUCTIONS_ONLY=1` set. A binary that sees
+`instructionsOnly()` leaves out its wall times and allocation censuses, which measure the VM under Valgrind. After each
+region the meter reads the `totals:` line of the dump callgrind wrote for it, so the harness writes the same records
+it writes for the hardware counter. `benchmark-gate` and the nightly `benchmarks` job install `valgrind` in the CI
+image, run the subset after the ordinary run and append its records to the same result file, so the nightly baseline
+carries the series the pull request gate compares with. The subset is the single-threaded hot paths plus the two
+thread-pool regions whose spread is stated below; it takes about 30 s on a workstation.
+
+**Timing never gates.** A wall time is recorded and reported, and the gate reads counts only.
+
+The regions and the tolerance each carries (the band within which a change is not a regression), set from the spread
+of the figure over 20 runs of the hardware counter and 10 runs of the callgrind leg:
+
+| Suite | Metrics | Spread `perf` | Spread `callgrind` | Tolerance `perf` / `callgrind` |
+|---|---|---|---|---|
+| `table` (10,000 rows) | per sort (numeric, text), filter (text, numeric, group), distinct values list, row update while sorted | at most 0.001% | 0% | 2% / 0.5% |
+| `interpreter` | per mount of a 200-row document, per state change, per collection mount and sort (5,000 rows) | at most 0.001% | at most 0.007% | 2% / 0.5% |
+| `mount`, `reactive` | per row, text, observer and source | 0% | 0% | 2% / 0.5% |
+| `ws-frame` | per frame encoded and decoded, per buffered frame drained | at most 0.2% | at most 0.05% | 2% / 0.5% |
+| `wire` | per decode and parse, per read and write of a page | at most 0.4% | at most 1.3% | 3% / 2% |
+| `wire` | per encode | up to 8.8% (a small payload: the alignment of the buffers its copies run over) | up to 6.4% | 20% / 5% |
+| `offline` | per item enqueued and drained, three queues | at most 0.5% | at most 0.7% | 2% / 2% |
+| `session` | per admit | 0% | 0% | 2% / 0.5% |
+| `session` | per remote execute (two pool threads) | 4.0% without an authorizer, 9.5% signing | 2.3% without an authorizer, 0.5% signing | 10% and 20% / 6% |
+| `fanout` | per change, per event delivered (two pool threads) | up to 2.4% | up to 2.5% | 6% / 6% |
+| `exec` | per task posted to the owner's queue and run | 0% | 0% | 2% / 0.5% |
+
+The wide wire-encode band lets a regression of a few percent in a small encode through; the large payloads' encodes
+share the band, and a change that size is caught by the decode, read and write series beside them.
+
+### Instructions per task by thread count
+
+`morph_bench_scaling` and `morph_bench_exec` count instructions with the hardware counter opened before the pool and the
+producer threads exist, so `inherit` covers every thread of the process from the first post to the last completion: the
+tasks, the producers' posts, idle spinning, retried claims and wake-ups. The total divided by the tasks run is
+`instructions per task`, recorded at every thread count the benchmark sweeps with `threads` as a parameter (and
+`concurrency` for the remote execute). A figure that is flat across thread counts means the work is the only cost; a
+rise is contention. Valgrind serialises threads, so it cannot show this and these records are `perf` only: where the
+counter cannot be opened they are not written.
+
+Median over 20 runs of `morph_bench_scaling` (each run is the median of five trials), instructions per task:
+
+| Body | Executor | 1 thread | 2 threads | 4 threads | 8 threads |
+|---|---|---:|---:|---:|---:|
+| empty | bare pool | 366 | 371 | 376 | 378 |
+| empty | strands | 952 | 1,949 | 2,257 | 2,261 |
+| ~1 us | bare pool | 5,221 | 5,211 | 5,123 | 4,926 |
+| ~1 us | strands | 5,852 | 5,822 | 5,657 | 5,529 |
+| ~5 us | bare pool | 24,112 | 24,009 | 23,736 | 22,630 |
+| ~5 us | strands | 24,770 | 24,668 | 24,275 | 23,180 |
+
+The bare pool is flat with an empty body: 366 instructions per task on one thread and 378 on eight. The strand layer
+costs 952 on one thread and more than doubles to 1,949 on two and 2,261 on eight (the cause is not measured; strand hand-offs between
+workers are the likely one). The spinning bodies include the clock reads of the spin, so they follow the clock speed; the strand layer's extra
+cost there is 530 to 660 instructions at every thread count, with no rise with threads.
+
+The remote execute through a server on a pool of four workers, with 1, 2, 4 and 8 calls in flight, is 27,234, 23,137,
+21,535 and 21,138 instructions per execute: it falls as the window grows (the reason is not measured; a likely one is that
+a call issued while the workers are busy needs no wake-up).
+
+The bands are 5% (bare pool and strands on one thread, empty body), 25% (strands on two or more threads, empty body, whose
+spread over 20 runs is 7% to 12%), 10% (spinning bodies, up to 4.7%) and 20% / 12% (remote execute at one call in flight
+and above, 9.0% and up to 5.2%). Every variant held within those, so none is recorded ungated.
 
 ## WebAssembly
 
@@ -468,6 +557,8 @@ Three headers in `tests/bench` serve the benchmarks that count:
   of every thread of the process. A check inside a window must not use Catch's assertion macros, which allocate.
 - `bench_instruction_counter.hpp` is the Linux `perf_event_open` retired-instruction counter. Where it cannot be opened
   `open` says why, and a benchmark leaves the instruction metrics out rather than record zero.
+- `bench_instruction_meter.hpp` reads that counter or, under `run.py --valgrind`, Valgrind's count, and
+  `recordInstructions` records one region's instructions per operation (see "Instruction counts").
 - `bench_remote_rig.hpp` is a `RemoteServer` on a two-thread pool with one connection and one registered instance,
   driven one call at a time.
 
