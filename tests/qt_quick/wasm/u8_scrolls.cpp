@@ -129,8 +129,10 @@ std::string jsonText(std::string const& text) {
     return out + '"';
 }
 
-// The rows of the `rows` table: `id`, `name` from the fixture's text column `t001` and `qty` from `i001`. Returns
-// the row's text too, so the run can name the row that sorts first.
+// The rows of the `rows` table: `id`, `name` from the fixture's text column `t001` and `qty` from `i001`.
+// `firstByName` is the id of the row the table shows first when sorted by name. The table orders text by its
+// collator's sort key, which is not byte order (it folds case and accents), so the first row is chosen by that key:
+// renaming any other row leaves the first row's text as it was, and the action would never show.
 struct RowsFixture {
     std::string items;
     std::int64_t firstByName = 0;
@@ -148,6 +150,7 @@ RowsFixture rowsFixture() {
     auto const qty = index("i001");
     RowsFixture out;
     std::string smallest;
+    auto const collator = morph::table::Services{}.collatorOrDefault();
     for (std::size_t row = 0; row < snapshot->rowCount(); ++row) {
         std::string const text = morph::table::displayText(snapshot->cell(row, name));
         auto const quantity = snapshot->cell(row, qty);
@@ -155,8 +158,8 @@ RowsFixture rowsFixture() {
             std::format(R"({}{{"id":{},"name":{},"qty":{}}})", row == 0 ? "" : ",", row + 1, jsonText(text),
                         std::holds_alternative<std::monostate>(quantity) ? std::string{"null"}
                                                                          : morph::table::displayText(quantity));
-        if (row == 0 || text < smallest) {
-            smallest = text;
+        if (std::string const key = collator->sortKey(text); row == 0 || key < smallest) {
+            smallest = key;
             out.firstByName = static_cast<std::int64_t>(row + 1);
         }
     }

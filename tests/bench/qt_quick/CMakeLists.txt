@@ -31,3 +31,23 @@ if(DEFINED AF_SANITIZER)
     apply_sanitizers(morph_bench_qt_quick_table ${AF_SANITIZER})
 endif()
 morph_add_benchmark(morph_bench_qt_quick_table ARGS "[.benchmark]")
+
+add_executable(morph_bench_qt_quick_rows
+    bench_qt_quick_main.cpp
+    bench_qt_quick_rows.cpp
+)
+target_link_libraries(morph_bench_qt_quick_rows
+    PRIVATE
+        morph::qt_quick
+        Qt6::Test
+        Qt6::QuickTest
+        Catch2::Catch2
+        morph_test_log_level
+        "$<LINK_LIBRARY:WHOLE_ARCHIVE,morph_wide_table_model>"
+)
+target_include_directories(morph_bench_qt_quick_rows PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/tests)
+apply_warnings(morph_bench_qt_quick_rows)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_bench_qt_quick_rows ${AF_SANITIZER})
+endif()
+morph_add_benchmark(morph_bench_qt_quick_rows ARGS "[.benchmark]")
