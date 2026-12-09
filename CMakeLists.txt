@@ -1404,6 +1404,9 @@ if(MORPH_BUILD_QT)
 
     if(MORPH_BUILD_QT_QUICK AND MORPH_BUILD_TESTS AND NOT EMSCRIPTEN)
         add_subdirectory(tests/qt_quick)
+        if(MORPH_BUILD_BENCHMARKS OR MORPH_BUILD_LOAD_TESTS)
+            add_subdirectory(tests/bench/qt_quick)
+        endif()
     endif()
 
     # The browser's frontend baseline: one Qt for WebAssembly executable, run by hand under a headless browser.

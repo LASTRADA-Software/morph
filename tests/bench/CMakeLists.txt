@@ -1,5 +1,7 @@
 # The benchmark suite: allocation and instruction budgets, teardown scaling,
-# dispatch latency and the table measurements. Built under
+# dispatch latency, the table measurements and the ui layer's (the interpreter and the mount; the socket and Qt Quick
+# ones are in the net and qt_quick subdirectories, added by the top-level directory beside the tests they share
+# fixtures with). Built under
 # -DMORPH_BUILD_BENCHMARKS=ON or -DMORPH_BUILD_LOAD_TESTS=ON; never part of the
 # default unit-test targets or the fast ctest sweep. The ceilings registered
 # below (allocation and instruction budgets, teardown scaling) are ctest cases
