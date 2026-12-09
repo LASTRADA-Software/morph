@@ -3,10 +3,12 @@
 // Interpreter measurements: mounting a ui/1 document with a table, and re-running its reactive graph after a
 // state change. Hidden, so ctest never runs it; run it by tag on a Release build:
 //
-//   morph_ui_table_tests "[.benchmark][interpreter]"
+//   morph_bench_interpreter "[.benchmark]"
+//
+// Wall times are written as benchmark records (tests/bench/bench_harness.hpp) when MORPH_BENCH_OUT is set, with the
+// counts a run must reproduce exactly: widgets realized, rows held, cells held, bytes of the held values, calls sent.
 
 #include <algorithm>
-#include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cmath>
@@ -33,6 +35,7 @@
 #include <variant>
 #include <vector>
 
+#include "bench/bench_harness.hpp"
 #include "forms_engine_support.hpp"
 #include "qt_quick/wide_rows_document.hpp"
 #include "table/wide_table_model.hpp"
@@ -64,55 +67,79 @@ std::string benchDocument(std::size_t rows) {
 
 }  // namespace
 
+namespace {
+
+// The widgets a screen holds that are not containers: what the mount's realization decides, so a count of them moves
+// with the code and not with the machine.
+std::size_t leafWidgets(Harness const& h) {
+    std::size_t widgets = 0;
+    for (char const* const kind : {"Text", "Button", "Checkbox", "TextInput"}) {
+        widgets += h.backend.all(kind).size();
+    }
+    return widgets;
+}
+
+}  // namespace
+
 TEST_CASE("interpreter bench: mount a document with a table", "[.benchmark][interpreter]") {
     std::string const doc = benchDocument(200);
-    BENCHMARK("mount, 200 rows") {
+    std::size_t widgets = 0;
+    auto const samples = morph::bench::repeat({.warmup = 2, .runs = 15}, [&] {
         Harness h;
-        auto screen = h.mount(doc);
-        return h.backend.all("Table").size();
-    };
+        auto const screen = h.mount(doc);
+        widgets = leafWidgets(h);
+    });
+    REQUIRE(widgets > 0);
+    morph::bench::Case bench{"interpreter", "mount, 200 rows"};
+    bench.param("rows", 200);
+    bench.time("wall", samples);
+    bench.count("widgets", static_cast<double>(widgets));
 }
 
 TEST_CASE("interpreter bench: update state read by a mounted screen", "[.benchmark][interpreter]") {
     std::string const doc = benchDocument(200);
     Harness h;
-    auto screen = h.mount(doc);
+    auto const screen = h.mount(doc);
     int const bump = h.byTestId("Button", "bump");
     // Guards the measurement: a click that changed nothing would time an empty path.
     REQUIRE(h.text("shown") == "0 clicks");
     h.backend.click(bump);
     h.settle();
     REQUIRE(h.text("shown") == "1 clicks");
-    BENCHMARK("click and settle") {
+    std::size_t const widgetsBefore = leafWidgets(h);
+    auto const samples = morph::bench::repeat({.warmup = 5, .runs = 30}, [&] {
         h.backend.click(bump);
         h.settle();
-        return h.backend.all("Text").size();
-    };
+    });
+    // A click re-runs the bound texts and nothing else: the screen holds the widgets it held.
+    REQUIRE(leafWidgets(h) == widgetsBefore);
+    morph::bench::Case bench{"interpreter", "click and settle, 200 rows"};
+    bench.param("rows", 200);
+    bench.time("wall", samples);
+    bench.count("widgets", static_cast<double>(widgetsBefore));
 }
 
 // ── Step 0 baselines: a `rows` table on the interpreter, and a collection ───
 // docs/spec/table/table.md, "Benchmarks: every surface". Each case first REQUIREs that the path it times was reached.
 // Run on a Release build:
 //
-//   morph_ui_table_tests "[.benchmark][baseline]"
+//   morph_bench_interpreter "[.benchmark][baseline]"
 
 namespace {
 
 using Clock = std::chrono::steady_clock;
 
+// The printed summary and the samples it came from, so a row can be written out as a record as well.
 struct Spread {
     double median = 0;
     double p10 = 0;
     double p90 = 0;
+    std::vector<double> samples;
 };
 
 Spread spreadOf(std::vector<double> samples) {
-    std::ranges::sort(samples);
-    auto const at = [&](double q) {
-        auto const index = static_cast<std::size_t>(std::lround(q * static_cast<double>(samples.size() - 1)));
-        return samples[std::min(index, samples.size() - 1)];
-    };
-    return Spread{.median = at(0.5), .p10 = at(0.1), .p90 = at(0.9)};
+    auto const stats = morph::bench::summarize(samples);
+    return Spread{.median = stats.median, .p10 = stats.p10, .p90 = stats.p90, .samples = std::move(samples)};
 }
 
 double millisSince(Clock::time_point began) {
@@ -122,6 +149,21 @@ double millisSince(Clock::time_point began) {
 void printRow(std::string_view scenario, std::size_t rows, Spread const& spread) {
     std::println("| {} | {} | {:.2f} | {:.2f}-{:.2f} |", scenario, rows, spread.median, spread.p10, spread.p90);
     static_cast<void>(std::fflush(stdout));
+    morph::bench::Case{"interpreter", std::string{scenario}}.param("rows", rows).time("wall", spread.samples);
+}
+
+// A count that does not depend on the machine, recorded under the scenario it belongs to.
+void recordCount(std::string_view scenario, std::size_t rows, std::string const& metric, std::size_t value) {
+    morph::bench::Case{"interpreter", std::string{scenario}}
+        .param("rows", rows)
+        .count(metric, static_cast<double>(value));
+}
+
+// A size in bytes, recorded under the scenario it belongs to.
+void recordBytes(std::string_view scenario, std::size_t rows, std::string const& metric, std::size_t value) {
+    morph::bench::Case{"interpreter", std::string{scenario}}
+        .param("rows", rows)
+        .size(metric, static_cast<double>(value));
 }
 
 std::string jsonText(std::string const& text) {
@@ -218,10 +260,12 @@ TEST_CASE("interpreter baseline: U1 U2 a rows table of 100,000", "[.benchmark][b
         "| scenario | rows | median ms | p10-p90 ms |\n|---|---:|---:|---:|");
     std::vector<double> sorts;
     std::vector<double> renames;
+    std::size_t widgets = 0;
     for (int run = 0; run < 7; ++run) {
         Harness h;
         auto const screen = h.mount(document);
         REQUIRE(realizedWindow(h).ends_with("/100000"));
+        widgets = leafWidgets(h);
         auto const before = firstRowTexts(h);
         auto began = Clock::now();
         h.backend.click(h.byTestId("Button", "sort"));
@@ -240,6 +284,7 @@ TEST_CASE("interpreter baseline: U1 U2 a rows table of 100,000", "[.benchmark][b
     }
     printRow("U1: sort on name, click to settled", kRows, spreadOf(sorts));
     printRow("U2: one row renamed in the sorted table, click to settled", kRows, spreadOf(renames));
+    recordCount("U1: sort on name, click to settled", kRows, "widgets", widgets);
 }
 
 namespace {
@@ -330,6 +375,8 @@ TEST_CASE("interpreter baseline: U4 memory of a rows table", "[.benchmark][basel
         static_cast<double>(cellBytes) / (kRows * 300.0), valueBytes,
         static_cast<double>(valueBytes) / (1024.0 * 1024.0), static_cast<double>(valueBytes) / (kRows * 300.0));
     static_cast<void>(std::fflush(stdout));
+    recordBytes("U4: memory of a rows table, 10,000 x 300", kRows, "cell bytes", cellBytes);
+    recordBytes("U4: memory of a rows table, 10,000 x 300", kRows, "document value bytes", valueBytes);
 }
 
 namespace {
@@ -380,6 +427,7 @@ TEST_CASE("interpreter baseline: U5 a collection of 20,000", "[.benchmark][basel
     std::vector<double> mounts;
     std::vector<double> sorts;
     std::vector<double> edits;
+    std::size_t collected = 0;
     for (int run = 0; run < 15; ++run) {
         morph::test::formsengine::Harness harness;
         std::string const* reply = &original;
@@ -396,6 +444,7 @@ TEST_CASE("interpreter baseline: U5 a collection of 20,000", "[.benchmark][basel
         harness.settle();
         mounts.push_back(millisSince(began));
         REQUIRE(collection.rows().size() == kRows);
+        collected = collection.rows().size();
 
         morph::table::Engine engine{collection.source()};
         began = Clock::now();
@@ -416,6 +465,7 @@ TEST_CASE("interpreter baseline: U5 a collection of 20,000", "[.benchmark][basel
     printRow("U5: mount (list reply decoded into the collection)", kRows, spreadOf(mounts));
     printRow("U5: sort on name through the table engine", kRows, spreadOf(sorts));
     printRow("U5: one row edited (the list reloaded) and the sorted view repaired", kRows, spreadOf(edits));
+    recordCount("U5: mount (list reply decoded into the collection)", kRows, "rows held", collected);
 }
 
 // U5 on a screen: a `collection` node over the corpus's sample list, its rows a table on the engine. Mount is the
@@ -423,7 +473,7 @@ TEST_CASE("interpreter baseline: U5 a collection of 20,000", "[.benchmark][basel
 // reloaded list with one row renamed answered, to settled. docs/spec/table/table.md, "Performance". Run on a
 // Release build:
 //
-//   morph_ui_table_tests "interpreter bench: a collection of 20\,000 rows*"
+//   morph_bench_interpreter "interpreter bench: a collection of 20\,000 rows*"
 //
 // The comma is escaped because Catch2 reads an unescaped one as a list of test names.
 TEST_CASE("interpreter bench: a collection of 20,000 rows: mount, sort, one row edited", "[.benchmark][interpreter]") {
@@ -441,6 +491,8 @@ TEST_CASE("interpreter bench: a collection of 20,000 rows: mount, sort, one row 
     std::vector<double> mounts;
     std::vector<double> sorts;
     std::vector<double> edits;
+    std::size_t realizedRows = 0;
+    std::size_t callsSent = 0;
     for (int run = 0; run < 7; ++run) {
         Harness h;
         auto const screen = h.mount(kDocument);
@@ -449,6 +501,7 @@ TEST_CASE("interpreter bench: a collection of 20,000 rows: mount, sort, one row 
         mounts.push_back(millisSince(began));
         int const table = h.byTestId("Table", "collection_rows");
         REQUIRE_FALSE(h.backend.children(table).empty());
+        realizedRows = h.backend.children(table).size();
 
         began = Clock::now();
         h.backend.clickHeader(table, 1, ui::HeaderClick::Plain);  // Name
@@ -466,10 +519,13 @@ TEST_CASE("interpreter bench: a collection of 20,000 rows: mount, sort, one row 
         h.reply(h.dispatcher.last("Lims_ListSamples"), edited);
         edits.push_back(millisSince(began));
         REQUIRE(h.backend.prop(table, "sort") == "1:Ascending");
+        callsSent = h.dispatcher.calls.size();
     }
     printRow("U5: mount (the list's reply to settled)", kRows, spreadOf(mounts));
     printRow("U5: sort on Name from the header, click to settled", kRows, spreadOf(sorts));
     printRow("U5: one row edited (the list reloaded), reply to settled", kRows, spreadOf(edits));
+    recordCount("U5: mount (the list's reply to settled)", kRows, "realized rows", realizedRows);
+    recordCount("U5: one row edited (the list reloaded), reply to settled", kRows, "calls sent", callsSent);
 }
 
 namespace {
@@ -515,6 +571,7 @@ TEST_CASE("interpreter bench: K4 the query cache under an event and a wide page"
         event.records.back().keys->emplace_back(std::to_string(100'000 + key));
     }
     std::vector<double> events;
+    std::size_t callsAfterEvent = 0;
     for (int run = 0; run < 15; ++run) {
         Harness h{k4Catalog()};
         auto const screen = h.mount(k4Document("T_Page"));
@@ -523,6 +580,7 @@ TEST_CASE("interpreter bench: K4 the query cache under an event and a wide page"
         h.session.applyChanges(event);
         events.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         REQUIRE(h.dispatcher.calls.size() == 1);
+        callsAfterEvent = h.dispatcher.calls.size();
     }
 
     std::string page = R"({"revision":"r","columns":[)";
@@ -543,13 +601,25 @@ TEST_CASE("interpreter bench: K4 the query cache under an event and a wide page"
     }
     page += R"(],"total":200,"totalKind":"exact","offset":0})";
     std::vector<double> stores;
+    std::size_t callsAfterStore = 0;
     for (int run = 0; run < 7; ++run) {
         Harness h{k4Catalog()};
         auto const screen = h.mount(k4Document("T_TablePage"));
         auto const began = std::chrono::steady_clock::now();
         h.reply(0, page);
         stores.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+        callsAfterStore = h.dispatcher.calls.size();
     }
+    constexpr std::string_view kEvent = "K4: a 4,096-key event against an entry of 200 rows";
+    constexpr std::string_view kStore = "K4: storing a decoded 200 x 300 page in an opaque entry";
+    morph::bench::Case{"interpreter", std::string{kEvent}}.param("rows", 200).time("wall", events);
+    morph::bench::Case{"interpreter", std::string{kEvent}}
+        .param("rows", 200)
+        .count("calls sent", static_cast<double>(callsAfterEvent));
+    morph::bench::Case{"interpreter", std::string{kStore}}.param("rows", 200).time("wall", stores);
+    morph::bench::Case{"interpreter", std::string{kStore}}
+        .param("rows", 200)
+        .count("calls sent", static_cast<double>(callsAfterStore));
     std::ranges::sort(events);
     std::ranges::sort(stores);
     std::println("\n| K4 | a 4,096-key event against an entry of 200 rows | {:.3f} ms median ({:.3f}-{:.3f}) |",
@@ -617,6 +687,7 @@ TEST_CASE("interpreter bench: U1 U2 a rows table of 100,000 on the engine", "[.b
     std::vector<double> sorts;
     std::vector<double> shared;
     std::vector<double> fresh;
+    std::size_t cellsHeld = 0;
     for (int run = 0; run < 7; ++run) {
         RowsOnEngine h{plainColumns({"id", "name", "qty"})};
         h.source->assign(rows);
@@ -626,6 +697,7 @@ TEST_CASE("interpreter bench: U1 U2 a rows table of 100,000 on the engine", "[.b
         REQUIRE(h.engine.setSort({{.column = "name", .dir = morph::table::SortDirection::Ascending}}));
         h.owner.runAll();
         sorts.push_back(millisSince(began));
+        cellsHeld = h.source->cellsHeld();
         auto const first = std::get<std::int64_t>(h.engine.rowIdAt(0));
         auto const firstRow = static_cast<std::size_t>(first - 1);
         began = Clock::now();
@@ -645,6 +717,7 @@ TEST_CASE("interpreter bench: U1 U2 a rows table of 100,000 on the engine", "[.b
     printRow("U1: use and sort on name, call to settled", kRows, spreadOf(sorts));
     printRow("U2: one row renamed, other rows shared", kRows, spreadOf(shared));
     printRow("U2: one row renamed, a fresh decode of every row", kRows, spreadOf(fresh));
+    recordCount("U1: use and sort on name, call to settled", kRows, "cells held", cellsHeld);
 }
 
 TEST_CASE("interpreter bench: U4 memory of a rows table on the engine", "[.benchmark][interpreter]") {
@@ -681,6 +754,10 @@ TEST_CASE("interpreter bench: U4 memory of a rows table on the engine", "[.bench
         h.source->cellsHeld(), heldBytes, static_cast<double>(heldBytes) / (1024.0 * 1024.0),
         kRows * fixture.columns().size(), allBytes, static_cast<double>(allBytes) / (1024.0 * 1024.0));
     static_cast<void>(std::fflush(stdout));
+    constexpr std::string_view kScenario = "U4: memory of a rows table on the engine, 10,000 x 300";
+    recordCount(kScenario, kRows, "cells held", h.source->cellsHeld());
+    recordBytes(kScenario, kRows, "held column bytes", heldBytes);
+    recordBytes(kScenario, kRows, "every column bytes", allBytes);
 }
 
 // B1 as a `rows` table runs it: the engine with no worker, in owner steps of 4 ms, over `ValueRowsSource`, with the
@@ -694,6 +771,7 @@ TEST_CASE("interpreter bench: B1 a rows table's sort and filter in owner steps",
         ui::ValueList const items = listOf(fixtureItems(fixture));
         std::vector<double> results;
         std::vector<double> steps;
+        std::size_t shown = 0;
         for (int run = 0; run < 7; ++run) {
             morph::testing::StepExecutor owner;
             morph::reactive::Runtime runtime{owner};
@@ -722,10 +800,12 @@ TEST_CASE("interpreter bench: B1 a rows table's sort and filter in owner steps",
             owner.runAll();
             results.push_back(millisSince(began));
             REQUIRE(engine.stats().ownerSteps - before.ownerSteps > 1);  // the work ran in steps, not in one call
+            shown = engine.viewRowCount();
             steps.push_back(static_cast<double>(engine.stats().maxOwnerStepMicros) / 1000.0);
         }
         printRow("B1: request to result", rows, spreadOf(results));
         printRow("B1: the longest owner step", rows, spreadOf(steps));
+        recordCount("B1: request to result", rows, "rows after the filter", shown);
     }
 }
 
@@ -743,6 +823,7 @@ TEST_CASE("interpreter bench: U1 U2 split between the source and the engine", "[
     std::vector<double> sort;
     std::vector<double> assign;
     std::vector<double> repair;
+    std::size_t cellsHeld = 0;
     for (int run = 0; run < 7; ++run) {
         RowsOnEngine h{plainColumns({"id", "name", "qty"})};
         h.source->assign(rows);
@@ -750,6 +831,7 @@ TEST_CASE("interpreter bench: U1 U2 split between the source and the engine", "[
         auto began = Clock::now();
         h.source->use("name");
         use.push_back(millisSince(began));
+        cellsHeld = h.source->cellsHeld();
         began = Clock::now();
         h.owner.runAll();
         useSettled.push_back(millisSince(began));
@@ -772,12 +854,13 @@ TEST_CASE("interpreter bench: U1 U2 split between the source and the engine", "[
     printRow("U1 split: setSort(name) to settled", kRows, spreadOf(sort));
     printRow("U2 split: assign of the list with one row renamed, the source matching it", kRows, spreadOf(assign));
     printRow("U2 split: the engine absorbing and repairing it", kRows, spreadOf(repair));
+    recordCount("U1 split: use(name), the source deriving the column's cells", kRows, "cells held", cellsHeld);
 }
 
 // D7: the Shift-click that adds a third key to a settled two-key sort of 100,000 document rows, click to settled.
 // docs/spec/table/table.md, "Performance"; budget 50 ms. Run on a Release build:
 //
-//   morph_ui_table_tests "interpreter bench: a third sort key on 100,000 rows"
+//   morph_bench_interpreter "interpreter bench: a third sort key on 100,000 rows"
 TEST_CASE("interpreter bench: a third sort key on 100,000 rows", "[.benchmark][interpreter]") {
     constexpr std::size_t kRows = 100'000;
     std::string items;
@@ -802,15 +885,18 @@ TEST_CASE("interpreter bench: a third sort key on 100,000 rows", "[.benchmark][i
         "\nD7: a third sort key added from the header to a two-key sort of 100,000 rows, click to settled\n\n"
         "| scenario | rows | median ms | p10-p90 ms |\n|---|---:|---:|---:|");
     std::vector<double> adds;
+    std::size_t realizedRows = 0;
     for (int run = 0; run < 7; ++run) {
         auto const began = Clock::now();
         h.backend.clickHeader(table, 2, ui::HeaderClick::Shift);
         h.settle();
         adds.push_back(millisSince(began));
         REQUIRE(h.backend.prop(table, "sort") == "0:Ascending,1:Ascending,2:Ascending");
+        realizedRows = h.backend.children(table).size();
         h.backend.chooseMenu(table, 2, {"Remove from sort"});  // untimed: back to two keys
         h.settle();
         REQUIRE(h.backend.prop(table, "sort") == "0:Ascending,1:Ascending");
     }
     printRow("D7: Shift-click a third key, click to settled", kRows, spreadOf(adds));
+    recordCount("D7: Shift-click a third key, click to settled", kRows, "realized rows", realizedRows);
 }

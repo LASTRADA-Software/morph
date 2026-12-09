@@ -528,8 +528,6 @@ set(MORPH_UI_TABLE_TEST_SOURCES
     test_ui_cov_i_views_menu.cpp
     test_ui_cov_i_sort_dialog.cpp
     test_ui_table_config.cpp
-    bench_interpreter.cpp
-    bench_mount.cpp
     test_ui_table_row_span.cpp
     test_ui_interpreter_models.cpp
     test_ui_interpreter_table.cpp

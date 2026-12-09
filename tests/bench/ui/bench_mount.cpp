@@ -4,16 +4,18 @@
 // "Table row virtualization — design", Task 0): hidden, so ctest never runs it; run it by tag on
 // a Release build:
 //
-//   morph_ui_table_tests "[.benchmark][mount]"
+//   morph_bench_mount "[.benchmark]"
+//
+// Each scenario writes its wall times and the live reactive nodes and the cell widgets (text and checkbox) the mount
+// holds as benchmark records (tests/bench/bench_harness.hpp) when MORPH_BENCH_OUT is set.
 //
 // Two questions, both load-bearing for that design's Option A (a row's reactive state stays alive
 // for every key in the data; only its widget comes and goes with the viewport):
 //
-// 1. Re-measure the original #1016 repro (a table scaling past ~2,000 rows exhausted memory and
-//    never finished mounting) against current master, which has since merged the #1007 fix (an
-//    O(rows x columns) column-width rescan in the same code path). If that fix already brought the
-//    cost back to roughly linear, the remaining problem is purely the realized-widget count at very
-//    large row counts, not a second compounding defect.
+// 1. Whether the cost of mounting a table is roughly linear in its rows: an O(rows x columns)
+//    column-width rescan in the mount path once made a table past ~2,000 rows exhaust memory and
+//    never finish mounting. If the cost is linear, the remaining problem is purely the
+//    realized-widget count at very large row counts, not a second compounding defect.
 // 2. Whether a row's cost scales mostly with its cell count (the realized widget tree the eager
 //    mount builds for every row today) or is already dominated by fixed per-row overhead regardless
 //    of content, which is the closest approximation this codebase can make today to "scope-only
@@ -25,11 +27,14 @@
 // own cost from any toolkit rendering cost -- a lower bound on what a real backend will cost, not
 // an upper one.
 
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <memory>
 #include <morph/reactive/runtime.hpp>
 #include <morph/reactive/signal.hpp>
@@ -40,6 +45,8 @@
 #include <print>
 #include <string>
 #include <vector>
+
+#include "bench/bench_harness.hpp"
 
 namespace ui = morph::ui;
 
@@ -55,15 +62,12 @@ struct Spread {
     double median = 0;
     double p10 = 0;
     double p90 = 0;
+    std::vector<double> samples;
 };
 
 Spread spreadOf(std::vector<double> samples) {
-    std::ranges::sort(samples);
-    auto const at = [&](double q) {
-        auto const index = static_cast<std::size_t>(std::lround(q * static_cast<double>(samples.size() - 1)));
-        return samples[std::min(index, samples.size() - 1)];
-    };
-    return Spread{.median = at(0.5), .p10 = at(0.1), .p90 = at(0.9)};
+    auto const stats = morph::bench::summarize(samples);
+    return Spread{.median = stats.median, .p10 = stats.p10, .p90 = stats.p90, .samples = std::move(samples)};
 }
 
 int runsFor(std::size_t rows) {
@@ -78,10 +82,16 @@ void printHeader(char const* title) {
                  title);
 }
 
-void printRow(std::string const& scenario, std::size_t rows, Spread const& spread, std::size_t liveNodes) {
+void printRow(std::string const& scenario, std::size_t rows, Spread const& spread, std::size_t liveNodes,
+              std::size_t widgets) {
     std::println("| {} | {} | {:.2f} | {:.2f}-{:.2f} | {} |", scenario, rows, spread.median, spread.p10, spread.p90,
                  liveNodes);
     static_cast<void>(std::fflush(stdout));
+    morph::bench::Case bench{"mount", scenario};
+    bench.param("rows", rows);
+    bench.time("wall", spread.samples);
+    bench.count("live nodes", static_cast<double>(liveNodes));
+    bench.count("widgets", static_cast<double>(widgets));
 }
 
 struct Row {
@@ -103,7 +113,7 @@ std::vector<Row> rowsOf(std::size_t count) {
     return rows;
 }
 
-// Mirrors #1007's own repro shape: one checkbox cell plus two text cells per row -- the realized
+// The shape that exposed the column-width rescan: one checkbox cell plus two text cells per row -- the realized
 // widget tree an eager mount builds today for every row, regardless of whether it is visible.
 ui::Node multiCellTable(std::vector<Row> const& data) {
     return ui::table<Row>(
@@ -132,6 +142,7 @@ void measureMount(std::string const& scenario, std::size_t rows,
     std::vector<Row> const data = rowsOf(rows);
     std::vector<double> samples;
     std::size_t liveNodes = 0;
+    std::size_t widgets = 0;
     for (int run = 0; run < runsFor(rows); ++run) {
         Owner owner;
         Runtime runtime{owner};
@@ -141,17 +152,18 @@ void measureMount(std::string const& scenario, std::size_t rows,
             ui::Mounted const mounted{runtime, backend, build(data)};
             samples.push_back(std::chrono::duration<double, std::milli>(Clock::now() - began).count());
             liveNodes = runtime.core()->liveNodes();
+            widgets = backend.all("Text").size() + backend.all("Checkbox").size();
         }
     }
-    printRow(scenario, rows, spreadOf(samples), liveNodes);
+    printRow(scenario, rows, spreadOf(samples), liveNodes, widgets);
 }
 
 constexpr std::array<std::size_t, 6> kSizes{500, 1000, 2000, 5000, 10000, 20000};
 
 }  // namespace
 
-TEST_CASE("mount benchmark: #1016's repro shape, re-measured on current master", "[.benchmark][mount]") {
-    printHeader("Mounting a multi-cell table (checkbox + 2 text columns per row, #1007/#1016's own repro shape)");
+TEST_CASE("mount benchmark: a multi-cell table", "[.benchmark][mount]") {
+    printHeader("Mounting a multi-cell table (one checkbox cell and two text cells per row)");
     for (std::size_t const rows : kSizes) {
         measureMount("multi-cell (checkbox + 2 text)", rows, multiCellTable);
     }

@@ -277,3 +277,32 @@ if(TARGET morph_wide_table_model)
 else()
     message(WARNING "morph_bench_table is not built: it needs the table test fixtures (MORPH_BUILD_UNIT_TESTS=ON).")
 endif()
+
+# ── The ui layer on the recording backend ────────────────────────────────────
+#
+# The interpreter (a `ui/1` document with a table, a rows table, a collection, the engine behind a rows table) and the
+# table mount, with no toolkit under them, so the figures are the view tree's own cost. Hidden cases, selected by the
+# tag the runner passes. The interpreter's fixtures are the wide-table model's, linked whole.
+add_executable(morph_bench_mount ui/bench_mount.cpp)
+target_link_libraries(morph_bench_mount PRIVATE morph::morph morph_test_main)
+target_include_directories(morph_bench_mount PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+apply_warnings(morph_bench_mount)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_bench_mount ${AF_SANITIZER})
+endif()
+morph_add_benchmark(morph_bench_mount ARGS "[.benchmark]")
+
+if(TARGET morph_wide_table_model)
+    add_executable(morph_bench_interpreter ui/bench_interpreter.cpp)
+    target_link_libraries(morph_bench_interpreter PRIVATE morph::morph morph_test_main
+                          "$<LINK_LIBRARY:WHOLE_ARCHIVE,morph_wide_table_model>")
+    target_include_directories(morph_bench_interpreter PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+    target_compile_options(morph_bench_interpreter PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
+    apply_warnings(morph_bench_interpreter)
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(morph_bench_interpreter ${AF_SANITIZER})
+    endif()
+    morph_add_benchmark(morph_bench_interpreter ARGS "[.benchmark]")
+else()
+    message(WARNING "morph_bench_interpreter is not built: it needs the table test fixtures (MORPH_BUILD_UNIT_TESTS=ON).")
+endif()

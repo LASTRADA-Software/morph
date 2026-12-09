@@ -2904,7 +2904,7 @@ subtracted.
 
 ### Benchmarks: client cache and window
 
-`morph_bench_table` and `morph_ui_table_tests`, `"[.benchmark]"`, beside `bench_interpreter.cpp` and `bench_mount.cpp`.
+`morph_bench_table`, `morph_bench_interpreter` and `morph_bench_mount`, `"[.benchmark]"`.
 
 | Id | Measures | Budget | Catches |
 |---|---|---|---|
