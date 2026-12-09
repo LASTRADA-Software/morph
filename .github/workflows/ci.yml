@@ -1426,6 +1426,11 @@ jobs:
           command -v shellcheck || { echo "::error::shellcheck not found"; exit 1; }
           actionlint -color
 
+      # The benchmark comparison and report tools need no build, only Python,
+      # so they are tested in this job rather than one that compiles.
+      - name: Self-test the benchmark tools
+        run: python3 scripts/bench/test_bench_tools.py
+
   # ── clang-tidy-diff (changed lines only) ──────────────────────────────
 
   clang-tidy:
