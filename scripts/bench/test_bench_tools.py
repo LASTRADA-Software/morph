@@ -119,6 +119,9 @@ class JudgeTest(unittest.TestCase):
         slower = benchlib.judge(old, record(value=20.0, median=20.0, p10=19.0, p90=21.0))
         self.assertEqual((slower.status, slower.gates), ("slower", False))
         self.assertAlmostEqual(slower.ratio, 2.0)
+        tight = record(value=10.2, median=10.2, p10=10.15, p90=10.25)
+        narrow_old = record(value=10.0, median=10.0, p10=9.95, p90=10.05)
+        self.assertEqual(benchlib.judge(narrow_old, tight).status, "noise")  # disjoint, but 2%
         faster = benchlib.judge(old, record(value=5.0, median=5.0, p10=4.8, p90=5.2))
         self.assertEqual(faster.status, "faster")
 

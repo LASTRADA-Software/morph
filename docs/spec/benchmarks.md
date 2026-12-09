@@ -102,7 +102,7 @@ suite. How a pair is judged depends on `kind`:
 |---|---|
 | `count` | any change is reported; worse than `old` (beyond `tolerance` if the line has one) is a **regression** |
 | `size` | as `count` |
-| `time`, `rate` | the ratio of medians; **noise** when the two `p10..p90` intervals overlap, otherwise faster or slower. With one sample on either side there is no interval: within 5% is noise, beyond it is **one sample**, unjudged |
+| `time`, `rate` | the ratio of medians; **noise** when the two `p10..p90` intervals overlap or the medians differ by less than 3%, otherwise faster or slower. With one sample on either side there is no interval: within 5% is noise, beyond it is **one sample**, unjudged |
 
 Wall time is recorded and reported and never gates: on a shared or hosted
 runner a wall time moves with the neighbours, and a gate loose enough to hold

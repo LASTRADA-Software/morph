@@ -26,6 +26,12 @@ STAT_FIELDS = ("n", "min", "p10", "median", "p90", "max", "mean", "stddev")
 # direction nobody could defend.
 SINGLE_SAMPLE_NOISE_BAND = 0.05
 
+# The smallest change in a time or rate that is ever called a direction. Two
+# runs of one binary on one machine move their medians by a few percent with
+# p10..p90 intervals that do not overlap, because a dozen samples give tight
+# intervals; below this effect size a disjoint interval is still noise.
+MIN_TIME_EFFECT = 0.03
+
 
 class BenchFormatError(ValueError):
     """A result file that does not follow schema 1."""
@@ -175,6 +181,8 @@ def judge(old: dict | None, new: dict | None) -> Verdict:
 
     # time and rate: never gate.
     old_spread, new_spread = _spread(old), _spread(new)
+    if old_spread and new_spread and ratio is not None and abs(ratio - 1.0) < MIN_TIME_EFFECT:
+        return Verdict("noise", ratio, False)
     if old_spread and new_spread:
         overlaps = old_spread[0] <= new_spread[1] and new_spread[0] <= old_spread[1]
         if overlaps:
