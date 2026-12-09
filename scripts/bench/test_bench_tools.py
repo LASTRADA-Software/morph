@@ -25,7 +25,9 @@ sys.path.insert(0, str(HERE))
 
 import benchlib  # noqa: E402
 import compare  # noqa: E402
+import pr_gate  # noqa: E402
 import report  # noqa: E402
+import results_branch  # noqa: E402
 import run  # noqa: E402
 
 
@@ -169,6 +171,15 @@ class CompareTest(unittest.TestCase):
         self.assertIn("a \\| b", text)
         self.assertIn("added", text)
 
+    def test_counts_only_drops_time_rows_but_keeps_counts(self):
+        slower = record(run="r2", value=30.0, median=30.0, p10=29.0, p90=31.0, case="slow one")
+        text, _ = compare.compare([count(8), record(case="slow one")], [count(9, run="r2"), slower], counts_only=True)
+        self.assertIn("allocations", text)
+        self.assertNotIn("slow one", text)
+        self.assertIn("1 slower", text)
+        shown, _ = compare.compare([count(8), record(case="slow one")], [count(9, run="r2"), slower])
+        self.assertIn("slow one", shown)
+
     def test_unreadable_input_exits_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "bad.jsonl"
@@ -258,6 +269,172 @@ class RunTest(unittest.TestCase):
             result = subprocess.run([sys.executable, str(HERE / "run.py"), tmp], capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 2)
             self.assertIn("MORPH_BUILD_BENCHMARKS", result.stderr)
+
+
+class PrGateTest(unittest.TestCase):
+    def run_gate(self, d: Path, baseline: Path, new: Path) -> tuple[int, str, str]:
+        summary = d / "summary.md"
+        out = subprocess.run(
+            [sys.executable, str(HERE / "pr_gate.py"), "--baseline", str(baseline), "--new", str(new),
+             "--summary", str(summary)],
+            capture_output=True, text=True, check=False)
+        return out.returncode, out.stdout, summary.read_text(encoding="utf-8") if summary.exists() else ""
+
+    def test_a_count_regression_fails_and_names_the_series(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            base = write_jsonl(d, "base.jsonl", [count(8, case="the hot path"), record()])
+            new = write_jsonl(d, "new.jsonl", [count(9, case="the hot path", run="r2"), record(run="r2")])
+            status, stdout, summary = self.run_gate(d, base, new)
+            self.assertEqual(status, 1)
+            self.assertIn("the hot path", summary)
+            self.assertIn("regression", summary)
+            self.assertIn("::error", stdout)
+
+    def test_no_change_and_a_slower_time_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            base = write_jsonl(d, "base.jsonl", [count(8), record()])
+            slower = record(run="r2", value=30.0, median=30.0, p10=29.0, p90=31.0)
+            new = write_jsonl(d, "new.jsonl", [count(8, run="r2"), slower])
+            status, stdout, summary = self.run_gate(d, base, new)
+            self.assertEqual(status, 0)
+            self.assertNotIn("::error", stdout)
+            self.assertIn("1 slower", summary)
+
+    def test_a_missing_or_empty_baseline_passes_loudly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            new = write_jsonl(d, "new.jsonl", [count(9)])
+            empty = d / "empty.jsonl"
+            empty.write_text("", encoding="utf-8")
+            for baseline in (d / "absent.jsonl", empty):
+                status, stdout, summary = self.run_gate(d, baseline, new)
+                self.assertEqual(status, 0)
+                self.assertIn("::warning", stdout)
+                self.assertIn("No baseline", summary)
+
+    def test_an_unreadable_baseline_is_an_error_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            bad = d / "bad.jsonl"
+            bad.write_text("{not json\n", encoding="utf-8")
+            new = write_jsonl(d, "new.jsonl", [count(9)])
+            self.assertEqual(self.run_gate(d, bad, new)[0], 2)
+
+
+class ResultsBranchTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.d = Path(self.tmp.name)
+        self.bare = self.d / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(self.bare)], check=True)
+
+    def run_file(self, name: str, **overrides) -> Path:
+        return write_jsonl(self.d, name, [count(8, **overrides), record(**overrides)])
+
+    def files(self) -> list[str]:
+        out = subprocess.run(["git", "-C", str(self.bare), "ls-tree", "-r", "--name-only", "bench-results"],
+                             capture_output=True, text=True, check=True)
+        return out.stdout.split()
+
+    def commits(self) -> list[str]:
+        out = subprocess.run(["git", "-C", str(self.bare), "log", "--format=%an|%s", "bench-results"],
+                             capture_output=True, text=True, check=True)
+        return out.stdout.splitlines()
+
+    def test_fetch_from_a_remote_without_the_branch_finds_nothing(self):
+        out = self.d / "base.jsonl"
+        self.assertIsNone(results_branch.fetch_latest(str(self.bare), "bench-results", out))
+        self.assertFalse(out.exists())
+
+    def test_an_unreachable_remote_is_an_error_not_an_absent_branch(self):
+        with self.assertRaises(results_branch.BranchError):
+            results_branch.fetch_latest(str(self.d / "nowhere.git"), "bench-results", self.d / "base.jsonl")
+
+    def test_publish_creates_an_orphan_branch_then_appends_and_fetch_returns_the_newest(self):
+        first = self.run_file("a.jsonl", run="r1", timestamp="2026-12-09T03:00:00Z")
+        second = self.run_file("b.jsonl", run="r2", timestamp="2026-12-10T03:00:00Z")
+        self.assertEqual(results_branch.publish(str(self.bare), "bench-results", first, "20261209T030000Z-aaa"), 1)
+        self.assertEqual(self.files(), ["report/index.html", "results/20261209T030000Z-aaa.jsonl"])
+        self.assertEqual(results_branch.publish(str(self.bare), "bench-results", second, "20261210T030000Z-bbb"), 1)
+        self.assertEqual(self.files(), ["report/index.html", "results/20261209T030000Z-aaa.jsonl",
+                                        "results/20261210T030000Z-bbb.jsonl"])
+        log = self.commits()
+        self.assertEqual(len(log), 2)
+        self.assertTrue(all(line.startswith("github-actions[bot]|") for line in log))
+        root = subprocess.run(["git", "-C", str(self.bare), "rev-list", "--max-parents=0", "bench-results"],
+                              capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(len(root), 1)
+        out = self.d / "base.jsonl"
+        self.assertEqual(results_branch.fetch_latest(str(self.bare), "bench-results", out), "20261210T030000Z-bbb.jsonl")
+        self.assertEqual(out.read_text(encoding="utf-8"), second.read_text(encoding="utf-8"))
+
+    def test_the_report_covers_only_the_newest_runs(self):
+        for day in (1, 2, 3):
+            path = self.run_file(f"r{day}.jsonl", run=f"run{day}", commit=f"{day}" * 12,
+                                 timestamp=f"2026-12-0{day}T03:00:00Z")
+            results_branch.publish(str(self.bare), "bench-results", path, f"2026120{day}T030000Z-c{day}", keep=2)
+        html = subprocess.run(["git", "-C", str(self.bare), "show", "bench-results:report/index.html"],
+                              capture_output=True, text=True, check=True).stdout
+        self.assertIn("222222222222"[:7], html)
+        self.assertIn("333333333333"[:7], html)
+        self.assertNotIn("1111111", html)
+
+    def test_a_push_that_loses_a_race_is_rebuilt_on_the_new_tip(self):
+        results_branch.publish(str(self.bare), "bench-results", self.run_file("a.jsonl", run="r1"), "20261209T030000Z-aaa")
+        mine = self.run_file("m.jsonl", run="r3", timestamp="2026-12-11T03:00:00Z")
+        rival = self.run_file("c.jsonl", run="r2", timestamp="2026-12-10T03:00:00Z")
+        raced = []
+
+        def rival_pushes_first():
+            if not raced:
+                raced.append(True)
+                results_branch.publish(str(self.bare), "bench-results", rival, "20261210T030000Z-bbb")
+
+        attempts = results_branch.publish(str(self.bare), "bench-results", mine, "20261211T030000Z-ccc",
+                                          on_before_push=rival_pushes_first)
+        self.assertEqual(attempts, 2)
+        self.assertEqual(self.files(), ["report/index.html", "results/20261209T030000Z-aaa.jsonl",
+                                        "results/20261210T030000Z-bbb.jsonl", "results/20261211T030000Z-ccc.jsonl"])
+        self.assertEqual(len(self.commits()), 3)
+
+    def test_two_runs_racing_to_create_the_branch_both_land(self):
+        mine = self.run_file("m.jsonl", run="r2", timestamp="2026-12-10T03:00:00Z")
+        rival = self.run_file("c.jsonl", run="r1", timestamp="2026-12-09T03:00:00Z")
+        raced = []
+
+        def rival_creates_it():
+            if not raced:
+                raced.append(True)
+                results_branch.publish(str(self.bare), "bench-results", rival, "20261209T030000Z-aaa")
+
+        attempts = results_branch.publish(str(self.bare), "bench-results", mine, "20261210T030000Z-bbb",
+                                          on_before_push=rival_creates_it)
+        self.assertEqual(attempts, 2)
+        self.assertEqual(len(self.files()), 3)
+
+    def test_a_push_that_keeps_losing_gives_up(self):
+        path = self.run_file("a.jsonl", run="r0")
+        counter = []
+
+        def always_beaten():
+            counter.append(1)
+            results_branch.publish(str(self.bare), "bench-results", self.run_file(f"x{len(counter)}.jsonl", run=f"x{len(counter)}"),
+                                   f"2026120{len(counter)}T030000Z-x")
+
+        with self.assertRaises(results_branch.BranchError):
+            results_branch.publish(str(self.bare), "bench-results", path, "20261220T030000Z-zzz", attempts=2,
+                                   on_before_push=lambda: always_beaten() if len(counter) < 2 else None)
+
+    def test_a_file_the_reader_would_refuse_is_not_published(self):
+        bad = self.d / "bad.jsonl"
+        bad.write_text("{not json\n", encoding="utf-8")
+        with self.assertRaises(benchlib.BenchFormatError):
+            results_branch.publish(str(self.bare), "bench-results", bad, "20261209T030000Z-aaa")
+        out = subprocess.run(["git", "-C", str(self.bare), "branch", "--list"], capture_output=True, text=True, check=True)
+        self.assertEqual(out.stdout.strip(), "")
 
 
 if __name__ == "__main__":
