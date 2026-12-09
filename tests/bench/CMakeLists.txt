@@ -327,3 +327,17 @@ if(TARGET morph_wide_table_model)
 else()
     message(WARNING "morph_bench_interpreter is not built: it needs the table test fixtures (MORPH_BUILD_UNIT_TESTS=ON).")
 endif()
+
+# ── The reactive graph ───────────────────────────────────────────────────────
+#
+# Dependency tracking over k sources and the teardown of N observers of one signal: the totals and the time per source
+# and per observer, which is flat down a sweep when the cost is linear. Hidden cases, selected by the tag the runner
+# passes.
+add_executable(morph_bench_reactive reactive/bench_reactive.cpp)
+target_link_libraries(morph_bench_reactive PRIVATE morph::morph morph_test_main)
+target_include_directories(morph_bench_reactive PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+apply_warnings(morph_bench_reactive)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_bench_reactive ${AF_SANITIZER})
+endif()
+morph_add_benchmark(morph_bench_reactive ARGS "[.benchmark]")
