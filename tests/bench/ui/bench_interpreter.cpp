@@ -79,6 +79,13 @@ std::size_t leafWidgets(Harness const& h) {
     return widgets;
 }
 
+// How many entries of the backend's operation log begin with @p verb (`set`, `move`, `create`, `destroy`).
+std::size_t operationsOf(Harness const& h, std::string_view verb) {
+    return static_cast<std::size_t>(std::ranges::count_if(h.backend.log(), [verb](std::string const& entry) {
+        return entry.starts_with(verb) && entry[verb.size()] == ' ';
+    }));
+}
+
 }  // namespace
 
 TEST_CASE("interpreter bench: mount a document with a table", "[.benchmark][interpreter]") {
@@ -493,6 +500,10 @@ TEST_CASE("interpreter bench: a collection of 20,000 rows: mount, sort, one row 
     std::vector<double> edits;
     std::size_t realizedRows = 0;
     std::size_t callsSent = 0;
+    std::size_t sortOperations = 0;
+    std::size_t sortMoves = 0;
+    std::size_t sortWrites = 0;
+    std::size_t sortCreates = 0;
     for (int run = 0; run < 7; ++run) {
         Harness h;
         auto const screen = h.mount(kDocument);
@@ -503,11 +514,16 @@ TEST_CASE("interpreter bench: a collection of 20,000 rows: mount, sort, one row 
         REQUIRE_FALSE(h.backend.children(table).empty());
         realizedRows = h.backend.children(table).size();
 
+        h.backend.clearLog();
         began = Clock::now();
         h.backend.clickHeader(table, 1, ui::HeaderClick::Plain);  // Name
         h.settle();
         sorts.push_back(millisSince(began));
         REQUIRE(h.backend.prop(table, "sort") == "1:Ascending");
+        sortOperations = h.backend.log().size();
+        sortMoves = operationsOf(h, "move");
+        sortWrites = operationsOf(h, "set");
+        sortCreates = operationsOf(h, "create");
 
         std::string const key = h.backend.prop(h.backend.children(table).front(), "rowKey");
         h.backend.click(h.byTestId("Button", "rowAction_Lims_DeleteSample_" + key));
@@ -526,6 +542,13 @@ TEST_CASE("interpreter bench: a collection of 20,000 rows: mount, sort, one row 
     printRow("U5: one row edited (the list reloaded), reply to settled", kRows, spreadOf(edits));
     recordCount("U5: mount (the list's reply to settled)", kRows, "realized rows", realizedRows);
     recordCount("U5: one row edited (the list reloaded), reply to settled", kRows, "calls sent", callsSent);
+    // What the sort asks of the backend: the table realizes a window of rows, so the sort rewrites those rows' cells
+    // and reorders none of 20,000 children.
+    std::string const sortScenario = "U5: sort on Name from the header, click to settled";
+    recordCount(sortScenario, kRows, "backend operations", sortOperations);
+    recordCount(sortScenario, kRows, "backend child moves", sortMoves);
+    recordCount(sortScenario, kRows, "backend property writes", sortWrites);
+    recordCount(sortScenario, kRows, "backend widgets created", sortCreates);
 }
 
 namespace {
