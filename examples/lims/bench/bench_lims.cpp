@@ -288,7 +288,8 @@ void benchResultFlow(World const& world, std::size_t samples) {
     FlowResults results;
     std::vector<std::string> names;
     for (int run = 0; run < kWarmup + kFlowRuns; ++run) {
-        std::int64_t const sampleId = lims::bench::writeSample(world, 900000 + static_cast<std::size_t>(run), 0, true);
+        std::int64_t const sampleId = lims::bench::writeSample(world, 900000 + static_cast<std::size_t>(run),
+                                                               {.results = 0, .inProgress = true});
         auto const began = Clock::now();
         ScreenHarness harness{limsApp(),        std::string{lims::screens::kResults},
                               RigMode::Local,   paramsFor(lims::screens::kResults, sampleId),
@@ -336,7 +337,8 @@ void benchPublishFlow(World const& world, std::size_t samples) {
     FlowResults results;
     std::vector<std::string> names;
     for (int run = 0; run < kWarmup + kFlowRuns; ++run) {
-        std::int64_t const sampleId = lims::bench::writeSample(world, 800000 + static_cast<std::size_t>(run), 2, true);
+        std::int64_t const sampleId = lims::bench::writeSample(world, 800000 + static_cast<std::size_t>(run),
+                                                               {.results = 2, .inProgress = true});
         ScreenHarness harness{limsApp(),        std::string{lims::screens::kLifecycle},
                               RigMode::Local,   paramsFor(lims::screens::kLifecycle, sampleId),
                               asUser(),         "expanded",

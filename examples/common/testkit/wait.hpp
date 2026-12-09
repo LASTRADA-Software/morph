@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <concepts>
+#include <cstdint>
 #include <exception>
 #include <memory>
 #include <morph/core/completion.hpp>
@@ -56,7 +57,7 @@ template <std::predicate Pred>
 }
 
 /// @brief How a wait on a `MainThreadExecutor` steps its owner.
-enum class PumpMode {
+enum class PumpMode : std::uint8_t {
     /// Runs the owner in 10 ms slices, blocking for posted work. What the tests use: their conditions were written
     /// against this granularity, and a slice gives work posted from other threads time to land.
     Sliced,

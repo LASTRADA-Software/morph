@@ -12,23 +12,27 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <chrono>
-#include <concepts>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
-#include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <ctime>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
-#if !defined(_WIN32)
+#ifndef _WIN32
 #include <unistd.h>
 #endif
 
@@ -133,7 +137,7 @@ inline std::string hostName() {
     if (auto const* raw = envRaw("MORPH_BENCH_HOST"); raw != nullptr && *raw != '\0') {
         return raw;
     }
-#if defined(_WIN32)
+#ifdef _WIN32
     return envOr("COMPUTERNAME", "unknown");
 #else
     std::string buffer(256, '\0');
@@ -147,6 +151,8 @@ inline std::string hostName() {
 #endif
 }
 
+// `#elifdef` is C++23 preprocessor syntax the rest of the tree avoids, so these chains keep `#elif defined`.
+// NOLINTBEGIN(readability-use-concise-preprocessor-directives)
 inline std::string compilerString() {
 #if defined(__clang__)
     return "clang " + std::to_string(__clang_major__) + "." + std::to_string(__clang_minor__) + "." +
@@ -172,11 +178,12 @@ inline char const* osName() {
     return "unknown";
 #endif
 }
+// NOLINTEND(readability-use-concise-preprocessor-directives)
 
 inline std::string timestampUtc() {
     auto const now = std::time(nullptr);
     std::tm utc{};
-#if defined(_WIN32)
+#ifdef _WIN32
     gmtime_s(&utc, &now);
 #else
     gmtime_r(&now, &utc);
@@ -192,10 +199,10 @@ inline void escapeInto(std::string& out, std::string_view text) {
         auto const c = static_cast<unsigned char>(raw);
         switch (c) {
             case '"':
-                out += "\\\"";
+                out += R"(\")";
                 break;
             case '\\':
-                out += "\\\\";
+                out += R"(\\)";
                 break;
             case '\n':
                 out += "\\n";
@@ -208,9 +215,7 @@ inline void escapeInto(std::string& out, std::string_view text) {
                 break;
             default:
                 if (c < 0x20) {
-                    char buffer[8];
-                    std::snprintf(buffer, sizeof buffer, "\\u%04x", static_cast<unsigned>(c));
-                    out += buffer;
+                    out += std::format("\\u{:04x}", static_cast<unsigned>(c));
                 } else {
                     out += raw;
                 }
@@ -230,24 +235,15 @@ inline void appendNumber(std::string& out, double value) {
         out += '0';
         return;
     }
-    char buffer[40];
-    std::snprintf(buffer, sizeof buffer, "%.17g", value);
-    // Prefer the shorter spelling when it round-trips.
-    for (int digits = 6; digits < 17; ++digits) {
-        char shorter[40];
-        std::snprintf(shorter, sizeof shorter, "%.*g", digits, value);
-        if (std::strtod(shorter, nullptr) == value) {
-            std::snprintf(buffer, sizeof buffer, "%s", shorter);
-            break;
-        }
-    }
-    out += buffer;
+    std::array<char, 32> buffer{};
+    auto const [end, error] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
+    out.append(buffer.data(), error == std::errc{} ? end : buffer.data());
 }
 
 }  // namespace detail
 
 /// What a record's gate bounds.
-enum class GateKind { Max, Min };
+enum class GateKind : std::uint8_t { Max, Min };
 
 /// One metric's identity and everything about it that is not the samples.
 struct Metric {
@@ -295,7 +291,7 @@ inline std::string toJsonLine(Metric const& metric, Stamp const& stamp) {
     using detail::appendString;
     auto const stats = summarize(metric.samples);
     bool const single = stats.n <= 1;
-    std::string out = "{\"schema\":1,\"suite\":";
+    std::string out = R"({"schema":1,"suite":)";
     appendString(out, metric.suite);
     out += ",\"case\":";
     appendString(out, metric.caseName);
@@ -308,7 +304,8 @@ inline std::string toJsonLine(Metric const& metric, Stamp const& stamp) {
     out += ",\"better\":";
     appendString(out, metric.better);
     out += ",\"value\":";
-    appendNumber(out, single ? (metric.samples.empty() ? 0.0 : metric.samples.front()) : stats.median);
+    double const firstSample = metric.samples.empty() ? 0.0 : metric.samples.front();
+    appendNumber(out, single ? firstSample : stats.median);
     out += ",\"n\":" + std::to_string(stats.n);
     if (!single) {
         auto const field = [&](char const* name, double v) {
@@ -344,7 +341,7 @@ inline std::string toJsonLine(Metric const& metric, Stamp const& stamp) {
         out += '}';
     }
     if (metric.gate) {
-        out += metric.gate->first == GateKind::Max ? ",\"gate\":{\"max\":" : ",\"gate\":{\"min\":";
+        out += metric.gate->first == GateKind::Max ? R"(,"gate":{"max":)" : R"(,"gate":{"min":)";
         appendNumber(out, metric.gate->second);
         out += '}';
     }
@@ -473,7 +470,7 @@ public:
 
 private:
     void write(std::string const& metric, std::string const& unit, char const* kind, char const* better,
-              std::vector<double> samples, std::optional<double> tolerance) {
+               std::vector<double> samples, std::optional<double> tolerance) {
         auto const gate = std::exchange(_gate, std::nullopt);
         if (samples.empty()) {
             return;
@@ -482,16 +479,16 @@ private:
         if (path == nullptr || *path == '\0') {
             return;
         }
-        Metric record{.suite = _suite,
-                      .caseName = _case,
-                      .metric = metric,
-                      .unit = unit,
-                      .kind = kind,
-                      .better = better,
-                      .samples = std::move(samples),
-                      .tolerance = tolerance,
-                      .params = _params,
-                      .gate = gate};
+        Metric const record{.suite = _suite,
+                            .caseName = _case,
+                            .metric = metric,
+                            .unit = unit,
+                            .kind = kind,
+                            .better = better,
+                            .samples = std::move(samples),
+                            .tolerance = tolerance,
+                            .params = _params,
+                            .gate = gate};
         appendToOut(toJsonLine(record, currentStamp()));
     }
 

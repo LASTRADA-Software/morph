@@ -164,7 +164,8 @@ int run() {
                 strandBase = strandRate;
                 poolBase = poolRate;
             }
-            for (auto const& [label, rates] : {std::pair{"strands", &strandRates}, std::pair{"bare pool", &poolRates}}) {
+            for (auto const& [label, rates] :
+                 {std::pair{"strands", &strandRates}, std::pair{"bare pool", &poolRates}}) {
                 ::morph::bench::Case{"exec", std::format("{} scaling", label)}
                     .param("threads", threads)
                     .param("body", body.name)

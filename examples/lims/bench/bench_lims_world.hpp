@@ -6,30 +6,30 @@
 
 #pragma once
 
+#include <unistd.h>
+
 #include <Lightweight/SqlConnection.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <memory>
-#include <exception>
 #include <morph/client/source.hpp>
 #include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/session/session.hpp>
-#include <optional>
-#include <stdexcept>
-#include <thread>
-#include <utility>
 #include <morph/util/rational.hpp>
+#include <optional>
+#include <print>
+#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unistd.h>
-
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "bench/bench_harness.hpp"
@@ -111,10 +111,8 @@ inline void defineLab(World& world) {
     {
         As const anna{std::string{kUser}};
         lims::OrgModel org;
-        org.execute(lims::AssignRole{.principal = "tech",
-                                     .role = lims::LimsRole::Analyst,
-                                     .company = lims::test::seededCompany(),
-                                     .site = {}});
+        org.execute(lims::AssignRole{
+            .principal = "tech", .role = lims::LimsRole::Analyst, .company = lims::test::seededCompany(), .site = {}});
     }
     As const tech{"tech"};
     lims::AnalysisCatalogModel catalog;
@@ -130,26 +128,33 @@ inline void defineLab(World& world) {
     }
 }
 
+/// How far along a written sample is.
+struct SampleShape {
+    /// How many results it carries; 0 leaves it just received.
+    std::size_t results = 0;
+    /// Whether work has started on it, which result capture needs.
+    bool inProgress = false;
+};
+
 /// One sample, written through its own actions as the bench analyst `tech`.
 /// @param world The world.
 /// @param index A number that varies the sample.
-/// @param results How many results it carries; 0 leaves it just received.
-/// @param inProgress Whether work has started on it, which result capture needs.
+/// @param shape How far along it is.
 /// @return The sample's id.
-inline std::int64_t writeSample(World const& world, std::size_t index, std::size_t results, bool inProgress) {
+inline std::int64_t writeSample(World const& world, std::size_t index, SampleShape shape) {
     As const tech{"tech"};
     lims::SampleModel model;
     auto const sample = model.execute(lims::RegisterSample{.siteId = lims::test::seededSite(),
-                                                           .clientId = world.clients[index % world.clients.size()],
+                                                           .clientId = world.clients.at(index % world.clients.size()),
                                                            .reference = "BN-" + std::to_string(index)});
     model.execute(lims::ReceiveSample{});
-    if (inProgress || results > 0) {
+    if (shape.inProgress || shape.results > 0) {
         model.execute(lims::StartWork{});
     }
-    for (std::size_t result = 0; result < results; ++result) {
+    for (std::size_t result = 0; result < shape.results; ++result) {
         model.execute(lims::CaptureConcentration{
-            .analysisVersionId = world.analyses[(index + result) % world.analyses.size()],
-            .value = reading(static_cast<std::int64_t>(1000 + ((index * 37 + result * 11) % 9000)))});
+            .analysisVersionId = world.analyses.at((index + result) % world.analyses.size()),
+            .value = reading(static_cast<std::int64_t>(1000 + (((index * 37) + (result * 11)) % 9000)))});
     }
     return *sample.id;
 }
@@ -162,7 +167,7 @@ inline std::size_t grow(World& world, std::size_t count) {
     std::size_t actions = 0;
     constexpr std::size_t kResults = 3;
     for (std::size_t index = 0; index < count; ++index) {
-        static_cast<void>(writeSample(world, world.extraSamples + index, kResults, true));
+        static_cast<void>(writeSample(world, world.extraSamples + index, {.results = kResults, .inProgress = true}));
         actions += 3 + kResults;
     }
     world.extraSamples += count;
@@ -188,7 +193,7 @@ public:
     /// @return The action's result.
     /// @throws The action's own failure, or `std::runtime_error` when it does not finish within 30 s.
     template <typename Model, typename Action>
-    typename morph::model::ActionTraits<Action>::Result call(Action action) {
+    morph::model::ActionTraits<Action>::Result call(Action action) {
         using Result = morph::model::ActionTraits<Action>::Result;
         morph::bridge::BridgeHandler<Model> handler{_bridge, &_owner};
         std::optional<Result> answer;
@@ -235,8 +240,8 @@ inline void verifyAll(std::int64_t sampleId) {
     }
 }
 
-/// How many samples the second pass of a benchmark adds: `MORPH_LIMS_BENCH_EXTRA`, 2000 when unset. 0 repeats the first
-/// pass on the same data, which shows what the first pass alone changes.
+/// How many samples the second pass of a benchmark adds: `MORPH_LIMS_BENCH_EXTRA`, 2000 when unset. 0 repeats the
+/// first pass on the same data, which shows what the first pass alone changes.
 /// @return The number of samples.
 inline std::size_t extraSamplesWanted() {
     // NOLINTNEXTLINE(concurrency-mt-unsafe): read before any thread of the benchmark exists.
@@ -262,8 +267,7 @@ inline OpenTimes openWorld(World& world) {
     };
     OpenTimes times;
     world.store = chooseStore();
-    std::printf("lims bench: database %s\nlims bench: connection %s\n", world.store.location.c_str(),
-                world.store.connection.c_str());
+    std::println("lims bench: database {}\nlims bench: connection {}", world.store.location, world.store.connection);
     auto began = Clock::now();
     Lightweight::SqlConnection::SetDefaultConnectionString(Lightweight::SqlConnectionString{world.store.connection});
     world.keeper = std::make_unique<Lightweight::SqlConnection>();
@@ -279,7 +283,7 @@ inline OpenTimes openWorld(World& world) {
     ::unsetenv("LIMS_SCENARIO");
     began = Clock::now();
     defineLab(world);
-    world.openSample = writeSample(world, 700000, 3, true);
+    world.openSample = writeSample(world, 700000, {.results = 3, .inProgress = true});
     times.lab = since(began);
     return times;
 }

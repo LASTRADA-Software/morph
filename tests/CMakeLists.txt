@@ -661,6 +661,12 @@ add_executable(morph_bench_harness_tests test_bench_harness.cpp)
 target_link_libraries(morph_bench_harness_tests PRIVATE morph_test_main)
 target_include_directories(morph_bench_harness_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 apply_warnings(morph_bench_harness_tests)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_bench_harness_tests ${AF_SANITIZER})
+endif()
+if(AF_COVERAGE)
+    apply_coverage(morph_bench_harness_tests)
+endif()
 catch_discover_tests(morph_bench_harness_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
 
 # ── Two-binary journal-path skew test ───────────────────────────────────────

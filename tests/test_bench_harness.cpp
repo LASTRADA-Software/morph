@@ -2,8 +2,8 @@
 //
 // The benchmark harness's statistics and its JSON Lines record writer.
 
-#include <catch2/catch_approx.hpp>
 #include <algorithm>
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <filesystem>
@@ -44,7 +44,7 @@ Metric timeMetric(std::vector<double> samples) {
 }
 
 void setOut(char const* value) {
-#if defined(_WIN32)
+#ifdef _WIN32
     _putenv_s("MORPH_BENCH_OUT", value);
 #else
     // The test cases run on one thread and no other thread reads the environment.
@@ -95,16 +95,16 @@ TEST_CASE("bench harness: one sample has no spread", "[bench_harness]") {
 
 TEST_CASE("bench harness: a record carries every required field", "[bench_harness]") {
     auto const line = morph::bench::toJsonLine(timeMetric({1, 2, 3, 4, 5}), fixedStamp());
-    for (auto const* field : {"schema", "suite", "case", "metric", "unit", "kind", "better", "value", "n", "min",
-                              "p10", "median", "p90", "max", "mean", "stddev", "run", "commit", "build_type",
-                              "compiler", "os", "host", "timestamp"}) {
+    for (auto const* field : {"schema", "suite",  "case",       "metric",   "unit", "kind", "better",   "value",
+                              "n",      "min",    "p10",        "median",   "p90",  "max",  "mean",     "stddev",
+                              "run",    "commit", "build_type", "compiler", "os",   "host", "timestamp"}) {
         CHECK(contains(line, std::string{"\""} + field + "\":"));
     }
     CHECK(contains(line, "\"schema\":1"));
     CHECK(contains(line, "\"value\":3"));
     CHECK(line.front() == '{');
     CHECK(line.back() == '}');
-    CHECK(line.find('\n') == std::string::npos);
+    CHECK_FALSE(line.contains('\n'));
 }
 
 TEST_CASE("bench harness: strings are escaped", "[bench_harness]") {

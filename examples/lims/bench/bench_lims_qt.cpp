@@ -79,8 +79,7 @@ LocalApp limsApp() {
 LocalSetup asUser() { return LocalSetup{.db = {}, .user = std::string{lims::bench::kUser}}; }
 
 ParamMap paramsFor(std::string_view screen, std::int64_t sampleId) {
-    if (screen == lims::screens::kLifecycle || screen == lims::screens::kResults ||
-        screen == lims::screens::kSample) {
+    if (screen == lims::screens::kLifecycle || screen == lims::screens::kResults || screen == lims::screens::kSample) {
         return ParamMap{{"sampleId", Value{sampleId}}};
     }
     return {};
@@ -190,7 +189,8 @@ public:
     }
 
     [[nodiscard]] QQuickItem* find(std::string_view testId) {
-        return findItem(*_window.contentItem(), QString::fromUtf8(testId.data(), static_cast<qsizetype>(testId.size())));
+        return findItem(*_window.contentItem(),
+                        QString::fromUtf8(testId.data(), static_cast<qsizetype>(testId.size())));
     }
 
     [[nodiscard]] QQuickItem& require(std::string_view testId) {
@@ -343,9 +343,9 @@ void benchNavigationFlow(World const& world, std::size_t samples) {
         static_cast<void>(rig.settle(Clock::now()));
         static_cast<void>(rig.frame());
         Flow flow{rig};
-        for (std::string_view const target : {lims::screens::kCompanies, lims::screens::kAccess,
-                                              lims::screens::kIgnition, lims::screens::kAbout,
-                                              lims::screens::kRegister}) {
+        for (std::string_view const target :
+             {lims::screens::kCompanies, lims::screens::kAccess, lims::screens::kIgnition, lims::screens::kAbout,
+              lims::screens::kRegister}) {
             std::string const id{target};
             flow.step(
                 "open " + id, [&] { rig.click("nav_" + id); }, [&rig, id] { return rig.mounted().back() == id; });
@@ -360,7 +360,8 @@ void benchNavigationFlow(World const& world, std::size_t samples) {
 void benchLifecycleFlow(World const& world, std::size_t samples) {
     FlowResults results;
     for (int run = 0; run < kWarmup + kFlowRuns; ++run) {
-        std::int64_t const sampleId = lims::bench::writeSample(world, 600000 + static_cast<std::size_t>(run), 2, true);
+        std::int64_t const sampleId = lims::bench::writeSample(world, 600000 + static_cast<std::size_t>(run),
+                                                               {.results = 2, .inProgress = true});
         QtRig rig{limsApp(), std::string{lims::screens::kLifecycle}, paramsFor(lims::screens::kLifecycle, sampleId),
                   asUser()};
         static_cast<void>(rig.settle(Clock::now()));
@@ -385,7 +386,8 @@ void benchLifecycleFlow(World const& world, std::size_t samples) {
 void benchCaptureFlow(World const& world, std::size_t samples) {
     FlowResults results;
     for (int run = 0; run < kWarmup + kFlowRuns; ++run) {
-        std::int64_t const sampleId = lims::bench::writeSample(world, 500000 + static_cast<std::size_t>(run), 0, true);
+        std::int64_t const sampleId = lims::bench::writeSample(world, 500000 + static_cast<std::size_t>(run),
+                                                               {.results = 0, .inProgress = true});
         QtRig rig{limsApp(), std::string{lims::screens::kResults}, paramsFor(lims::screens::kResults, sampleId),
                   asUser()};
         static_cast<void>(rig.settle(Clock::now()));

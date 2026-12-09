@@ -672,8 +672,7 @@ TEST_CASE("bench: RemoteServer dispatch throughput and latency", "[bench]") {
         latency.time("latency_p99", p99s);
     }
     for (std::size_t slot = 0; slot < kConcurrencies.size(); ++slot) {
-        ::morph::bench::Case throughput{"dispatch",
-                                        "remote execute, throughput"};
+        ::morph::bench::Case throughput{"dispatch", "remote execute, throughput"};
         throughput.param("concurrency", kConcurrencies.at(slot));
         if (slot == 0) {
             throughput.gateMin(minThroughput);
