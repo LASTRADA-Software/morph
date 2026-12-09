@@ -52,7 +52,7 @@ CSS = """
 --strip:light-dark(#1240e0,#1a33a8);--strip-ink:#ffffff;--strip-muted:light-dark(#d4ddff,#b9c6ff);
 --cobalt:light-dark(#1240e0,#6d8bff);--cobalt-soft:light-dark(#c3d0fb,#2b3a78);
 --neutral:light-dark(#b9bfd2,#3c4466);--info-bg:light-dark(#e6ecfe,#1a2550);
---loose:light-dark(#e8b04a,#b8862c);--wide:light-dark(#cf4f24,#ff7a4d);--wide-ink:light-dark(#b23f17,#ff8a61);--loose-ink:light-dark(#8a5a00,#e8b04a);--plat2:light-dark(#c2410c,#fb923c)}
+--loose:light-dark(#e8b04a,#b8862c);--wide:light-dark(#cf4f24,#ff7a4d);--wide-ink:light-dark(#b23f17,#ff8a61);--loose-ink:light-dark(#8a5a00,#e8b04a);--plat2:light-dark(#c2410c,#fb923c);--good:light-dark(#0a7d1d,#4cd36a);--warn:light-dark(#b25a00,#f0a050);--bad:light-dark(#c42b2c,#ff6b6b)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -94,20 +94,29 @@ h2{font-size:21px;line-height:1.2;letter-spacing:-.01em;margin:0 0 4px;font-weig
 .track{position:relative;height:14px;border-left:1px solid var(--faint)}
 .bar{position:absolute;top:2px;height:10px;border-radius:2px}
 .bar.plat{background:var(--cobalt)}
-.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.scard{margin:0;border:1px solid var(--rule);border-radius:8px;padding:12px 12px 6px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
-.scard figcaption{font-size:14px;line-height:1.3}
-.scard figcaption small{display:block;color:var(--faint);font-size:13px;margin-top:2px}
-.scard .grow{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-.scard .grow .sw{margin-right:6px;vertical-align:-1px}
-.scard svg{display:block;max-width:100%;height:auto;margin-top:auto}
-.scard.flat ul{margin:0;padding:0;list-style:none;font-size:14px;display:grid;gap:6px}
-.scard.flat li small{display:block;color:var(--faint);font-size:13px}
+.sgrid{display:grid;gap:34px}
+.sblock .shead{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+.sblock h3{margin:0;font-size:18px;font-weight:650;letter-spacing:-.01em}
+.sfig{position:relative;min-height:300px;margin:4px 0 10px}
+.sfig svg{position:absolute;inset:0;display:block}
 .schip b{font-size:14px;color:var(--faint)}
-svg .ln{fill:none;stroke-width:2;stroke-linejoin:round}
-svg .ln-native{stroke:var(--cobalt)}svg .ln-other{stroke:var(--plat2)}
-svg .pt{stroke:var(--bg);stroke-width:1.5}svg .pt.ln-native{fill:var(--cobalt)}svg .pt.ln-other{fill:var(--plat2)}
-.sw.ln-native{background:var(--cobalt)}.sw.ln-other{background:var(--plat2)}
+svg .grid{stroke:var(--rule);stroke-width:1}
+svg .guide{stroke:var(--muted);stroke-width:1.25;stroke-dasharray:5 4}
+.sfig svg .axis-label{font-size:12px}
+svg .guide-label{fill:var(--muted);font-size:12px;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg .sl{fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;opacity:.85}
+svg .sl.other{stroke-dasharray:6 3}
+svg .sl.v-good{stroke:var(--good)}svg .sl.v-warn{stroke:var(--warn)}svg .sl.v-bad{stroke:var(--bad)}
+svg .se{stroke:var(--bg);stroke-width:1.5}svg .se.v-good{fill:var(--good)}svg .se.v-warn{fill:var(--warn)}svg .se.v-bad{fill:var(--bad)}
+.sblock.picking svg [data-line]{opacity:.12}
+.sblock.picking svg [data-line].on{opacity:1;stroke-width:3.5}
+.sblock.picking tr[data-line].on td{background:var(--zone)}
+.sw.v-good{background:var(--good)}.sw.v-warn{background:var(--warn)}.sw.v-bad{background:var(--bad)}.sw.v-none{background:var(--neutral)}
+.v-good-text{color:var(--good)}.v-warn-text{color:var(--warn)}.v-bad-text{color:var(--bad);font-weight:600}.v-none-text{color:var(--faint)}
+table.srank td small{display:block;color:var(--faint);font-size:13px}
+table.srank a{color:var(--ink);text-decoration:none}
+table.srank a:hover{text-decoration:underline}
+table.srank tr[data-line]{cursor:default}
 .empty-line{color:var(--muted);font-size:14px;margin:4px 0 0}
 details.more{margin-top:12px;font-size:14px}
 details.more summary{cursor:pointer;color:var(--cobalt)}
@@ -235,8 +244,94 @@ SCRIPT = """
     row.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
     row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
   });
+  const scalingData = JSON.parse((document.getElementById('scaling') || {textContent: '[]'}).textContent);
+  const NS = 'http://www.w3.org/2000/svg';
+  const fmtX = (v) => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/[.]0$/, '') + 'k' : String(+v.toPrecision(3));
+  const ticks = (lo, hi) => {
+    const out = [];
+    for (let p = Math.floor(Math.log10(lo)); p <= Math.ceil(Math.log10(hi)); p++) {
+      for (const m of [1, 2, 5]) {
+        const v = m * 10 ** p;
+        if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v);
+      }
+    }
+    return out;
+  };
+  const drawScaling = (fig) => {
+    const group = scalingData[+fig.dataset.group];
+    const W = fig.clientWidth;
+    if (!W || !group) return;
+    const H = W < 560 ? 300 : 440;
+    const m = {l: 52, r: W < 560 ? 64 : 92, t: 14, b: 40};
+    const speed = group.kind === 'speedup';
+    let xMax = 1, yMin = 1, yMax = 1;
+    for (const ln of group.lines) for (const [x, y] of ln.points) {
+      xMax = Math.max(xMax, x); yMin = Math.min(yMin, y); yMax = Math.max(yMax, y);
+    }
+    yMax = Math.max(yMax, xMax) * 1.15;
+    yMin = Math.min(yMin, speed ? 0.5 : 1) / 1.25;
+    const lx = (v) => m.l + (W - m.l - m.r) * Math.log(v) / Math.log(xMax);
+    const ly = (v) => m.t + (H - m.t - m.b) * (1 - (Math.log(v) - Math.log(yMin)) / (Math.log(yMax) - Math.log(yMin)));
+    const parts = [];
+    for (const v of ticks(yMin, yMax)) {
+      parts.push(`<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${ly(v)}" y2="${ly(v)}"/>`,
+                 `<text class="axis-label" x="${m.l - 6}" y="${ly(v) + 3}" text-anchor="end">×${fmtX(v)}</text>`);
+    }
+    for (const v of ticks(1, xMax)) {
+      parts.push(`<text class="axis-label" x="${lx(v)}" y="${H - m.b + 16}" text-anchor="middle">×${fmtX(v)}</text>`);
+    }
+    parts.push(`<text class="axis-label" x="${W - m.r}" y="${H - 4}" text-anchor="end">${group.name}, relative to the smallest</text>`);
+    const guides = speed ? [[1, 'perfect speed-up'], [0, 'no gain']] : [[0, 'flat'], [1, 'linear'], [2, 'quadratic']];
+    for (const [k, label] of guides) {
+      // The guide runs from ×1 until it leaves the plot.
+      const xEnd = Math.min(xMax, k > 0 ? yMax ** (1 / k) : xMax);
+      parts.push(`<line class="guide" x1="${lx(1)}" y1="${ly(1)}" x2="${lx(xEnd)}" y2="${ly(xEnd ** k)}"/>`);
+      const tx = lx(xEnd) + 4, ty = ly(xEnd ** k);
+      parts.push(`<text class="guide-label" x="${tx}" y="${Math.max(m.t + 8, ty + 4)}">${label}</text>`);
+    }
+    for (const ln of group.lines) {
+      const d = ln.points.map(([x, y]) => `${lx(x).toFixed(1)},${ly(y).toFixed(1)}`).join(' ');
+      parts.push(`<polyline class="sl v-${ln.verdict}${ln.platform === 'native' ? '' : ' other'}" data-line="${ln.id}" points="${d}"/>`);
+      const [x, y] = ln.points[ln.points.length - 1];
+      parts.push(`<circle class="se v-${ln.verdict}" data-line="${ln.id}" cx="${lx(x)}" cy="${ly(y)}" r="3"/>`);
+    }
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', W); svg.setAttribute('height', H);
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = parts.join('');
+    fig.replaceChildren(svg);
+    fig.style.height = H + 'px';
+  };
+  const describe = (group, ln) => {
+    const vals = ln.values.map(([x, v]) => `<tr><td class=k>${fmtX(x)}</td><td>${(+v.toPrecision(4)).toLocaleString('en')} ${ln.unit === 'count' ? '' : ln.unit}</td></tr>`).join('');
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    return `<div class="t">${esc(ln.case)}</div><div>${esc(ln.metric)}${ln.rest ? ' (' + esc(ln.rest) + ')' : ''}, ${esc(ln.platform)}</div>`
+         + `<div><b>${esc(ln.growth)}</b> ${esc(ln.fit)} ${esc(ln.text)}</div><table>${vals}</table>`;
+  };
+  const highlight = (block, id) => {
+    block.classList.toggle('picking', id !== null);
+    for (const el of block.querySelectorAll('[data-line]')) el.classList.toggle('on', el.dataset.line === id);
+  };
+  for (const fig of document.querySelectorAll('.sfig')) {
+    new ResizeObserver(() => drawScaling(fig)).observe(fig);
+    const block = fig.closest('.sblock');
+    const group = scalingData[+fig.dataset.group];
+    block.addEventListener('pointerover', (e) => {
+      const el = e.target.closest('[data-line]');
+      if (!el) return;
+      highlight(block, el.dataset.line);
+      if (el.closest('.sfig')) {
+        const ln = group.lines.find((l) => String(l.id) === el.dataset.line);
+        if (ln) { tip.innerHTML = describe(group, ln); tip.classList.add('on'); place(e); }
+      }
+    });
+    block.addEventListener('pointerleave', () => { highlight(block, null); tip.classList.remove('on'); });
+    block.addEventListener('pointerout', (e) => {
+      if (e.target.closest('.sfig [data-line]') && !e.relatedTarget?.closest?.('.sfig [data-line]')) tip.classList.remove('on');
+    });
+  }
   const schips = [...document.querySelectorAll('.schip')];
-  const scards = [...document.querySelectorAll('.scard')];
+  const scards = [...document.querySelectorAll('.sblock')];
   const pick = (name) => {
     for (const chip of schips) chip.setAttribute('aria-pressed', String(chip.dataset.suite === name));
     for (const card of scards) card.classList.toggle('hidden', card.dataset.suite !== name);
@@ -447,9 +542,8 @@ def overview(all_series: list[Series], tips: Tips) -> str:
             f'<div class="keys">{buttons}</div><div class="map">{"".join(rows)}</div></div></section>')
 
 
-SCALE_W = 280
-SCALE_H = 132
-SCALE_PAD = (34, 10, 22, 8)  # left, right, bottom, top
+SPEEDUP_PARAMS = ("threads", "concurrency")
+RANK_SHOWN = 8  # ranking rows shown before the rest fold away, worst first
 
 
 def compact_number(value: float) -> str:
@@ -474,133 +568,138 @@ def exponent(points: list[tuple[float, float]]) -> float | None:
 
 
 def scaling_families(all_series: list[Series]) -> dict:
-    """Series that differ only in one numeric parameter, keyed by everything else; platforms share a family."""
+    """Series that differ only in one numeric parameter, keyed by everything else, one line per platform."""
     families: dict = {}
     for s in all_series:
         params = s.record.get("params", {})
         for name, value in params.items():
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
                 continue
             rest = benchlib.params_label({k: v for k, v in params.items() if k not in (name, "platform")})
-            key = (s.key[0], s.key[1], s.key[2], name, rest)
-            families.setdefault(key, {}).setdefault(s.platform or "native", []).append((float(value), s))
-    out = {}
-    for key, lines in families.items():
-        lines = {p: sorted(pts, key=lambda t: t[0]) for p, pts in lines.items()}
-        if max(len({x for x, _ in pts}) for pts in lines.values()) >= 3:
-            out[key] = lines
-    return out
+            key = (s.key[0], s.key[1], s.key[2], name, rest, s.platform or "native")
+            families.setdefault(key, []).append((float(value), s))
+    return {key: sorted(pts, key=lambda t: t[0]) for key, pts in families.items()
+            if len({x for x, _ in pts}) >= 3}
 
 
-def growth_text(record: dict, name: str, pts: list[tuple[float, Series]]) -> str:
-    (x0, s0), (x1, s1) = pts[0], pts[-1]
-    y0, y1 = float(s0.record["value"]), float(s1.record["value"])
-    span = f"×{x1 / x0:g} {name}" if x0 > 0 else f"{compact_number(x0)} to {compact_number(x1)} {name}"
-    if y0 == y1:
-        return f"flat over {span}"
-    if y0 <= 0:
-        return f"{compact_number(y0)} to {compact_number(y1)} over {span}"
-    text = f"×{y1 / y0:.3g} over {span}"
-    if record["kind"] == "rate" and record["better"] == "higher" and name in ("threads", "concurrency") and x0 > 0:
-        text += f", {(y1 / y0) / (x1 / x0) * 100:.0f}% of linear"
-    else:
-        b = exponent([(x, float(s.record["value"])) for x, s in pts])
-        if b is not None:
-            text += f", n^{b:.2f}"
-    return text
+def per_item(metric: str, name: str) -> bool:
+    """A cost per one unit of the size itself (wall per row, by rows) should stay flat as the size grows.
+
+    A cost per something else (sources read per run, by sources) is a total for one operation, so it may grow.
+    """
+    words = metric.lower().replace("_", " ").split()
+    unit = name.lower().rstrip("s")
+    return any(word == "per" and index + 1 < len(words) and words[index + 1].rstrip("s") == unit
+               for index, word in enumerate(words))
 
 
-def scaling_card(key: tuple, lines: dict, tips: Tips) -> str:
-    suite, case, metric, name, rest = key
-    xs = sorted({x for pts in lines.values() for x, _ in pts})
-    ys = [float(s.record["value"]) for pts in lines.values() for _, s in pts]
-    unit = next(iter(lines.values()))[0][1].record["unit"]
-    log_x = xs[0] > 0 and xs[-1] / xs[0] >= 8
-    log_y = min(ys) > 0 and max(ys) / min(ys) >= 8
-    left, right, bottom, top = SCALE_PAD
-    pw, ph = SCALE_W - left - right, SCALE_H - top - bottom
-
-    def tx(v: float) -> float:
-        lo, hi = (math.log(xs[0]), math.log(xs[-1])) if log_x else (xs[0], xs[-1])
-        t = (math.log(v) if log_x else v) - lo
-        return round(left + (pw * t / (hi - lo) if hi > lo else pw / 2), 1)
-
-    y_lo, y_hi = min(ys), max(ys)
-    if not log_y:
-        # A linear axis starts at zero when the data sit above it, so a doubling looks like one.
-        if y_lo >= 0:
-            y_lo = 0.0
-        if y_hi == y_lo:
-            y_hi = y_lo + 1.0
-
-    def ty(v: float) -> float:
-        lo, hi = (math.log(y_lo), math.log(y_hi)) if log_y else (y_lo, y_hi)
-        t = (math.log(v) if log_y else v) - lo
-        return round(top + ph - (ph * t / (hi - lo) if hi > lo else ph / 2), 1)
-
-    parts = [f'<line class="axis" x1="{left}" x2="{SCALE_W - right}" y1="{top + ph}" y2="{top + ph}"/>',
-             f'<line class="axis" x1="{left}" x2="{left}" y1="{top}" y2="{top + ph}"/>',
-             f'<text class="axis-label" x="{left - 4}" y="{top + 8}" text-anchor="end">{esc(compact_number(y_hi))}</text>',
-             f'<text class="axis-label" x="{left - 4}" y="{top + ph}" text-anchor="end">{esc(compact_number(y_lo))}</text>']
-    step = max(1, math.ceil(len(xs) / 6))
-    for index, x in enumerate(xs):
-        if index % step == 0 or index == len(xs) - 1:
-            parts.append(f'<text class="axis-label" x="{tx(x)}" y="{SCALE_H - 6}" text-anchor="middle">'
-                         f'{esc(compact_number(x))}</text>')
-    summaries = []
-    for number, (platform, pts) in enumerate(sorted(lines.items(), key=lambda kv: kv[0] != "native")):
-        css = "ln-native" if platform == "native" else "ln-other"
-        coords = " ".join(f"{tx(x)},{ty(float(s.record['value']))}" for x, s in pts)
-        parts.append(f'<polyline class="ln {css}" points="{coords}"/>')
-        for x, s in pts:
-            tip = tips.add(f'<div class="t">{esc(case)}</div><table><tr><td class=k>{esc(name)}</td>'
-                           f'<td>{esc(compact_number(x))}</td></tr><tr><td class=k>{esc(metric)}</td>'
-                           f'<td>{esc(fmt(s.record["value"], unit, s.record["kind"]))}</td></tr>'
-                           + (f'<tr><td class=k>platform</td><td>{esc(platform)}</td></tr>' if len(lines) > 1 else "")
-                           + "</table>")
-            parts.append(f'<circle class="pt {css}" cx="{tx(x)}" cy="{ty(float(s.record["value"]))}" r="3.5" '
-                         f'data-tip="{tip}"/>')
-        label = f'<span class="sw {css}"></span>{esc(platform)}: ' if len(lines) > 1 else ""
-        summaries.append(f"<div>{label}{esc(growth_text(pts[0][1].record, name, pts))}</div>")
-    scales = ("log–log" if log_x and log_y else "log x" if log_x else "log y" if log_y else "linear")
-    return (f'<figure class="scard" data-suite="{esc(suite)}"><figcaption><b>{esc(case)}</b>'
-            f'<small>{esc(metric)} ({esc(unit)}) by {esc(name)}{esc(", " + rest) if rest else ""}, {scales}</small>'
-            f'</figcaption><div class="grow">{"".join(summaries)}</div>'
-            f'<svg width="{SCALE_W}" height="{SCALE_H}" viewBox="0 0 {SCALE_W} {SCALE_H}" role="img" '
-            f'aria-label="{esc(case)}: {esc(metric)} by {esc(name)}">{"".join(parts)}</svg></figure>')
+def scaling_line(key: tuple, pts: list) -> dict:
+    suite, case, metric, name, rest, platform = key
+    record = pts[0][1].record
+    values = [float(s.record["value"]) for _, s in pts]
+    x0, v0 = pts[0][0], values[0]
+    speedup = record["kind"] == "rate" and record["better"] == "higher" and name in SPEEDUP_PARAMS
+    line = {"case": case, "metric": metric, "rest": rest, "platform": platform, "unit": record["unit"],
+            "sizes": f"{compact_number(pts[0][0])} to {compact_number(pts[-1][0])}",
+            "values": [[x, v] for (x, _), v in zip(pts, values)], "row": pts[-1][1].row_id,
+            "drawn": v0 > 0 and min(values) > 0 and len(set(values)) > 1}
+    if v0 <= 0 or min(values) <= 0:
+        line.update(verdict="none", text="zero at some size" if len(set(values)) > 1 else "zero at every size",
+                    growth="", fit="")
+        return line
+    # A rate that is not a speed-up is drawn as its inverse, a time per operation, so lower is better throughout.
+    if record["kind"] == "rate" and not speedup:
+        values = [1 / v for v in values]
+        v0 = values[0]
+    line["points"] = [[x / x0, v / v0] for (x, _), v in zip(pts, values)]
+    growth = values[-1] / v0
+    span = pts[-1][0] / x0
+    if speedup:
+        share = growth / span
+        line.update(verdict="good" if share >= 0.7 else "warn" if share >= 0.35 else "bad",
+                    text=f"{share * 100:.0f}% of linear", growth=f"×{growth:.3g} at ×{span:g}", fit="")
+        return line
+    b = exponent([(x, v) for (x, _), v in zip(pts, values)]) or 0.0
+    expected = 0.0 if per_item(metric, name) else 1.0
+    excess = b - expected
+    # n log n over a hundredfold range fits a slope of about 1.1 to 1.25, so a sort stays good.
+    shape = ("flat" if abs(b) < 0.1 else "falls" if b < 0 else "sublinear" if b < 0.9
+             else "linear" if b <= 1.1 else "about n log n" if b <= 1.25 else "superlinear")
+    line.update(verdict="good" if excess <= 0.25 else "warn" if excess <= 0.5 else "bad",
+                text=shape + (", expected flat" if expected == 0 and excess > 0.1 else ""),
+                growth=f"×{compact_number(growth)} at ×{span:g}", fit=f"n^{b:.2f}", excess=round(excess, 3))
+    return line
 
 
 def scaling(all_series: list[Series], tips: Tips) -> str:
     families = scaling_families(all_series)
     if not families:
         return ""
-    by_suite: dict[str, list] = {}
+    groups: dict[tuple, list[dict]] = {}
     for key in sorted(families):
-        by_suite.setdefault(key[0], []).append(key)
-    first = max(by_suite, key=lambda suite: len(by_suite[suite]))
+        line = scaling_line(key, families[key])
+        record = families[key][0][1].record
+        speedup = record["kind"] == "rate" and record["better"] == "higher" and key[3] in SPEEDUP_PARAMS
+        groups.setdefault((key[0], key[3], "speedup" if speedup else "cost"), []).append(line)
+    by_suite: dict[str, int] = {}
+    for suite, _, _ in groups:
+        by_suite[suite] = by_suite.get(suite, 0) + 1
+    biggest = max(by_suite, key=lambda suite: sum(len(v) for k, v in groups.items() if k[0] == suite))
     chips = "".join(
-        f'<button type="button" class="key schip" data-suite="{esc(suite)}" aria-pressed="{str(suite == first).lower()}">'
-        f'{esc(suite)} <b>{len(keys)}</b></button>' for suite, keys in sorted(by_suite.items()))
-    def flat(key: tuple) -> bool:
-        return len({float(s.record["value"]) for pts in families[key].values() for _, s in pts}) == 1
+        f'<button type="button" class="key schip" data-suite="{esc(suite)}" aria-pressed="{str(suite == biggest).lower()}">'
+        f'{esc(suite)} <b>{sum(len(v) for k, v in groups.items() if k[0] == suite)}</b></button>'
+        for suite in sorted(by_suite))
+    order = {"bad": 0, "warn": 1, "good": 2, "none": 3}
+    blocks, data = [], []
+    for index, ((suite, name, kind), lines) in enumerate(sorted(groups.items())):
+        lines.sort(key=lambda ln: (order[ln["verdict"]], -ln.get("excess", 0), ln["case"]))
+        for number, ln in enumerate(lines):
+            ln["id"] = number
+        counts = {v: sum(ln["verdict"] == v for ln in lines) for v in ("good", "warn", "bad")}
+        if kind == "speedup":
+            title = f"Throughput by {name}"
+            note = ("Each line is a throughput divided by its throughput at the fewest " + name + ". The diagonal is a "
+                    "perfect speed-up, the flat line no gain at all. Good is at least 70% of linear, poor under 35%.")
+        else:
+            title = f"Cost by {name}"
+            note = ("Each line is a cost divided by its cost at the smallest size, against the size divided by the "
+                    "smallest size, on log scales; rates are drawn as time per operation. Compare the slopes with the "
+                    "guides: flat, linear, quadratic. Good is a total that grows no faster than n log n and a cost per "
+                    "item that stays flat; borderline is up to half a power steeper, poor is steeper still.")
+        tally = ", ".join(f"{counts[v]} {label}" for v, label in (("bad", "poor"), ("warn", "borderline"), ("good", "good"))
+                          if counts[v])
+        def rank_row(ln: dict) -> str:
+            return (
+            f'<tr data-line="{ln["id"]}"><td><span class="sw v-{ln["verdict"]}"></span></td>'
+            f'<td><a class="jump" href="#{ln["row"]}">{esc(ln["case"])}</a><small>{esc(ln["metric"])}'
+            f'{esc(" (" + ln["rest"] + ")") if ln["rest"] else ""}</small></td>'
+            f'<td>{esc(ln["platform"])}</td><td class="num">{esc(ln["sizes"])}</td>'
+            f'<td class="num">{esc(ln["growth"])}</td><td class="num">{esc(ln["fit"])}</td>'
+            f'<td class="v-{ln["verdict"]}-text">{esc(ln["text"])}</td></tr>')
 
-    cards = "".join(scaling_card(key, families[key], tips) for key in sorted(families) if not flat(key))
-    for suite, keys in sorted(by_suite.items()):
-        constant = [key for key in keys if flat(key)]
-        if not constant:
-            continue
-        items = "".join(
-            f"<li><b>{esc(fmt(next(iter(families[k].values()))[0][1].record['value'], next(iter(families[k].values()))[0][1].record['unit']))}</b> "
-            f"{esc(k[2])} in {esc(k[1])}<small> by {esc(k[3])}{esc(', ' + k[4]) if k[4] else ''}</small></li>"
-            for k in constant)
-        cards += (f'<figure class="scard flat" data-suite="{esc(suite)}"><figcaption><b>The same at every size</b>'
-                  f'<small>{len(constant)} series that do not change with their size</small></figcaption>'
-                  f'<ul>{items}</ul></figure>')
-    note = ("Each card is one case measured at several sizes: threads, rows, connections, screens, observers. "
-            "The growth line reads the smallest size against the largest; n^1 grows in proportion to the size, "
-            "n^0 stays flat. For a throughput by threads it gives the share of linear speed-up.")
+        rows = "".join(rank_row(ln) for ln in lines[:RANK_SHOWN])
+        head = (f'<tr><th></th><th>case</th><th>platform</th><th class="num">{esc(name)}</th>'
+                f'<th class="num">growth</th><th class="num">fit</th><th>reading</th></tr>')
+        blocks.append(
+            f'<div class="sblock" data-suite="{esc(suite)}"><div class="shead"><h3>{esc(suite)}: {esc(title)}</h3>'
+            f'<span class="tally">{len(lines)} lines: {esc(tally)}</span></div><p class="note">{esc(note)}</p>'
+            f'<div class="sfig" data-group="{index}"></div>'
+            f'<div class="scroll"><table class="srank"><thead>{head}</thead><tbody>{rows}</tbody></table></div>'
+            + (f'<details class="more"><summary>The other {len(lines) - RANK_SHOWN} lines</summary><div class="scroll">'
+               f'<table class="srank"><thead>{head}</thead><tbody>{"".join(rank_row(ln) for ln in lines[RANK_SHOWN:])}'
+               f'</tbody></table></div></details>' if len(lines) > RANK_SHOWN else "")
+            + '</div>')
+        data.append({"kind": kind, "name": name, "lines": [
+            {k: ln[k] for k in ("id", "case", "metric", "rest", "platform", "verdict", "text", "growth", "fit")}
+            | {"points": ln.get("points", []), "values": ln["values"], "unit": ln["unit"]}
+            for ln in lines if ln["drawn"]]})
+    payload = json.dumps(data).replace("</", "<\\/")
+    note = ("Every case measured at three or more sizes: threads, rows, connections, screens, observers. One chart per "
+            "category and parameter puts all its cases on the same scale, so a steep line stands out next to the guides. "
+            "Hover a line or a row to pick it out.")
     return (f'<section class="band"><div class="wrap"><h2>Scaling</h2><p class="note">{note}</p>'
-            f'<div class="keys">{chips}</div><div class="sgrid" data-first="{esc(first)}">{cards}</div></div></section>')
+            f'<div class="keys">{chips}</div><div class="sgrid" data-first="{esc(biggest)}">{"".join(blocks)}</div>'
+            f'</div></section><script type="application/json" id="scaling">{payload}</script>')
 
 
 def widest_spreads(all_series: list[Series]) -> str:

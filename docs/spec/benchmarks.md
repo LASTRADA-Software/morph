@@ -301,13 +301,21 @@ verdicts.
   sample), which is how far one run of it can be trusted. A key filters the
   squares and the tables; a square jumps to its row.
 - **Scaling**: every case measured at three or more values of one numeric
-  parameter (threads, rows, connections, screens, observers) gets a small chart
-  of the metric against that parameter, one category at a time, with native and
-  other platforms on the same axes. Each chart states the growth from the
-  smallest size to the largest and the log-log slope (`n^1` grows in
-  proportion, `n^0` stays flat); a throughput by threads or concurrency states
-  its share of linear speed-up instead. Series that are the same at every size
-  are listed together rather than drawn.
+  parameter (threads, rows, connections, screens, observers, sources). One large
+  chart per category and parameter puts all its cases on the same log-log axes:
+  each line is the metric divided by its value at the smallest size, against
+  the size divided by the smallest size, with dashed guides for flat, linear and
+  quadratic. Rates are drawn as time per operation, except a throughput by
+  threads or concurrency, which gets its own chart of speed-up against the
+  perfect-speed-up diagonal. Each line is coloured by a reading:
+  - a total is good up to a fitted slope of 1.25 (n log n over a hundredfold
+    range fits about 1.1 to 1.25), borderline up to 1.5, poor beyond;
+  - a cost per one unit of the size itself (`wall per row`, by rows) is
+    expected flat, with the same margins above 0;
+  - a speed-up is good from 70% of linear, poor under 35%.
+  A ranking under each chart lists the lines worst first, with the sizes, the
+  growth, the fitted slope and the reading. Native and other platforms share a
+  chart; other platforms are dashed.
 - **Widest spreads**: the timings one run says least about.
 - **Against native**: where a series was also measured with a `platform`
   parameter, that platform's time over native time for the same case, with the

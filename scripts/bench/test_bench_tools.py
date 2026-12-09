@@ -200,8 +200,8 @@ class ReportTest(unittest.TestCase):
         self.assertIn("40.0%", page)
 
     def test_the_report_never_compares(self):
-        page = report.render([record(), count(8)], "t")
-        for word in ("regression", "baseline", "verdict", 'class="chip'):
+        page = report.render([record(), count(8)], "t").split("<script")[0]
+        for word in ("regression", "baseline run", "verdict", 'class="chip'):
             self.assertNotIn(word, page)
 
     def test_two_commits_are_refused(self):
@@ -224,10 +224,20 @@ class ReportTest(unittest.TestCase):
     def test_a_case_measured_at_several_sizes_gets_a_scaling_card(self):
         sizes = [record(value=v, median=v, p10=v, p90=v, params={"rows": n}) for n, v in ((1000, 1.0), (10000, 10.0), (100000, 100.0))]
         page = report.render(sizes, "t")
-        self.assertIn('class="scard"', page)
+        self.assertIn('class="sblock"', page)
         self.assertIn("n^1.00", page)
+        self.assertIn("linear", page)
         two_sizes = report.render(sizes[:2], "t")
-        self.assertNotIn('class="scard"', two_sizes)  # two points are a line, not a scaling
+        self.assertNotIn('class="sblock"', two_sizes)  # two points are a line, not a scaling
+
+    def test_a_cost_per_item_that_grows_is_marked_poor(self):
+        sizes = [record(metric="time per connection", value=v, median=v, p10=v, p90=v, params={"connections": n})
+                 for n, v in ((10, 1.0), (100, 10.0), (1000, 100.0))]
+        page = report.render(sizes, "t")
+        self.assertIn("expected flat", page)
+        self.assertIn("v-bad-text", page)
+        per_run = [dict(r, metric="sources read per run") for r in sizes]
+        self.assertNotIn("expected flat", report.render(per_run, "t"))  # one run reads every source
 
     def test_hostile_text_is_escaped(self):
         page = report.render([record(case="<script>alert(1)</script>")], "t")
