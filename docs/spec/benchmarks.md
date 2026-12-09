@@ -176,6 +176,96 @@ what a gate reads. `compare.py --gate` exits 1 when any count regressed and
 A series present on one side only is listed as added or removed, never
 silently dropped.
 
+## WebAssembly
+
+Two legs run the benchmark code in WebAssembly: the table engine's cases under Node, and the Qt Quick pages of
+`tests/qt_quick/wasm` in a headless browser. Both write the same schema-1 records.
+
+**Toolchain.** Emscripten 4.0.7 and Qt 6.10.0 (the desktop `gcc_64` kit as `QT_HOST_PATH`, and `wasm_singlethread`)
+are the versions the demo workflow uses, and Qt for WebAssembly is built against exactly that Emscripten. A machine
+with none of it sets it up in one directory, with no system-wide install:
+
+```sh
+python3 -m venv tc/venv && tc/venv/bin/pip install aqtinstall playwright
+git clone --depth 1 https://github.com/emscripten-core/emsdk tc/emsdk && tc/emsdk/emsdk install 4.0.7 && tc/emsdk/emsdk activate 4.0.7
+tc/venv/bin/aqt install-qt linux desktop 6.10.0 linux_gcc_64 -O tc/qt -m qtwebsockets
+tc/venv/bin/aqt install-qt all_os wasm 6.10.0 wasm_singlethread -O tc/qt -m qtwebsockets
+PLAYWRIGHT_BROWSERS_PATH=tc/browsers tc/venv/bin/playwright install chromium
+source tc/emsdk/emsdk_env.sh      # before every Emscripten or Qt-wasm configure and build
+```
+
+`wasm_run.py` runs under the venv's Python (it needs Playwright; the other scripts need nothing) with
+`PLAYWRIGHT_BROWSERS_PATH` set to the same directory.
+
+**The table engine under Node.** `morph_bench_table` is the native table benchmark, built with Emscripten
+(`tests/bench/CMakeLists.txt` stops after it: the other benchmarks need a thread pool). It links with
+`NODERAWFS`, so the harness appends to `MORPH_BENCH_OUT` on the real file system, and `run.py` runs a manifest entry
+whose path ends in `.js` under `node`.
+
+```sh
+emcmake cmake -S . -B build-node -G Ninja -DCMAKE_BUILD_TYPE=Release -DMORPH_BUILD_TESTS=ON \
+      -DMORPH_BUILD_EXAMPLES=OFF -DMORPH_BUILD_BENCHMARKS=ON
+cmake --build build-node --target morph_bench_table
+python3 scripts/bench/run.py build-node -o wasm-table.jsonl
+python3 scripts/bench/compare.py native.jsonl wasm-table.jsonl      # the factor, wasm / native
+```
+
+The harness adds the param `platform=wasm` to every record of a program compiled with Emscripten, and its `os` is
+`wasm`. The suite stays `table`: it is the same scenario, so the two platforms sit next to each other in a report,
+and a native record, which has no `platform` param, keeps the identity it always had, so no native history is
+orphaned. `compare.py` pairs by identity, so the two files' series do not meet by default. `--drop-param platform`
+removes that param from both sides before pairing, which turns the comparison into native (old) against WebAssembly
+(new): the ratio column is the factor, and a time never gates. Cases that need threads are tagged `[threads]` and
+are not run.
+
+**The Qt Quick pages.** `wide_rows_baseline` and `u8_scrolls` print their records to the browser console, one JSON
+object per line, through the harness's console sink (`MORPH_BENCH_OUT=-`, which the page sets itself since a
+browser has no environment). The suite is `qt-quick-wasm`. `scripts/bench/wasm_run.py` serves the build tree over
+HTTP, opens each page in Chromium, reads the console, stamps the records with the run, commit and host, and writes
+them.
+
+```sh
+$QT/wasm_singlethread/bin/qt-cmake -S . -B build-qt -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel \
+      -DQT_HOST_PATH=$QT/gcc_64 -DMORPH_BUILD_EXAMPLES=OFF -DMORPH_BUILD_TESTS=ON \
+      -DMORPH_BUILD_QT=ON -DMORPH_BUILD_QT_QUICK=ON
+cmake --build build-qt --target wide_rows_baseline u8_scrolls
+python3 scripts/bench/wasm_run.py build-qt -o wasm-qt.jsonl --build-type MinSizeRel
+```
+
+| Case | Metrics |
+|---|---|
+| `first frame: <page>` | `since_navigation` (fetch, compile and instantiate the module, then the first frame) and `since_main` (time) |
+| `<table>: mount` | `mount` (time, one sample), `realized_rows` (count) |
+| `U1: rows 20000`, `U2: rows 20000` | `handler` (click to the end of the owner's work) and `frame` (click to the frame showing the result), time, one sample each; no record when the first row did not change |
+| each scroll | `work` (per-frame work, one sample per frame, `gate` at the p50 budget of 8 ms) and `interval` (time between two swapped frames) |
+
+Each page reports `failed:` for a guard of its own, for an exception that escapes `main` and for a stall of two
+minutes without a frame (a scene that did not change swaps no frame, so a step that waits for one asks the window to
+render). `--echo` prints every console line.
+
+A page that writes no record, whose guard prints a `failed:` line, or that does not print `done` within the
+timeout makes `wasm_run.py` exit 1. A figure's value never does: a time is recorded and never gates, and the `gate`
+on `work` is drawn by the report and read by nothing. A time to the first frame is one sample per page load, so
+`compare.py` calls a change beyond 5% "one sample" and not a direction.
+
+The pages run on the software scene graph over SwiftShader WebGL, so their frame times are a CPU figure for the
+machine they ran on, and say nothing about a GPU.
+
+## Sizes
+
+`scripts/bench/sizes.py` writes records of suite `size`, kind `size`, unit `bytes`, from build trees:
+
+```sh
+python3 scripts/bench/sizes.py -o sizes.jsonl --native-build build/bench --wasm-build build-qt --wasm-build build-node
+```
+
+One record per `.wasm` module of each WebAssembly tree (`platform=wasm`) and one for the native `libmorph.a`
+(`platform=native`). The tolerance is 2%: a source change moves a module by bytes, while linking a dependency that
+was not there before (a stream library, a locale table) moves a 5 MB module by more than 100 kB, so the band leaves
+the first alone and catches the second. `compare.py --gate` exits 1 when a size grew past it. A size depends on the
+build type and the toolchain, so two files are comparable only when built alike; the record's `build_type` says
+which.
+
 ## The report
 
 `report.py FILE...` writes one HTML file with no external requests (styles,
