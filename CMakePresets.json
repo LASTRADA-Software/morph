@@ -158,6 +158,19 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
+      "name": "bench",
+      "displayName": "Benchmarks (Clang, Release, Linux)",
+      "inherits": "base-clang-linux",
+      "binaryDir": "${sourceDir}/build/bench",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MORPH_BUILD_TESTS": "ON",
+        "MORPH_BUILD_BENCHMARKS": "ON",
+        "MORPH_BUILD_EXAMPLES": "OFF",
+        "MORPH_BUILD_LADDER": "OFF"
+      }
+    },
+    {
       "name": "clang-shared-debug",
       "displayName": "Debug, morph as a shared library (Clang, Linux)",
       "inherits": "clang-debug",
@@ -240,6 +253,7 @@
     { "name": "gcc-release",     "configurePreset": "gcc-release",     "jobs": 0 },
     { "name": "clang-debug",     "configurePreset": "clang-debug",     "jobs": 0 },
     { "name": "clang-release",   "configurePreset": "clang-release",   "jobs": 0 },
+    { "name": "bench",           "configurePreset": "bench",           "jobs": 0 },
     { "name": "clang-shared-debug", "configurePreset": "clang-shared-debug", "jobs": 0 },
     { "name": "linux-everything", "configurePreset": "linux-everything", "jobs": 0 },
     { "name": "clang-asan",      "configurePreset": "clang-asan",      "jobs": 0 },

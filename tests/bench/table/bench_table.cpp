@@ -3,12 +3,13 @@
 // morph::table measurements (spec 7 §15). Every case is tagged [.benchmark]:
 // hidden, so ctest never runs it; run it by tag on a Release build:
 //
-//   morph_table_tests "[.benchmark]"
+//   morph_bench_table "[.benchmark]"
 //
 // Each scenario runs several times on a fresh engine and prints one Markdown
-// table row: median and the 10th-90th percentile spread, in milliseconds.
-// Catch2's BENCHMARK reports a mean and a standard deviation; the spec asks
-// for medians, so the cases time themselves.
+// table row: median and the 10th-90th percentile spread, in milliseconds, and
+// writes the same samples as a benchmark record (tests/bench/bench_harness.hpp)
+// when MORPH_BENCH_OUT is set. Catch2's BENCHMARK reports a mean and a
+// standard deviation; the spec asks for medians, so the cases time themselves.
 
 #include <algorithm>
 #include <array>
@@ -19,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <expected>
 #include <format>
 #include <functional>
 #include <future>
@@ -54,6 +56,9 @@
 #include <variant>
 #include <vector>
 
+#include "bench/bench_harness.hpp"
+#include "bench/bench_instruction_meter.hpp"
+#include "table/level_cache_fixtures.hpp"
 #include "table/table_fixtures.hpp"
 #include "table/wide_table_model.hpp"
 #include "test_support.hpp"
@@ -67,19 +72,17 @@ using Clock = std::chrono::steady_clock;
 constexpr auto kAsc = SortDirection::Ascending;
 constexpr auto kDesc = SortDirection::Descending;
 
+// The printed summary and the samples it came from, so a row can be written out as a record as well.
 struct Spread {
     double median = 0;
     double p10 = 0;
     double p90 = 0;
+    std::vector<double> samples;
 };
 
 Spread spreadOf(std::vector<double> samples) {
-    std::ranges::sort(samples);
-    auto const at = [&](double q) {
-        auto const index = static_cast<std::size_t>(std::lround(q * static_cast<double>(samples.size() - 1)));
-        return samples[std::min(index, samples.size() - 1)];
-    };
-    return Spread{.median = at(0.5), .p10 = at(0.1), .p90 = at(0.9)};
+    auto const stats = morph::bench::summarize(samples);
+    return Spread{.median = stats.median, .p10 = stats.p10, .p90 = stats.p90, .samples = std::move(samples)};
 }
 
 int runsFor(std::size_t rows) {
@@ -96,6 +99,7 @@ void printHeader(char const* title) {
 void printRow(std::string const& scenario, std::size_t rows, Spread const& spread) {
     std::println("| {} | {} | {:.2f} | {:.2f}-{:.2f} |", scenario, rows, spread.median, spread.p10, spread.p90);
     static_cast<void>(std::fflush(stdout));
+    morph::bench::Case{"table", scenario}.param("rows", rows).time("wall", spread.samples);
 }
 
 // Times `body` over `runs` fresh engines on `source`; the engine computes in
@@ -221,7 +225,82 @@ TEST_CASE("table benchmark: 1,000 cell updates while sorted", "[.benchmark][tabl
     }
 }
 
-TEST_CASE("table benchmark: owner blocking with and without a worker", "[.benchmark][table]") {
+// One update batch against a sorted table, with the number and kind of key columns the sort holds as the variable, at
+// 100,000 rows and below. A batch patches the key columns the engine holds, so what the batch costs beyond the same
+// source write with no sort is the cost of repairing those columns and the order; the "no sort" rows hold no key
+// column and are that baseline. A batch of one against a batch of 1,000 separates what a batch costs whatever its size
+// from what each update adds.
+TEST_CASE("table benchmark: an update batch by key columns held", "[.benchmark][table]") {
+    struct Keys {
+        char const* name;
+        std::vector<SortKey> sort;
+    };
+    std::vector<Keys> const variants{
+        {.name = "no sort", .sort = {}},
+        {.name = "sort: one numeric key", .sort = {{.column = "price", .dir = kAsc}}},
+        {.name = "sort: one text key", .sort = {{.column = "name", .dir = kAsc}}},
+        {.name = "sort: four keys",
+         .sort = {{.column = "name", .dir = kAsc},
+                  {.column = "price", .dir = kDesc},
+                  {.column = "mass", .dir = kAsc},
+                  {.column = "on", .dir = kAsc}}},
+    };
+    std::println(
+        "\nOne update batch while sorted, coalesced into one repair on the owner\n\n"
+        "| keys | rows | batch | median ms | p10-p90 ms | key columns built | repairs "
+        "|\n|---|---:|---:|---:|---:|---:|---:|");
+    for (auto const size : kSizes) {
+        for (auto const& variant : variants) {
+            for (std::size_t const batch : {std::size_t{1}, std::size_t{1000}}) {
+                std::vector<double> samples;
+                std::size_t keyColumns = 0;
+                std::size_t repairs = 0;
+                std::size_t fullSorts = 0;
+                for (int run = 0; run < runsFor(size); ++run) {
+                    auto const source = tabletest::syntheticSource(size, 42);
+                    morph::exec::MainThreadExecutor owner;
+                    Engine engine{source, EngineOptions{.owner = &owner, .worker = nullptr}};
+                    if (!variant.sort.empty()) {
+                        require(engine.setSort(variant.sort));
+                    }
+                    REQUIRE(spinUntil(owner, [&] { return !engine.pending(); }));
+                    // NOLINTNEXTLINE(bugprone-random-generator-seed,cert-msc32-c,cert-msc51-cpp) -- a fixed seed keeps the case reproducible
+                    std::mt19937 rng{7};
+                    std::vector<std::pair<std::size_t, std::vector<Cell>>> updates;
+                    for (std::size_t i = 0; i < batch; ++i) {
+                        auto const row = rng() % size;
+                        updates.emplace_back(row, tabletest::syntheticRow(static_cast<std::int64_t>(row), rng));
+                    }
+                    auto const before = engine.stats();
+                    auto const began = Clock::now();
+                    for (auto& [row, cells] : updates) {
+                        source->updateRow(row, std::move(cells));
+                    }
+                    bool const sorted = !variant.sort.empty();
+                    REQUIRE(spinUntil(owner,
+                                      [&] { return !engine.pending() && (!sorted || engine.stats().repairs > 0); }));
+                    owner.drain();
+                    samples.push_back(std::chrono::duration<double, std::milli>(Clock::now() - began).count());
+                    keyColumns = before.keyBuilds;
+                    repairs = engine.stats().repairs - before.repairs;
+                    fullSorts += engine.stats().fullSorts - before.fullSorts;
+                }
+                CHECK(fullSorts == 0);
+                auto const stats = morph::bench::summarize(samples);
+                std::println("| {} | {} | {} | {:.3f} | {:.3f}-{:.3f} | {} | {} |", variant.name, size, batch,
+                             stats.median, stats.p10, stats.p90, keyColumns, repairs);
+                static_cast<void>(std::fflush(stdout));
+                morph::bench::Case bench{"table", std::string{"update batch by key columns: "} + variant.name};
+                bench.param("rows", size).param("batch", batch);
+                bench.time("wall", samples);
+                bench.count("key columns built", static_cast<double>(keyColumns));
+                bench.count("repairs", static_cast<double>(repairs));
+            }
+        }
+    }
+}
+
+TEST_CASE("table benchmark: owner blocking with and without a worker", "[.benchmark][table][threads]") {
     std::println(
         "\nThe longest single owner step, per request (sort on three keys, then a text filter)\n\n| execution | rows "
         "| worst owner step ms (median of runs) | worst of all runs ms | request to result ms (median) "
@@ -691,7 +770,7 @@ std::string jsonOf(T const& value) {
 
 }  // namespace
 
-TEST_CASE("table benchmark: the generic page", "[.benchmark][wire]") {
+TEST_CASE("table benchmark: the generic page", "[.benchmark][wire][threads]") {
     constexpr int kRuns = 31;
     bench::WideTableSource const wide{{.rows = 1'000, .columns = 300, .seed = 1}};
     bench::WideTableSource const small{{.rows = 1'000, .columns = 30, .seed = 1}};
@@ -1026,103 +1105,9 @@ TEST_CASE("table benchmark: partial pages and keyed replies", "[.benchmark][tabl
 
 // ── The server level cache (L1-L3, L6) ──────────────────────────────────────
 
-namespace {
+using namespace levelbench;
 
-using LevelValues = std::vector<std::pair<RowId, std::vector<Cell>>>;
-
-// Twenty cells as the recipe level holds them: ten decimals and ten texts of 4 to 60 characters.
-std::vector<Cell> recipeLikeValue(std::int64_t key) {
-    std::vector<Cell> out;
-    out.reserve(20);
-    for (std::int64_t column = 0; column < 10; ++column) {
-        out.emplace_back(tabletest::dec(std::to_string(((key * 31) + column) % 100000) + ".25"));
-    }
-    for (std::int64_t column = 0; column < 10; ++column) {
-        out.emplace_back(std::string(static_cast<std::size_t>(4 + ((key + column) % 57)), 'a'));
-    }
-    return out;
-}
-
-LevelValues recipeLikeValues(std::int64_t first, std::int64_t last) {
-    LevelValues out;
-    out.reserve(static_cast<std::size_t>(last - first));
-    for (auto key = first; key < last; ++key) {
-        // Built in place: moving a temporary RowId into the pair makes GCC 15 at -O3 report its string alternative
-        // as maybe-uninitialized.
-        out.emplace_back(std::piecewise_construct, std::forward_as_tuple(std::in_place_type<std::int64_t>, key),
-                         std::forward_as_tuple(recipeLikeValue(key)));
-    }
-    return out;
-}
-
-std::vector<RowId> rowKeys(std::int64_t first, std::int64_t last) {
-    std::vector<RowId> out;
-    for (auto key = first; key < last; ++key) {
-        out.emplace_back(key);
-    }
-    return out;
-}
-
-// A recipe-shaped cache whose loads run where `loads` runs them, the loader returning values at once.
-std::shared_ptr<CellLevelCache> benchCache(morph::exec::IExecutor* loads) {
-    LevelCacheOptions options;
-    options.records = {"Bench.rows"};
-    options.level = "recipe";
-    options.columns = bench::recipeColumns();
-    options.loads = loads;
-    return std::make_shared<CellLevelCache>(std::move(options), [](std::span<RowId const> keys) {
-        LevelValues out;
-        for (auto const& key : keys) {
-            out.emplace_back(key, recipeLikeValue(std::get<std::int64_t>(key)));
-        }
-        return out;
-    });
-}
-
-morph::effects::Changes keyedChange(std::string record, std::int64_t count) {
-    auto const keys = rowKeys(0, count);
-    return morph::effects::Changes{.records = {{.record = std::move(record), .keys = changeKeys(keys)}},
-                                   .instances = {}};
-}
-
-}  // namespace
-
-// Mutation: a snapshot holding a shared lock that stores take exclusively (the calls return after the reader).
-TEST_CASE("level cache: invalidation does not wait for a reader", "[table][levels][threads]") {
-    auto const cache = benchCache(nullptr);
-    morph::table::detail::LevelCacheAccess::store(*cache, recipeLikeValues(0, 5'000));
-    // The reader holds its snapshot until the calls have returned, or for ten seconds when they wait for it.
-    std::atomic<bool> released{false};
-    std::latch holding{1};
-    std::promise<void> returned;
-    std::thread reader{[&, done = returned.get_future()] {
-        auto const snapshot = cache->snapshot();
-        holding.count_down();
-        static_cast<void>(done.wait_for(std::chrono::seconds{10}));
-        released = true;
-    }};
-    holding.wait();
-    cache->invalidate(rowKeys(0, 1'000));
-    cache->changed(keyedChange("Bench.rows", 4'096));
-    CHECK_FALSE(released.load());
-    returned.set_value();
-    reader.join();
-    CHECK(cache->stats().invalidatedKeys == 4'096);
-}
-
-// Mutation: a store copying every shard (256 copies for a batch of 64 keys).
-TEST_CASE("level cache: a batch copies only the shards it touches", "[table][levels]") {
-    tabletest::ManualExecutor loads;
-    auto const cache = benchCache(&loads);
-    morph::table::detail::LevelCacheAccess::store(*cache, recipeLikeValues(0, 10'000));
-    auto const before = morph::table::detail::LevelCacheAccess::shardCopies(*cache);
-    REQUIRE(cache->want(rowKeys(10'000, 10'064), LevelUse::Display));
-    tabletest::drain(loads);
-    REQUIRE(cache->stats().loadedKeys == 64);
-    CHECK(morph::table::detail::LevelCacheAccess::shardCopies(*cache) - before <= 64);
-}
-
-TEST_CASE("table benchmark: L1 L2 L3 L6 the level cache", "[.benchmark][levels]") {
+TEST_CASE("table benchmark: L1 L2 L3 L6 the level cache", "[.benchmark][levels][threads]") {
     constexpr int kRuns = 15;
     auto const timed = [](int runs, std::function<void()> const& body) {
         std::vector<double> samples;
@@ -1443,7 +1428,7 @@ TEST_CASE("table benchmark: K1 K2 K3 the window", "[.benchmark][window]") {
 
 // ── Many clients, in process (C1-C3) ────────────────────────────────────────
 
-TEST_CASE("table benchmark: C1 C2 C3 many requests through an in-process server", "[.benchmark][views]") {
+TEST_CASE("table benchmark: C1 C2 C3 many requests through an in-process server", "[.benchmark][views][threads]") {
     bench::WideTableModel::recipeGate().release();
     bench::WideTableModel::configure({.rows = 100'000, .columns = 300, .seed = 7, .loadDelay = {}},
                                      {.rows = 1'000, .columns = 30, .seed = 7, .loadDelay = {}});
@@ -1930,4 +1915,74 @@ TEST_CASE("table benchmark: values with units", "[.benchmark][table][measure]") 
     };
     printRow("M4: distinctValues through an engine holding the keys, Measure m", kRows, held("m"));
     printRow("M4: distinctValues through an engine holding the keys, Decimal d", kRows, held("d"));
+}
+
+// Retired instructions per operation on the engine, computing on the calling thread, over a table of 10,000 rows.
+// The engine, the source and the owner are built before the counted region; a failed check inside it aborts rather
+// than asserts, because Catch's assertion machinery would be counted. Single-threaded, so Valgrind counts the same
+// instructions as the hardware.
+TEST_CASE("table benchmark: instructions per sort, filter, grouping and update", "[.benchmark][table][instructions]") {
+    constexpr std::size_t kRows = 10000;
+    constexpr std::size_t kBatch = 1000;
+    morph::bench::Case bench{"table", "instructions per engine operation"};
+    bench.param("rows", kRows);
+    auto const source = tabletest::syntheticSource(kRows, 42);
+    auto const ok = [](std::expected<void, TableError> const& result) {
+        if (!result.has_value()) {
+            std::abort();
+        }
+    };
+    auto const fresh = [&] { return std::make_unique<Engine>(source); };
+    auto const onEngine = [&](char const* metric, auto const& apply) {
+        morph::bench::recordInstructions(bench, metric, 1, morph::bench::kDefaultInstructionTolerance, fresh,
+                                         [&](auto& engine) { apply(*engine); });
+    };
+    onEngine("instructions per sort, one numeric key",
+             [&](Engine& e) { ok(e.setSort({{.column = "price", .dir = kAsc}})); });
+    onEngine("instructions per sort, one text key",
+             [&](Engine& e) { ok(e.setSort({{.column = "name", .dir = kAsc}})); });
+    onEngine("instructions per filter, text contains",
+             [&](Engine& e) { ok(e.setFilter(filterOn("name", FilterEntry{.contains = "ETA"}))); });
+    onEngine("instructions per filter, numeric compare",
+             [&](Engine& e) { ok(e.setFilter(filterOn("price", FilterEntry{.ge = "500"}))); });
+    onEngine("instructions per filter, group", [&](Engine& e) { ok(e.setFilter(groupFilter())); });
+    onEngine("instructions per distinct values list", [&](Engine& e) {
+        if (!e.distinctValues({.column = "name"}).has_value()) {
+            std::abort();
+        }
+    });
+
+    struct Batch {
+        std::shared_ptr<VectorSource> source;
+        std::unique_ptr<morph::exec::MainThreadExecutor> owner;
+        std::unique_ptr<Engine> engine;
+        std::vector<std::pair<std::size_t, std::vector<Cell>>> updates;
+    };
+    auto const prepareBatch = [&] {
+        Batch batch{.source = tabletest::syntheticSource(kRows, 42),
+                    .owner = std::make_unique<morph::exec::MainThreadExecutor>(),
+                    .engine = nullptr,
+                    .updates = {}};
+        batch.engine =
+            std::make_unique<Engine>(batch.source, EngineOptions{.owner = batch.owner.get(), .worker = nullptr});
+        ok(batch.engine->setSort({{.column = "price", .dir = kAsc}}));
+        batch.owner->drain();
+        // NOLINTNEXTLINE(bugprone-random-generator-seed,cert-msc32-c,cert-msc51-cpp) -- a fixed seed keeps the case reproducible
+        std::mt19937 rng{7};
+        for (std::size_t i = 0; i < kBatch; ++i) {
+            auto const row = rng() % kRows;
+            batch.updates.emplace_back(row, tabletest::syntheticRow(static_cast<std::int64_t>(row), rng));
+        }
+        return batch;
+    };
+    morph::bench::recordInstructions(bench, "instructions per row update, sorted by a numeric key", kBatch,
+                                     morph::bench::kDefaultInstructionTolerance, prepareBatch, [](Batch& batch) {
+                                         for (auto& [row, cells] : batch.updates) {
+                                             batch.source->updateRow(row, std::move(cells));
+                                         }
+                                         batch.owner->drain();
+                                         if (batch.engine->pending()) {
+                                             std::abort();
+                                         }
+                                     });
 }

@@ -102,3 +102,40 @@ if(MORPH_BUILD_TESTS AND NOT EMSCRIPTEN)
     set_tests_properties(lims.cross_module_effects.control PROPERTIES LABELS ladder-lims
         PASS_REGULAR_EXPRESSION "effects resolved")
 endif()
+
+# The benchmarks of the whole application running in memory (examples/lims/bench): the screens on the recording backend,
+# and on Qt Quick offscreen when that target exists. Like the screen tests they need morph::client, which the top-level
+# directory defines after the ladder, so the targets are created by a call deferred behind it.
+function(_lims_bench_targets _dir)
+    if(NOT MORPH_BUILD_BENCHMARKS OR NOT TARGET morph::client OR NOT TARGET ladder_lims_screens)
+        return()
+    endif()
+    get_target_property(_lightweight_includes Lightweight::Lightweight INTERFACE_INCLUDE_DIRECTORIES)
+    function(_lims_bench_target _name)
+        cmake_parse_arguments(PARSE_ARGV 1 BENCH "" "" "SOURCES;LIBS;ARGS")
+        add_executable(${_name} ${BENCH_SOURCES})
+        target_link_libraries(${_name} PRIVATE morph::ladder_lims_screens morph::client morph::ladder_testkit
+                                               ${BENCH_LIBS})
+        target_include_directories(${_name} PRIVATE "${_dir}/screens/tests" "${_dir}/tests" "${_dir}/bench")
+        if(_lightweight_includes)
+            target_include_directories(${_name} SYSTEM PRIVATE ${_lightweight_includes})
+        endif()
+        target_compile_features(${_name} PRIVATE cxx_std_23)
+        apply_warnings(${_name})
+        apply_bigobj(${_name})
+        morph_add_benchmark(${_name} ARGS ${BENCH_ARGS})
+    endfunction()
+    _lims_bench_target(ladder_lims_bench
+        SOURCES "${_dir}/bench/bench_lims.cpp" "${PROJECT_SOURCE_DIR}/examples/common/testkit/testkit_main.cpp"
+        ARGS "[.benchmark]")
+    if(TARGET morph_qt_quick)
+        find_package(Qt6 REQUIRED COMPONENTS Test)
+        _lims_bench_target(ladder_lims_bench_qt
+            SOURCES "${_dir}/bench/bench_lims_qt.cpp"
+            LIBS morph::qt_quick Qt6::Test Catch2::Catch2 morph_test_log_level
+            ARGS "[.benchmark]")
+    endif()
+endfunction()
+cmake_language(EVAL CODE "
+    cmake_language(DEFER DIRECTORY [[${PROJECT_SOURCE_DIR}]] CALL _lims_bench_targets
+        [[${CMAKE_CURRENT_SOURCE_DIR}]])")

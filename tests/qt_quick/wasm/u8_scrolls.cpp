@@ -27,18 +27,22 @@
 // that does no work still shows about 16.7 ms there; `work` is what the budgets of F3 and F4 (p50 <= 8 ms,
 // p99 <= 16.6 ms) are compared with, and `interval` shows whether frames were dropped.
 //
+// The same figures are written as records of the suite `qt-quick-wasm`, one JSON object per line
+// (docs/spec/benchmarks.md, schema 1), for scripts/bench/wasm_run.py: each table's mount time and realized rows, U1
+// and U2's handler and frame times, every scroll's per-frame `work` (gated at the p50 budget) and `interval`, and the
+// time to the first frame.
+//
 // Every figure has a guard that fails the run with a line starting `failed:` when the path it times was not reached:
 // the table's totals, a window of fewer than the whole table, a header click that changed the sort, a first row that
 // changed, a scroll that moved. A U1 or U2 whose first row did not change within kMaxFramesWaited frames is printed
 // with `changed=no`.
 //
-// Build it in the Qt for WebAssembly tree with MORPH_BUILD_TESTS=ON, and run it in a headless browser:
-//   emrun --browser chrome --browser_args=--headless=new u8_scrolls.html
+// Build it in the Qt for WebAssembly tree with MORPH_BUILD_TESTS=ON, and run it in a headless browser with
+// scripts/bench/wasm_run.py.
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QGuiApplication>
-#include <QMouseEvent>
 #include <QPointF>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -48,6 +52,7 @@
 #include <QString>
 #include <QTimer>
 #include <QVariant>
+#include <QtTest/QTest>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -75,6 +80,7 @@
 #include <variant>
 #include <vector>
 
+#include "page_records.hpp"
 #include "qt_quick/widget.hpp"
 #include "table/wide_table_model.hpp"
 
@@ -85,6 +91,8 @@ using Table = bench::WideTableModel;
 
 // Frames the run waits for a table to appear, or for a change to show, before it reports a failure.
 constexpr int kMaxFramesWaited = 600;
+// Milliseconds without a frame after which the run reports a stall.
+constexpr double kStallMs = 120'000;
 // Frames of one scroll: two seconds at 60 frames a second.
 constexpr int kScrollFrames = 120;
 // Frames the run lets a table settle for after a scroll, so the next one starts from rest.
@@ -121,8 +129,10 @@ std::string jsonText(std::string const& text) {
     return out + '"';
 }
 
-// The rows of the `rows` table: `id`, `name` from the fixture's text column `t001` and `qty` from `i001`. Returns
-// the row's text too, so the run can name the row that sorts first.
+// The rows of the `rows` table: `id`, `name` from the fixture's text column `t001` and `qty` from `i001`.
+// `firstByName` is the id of the row the table shows first when sorted by name. The table orders text by its
+// collator's sort key, which is not byte order (it folds case and accents), so the first row is chosen by that key:
+// renaming any other row leaves the first row's text as it was, and the action would never show.
 struct RowsFixture {
     std::string items;
     std::int64_t firstByName = 0;
@@ -140,6 +150,7 @@ RowsFixture rowsFixture() {
     auto const qty = index("i001");
     RowsFixture out;
     std::string smallest;
+    auto const collator = morph::table::Services{}.collatorOrDefault();
     for (std::size_t row = 0; row < snapshot->rowCount(); ++row) {
         std::string const text = morph::table::displayText(snapshot->cell(row, name));
         auto const quantity = snapshot->cell(row, qty);
@@ -147,8 +158,8 @@ RowsFixture rowsFixture() {
             std::format(R"({}{{"id":{},"name":{},"qty":{}}})", row == 0 ? "" : ",", row + 1, jsonText(text),
                         std::holds_alternative<std::monostate>(quantity) ? std::string{"null"}
                                                                          : morph::table::displayText(quantity));
-        if (row == 0 || text < smallest) {
-            smallest = text;
+        if (std::string const key = collator->sortKey(text); row == 0 || key < smallest) {
+            smallest = key;
             out.firstByName = static_cast<std::int64_t>(row + 1);
         }
     }
@@ -156,12 +167,13 @@ RowsFixture rowsFixture() {
 }
 
 // A table over state `items`, sortable on `name` by its own header, and a button that gives the row keyed
-// @p renamed a name that sorts last. As tall as the window: a table given no height takes all its rows' height.
+// @p renamed a name that sorts last. As tall as the window: a table given no height takes all its rows' height, and so
+// does a column around it.
 std::string rowsDocument(RowsFixture const& fixture) {
     return std::format(R"({{
   "vocab": "ui/1", "id": "u8Rows",
   "state": {{ "items": {{ "init": {{ "lit": [{}] }} }} }},
-  "view": {{ "kind": "column", "children": [
+  "view": {{ "kind": "column", "sizing": {{ "lit": {{ "height": {{ "stretch": 1 }} }} }}, "children": [
     {{ "kind": "button", "testId": "rename", "label": "rename",
        "onClick": {{ "set": "items", "value": {{ "map": {{ "ref": "items" }}, "as": "r", "to": {{ "if": [
          {{ "fn": "eq", "args": [ {{ "ref": "r.id" }}, {} ] }},
@@ -280,7 +292,8 @@ struct Run {
     bool modelPhase = false;  // which table the scroll sequence is on
 
     QElapsedTimer clock;
-    double lastFrame = 0;  // when the last frame was swapped
+    double lastFrame = 0;  // when the last frame of a scroll was swapped
+    double lastSwap = 0;   // when the last frame of any phase was swapped
     double syncBegan = 0;  // when its synchronize began
     double carryMs = 0;    // the owner's tasks and the step since the last frame, for the next frame's work
     double timerMs = 0;    // the time of the scheduler's callbacks since the last frame
@@ -291,6 +304,8 @@ struct Run {
     QQuickItem* table = nullptr;
     qint64 primeStep = 0;
     double mountBegan = 0;
+    double mainAt = 0;
+    bool firstFrameSeen = false;
 
     std::vector<Scroll> scrolls;
     std::size_t scrollIndex = 0;
@@ -302,6 +317,10 @@ struct Run {
     bool allWithin = true;
     bool failed = false;
 
+    // Asks for another frame. A scene that did not change paints nothing and swaps no frame unless the window is
+    // told to render, and the run's steps are driven by frames.
+    void nextFrame() { window.update(); }
+
     [[nodiscard]] double now() const { return static_cast<double>(clock.nsecsElapsed()) / 1.0e6; }
 
     void fail(std::string const& message) {
@@ -310,20 +329,47 @@ struct Run {
         phase = Phase::Finished;
     }
 
-    // A left click at the centre of @p item.
+    // A left click at the centre of @p item, delivered as the window system would deliver it: a handler such as a
+    // header's TapHandler tracks the pointing device's state, which an event sent straight to the window bypasses.
     void tap(QQuickItem const& item) {
-        QPointF const scene = item.mapToScene(QPointF{item.width() / 2, item.height() / 2});
-        QPointF const global = window.mapToGlobal(scene);
-        QMouseEvent press{QEvent::MouseButtonPress, scene,          scene,         global,
-                          Qt::LeftButton,           Qt::LeftButton, Qt::NoModifier};
-        QCoreApplication::sendEvent(&window, &press);
-        QMouseEvent release{
-            QEvent::MouseButtonRelease, scene, scene, global, Qt::LeftButton, Qt::NoButton, Qt::NoModifier};
-        QCoreApplication::sendEvent(&window, &release);
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier,
+                          item.mapToScene(QPointF{item.width() / 2, item.height() / 2}).toPoint());
+    }
+
+    // The item named @p name under @p root: by the object tree first, then by the visual tree, since a delegate the
+    // table's headers are made from is a visual child and not always an object child.
+    [[nodiscard]] static QQuickItem* descendantNamed(QQuickItem* root, QString const& name) {
+        if (auto* const found = root->findChild<QQuickItem*>(name)) {
+            return found;
+        }
+        for (QQuickItem* const item : root->childItems()) {
+            if (item->objectName() == name) {
+                return item;
+            }
+            if (auto* const found = descendantNamed(item, name)) {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    // Every item under @p root by the visual tree, which holds the cells a delegate made.
+    static std::vector<QQuickItem*> visualDescendants(QQuickItem* root) {
+        std::vector<QQuickItem*> out;
+        std::vector<QQuickItem*> pending{root};
+        while (!pending.empty()) {
+            QQuickItem* const item = pending.back();
+            pending.pop_back();
+            for (QQuickItem* const child : item->childItems()) {
+                out.push_back(child);
+                pending.push_back(child);
+            }
+        }
+        return out;
     }
 
     [[nodiscard]] QQuickItem* child(QString const& name) const {
-        return table == nullptr ? nullptr : table->findChild<QQuickItem*>(name);
+        return table == nullptr ? nullptr : descendantNamed(table, name);
     }
 
     // The texts of the first body row the table shows, left to right, joined by '|': the cells at the least vertical
@@ -339,7 +385,7 @@ struct Run {
         };
         std::vector<Cell> cells;
         double headerBottom = 0;
-        for (QQuickItem* const item : table->findChildren<QQuickItem*>()) {
+        for (QQuickItem* const item : visualDescendants(table)) {
             QString const name = item->objectName();
             QPointF const at = item->mapToItem(table, QPointF{0, 0});
             if (name.startsWith(QStringLiteral("header"))) {
@@ -451,6 +497,10 @@ struct Run {
         double const p99 = percentile(work, 0.99);
         bool const within = p50 <= kP50Budget && p99 <= kP99Budget;
         allWithin = allWithin && within;
+        morph::bench::Case scrollCase{wasm_page::kSuite, scroll.name};
+        scrollCase.param("frames", static_cast<double>(work.size()));
+        scrollCase.gateMax(kP50Budget).time("work", work);
+        scrollCase.time("interval", interval);
         print(
             std::format("scroll name={} frames={} work_p50={:.2f} work_p99={:.2f} interval_p50={:.2f} "
                         "interval_p99={:.2f} moved={:.0f} within={}",
@@ -514,7 +564,7 @@ struct Run {
             if (++frames >= kMaxFramesWaited) {
                 fail("no table after " + std::to_string(kMaxFramesWaited) + " frames");
             } else {
-                window.requestUpdate();
+                nextFrame();
             }
             return false;
         }
@@ -540,13 +590,13 @@ struct Run {
             frames = 0;
             phase = next;
         }
-        window.requestUpdate();
+        nextFrame();
     }
 
     // The action of U1 or U2: clicks @p target and runs the owner's work.
-    void act(QQuickItem* target, Phase waiting) {
+    void act(QQuickItem* target, std::string const& what, Phase waiting) {
         if (target == nullptr) {
-            fail("no item to click");
+            fail("no item to click: " + what);
             return;
         }
         before = firstRow();
@@ -556,7 +606,7 @@ struct Run {
         handlerMs = now() - actionAt;
         frames = 0;
         phase = waiting;
-        window.requestUpdate();
+        nextFrame();
     }
 
     // Waits for the first frame whose first row differs from @p before, then prints @p label's line.
@@ -564,18 +614,36 @@ struct Run {
         std::string const after = firstRow();
         bool const changed = after != before;
         if (!changed && ++frames < kMaxFramesWaited) {
-            window.requestUpdate();
+            nextFrame();
             return false;
         }
-        print(std::format("{} handler_ms={:.2f} frame_ms={:.2f} frames_waited={} changed={} rows={}", label, handlerMs,
-                          now() - actionAt, frames, changed ? "yes" : "no", kRowsTableRows));
+        if (changed) {
+            morph::bench::Case action{wasm_page::kSuite, std::format("{}: rows {}", label, kRowsTableRows)};
+            action.time("handler", {handlerMs});
+            action.time("frame", {now() - actionAt});
+        }
+        print(std::format("{} handler_ms={:.2f} frame_ms={:.2f} frames_waited={} changed={} rows={} first=[{}]", label,
+                          handlerMs, now() - actionAt, frames, changed ? "yes" : "no", kRowsTableRows, after));
         frames = 0;
         phase = next;
         return true;
     }
 
+    // The mount of one table: the time to the first frame that shows it, and the rows it realized.
+    static void recordMount(std::string const& what, int rows, int columns, int realized, double ms) {
+        morph::bench::Case mount{wasm_page::kSuite, what + ": mount"};
+        mount.param("rows", rows).param("columns", columns);
+        mount.time("mount", {ms});
+        mount.count("realized_rows", realized);
+    }
+
     void onFrame() {
+        if (!firstFrameSeen) {
+            firstFrameSeen = true;
+            wasm_page::recordFirstFrame("u8_scrolls", mainAt);
+        }
         double const swapped = now();
+        lastSwap = swapped;
         double const renderMs = swapped - syncBegan;
         double const carried = carryMs + timerMs;
         carryMs = 0;
@@ -595,35 +663,42 @@ struct Run {
                 }
                 print(std::format("mounted table=rows rows={} realized={} columns=3 ms={:.0f}", total, realized,
                                   swapped - mountBegan));
+                recordMount("rows table", total, 3, realized, swapped - mountBegan);
                 phase = Phase::RowsPrime;
-                window.requestUpdate();
+                nextFrame();
                 return;
             }
             case Phase::RowsPrime:
                 prime(Phase::RowsSort);
                 return;
             case Phase::RowsSort:
-                act(child(QStringLiteral("header1")), Phase::RowsSortWait);
+                act(child(QStringLiteral("header1")), "header1 of the rows table", Phase::RowsSortWait);
                 return;
             case Phase::RowsSortWait:
-                if (table->property("sortColumn").toInt() != 1) {
-                    fail("the header click did not sort the name column");
+                // `sortMarks` holds a mark for each sorted column; the table has no other sort property, and the
+                // document sorts no column of its own.
+                if (table->property("sortMarks").toMap().isEmpty()) {
+                    if (++frames >= kMaxFramesWaited) {
+                        fail("the header click did not sort the name column");
+                    } else {
+                        nextFrame();
+                    }
                     return;
                 }
                 if (shown("U1", Phase::RowsRename)) {
-                    window.requestUpdate();
+                    nextFrame();
                 }
                 return;
             case Phase::RowsRename: {
                 auto const* const button = morph::qt_quick::detail::findWidget(QStringLiteral("rename"));
-                act(button == nullptr ? nullptr : button->item(), Phase::RowsRenameWait);
+                act(button == nullptr ? nullptr : button->item(), "the rename button", Phase::RowsRenameWait);
                 return;
             }
             case Phase::RowsRenameWait:
                 if (shown("U2", Phase::Scrolling)) {
                     modelPhase = false;
                     if (prepareScrolls()) {
-                        window.requestUpdate();
+                        nextFrame();
                     }
                 }
                 return;
@@ -635,7 +710,7 @@ struct Run {
                 lastFrame = swapped;
                 if (scrollFrame >= kScrollFrames) {
                     finishScroll();
-                    window.requestUpdate();
+                    nextFrame();
                     return;
                 }
                 Scroll const& scroll = scrolls[scrollIndex];
@@ -650,17 +725,17 @@ struct Run {
                 owner.runAll();
                 carryMs += now() - began;
                 ++scrollFrame;
-                window.requestUpdate();
+                nextFrame();
                 return;
             }
             case Phase::Settling:
                 if (++frames < kSettleFrames) {
-                    window.requestUpdate();
+                    nextFrame();
                     return;
                 }
                 if (++scrollIndex < scrolls.size()) {
                     beginScroll();
-                    window.requestUpdate();
+                    nextFrame();
                     return;
                 }
                 if (modelPhase) {
@@ -681,7 +756,7 @@ struct Run {
                     return;
                 }
                 phase = Phase::ModelMount;
-                window.requestUpdate();
+                nextFrame();
                 return;
             case Phase::ModelMount: {
                 if (!findTable(QStringLiteral("wide"))) {
@@ -693,7 +768,7 @@ struct Run {
                     if (++frames >= kMaxFramesWaited) {
                         fail("rows=" + std::to_string(total) + " realized=" + std::to_string(realized));
                     } else {
-                        window.requestUpdate();
+                        nextFrame();
                     }
                     return;
                 }
@@ -703,9 +778,10 @@ struct Run {
                 }
                 print(std::format("mounted table=model rows={} realized={} columns=pending ms={:.0f}", total, realized,
                                   swapped - mountBegan));
+                recordMount("model table", total, static_cast<int>(kModelColumns), realized, swapped - mountBegan);
                 frames = 0;
                 phase = Phase::ModelPrime;
-                window.requestUpdate();
+                nextFrame();
                 return;
             }
             case Phase::ModelPrime: {
@@ -714,7 +790,7 @@ struct Run {
                         fail("the model table never arranged its column window");
                         return;
                     }
-                    window.requestUpdate();
+                    nextFrame();
                     return;
                 }
                 bool const wasFirst = primeStep == 0;
@@ -732,12 +808,13 @@ struct Run {
                     }
                     print(std::format("windowed rows={} columns={}", realized, columns));
                     if (prepareScrolls()) {
-                        window.requestUpdate();
+                        nextFrame();
                     }
                 }
                 return;
             }
             case Phase::Finished:
+            default:
                 return;
         }
     }
@@ -745,11 +822,14 @@ struct Run {
 
 }  // namespace
 
-int main(int argc, char* argv[]) {
+static int runPage(int argc, char* argv[]) {
+    wasm_page::useConsoleSink();
+    double const mainAt = wasm_page::sinceNavigation();
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
     QGuiApplication app{argc, argv};
     auto* const run = new Run;  // lives until the process ends: the browser keeps the page after main returns
+    run->mainAt = mainAt;
     run->window.resize(1280, 800);
     run->window.show();
 
@@ -761,12 +841,26 @@ int main(int argc, char* argv[]) {
         if (!run->mount(run->documentText, false)) {
             return;
         }
-        run->window.requestUpdate();
+        run->nextFrame();
     });
 
+    // A page whose frames stop coming (a click that changed nothing leaves nothing to paint) would otherwise wait
+    // for ever: report it, so the run fails with a reason instead of at its timeout.
+    auto* const watchdog = new QTimer(run->window.contentItem());
+    QObject::connect(watchdog, &QTimer::timeout, [run] {
+        if (run->phase != Run::Phase::Finished && run->now() - run->lastSwap > kStallMs) {
+            run->fail("no frame for " + std::to_string(static_cast<int>(kStallMs / 1000)) + " s in phase " +
+                      std::to_string(static_cast<int>(run->phase)));
+        }
+    });
+    watchdog->start(5'000);
     QObject::connect(&run->window, &QQuickWindow::beforeSynchronizing, &run->window,
                      [run] { run->syncBegan = run->now(); });
     QObject::connect(&run->window, &QQuickWindow::frameSwapped, &run->window, [run] { run->onFrame(); });
 
     return QCoreApplication::exec();
+}
+
+int main(int argc, char* argv[]) {
+    return wasm_page::guarded([&] { return runPage(argc, argv); });
 }

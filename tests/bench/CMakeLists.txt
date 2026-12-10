@@ -1,10 +1,63 @@
-# Opt-in throughput/latency benchmark against a trivial echo model (measures
-# framework dispatch overhead, not business logic). Built only under
-# -DMORPH_BUILD_LOAD_TESTS=ON; never part of the default unit-test targets
-# or the fast ctest sweep. See docs/spec/testing_strategy.md.
+# The benchmark suite: allocation and instruction budgets, teardown scaling,
+# dispatch latency, the table measurements and the ui layer's (the interpreter and the mount; the socket and Qt Quick
+# ones are in the net and qt_quick subdirectories, added by the top-level directory beside the tests they share
+# fixtures with). Built under
+# -DMORPH_BUILD_BENCHMARKS=ON or -DMORPH_BUILD_LOAD_TESTS=ON; never part of the
+# default unit-test targets or the fast ctest sweep. The ceilings registered
+# below (allocation and instruction budgets, teardown scaling) are ctest cases
+# labelled `bench`. They run in ci.yml's benchmark-gate job on every pull
+# request and in nightly-slow-checks.yml's benchmarks job, as `ctest -L bench`
+# on the bench preset, and in the nightly all-features job's full ctest run.
+# The relative gate, a pull request's counts against the newest nightly result,
+# is scripts/bench/pr_gate.py in benchmark-gate. See docs/spec/benchmarks.md
+# ("In CI") and docs/spec/testing_strategy.md.
+
+# morph_add_benchmark() and the manifest are defined in cmake/MorphBenchmark.cmake, so a target defined anywhere
+# (examples/lims/bench, for one) can register.
+
+# ── morph::table measurements ────────────────────────────────────────────────
+#
+# Every case is tagged [.benchmark] (hidden, so no ctest registration): the
+# runner passes the tag. The same fixtures the table unit tests use, so the
+# wide-table source is linked whole.
+#
+# Defined first because a WebAssembly build stops after it: the table module needs no Qt and no threads, so it runs
+# under Node, while the other benchmarks here need a thread pool. The heap must be allowed to grow (the default is a
+# fixed 16 MiB and the 100,000 x 300 column store does not fit), and NODERAWFS lets the harness append its records
+# to the file MORPH_BENCH_OUT names on the real file system.
+if(TARGET morph_wide_table_model)
+    add_executable(morph_bench_table table/bench_table.cpp)
+    target_link_libraries(morph_bench_table PRIVATE morph::morph morph_test_main
+                          "$<LINK_LIBRARY:WHOLE_ARCHIVE,morph_wide_table_model>")
+    target_include_directories(morph_bench_table PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+    target_compile_options(morph_bench_table PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
+    set(_morph_bench_table_filter "[.benchmark]")
+    if(EMSCRIPTEN)
+        # A WebAssembly build is single-threaded: the cases tagged [threads] start a worker and are left out.
+        # The pre-js copies Node's environment into the program's, which getenv does not see otherwise.
+        target_link_options(morph_bench_table PRIVATE -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sNODERAWFS=1
+                            --pre-js ${CMAKE_CURRENT_SOURCE_DIR}/table/node_environment.js)
+        set_property(TARGET morph_bench_table APPEND PROPERTY LINK_DEPENDS
+                     ${CMAKE_CURRENT_SOURCE_DIR}/table/node_environment.js)
+        set(_morph_bench_table_filter "[.benchmark]~[threads]")
+    endif()
+    apply_warnings(morph_bench_table)
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(morph_bench_table ${AF_SANITIZER})
+    endif()
+    morph_add_benchmark(morph_bench_table ARGS "${_morph_bench_table_filter}" VALGRIND_ARGS "[instructions]")
+else()
+    message(WARNING "morph_bench_table is not built: it needs the table test fixtures (MORPH_BUILD_UNIT_TESTS=ON).")
+endif()
+
+if(EMSCRIPTEN)
+    return()
+endif()
+
 add_executable(morph_bench bench_dispatch_latency.cpp)
 target_link_libraries(morph_bench PRIVATE morph::morph morph_test_main)
 target_include_directories(morph_bench PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+morph_add_benchmark(morph_bench)
 target_compile_definitions(morph_bench PRIVATE BENCH_ARTIFACT_DIR="${CMAKE_CURRENT_BINARY_DIR}")
 apply_warnings(morph_bench)
 
@@ -31,6 +84,7 @@ add_executable(morph_bench_alloc bench_dispatch_allocations.cpp)
 target_link_libraries(morph_bench_alloc PRIVATE morph::morph)
 morph_suppress_test_dialogs(morph_bench_alloc)
 apply_warnings(morph_bench_alloc)
+morph_add_benchmark(morph_bench_alloc)
 # -Wmismatched-new-delete pairs a `new` the compiler inlined with the
 # `std::free` inside the *replaced* `operator delete` and calls it a mismatch.
 # It is not one: replacing the global allocation functions is this program's
@@ -59,48 +113,36 @@ endif()
 # figure measured on the toolchains that actually run this target in CI, and
 # anything else can set its own. Setting it to 0 disables the gate.
 #
-# Measured on this tree at 8.06, which is why the ceiling below is 9.0. 20 processes per
+# Measured on this tree at 7.06, which is why the ceiling below is 8.0. 20 processes per
 # configuration, plus one run of 24 concurrent processes on twelve cores:
 #
-#   clang 22.1.8 / libstdc++ 16.2.1, Release, idle       : 8.06, 20 of 20
-#   clang 22.1.8 / libstdc++ 16.2.1, Debug,   idle       : 8.06, 20 of 20
-#   clang 22.1.8 / libstdc++ 16.2.1, Debug,   24-way     : 8.06, 24 of 24
-#   gcc 16.2.1   / libstdc++ 16.2.1, Debug,   idle       : 8.06, 20 of 20
+#   clang 22.1.8 / libstdc++ 16.2.1, Release, idle       : 7.06, 20 of 20
+#   clang 22.1.8 / libstdc++ 16.2.1, Debug,   idle       : 7.06, 20 of 20
+#   clang 22.1.8 / libstdc++ 16.2.1, Debug,   24-way     : 7.06, 24 of 24
+#   gcc 16.2.1   / libstdc++ 16.2.1, Debug,   idle       : 7.06, 20 of 20
 #
 # The CI legs that build this target are Linux `clang-debug` and `gcc-debug`
-# (.github/workflows/ci.yml, the "every optional feature" matrix), so the Debug
+# (.github/workflows/nightly-slow-checks.yml, the "all optional features" job), so the Debug
 # rows are the ones the default has to hold for.
 #
-# **There is no spread to leave headroom for, and that is recent.** Before the
-# worker gate this file's benchmark now uses, the figure was bimodal -- ~17 on
-# an idle machine and ~13 on a loaded one, for the same binary -- because
-# whether the caller beat the pool thread to attaching its handlers decided
-# which `CompletionState` path they took. A ceiling over an unpinned race is
-# either flaky or blind: the unpinned loaded mode
-# (13.06) sits *below* the pinned idle mode (14.06), so no single number
-# could have separated a regression from a busy runner. With the race pinned
-# the figure is exact, so 9.0 is not a tolerance band -- it is "one more
-# allocation per call than we spend now", which is the smallest regression
-# worth a red build.
-#
-# **Why this number was moved rather than left alone.** 15.0 was set against a
-# 14.06 figure; once Part B took the figure to 8.06 the same constant tolerated
-# a complete regression back to the pre-Part-B path without a word, which is a
-# gate holding a line nobody is standing on any more. Whoever next reduces the
-# figure should move this constant in the same commit, for the same reason.
+# **There is no spread to leave headroom for.** The benchmark gates the pool
+# worker before the caller attaches its handlers, so every call takes the same
+# `CompletionState` path and the figure is exact under load as well as idle.
+# Without that gate the figure is bimodal -- which side of the race wins decides
+# the path -- and no single ceiling separates a regression from a busy runner.
+# So 8.0 is not a tolerance band: it is "one more allocation per call than we
+# spend now", the smallest regression worth a red build. Whoever lowers the
+# figure moves this constant in the same commit; a ceiling above the figure by
+# more than one allocation lets a regression through without a word.
 #
 # **Shown firing, not assumed to.** Adding a single `new char[8]` to
-# `Bridge::executeVia`'s steady-state path (clang-debug,
-# MORPH_BUILD_LOAD_TESTS=ON) takes the census to 9.06 and turns
-# `bench.alloc_budget` red -- ctest exit 8, and from the case's own output:
+# `Bridge::executeVia`'s steady-state path (gcc-debug) takes the census to 8.06
+# and fails the gate, from the case's own output:
 #
-#   heap allocations total     : 1812 (9.06 per call)
-#   FAIL: 9.06 allocations per call exceeds --budget=9.00
+#   heap allocations total     : 1612 (8.06 per call)
+#   FAIL: 8.06 allocations per call exceeds --budget=8.00
 #
-# With the injection removed the same ctest case passes at 8.06. One extra
-# allocation per call is therefore the resolution of this gate, which is what
-# "one more allocation than we spend now" is meant to mean -- and note that the
-# same 9.06 passed silently under the 15.0 this replaces.
+# With the injection removed the same binary passes at 7.06.
 #
 # MSVC's STL is excluded by default rather than guessed at: nothing in CI
 # measures it, and a ceiling nobody has measured is exactly the kind of control
@@ -108,7 +150,7 @@ endif()
 if(MSVC)
     set(_morph_alloc_budget_default 0)
 else()
-    set(_morph_alloc_budget_default 9.0)
+    set(_morph_alloc_budget_default 8.0)
 endif()
 set(MORPH_ALLOC_BUDGET_PER_CALL "${_morph_alloc_budget_default}" CACHE STRING
     "Ceiling, in heap allocations per local execute round trip, that morph_bench_alloc enforces as a ctest case. 0 disables the gate. See tests/bench/CMakeLists.txt for how the default was measured.")
@@ -149,6 +191,7 @@ add_executable(morph_bench_instr bench_dispatch_instructions.cpp)
 target_link_libraries(morph_bench_instr PRIVATE morph::morph)
 morph_suppress_test_dialogs(morph_bench_instr)
 apply_warnings(morph_bench_instr)
+morph_add_benchmark(morph_bench_instr)
 
 # Exit code 77 is "the counter could not be opened" (containers,
 # `perf_event_paranoid` above 2, non-Linux). It is registered as ctest's skip
@@ -224,6 +267,7 @@ add_executable(morph_bench_teardown bench_handler_teardown.cpp)
 target_link_libraries(morph_bench_teardown PRIVATE morph::morph)
 morph_suppress_test_dialogs(morph_bench_teardown)
 apply_warnings(morph_bench_teardown)
+morph_add_benchmark(morph_bench_teardown)
 if(DEFINED AF_SANITIZER)
     apply_sanitizers(morph_bench_teardown ${AF_SANITIZER})
 endif()
@@ -250,6 +294,89 @@ add_executable(morph_bench_scaling bench_model_scaling.cpp)
 target_link_libraries(morph_bench_scaling PRIVATE morph::morph)
 morph_suppress_test_dialogs(morph_bench_scaling)
 apply_warnings(morph_bench_scaling)
+morph_add_benchmark(morph_bench_scaling)
 if(DEFINED AF_SANITIZER)
     apply_sanitizers(morph_bench_scaling ${AF_SANITIZER})
 endif()
+
+# ── The ui layer on the recording backend ────────────────────────────────────
+#
+# The interpreter (a `ui/1` document with a table, a rows table, a collection, the engine behind a rows table) and the
+# table mount, with no toolkit under them, so the figures are the view tree's own cost. Hidden cases, selected by the
+# tag the runner passes. The interpreter's fixtures are the wide-table model's, linked whole.
+add_executable(morph_bench_mount ui/bench_mount.cpp)
+target_link_libraries(morph_bench_mount PRIVATE morph::morph morph_test_main)
+target_include_directories(morph_bench_mount PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+apply_warnings(morph_bench_mount)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_bench_mount ${AF_SANITIZER})
+endif()
+morph_add_benchmark(morph_bench_mount ARGS "[.benchmark]" VALGRIND_ARGS "[instructions]")
+
+if(TARGET morph_wide_table_model)
+    add_executable(morph_bench_interpreter ui/bench_interpreter.cpp)
+    target_link_libraries(morph_bench_interpreter PRIVATE morph::morph morph_test_main
+                          "$<LINK_LIBRARY:WHOLE_ARCHIVE,morph_wide_table_model>")
+    target_include_directories(morph_bench_interpreter PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+    target_compile_options(morph_bench_interpreter PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
+    apply_warnings(morph_bench_interpreter)
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(morph_bench_interpreter ${AF_SANITIZER})
+    endif()
+    morph_add_benchmark(morph_bench_interpreter ARGS "[.benchmark]" VALGRIND_ARGS "[instructions]")
+else()
+    message(WARNING "morph_bench_interpreter is not built: it needs the table test fixtures (MORPH_BUILD_UNIT_TESTS=ON).")
+endif()
+
+# ── The reactive graph ───────────────────────────────────────────────────────
+#
+# Dependency tracking over k sources and the teardown of N observers of one signal: the totals and the time per source
+# and per observer, which is flat down a sweep when the cost is linear. Hidden cases, selected by the tag the runner
+# passes.
+add_executable(morph_bench_reactive reactive/bench_reactive.cpp)
+target_link_libraries(morph_bench_reactive PRIVATE morph::morph morph_test_main)
+target_include_directories(morph_bench_reactive PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+apply_warnings(morph_bench_reactive)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_bench_reactive ${AF_SANITIZER})
+endif()
+morph_add_benchmark(morph_bench_reactive ARGS "[.benchmark]" VALGRIND_ARGS "[instructions]")
+
+# ── The terminal frontend ────────────────────────────────────────────────────
+#
+# One frame (fit, then draw) over a widget tree of growing size, with the widgets that were measured counted from
+# outside. Built only where morph::tui is (MORPH_BUILD_TUI). The widgets are private to morph_tui, so the target
+# includes src, as the tui tests do.
+if(TARGET morph_tui)
+    add_executable(morph_bench_tui_frame tui/bench_tui_frame.cpp)
+    target_link_libraries(morph_bench_tui_frame PRIVATE morph::tui morph_test_main)
+    target_include_directories(morph_bench_tui_frame PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/tests
+                                                             ${CMAKE_SOURCE_DIR}/tests/tui)
+    apply_warnings(morph_bench_tui_frame)
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(morph_bench_tui_frame ${AF_SANITIZER})
+    endif()
+    morph_add_benchmark(morph_bench_tui_frame ARGS "[.benchmark]")
+endif()
+
+# ── A client's startup ───────────────────────────────────────────────────────
+#
+# A local source opened and a shell mounted on the recording backend, with the loader of screen documents counted.
+# The count wraps that one symbol at link time (GNU ld and lld, so Linux), which leaves the library uninstrumented;
+# the binary is not built where the linker has no `--wrap`.
+if(MORPH_BUILD_CLIENT AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(morph_bench_startup ui/bench_startup.cpp)
+    target_link_libraries(morph_bench_startup PRIVATE morph::client morph_test_main)
+    target_include_directories(morph_bench_startup PRIVATE ${CMAKE_SOURCE_DIR}/tests ${CMAKE_SOURCE_DIR}/examples/common)
+    target_link_options(morph_bench_startup PRIVATE
+        "LINKER:--wrap=_ZN5morph2ui16loadDocumentTextESt17basic_string_viewIcSt11char_traitsIcEERKNS0_11LoadOptionsE")
+    apply_warnings(morph_bench_startup)
+    if(DEFINED AF_SANITIZER)
+        apply_sanitizers(morph_bench_startup ${AF_SANITIZER})
+    endif()
+    morph_add_benchmark(morph_bench_startup ARGS "[.benchmark]")
+endif()
+
+# Core measurements that need no transport, and the session benchmark.
+add_subdirectory(core)
+add_subdirectory(session)

@@ -180,8 +180,12 @@ not meant to be — there it is a correctness run over the dispatch path.
 
 ## Load / latency benchmark (`tests/bench/`)
 
-Built only under `-DMORPH_BUILD_LOAD_TESTS=ON` alongside the soak tests (same
-option; different target, `morph_bench`). `bench_dispatch_latency.cpp` drives
+Built under `-DMORPH_BUILD_BENCHMARKS=ON` (the `bench` preset) or under
+`-DMORPH_BUILD_LOAD_TESTS=ON` alongside the soak tests; both need
+`MORPH_BUILD_TESTS=ON`. Every benchmark binary also writes one JSON Lines record
+per metric when `MORPH_BENCH_OUT` names a file; the record format, the manifest of binaries and the
+comparison and report tools are in [`benchmarks.md`](benchmarks.md). The target
+for this section is `morph_bench`. `bench_dispatch_latency.cpp` drives
 a `RemoteServer` directly against a trivial echo model (isolating framework
 overhead from business logic):
 

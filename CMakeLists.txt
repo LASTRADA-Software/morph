@@ -87,10 +87,22 @@ option(MORPH_BUILD_QT            "Build Qt6 WebSocket backend and tests" OFF)
 option(MORPH_BUILD_NET           "Build the morph::net raw-socket WebSocket transport (POSIX only; see docs/spec/core/backend.md)" OFF)
 option(MORPH_BUILD_TUI           "Build morph::tui, the terminal frontend over core-cpp's core::tui (a compiled library; fetches libunicode if not installed)" OFF)
 # Emscripten aborts on a throw unless catching is enabled, and morph reports refusals, invalid input and failed calls
-# as exceptions: a WebAssembly build compiles and links every target with it.
+# as exceptions: a WebAssembly build compiles and links every target with it. `js` is Emscripten's JavaScript-based
+# handling, which the Qt for WebAssembly kits are built with; `wasm` is WebAssembly's native exceptions, which every
+# object and library of the link must use too, so it only links against libraries built the same way (a build with
+# no Qt, such as the table benchmark under Node).
+set(MORPH_WASM_EXCEPTIONS "js" CACHE STRING "Exception handling of a WebAssembly build: js (-fexceptions) or wasm (-fwasm-exceptions)")
+set_property(CACHE MORPH_WASM_EXCEPTIONS PROPERTY STRINGS js wasm)
 if(EMSCRIPTEN)
-    add_compile_options(-fexceptions)
-    add_link_options(-fexceptions)
+    if(MORPH_WASM_EXCEPTIONS STREQUAL "wasm")
+        add_compile_options(-fwasm-exceptions)
+        add_link_options(-fwasm-exceptions)
+    elseif(MORPH_WASM_EXCEPTIONS STREQUAL "js")
+        add_compile_options(-fexceptions)
+        add_link_options(-fexceptions)
+    else()
+        message(FATAL_ERROR "MORPH_WASM_EXCEPTIONS is '${MORPH_WASM_EXCEPTIONS}'; it is js or wasm")
+    endif()
 endif()
 
 # core-cpp builds no core::tui under Emscripten, so there is nothing for
@@ -110,6 +122,7 @@ if(MORPH_BUILD_EXAMPLES AND NOT MORPH_BUILD_CLIENT)
 endif()
 option(MORPH_BUILD_FUZZERS       "Build libFuzzer harnesses over wire::decode/dispatchExecute (Clang only)" OFF)
 option(MORPH_BUILD_LOAD_TESTS    "Build the soak + throughput/latency benchmark targets" OFF)
+option(MORPH_BUILD_BENCHMARKS    "Build the benchmark suite (tests/bench) and its manifest; see docs/spec/benchmarks.md" OFF)
 # Opt-in reference durable IOfflineQueue backed by SQLite (raw sqlite3 C API).
 # Resolved via CMake's bundled FindSQLite3 module against a system SQLite3 dev
 # package -- deliberately NOT added to vcpkg.json, so vcpkg-toolchain presets
@@ -186,6 +199,7 @@ include(cmake/compiler_options.cmake)
 # cmake/CompileCache.cmake for the full selection logic; it declares its own
 # USE_COMPILER_CACHE/PACE_ADDR options.
 include(cmake/CompileCache.cmake)
+include(cmake/MorphBenchmark.cmake)
 
 # ── clang-tidy integration ─────────────────────────────────────────────────
 if(MORPH_BUILD_CLANG_TIDY)
@@ -1302,13 +1316,15 @@ if(MORPH_BUILD_FUZZERS)
 endif()
 
 # ── Soak + load/latency benchmark targets (optional) ─────────────────────────
-if(MORPH_BUILD_LOAD_TESTS)
+if(MORPH_BUILD_LOAD_TESTS OR MORPH_BUILD_BENCHMARKS)
     if(NOT MORPH_BUILD_TESTS)
         message(FATAL_ERROR
-            "MORPH_BUILD_LOAD_TESTS requires MORPH_BUILD_TESTS=ON (the soak/bench "
+            "MORPH_BUILD_LOAD_TESTS and MORPH_BUILD_BENCHMARKS require MORPH_BUILD_TESTS=ON (the soak/bench "
             "targets link Catch2, fetched under that option).")
     endif()
-    add_subdirectory(tests/soak)
+    if(MORPH_BUILD_LOAD_TESTS)
+        add_subdirectory(tests/soak)
+    endif()
     add_subdirectory(tests/bench)
 endif()
 
@@ -1405,6 +1421,9 @@ if(MORPH_BUILD_QT)
 
     if(MORPH_BUILD_QT_QUICK AND MORPH_BUILD_TESTS AND NOT EMSCRIPTEN)
         add_subdirectory(tests/qt_quick)
+        if(MORPH_BUILD_BENCHMARKS OR MORPH_BUILD_LOAD_TESTS)
+            add_subdirectory(tests/bench/qt_quick)
+        endif()
     endif()
 
     # The browser's frontend baseline: one Qt for WebAssembly executable, run by hand under a headless browser.
@@ -1446,6 +1465,9 @@ if(MORPH_BUILD_NET)
 
         if(MORPH_BUILD_TESTS)
             add_subdirectory(tests/net)
+            if(MORPH_BUILD_BENCHMARKS OR MORPH_BUILD_LOAD_TESTS)
+                add_subdirectory(tests/bench/net)
+            endif()
             if(MORPH_BUILD_QT)
                 add_subdirectory(tests/net_qt_interop)
             endif()
@@ -1468,6 +1490,9 @@ endif()
 # and Catch2 is only found/fetched in the "Tests" section just above.
 if(MORPH_BUILD_OFFLINE_SQLITE AND MORPH_BUILD_TESTS)
     add_subdirectory(tests/offline_sqlite)
+endif()
+if(MORPH_BUILD_OFFLINE_SQLITE AND MORPH_BUILD_TESTS AND (MORPH_BUILD_BENCHMARKS OR MORPH_BUILD_LOAD_TESTS) AND UNIX)
+    add_subdirectory(tests/bench/offline)
 endif()
 
 # ── morph::client, the generic client's source and shell (optional, compiled) ──

@@ -8,7 +8,11 @@
 //   frame ms=<time between frames>     (one per frame of the scroll)
 //   done
 //
-// Run it in a headless browser: emrun --browser chrome --browser_args=--headless=new wide_rows_baseline.html
+// and, one JSON object per line (docs/spec/benchmarks.md, schema 1), the same figures as records of the suite
+// `qt-quick-wasm`: the mount time and realized rows, every frame interval of the scroll, and the time to the
+// first frame.
+//
+// Run it in a headless browser with scripts/bench/wasm_run.py, which collects the records.
 // Its guard is the `mounted rows=2000` line, printed only when the table holds 2,000 rows and realized at least one;
 // otherwise it prints a line that starts with `failed:`.
 
@@ -30,7 +34,9 @@
 #include <morph/ui/document.hpp>
 #include <morph/ui/interpreter.hpp>
 #include <string>
+#include <vector>
 
+#include "page_records.hpp"
 #include "qt_quick/wide_rows_document.hpp"
 #include "qt_quick/widget.hpp"
 #include "table/wide_table_model.hpp"
@@ -64,6 +70,9 @@ struct Run {
     QQuickItem* flick = nullptr;
     QElapsedTimer clock;
     qint64 lastFrame = 0;
+    std::vector<double> frameIntervals;
+    double mainAt = 0;
+    bool firstFrameSeen = false;
     double scrollFrom = 0;
     double scrollBy = 0;
     int framesWaited = 0;
@@ -81,11 +90,14 @@ void print(std::string const& line) {
 
 }  // namespace
 
-int main(int argc, char* argv[]) {
+static int runPage(int argc, char* argv[]) {
+    wasm_page::useConsoleSink();
+    double const mainAt = wasm_page::sinceNavigation();
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
     QGuiApplication app{argc, argv};
     auto* const run = new Run;  // lives until the process ends: the browser keeps the page after main returns
+    run->mainAt = mainAt;
     run->window.resize(1280, 800);
     run->window.show();
 
@@ -111,6 +123,10 @@ int main(int argc, char* argv[]) {
 
     // Each frame: run what the owner was given, then either report the mount or take one step of the scroll.
     QObject::connect(&run->window, &QQuickWindow::frameSwapped, &run->window, [run] {
+        if (!run->firstFrameSeen) {
+            run->firstFrameSeen = true;
+            wasm_page::recordFirstFrame("wide_rows_baseline", run->mainAt);
+        }
         run->owner.runAll();
         qint64 const now = run->clock.elapsed();
         if (!run->mounted && run->screen) {
@@ -132,6 +148,10 @@ int main(int argc, char* argv[]) {
             }
             print("mounted rows=" + std::to_string(total) + " realized=" + std::to_string(realized) +
                   " ms=" + std::to_string(now));
+            morph::bench::Case mount{wasm_page::kSuite, "wide rows: mount"};
+            mount.param("rows", total).param("columns", 300);
+            mount.time("mount", {static_cast<double>(now)});
+            mount.count("realized_rows", realized);
             run->flick = table->item()->findChild<QQuickItem*>(QStringLiteral("flick"));
             if (run->flick == nullptr) {
                 print("failed: no flick");
@@ -149,11 +169,15 @@ int main(int argc, char* argv[]) {
             return;
         }
         print("frame ms=" + std::to_string(now - run->lastFrame));
+        run->frameIntervals.push_back(static_cast<double>(now - run->lastFrame));
         run->lastFrame = now;
         double const progress = std::min(1.0, static_cast<double>(now) / 1000.0);
         run->flick->setProperty("contentY", run->scrollFrom + (run->scrollBy * progress));
         if (progress >= 1.0) {
             run->scrolling = false;
+            morph::bench::Case scroll{wasm_page::kSuite, "wide rows: scroll one viewport in one second"};
+            scroll.param("rows", 2'000).param("columns", 300);
+            scroll.time("frame_interval", run->frameIntervals);
             print("done");
             return;
         }
@@ -161,4 +185,8 @@ int main(int argc, char* argv[]) {
     });
 
     return QCoreApplication::exec();
+}
+
+int main(int argc, char* argv[]) {
+    return wasm_page::guarded([&] { return runPage(argc, argv); });
 }

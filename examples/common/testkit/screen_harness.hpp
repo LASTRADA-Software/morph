@@ -130,9 +130,13 @@ public:
     /// @param setup    Local mode's options, such as the user its calls run as; simulated mode ignores them.
     /// @param widthClass The width class the backend reports from the first mount: `compact`, `medium` or
     ///                   `expanded`.
+    /// @param pump     How every wait of the harness steps the owner, opening and mounting included.
     /// @throws std::runtime_error when the application does not open or the screen does not mount.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the screen, then the width class, as before.
     ScreenHarness(::morph::client::LocalApp const& app, std::string screenId, RigMode mode, ui::ParamMap params = {},
-                  ::morph::client::LocalSetup setup = {}, std::string widthClass = "expanded") {
+                  ::morph::client::LocalSetup setup = {}, std::string widthClass = "expanded",
+                  PumpMode pump = PumpMode::Sliced)
+        : _pump{pump} {
         _backend.setWidthClass(std::move(widthClass));
         if (mode == RigMode::Local) {
             _source = std::make_unique<::morph::client::LocalSource>(app, std::move(setup));
@@ -142,7 +146,7 @@ public:
         std::optional<std::expected<ui::Bundle, ui::ConnectError>> opened;
         _source->open(_context,
                       [&opened](std::expected<ui::Bundle, ui::ConnectError> result) { opened = std::move(result); });
-        if (!pumpUntil(_context.owner(), [&opened] { return opened.has_value(); }) || !opened.has_value()) {
+        if (!pumpUntil(_context.owner(), _pump, [&opened] { return opened.has_value(); }) || !opened.has_value()) {
             throw std::runtime_error{"ScreenHarness: the application did not open in time"};
         }
         std::expected<ui::Bundle, ui::ConnectError> bundle = std::move(opened).value();
@@ -159,7 +163,7 @@ public:
                 .downloads = _downloads});
         // A shell with a scope switcher mounts its first screen once the switcher has answered.
         if (_mounted.empty()) {
-            static_cast<void>(pumpUntil(_context.owner(), [this] { return !_mounted.empty(); }));
+            static_cast<void>(pumpUntil(_context.owner(), _pump, [this] { return !_mounted.empty(); }));
         }
         if (_mounted.empty()) {
             throw std::runtime_error{"ScreenHarness: no screen mounted" +
@@ -412,7 +416,7 @@ public:
     /// @return Whether it held in time.
     template <std::predicate Pred>
     [[nodiscard]] bool waitFor(Pred pred, std::chrono::milliseconds budget = kWaitBudget) {
-        return pumpUntil(_context.owner(), std::move(pred), budget);
+        return pumpUntil(_context.owner(), _pump, std::move(pred), budget);
     }
 
     /// @brief Pumps the owner until the `Text` with @p testId shows @p expected.
@@ -433,6 +437,7 @@ private:
         return *found;
     }
 
+    PumpMode _pump;
     FakeAppContext _context;
     ui::testing::RecordingBackend _backend;
     std::unique_ptr<::morph::client::Source> _source;

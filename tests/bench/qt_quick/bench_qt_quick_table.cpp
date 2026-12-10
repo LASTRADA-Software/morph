@@ -2,13 +2,17 @@
 //
 // The frontend baseline of docs/spec/table/table.md ("The frontend at 300 columns"): a `rows` table of the wide-table
 // fixture's 2,000 x 300 cells in a 1,280 x 800 offscreen window, before any column window exists. Hidden; run it by
-// tag on a Release build with QT_QPA_PLATFORM=offscreen:
+// tag on a Release build; the binary selects the offscreen platform itself unless the environment names one:
 //
-//   morph_qt_quick_tests "[.benchmark][baseline]"
+//   morph_bench_qt_quick_table "[.benchmark][baseline]"
 //
 // The windowed case measures the same figures on a table over a `TableSource` with the column window:
 //
-//   morph_qt_quick_tests "[.benchmark][windowed]"
+//   morph_bench_qt_quick_table "[.benchmark][windowed]"
+//
+// Frame times, mount times and the memory of a realized row are written as benchmark records
+// (tests/bench/bench_harness.hpp) when MORPH_BENCH_OUT is set, beside the counts a run must reproduce exactly: rows
+// and columns realized, widgets alive, header cells, cells created.
 //
 // A frame is timed as the spec's CI method says: the test moves the scroll position one step, then times the work
 // that step causes on the software scene graph -- the owner's realization, Qt's events, and polish, sync and render
@@ -21,7 +25,6 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -37,12 +40,13 @@
 #include <thread>
 #include <vector>
 
+#include "bench/bench_harness.hpp"
+#include "qt_quick/qt_quick_harness.hpp"
+#include "qt_quick/wide_rows_document.hpp"
 #include "qt_quick/widget.hpp"
-#include "qt_quick_harness.hpp"
 #include "table/wide_table_model.hpp"
 #include "ui_fake_rows.hpp"
 #include "ui_interpreter_support.hpp"
-#include "wide_rows_document.hpp"
 
 namespace ui = morph::ui;
 namespace detail = morph::qt_quick::detail;
@@ -61,11 +65,10 @@ struct Percentiles {
 
 Percentiles percentilesOf(std::vector<double> samples) {
     std::ranges::sort(samples);
-    auto const at = [&](double q) {
-        auto const index = static_cast<std::size_t>(std::lround(q * static_cast<double>(samples.size() - 1)));
-        return samples[std::min(index, samples.size() - 1)];
-    };
-    return Percentiles{.p10 = at(0.1), .p50 = at(0.5), .p90 = at(0.9), .p99 = at(0.99)};
+    return Percentiles{.p10 = morph::bench::quantileSorted(samples, 0.1),
+                       .p50 = morph::bench::quantileSorted(samples, 0.5),
+                       .p90 = morph::bench::quantileSorted(samples, 0.9),
+                       .p99 = morph::bench::quantileSorted(samples, 0.99)};
 }
 
 // Bounds every step of the baseline: a step that runs past its budget is named on stderr and ends the process with
@@ -175,12 +178,32 @@ std::vector<double> scrollFrames(BenchHarness& harness, QQuickItem& flick, char 
     return times;
 }
 
-void printFrames(std::string_view scenario, std::vector<double> const& times) {
+// Prints one scroll's frame times as a row and writes them as the case's `frame` samples.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the scroll's name, then the surface it ran on, as the cases state them.
+void printFrames(std::string_view scenario, std::string_view surface, std::vector<double> const& times) {
     auto const p = percentilesOf(times);
     auto const over = std::ranges::count_if(times, [](double t) { return t > 16.6; });
     std::println("| {} | {} | {:.2f} | {:.2f}-{:.2f} | {:.2f} | {} |", scenario, times.size(), p.p50, p.p10, p.p90,
                  p.p99, over);
     static_cast<void>(std::fflush(stdout));
+    morph::bench::Case bench{"qt-quick", std::string{scenario}};
+    bench.param("surface", surface);
+    bench.time("frame", times);
+}
+
+// The rows a taller window realizes, which is exact, and the process memory each one cost, which moves with the
+// allocator and the machine: a size with a wide band, so it gates only a change of several times.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the rows before, then the rows after, as the cases state them.
+void recordF5(std::string_view surface, int realized, int realizedTaller, double perRow) {
+    morph::bench::Case bench{"qt-quick", "F5 memory per realized row"};
+    bench.param("surface", surface);
+    bench.count("rows realized in the taller window", realizedTaller);
+    bench.count("rows added by the taller window", realizedTaller - realized);
+    // A taller window can also see the process give memory back, which says nothing about a row's cost: no figure
+    // then.
+    if (perRow > 0) {
+        bench.size("process bytes per realized row", perRow, "bytes", 1.0);
+    }
 }
 
 }  // namespace
@@ -189,21 +212,36 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
     using std::chrono::seconds;
     Watchdog watchdog;
     watchdog.step("mount: the document's text", seconds{120});
+    std::vector<double> mounts;
     bench::WideTableSource const source{{.rows = 2'000, .columns = 300, .seed = 7}};
     std::string const document = bench::wideRowsDocument(source);
     BenchHarness harness;
     auto const memoryBefore = bench::processBytes();
-    auto const mountBegan = Clock::now();
-    watchdog.step("mount: parse", seconds{300});
-    auto const loaded = ui::testing::loadOrFail(document);
-    watchdog.step("mount: interpreter mount", seconds{300});
-    auto const screen = harness.interpreter.mount(loaded, {}, harness.scene.backend());
-    REQUIRE(screen.has_value());
-    watchdog.step("mount: settle", seconds{300});
-    harness.scene.settle();
-    watchdog.step("mount: first frame", seconds{300});
-    static_cast<void>(harness.frame());
-    auto const mountMillis = std::chrono::duration<double, std::milli>(Clock::now() - mountBegan).count();
+    // The document is mounted, shown once and torn down twice for the mount's samples, then mounted again for the
+    // scrolls below: the last mount is the one the other figures describe.
+    auto const mountOnce = [&] {
+        auto const mountBegan = Clock::now();
+        watchdog.step("mount: parse", seconds{300});
+        auto const loaded = ui::testing::loadOrFail(document);
+        watchdog.step("mount: interpreter mount", seconds{300});
+        auto screen = harness.interpreter.mount(loaded, {}, harness.scene.backend());
+        REQUIRE(screen.has_value());
+        watchdog.step("mount: settle", seconds{300});
+        harness.scene.settle();
+        watchdog.step("mount: first frame", seconds{300});
+        static_cast<void>(harness.frame());
+        mounts.push_back(std::chrono::duration<double, std::milli>(Clock::now() - mountBegan).count());
+        return screen;
+    };
+    for (int run = 0; run < 2; ++run) {
+        {
+            auto const transient = mountOnce();
+            REQUIRE(transient.has_value());
+        }
+        harness.scene.settle();
+    }
+    auto const screen = mountOnce();
+    auto const mountMillis = mounts.back();
 
     detail::ItemBase const* const table = detail::findWidget(QStringLiteral("wide"));
     REQUIRE(table != nullptr);
@@ -234,6 +272,18 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
         mountMillis, realizedAtMount, realized, widgets, headers,
         static_cast<double>(widgets) / static_cast<double>(std::max(realized, 1)));
     static_cast<void>(std::fflush(stdout));
+    constexpr std::string_view kSurface = "rows table, 2,000 x 300";
+    {
+        morph::bench::Case mount{"qt-quick", "F2 mount and first frame"};
+        mount.param("surface", kSurface);
+        mount.time("wall", mounts);
+        morph::bench::Case realizedCase{"qt-quick", "F2 widgets alive after the first range report"};
+        realizedCase.param("surface", kSurface);
+        realizedCase.count("rows realized at the mount", realizedAtMount);
+        realizedCase.count("rows realized", realized);
+        realizedCase.count("widgets alive", static_cast<double>(widgets));
+        realizedCase.count("header cells", static_cast<double>(headers));
+    }
 
     // F3 and F4: frame times of vertical and horizontal scrolls.
     double const rowHeight = flick->property("contentHeight").toReal() / 2'000.0;
@@ -285,7 +335,7 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
     };
     for (Scroll const& scroll : scrolls) {
         watchdog.step(scroll.name, seconds{120});
-        printFrames(scroll.name,
+        printFrames(scroll.name, kSurface,
                     scrollFrames(harness, *scroll.flickable, scroll.property, scroll.step, kFrames, scroll.limit));
         scroll.flickable->setProperty(scroll.property, 0.0);
         static_cast<void>(harness.frame());
@@ -310,6 +360,7 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
         realizedTaller - realized, static_cast<std::int64_t>(memoryTaller) - static_cast<std::int64_t>(memoryMounted),
         perRow);
     static_cast<void>(std::fflush(stdout));
+    recordF5(kSurface, realized, realizedTaller, perRow);
     watchdog.step("teardown", seconds{300});
 }
 
@@ -370,6 +421,15 @@ TEST_CASE("qt quick windowed: F3 to F5 on a source table of 100,000 x 300", "[.b
     REQUIRE(windowColumns < 100);
     std::println("\nwindowed: {} rows x {} columns realized, {} header cells, {} cells created", realized,
                  windowColumns, tableItem->property("headerCellCount").toInt(), view.stats().cellsCreated);
+    constexpr std::string_view surface = "source table, 100,000 x 300, column window";
+    {
+        morph::bench::Case realizedCase{"qt-quick", "F3 windowed: what the table realizes"};
+        realizedCase.param("surface", surface);
+        realizedCase.count("rows realized", realized);
+        realizedCase.count("columns realized", windowColumns);
+        realizedCase.count("header cells", tableItem->property("headerCellCount").toInt());
+        realizedCase.count("cells created", static_cast<double>(view.stats().cellsCreated));
+    }
 
     double const rowHeight = tableItem->property("meanRowHeight").toReal();
     double const columnWidth = tableItem->property("windowTotalWidth").toReal() / 300.0;
@@ -421,7 +481,7 @@ TEST_CASE("qt quick windowed: F3 to F5 on a source table of 100,000 x 300", "[.b
     };
     for (Scroll const& scroll : scrolls) {
         watchdog.step(scroll.name, seconds{120});
-        printFrames(scroll.name,
+        printFrames(scroll.name, surface,
                     scrollFrames(harness, *scroll.flickable, scroll.property, scroll.step, kFrames, scroll.limit));
         scroll.flickable->setProperty(scroll.property, 0.0);
         static_cast<void>(harness.frame());
@@ -447,5 +507,6 @@ TEST_CASE("qt quick windowed: F3 to F5 on a source table of 100,000 x 300", "[.b
         realizedTaller - realized, static_cast<std::int64_t>(memoryTaller) - static_cast<std::int64_t>(memoryMounted),
         perRow);
     static_cast<void>(std::fflush(stdout));
+    recordF5(surface, realized, realizedTaller, perRow);
     watchdog.step("teardown", seconds{300});
 }

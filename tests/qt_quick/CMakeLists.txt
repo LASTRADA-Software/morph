@@ -25,7 +25,6 @@ add_executable(morph_qt_quick_tests
     test_qt_quick_automation.cpp
     test_qt_quick_inspector.cpp
     wide_rows_document.hpp
-    bench_qt_quick_table.cpp
 )
 target_link_libraries(morph_qt_quick_tests
     PRIVATE

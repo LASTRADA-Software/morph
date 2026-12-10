@@ -2849,7 +2849,7 @@ is never taken over a path the feature did not reach.
 
 ### Benchmarks: server
 
-`morph_table_tests "[.benchmark]"`, beside the existing cases.
+`morph_bench_table "[.benchmark]"`, beside the existing cases.
 
 | Id | Measures | Budget | Catches |
 |---|---|---|---|
@@ -2865,7 +2865,7 @@ is never taken over a path the feature did not reach.
 
 ### Benchmarks: server level cache
 
-`morph_table_tests "[.benchmark]"`, with a loader that sleeps a fixed time per key so that load time is known and
+`morph_bench_table "[.benchmark]"`, with a loader that sleeps a fixed time per key so that load time is known and
 subtracted.
 
 | Id | Measures | Budget | Catches |
@@ -2904,7 +2904,7 @@ subtracted.
 
 ### Benchmarks: client cache and window
 
-`morph_table_tests` and `morph_ui_table_tests`, `"[.benchmark]"`, beside `bench_interpreter.cpp` and `bench_mount.cpp`.
+`morph_bench_table`, `morph_bench_interpreter` and `morph_bench_mount`, `"[.benchmark]"`.
 
 | Id | Measures | Budget | Catches |
 |---|---|---|---|
@@ -2925,7 +2925,7 @@ thirty visible rows and a margin of ten each side: 15,000 cell widgets, 300 crea
 in. For scale, mounting 14,001 nodes takes 19 ms on the recording backend, which creates no Qt items. With the
 columns windowed too ([The renderer](#the-renderer)) the same view is about 50 × 20: 1,000 widgets.
 
-`morph_qt_quick_tests "[.benchmark]"`, a 1,280 × 800 window, a model-backed table of the fixture's `wide`,
+`morph_bench_qt_quick_table "[.benchmark]"`, a 1,280 × 800 window, a model-backed table of the fixture's `wide`,
 100,000 × 300, at a fixed height. The step 0 baseline is a `rows` table of 2,000 × 300, which is the size a mount
 with no column window holds.
 
@@ -3060,7 +3060,7 @@ Step 0's figures, taken before anything they measure moves onto the pipeline. Ti
 to 90th percentile; a count or a size is exact. *Machine A* is a Windows Server 2025 host, AMD EPYC 7763 (128
 logical processors), 256 GB, MSVC 19.51.36257 Release (`cl-release`, `cl-qt-release`); it is shared with CI builds, and
 its processor time was 82 to 91% busy while these ran (five one-second samples before the run), which is what the
-spread reflects. A row marked *not yet measured* says why; its figure is taken where the environment exists.
+spread reflects. *Machine B* is a Linux workstation, AMD Ryzen 5 7600X (6 cores, 12 threads), one shared machine that other builds and tests ran on while these did, so a figure carries its neighbours' noise. A row marked *not yet measured* or *not measured* says why.
 
 | Id | Step | Figure | Machine, load | Date |
 |---|---|---|---|---|
@@ -3070,9 +3070,9 @@ spread reflects. A row marked *not yet measured* says why; its figure is taken w
 | S8 | 0 | The column store at 100,000 × 300: 757,023,934 bytes (722.0 MiB); the same rows as a `VectorSource`'s cells, by `approximateCellBytes`: 2,143,111,296 bytes (2,043.8 MiB) | A | 2026-11-17 |
 | B1 | 0 | Client mode, an owner and no worker, 30 columns, three-key sort then a text filter, request to result: 21.0 ms (19.8–24.0) at 10,000 rows, 42.7 ms (37.0–44.8) at 20,000, 242.5 ms (215.3–245.0) at 100,000 | A, 82–91% busy | 2026-11-17 |
 | B1 | 0 | The same, the longest owner step: 10.0 ms (8.1–10.5) at 10,000, 10.2 ms (8.9–10.5) at 20,000, 11.6 ms (10.6–14.2) at 100,000 | A, 82–91% busy | 2026-11-17 |
-| B2 | 0 | S1, S2 and B1 under Node from the `table-wasm` build, as a factor over native: *not yet measured* — no Emscripten or Node on machine A; the CI job builds and runs the table tests there, and the factor is taken by running `node build-wasm/tests/morph_table_tests.js "[.benchmark][baseline]"` beside a native run on one machine | — | — |
-| B2 | 1 | W2's decode under Node: *not yet measured* — no Emscripten or Node on machine A; the figure is taken by running `node build-wasm/tests/morph_table_tests.js "[.benchmark][wire]"` beside a native run on one machine | — | — |
-| B5 | 0 | Qt for WebAssembly in a headless browser, mount of the 2,000 × 300 `rows` table and one screen of scroll: *not yet measured* — no Qt for WebAssembly kit, Emscripten or browser runner on machine A; the harness is `tests/qt_quick/wasm/wide_rows_baseline.cpp`, built and run as its header says | — | — |
+| B2 | 0 | S1, S2 and the one-key sorts and filters of 100,000 rows under Node (`morph_bench_table`, Emscripten 4.0.7 Release, Node 26.13) as a factor over the same binary built natively (clang 23.1.5 Release) on one machine, medians of two runs of the WebAssembly build against one native run: S1 sort `d000` page of 200 24.1 ms native, 35.2 ms WebAssembly (1.46x); S2 filter `t001` contains `"ka"` 31.7 ms, 238 ms (7.5x); sort on one text key 25.3 ms, 78.5 ms (3.1x); sort on one numeric key 22.5 ms, 24.0 ms (1.07x); filter text contains 6.0 ms, 55.3 ms (9.2x); filter numeric compare 1.74 ms, 2.40 ms (1.4x); S7 ten pages of S1 242 ms, 351 ms (1.45x). The two WebAssembly runs agree within 8% on every series listed. B1 prints its table and writes no record, so its factor is not taken. Reproduce with `run.py` on both build trees and `compare.py native.jsonl wasm.jsonl --drop-param platform` | B, load average 3 to 5 on 12 threads, shared with other work | 2026-12-09 |
+| B2 | 1 | W2's decode under Node: *not measured* — the `[wire]` cases start a worker thread and the single-threaded WebAssembly build cannot run them (they are tagged `[threads]` and left out of the Node run); the decode needs a case that reads a page without a worker | — | — |
+| B5 | 0 | Qt for WebAssembly (Qt 6.10.0 `wasm_singlethread`, MinSizeRel) in headless Chromium 159 on the software scene graph over SwiftShader WebGL, `wide_rows_baseline`: mount of the 2,000 × 300 `rows` table 11.3 to 11.4 s (two runs), 39 rows realized; the one-viewport scroll produced two frames, 35 ms and about 1.85 s apart (median of the two intervals 970 ms): the table's frame time at this size is dominated by the software renderer and the main thread's single core, and the scroll is too coarse a sample for a percentile. First frame 200 to 220 ms after navigation | B, load average 3 to 5 on 12 threads, shared with other work | 2026-12-09 |
 | W7 | 0 | A page of 200 × 300 as typed row objects (a decimal as its `{"num","den","dp"}` object, a quantity as its amount): 2,162,606 bytes; encode 14.7 ms (14.4–15.7) | A, 82–91% busy | 2026-11-17 |
 | W1 | 1 | A generic page of 200 rows and the 40 columns at positions 100 to 139, in an `ok` envelope: 116,207 bytes, of which 52 are the empty partial-page members (`unloadedRows`, `undecided`, `awaiting`); no other column's cell | A, 43–71% busy | 2026-11-18 |
 | W2 | 1 | That page: `writeGenericPage` and its JSON from the column store 1.48 ms (1.45–1.62); `readGenericPage` 2.33 ms (2.21–3.01) | A, 12–23% busy | 2026-11-18 |
@@ -3103,7 +3103,7 @@ spread reflects. A row marked *not yet measured* says why; its figure is taken w
 | T2 | 9 | Through the `morph.tableState` model over an in-process server, as the `state` part and alike as the `views` part: a state of 300 columns, 8 sort keys and 32 filters is 7,700 bytes, one store `set` and one entry (gate); a state whose filter ticks 20,000 values is 1,380,070 bytes, 123 segments of at most 12 KiB with a quote and a two-byte character in every value, 125 `set` calls (the intent, the segments, the head) and 124 entries after the save, and reads back byte-equal (gate `"table state: a full state is one entry and one call; …"`) | A, Debug | 2026-11-19 |
 | K3 | 2d | `patch` of 200 rows and the seven other runs' probes, one column: 0.325 ms (0.306–0.374), just above the 0.3 ms budget (P). It builds an index of the 1,600 held keys for each patch | A, Release | 2026-11-19 |
 | K4 | 2d | Debug build only (`cl-debug`), so not comparable with the budgets: a 4,096-key event against an entry of 200 rows, 86.4 ms (74.6–101.4); storing a decoded 200 × 300 page of fractional numbers in an opaque entry, 708.1 ms (623.3–759.6). The Release figure is *not yet measured*: a Release build of `morph_tests` did not fit the session; the case is `"interpreter bench: K4 the query cache under an event and a wide page"` | A, Debug | 2026-11-19 |
-| E1, E2 | 2d | *Not yet measured* — the case `"table benchmark: E1 E2 a window over the bridge"` is a socket benchmark (`[.benchmark][net]`, POSIX only); machine A builds no `morph_net_tests` | — | — |
+| E1, E2 | 2d | *Not yet measured* — the case `"table benchmark: E1 E2 a window over the bridge"` is a socket benchmark in `morph_bench_table_net` (`[.benchmark][net]`, POSIX only); machine A builds no `morph_net_tests` | — | — |
 | D1 | 3 | `distinctValues` through an `Engine` holding the column's keys, a text column of 50,000 distinct values in 100,000 rows, first 200: 35.4 ms (26.8–43.9); an earlier run of the code before its unused reserve was removed, at 40–54% busy, 15.9 ms (15.5–22.1) | A, 51–77% busy | 2026-11-18 |
 | D2 | 3 | The same with the search `"abc"`: 41.4 ms (27.5–42.5), above D1 as in the earlier run (30.9 ms against 15.9) | A, 51–77% busy | 2026-11-18 |
 | D3 | 3 | The same with `o1 ge 20` and `o2 lt 80`, `o2` unloaded in 30% of the rows, `partial` set: 25.3 ms (24.4–26.6) | A, 51–77% busy | 2026-11-18 |
@@ -3123,7 +3123,7 @@ spread reflects. A row marked *not yet measured* says why; its figure is taken w
 | U3 | 0 | Text folds of the interpreter's sort of 100,000 rows: *not yet measured* — the interpreter folds with a `CodePointCollator` it constructs inside the comparison and takes none from outside, so no counting collator can be installed; the count needs that seam | — | — |
 | U4 | 0 | A `rows` table of 10,000 × 300 sorted on one column: the rows as cells, by `approximateCellBytes`, 214,423,008 bytes (204.5 MiB, 71.5 bytes a cell); the state's `items` as document values, counted the same way (each value, a string's heap, a list's or a record's container, a map node's links; shared lists and records once), 432,663,112 bytes (412.6 MiB, 144.2 bytes a cell) | A | 2026-11-18 |
 | U5 | 0 | A collection of 20,000 rows over a `ListRows` reply: mount 117.0 ms (102.8–143.5); sort on a text column through the engine 46.9 ms (37.6–62.1); one row edited, the list reloaded and the sorted view repaired, 206.4 ms (171.9–226.2) | A, 82–91% busy | 2026-11-17 |
-| U8 | 5 | U1 and U2 at 20,000 rows, and U6's scrolls (F3 and F4), in the WebAssembly build in a browser: *not yet measured* — the harness, `tests/qt_quick/wasm/u8_scrolls.cpp`, is written and unbuilt: no Emscripten, Qt for WebAssembly kit or Chrome on machine A, and Qt Quick cannot be configured there. The window-shaped part of the exit criterion (every scroll's p50 ≤ 8 ms and p99 ≤ 16.6 ms) is open until it is built and run as its header says | — | — |
+| U8 | 5 | `u8_scrolls` in the same browser. `rows` table of 20,000: mount 0.49 to 0.51 s, 38 rows realized; U1 (header click to the first frame showing the sort) handler 113 to 116 ms, frame 131 to 134 ms. U2 is *not measured*: after the rename the first realized row did not change within 600 frames (10 s) in either run, so no record is written; whether the table repairs a changed source only on a re-fetch the page does not make is not established. Scrolls, work per frame p50 (p90): `rows` 20,000 at 20 rows/s 11 ms (18), fling 21 to 23 ms (31), thumb drag 11 to 13 ms (24); model 100,000 × 300 mount 25 to 26 s, 37 rows realized, 20 rows/s 17 ms (29), fling 68 to 71 ms (132), thumb drag 39 to 107 ms (p90 1,529), horizontal 10 columns/s 12 to 19 ms (22), horizontal fling 12 to 14 ms (p90 314 in one run). **No scroll holds the p50 ≤ 8 ms and p99 ≤ 16.6 ms budgets** in this configuration; the exit criterion of the column window's step stays open, and what it measures here is the software renderer, not a GPU browser | B, load average 3 to 5 on 12 threads, shared with other work | 2026-12-09 |
 | U1 | 6 | A document `rows` table of 100,000 rows on the recording backend, a bound sort set on a text column, click to settled, through `ValueRowsSource` and the engine (owner, no worker, 4 ms steps): 494.5 ms (472.2–528.7), **over** the 60 ms budget. Measured apart on an engine of its own (8 ms steps, the default collator): the source deriving the column's 100,000 cells 91.4 ms (88.1–100.7), the engine absorbing them 40.1 ms (36.9–51.8), the sort to settled 257.0 ms (247.6–284.7). The rest of the screen figure, about 100 ms, is the lowering's, inferred by subtraction and not measured apart | A, 35% busy (128 logical processors) | 2026-11-19 |
 | U2 | 6 | The same table sorted, one row's name replaced in `items` (its other rows shared), click to settled: 356.5 ms (341.9–378.5), **over** the 10 ms budget. Measured apart on an engine of its own: the source matching the new list 101.1 ms (99.0–127.5), the engine absorbing and repairing it 116.0 ms (115.5–130.6); counts hold (one repair, no full sort, one column's cells derived: the gate cases). The rest, about 140 ms, is inferred by subtraction to be the lowering's per-change passes over every row: the view's records read again for `TableView`, the page's entries rebuilt, every field of every row read for a unit the screen does not list, and above the virtualization threshold every key given to the backend; the mount itself receives the engine's own operations for the one row | A, 35% busy (128 logical processors) | 2026-11-19 |
 | U3 | 6 | Text folds of a sort of 100,000 rows on one text key: 100,000, one per row (the gate case "a sort of 100,000 rows folds each text once") | — | 2026-11-19 |
