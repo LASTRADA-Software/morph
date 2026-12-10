@@ -545,6 +545,12 @@ TEST_CASE("morph::backend::RemoteServer: execute emits executeLatencyMs and togg
     REQUIRE(waiter.env.kind == "ok");
 
     REQUIRE(latencyEvents.load() == 1);
+    // The reply is sent before the decrement is posted back to the server strand, so the second sample can
+    // arrive after the caller has its answer.
+    REQUIRE(morph::testing::waitUntil([&] {
+        std::scoped_lock const lock{sampleMtx};
+        return inFlightSamples.size() >= 2;
+    }));
     std::scoped_lock const lock{sampleMtx};
     REQUIRE(inFlightSamples.size() == 2);
     REQUIRE(inFlightSamples[0] == 1.0);

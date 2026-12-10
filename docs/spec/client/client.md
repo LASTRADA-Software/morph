@@ -252,6 +252,16 @@ path. In the WebAssembly build the client therefore moves a file's bytes, not it
   function set, and for a picker that saves, the toolkit's dialog opens.
 - **Shell wiring.** `ShellOptions::browserFiles` and `browserSaver` are what the shell passes to its host; the
   generic client sets them in the WebAssembly build, with the page's chooser and save.
+- **Tested in a browser.** `tests/browser/file_transfer.mjs` runs the WebAssembly build of the generic client in
+  headless Chromium against `file_transfer_server`, a native server with a file store. It picks a file through the
+  browser's chooser, uploads it in chunks and waits for the progress the screen shows to reach 1, then saves the report
+  the server wrote about the upload through the browser's download, under the name the screen suggests. The report
+  holds the bytes, the chunks and the hash the server received, so the saved file shows the bytes crossed intact both
+  ways. The client draws onto a canvas, so the test finds widgets through Qt's accessibility layer, whose elements
+  sit in the window's shadow root; a click on one is the user gesture the browser needs to open a chooser. Qt for
+  WebAssembly does not place a mirrored item on every load (it logs a "null geometry" and keeps an element no click
+  reaches), so the test loads the page again, up to three times, until every button it clicks is placed. The WASM
+  workflow runs it on every change to the client.
 - **Not covered.** A `filePicker`'s `accept` and `multiple` are not carried to the backend by the view tree, so the
   browser's chooser takes any file, one at a time. A file dropped onto a `dropZone` reports whatever Qt for
   WebAssembly gives its `DropArea`: reading the event's `File`s into the table is not wired, so a drop reports no
