@@ -857,8 +857,9 @@ directly via `IModelHolder::attachActionLog` — every loggable action attempt
 
 `checkpoint()` is where coalescing happens: entries accumulated since the last
 checkpoint are reduced by `(modelType, entityKey, actionType)` — keeping only
-the latest occurrence where the action's policy says `coalesce == true`, keeping
-every occurrence otherwise — and only that reduced set reaches the durable sink.
+the latest `Succeeded` occurrence where the action's policy says
+`coalesce == true`, keeping every occurrence otherwise, and keeping every
+`Failed` attempt — and only that reduced set reaches the durable sink.
 
 Owned by one executor (`SessionLog(IExecutor& owner)`; see
 [One owner](#one-owner)): appends from models' strands are posted there, and
@@ -926,6 +927,15 @@ pairs default to *not* coalescing, so every such entry is kept); every other
 entry is kept as-is. The checkpoint watermark is advanced to the current tail
 *before* any entry is forwarded, so it stays advanced regardless of whether
 `durableSink.append()` or `durableSink.flush()` then throws.
+
+**Only a `Succeeded` entry takes part in coalescing.** "The latest occurrence"
+means the latest *change*, and a `Failed` entry is an attempt that changed
+nothing. Were it allowed to overwrite the kept entry, the durable sink would
+receive the refusal and not the change that was applied, and a replay from it —
+which skips `Failed` entries — would rebuild the model without that change. So a
+`Failed` entry is forwarded as itself, in its own position, like an entry of a
+non-coalescing action, and it never displaces the `Succeeded` entry kept for
+its key.
 
 **This is at-most-once, forward-only — not the at-least-once its `IOfflineQueue`
 shape suggests.** Because the watermark advances *before* forwarding, a

@@ -953,6 +953,78 @@ TEST_CASE("SessionLog::checkpoint: coalesces by (modelType, entityKey, actionTyp
     REQUIRE(out[2].result == "15");
 }
 
+// Coalescing keeps "the latest occurrence" of a change. A Failed attempt is not
+// a change, so it may never be the occurrence that displaces one; each case is
+// an ordering of Succeeded and Failed entries under one coalescing key.
+TEST_CASE("SessionLog::checkpoint: a Failed attempt never coalesces away a Succeeded entry", "[action_log][journal]") {
+    using morph::journal::Outcome;
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALSetNickname>("AL_Model", "AL_SetNickname");
+
+    auto const nick = [](const std::string& name, Outcome outcome) {
+        auto entry = makeEntry("AL_Model", "acct-1", "AL_SetNickname",
+                               morph::model::ActionTraits<ALSetNickname>::toJson(ALSetNickname{.name = name}));
+        entry.outcome = outcome;
+        if (outcome == Outcome::Failed) {
+            entry.error = "refused";
+        } else {
+            entry.result = '"' + name + '"';
+        }
+        return entry;
+    };
+    auto const describe = [](const std::vector<LogEntry>& entries) {
+        std::vector<std::string> out;
+        for (const auto& entry : entries) {
+            auto const decoded = morph::model::ActionTraits<ALSetNickname>::fromJson(entry.payload);
+            out.push_back(decoded.name + (entry.outcome == Outcome::Failed ? " failed" : ""));
+        }
+        return out;
+    };
+    struct Shape {
+        const char* name;
+        std::vector<LogEntry> history;
+        std::vector<std::string> forwarded;
+        std::string nicknameAfterReplay;
+    };
+    std::vector<Shape> const shapes{
+        {.name = "Succeeded then Failed",
+         .history = {nick("bob", Outcome::Succeeded), nick("", Outcome::Failed)},
+         .forwarded = {"bob", " failed"},
+         .nicknameAfterReplay = "bob"},
+        {.name = "Failed then Succeeded",
+         .history = {nick("x", Outcome::Failed), nick("bob", Outcome::Succeeded)},
+         .forwarded = {"x failed", "bob"},
+         .nicknameAfterReplay = "bob"},
+        {.name = "Succeeded, Failed, Succeeded",
+         .history = {nick("bob", Outcome::Succeeded), nick("", Outcome::Failed), nick("alice", Outcome::Succeeded)},
+         .forwarded = {"alice", " failed"},
+         .nicknameAfterReplay = "alice"},
+        {.name = "two Failed",
+         .history = {nick("x", Outcome::Failed), nick("y", Outcome::Failed)},
+         .forwarded = {"x failed", "y failed"},
+         .nicknameAfterReplay = ""},
+        {.name = "two Succeeded",
+         .history = {nick("bob", Outcome::Succeeded), nick("alice", Outcome::Succeeded)},
+         .forwarded = {"alice"},
+         .nicknameAfterReplay = "alice"},
+    };
+    for (const auto& shape : shapes) {
+        INFO("history: " << shape.name);
+        SessionLog session{morph::testing::storageOwner()};
+        for (const auto& entry : shape.history) {
+            session.append(entry);
+        }
+        InMemoryActionLog durable{morph::testing::storageOwner()};
+        session.checkpoint(durable, dispatcher);
+        auto const out = durable.entries();
+        CHECK(describe(out) == shape.forwarded);
+        CHECK(morph::journal::replay("AL_Model", out, registry, dispatcher)->into<ALModel>().nickname ==
+              shape.nicknameAfterReplay);
+    }
+}
+
 TEST_CASE("SessionLog::checkpoint: no-op when nothing new since the last checkpoint", "[action_log][journal]") {
     morph::model::detail::ActionDispatcher dispatcher;
     SessionLog session{morph::testing::storageOwner()};

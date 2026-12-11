@@ -321,9 +321,10 @@ inline std::unique_ptr<::morph::model::detail::IModelHolder> replay(
 /// `ActionLogPolicy::coalesce` setting. This full history is the raw material
 /// for `undoLast()`. `checkpoint()` is the one place coalescing actually
 /// happens: entries accumulated since the last checkpoint are reduced by
-/// `(modelType, entityKey, actionType)` — keeping only the latest occurrence
-/// where the action's policy says `coalesce == true`, keeping every occurrence
-/// otherwise — and only that reduced set reaches the durable sink.
+/// `(modelType, entityKey, actionType)` — keeping only the latest `Succeeded`
+/// occurrence where the action's policy says `coalesce == true`, keeping every
+/// occurrence otherwise and every `Failed` attempt — and only that reduced set
+/// reaches the durable sink.
 ///
 /// @par One owner
 /// The history and the checkpoint watermark belong to the executor given at
@@ -510,15 +511,21 @@ protected:
 
 private:
     /// @brief Reduces @p pending by `(modelType, entityKey, actionType)`: the
-    ///        latest occurrence overwrites earlier ones (in place, preserving
-    ///        first-seen position) wherever @p dispatcher says the action
-    ///        coalesces; every other entry is kept as-is.
+    ///        latest `Succeeded` occurrence overwrites earlier ones (in place,
+    ///        preserving first-seen position) wherever @p dispatcher says the
+    ///        action coalesces; every other entry, `Failed` ones included, is
+    ///        kept as-is.
+    ///
+    /// A `Failed` entry is an attempt that changed nothing, so it is never the
+    /// occurrence that stands for a change: letting it displace a `Succeeded`
+    /// one would leave the durable log without the change that was applied,
+    /// and a replay from it (which skips `Failed` entries) would lose it.
     static std::vector<LogEntry> coalesced(const std::vector<LogEntry>& pending,
                                            ::morph::model::detail::ActionDispatcher& dispatcher) {
         std::vector<LogEntry> out;
         std::unordered_map<std::string, std::size_t> lastIndexForKey;
         for (const auto& entry : pending) {
-            if (!dispatcher.coalesce(entry.modelType, entry.actionType)) {
+            if (entry.outcome == Outcome::Failed || !dispatcher.coalesce(entry.modelType, entry.actionType)) {
                 out.push_back(entry);
                 continue;
             }
