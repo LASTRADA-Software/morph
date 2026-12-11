@@ -426,7 +426,8 @@ public:
     [[nodiscard]] std::string snapshot() const;
 
     /// @brief Whether loading @p value would leave what the field encodes unchanged: a scalar whose draft decodes
-    ///        from the wire value to the same body entry as the current draft, such as `1` and the record's `1.000`.
+    ///        from the wire value, in the unit the draft is in, to the same body entry as the current draft, such as
+    ///        `1` and the record's `1.000`, or `1500` grams and the record's `1.5` kilograms.
     ///        An Object, a collection and a truncated field never match (their rows and members would be rebuilt
     ///        rather than compared). Untracked.
     /// @param value The wire value, or null for blank.

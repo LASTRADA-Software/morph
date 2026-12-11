@@ -349,7 +349,9 @@ bool FieldState::encodesLike(detail::engine::Json const* value) const {
     }
     bool const present = value != nullptr && !value->is_null();
     std::string draft = present ? decodeScalar(*_spec, *value, _core->values(), _places.peek()) : std::string{};
-    std::size_t const unit = _spec->entryUnit;
+    // The record's value is read in the unit the draft is in, not the entry unit: an encoding is not reduced and
+    // depends on the unit, so the same amount typed in a unit the person switched to encodes alike only there.
+    std::size_t const unit = _unit.peek();
     if (unit != 0 && unit < _spec->units.size() && !draft.empty()) {
         draft = convertDraft(draft, _spec->units.front(), _spec->units.at(unit), _core->values().locale)
                     .value_or(std::string{});

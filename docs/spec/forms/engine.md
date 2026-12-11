@@ -200,7 +200,8 @@ it. A view mounted on it is destroyed first.
   submission failed, stays an edit. An automatic form submits while the person may still be typing, which two rules
   make safe. First, the record's form of the value just sent does not load: a saved scalar takes the record's value
   only when it would encode differently from the draft, so a typed `1` stays `1` when the record answers `1.000`
-  (the comparison is the encoded body entry, not the text). Second, the snapshot a success is judged against is the
+  (the comparison is the encoded body entry, not the text, with the record's value read in the unit the draft is in,
+  so `1500` typed in grams stays when the record holds 1.5 kg). Second, the snapshot a success is judged against is the
   one taken when that submission went out, so text typed while it was in flight is never mistaken for it, even when a
   following submission starts in the same turn as the reply. The engine has no focus, so "still typing" is "changed
   since the last send", which is exactly what the snapshots record. An automatic form's object and collection do not

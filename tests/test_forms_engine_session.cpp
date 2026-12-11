@@ -1054,3 +1054,61 @@ TEST_CASE("FormSession: two boxes whose rules require each other answer without 
     harness.type(*form, "a", "true");
     CHECK(form->body().value_or("<not ready>") == R"({"a":true})");
 }
+
+// Mutation: re-encode the record's value in the entry unit rather than the draft's -> a draft typed in grams is
+// rewritten in kilograms when the record echoes exactly what was saved.
+TEST_CASE("FormSession: an automatic save's echo leaves the draft alone in whichever unit it was typed",
+          "[forms-engine][session]") {
+    constexpr std::string_view kMass =
+        R"({"properties":{"mass":{"type":["object","null"],"x-decimalPlaces":3,)"
+        R"("ExtUnits":{"unitAscii":"kg","unitUnicode":"kg"},"x-order":0,)"
+        R"("x-unitAlternatives":[{"id":"g","display":"g","decimals":1,"num":1,"den":1000}]}},"required":["mass"]})";
+    struct Typed {
+        std::size_t unit;
+        std::string_view text;
+        std::string_view sameAmount;  // another wire form of the amount typed
+        std::string_view other;       // a different amount, and how the entry unit shows it
+        std::string_view otherText;
+    };
+    auto const typed = GENERATE(Typed{.unit = 0,
+                                      .text = "1.5",
+                                      .sameAmount = R"({"num":3,"den":2,"dp":3})",
+                                      .other = R"({"num":2,"den":1,"dp":3})",
+                                      .otherText = "2.000"},
+                                Typed{.unit = 1,
+                                      .text = "1500",
+                                      .sameAmount = R"({"num":3,"den":2,"dp":3})",
+                                      .other = R"({"num":2,"den":1,"dp":3})",
+                                      .otherText = "2.000"},
+                                Typed{.unit = 1,
+                                      .text = "1500.0",
+                                      .sameAmount = R"({"num":1500,"den":1000,"dp":3})",
+                                      .other = R"({"num":2,"den":1,"dp":3})",
+                                      .otherText = "2.000"});
+    std::string_view const echo =
+        GENERATE(std::string_view{"sent"}, std::string_view{"same"}, std::string_view{"other"});
+    CAPTURE(typed.unit, typed.text, echo);
+    Harness harness;
+    auto const form = harness.session("TestAction", kMass);
+    form->field("mass").switchUnit(typed.unit);
+    harness.type(*form, "mass", typed.text);
+    REQUIRE(form->successCount() == 1);
+    std::string const sent = harness.server.lastBody();
+    INFO("sent: " << sent);
+    std::string record = sent;
+    if (echo == "same") {
+        record = R"({"mass":)" + std::string{typed.sameAmount} + "}";
+    } else if (echo == "other") {
+        record = R"({"mass":)" + std::string{typed.other} + "}";
+    }
+    form->refill(record);
+    harness.settle();
+    if (echo == "other") {
+        CHECK(form->field("mass").text().peek() == typed.otherText);
+        CHECK(form->field("mass").unit().peek() == 0U);
+    } else {
+        CHECK(form->field("mass").text().peek() == typed.text);
+        CHECK(form->field("mass").unit().peek() == typed.unit);
+    }
+    CHECK(harness.server.submits().size() == 1);
+}
