@@ -773,6 +773,28 @@ std::optional<Measure> measureOf(Cell const& cell, UnitRegistry const* units) {
     return std::nullopt;
 }
 
+namespace {
+
+// A decimal written out to every place its value has, when it has finitely many within `kMaxDecimalPlaces`; else to
+// its own places. A key's places are those of its operands, not of its value: a quantity's canonical amount is
+// `amount * toCanonical`, and 1.5 g at a factor of 0.001 carries 3 places for a value that needs 4.
+std::string exactDecimal(math::Rational value) {
+    constexpr std::uint64_t kTen = 10;
+    auto const denominator = static_cast<std::uint64_t>(value.denominator);
+    std::uint64_t power = 1;
+    for (std::uint32_t places = 0; places <= math::kMaxDecimalPlaces; ++places, power *= kTen) {
+        if (denominator != 0 && power % denominator == 0) {
+            if (places > value.decimalPlaces.value) {
+                value.decimalPlaces = math::DecimalPlaces{places};
+            }
+            break;
+        }
+    }
+    return units::detail::formatRationalDecimal(value);
+}
+
+}  // namespace
+
 DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, ColumnInfo const& info,
                             KeyColumn const& keys, std::uint32_t row, DateBucket bucket, UnitRegistry const* units) {
     auto const both = [](std::string const& text) { return DistinctValue{.text = text, .operand = text, .count = 0}; };
@@ -783,8 +805,9 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
         }
         auto const& unit = units->info(measure->unit);
         auto const amount = units::detail::formatRationalDecimal(measure->amount);
+        auto const exact = exactDecimal(measure->amount);
         return DistinctValue{.text = unit.symbol.empty() ? amount : amount + " " + unit.symbol,
-                             .operand = unit.id.empty() ? amount : amount + " " + unit.id,
+                             .operand = unit.id.empty() ? exact : exact + " " + unit.id,
                              .count = 0,
                              .dimension = unit.dimension,
                              .unit = unit.id};
@@ -797,7 +820,10 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
             return both(std::to_string(keys.ints[row]));
         case ColumnKind::Decimal:
         case ColumnKind::Quantity:
-            return both(units::detail::formatRationalDecimal(keys.exact[row]));
+            // The operand is the key, which a filter compares, to every place it has; the text is the first row's
+            // cell as it shows, a quantity's in its own unit.
+            return DistinctValue{
+                .text = displayText(snapshot.cell(row, column)), .operand = exactDecimal(keys.exact[row]), .count = 0};
         case ColumnKind::Number:
             return both(std::format("{}", keys.reals[row]));
         case ColumnKind::Bool:
