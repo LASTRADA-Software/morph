@@ -1453,14 +1453,14 @@ void ScreenCore::writeSlot(StateSlot& slot, std::span<std::string const> within,
                            Done const& done) {
     slot.scope->core.initState(*slot.scope, slot);
     Type const& type = slot.decl->type;
-    if (within.empty() && !type.isAny() && !type.admits(value)) {
+    std::optional<Value> next = admittedWrite(type, slot.value->peek(), within, std::move(value));
+    if (!next) {
         report(command.path, "`set` writes a value that is not a " + type.name());
         done(false);
         return;
     }
-    Value next = withPath(slot.value->peek(), within, std::move(value));
     session.noteWrite();
-    slot.value->set(std::move(next));
+    slot.value->set(*std::move(next));
     done(true);
 }
 

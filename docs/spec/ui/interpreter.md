@@ -111,7 +111,9 @@ A name resolves through the names bound at the place first (`event`, a step's `a
 `props`, `boundary`), then the scope chain, innermost first.
 
 - **State** is a `Signal<Value>`. `set` with a path writes into a record (`withPath`), creating records
-  along it; `set` of typed state with a value its type does not admit is refused and reported.
+  along it. Every write to typed state (a `set`, with or without a path, and `AppRoot::setState`) goes through one
+  check: the state's value after the write is one its type admits, or the write is refused and reported. A path
+  below state whose type is not a record therefore never writes.
 - **`let`** is a `Computed<Value>` over `evaluate`.
 - **A model alias** has an instance token: `private#<n>` (unique in the session) for `"private"` and for
   the default of a model the catalog does not mark stateless, `shared` for `"shared"` and the default of

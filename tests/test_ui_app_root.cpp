@@ -177,3 +177,61 @@ TEST_CASE("app root: `navigation` is the app document's, and each badge names it
     REQUIRE_FALSE(unknown.has_value());
     CHECK(unknown.error().path == "/navigation/0/text");
 }
+
+TEST_CASE("app root: every write to typed state refuses a value its type does not admit", "[ui][interpreter][app]") {
+    // The same values reach typed state by every path that writes it at run time: a screen's `set` of its own state
+    // with a computed value, a screen's `set` of the app's state, and a `set` with a path below it. Each refuses what
+    // the type does not admit and keeps the state as it was.
+    struct Case {
+        std::string type;
+        std::string init;
+        std::string literal;
+        ui::Value value;
+        bool admitted;
+    };
+    std::vector<Case> const cases = {
+        {"int", "1", R"("text")", ui::Value{"text"}, false},
+        {"int", "1", "null", ui::Value{}, false},
+        {"int", "1", R"({"lit": {"x": 2}})", ui::Value{ui::ValueRecord{{"x", ui::Value{std::int64_t{2}}}}}, false},
+        {"int", "1", "5", ui::Value{std::int64_t{5}}, true},
+        {"list<int>", R"({"lit": [1]})", R"({"lit": ["a"]})", ui::Value{ui::ValueList{ui::Value{"a"}}}, false},
+        {"list<int>", R"({"lit": [1]})", R"({"lit": [2]})", ui::Value{ui::ValueList{ui::Value{std::int64_t{2}}}},
+         true},
+        {"bool", "false", R"("true")", ui::Value{"true"}, false},
+    };
+    for (Case const& item : cases) {
+        CAPTURE(item.type, item.literal);
+        std::string const state = R"({ "type": ")" + item.type + R"(", "init": )" + item.init + " }";
+        std::string const app = R"({ "vocab": "ui/1", "id": "app", "state": { "x": )" + state + " } }";
+        std::string const screenText = R"({ "vocab": "ui/1", "id": "typed",
+          "state": { "x": )" + state + R"(, "v": { "type": "any", "init": )" +
+                                       item.literal + R"( } },
+          "view": { "kind": "column", "children": [
+            { "kind": "button", "testId": "own", "label": "own", "onClick": { "set": "x", "value": { "ref": "v" } } },
+            { "kind": "button", "testId": "app", "label": "app", "onClick": { "set": "app.x", "value": { "ref": "v" } } },
+            { "kind": "button", "testId": "path", "label": "path", "onClick": { "set": "app.x.y", "value": { "ref": "v" } } } ] } })";
+        Harness h;
+        auto root = h.interpreter.mountApp(ui::testing::loadOrFail(app, ui::testing::corpusCatalog()));
+        REQUIRE(root.has_value());
+        h.settle();
+        auto const screen = h.mount(screenText);
+        std::string const before = readApp(**root, R"({"ref": "x"})");
+        std::string const written = ui::testing::readJson(*screen, R"({"ref": "v"})");
+
+        h.backend.click(h.byTestId("Button", "own"));
+        h.settle();
+        CHECK(ui::testing::readJson(*screen, R"({"ref": "x"})") == (item.admitted ? written : before));
+
+        h.backend.click(h.byTestId("Button", "app"));
+        h.settle();
+        CHECK(readApp(**root, R"({"ref": "x"})") == (item.admitted ? written : before));
+        CHECK(h.diagnostics.size() == (item.admitted ? 0U : 2U));
+
+        // A path writes a record, which none of these types admits.
+        std::string const now = readApp(**root, R"({"ref": "x"})");
+        h.backend.click(h.byTestId("Button", "path"));
+        h.settle();
+        CHECK(readApp(**root, R"({"ref": "x"})") == now);
+        CHECK(h.diagnostics.size() == (item.admitted ? 1U : 3U));
+    }
+}

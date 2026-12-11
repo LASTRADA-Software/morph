@@ -432,6 +432,15 @@ namespace {
     return glz::write_json(valueToJson(value)).value_or(std::string{});
 }
 
+[[nodiscard]] std::optional<Value> admittedWrite(Type const& type, Value const& current,
+                                                 std::span<std::string const> path, Value value) {
+    Value next = withPath(current, path, std::move(value));
+    if (!type.admits(next)) {
+        return std::nullopt;
+    }
+    return next;
+}
+
 [[nodiscard]] Value withPath(Value const& base, std::span<std::string const> path, Value value) {
     if (path.empty()) {
         return value;

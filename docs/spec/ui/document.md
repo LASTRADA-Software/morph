@@ -549,7 +549,8 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   their type is known; a literal `t` fallback is in the message subset.
 - **Types.** A state's `init` has its declared type; a `set` of typed state has a value of that type. One check
   serves both: the expression's kind fits the type, and a literal is itself a value of it (`null` only for an
-  optional type, a list literal only with elements the element type holds).
+  optional type, a list literal only with elements the element type holds). A `set` with a path writes into a
+  record, so it names state typed `record` (or with no type) and never an input, whose draft is written whole.
 - **Cycles.** The `let` graph, the state inits and the watch graph are acyclic. A watch's edges run
   from what it writes (`set`, `reset`) to the watches that read it in `on`, directly or through
   `let`; a watch that writes what it reads is a cycle of one. The refusal names the cycle in order.
