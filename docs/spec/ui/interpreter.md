@@ -135,8 +135,9 @@ canonical body is the body's JSON with record fields in name order.
   generation, `fetchedAt`, `stale` and `refetchAfter`. A fetch takes a new generation; a reply of an older one is
   dropped. One entry serves every query with its key, so two screens on one key send one request.
 - **Latest wins.** A key change moves the query to another entry. The previous key's value is shown
-  until the new entry has a value; a failure for the new key clears it. A failed refetch of the same key
-  keeps the value beside the error.
+  until the new entry has a value; a failure for the new key clears it, and a key change after that failure
+  carries nothing, so the next key shows no value until it has its own. A failed refetch of the same key
+  keeps the value beside the error, and a key change carries that value on.
 - **Freshness.** Moving onto an entry fetches unless it is in flight, or has a value younger than
   `staleTime` and is not stale.
 - **`debounce`** waits that long after a key change before moving, with `pending` true meanwhile; the

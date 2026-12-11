@@ -90,6 +90,66 @@ TEST_CASE("interpreter control: a failure for a new key clears the old value; a 
     CHECK(readJson(*screen, R"({"errorKind": "q"})") == R"("error")");
 }
 
+TEST_CASE("interpreter control: a key change carries the shown value, and a failure for a key clears what it carries",
+          "[ui][interpreter]") {
+    // The state the query is in when the key changes, crossed with what the next key shows while it loads.
+    Harness h;
+    std::string doc = keyed();
+    doc.replace(doc.find(R"({ "kind": "text", "testId": "out")"), 0,
+                R"({ "kind": "button", "testId": "refetch", "label": "r", "onClick": { "refetch": "q" } },)");
+    auto screen = h.mount(doc);
+    h.reply(0, R"({"name":"one"})");
+    int const input = h.byTestId("TextInput", "in");
+    auto const key = [&](std::string const& text) {
+        h.backend.edit(input, text);
+        h.settle();
+    };
+
+    SECTION("from a key with a value: the value is shown while the next key loads") {
+        key("2");
+        CHECK(h.text("out") == "one");
+        CHECK(h.text("pending") == "true");
+    }
+    SECTION("from a key still loading: the value it carried is shown") {
+        key("2");
+        key("3");
+        CHECK(h.text("out") == "one");
+        h.reply(2, R"({"name":"three"})");
+        CHECK(h.text("out") == "three");
+    }
+    SECTION("from a key that failed: nothing is shown and no error, until the next key answers") {
+        key("2");
+        h.fail(1);
+        CHECK(h.text("out").empty());
+        CHECK(h.text("error") == "it failed");
+        key("3");
+        REQUIRE(h.dispatcher.calls.size() == 3);
+        CHECK(h.text("pending") == "true");
+        CHECK(h.text("out").empty());
+        CHECK(h.text("error").empty());
+        key("4");
+        CHECK(h.text("out").empty());
+        h.reply(3, R"({"name":"four"})");
+        CHECK(h.text("out") == "four");
+    }
+    SECTION("from a key that failed, back to a key whose value is cached: that value is shown") {
+        key("2");
+        h.reply(1, R"({"name":"two"})");
+        key("3");
+        h.fail(2);
+        key("2");
+        CHECK(h.text("out") == "two");
+    }
+    SECTION("from a key whose refetch failed: it keeps its value, and carries it to the next key") {
+        h.backend.click(h.byTestId("Button", "refetch"));
+        h.settle();
+        h.fail(1);
+        CHECK(h.text("out") == "one");
+        key("2");
+        CHECK(h.text("out") == "one");
+    }
+}
+
 TEST_CASE("interpreter control: debounce sends only the last key of a burst", "[ui][interpreter]") {
     Harness h;
     auto screen = h.mount(keyed(300));
