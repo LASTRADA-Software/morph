@@ -1440,16 +1440,45 @@ TEST_CASE("qt_quick widgets: a file picker tells the client when the value it sh
         CHECK(released.empty());
         picker->setPath("browser-file:2");
         CHECK(released == std::vector<std::string>{"browser-file:1"});
+        // A pick is only asked for: the value it would replace stays until the application answers.
         base(*picker).call("pick", QStringLiteral("browser-file:3"));
-        CHECK(released == std::vector<std::string>{"browser-file:1", "browser-file:2"});
+        CHECK(released == std::vector<std::string>{"browser-file:1"});
         picker->setPath("");
-        CHECK(released.back() == "browser-file:3");
+        CHECK(released == std::vector<std::string>{"browser-file:1", "browser-file:2", "browser-file:3"});
         picker->setPath("browser-file:4");
         CHECK(released.size() == 3);  // nothing was shown before it, so nothing went
     }
     // The picker goes with its screen, and takes the value it showed with it.
     CHECK(released.size() == 4);
     CHECK(released.back() == "browser-file:4");
+}
+
+// Mutation: release the shown value at the pick (the refusal then shows a released token), or keep the value before a
+// pick past the next pick (an accepted pick's predecessor is never released).
+TEST_CASE("qt_quick widgets: a file picker keeps the value it showed until the application answers a pick",
+          "[qt_quick][browser-files]") {
+    Scene scene;
+    std::vector<std::string> released;
+    scene.backend().setBrowserFileReleaser([&released](std::string const& shown) { released.push_back(shown); });
+    {
+        auto picker = scene.backend().createFilePicker(nullptr, ui::FilePickerMode::Open);
+        picker->setOnPicked([](std::string const&) {});
+        picker->setPath("browser-file:2");
+        // Refused: the application re-asserts the value it holds, and the refused pick is what went.
+        base(*picker).call("pick", QStringLiteral("browser-file:3"));
+        CHECK(released.empty());
+        picker->setPath("browser-file:2");
+        CHECK(released == std::vector<std::string>{"browser-file:3"});
+        CHECK(dynamic_cast<detail::FilePickerImpl&>(*picker).shownText() == "browser-file:2");
+        // Kept: an accepted pick is not sent back, so its predecessor goes at the next pick.
+        base(*picker).call("pick", QStringLiteral("browser-file:4"));
+        CHECK(released.size() == 1);
+        base(*picker).call("pick", QStringLiteral("browser-file:5"));
+        CHECK(released == std::vector<std::string>{"browser-file:3", "browser-file:2"});
+        // A pick in flight when the screen closes: both the pick and the value it would replace go.
+    }
+    CHECK(released ==
+          std::vector<std::string>{"browser-file:3", "browser-file:2", "browser-file:4", "browser-file:5"});
 }
 
 TEST_CASE("qt_quick widgets: a file picker asks the browser's chooser, and reports the token it answers",

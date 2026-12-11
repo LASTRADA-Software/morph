@@ -92,8 +92,10 @@ public:
 
     /// @brief Tells the client that a file picker no longer shows a value, so a token it held (see
     ///        `setBrowserFilePicker`) can be released: the picker's value changed to another, or the picker was
-    ///        destroyed with its screen. The function gets whatever the picker showed, token or path, and ignores
-    ///        what is not a token.
+    ///        destroyed with its screen. A pick is not yet a change of value: the value it replaces stays held until
+    ///        the application refuses the pick (re-asserting that value, which releases the pick instead), sets
+    ///        another value, or the user picks again. The function gets whatever the picker showed, token or path, and
+    ///        ignores what is not a token.
     /// @param releaser Given the value that went; empty tells nothing.
     void setBrowserFileReleaser(std::function<void(std::string const&)> releaser);
 
