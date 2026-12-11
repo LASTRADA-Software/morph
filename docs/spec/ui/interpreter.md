@@ -277,7 +277,9 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
 - **Inputs.** A text input, date-time input, slider or colour input whose `value` is bound (a checkbox's `checked`,
   a select's `selected`) is controlled: its draft follows the bound value while the user has not edited
   it, and keeps the user's edit until the bound value equals it. An input whose value is not bound keeps
-  its own `committed` value. A text input's values are text.
+  its own `committed` value. A text input's values are text. A select's pick hands the document the picked
+  option's own value (its `key`, `id` or `value`) as `selected` and `event`, whatever its kind: the view tree's key
+  holds only an integer or a string, so a boolean or a decimal is found again among the options.
 - **Tables.** A table's `selection` is controlled as a select's `selected` is: any expression but a literal
   `null` binds it, and the table then shows the bound keys and nothing else. A user's change runs
   `onSelectionChange` with `event` the new keys, and shows only once the document writes them back.

@@ -974,7 +974,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
         });
         spec.onSelect = [this, ctx, element, onChoose = node.event("onChoose"),
                          onChange = node.event("onChange")](Key const& key) {
-            Value const chosen = valueOfKey(key);
+            Value const chosen = optionValue(runtime().untracked([&] { return element->rows->get(); }), key);
             // A choice is a select's commit, so it touches the select.
             session.asUser([&] {
                 if (element->bound == nullptr) {
