@@ -387,7 +387,11 @@ caller's thread never pays for a blocking control call.
   `atomic_bool cancelled` — and checks the flag before running; `cancelPending`
   sets it before rejecting. Otherwise a queued bind would still run after the
   caller was told it was cancelled, leaving an instance nothing will ever
-  deregister. A task already running cannot be recalled.
+  deregister. A task already running cannot be recalled, but its result can
+  be released: a bind whose answer arrives after its caller was rejected
+  deregisters the instance it created, on the strand, since no caller will.
+  A promote's answer names an instance the caller already holds, so it is
+  left alone.
 - **The synchronous verbs wait for the strand** (`registerModel`,
   `registerModelWithContext`, `assignPrimary`, `listInstances`), so they must
   not be called from the executor's only thread.
