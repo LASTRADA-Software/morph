@@ -173,7 +173,8 @@ it. A view mounted on it is destroyed first.
   `edit(json)`, a load of a wire value the session does not mark programmatic, refused for an object field given
   anything but an object and a list field given anything but an array); the
   `encoded`, `error`, `visible`, `readonly` and `required` computeds; the resolved label, help and placeholder.
-  `field(path)` takes `name`, `parent.member` and `rows[i].member`.
+  `field(path)` takes `name`, `parent.member`, `rows[i].member` (a row by position) and `rows#key.member` (by key,
+  as `FieldState::path()` writes it); `assign`, `revert` and `modified` take the same paths.
 - **Nesting.** An `Object` owns a `FieldState` per member and encodes them with their own encoders; a blank
   optional object is left out, a blank required member makes it `incomplete`. An `ObjectArray` owns `RowState`s
   with stable keys (`addRow`, `removeRow`), encodes `[]` once engaged or while required, and a truncated member

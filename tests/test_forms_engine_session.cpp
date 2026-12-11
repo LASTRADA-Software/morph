@@ -2,6 +2,7 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -894,6 +895,37 @@ TEST_CASE("FormSession: assigning any path of a field makes the next refill repl
     CHECK(form->field("n").text().peek() == "12");
     CHECK(form->field("obj.c").text().peek() == "22");
     CHECK(form->field("rows[0].x").text().peek() == "32");
+}
+
+// Mutation: drop `#` from assign's test of which top-level field holds the path -> a row-key path stays an edit.
+TEST_CASE("FormSession: an assigned row cell counts as loaded whether the path names the row by position or by key",
+          "[forms-engine][session]") {
+    bool const byKey = GENERATE(false, true);
+    bool const addedRow = GENERATE(false, true);
+    CAPTURE(byKey, addedRow);
+    Harness harness;
+    auto const form = harness.session("TestAction", kGroupAndRows);
+    form->prefill(R"({"n":1,"obj":{"c":2},"rows":[{"x":3}]})");
+    harness.settle();
+    if (addedRow) {
+        static_cast<void>(form->field("rows").addRow());
+        harness.settle();
+    }
+    std::string const position = addedRow ? "rows[1].x" : "rows[0].x";
+    std::string const path = byKey ? form->field(position).path() : position;
+    CAPTURE(path);
+    std::uint64_t const key = form->field("rows").rows().back()->key();
+    harness.type(*form, path, "30");
+    REQUIRE(form->modified(path));
+    form->assign(path, "31");
+    harness.settle();
+    CHECK_FALSE(form->modified(path));
+    CHECK_FALSE(form->rowModified("rows", key));
+    CHECK(form->field(path).text().peek() == "31");
+    form->refill(R"({"n":1,"obj":{"c":2},"rows":[{"x":3},{"x":32}]})");
+    harness.settle();
+    REQUIRE(form->field("rows").rows().size() == 2);
+    CHECK(form->field("rows[1].x").text().peek() == "32");
 }
 
 TEST_CASE("FormSession: a path with an unclosed bracket names no field", "[forms-engine][session]") {

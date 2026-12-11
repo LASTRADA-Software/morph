@@ -819,11 +819,12 @@ void FormSession::assign(std::string_view path, std::string_view jsonValue) {
         target.load(&*dom);
         _core->markProgrammatic();
     });
-    // A programmatic value is not an edit: the top-level field holding the target counts as loaded.
+    // A programmatic value is not an edit: the top-level field holding the target counts as loaded. A row is named by
+    // position (`rows[0]`) or by key (`rows#3`), so all three separators end the field's name.
     for (std::size_t index = 0; index < _fields.size(); ++index) {
         std::string const& name = _fields.at(index)->spec().name;
-        if (path.starts_with(name) &&
-            (path.size() == name.size() || path.at(name.size()) == '.' || path.at(name.size()) == '[')) {
+        if (path.starts_with(name) && (path.size() == name.size() || path.at(name.size()) == '.' ||
+                                       path.at(name.size()) == '[' || path.at(name.size()) == '#')) {
             _loaded.at(index) = _fields.at(index)->snapshot();
             reloaded(*_fields.at(index));
         }
