@@ -1523,8 +1523,13 @@ bool AppRoot::setState(std::string_view name, Value value) {
     }
     detail::StateSlot& slot = *found->state;
     slot.scope->core.initState(*slot.scope, slot);
+    std::optional<Value> next = detail::admittedWrite(slot.decl->type, slot.value->peek(), {}, std::move(value));
+    if (!next) {
+        _core->report(slot.decl->path, "`setState` writes a value that is not a " + slot.decl->type.name());
+        return false;
+    }
     _core->session.noteWrite();
-    slot.value->set(std::move(value));
+    slot.value->set(*std::move(next));
     return true;
 }
 

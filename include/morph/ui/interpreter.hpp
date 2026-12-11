@@ -3300,10 +3300,12 @@ public:
     /// @return Its state; `declared` is false for a name the document does not declare as a query.
     [[nodiscard]] QueryRead query(std::string_view name) const;
 
-    /// @brief Writes a state of the app document, as a `set` of `app.name` does.
+    /// @brief Writes a state of the app document, as a `set` of `app.name` does: a value the state's type does not
+    ///        admit is refused, reported and not written.
     /// @param name  The state.
     /// @param value The value.
-    /// @return Whether the document declares the state.
+    /// @return Whether the value was written: false when the document declares no such state, or its type does not
+    ///         admit the value.
     bool setState(std::string_view name, Value value);
 
     /// @brief Runs a mutation of the app document, as a `run` command does.
