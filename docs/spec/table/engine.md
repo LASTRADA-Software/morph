@@ -388,7 +388,9 @@ Drafts and their errors are held by row key and column (`setDraft`, `draft`,
 `moveRow` moves a row's drafts, errors, marks and queued requests to its new
 key; `rowAbsent` drops them, and the requests not yet sent, for a row a keyed
 refetch found gone, while the one out settles unheard; `keepColumns` drops
-every column a new description lacks. `errorCount` and `modifiedCount` count
+every column a new description lacks, and a commit in flight that settles
+afterwards leaves no error or modified mark on a dropped column, since no
+cell of it is shown or edited to clear one. `errorCount` and `modifiedCount` count
 across rows. `onRowSettled` hears each settled request with the row's key and
 whether it was refused.
 
