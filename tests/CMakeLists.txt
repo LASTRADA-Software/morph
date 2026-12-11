@@ -192,6 +192,8 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_chat_context.cpp
     test_chat_client.cpp
     test_chat_panel.cpp
+    compile_checks/chat_headers_after_config.cpp
+    compile_checks/chat_headers_after_screen_tools.cpp
     test_push_documents.cpp
     test_push_refresh_keys.cpp
     push_records_late.cpp

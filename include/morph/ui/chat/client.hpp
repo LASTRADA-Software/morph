@@ -119,7 +119,7 @@ public:
         }
         std::uint64_t const seq = ++_transcribeSeq;
         _transcribing = Transcribing{.seq = seq, .id = 0, .done = std::move(done)};
-        TranscribeRequest const request{.audio = detail::base64Encode(wav),
+        TranscribeRequest const request{.audio = ui::detail::base64Encode(wav),
                                         .mediaType = std::string{kDictationMediaType},
                                         .language = std::move(language)};
         wav = std::string{};
