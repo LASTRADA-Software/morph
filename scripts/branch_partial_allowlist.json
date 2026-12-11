@@ -155,14 +155,14 @@
     },
     {
       "file": "src/ui/expression.cpp",
-      "line": 760,
+      "line": 764,
       "source": "default:",
       "context": "return Type::of(TypeKind::List);",
       "reason": "The default arm is unreachable: the switch names every enumerator of ExprKind, so no value reaches `default`. The project's strict warnings require both at once -- -Wswitch-enum wants every enumerator listed and -Wswitch-default wants a default label -- so the default shares the last enumerator's body and is never the label taken. It is ExprChecker::check's switch."
     },
     {
       "file": "src/ui/expression.cpp",
-      "line": 1256,
+      "line": 1265,
       "source": "default:",
       "context": "return items;",
       "reason": "The default arm is unreachable: the switch names every enumerator of ExprKind, so no value reaches `default`. The project's strict warnings require both at once -- -Wswitch-enum wants every enumerator listed and -Wswitch-default wants a default label -- so the default shares the last enumerator's body and is never the label taken. It is Evaluator::eval's switch."

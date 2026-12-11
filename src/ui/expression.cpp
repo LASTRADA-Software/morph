@@ -714,6 +714,10 @@ public:
             case ExprKind::Pref:
                 return wrap(expr, _resolver->pref(expr.name, expr.fieldPath));
             case ExprKind::Env:
+                if (expr.name == "context") {
+                    // A switcher option's value: a string or an integer, which only the running shell knows.
+                    return Type::any();
+                }
                 return Type::of(expr.name == "online" ? TypeKind::Bool : TypeKind::String, expr.name != "online");
             case ExprKind::Session:
                 return Type::of(expr.name == "authenticated" ? TypeKind::Bool : TypeKind::String,

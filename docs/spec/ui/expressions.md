@@ -65,7 +65,7 @@ The other five names, as the client sets them:
 | `platform` | `linux`, `macos`, `windows`, `web`, `android` or `unknown` | The platform the client binary was built for |
 | `online` | `true` or `false` | The client's source: `false` from the moment its transport drops until it connects again; an in-process source has no transport to lose and stays `true`. A drop the transport does not report (a server that stops answering on a connection that stays open) is not seen |
 | `backend` | `primary`, `local` or `remote` | The client's source: `local` for a linked application run in process, `remote` for a server. A committed backend switch replaces it |
-| `context` | the chosen option's value (a string or an integer), `null` with no scope switcher or before it answers | The shell's scope switcher ([`shell_parts.md`](shell_parts.md#the-context)). `context` is the one name `ui/1` gained after `env`'s first five; it is read like the others and changed only by the `setContext` command |
+| `context` | the chosen option's value (a string or an integer), `null` with no scope switcher or before it answers; its load-time type is `any`, since the options are the shell's, so a document uses it where a string or an integer is taken | The shell's scope switcher ([`shell_parts.md`](shell_parts.md#the-context)). `context` is the one name `ui/1` gained after `env`'s first five; it is read like the others and changed only by the `setContext` command |
 
 A `Session` that no client drives (a test, or an application's own) reads `null` for `platform`, `online` and
 `backend` until its owner sets them with `setEnvironmentValue`.
