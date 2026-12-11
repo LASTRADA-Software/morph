@@ -185,6 +185,51 @@ TEST_CASE("interpreter commands: notify, a null `if`, reset, signOut and a docum
     CHECK(readJson(*screen, R"({"ref": "ran"})") == "0");
 }
 
+TEST_CASE(
+    "interpreter commands: a mutation's declared body is read where it is declared, by every command that runs it",
+    "[ui][interpreter]") {
+    // The dialog declares its own `tag`, which the screen's mutation body cannot see. `run`, an upload by reference
+    // and an upload into bytes all send the body the screen's `tag` gives.
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "upscope",
+      "models": { "sample": { "type": "Lims_SampleModel" } },
+      "state": { "tag": { "init": "outer" } },
+      "mutations": { "attach": { "model": "sample", "action": "Lims_Attach", "body": { "obj": { "kind": { "ref": "tag" } } } } },
+      "view": { "kind": "column", "children": [
+        { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+        { "kind": "dialog", "id": "dlg", "scope": { "state": { "tag": { "init": "inner" } } },
+          "children": [
+            { "kind": "button", "testId": "run", "label": "run", "onClick": [ { "run": "attach" } ] },
+            { "kind": "button", "testId": "up", "label": "up", "onClick": [ { "upload": "/tmp/a.csv", "to": "attach", "as": "ref" } ] },
+            { "kind": "button", "testId": "bytes", "label": "bytes",
+              "onClick": [ { "upload": "/tmp/a.csv", "to": "attach", "into": "bytes", "as": "content" } ] } ] } ] } })");
+    h.backend.click(h.byTestId("Button", "open"));
+    h.settle();
+    auto const lastBody = [&h] { return h.dispatcher.calls.at(h.dispatcher.last("Lims_Attach")).body; };
+
+    h.backend.click(h.byTestId("Button", "run"));
+    h.settle();
+    REQUIRE(h.dispatcher.count("Lims_Attach") == 1);
+    CHECK(lastBody() == R"({"kind":"outer"})");
+    h.reply(h.dispatcher.last("Lims_Attach"), "{}");
+
+    h.backend.click(h.byTestId("Button", "up"));
+    h.settle();
+    h.host.uploadDone(ui::Value{"file-9"});
+    h.settle();
+    REQUIRE(h.dispatcher.count("Lims_Attach") == 2);
+    CHECK(lastBody() == R"({"kind":"outer","ref":"file-9"})");
+    h.reply(h.dispatcher.last("Lims_Attach"), "{}");
+
+    h.backend.click(h.byTestId("Button", "bytes"));
+    h.settle();
+    h.host.readDone(ui::InlineFile{.name = "a.csv", .mediaType = "text/csv", .bytes = "a,b"});
+    h.settle();
+    REQUIRE(h.dispatcher.count("Lims_Attach") == 3);
+    CHECK(lastBody() == R"({"content":"YSxi","kind":"outer"})");
+}
+
 TEST_CASE("interpreter commands: an upload reports progress, then runs its mutation with the reference",
           "[ui][interpreter]") {
     Harness h;
