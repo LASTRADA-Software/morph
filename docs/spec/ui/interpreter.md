@@ -150,9 +150,10 @@ canonical body is the body's JSON with record fields in name order.
   and the instance token of the alias the call went through. Each entry knows the records its action
   returns, with each record's key field and paths, from the catalog's `ActionInfo::records`; an
   `evaluate` entry holds none.
-    - `updates R` merges the reply's rows of `R` into every entry holding `R`. Rows are matched by
+    - `updates R` puts the reply's rows of `R` into every entry holding `R`. Rows are matched by
       the record's key field, at each path the catalog gives (`header.rows` follows members; a list
-      on the way is looked through). There is no fetch. An entry whose fetch is in flight is also
+      on the way is looked through), and a reply row replaces the cached row whole: a result is written
+      without its null members, so a member the reply lacks was cleared. There is no fetch. An entry whose fetch is in flight is also
       marked, because that fetch may have read before the write and would settle over the patch.
     - `changes R` marks every entry holding `R` stale, and `changesInstance` every entry read through
       the same instance token. A marked entry refetches through a mounted query that uses it.
