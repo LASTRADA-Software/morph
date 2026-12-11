@@ -529,7 +529,7 @@ enum class PatchMiss : std::uint8_t {
 
 /// @brief One optimistic write still waiting for its reply.
 struct OptimisticLayer {
-    /// @brief The run that made it.
+    /// @brief The run that made it, by its session-wide id: two mutations writing to one entry never share one.
     std::uint64_t run = 0;
     /// @brief The record member holding the list; empty when the value is the list.
     std::string at;
