@@ -62,7 +62,7 @@ constexpr int kTimedRuns = 15;
 constexpr int kTimedCalls = 200;
 
 std::string signedToken() {
-    ::morph::session::TokenIssuer const issuer{std::string{kSecret}};
+    ::morph::session::TokenIssuer const issuer{std::string{kSecret}, ::morph::session::hmacSha256};
     return issuer.issue({.principal = "analyst.name@example.org",
                          .issuedAtMs = 1'000,
                          .expiresAtMs = 4'000'000'000'000,

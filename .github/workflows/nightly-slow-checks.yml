@@ -98,6 +98,9 @@ jobs:
         run: cmake --build --preset gcc-debug -- -j 4
 
       - name: Run tests under Valgrind
+        env:
+          # Memcheck runs a test 20-50x slower; the liveness waits in tests/test_support.hpp scale by this.
+          MORPH_TEST_TIMEOUT_SCALE: "10"
         run: |
           status=0
           for suite in tests/morph_core_tests tests/morph_runtime_tests tests/morph_forms_tests tests/morph_ui_document_tests tests/morph_ui_shell_tests tests/morph_ui_table_tests tests/net/morph_net_tests tests/offline_sqlite/morph_offline_sqlite_tests; do

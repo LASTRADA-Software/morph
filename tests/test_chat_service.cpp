@@ -196,7 +196,7 @@ struct EventWire {
     }
 };
 
-bool waitFor(auto done, std::chrono::milliseconds limit = 5s) {
+bool waitFor(auto done, std::chrono::milliseconds limit = morph::testing::scaledBudget(5s)) {
     auto const deadline = std::chrono::steady_clock::now() + limit;
     while (!done()) {
         if (std::chrono::steady_clock::now() > deadline) {

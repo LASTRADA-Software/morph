@@ -12,6 +12,7 @@
 #include <chrono>
 #include <concepts>
 #include <cstddef>
+#include <cstdlib>
 #include <deque>
 #include <exception>
 #include <functional>
@@ -23,6 +24,7 @@
 #include <morph/testing/step_executor.hpp>
 #include <mutex>
 #include <optional>
+#include <print>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -200,9 +202,42 @@ private:
 // becomes flaky on a shared runner rather than faster on one, and the runner is
 // the configuration that would have to be measured before changing it.
 
-/// @brief Default polling budget for `waitUntil`. Picked to cover the slowest
-///        TSan/Valgrind runs without making green tests visibly slow.
+/// @brief Default polling budget for `waitUntil`, before `scaledBudget`.
 inline constexpr std::chrono::milliseconds kDefaultWaitBudget{2000};
+
+/// @brief The factor every liveness budget is multiplied by in this process.
+///
+/// Read once from `MORPH_TEST_TIMEOUT_SCALE`, a whole number from 1 to 1000;
+/// unset means 1. Memcheck runs a test 20-50x slower, so its CI job sets it,
+/// and a budget that covers a native run then covers the instrumented one. A
+/// passing wait returns as soon as its predicate holds, so a larger budget only
+/// lengthens a run that is failing anyway. A value that is not such a number
+/// stops the process rather than being read as 1, so a misspelt setting cannot
+/// leave the job running unscaled.
+/// @return The factor, at least 1.
+[[nodiscard]] inline int timeoutScale() {
+    static int const scale = [] {
+        char const* const text = std::getenv("MORPH_TEST_TIMEOUT_SCALE");  // NOLINT(concurrency-mt-unsafe)
+        if (text == nullptr || *text == '\0') {
+            return 1;
+        }
+        char* end = nullptr;
+        long const value = std::strtol(text, &end, 10);
+        if (*end != '\0' || value < 1 || value > 1000) {
+            std::println(stderr, "MORPH_TEST_TIMEOUT_SCALE={} is not a whole number from 1 to 1000", text);
+            std::abort();
+        }
+        return static_cast<int>(value);
+    }();
+    return scale;
+}
+
+/// @brief @p budget multiplied by `timeoutScale()`.
+/// @param budget A liveness budget that covers a native run.
+/// @return The budget for this process.
+[[nodiscard]] inline std::chrono::milliseconds scaledBudget(std::chrono::milliseconds budget) {
+    return budget * timeoutScale();
+}
 
 /// @brief Default polling step for `waitUntil`.
 inline constexpr std::chrono::milliseconds kDefaultWaitStep{5};
@@ -285,7 +320,7 @@ struct WaitStep {
 /// @param step How long to sleep between two polls.
 /// @return `true` if @p pred became `true` within @p budget.
 template <typename Pred>
-bool waitUntil(Pred pred, WaitBudget budget = WaitBudget{kDefaultWaitBudget},
+bool waitUntil(Pred pred, WaitBudget budget = WaitBudget{scaledBudget(kDefaultWaitBudget)},
                WaitStep step = WaitStep{kDefaultWaitStep}) {
     const auto deadline = std::chrono::steady_clock::now() + budget.value;
     while (!pred()) {

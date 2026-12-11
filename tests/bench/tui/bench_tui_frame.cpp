@@ -112,7 +112,7 @@ struct Tree {
         Tally out;
         for (Probe const* const probe : probes) {
             out.measureCalls += probe->measures();
-            out.widgetsMeasured += probe->measures() > 0 ? 1 : 0;
+            out.widgetsMeasured += probe->measures() > 0 ? 1U : 0U;
             out.paintCalls += probe->paints();
         }
         return out;

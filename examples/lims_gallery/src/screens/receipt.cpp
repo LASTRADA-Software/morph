@@ -378,20 +378,21 @@ ui::Node sessionTable(Receipt const& receipt, bool bleeds) {
     auto const outcomeTone = ui::cond(ui::eq(ui::row("outcome"), "Received"), ui::Handle<std::string>{"ok"},
                                       ui::Handle<std::string>{"err"});
     ui::Node const table =
-        ui::table(receipt.session, {.key = ui::row("sample"),
-                                    .columns = {{.name = "time",
-                                                 .label = "Time",
-                                                 .width = ui::fixed(6),
-                                                 .cell = ui::text({.text = ui::row("time")})},
-                                                {.name = "sample",
-                                                 .label = "Sample",
-                                                 .width = ui::stretch(),
-                                                 .role = "mono",
-                                                 .cell = ui::text({.text = ui::row("sample"), .role = "mono"})},
-                                                {.name = "outcome",
-                                                 .label = "Outcome",
-                                                 .width = ui::stretch(),
-                                                 .cell = layout::tag(ui::row("outcome"), outcomeTone)}}})
+        ui::table(receipt.session,
+                  {.key = ui::row("sample"),
+                   .columns = layout::unfiltered({{.name = "time",
+                                                   .label = "Time",
+                                                   .width = ui::fixed(6),
+                                                   .cell = ui::text({.text = ui::row("time")})},
+                                                  {.name = "sample",
+                                                   .label = "Sample",
+                                                   .width = ui::stretch(),
+                                                   .role = "mono",
+                                                   .cell = ui::text({.text = ui::row("sample"), .role = "mono"})},
+                                                  {.name = "outcome",
+                                                   .label = "Outcome",
+                                                   .width = ui::stretch(),
+                                                   .cell = layout::tag(ui::row("outcome"), outcomeTone)}})})
             .a11y("This session")
             .testId("session");
     return bleeds ? table.bleed() : table;

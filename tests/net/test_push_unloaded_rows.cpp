@@ -51,6 +51,7 @@
 
 #include "net/unloaded_push_fixtures.hpp"
 #include "table/wide_table_model.hpp"
+#include "test_support.hpp"
 
 // NOLINTBEGIN(misc-use-internal-linkage): registered types must have external linkage.
 namespace unloaded_rows {
@@ -258,7 +259,7 @@ struct Client {
     }
 
     template <typename Done>
-    bool pumpUntil(Done done, std::chrono::milliseconds budget = 10s) {
+    bool pumpUntil(Done done, std::chrono::milliseconds budget = morph::testing::scaledBudget(10s)) {
         auto const deadline = std::chrono::steady_clock::now() + budget;
         while (!done()) {
             if (std::chrono::steady_clock::now() > deadline) {

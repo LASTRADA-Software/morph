@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -60,6 +61,18 @@ std::atomic<std::uint64_t>& syncCalls() {
     return calls;
 }
 
+using SyncFunction = int (*)(int);
+
+// The C library's definition of @p name. dlsym returns an object pointer, and its bytes are copied into the function
+// pointer: GCC reports a cast between the two as conditionally supported, and clang-tidy refuses a bit_cast.
+SyncFunction nextDefinition(char const* name) {
+    void const* const symbol = dlsym(RTLD_NEXT, name);
+    SyncFunction function = nullptr;
+    static_assert(sizeof(function) == sizeof(symbol));
+    std::memcpy(static_cast<void*>(&function), static_cast<void const*>(&symbol), sizeof(function));
+    return function;
+}
+
 }  // namespace
 
 // Defined here so that every `fsync` and `fdatasync` the process makes, the SQLite library's included, is counted;
@@ -67,16 +80,14 @@ std::atomic<std::uint64_t>& syncCalls() {
 extern "C" {
 int fsync(int fd) {
     syncCalls().fetch_add(1, std::memory_order_relaxed);
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    static auto* const real = reinterpret_cast<int (*)(int)>(dlsym(RTLD_NEXT, "fsync"));
+    static auto* const real = nextDefinition("fsync");
     return real(fd);
 }
 
 // NOLINTNEXTLINE(readability-inconsistent-declaration-parameter-name)
 int fdatasync(int fd) {
     syncCalls().fetch_add(1, std::memory_order_relaxed);
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    static auto* const real = reinterpret_cast<int (*)(int)>(dlsym(RTLD_NEXT, "fdatasync"));
+    static auto* const real = nextDefinition("fdatasync");
     return real(fd);
 }
 }
