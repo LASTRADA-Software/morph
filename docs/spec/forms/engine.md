@@ -466,7 +466,9 @@ edit, so a round never replaces a draft the user typed.
 wizard's lifetime, and throws `std::invalid_argument` when a step's schema is unknown or does not read.
 
 - **Done.** A step is done while its current body is the one whose submission last succeeded; an edit makes it not
-  done until the new body succeeds, and a failed submission leaves it not done.
+  done until the new body succeeds, and a failed submission leaves it not done. A reply that names a field error
+  (`FormSession::saves` is false) did not save the record, so it counts as a failed submission: the step is not
+  done, nothing of it is resolved, and a Next waiting on it stays on the step, where the refusal shows.
 - **Next** moves on at once from a done step; from a step that is ready and not in flight it submits and moves on
   when that submission succeeds. `canNext()` says which. **Back** always returns, every step keeping its values.
 - **Resolved values.** Each success records its body's members, then its reply's, as JSON under

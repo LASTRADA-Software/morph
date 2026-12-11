@@ -1132,7 +1132,7 @@ void FormSession::acceptSent() {
     }
     _acceptedSuccesses = successes;
     // A reply that names field errors did not save the record: what was sent stays an edit.
-    if (!fieldErrorsOf(_mutation.lastResult()).empty()) {
+    if (std::optional<std::string> const& reply = _mutation.lastResult(); reply.has_value() && !saves(*reply)) {
         _sent.clear();
         return;
     }

@@ -746,6 +746,15 @@ public:
     /// @return The message; empty while none holds.
     [[nodiscard]] std::optional<std::string> refusal(std::string_view path) const;
 
+    /// @brief Whether a successful reply saved the record: one whose `errors` member names a field of this form
+    ///        refused it (see `refusal`), and what it was sent for stays an edit. What a wizard step and a collection
+    ///        editor ask of a reply before they take it as a save. Untracked.
+    /// @param reply The reply.
+    /// @return `true` unless the reply names a field error.
+    [[nodiscard]] bool saves(std::string const& reply) const {
+        return runtime().untracked([&] { return fieldErrorsOf(reply).empty(); });
+    }
+
     /// @brief Restores what a field held when the form was last loaded, programmatically (nothing is submitted): a
     ///        scalar's draft, unit and engagement, or each member of a row (`rows#key`). A row added since the load is
     ///        removed; once none is left, a collection the record left out is left out of the body again.
