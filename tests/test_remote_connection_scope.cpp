@@ -2,7 +2,9 @@
 
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <morph/core/executor.hpp>
 #include <morph/core/registry.hpp>
@@ -1180,6 +1182,110 @@ TEST_CASE(
                    cid);
     REQUIRE(attached.await());
     REQUIRE(attached.env.modelId == anon.env.modelId);
+}
+
+namespace {
+
+// The documented ownership policy: an owned instance admits its owner only.
+struct CsOwnerAuthorizer final : morph::session::IAuthorizer {
+    [[nodiscard]] bool authorize(const morph::session::Context&, std::string_view, std::string_view) const override {
+        return true;
+    }
+    [[nodiscard]] std::optional<std::string> authenticate(const morph::session::Context& ctx) const override {
+        return ctx.principal.empty() ? std::nullopt : std::make_optional(ctx.principal);
+    }
+    [[nodiscard]] bool authorizeInstance(const morph::session::Context& ctx, std::string_view, std::string_view,
+                                         std::uint64_t, std::string_view owner) const override {
+        return owner.empty() || owner == ctx.principal;
+    }
+};
+
+std::string csAs(morph::wire::Envelope envelope, std::string principal) {
+    envelope.session.principal = std::move(principal);
+    return morph::wire::encode(envelope);
+}
+
+// Who assigns alice's private instance, and from which connection.
+struct CsAssignCaller {
+    std::string_view name;
+    std::string principal;
+    bool ownConnection;  // the connection that registered the instance, or a second one
+    bool expectFiled;
+    std::string_view expectReply;
+};
+
+}  // namespace
+
+TEST_CASE("morph::backend::RemoteServer: assign files only an instance its caller may reach",
+          "[remote][connection-scope][shared-instances][auth]") {
+    auto const caller = GENERATE(CsAssignCaller{.name = "the owner, on the connection holding it",
+                                                .principal = "alice",
+                                                .ownConnection = true,
+                                                .expectFiled = true,
+                                                .expectReply = "ok"},
+                                 CsAssignCaller{.name = "another principal, on a connection not holding it",
+                                                .principal = "bob",
+                                                .ownConnection = false,
+                                                .expectFiled = false,
+                                                .expectReply = "err"},
+                                 CsAssignCaller{.name = "another principal, on the connection holding it",
+                                                .principal = "bob",
+                                                .ownConnection = true,
+                                                .expectFiled = false,
+                                                .expectReply = "err"},
+                                 CsAssignCaller{.name = "the owner, on a connection not holding it",
+                                                .principal = "alice",
+                                                .ownConnection = false,
+                                                .expectFiled = false,
+                                                .expectReply = "ok"});
+    INFO("caller: " << caller.name);
+
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto& env = csEnv();
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, std::make_shared<CsOwnerAuthorizer>(),
+                                                                 env.dispatcher, env.registry);
+    auto const cidAlice = server->openConnection();
+    auto const cidOther = server->openConnection();
+
+    WaitReply reg;
+    server->handle(csAs(morph::wire::makeRegister("CS_SquareModel"), "alice"), std::ref(reg), cidAlice);
+    REQUIRE(reg.await());
+    REQUIRE(reg.env.kind == "ok");
+    auto const aliceMid = reg.env.modelId;
+
+    WaitReply asg;
+    server->handle(csAs(morph::wire::makeAssign("CS_SquareModel", "the-key", aliceMid), caller.principal),
+                   std::ref(asg), caller.ownConnection ? cidAlice : cidOther);
+    REQUIRE(asg.await());
+    CHECK(asg.env.kind == caller.expectReply);
+
+    WaitReply listed;
+    server->handle(csAs(morph::wire::makeInstances("CS_SquareModel"), "alice"), std::ref(listed), cidAlice);
+    REQUIRE(listed.await());
+    CHECK(listed.env.body == (caller.expectFiled ? R"(["the-key"])" : "[]"));
+
+    // A third party attaching to the key reaches alice's instance only if it was filed.
+    WaitReply att;
+    server->handle(csAs(morph::wire::makeRegisterShared("CS_SquareModel", "the-key"), "carol"), std::ref(att),
+                   cidOther);
+    REQUIRE(att.await());
+    REQUIRE(att.env.kind == "ok");
+    CHECK((att.env.modelId == aliceMid) == caller.expectFiled);
+
+    // An instance nobody filed does not outlive its owner's connection.
+    if (!caller.expectFiled) {
+        server->closeConnection(cidAlice);
+        morph::wire::Envelope exec;
+        exec.kind = "execute";
+        exec.modelId = aliceMid;
+        exec.modelType = "CS_SquareModel";
+        exec.actionType = "CS_SquareAction";
+        exec.body = R"({"x":3})";
+        WaitReply gone;
+        server->handle(csAs(exec, "alice"), std::ref(gone), cidOther);
+        REQUIRE(gone.await());
+        CHECK(gone.env.kind == "err");
+    }
 }
 
 TEST_CASE("morph::backend::RemoteServer: the new kinds reject an empty typeId",

@@ -547,6 +547,12 @@ method:
   and the instance is left intact. The stamp is what makes the ownership
   comparison sound: without it, a caller could write the owner's name into
   `principal` and release the owner's instance with any token, or none.
+- **On `assign`** — after `authorizeRegister` for the key's model type,
+  `RemoteServer` consults `authorizeInstance(session, typeId, {}, modelId,
+  ownerPrincipal)` for the instance being filed. A `false` return replies
+  `err "unauthorized"` and nothing is filed: a key is how other principals
+  reach an instance, and holding one keeps the instance alive. A scoped
+  connection may file only an instance it holds a reference to.
 - **On `cancel`** — `RemoteServer` stamps the verified principal onto the
   cancel's session and looks the target `execute` up only among the calls
   **of the connection the cancel arrived on**. It then requires the cancel's

@@ -416,6 +416,15 @@ authorizer silently defeat the feature:
   creating it (`register`, `attach`) or by promoting one already live
   (`assign`) — is bounds-checked identically; there is no path that reaches
   the directory without it.
+- **`assign` also checks the instance it files.** It names a live instance by
+  id, and filing that instance under a key lets every later attacher reach it
+  and keeps it alive past its creator, so the server asks
+  `authorizeInstance(session, typeId, {}, modelId, ownerPrincipal)` first, as
+  `execute` and `deregister` do; a refusal replies `err "unauthorized"` and
+  files nothing. A scoped connection, besides, files only an instance it holds
+  a reference to: an id learned elsewhere is not enough, even under an
+  authorizer that records no owners. That case files nothing and replies `ok`,
+  like the other no-op cases above.
 - **`instances` is gated by `authorize`** for the model type with an empty
   action id, so an authorizer can refuse enumeration without refusing use. It
   leaks the set of live keys to anyone permitted to call it, which is a
