@@ -753,6 +753,34 @@ record rows as relayed in the model's own store while nothing reached the
 durable sink, dropping them from the outbox *and* from the log with no error
 anywhere.
 
+**A failed write leaves the file ending on a record boundary.** A record is a
+few hundred bytes, so its `fwrite` is a copy into the stdio buffer and returns
+the full count even on a full disk; the write that fails happens inside the
+`fflush`, possibly after part of a record has reached the file. The file is
+opened `"a"`, so if those bytes stayed, the next record would be written
+straight after them and the two would merge into one line: the row of a flush
+that returned normally becomes unreadable, and once a further append makes it
+an interior line the journal no longer opens. So every write failure rolls the
+file back, with one helper (`rollBackShortWrite`, `core/file_io_ops.hpp`)
+behind all three paths:
+
+| Failure | Rolled back to | Entries lost |
+|---|---|---|
+| `append()`'s `fwrite` is short | the offset before that record | that record; earlier buffered ones stay for the next `flush()` |
+| `flush()`'s `fflush` or `fsync` fails | the offset the last successful `flush()` (or the open) left | every entry appended since; `flush()` throws for them |
+| `rotate()`'s pre-rotation `fflush` or `fsync` fails | the same | the same; `rotate()` throws, and so does the next `flush()`, because the caller of `rotate()` is not the one who appended them |
+
+Rolling back to the last durable offset is right whatever the C runtime did
+with the rest of its buffer after the failed write, because nothing after that
+offset was confirmed to anyone. The keys of the lost entries are forgotten (see
+*Dedup keys follow durability* below), so a retry writes them again.
+
+The roll-back itself starts with a flush, and on a disk that is still full that
+flush fails too. Then nothing can be truncated safely, partial bytes may remain,
+and the log **refuses every later `append()`** until it is reopened: one more
+record would bury the partial one as an interior line, where nothing repairs it,
+while left trailing it is removed by the torn-write repair on open.
+
 ### Directory durability
 
 Creating or renaming a file is a **directory** mutation. An `fsync` on the file
@@ -786,8 +814,9 @@ rather than a bare `-1` precisely so that distinction can be made.
 
 **Dedup keys follow durability.** An entry's `idempotencyKey` is only recorded
 as *seen* once a `flush()` confirms it reached the disk; keys written since the
-last successful flush are held separately and discarded if that flush fails, so
-a retry writes them again instead of being deduplicated away. A duplicated audit
+last successful flush are held separately and discarded if that flush (or a
+`rotate()`'s pre-rotation flush) fails, together with the entries themselves,
+so a retry writes them again instead of being deduplicated away. A duplicated audit
 row is recoverable; a dropped one is not.
 
 **`rotate()` warns on `unsupported` too.** Both directory fsyncs it performs —

@@ -30,6 +30,7 @@
 #include <unistd.h>  // geteuid, for the permission-based fault-injection cases below
 #endif
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "test_support.hpp"
@@ -692,10 +693,13 @@ TEST_CASE("FileActionLog::flush: a failing fflush() throws and forgets the unflu
     // to be a plain, copyable strategy) -- mutating this local `ioOps` after
     // construction has no effect on what `log` already captured. A shared
     // `shouldFail` flag the lambda itself reads is what lets one FileIoOps
-    // instance flip from failing to succeeding mid-test.
+    // instance flip from failing to succeeding mid-test. It fails once, so the
+    // roll-back's own flush succeeds and the failed flush leaves no trace.
     auto shouldFail = std::make_shared<bool>(true);
     morph::core::FileIoOps ioOps;
-    ioOps.fflush = [shouldFail](std::FILE* file) { return *shouldFail ? -1 : std::fflush(file); };
+    ioOps.fflush = [shouldFail](std::FILE* file) {
+        return std::exchange(*shouldFail, false) ? -1 : std::fflush(file);
+    };
 
     FileActionLog log{morph::testing::storageOwner(), tmp.path, ioOps};
     auto entry = makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10");
@@ -703,11 +707,11 @@ TEST_CASE("FileActionLog::flush: a failing fflush() throws and forgets the unflu
     log.append(entry);
     REQUIRE_THROWS_AS(log.flush(), std::runtime_error);
 
-    // Forgotten, not durably deduplicated: a retry must actually re-append.
-    *shouldFail = false;
+    // Forgotten, not durably deduplicated: a retry must actually re-append,
+    // and it is the only copy, because the failed flush rolled its row back.
     log.append(entry);
     log.flush();
-    REQUIRE(log.entries().size() == 2);
+    REQUIRE(log.entries().size() == 1);
 }
 
 TEST_CASE("FileActionLog::flush: a failing fsync() throws and forgets the unflushed idempotencyKeys",
@@ -724,10 +728,193 @@ TEST_CASE("FileActionLog::flush: a failing fsync() throws and forgets the unflus
     log.append(entry);
     REQUIRE_THROWS_AS(log.flush(), std::runtime_error);
 
+    // The record reached the page cache before fsync failed; the failed flush
+    // rolled it back, so the retry is the only copy.
     *shouldFail = false;
     log.append(entry);
     log.flush();
-    REQUIRE(log.entries().size() == 2);
+    REQUIRE(log.entries().size() == 1);
+}
+
+// ── A failed flush leaves the file ending on a record boundary ──────────────
+//
+// The contract is "a crash immediately after flush() returns cannot lose
+// data", so these reopen the file after the fault and count rows rather than
+// inspecting what flush() did. A record is a few hundred bytes, so its fwrite
+// is a copy into the stdio buffer and a full disk shows up at the flush, with
+// any part of the record already on disk. If the log then carried on, the next
+// record would be written straight after those bytes and the two would merge
+// into one line: the row of a flush that returned normally becomes unreadable,
+// and once it is an interior line the journal no longer opens.
+
+namespace {
+enum class FlushFault : std::uint8_t {
+    halfRecordThenFflushFails,  // part of the record reaches disk, then fflush reports failure
+    fflushFailsWritingNothing,  // fflush reports failure with the record still buffered
+    fsyncFails,                 // the whole record reaches disk, then fsync reports failure
+};
+
+struct FlushFaultInjector {
+    std::shared_ptr<bool> armed = std::make_shared<bool>(false);
+    std::shared_ptr<bool> persistent = std::make_shared<bool>(false);
+
+    [[nodiscard]] morph::core::FileIoOps ops(FlushFault fault) const {
+        morph::core::FileIoOps ioOps;
+        morph::core::FileIoOps const realOps;
+        auto armedFlag = armed;
+        auto persistentFlag = persistent;
+        auto const disarm = [armedFlag, persistentFlag] {
+            if (!*persistentFlag) {
+                *armedFlag = false;
+            }
+        };
+        if (fault == FlushFault::halfRecordThenFflushFails) {
+            ioOps.fwrite = [armedFlag](const void* buffer, std::size_t size, std::FILE* file) -> std::size_t {
+                if (!*armedFlag) {
+                    return std::fwrite(buffer, 1, size, file);
+                }
+                static_cast<void>(std::fwrite(buffer, 1, size / 2, file));
+                return size;  // a buffered fwrite reports the whole count
+            };
+            ioOps.fflush = [armedFlag, disarm](std::FILE* file) {
+                if (!*armedFlag) {
+                    return std::fflush(file);
+                }
+                disarm();
+                static_cast<void>(std::fflush(file));
+                return EOF;
+            };
+        } else if (fault == FlushFault::fflushFailsWritingNothing) {
+            ioOps.fflush = [armedFlag, disarm](std::FILE* file) {
+                if (!*armedFlag) {
+                    return std::fflush(file);
+                }
+                disarm();
+                return EOF;
+            };
+        } else {
+            ioOps.fsync = [armedFlag, disarm, realOps](std::FILE* file) {
+                if (!*armedFlag) {
+                    return realOps.fsync(file);
+                }
+                disarm();
+                return -1;
+            };
+        }
+        return ioOps;
+    }
+};
+
+const char* nameOf(FlushFault fault) {
+    switch (fault) {
+        case FlushFault::halfRecordThenFflushFails:
+            return "half the record reached disk, then fflush failed";
+        case FlushFault::fflushFailsWritingNothing:
+            return "fflush failed with the record still buffered";
+        case FlushFault::fsyncFails:
+            return "fsync failed after the record reached disk";
+        default:
+            return "?";
+    }
+}
+
+LogEntry keyedEntry(const std::string& key) {
+    auto entry = makeEntry("P2_Model", "acct-" + key, "P2_Deposit", "{}", "10");
+    entry.idempotencyKey = key;
+    return entry;
+}
+
+std::vector<std::string> keysOnReopen(const std::filesystem::path& path) {
+    std::vector<std::string> keys;
+    FileActionLog reopened{morph::testing::storageOwner(), path};
+    for (const auto& entry : reopened.entries()) {
+        keys.push_back(entry.idempotencyKey);
+    }
+    return keys;
+}
+}  // namespace
+
+TEST_CASE("FileActionLog: a flush or rotate that fails partway leaves no bytes for the next record to merge with",
+          "[action_log][phase2][file][fault-injection]") {
+    for (auto const fault :
+         {FlushFault::halfRecordThenFflushFails, FlushFault::fflushFailsWritingNothing, FlushFault::fsyncFails}) {
+        for (bool const viaRotate : {false, true}) {
+            INFO((viaRotate ? "rotate(): " : "flush(): ") << nameOf(fault));
+            TempFile const tmp{"file_fault_flush_partial_merge"};
+            TempFile const sealed{"file_fault_flush_partial_merge_sealed"};
+            FlushFaultInjector const injector;
+            {
+                FileActionLog log{morph::testing::storageOwner(), tmp.path, injector.ops(fault)};
+                log.append(keyedEntry("row-1"));
+                log.flush();
+
+                *injector.armed = true;
+                log.append(keyedEntry("row-2"));
+                if (viaRotate) {
+                    REQUIRE_THROWS_AS(log.rotate(sealed.path), std::runtime_error);
+                    CHECK_FALSE(std::filesystem::exists(sealed.path));
+                    // row-2 was discarded with the failed rotation. Whoever flushes
+                    // next is the one who appended it, and must not hear success.
+                    CHECK_THROWS_WITH(log.flush(), Catch::Matchers::ContainsSubstring("rotate"));
+                } else {
+                    REQUIRE_THROWS_AS(log.flush(), std::runtime_error);
+                }
+                REQUIRE_FALSE(*injector.armed);
+
+                log.append(keyedEntry("row-3"));
+                log.flush();
+                CHECK(log.entries().size() == 2);
+                log.append(keyedEntry("row-4"));
+                log.flush();
+            }
+            CHECK(keysOnReopen(tmp.path) == std::vector<std::string>{"row-1", "row-3", "row-4"});
+            // The failed row's key was forgotten, so a retry of it is written, once.
+            {
+                FileActionLog log{morph::testing::storageOwner(), tmp.path};
+                log.append(keyedEntry("row-2"));
+                log.flush();
+            }
+            CHECK(keysOnReopen(tmp.path) == std::vector<std::string>{"row-1", "row-3", "row-4", "row-2"});
+        }
+    }
+}
+
+TEST_CASE("FileActionLog: a flush that fails and cannot be rolled back refuses appends until reopened",
+          "[action_log][phase2][file][fault-injection]") {
+    for (bool const viaRotate : {false, true}) {
+        INFO((viaRotate ? "rotate()" : "flush()"));
+        TempFile const tmp{"file_fault_flush_torn_latch"};
+        TempFile const sealed{"file_fault_flush_torn_latch_sealed"};
+        FlushFaultInjector const injector;
+        *injector.persistent = true;  // the disk stays full: the roll-back's own flush fails too
+        {
+            FileActionLog log{morph::testing::storageOwner(), tmp.path,
+                              injector.ops(FlushFault::halfRecordThenFflushFails)};
+            log.append(keyedEntry("row-1"));
+            log.flush();
+
+            *injector.armed = true;
+            log.append(keyedEntry("row-2"));
+            if (viaRotate) {
+                REQUIRE_THROWS_AS(log.rotate(sealed.path), std::runtime_error);
+            } else {
+                REQUIRE_THROWS_AS(log.flush(), std::runtime_error);
+            }
+            *injector.armed = false;
+            // Half of row-2 may still end the file. Writing after it would bury
+            // it as an interior line, which nothing repairs.
+            CHECK_THROWS_WITH(log.append(keyedEntry("row-3")),
+                              Catch::Matchers::ContainsSubstring("refusing to append"));
+        }
+        // The reopen trims the torn tail, and the log is appendable again.
+        CHECK(keysOnReopen(tmp.path) == std::vector<std::string>{"row-1"});
+        {
+            FileActionLog log{morph::testing::storageOwner(), tmp.path};
+            log.append(keyedEntry("row-3"));
+            log.flush();
+        }
+        CHECK(keysOnReopen(tmp.path) == std::vector<std::string>{"row-1", "row-3"});
+    }
 }
 
 TEST_CASE("FileActionLog::rotate: a failing pre-rotation fflush() throws before anything is closed or renamed",
@@ -736,16 +923,21 @@ TEST_CASE("FileActionLog::rotate: a failing pre-rotation fflush() throws before 
     TempFile const sealed{"file_fault_rotate_fflush_sealed"};
     auto shouldFail = std::make_shared<bool>(true);
     morph::core::FileIoOps ioOps;
-    ioOps.fflush = [shouldFail](std::FILE* file) { return *shouldFail ? -1 : std::fflush(file); };
+    ioOps.fflush = [shouldFail](std::FILE* file) {
+        return std::exchange(*shouldFail, false) ? -1 : std::fflush(file);
+    };
 
     FileActionLog log{morph::testing::storageOwner(), active.path, ioOps};
     log.append(makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10"));
     REQUIRE_THROWS_AS(log.rotate(sealed.path), std::runtime_error);
 
-    // Nothing was closed or renamed: the active file is exactly as it was,
-    // and no sealed file was ever created.
+    // Nothing was closed or renamed, and no sealed file was ever created. The
+    // active file is as the last successful flush left it: the unflushed entry
+    // was rolled back, and the next flush says so instead of reporting success.
     REQUIRE_FALSE(std::filesystem::exists(sealed.path));
-    *shouldFail = false;
+    REQUIRE_THROWS_AS(log.flush(), std::runtime_error);
+    REQUIRE(log.entries().empty());
+    log.append(makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10"));
     log.flush();
     REQUIRE(log.entries().size() == 1);
 }
@@ -757,14 +949,18 @@ TEST_CASE("FileActionLog::rotate: a failing pre-rotation fsync() throws before a
     auto shouldFail = std::make_shared<bool>(true);
     morph::core::FileIoOps ioOps;
     morph::core::FileIoOps const realOps;
-    ioOps.fsync = [shouldFail, realOps](std::FILE* file) { return *shouldFail ? -1 : realOps.fsync(file); };
+    ioOps.fsync = [shouldFail, realOps](std::FILE* file) {
+        return std::exchange(*shouldFail, false) ? -1 : realOps.fsync(file);
+    };
 
     FileActionLog log{morph::testing::storageOwner(), active.path, ioOps};
     log.append(makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10"));
     REQUIRE_THROWS_AS(log.rotate(sealed.path), std::runtime_error);
 
     REQUIRE_FALSE(std::filesystem::exists(sealed.path));
-    *shouldFail = false;
+    REQUIRE_THROWS_AS(log.flush(), std::runtime_error);
+    REQUIRE(log.entries().empty());
+    log.append(makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10"));
     log.flush();
     REQUIRE(log.entries().size() == 1);
 }
