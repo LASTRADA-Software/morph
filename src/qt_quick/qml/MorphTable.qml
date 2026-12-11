@@ -972,7 +972,62 @@ MorphWidget {
         if (row) {
             root.currentRow = row
             row.forceActiveFocus(Qt.TabFocusReason)
+            root.revealRow(row)
         }
+    }
+
+    // Home or End pressed in a virtualized table while the row it goes to is not realized yet; 0 for none.
+    property int pendingEdge: 0
+
+    function focusEdge() {
+        if (root.pendingEdge === 0)
+            return
+        const end = root.pendingEdge === Qt.Key_End
+        if (end ? root.realizedFirst + root.realizedCount < root.totalRows : root.realizedFirst > 0)
+            return
+        root.pendingEdge = 0
+        const rows = root.shownRows()
+        if (rows.length > 0)
+            root.focusRow(end ? rows[rows.length - 1] : rows[0])
+    }
+
+    // The row a key scrolled to, until it shows whole; null once it does, or once something else scrolls the table.
+    property Item revealTarget: null
+    property bool revealScrolling: false
+
+    // A virtualized table over rows scrolls its own viewport to show the focused row whole. The scroll realizes the
+    // rows beyond it, so the next arrow has a row to move to. What the scroll realizes can still move the row or
+    // resize the viewport -- rows measured for the first time, the viewport's height settling -- so the row stays
+    // the reveal's target, and is revealed again after each such change, until one pass finds it whole.
+    function revealRow(row: Item) {
+        if (!root.virtualized || root.sourceRows)
+            return
+        const top = row.mapToItem(flick.contentItem, 0, 0).y
+        let target = flick.contentY
+        if (top < flick.contentY)
+            target = top
+        else if (top + row.height > flick.contentY + flick.height)
+            target = Math.max(0, top + row.height - flick.height)
+        if (Math.abs(target - flick.contentY) < 0.5) {
+            root.revealTarget = null
+            return
+        }
+        root.revealTarget = row
+        root.revealScrolling = true
+        flick.contentY = target
+        root.revealScrolling = false
+    }
+
+    function revealAgain() {
+        if (root.revealTarget && root.revealTarget === root.currentRow && root.revealTarget.activeFocus)
+            root.revealRow(root.revealTarget)
+        else
+            root.revealTarget = null
+    }
+
+    function revealAgainLater() {
+        if (root.revealTarget)
+            Qt.callLater(root.revealAgain)
     }
 
     // The table's own keys, while the table or one of its rows holds the focus itself; a key a control in a cell
@@ -990,9 +1045,18 @@ MorphWidget {
         }
         if (root.sourceRows)
             return root.sourceKey(event)
+        const mods = event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
+        root.pendingEdge = 0
+        // Home and End in a virtualized table scroll to the table's end, and focus its first or last row once the
+        // mount has realized it.
+        if (root.virtualized && mods === Qt.NoModifier && (event.key === Qt.Key_Home || event.key === Qt.Key_End)) {
+            root.pendingEdge = event.key
+            flick.contentY = event.key === Qt.Key_Home ? 0 : Math.max(0, flick.contentHeight - flick.height)
+            root.focusEdge()
+            return true
+        }
         const rows = root.shownRows()
         const at = rows.indexOf(root.currentRow)
-        const mods = event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
         if (event.key === Qt.Key_A && mods === Qt.ControlModifier) {
             if (!root.multiple)
                 return false
@@ -1481,11 +1545,17 @@ MorphWidget {
             onContentYChanged: {
                 if (!root.restoring && !root.sourceRows)
                     root.anchorAt(flick.contentY)
+                // A scroll the table did not make for a key (the wheel, the bar, a drag) ends the reveal.
+                if (!root.restoring && !root.revealScrolling)
+                    root.revealTarget = null
                 root.reportVisibleRange()
             }
             // The viewport's own size decides how many rows it shows, so the first layout and a resize report
             // the range exactly as a scroll does.
-            onHeightChanged: root.reportVisibleRange()
+            onHeightChanged: {
+                root.reportVisibleRange()
+                root.revealAgainLater()
+            }
 
             Item {
                 id: topSpace
@@ -1498,7 +1568,10 @@ MorphWidget {
                 anchors.top: topSpace.bottom
                 width: flick.width
                 spacing: 0
-                onImplicitHeightChanged: root.remeasureRowHeight()
+                onImplicitHeightChanged: {
+                    root.remeasureRowHeight()
+                    root.revealAgainLater()
+                }
             }
 
             Item {
@@ -1645,6 +1718,7 @@ MorphWidget {
         root.estimatedRowHeight = root.measuredSum / root.measuredIndices.length
         ++root.measuredRevision
         root.restoreAnchor()
+        root.revealAgainLater()
     }
 
     // The height of the first `count` rows in view order: the measured height of each that has one, the estimate for
@@ -1728,8 +1802,18 @@ MorphWidget {
         })
     }
 
-    onRealizedFirstChanged: root.remeasureRowHeight()
-    onRealizedCountChanged: root.remeasureRowHeight()
+    onRealizedFirstChanged: {
+        root.remeasureRowHeight()
+        if (root.pendingEdge !== 0)
+            Qt.callLater(root.focusEdge)
+        root.revealAgainLater()
+    }
+    onRealizedCountChanged: {
+        root.remeasureRowHeight()
+        if (root.pendingEdge !== 0)
+            Qt.callLater(root.focusEdge)
+        root.revealAgainLater()
+    }
     // A total that grows under an unchanged viewport leaves part of it blank until the range is reported again.
     onTotalRowsChanged: Qt.callLater(root.reportVisibleRange)
 

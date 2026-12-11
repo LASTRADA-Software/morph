@@ -2142,6 +2142,81 @@ TEST_CASE("qt_quick table: a virtualized table whose rows grow under an unchange
 
 namespace {
 
+// The row holding the focus, by its key's encoding, and whether it shows whole in the table's viewport.
+struct FocusedRow {
+    QString key;
+    bool inView = false;
+};
+
+FocusedRow focusedRow(Scene& scene, QQuickItem const& flick) {
+    QQuickItem const* const focused = scene.window().activeFocusItem();
+    if (focused == nullptr || !focused->property("rowKey").isValid()) {
+        return {};
+    }
+    QPointF const top = focused->mapToItem(&flick, QPointF{0, 0});
+    return {.key = focused->property("rowKey").toString(),
+            .inView = top.y() >= -0.5 && top.y() + focused->height() <= flick.height() + 0.5};
+}
+
+}  // namespace
+
+// Mutation: drop the scroll in MorphTable.qml's focusRow (focus walks onto a clipped row and stops at the last
+// realized one), or Home and End's scroll to the table's ends (they stop at the realized window's ends).
+TEST_CASE("qt_quick table: the keys walk a virtualized table past its viewport, and the focused row stays in view",
+          "[qt_quick]") {
+    Scene scene;
+    std::vector<VirtualRow> many;
+    many.reserve(500);
+    for (std::int64_t index = 0; index < 500; ++index) {
+        many.push_back(VirtualRow{.id = index, .name = "row-" + std::to_string(index)});
+    }
+    ui::Mounted const mounted{
+        scene.runtime(), scene.backend(),
+        ui::table<VirtualRow>(
+            {{.label = "Name"}}, [&many] -> std::vector<VirtualRow> const& { return many; },
+            [](VirtualRow const& row) { return ui::Key{row.id}; }, virtualRowCell,
+            {.virtualize = {.threshold = 5, .overscan = 1}, .common = {.layout = {.height = ui::Sizing::fixed(20)}}})};
+    scene.settle();
+    QQuickItem const& tableItem = Scene::itemOf(mounted.root());
+    auto* const flick = tableItem.findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    int const fits = rowsToFill(tableItem, *flick);
+    REQUIRE(fits < 36);
+    auto const keyOf = [](int row) { return detail::encodeKey(ui::Key{std::int64_t{row}}); };
+
+    scene.key(Qt::Key_Tab);
+    REQUIRE(focusedRow(scene, *flick).key == keyOf(0));
+    for (int press = 1; press <= 36; ++press) {
+        scene.key(Qt::Key_Down);
+        FocusedRow const at = focusedRow(scene, *flick);
+        INFO("Down " << press << ": focus on " << at.key.toStdString());
+        REQUIRE(at.key == keyOf(press));
+        REQUIRE(at.inView);
+    }
+    for (int press = 1; press <= 36; ++press) {
+        scene.key(Qt::Key_Up);
+        FocusedRow const at = focusedRow(scene, *flick);
+        INFO("Up " << press << ": focus on " << at.key.toStdString());
+        REQUIRE(at.key == keyOf(36 - press));
+        REQUIRE(at.inView);
+    }
+    scene.key(Qt::Key_PageDown);
+    scene.key(Qt::Key_PageDown);
+    scene.key(Qt::Key_PageDown);
+    FocusedRow const paged = focusedRow(scene, *flick);
+    INFO("PageDown x3: focus on " << paged.key.toStdString());
+    CHECK(detail::decodeKey(paged.key).value_or(ui::Key{std::int64_t{0}}) > ui::Key{std::int64_t{fits}});
+    CHECK(paged.inView);
+    scene.key(Qt::Key_End);
+    CHECK(focusedRow(scene, *flick).key == keyOf(499));
+    CHECK(focusedRow(scene, *flick).inView);
+    scene.key(Qt::Key_Home);
+    CHECK(focusedRow(scene, *flick).key == keyOf(0));
+    CHECK(focusedRow(scene, *flick).inView);
+}
+
+namespace {
+
 // A row 3 in 4 of whose names run to five lines, so the rows' heights differ.
 std::vector<VirtualRow> mixedRows(std::int64_t count) {
     std::vector<VirtualRow> rows;

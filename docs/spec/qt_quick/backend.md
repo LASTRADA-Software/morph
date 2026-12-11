@@ -577,6 +577,12 @@ Two consequences follow directly from only some rows ever being realized:
   key still exists. A virtualized table additionally tracks every key the mount reports as existing in
   the data at all (`TableWidget::setExistingKeys`), realized or not, and a requested key already in
   that set is never dropped from the reported selection just because it has no realized row right now.
+- **The keys walk the whole table, not the realized window.** A row the keys focus is scrolled into the table's own
+  viewport (`revealRow`), and the scroll realizes the rows past it, so the next arrow or PageDown has somewhere to go.
+  What the scroll realizes can move that row again (rows measured for the first time, the viewport's height
+  settling), so the row is revealed again after each realization, remeasure or height change until a pass finds it
+  whole; a scroll the table did not make for a key (the wheel, the bar, a drag) ends that.
+  Home and End first scroll to the table's top or bottom, which realizes its first or last rows.
 - **The range is reported on every change that can uncover rows**: a scroll, a change of the viewport's height, and a
   change of `totalRows`, since a total that grows under an unchanged viewport leaves part of it blank otherwise.
 
