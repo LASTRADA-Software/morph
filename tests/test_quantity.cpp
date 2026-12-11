@@ -644,6 +644,24 @@ TEST_CASE("equation() - a negated product or quotient keeps its parentheses wher
     CHECK((-(-p)).equation()[0] == R"(--"p")");
 }
 
+// A retag keeps the value and a rounding that changes nothing keeps it too; neither is a negation, and the derivation
+// above them still shows. A rounding that changes the value renders as the value it produced, as a conversion does.
+TEST_CASE("equation() - a retag or rounding step is not rendered as a negation", "[quantity][equation]") {
+    auto const a = Gram::fromDouble(3.0);
+    auto const b = Gram::fromDouble(4.0);
+    CHECK((a + b).equation() == std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    CHECK((a + b).withDecimalPlaces(DecimalPlaces{2}).equation() ==
+          std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    CHECK((a.roundedToDecimalPlaces(DecimalPlaces{1}) + b).equation() ==
+          std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    CHECK((a.atDeclaredPrecision() + b).equation() == std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    auto const c = Gram::fromDouble(3.14);
+    CHECK((c.roundedToDecimalPlaces(DecimalPlaces{1}) + b).equation() ==
+          std::vector<std::string>{"3.1 + 4", "    = 3.1 + 4", "    = 7.1"});
+    auto const named = Gram::fromDouble(3.0).named("a");
+    CHECK((named.withDecimalPlaces(DecimalPlaces{1}) - b).equation()[0] == R"("a" - 4)");
+}
+
 // A quantity whose payload is replaced from outside its arithmetic -- decoded into, or assigned -- holds a value its
 // recorded derivation does not lead to. It renders as that value, and arithmetic on it starts from that value.
 TEST_CASE("equation() - a payload replaced by a wire read or an assignment drops the derivation it no longer has",

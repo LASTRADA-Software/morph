@@ -383,7 +383,12 @@ rounded one, so `equation()` — and any `std::format` output that walks the
 chain — would print a value inconsistent with what the call actually returned.
 A fresh node records the real operation (`"retag decimal places"` /
 `"round to decimal places"`) against the input node, keeping the derivation
-and the returned value in agreement.
+and the returned value in agreement. `equation()` writes a retag, and a
+rounding that left the value as it was, as their operand — neither changes a
+value, so neither has anything to show, and neither is a negation. A rounding
+that changed the value is written as the value it produced, an atom exactly
+like a conversion, since its operand's digits would no longer lead to the
+result line.
 
 ## Provenance — a build-time toggle, on by default
 
