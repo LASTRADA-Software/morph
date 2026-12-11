@@ -143,15 +143,24 @@ Line coverage records that a line ran, not that anything checked what it did,
 and it cannot see code that was never written. A defect that is a *missing*
 roll-back, catch, check or case sits on lines every test already executes. On
 2026-12-11, twenty bugs from one sweep were reproduced against a tree with ~90%
-line coverage. In most of them an existing test ran the faulty line. In
-thirteen, the spec already stated the rule the code broke, and no test
-enforced it. In three, the spec was silent.
+line coverage, and the whole open backlog after them: 137 confirmed defects.
+In most of them an existing test ran the faulty line. What they slipped past:
 
-So a change to `include/morph` or `src` answers the questions below, and its
-pull request records the answers in the **Test design** section of the
-template. `scripts/check_pr_test_design.sh` fails the PR while any of them is
-unanswered. Answer each one with the test that covers it, or with
-`n/a — <why the case cannot arise here>`. A bare `n/a` is not an answer.
+| Defects | Escaped past |
+|---|---|
+| 43 | **State and operation** — a combination nobody tested (a call in flight and a second operation, a restart after a rotate) |
+| 41 | **Spec rules** — the spec stated the rule; no test enforced it |
+| 17 | **Limits and closed sets** |
+| 8 | **Spec gap** — the spec never said what should happen |
+| 7 | **Key scope**, 7 **Platform**, 5 **Failure halfway**, 5 **Fails without the fix**, 2 **Host code throws**, 2 **Decode into a live object** |
+
+Most of these are decided when the spec is written, not when the test is: a
+spec that names its states, limits and failure behaviour hands the test author
+the cases. So the questions below apply twice — to the spec, when it is written
+or changed (see "Writing a spec" under *Design specs*), and to the tests of
+every change to `include/morph` or `src`. The pull request description says how
+each one is covered: the test that covers it, or `n/a — <why the case cannot
+arise here>`. A bare `n/a` is not an answer.
 
 - **Spec rules.** Every spec sentence the change touches that says *must*,
   *never*, *always* or *agree* has a test that names it. A rule that holds for
@@ -207,6 +216,56 @@ or subsystem, read its spec file first. The spec captures the reasoning,
 invariants, API surface, and design decisions that the code alone doesn't
 document. If a change invalidates any part of a spec, update the spec (not
 the other way around).
+
+### Writing a spec
+
+A spec is where most defects are prevented or planted: what it leaves unsaid,
+each implementation decides on its own, and no test can be written against it.
+When writing or changing a spec, state each of the following, or say in the
+spec why it does not apply. These are the questions of "Designing the tests for
+a library change", asked one step earlier.
+
+- **Normative rules, written to be tested.** Each rule is one sentence with
+  *must*, *never*, *always* or *agree*, precise enough that a test can name
+  it. "Keys are not repeated", "display and `toDouble` agree on the last
+  digit" — and then a test that does exactly that.
+- **One rule, one owner.** When two pieces of code implement the same rule —
+  a loader and an interpreter, an emitter and a reader, a client engine and
+  the server's compiled rules, several execution paths — the spec names which
+  one is authoritative and requires a test that feeds both the same input and
+  compares them. Without it the copies drift.
+- **States and their interleavings.** List the states that change what an
+  operation means (outcome, engaged/empty, in flight, sealed/active,
+  connected/closed, open/closed screen) and say what every operation does in
+  each — especially when a call is still in flight and the next operation,
+  a close, a key change, a reconnect or a destroy, arrives.
+- **Limits, with their exact edge.** Every bound: its value, whether it is
+  inclusive, what happens at the bound and one past it, and whether it is
+  checked before the resource it protects is spent. Include the implicit ones:
+  integer range, nesting depth, string length, date range, element count.
+- **Failure behaviour.** For each operation that can fail or throw: what state
+  is left, what the caller is told, and that every completion settles. Which
+  host-supplied callables may throw, and what the framework does when they do.
+- **Lifetime.** When each thing the subsystem creates — an instance, a file, a
+  token, a lease, a subscription — ends, and who ends it.
+- **Key scope.** For every key, id or name: what it is unique within (process,
+  model, principal, document), and what happens when two owners use the same
+  one. For an id that grants access: which check decides, on every path that
+  accepts it.
+- **Decode and round-trip.** What decoding into an already-populated object
+  does, and whether load-then-save returns the input unchanged — for every
+  value the type admits, including the awkward ones (separators inside
+  values, empty items, finer precision, out-of-range values).
+- **Platform.** Anything that differs between the platforms CI runs — type
+  widths, path encoding, locale, key events, floating-point rounding — and
+  which behaviour the spec guarantees.
+- **Closed sets.** Where the spec lists kinds, ops, keys or shapes, say what
+  happens to one not in the list — refused, never silently treated as the
+  nearest known one.
+- **Accessibility**, for anything a user sees or operates: how it is
+  announced, and how it is reached and operated from the keyboard.
+
+A spec review checks this list before it checks the prose.
 
 ## CI notes
 

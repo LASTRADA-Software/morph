@@ -176,19 +176,19 @@ Also give every lane:
   says, when what it says is wrong, is the most expensive outcome available.
 - **File-don't-fold**, with descriptive labels and **never** a `triage:` label.
 - The commit trailer and PR footer this repo uses.
-- **Test first, then the Test design section.** Paste this into every lane prompt:
+- **Test first, and the test-design questions.** Paste this into every lane prompt:
 
   ```markdown
-  ## Tests — not negotiable
+  ## Tests - not negotiable
   - Each ticket's commit starts from a test that fails on the base. Use the
     issue's reproduction if it has one, and run it before the fix and after.
-  - Answer every question in the PR template's **Test design** section
-    (AGENTS.md, "Designing the tests for a library change"), with the test
-    that covers it or `n/a — <reason>`. The `PR test design` check fails the
-    PR otherwise.
+  - Work through AGENTS.md, "Designing the tests for a library change", and
+    say in the PR description how each question is covered - the test, or
+    `n/a - <reason>`.
   - Where the issue's triage comment has an `Escape:` line, the fix closes
     that gap too: the conformance case, the cross-platform expected value or
-    the fault injection the existing tests lacked.
+    the fault injection the existing tests lacked. If the gap is in the spec
+    (AGENTS.md, "Writing a spec"), the spec is fixed in the same PR.
   ```
 
 ## Step 5 — verify the report before acting on it
