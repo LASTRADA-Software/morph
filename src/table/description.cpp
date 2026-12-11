@@ -1204,10 +1204,25 @@ std::expected<GenericPage, TableError> answerQuery(ServedTable const& served, Ta
         }
         leased.push_back(source);
     }
+    // The keys of the page's rows the view's order keys lack: retained rows the filter rejects.
+    std::vector<RowId> outsideOrder;
+    if (query.retry && !needed.order.empty()) {
+        for (auto const row : rows.unmatched) {
+            outsideOrder.push_back(page.keys.at(static_cast<std::size_t>(row)));
+        }
+    }
     for (auto const& level : needed.display) {
         if (auto const source = levelOf(level); source != nullptr && !page.keys.empty()) {
-            // NOLINTNEXTLINE(bugprone-unused-return-value): a display want is never refused: only an order use can exceed the cache's bound.
-            static_cast<void>(source->want(page.keys, LevelUse::Display, query.retry));
+            // A level this query also orders by was asked above to retry every key of the view, the page's among
+            // them: retrying them here again would load a key that has failed meanwhile a second time. Only the
+            // page's rows outside the view are retried here.
+            bool const ordered = std::ranges::contains(needed.order, level);
+            // NOLINTBEGIN(bugprone-unused-return-value): a display want is never refused: only an order use can exceed the cache's bound.
+            static_cast<void>(source->want(page.keys, LevelUse::Display, query.retry && !ordered));
+            if (ordered && !outsideOrder.empty()) {
+                static_cast<void>(source->want(outsideOrder, LevelUse::Display, true));
+            }
+            // NOLINTEND(bugprone-unused-return-value)
         }
     }
     page.revision = described->revision;
