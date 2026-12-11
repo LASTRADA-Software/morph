@@ -418,11 +418,9 @@ void GridController::insertAt(Key const& row, bool below) {
     if (fixedRows() || !_rt->untracked([&] { return insertRefusal(); }).empty()) {
         return;
     }
-    std::optional<std::size_t> const position = _source->positionOf(row);
-    if (!position) {
-        return;
-    }
-    if (_source->insertRow(below ? *position + 1 : *position)) {
+    // By the row's key, not its view position: in a sorted or filtered view the next row shown can be anywhere in
+    // the record.
+    if (_source->insertBeside(row, below)) {
         noteChange();
         _source->committed();
     }

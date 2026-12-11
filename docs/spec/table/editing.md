@@ -384,7 +384,9 @@ A grid of a form adds and removes rows of its field.
 
 - `appendRows` (a literal flag) adds a row by the walk past the end, and offers "Add row" under the grid.
 - The cell's and the table's menus offer "Insert row above", "Insert row below" and "Delete row" (or "Delete
-  rows" for a selection); `Ctrl+Shift+=` inserts below and `Ctrl+-` deletes, as in a spreadsheet. A deletion
+  rows" for a selection); `Ctrl+Shift+=` inserts below and `Ctrl+-` deletes, as in a spreadsheet. A row inserted
+  above or below a row goes just before or just after that row in the field's array, however the grid is sorted
+  or filtered. A deletion
   happens at once, with no question first: the status line says "Deleted {n} rows" with "Undo". The offer ends at
   the grid's next change (an edit, a paste, a fill, a clear, a revert or a row operation of the grid), or 6 s after
   the deletion, the hold of a status-line notice, whichever comes first; once it ends, "Undo" restores nothing. A

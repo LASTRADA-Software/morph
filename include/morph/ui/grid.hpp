@@ -322,6 +322,14 @@ public:
     /// @return The new row's key; nothing when no row was added.
     virtual std::optional<Key> insertRow(std::size_t position);
 
+    /// @brief Inserts a blank row next to a row of the record: just before it, or just after it. The default
+    ///        inserts by the row's view position, which is its place in the record while the view is neither sorted
+    ///        nor filtered; a source whose view can be ordered apart from its record places the row by the record.
+    /// @param row   The row's key.
+    /// @param below `true` to insert after the row, `false` before it.
+    /// @return The new row's key; nothing when no row was added.
+    virtual std::optional<Key> insertBeside(Key const& row, bool below);
+
     /// @brief Removes rows from the record in one change, kept so `undoRemove` can put them back.
     /// @param keys The rows' keys.
     /// @return `true` when one of them held a value.
