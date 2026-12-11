@@ -242,7 +242,8 @@ the key is evaluated with the run's body bound as `body`) and sends the next whe
 reply; `parallel` applies each. `pending` counts runs in flight and queued.
 
 - **Optimistic writes** are layers on the entry of the named query: the shown value is the confirmed
-  value with every waiting layer over it, in run order. A success folds the run's layer into the
+  value with every waiting layer over it, in run order. A layer belongs to its run by the session's run id, so the
+  writes of two mutations on one entry settle apart. A success folds the run's layer into the
   confirmed value; a failure removes it before `onError` runs. Overlapping runs therefore end at the last
   confirmed value whatever order they settle in.
 - **A success** (applied) sets `result`, clears the error, applies the action's effects through the

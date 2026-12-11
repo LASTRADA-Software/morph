@@ -2768,15 +2768,15 @@ void MutationRuntime::applyOptimistic(Run& run) {
         _scope->core.report(pointerAppend(_decl->path, "optimistic"),
                             patchMissReason(_decl->optimistic->query, _decl->optimistic->at));
     }
-    entry->layers.push_back(
-        OptimisticLayer{.run = run.id, .at = _decl->optimistic->at, .key = std::move(key), .with = std::move(with)});
+    entry->layers.push_back(OptimisticLayer{
+        .run = run.sessionRun, .at = _decl->optimistic->at, .key = std::move(key), .with = std::move(with)});
     _scope->core.session.showLayers(*entry);
     run.layered.push_back(std::move(entry));
 }
 
 void MutationRuntime::dropLayers(Run& run) {
     for (auto const& entry : run.layered) {
-        std::erase_if(entry->layers, [&](OptimisticLayer const& layer) { return layer.run == run.id; });
+        std::erase_if(entry->layers, [&](OptimisticLayer const& layer) { return layer.run == run.sessionRun; });
         _scope->core.session.showLayers(*entry);
     }
     run.layered.clear();
@@ -2809,13 +2809,14 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
             for (auto const& entry : run->layered) {
                 Value confirmed = entry->confirmed;
                 for (OptimisticLayer const& layer : entry->layers) {
-                    if (layer.run == run->id) {
+                    if (layer.run == run->sessionRun) {
                         if (auto patched = patchRows(confirmed, layer.at, layer.key, layer.with)) {
                             confirmed = std::move(*patched);
                         }
                     }
                 }
-                std::erase_if(entry->layers, [&](OptimisticLayer const& layer) { return layer.run == run->id; });
+                std::erase_if(entry->layers,
+                              [&](OptimisticLayer const& layer) { return layer.run == run->sessionRun; });
                 session.confirm(*entry, confirmed);
             }
             run->layered.clear();

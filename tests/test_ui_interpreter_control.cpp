@@ -384,6 +384,72 @@ TEST_CASE("interpreter control: an optimistic write shows before the reply and r
 
 namespace {
 
+// Two mutations write optimistically to different rows of one query: `weigh` row 2, `pin` row 1.
+constexpr char const* kTwoWriters = R"({
+  "vocab": "ui/1", "id": "twowriters",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "queries": { "results": { "model": "sample", "action": "Lims_ListResults" } },
+  "mutations": {
+    "weigh": { "model": "sample", "action": "Lims_Save", "concurrency": "parallel",
+               "optimistic": { "query": "results", "key": 2, "with": { "obj": { "mass": 30 } } } },
+    "pin":   { "model": "sample", "action": "Lims_Save", "concurrency": "parallel",
+               "optimistic": { "query": "results", "key": 1, "with": { "obj": { "mass": 99 } } } } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "weigh", "label": "weigh", "onClick": { "run": "weigh" } },
+    { "kind": "button", "testId": "pin", "label": "pin", "onClick": { "run": "pin" } } ] } })";
+
+// The rows of `results` as JSON, row 1's mass then row 2's.
+std::string massRows(int one, int two) {
+    return R"([{"id":1,"mass":)" + std::to_string(one) + R"(},{"id":2,"mass":)" + std::to_string(two) + "}]";
+}
+
+}  // namespace
+
+TEST_CASE("interpreter control: two mutations' optimistic writes on one query each settle only their own write",
+          "[ui][interpreter]") {
+    // Every order the two runs can settle in, with every outcome of each: a run's success keeps its own row and its
+    // failure rolls back its own row, whatever the other run did or has yet to do.
+    for (bool const weighFirst : {true, false}) {
+        for (bool const weighSucceeds : {true, false}) {
+            for (bool const pinSucceeds : {true, false}) {
+                CAPTURE(weighFirst, weighSucceeds, pinSucceeds);
+                Harness h;
+                auto const screen = h.mount(kTwoWriters);
+                h.reply(0, massRows(10, 20));
+                h.backend.click(h.byTestId("Button", "weigh"));
+                h.settle();
+                h.backend.click(h.byTestId("Button", "pin"));
+                h.settle();
+                REQUIRE(h.dispatcher.count("Lims_Save") == 2);
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(99, 30));
+                std::size_t const pin = h.dispatcher.last("Lims_Save");
+                std::size_t const weigh = pin - 1;
+                auto const settleOne = [&](std::size_t call, bool succeeds) {
+                    if (succeeds) {
+                        h.reply(call, "{}");
+                    } else {
+                        h.fail(call);
+                    }
+                };
+                int const one = pinSucceeds ? 99 : 10;
+                int const two = weighSucceeds ? 30 : 20;
+                if (weighFirst) {
+                    settleOne(weigh, weighSucceeds);
+                    CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(99, two));
+                    settleOne(pin, pinSucceeds);
+                } else {
+                    settleOne(pin, pinSucceeds);
+                    CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(one, 30));
+                    settleOne(weigh, weighSucceeds);
+                }
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(one, two));
+            }
+        }
+    }
+}
+
+namespace {
+
 // The rows of `results` live in the record member its `at` names, as a list action that answers
 // `{"results": [...]}` gives them. AT is replaced with the `at` member of the optimistic write, or with nothing.
 constexpr char const* kRecordRows = R"({
