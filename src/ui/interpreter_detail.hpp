@@ -343,6 +343,13 @@ inline constexpr std::string_view kSpanToneReason =
 /// @return The options.
 [[nodiscard]] std::vector<SelectOption> selectOptions(Value const& options, FormatContext const& format);
 
+/// @brief The value of the option a key names: the option's own value, which a key keeps only for an integer or a
+///        string (a boolean or a decimal becomes its JSON text there).
+/// @param options The options, as `selectOptions` reads them.
+/// @param key     The key picked.
+/// @return The first option's value whose key is @p key; the key's own value when no option has it.
+[[nodiscard]] Value optionValue(Value const& options, Key const& key);
+
 /// @brief What a percent sizes, as a refusal or a report says it.
 inline constexpr std::string_view kPercentPlaces =
     "`percent` sizes a width along a row or a horizontal splitter; nothing here takes a share";
