@@ -247,10 +247,15 @@ on one that crossed a bound: a turn whose own messages pass `maxConversationByte
 and the call, results and reply it appends after that are dropped as they come, so such a turn leaves nothing. Nothing
 survives a restart, and the journal keeps what actually changed.
 
-A turn adds whole rounds only, a call together with its results, so one stopped part way leaves nothing a provider would
-refuse. What the person said goes in with the first round, so a turn stopped before the model answered leaves no trace: the
-next turn must not read a stopped request as still wanted, since a change applies at once. A turn stopped later keeps what
-it did, because those changes happened.
+A turn adds whole rounds only, a call message together with a result for each of its calls, so nothing is left that a
+provider would refuse. What the person said goes in with the first round, so a turn stopped before the model answered
+leaves no trace: the next turn must not read a stopped request as still wanted, since a change applies at once. A turn
+stopped later keeps what it did, because those changes happened. That includes a turn stopped part way through a round -
+at the call limit, by a tool's `stop`, by a cancel or by its connection closing - once a call of that round started: the
+round is kept with the results that arrived, and each call the turn never heard back from is answered as an error, "the
+turn stopped before this call ran" or, for one that had started, "the turn stopped before this call's result arrived, so
+it may have run". A round none of whose calls started is not kept. `ui-chat-end` drops whatever was kept with the
+conversations.
 
 A tool's result is cut at `maxToolResultBytes`, with a note saying so, so one large list cannot make every later request
 on that record too large. A turn's state shows a short form of each result, so it always fits one envelope.
