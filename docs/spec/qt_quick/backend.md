@@ -590,7 +590,8 @@ first declared chord they press runs. A chord is modifiers (`Ctrl`, `Shift`, `Al
 chords are only letters, digits and the named keys), `F1` to `F24`, or `Enter` (either Return key), `Esc` or
 `Escape`, `Tab`, `Up`, `Down`, `Left`, `Right`, `Space`, `Delete`. Letters match without regard to case; the
 modifiers must be exactly those pressed, the keypad flag not counting as one. A chord with Shift on `=` also takes the
-`+` that Shift+= reports on a layout with `+` on that key. A key press propagates from the focused item outwards, so the innermost widget declaring the chord takes
+`+` that Shift+= reports on a layout with `+` on that key, and a Shift+Tab chord the Backtab key Qt delivers for
+Shift+Tab. A key press propagates from the focused item outwards, so the innermost widget declaring the chord takes
 it; a widget out of reach takes none.
 
 ## The spotlight

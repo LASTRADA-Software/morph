@@ -118,9 +118,8 @@ std::optional<Qt::Key> keyNamed(std::string_view name) {
     return std::nullopt;
 }
 
-}  // namespace
-
-std::optional<QKeyCombination> chordKey(std::string_view chord) {
+// The chord as written: the key it names and its modifiers, before what the platform sends for it.
+std::optional<QKeyCombination> parseChord(std::string_view chord) {
     std::vector<std::string_view> parts;
     std::size_t start = 0;
     for (std::size_t plus = chord.find('+'); plus != std::string_view::npos; plus = chord.find('+', start)) {
@@ -142,12 +141,27 @@ std::optional<QKeyCombination> chordKey(std::string_view chord) {
     return QKeyCombination{modifiers, *key};
 }
 
+}  // namespace
+
+std::optional<QKeyCombination> chordKey(std::string_view chord) {
+    std::optional<QKeyCombination> const parsed = parseChord(chord);
+    if (parsed && parsed->key() == Qt::Key_Tab && parsed->keyboardModifiers().testFlag(Qt::ShiftModifier)) {
+        return QKeyCombination{parsed->keyboardModifiers(), Qt::Key_Backtab};
+    }
+    return parsed;
+}
+
 bool chordMatches(std::string_view chord, int key, Qt::KeyboardModifiers modifiers) {
-    std::optional<QKeyCombination> const wanted = chordKey(chord);
+    std::optional<QKeyCombination> const wanted = parseChord(chord);
     if (!wanted) {
         return false;
     }
-    Qt::KeyboardModifiers const pressed = modifiers & ~Qt::KeyboardModifiers{Qt::KeypadModifier};
+    Qt::KeyboardModifiers pressed = modifiers & ~Qt::KeyboardModifiers{Qt::KeypadModifier};
+    // Qt delivers Shift+Tab as Backtab, with Shift held.
+    if (key == Qt::Key_Backtab) {
+        key = Qt::Key_Tab;
+        pressed |= Qt::ShiftModifier;
+    }
     if (pressed != wanted->keyboardModifiers()) {
         return false;
     }

@@ -29,10 +29,12 @@ namespace morph::qt_quick::detail {
 /// printable ASCII character, `F1` to `F24`, or `Enter`, `Esc`, `Tab`, `Up`, `Down`, `Left`, `Right`, `Space`,
 /// `Delete`. Letters match without regard to case, the modifiers must be exactly those pressed (the keypad flag is not
 /// a modifier), and `Enter` is either Return key. A chord with Shift on `=` also takes the `+` that Shift+= reports on
-/// a layout with `+` on that key. A chord that does not parse matches nothing.
+/// a layout with `+` on that key. A Shift+Tab chord matches the Backtab key Qt delivers for it. A chord that does not
+/// parse matches nothing.
 [[nodiscard]] bool chordMatches(std::string_view chord, int key, Qt::KeyboardModifiers modifiers);
 
-/// The key and modifiers pressing @p chord sends; none for a chord that does not parse.
+/// The key and modifiers pressing @p chord sends, as the platform sends them (Backtab for a Shift+Tab chord); none for
+/// a chord that does not parse.
 [[nodiscard]] std::optional<QKeyCombination> chordKey(std::string_view chord);
 
 }  // namespace morph::qt_quick::detail

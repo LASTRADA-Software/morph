@@ -1936,6 +1936,19 @@ TEST_CASE("qt_quick widgets: a chord may name a punctuation key, and Shift+= als
     CHECK(detail::chordKey("Ctrl+-") == QKeyCombination{Qt::ControlModifier, Qt::Key_Minus});
 }
 
+// Mutation: compare a Backtab press against Tab as it comes (no Shift+Tab chord fires), or let a plain Tab chord take
+// Backtab.
+TEST_CASE("qt_quick widgets: Shift+Tab chords match the Backtab key Qt delivers for them", "[qt_quick]") {
+    CHECK(detail::chordMatches("Shift+Tab", Qt::Key_Backtab, Qt::ShiftModifier));
+    CHECK(detail::chordMatches("Ctrl+Shift+Tab", Qt::Key_Backtab, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK(detail::chordMatches("Shift+Tab", Qt::Key_Tab, Qt::ShiftModifier));
+    CHECK_FALSE(detail::chordMatches("Tab", Qt::Key_Backtab, Qt::ShiftModifier));
+    CHECK_FALSE(detail::chordMatches("Ctrl+Shift+Tab", Qt::Key_Backtab, Qt::ShiftModifier));
+    // What pressing the chord sends is what the platform sends, so a harness pressing it exercises the same path.
+    CHECK(detail::chordKey("Shift+Tab") == QKeyCombination{Qt::ShiftModifier, Qt::Key_Backtab});
+    CHECK(detail::chordKey("Tab") == QKeyCombination{Qt::Key_Tab});
+}
+
 // Mutation: class the host by its width in pixels (800 px is then `medium`, and the resizes below report other
 // classes), or call the listener at registration (it hears the current class first).
 TEST_CASE("qt_quick widgets: the backend's width class follows the host's width in units", "[qt_quick]") {

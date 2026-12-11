@@ -3118,6 +3118,16 @@ TEST_CASE("qt_quick grid: every chord the grid declares parses, with and without
     }
 }
 
+// Mutation: compare a Backtab press against Tab as it comes (Shift+Tab leaves the grid instead of walking back).
+TEST_CASE("qt_quick grid: Shift+Tab, delivered as Backtab, walks back a cell", "[qt_quick][grid]") {
+    QuickGrid g;
+    g.grid.grid->focusCell(morph::test::grid::at(1, "volume"));
+    g.scene.settle();
+    g.named(QStringLiteral("grid")).forceActiveFocus();
+    g.scene.key(Qt::Key_Backtab, Qt::ShiftModifier);
+    CHECK(g.grid.grid->focus() == morph::test::grid::at(1, "mass"));
+}
+
 // Mutation: the QML cell sending a double click as two single clicks (no editor opens).
 TEST_CASE("qt_quick grid: a double click opens the editor in the cell and focus leaving commits", "[qt_quick][grid]") {
     QuickGrid g;
