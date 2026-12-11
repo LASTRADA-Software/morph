@@ -286,7 +286,7 @@ private:
     /// Commits the typed text when it is a colour, else marks the field.
     void commitTyped();
     /// Shows @p colour, then reports it as a change and a commit.
-    void commit(std::string const& colour);
+    void commit(std::string colour);
     /// Steps the colour @p delta swatches from the one it matches; from none, a step down is the last swatch and a
     /// step up the first.
     void stepSwatch(int delta);
