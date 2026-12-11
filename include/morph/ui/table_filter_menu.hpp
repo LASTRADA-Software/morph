@@ -157,7 +157,8 @@ struct MORPH_API FilterMenuState {
 
 namespace detail::filtermenu {
 
-/// @brief Folds ASCII letters to lower case, as a search's text is compared locally.
+/// @brief Folds a text as the default collator does (`table::CodePointCollator`: ASCII and Latin-1 capitals
+///        lowered), as a search's text is compared locally with the values the rows listed under it.
 /// @param text The text.
 /// @return It, folded.
 [[nodiscard]] MORPH_API std::string folded(std::string_view text);
@@ -469,7 +470,8 @@ private:
     [[nodiscard]] static bool underTicked(FilterMenuState const& state, std::size_t index);
 
     // Whether a value's box shows ticked: the ticks' first state, then each operation that reaches it in order. A
-    // search reaches the values whose text contains it, folded.
+    // search reaches every value the list holds while it is the list's own search, since the rows chose them; an
+    // earlier search reaches the values whose text contains it, folded.
     [[nodiscard]] static bool tickedNow(FilterMenuState const& state, table::DistinctValue const& value);
 
     static void readGroup(FilterMenuState& next, table::GroupFilter const& group);

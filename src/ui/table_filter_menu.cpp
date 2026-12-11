@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
@@ -17,6 +16,7 @@
 #include <morph/reactive/runtime.hpp>
 #include <morph/reactive/scheduler.hpp>
 #include <morph/reactive/signal.hpp>
+#include <morph/table/data_source.hpp>
 #include <morph/table/filter.hpp>
 #include <morph/table/query.hpp>
 #include <morph/ui/cell_format.hpp>
@@ -70,13 +70,7 @@ bool FilterMenuState::operator==(FilterMenuState const& other) const {
 
 namespace morph::ui::detail::filtermenu {
 
-std::string folded(std::string_view text) {
-    std::string out{text};
-    for (char& letter : out) {
-        letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
-    }
-    return out;
-}
+std::string folded(std::string_view text) { return table::CodePointCollator{}.fold(text); }
 
 std::optional<std::int64_t> dayOf(std::string_view text) {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): text.size() >= 10 by the first clause
@@ -687,7 +681,7 @@ bool FilterMenu::tickedNow(FilterMenuState const& state, table::DistinctValue co
             if (*op.operand == value.operand) {
                 ticked = op.ticked;
             }
-        } else if (op.search.empty() ||
+        } else if (op.search.empty() || op.search == state.search ||
                    detail::filtermenu::folded(value.text).contains(detail::filtermenu::folded(op.search))) {
             ticked = op.ticked;
         }

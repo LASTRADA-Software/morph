@@ -1067,3 +1067,58 @@ TEST_CASE("cov filter menu: Apply counts only the listed values a stored filter 
         CHECK(filter.include.empty());
     }
 }
+
+// A search reaches what the rows matched, whatever folding they did: the value under the list's own search shows
+// ticked by "(Select all)", and an earlier search's reach is decided with the default collator's fold, which lowers
+// Latin-1 capitals as the rows' does. Fixed bytes, not the host's locale.
+TEST_CASE("cov filter menu: a value a search reached through a non-ASCII capital shows ticked",
+          "[ui][table][filter_menu][cov]") {
+    std::string const upper =
+        "\xC3\x89"
+        "cole";
+    std::string const lower =
+        "\xC3\xA9"
+        "cole";
+    CHECK(fm::folded(upper) == lower);
+    CHECK(fm::folded("\xC3\x97") == "\xC3\x97");  // the multiplication sign has no lower case
+    for (bool const searchLeft : {false, true}) {
+        INFO("search cleared after the tick " << searchLeft);
+        Menu m;
+        std::vector<table::DistinctValue> const all{valueOf(upper, upper), valueOf("Paris", "Paris")};
+        m.rows.answer = [all](table::DistinctRequest const& request) -> DistinctReply {
+            table::CodePointCollator const collator;
+            table::DistinctValues out;
+            for (auto const& value : all) {
+                if (request.search.empty() || collator.fold(value.text).contains(collator.fold(request.search))) {
+                    out.values.push_back(value);
+                }
+            }
+            out.distinct = static_cast<std::int64_t>(out.values.size());
+            return out;
+        };
+        m.open("city");
+        m.menu.tickAll(false);
+        m.menu.search(lower);
+        m.settle();
+        REQUIRE(m.state().list.size() == 1);
+        m.menu.tickAll(true);
+        if (searchLeft) {
+            m.menu.search("");
+            m.settle();
+            REQUIRE(m.state().list.size() == 2);
+            auto const rows = m.menu.rows();
+            auto const rowOf = [&m, &rows](std::string const& text) {
+                return std::ranges::find_if(rows, [&m, &text](ui::FilterListRow const& row) {
+                    return m.state().list.at(row.index).value.text == text;
+                });
+            };
+            REQUIRE(rowOf(upper) != rows.end());
+            CHECK(rowOf(upper)->checked);
+            REQUIRE(rowOf("Paris") != rows.end());
+            CHECK_FALSE(rowOf("Paris")->checked);
+        } else {
+            CHECK(m.menu.rows().at(0).checked);
+            CHECK(m.menu.allTicked());
+        }
+    }
+}
