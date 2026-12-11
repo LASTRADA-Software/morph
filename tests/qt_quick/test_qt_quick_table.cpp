@@ -8,6 +8,7 @@
 #include <QColor>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QKeyCombination>
 #include <QList>
 #include <QObject>
 #include <QPointF>
@@ -29,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <morph/forms/engine/form_session.hpp>
@@ -51,6 +53,7 @@
 #include <vector>
 
 #include "grid_test_support.hpp"
+#include "qt_quick/keys.hpp"
 #include "qt_quick/kinds.hpp"
 #include "qt_quick_harness.hpp"
 #include "ui_fake_rows.hpp"
@@ -3081,6 +3084,38 @@ TEST_CASE("qt_quick grid: typing on a focused cell opens its editor, Tab walks a
     QQuickItem const* const focused = g.scene.window().activeFocusItem();
     REQUIRE(focused != nullptr);
     CHECK(focused->objectName() == QStringLiteral("after"));
+}
+
+// Mutation: refuse a one-character key name other than a letter or a digit (the row chords match nothing), or take
+// only `=` for the insert chord (the `+` a US layout reports for Shift+= inserts nothing).
+TEST_CASE("qt_quick grid: Ctrl+- deletes the focused row and Ctrl+Shift+= inserts one, as the keyboard reports them",
+          "[qt_quick][grid]") {
+    QuickGrid g;
+    g.grid.grid->focusCell(morph::test::grid::at(1, "label"));
+    g.scene.settle();
+    g.named(QStringLiteral("grid")).forceActiveFocus();
+    g.scene.key(Qt::Key_Minus, Qt::ControlModifier);
+    CHECK(g.form->field("specimens").rows().size() == 1);
+    g.scene.key(Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier);
+    CHECK(g.form->field("specimens").rows().size() == 2);
+    g.scene.key(Qt::Key_Equal, Qt::ControlModifier | Qt::ShiftModifier);
+    CHECK(g.form->field("specimens").rows().size() == 3);
+}
+
+// Mutation: drop a key name the grid declares from the renderer's parser (that chord no longer parses).
+TEST_CASE("qt_quick grid: every chord the grid declares parses, with and without an editor open", "[qt_quick][grid]") {
+    QuickGrid const g;
+    g.grid.grid->focusCell(morph::test::grid::at(1, "mass"));
+    std::vector<std::string> chords = g.grid.grid->keyChords();
+    g.grid.grid->activate(morph::test::grid::at(1, "mass"));
+    REQUIRE(g.grid.grid->editing().has_value());
+    std::ranges::copy(g.grid.grid->keyChords(), std::back_inserter(chords));
+    for (std::string const& chord : chords) {
+        CAPTURE(chord);
+        std::optional<QKeyCombination> const key = detail::chordKey(chord);
+        REQUIRE(key.has_value());
+        CHECK(detail::chordMatches(chord, key->key(), key->keyboardModifiers()));
+    }
 }
 
 // Mutation: the QML cell sending a double click as two single clicks (no editor opens).

@@ -94,8 +94,10 @@ std::optional<Qt::Key> keyNamed(std::string_view name) {
         if (chr >= 'A' && chr <= 'Z') {
             return static_cast<Qt::Key>(Qt::Key_A + (chr - 'A'));
         }
-        if (chr >= '0' && chr <= '9') {
-            return static_cast<Qt::Key>(Qt::Key_0 + (chr - '0'));
+        // Any other printable ASCII character: the framework's own chords name punctuation (the grid's `Ctrl+-`),
+        // and Qt's key code for such a character is its code point.
+        if (chr > ' ' && chr < '\x7f') {
+            return static_cast<Qt::Key>(chr);
         }
         return std::nullopt;
     }
@@ -151,6 +153,10 @@ bool chordMatches(std::string_view chord, int key, Qt::KeyboardModifiers modifie
     }
     if (wanted->key() == Qt::Key_Return) {
         return key == Qt::Key_Return || key == Qt::Key_Enter;
+    }
+    // Shift+= arrives as `+` on layouts that put `+` on the `=` key, so a chord naming Shift and `=` takes either.
+    if (wanted->key() == Qt::Key_Equal && pressed.testFlag(Qt::ShiftModifier)) {
+        return key == Qt::Key_Equal || key == Qt::Key_Plus;
     }
     return key == wanted->key();
 }

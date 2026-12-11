@@ -1917,8 +1917,23 @@ TEST_CASE("qt_quick widgets: chords match exactly the modifiers pressed", "[qt_q
     CHECK_FALSE(detail::chordKey("F25").has_value());
     CHECK_FALSE(detail::chordKey("F0").has_value());
     CHECK_FALSE(detail::chordKey("Ctrl+").has_value());
-    CHECK_FALSE(detail::chordKey("Ctrl+?").has_value());
+    CHECK_FALSE(detail::chordKey("Ctrl+\x7f").has_value());
+    CHECK_FALSE(detail::chordKey("Ctrl+ ").has_value());
     CHECK_FALSE(detail::chordMatches("Hyper+S", Qt::Key_S, {}));
+}
+
+// Mutation: refuse a one-character key name other than a letter or a digit (the grid's insert and delete chords match
+// nothing), or take `=` alone for Ctrl+Shift+= (a US layout reports `+`).
+TEST_CASE("qt_quick widgets: a chord may name a punctuation key, and Shift+= also matches the + it reports",
+          "[qt_quick]") {
+    CHECK(detail::chordMatches("Ctrl+-", Qt::Key_Minus, Qt::ControlModifier));
+    CHECK_FALSE(detail::chordMatches("Ctrl+-", Qt::Key_Minus, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK(detail::chordMatches("Ctrl+Shift+=", Qt::Key_Equal, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK(detail::chordMatches("Ctrl+Shift+=", Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK_FALSE(detail::chordMatches("Ctrl+Shift+=", Qt::Key_Plus, Qt::ControlModifier));
+    CHECK_FALSE(detail::chordMatches("Ctrl+=", Qt::Key_Plus, Qt::ControlModifier));
+    CHECK(detail::chordMatches("Ctrl+?", Qt::Key_Question, Qt::ControlModifier));
+    CHECK(detail::chordKey("Ctrl+-") == QKeyCombination{Qt::ControlModifier, Qt::Key_Minus});
 }
 
 // Mutation: class the host by its width in pixels (800 px is then `medium`, and the resizes below report other
