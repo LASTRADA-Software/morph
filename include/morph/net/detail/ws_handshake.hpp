@@ -157,12 +157,30 @@ inline std::vector<std::string_view> splitLines(std::string_view raw) {
     return lines;
 }
 
-inline std::string_view trimLeadingSpace(std::string_view s) {
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ') {
-        ++i;
+/// A header value without the optional whitespace (spaces and tabs) RFC 7230 §3.2 allows on either side of it.
+inline std::string_view trimOptionalWhitespace(std::string_view text) {
+    auto const blank = [](char letter) { return letter == ' ' || letter == '\t'; };
+    while (!text.empty() && blank(text.front())) {
+        text.remove_prefix(1);
     }
-    return s.substr(i);
+    while (!text.empty() && blank(text.back())) {
+        text.remove_suffix(1);
+    }
+    return text;
+}
+
+/// Whether a comma-separated header value lists @p token, compared without regard to case.
+inline bool listsToken(std::string_view value, std::string_view token) {
+    while (true) {
+        auto const comma = value.find(',');
+        if (toLowerAscii(trimOptionalWhitespace(value.substr(0, comma))) == token) {
+            return true;
+        }
+        if (comma == std::string_view::npos) {
+            return false;
+        }
+        value.remove_prefix(comma + 1);
+    }
 }
 
 }  // namespace ws_handshake_impl
@@ -180,8 +198,9 @@ struct ClientHandshakeRequest {
 /// @param headerBlock The request's header lines, joined by `\r\n`, with no
 ///                     trailing `\r\n\r\n` (see `readHttpHeaderBlock`).
 /// @return The extracted key and path.
-/// @throws std::runtime_error if the request line is not a `GET`, or the
-///         `Sec-WebSocket-Key`/`Upgrade` headers are missing.
+/// @throws std::runtime_error if the request line is not a `GET`, the
+///         `Sec-WebSocket-Key` header is missing, or no `Upgrade` header
+///         names `websocket` (RFC 6455 §4.2.1).
 inline ClientHandshakeRequest parseClientHandshakeRequest(std::string_view headerBlock) {
     auto lines = ws_handshake_impl::splitLines(headerBlock);
     if (lines.empty()) {
@@ -207,10 +226,10 @@ inline ClientHandshakeRequest parseClientHandshakeRequest(std::string_view heade
             continue;
         }
         std::string name = ws_handshake_impl::toLowerAscii(line.substr(0, colon));
-        std::string_view value = ws_handshake_impl::trimLeadingSpace(line.substr(colon + 1));
+        std::string_view const value = ws_handshake_impl::trimOptionalWhitespace(line.substr(colon + 1));
         if (name == "sec-websocket-key") {
             key = std::string(value);
-        } else if (name == "upgrade") {
+        } else if (name == "upgrade" && ws_handshake_impl::listsToken(value, "websocket")) {
             hasUpgrade = true;
         }
     }
@@ -218,7 +237,7 @@ inline ClientHandshakeRequest parseClientHandshakeRequest(std::string_view heade
         throw std::runtime_error("parseClientHandshakeRequest: missing Sec-WebSocket-Key header");
     }
     if (!hasUpgrade) {
-        throw std::runtime_error("parseClientHandshakeRequest: missing Upgrade header");
+        throw std::runtime_error("parseClientHandshakeRequest: missing Upgrade header naming websocket");
     }
     return ClientHandshakeRequest{std::move(key), std::move(path)};
 }
@@ -249,7 +268,7 @@ inline void verifyServerHandshakeResponse(std::string_view headerBlock, std::str
         }
         std::string name = ws_handshake_impl::toLowerAscii(line.substr(0, colon));
         if (name == "sec-websocket-accept") {
-            accept = std::string(ws_handshake_impl::trimLeadingSpace(line.substr(colon + 1)));
+            accept = std::string(ws_handshake_impl::trimOptionalWhitespace(line.substr(colon + 1)));
         }
     }
     std::string expected = computeAcceptKey(clientKey);
