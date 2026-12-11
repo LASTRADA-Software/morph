@@ -694,7 +694,8 @@ std::string isoDate(std::int64_t days) {
 
 std::int64_t dayOfSeconds(std::int64_t seconds) {
     constexpr std::int64_t kDay = 86'400;
-    return (seconds >= 0 ? seconds : seconds - (kDay - 1)) / kDay;
+    // Floor division without forming `seconds - (kDay - 1)`, which overflows near the type's lower end.
+    return (seconds / kDay) - (seconds % kDay < 0 ? 1 : 0);
 }
 
 std::string isoDateTime(std::int64_t seconds) {
@@ -845,11 +846,13 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
     }
     auto const day = dateTime ? dayOfSeconds(keys.ints[row]) : keys.ints[row];
     auto const [first, last] = bucketDays(day, bucket);
+    // The year has as many digits as it needs, so the label drops the fixed-width tail rather than keeping a fixed
+    // head: "-MM-DD" for a year, "-DD" for a month.
     auto text = isoDate(first);
     if (bucket == DateBucket::Year) {
-        text.resize(4);
+        text.resize(text.size() - 6);
     } else if (bucket == DateBucket::Month) {
-        text.resize(7);
+        text.resize(text.size() - 3);
     }
     auto operand = dateTime ? isoDate(first) + "T00:00:00Z.." + isoDate(last) + "T23:59:59Z"
                             : isoDate(first) + ".." + isoDate(last);

@@ -24,8 +24,10 @@
 
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <morph/table/engine.hpp>
 #include <morph/table/filter.hpp>
@@ -183,6 +185,46 @@ TEST_CASE("distinct: search on numbers and accents, and an offset past the end",
     REQUIRE(past);
     CHECK(past->values.empty());
     CHECK(past->distinct == 3);
+}
+
+// A year has as many digits as it needs: the labels at the four-digit bound and one past it, for both date kinds.
+TEST_CASE("distinct: a year and a month past 9999 keep their whole labels", "[table][distinct]") {
+    using namespace std::chrono;
+    constexpr std::int64_t kDay = 86'400;
+    auto const lastFour = epochDays(year{9999} / December / 31);
+    auto const firstFive = epochDays(year{10000} / January / 1);
+    auto const far = epochDays(year{10183} / September / 3);
+    auto const dateTime = GENERATE(false, true);
+    CAPTURE(dateTime);
+    auto const cell = [dateTime](std::int64_t day) { return dateTime ? day * kDay : day; };
+    auto const dates = tabletest::column(dateTime ? ColumnKind::DateTime : ColumnKind::Date,
+                                         {cell(lastFour), cell(firstFive), cell(far)}, "d");
+    auto const years = distinctValues(*dates, {}, {.column = "d", .bucket = DateBucket::Year});
+    REQUIRE(years);
+    CHECK(names(years) == std::vector<std::string>{"9999", "10000", "10183"});
+    CHECK(years->values[2].operand ==
+          (dateTime ? "10183-01-01T00:00:00Z..10183-12-31T23:59:59Z" : "10183-01-01..10183-12-31"));
+    auto const months = distinctValues(*dates, {}, {.column = "d", .bucket = DateBucket::Month});
+    REQUIRE(months);
+    CHECK(names(months) == std::vector<std::string>{"9999-12", "10000-01", "10183-09"});
+    auto const days = distinctValues(*dates, {}, {.column = "d", .bucket = DateBucket::Day});
+    REQUIRE(days);
+    CHECK(names(days) == std::vector<std::string>{"9999-12-31", "10000-01-01", "10183-09-03"});
+}
+
+// The day of a time is its floor division by a day's seconds, at both ends of the range of times.
+TEST_CASE("distinct: the day of a time is floored at the ends of its range", "[table][distinct]") {
+    constexpr std::int64_t kDay = 86'400;
+    auto const lowest = std::numeric_limits<std::int64_t>::min();
+    auto const highest = std::numeric_limits<std::int64_t>::max();
+    CHECK(detail::dayOfSeconds(lowest) == (lowest / kDay) - 1);
+    CHECK(detail::dayOfSeconds(lowest + 1) == (lowest / kDay) - 1);
+    CHECK(detail::dayOfSeconds(highest) == highest / kDay);
+    CHECK(detail::dayOfSeconds(-1) == -1);
+    CHECK(detail::dayOfSeconds(-kDay) == -1);
+    CHECK(detail::dayOfSeconds(-kDay - 1) == -2);
+    CHECK(detail::dayOfSeconds(0) == 0);
+    CHECK(detail::dayOfSeconds(kDay - 1) == 0);
 }
 
 TEST_CASE("distinct: dates by year, month and day", "[table][distinct]") {
