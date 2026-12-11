@@ -113,8 +113,12 @@ public:
     /// @brief Takes back an order use's want of @p keys: the leases it gave end now. A reply calls it when a later
     ///        level refuses its order use, so the earlier levels do not hold rows for a query that was refused.
     ///        The default does nothing.
-    /// @param keys The keys an order want named.
-    virtual void unwant(std::span<RowId const> keys) { static_cast<void>(keys); }
+    /// @param keys  The keys an order want named.
+    /// @param retry The `retry` that want was made with: a retried want leases its keys even when it names a set.
+    virtual void unwant(std::span<RowId const> keys, bool retry = false) {
+        static_cast<void>(keys);
+        static_cast<void>(retry);
+    }
 };
 // NOLINTEND(cppcoreguidelines-special-member-functions)
 
@@ -439,11 +443,13 @@ public:
         return Core::wantSet(_core, keys, use, retry);
     }
 
-    /// @brief Takes back an order use's want of @p keys. Of a kept set, it is one holder fewer, and the set's
-    ///        protection of its keys ends with its last holder; of other keys, it ends one holder's lease of each,
-    ///        and a lease ends with its last holder.
-    /// @param keys The keys.
-    void unwant(std::span<RowId const> keys) override { _core->release(keys); }
+    /// @brief Takes back an order use's want of @p keys. Of a kept set wanted unretried, it is one holder fewer,
+    ///        and the set's protection of its keys ends with its last holder; of other keys, or of a set wanted
+    ///        with `retry`, it ends one holder's lease of each, and a lease ends with its last holder.
+    /// @param keys  The keys.
+    /// @param retry The `retry` the want was made with. A retried want of a set leased its keys and holds no set,
+    ///              so it never takes a holder off a set another query accepted for the same keys.
+    void unwant(std::span<RowId const> keys, bool retry = false) override { _core->release(keys, retry); }
 
     /// @brief Drops what @p changes made wrong. On the server strand; removes only.
     ///
@@ -1170,10 +1176,11 @@ private:
         // Takes back an order use's want. Of an accepted set, found by its keys' address, it is one holder fewer;
         // the set's protection ends with its last holder. Of anything else, it ends one holder's lease of each key,
         // a chunk at a time under the writer mutex: on a held value's slot while its lease runs, otherwise on the
-        // key's pending lease.
-        void release(std::span<RowId const> keys) {
+        // key's pending lease. A retried want leased its keys even when they are a set's, so it is never looked up
+        // as a set: the set at that address is another query's.
+        void release(std::span<RowId const> keys, bool retry) {
             bool ofSet = false;
-            {
+            if (!retry) {
                 std::scoped_lock const lock{writer};
                 auto const found = std::ranges::find_if(sets, [&keys](auto const& entry) {
                     return entry.first->data() == keys.data() && entry.first->size() == keys.size();
@@ -1199,18 +1206,22 @@ private:
                 auto const last = std::min(keys.size(), first + detail::kWantChunk);
                 for (auto index = first; index < last; ++index) {
                     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): index < last <= keys.size()
-                    auto const& key = keys[index];
-                    if (auto const slot = findIn(*current, key);
-                        slot != nullptr && slot->leaseUntil.load() > nowTicks) {
-                        if (slot->leaseHolders.fetch_sub(1) <= 1) {
-                            slot->leaseHolders.store(0);
-                            slot->leaseUntil.store(0);
-                        }
-                    } else if (auto const pending = pendingLeases.find(key); pending != pendingLeases.end()) {
-                        if (--pending->second.holders <= 0) {
-                            pendingLeases.erase(pending);
-                        }
-                    }
+                    releaseLease(keys[index], nowTicks);
+                }
+            }
+        }
+
+        // Ends one holder's lease of @p key: on a held value's slot while its lease runs, otherwise on the key's
+        // pending lease. Under the writer mutex.
+        void releaseLease(RowId const& key, std::int64_t nowTicks) {
+            if (auto const slot = findIn(*current, key); slot != nullptr && slot->leaseUntil.load() > nowTicks) {
+                if (slot->leaseHolders.fetch_sub(1) <= 1) {
+                    slot->leaseHolders.store(0);
+                    slot->leaseUntil.store(0);
+                }
+            } else if (auto const pending = pendingLeases.find(key); pending != pendingLeases.end()) {
+                if (--pending->second.holders <= 0) {
+                    pendingLeases.erase(pending);
                 }
             }
         }

@@ -1032,7 +1032,7 @@ std::expected<GenericPage, TableError> answerQuery(ServedTable const& served, Ta
             if (auto wanted = source->wantSet(keys, LevelUse::Order, query.retry); !wanted) {
                 // The request is refused: the levels that accepted its order use hold nothing for it.
                 for (auto const& accepted : leased) {
-                    accepted->unwant(*keys);
+                    accepted->unwant(*keys, query.retry);
                 }
                 auto error = std::move(wanted.error());
                 error.code = TableErrorCode::Unavailable;
@@ -1195,7 +1195,7 @@ std::expected<GenericPage, TableError> answerQuery(ServedTable const& served, Ta
         if (auto wanted = source->wantSet(orderKeys, LevelUse::Order, query.retry); !wanted) {
             // The query is refused: the levels that accepted its order use hold nothing for it.
             for (auto const& accepted : leased) {
-                accepted->unwant(keys);
+                accepted->unwant(keys, query.retry);
             }
             auto error = std::move(wanted.error());
             error.code = TableErrorCode::Unavailable;

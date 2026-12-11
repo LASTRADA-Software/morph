@@ -1654,10 +1654,15 @@ public:
         }
         return {};
     }
-    void unwant(std::span<RowId const> keys) override { unwanted += keys.size(); }
+    void unwant(std::span<RowId const> keys, bool retry) override {
+        unwanted += keys.size();
+        unwantedRetried = retry;
+    }
 
     // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): `unwanted` counts the requests the source should not have seen; the case reads it
     std::size_t unwanted = 0;
+    // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): the `retry` the last take-back named; the case reads it
+    bool unwantedRetried = false;
 
 private:
     std::string _level;
@@ -1707,6 +1712,19 @@ TEST_CASE("table: a refused order use takes back the other levels' leases", "[ta
     REQUIRE_FALSE(refusedDistinct.has_value());
     CHECK(refusedDistinct.error().column == "s");
     CHECK(recipe->unwanted == 8);
+    CHECK_FALSE(recipe->unwantedRetried);
+
+    // A retried query's take-back names its retry, so that a level which leased the keys ends those leases rather
+    // than a set another query holds; both paths.
+    query.retry = true;
+    REQUIRE_FALSE(detail::answerQuery(served, query).has_value());
+    CHECK(recipe->unwanted == 12);
+    CHECK(recipe->unwantedRetried);
+    recipe->unwantedRetried = false;
+    distinct.retry = true;
+    REQUIRE_FALSE(detail::answerQuery(served, distinct).has_value());
+    CHECK(recipe->unwanted == 16);
+    CHECK(recipe->unwantedRetried);
 }
 
 namespace {

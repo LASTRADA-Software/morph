@@ -133,6 +133,60 @@ TEST_CASE("a retried order want is not a set and leases its keys one by one", "[
     CHECK(Access::acceptedSets(rig.cache) == 0);
 }
 
+// Taking back each kind of order want of a set, crossed with whether another query holds the set at that address.
+TEST_CASE("taking back a retried order want of a set ends its leases and leaves another query's set held",
+          "[covf][table][levels]") {
+    Rig rig;
+    auto const set = setOf({1, 2});
+    RowId const first{std::int64_t{1}};
+    REQUIRE(rig.cache.wantSet(set, LevelUse::Order));
+    rig.settle();
+    REQUIRE(Access::acceptedSets(rig.cache) == 1);
+    REQUIRE(Access::leaseEnd(rig.cache, first) == 0);
+    REQUIRE(rig.cache.wantSet(set, LevelUse::Order, true));
+    REQUIRE(Access::leaseEnd(rig.cache, first) != 0);
+    REQUIRE(Access::acceptedSets(rig.cache) == 1);
+
+    rig.cache.unwant(*set, true);
+    CHECK(Access::acceptedSets(rig.cache) == 1);
+    CHECK(Access::leaseEnd(rig.cache, first) == 0);
+    CHECK(Access::kept(rig.cache, first));
+
+    // The set's own query takes its want back: the set ends, and nothing keeps the keys.
+    rig.cache.unwant(*set);
+    CHECK(Access::acceptedSets(rig.cache) == 0);
+    CHECK_FALSE(Access::kept(rig.cache, first));
+}
+
+TEST_CASE("taking back a retried order want of a set no query holds ends its leases", "[covf][table][levels]") {
+    Rig rig;
+    auto const set = setOf({1, 2});
+    RowId const first{std::int64_t{1}};
+    REQUIRE(rig.cache.wantSet(set, LevelUse::Order, true));
+    rig.settle();
+    REQUIRE(Access::acceptedSets(rig.cache) == 0);
+    REQUIRE(Access::leaseEnd(rig.cache, first) != 0);
+    rig.cache.unwant(*set, true);
+    CHECK(Access::leaseEnd(rig.cache, first) == 0);
+    CHECK_FALSE(Access::kept(rig.cache, first));
+}
+
+TEST_CASE("taking back a retried order want while its keys still load ends their pending leases",
+          "[covf][table][levels]") {
+    Rig rig;
+    auto const set = setOf({1, 2});
+    RowId const first{std::int64_t{1}};
+    REQUIRE(rig.cache.wantSet(set, LevelUse::Order));
+    REQUIRE(rig.cache.wantSet(set, LevelUse::Order, true));
+    REQUIRE(Access::leasePending(rig.cache, first));
+    rig.cache.unwant(*set, true);
+    CHECK_FALSE(Access::leasePending(rig.cache, first));
+    CHECK(Access::acceptedSets(rig.cache) == 1);
+    rig.settle();
+    CHECK(Access::kept(rig.cache, first));
+    CHECK(Access::leaseEnd(rig.cache, first) == 0);
+}
+
 TEST_CASE("a key of an accepted set that failed is asked for again once its delay has passed",
           "[covf][table][levels]") {
     Rig rig;
