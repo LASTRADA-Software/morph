@@ -1075,6 +1075,143 @@ TEST_CASE("SessionLog::undoLast: a coalescing checkpoint never re-forwards an un
     REQUIRE(out[1].result == "c");  // the new entry, forwarded exactly once
 }
 
+// ── undoLast takes back the last change, not the last attempt ───────────────
+//
+// A session log records refused attempts as well as applied actions. An undo
+// is about state, and a Failed entry never changed any, so the undo has to
+// reach past refused attempts to the last Succeeded entry. Each case below is
+// one shape of history the outcome field can give the tail.
+
+namespace {
+LogEntry depositEntry(int amount, morph::journal::Outcome outcome = morph::journal::Outcome::Succeeded) {
+    auto entry = makeEntry("AL_Model", "acct", "AL_Deposit",
+                           morph::model::ActionTraits<ALDeposit>::toJson(ALDeposit{.amount = amount}));
+    entry.outcome = outcome;
+    if (outcome == morph::journal::Outcome::Failed) {
+        entry.error = "refused";
+    } else {
+        entry.result = std::to_string(amount);
+    }
+    return entry;
+}
+
+std::vector<std::string> payloadsOf(const std::vector<LogEntry>& entries) {
+    std::vector<std::string> out;
+    out.reserve(entries.size());
+    for (const auto& entry : entries) {
+        out.push_back(entry.payload + (entry.outcome == morph::journal::Outcome::Failed ? " failed" : ""));
+    }
+    return out;
+}
+}  // namespace
+
+TEST_CASE("SessionLog::undoLast: a refused attempt at the tail does not absorb the undo", "[action_log][journal]") {
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALDeposit>("AL_Model", "AL_Deposit");
+    dispatcher.registerAction<ALModel, ALWithdraw>("AL_Model", "AL_Withdraw");
+
+    auto session = std::make_shared<SessionLog>(morph::testing::storageOwner());
+    auto holder = registry.create("AL_Model");
+    holder->attachActionLog(session, "acct-refused");
+
+    dispatcher.dispatch("AL_Model", "AL_Deposit", *holder,
+                        morph::model::ActionTraits<ALDeposit>::toJson(ALDeposit{.amount = 10}));
+    dispatcher.dispatch("AL_Model", "AL_Deposit", *holder,
+                        morph::model::ActionTraits<ALDeposit>::toJson(ALDeposit{.amount = 5}));
+    // A real refusal, so the Failed entry is the one the dispatcher records.
+    REQUIRE_THROWS(dispatcher.dispatch("AL_Model", "AL_Withdraw", *holder,
+                                       morph::model::ActionTraits<ALWithdraw>::toJson(ALWithdraw{.amount = 999})));
+    REQUIRE(session->entries().size() == 3);
+    REQUIRE(session->entries()[2].outcome == morph::journal::Outcome::Failed);
+
+    auto undone = session->undoLast("AL_Model", registry, dispatcher);
+    CHECK(undone->into<ALModel>().balance == 10);
+    // The refusal stays in the history: it happened, and the undo did not take it back.
+    auto const remaining = session->entries();
+    REQUIRE(remaining.size() == 2);
+    CHECK(remaining[0].outcome == morph::journal::Outcome::Succeeded);
+    CHECK(remaining[1].actionType == "AL_Withdraw");
+    CHECK(remaining[1].outcome == morph::journal::Outcome::Failed);
+}
+
+TEST_CASE("SessionLog::undoLast: undoes the last Succeeded entry whatever Failed entries surround it",
+          "[action_log][journal]") {
+    using morph::journal::Outcome;
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALDeposit>("AL_Model", "AL_Deposit");
+
+    auto const d = [](int amount) { return R"({"amount":)" + std::to_string(amount) + "}"; };
+    struct Shape {
+        const char* name;
+        std::vector<LogEntry> history;
+        int balanceAfterUndo;
+        std::vector<std::string> historyAfterUndo;
+    };
+    std::vector<Shape> const shapes{
+        {.name = "empty", .history = {}, .balanceAfterUndo = 0, .historyAfterUndo = {}},
+        {.name = "only Failed",
+         .history = {depositEntry(1, Outcome::Failed), depositEntry(2, Outcome::Failed)},
+         .balanceAfterUndo = 0,
+         .historyAfterUndo = {d(1) + " failed", d(2) + " failed"}},
+        {.name = "Succeeded tail",
+         .history = {depositEntry(10), depositEntry(5)},
+         .balanceAfterUndo = 10,
+         .historyAfterUndo = {d(10)}},
+        {.name = "one Failed after the last Succeeded",
+         .history = {depositEntry(10), depositEntry(5), depositEntry(7, Outcome::Failed)},
+         .balanceAfterUndo = 10,
+         .historyAfterUndo = {d(10), d(7) + " failed"}},
+        {.name = "several Failed after the last Succeeded",
+         .history = {depositEntry(10), depositEntry(5), depositEntry(7, Outcome::Failed),
+                     depositEntry(8, Outcome::Failed)},
+         .balanceAfterUndo = 10,
+         .historyAfterUndo = {d(10), d(7) + " failed", d(8) + " failed"}},
+        {.name = "Failed between two Succeeded",
+         .history = {depositEntry(10), depositEntry(7, Outcome::Failed), depositEntry(5)},
+         .balanceAfterUndo = 10,
+         .historyAfterUndo = {d(10), d(7) + " failed"}},
+        {.name = "Failed before the only Succeeded",
+         .history = {depositEntry(7, Outcome::Failed), depositEntry(5)},
+         .balanceAfterUndo = 0,
+         .historyAfterUndo = {d(7) + " failed"}},
+    };
+    for (const auto& shape : shapes) {
+        INFO("history: " << shape.name);
+        SessionLog session{morph::testing::storageOwner()};
+        for (const auto& entry : shape.history) {
+            session.append(entry);
+        }
+        auto undone = session.undoLast("AL_Model", registry, dispatcher);
+        CHECK(undone->into<ALModel>().balance == shape.balanceAfterUndo);
+        CHECK(payloadsOf(session.entries()) == shape.historyAfterUndo);
+    }
+}
+
+TEST_CASE("SessionLog::undoLast: repeated undo steps back one applied change at a time past refused attempts",
+          "[action_log][journal]") {
+    using morph::journal::Outcome;
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALDeposit>("AL_Model", "AL_Deposit");
+
+    SessionLog session{morph::testing::storageOwner()};
+    session.append(depositEntry(10));
+    session.append(depositEntry(99, Outcome::Failed));
+    session.append(depositEntry(5));
+    session.append(depositEntry(98, Outcome::Failed));
+
+    CHECK(session.undoLast("AL_Model", registry, dispatcher)->into<ALModel>().balance == 10);
+    CHECK(session.undoLast("AL_Model", registry, dispatcher)->into<ALModel>().balance == 0);
+    // Nothing applied is left: a further undo changes nothing and removes nothing.
+    CHECK(session.undoLast("AL_Model", registry, dispatcher)->into<ALModel>().balance == 0);
+    CHECK(session.entries().size() == 2);
+}
+
 // ── Checkpoints asked for from two threads forward in append order ──────────
 //
 // Two threads ask for a checkpoint of the same SessionLog, interleaved with

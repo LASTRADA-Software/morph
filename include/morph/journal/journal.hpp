@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <morph/export.hpp>
 #include <stdexcept>
@@ -371,13 +372,17 @@ public:
     /// @return The owner.
     [[nodiscard]] ::morph::exec::IExecutor* owner() const noexcept override { return &_owned.owner(); }
 
-    /// @brief Drops the most recently appended entry and replays everything that
-    ///        remains against a fresh model instance, reconstructing the state
-    ///        the model was in immediately before that entry executed. On the owner.
+    /// @brief Drops the most recent `Succeeded` entry and replays everything
+    ///        that remains against a fresh model instance, reconstructing the
+    ///        state the model was in immediately before that entry executed. On
+    ///        the owner.
     ///
     /// No inverse/undo operations are needed on the action types themselves —
-    /// this reuses `replay()` over a shorter prefix of the same log. A no-op
-    /// (returns a freshly created, un-replayed holder) if the log is empty.
+    /// this reuses `replay()` over the same log without that entry. `Failed`
+    /// entries are attempts that changed nothing, so an undo passes over them
+    /// to the last change that did apply, and leaves them in the history. With
+    /// no `Succeeded` entry in the log nothing is dropped, and the result is a
+    /// freshly created, un-replayed holder.
     ///
     /// Undo only rewinds this in-memory history; it never moves the checkpoint
     /// watermark, which is keyed by entry `seq` (see `checkpoint()`). Undoing an
@@ -405,12 +410,18 @@ public:
         ::morph::model::detail::ModelRegistryFactory& registry = ::morph::model::detail::defaultRegistry(),
         ::morph::model::detail::ActionDispatcher& dispatcher = ::morph::model::detail::defaultDispatcher()) {
         State& state = _owned.read("SessionLog::undoLast");
-        if (!state.all.empty()) {
+        // The last *Succeeded* entry, not the last entry: a Failed attempt never
+        // changed state, so taking it back would leave the model as it is. The
+        // Failed entries after it stay in the history; they happened.
+        auto const lastApplied = std::ranges::find_if(state.all.rbegin(), state.all.rend(), [](const LogEntry& entry) {
+            return entry.outcome == Outcome::Succeeded;
+        });
+        if (lastApplied != state.all.rend()) {
             // The checkpoint watermark is a *seq* threshold, not an index into
-            // `all`, so dropping the tail entry cannot lower it: undo never
-            // rewinds the watermark, and a later checkpoint never re-forwards
-            // a coalesced-away, already-committed entry.
-            state.all.pop_back();
+            // `all`, so dropping an entry cannot lower it: undo never rewinds
+            // the watermark, and a later checkpoint never re-forwards a
+            // coalesced-away, already-committed entry.
+            state.all.erase(std::next(lastApplied).base());
         }
         return replay(modelTypeId, state.all, registry, dispatcher);
     }
@@ -442,7 +453,7 @@ public:
         State& state = _owned.read("SessionLog::checkpoint");
         // Forward every entry whose seq is strictly past the last committed
         // seq. `seq` is assigned once at append and never reused, so this is
-        // stable under coalescing and under `undoLast()` removing tail
+        // stable under coalescing and under `undoLast()` removing
         // entries — unlike a raw index into `all`, which those mutate.
         std::vector<LogEntry> pending;
         uint64_t highestSeq = state.committedUpToSeq;

@@ -870,20 +870,29 @@ thread, typically, which constructed it.
 | `append` | `void append(LogEntry)` | Always full fidelity — nothing is coalesced or dropped here. |
 | `flush` | `void flush()` | No-op — `checkpoint()` is the real commit point. |
 | `entries` | `std::vector<LogEntry> entries(std::string_view entityKey = {})` | Full history (or one entity's slice) in append order. |
-| `undoLast` | `std::unique_ptr<IModelHolder> undoLast(modelTypeId, registry, dispatcher)` | Drops the most recent entry and replays the remainder against a **fresh, detached** model instance, reconstructing pre-undo state. Returns that new holder — the caller must install/use it (it does not mutate any live instance). No-op (returns a freshly created, un-replayed holder) if the log is empty. |
+| `undoLast` | `std::unique_ptr<IModelHolder> undoLast(modelTypeId, registry, dispatcher)` | Drops the most recent `Succeeded` entry and replays the remainder against a **fresh, detached** model instance, reconstructing pre-undo state. `Failed` entries after it stay in the history. Returns that new holder — the caller must install/use it (it does not mutate any live instance). With no `Succeeded` entry in the log, drops nothing and returns a freshly created, un-replayed holder. |
 | `checkpoint` | `void checkpoint(IActionLog& durableSink, ActionDispatcher& dispatcher = defaultDispatcher())` | Coalesces entries since the last checkpoint and forwards the reduced set to `durableSink`; then flushes it. Advances the internal checkpoint watermark (the highest committed entry `seq`) *before* forwarding anything, so it stays advanced regardless of whether the subsequent `durableSink.append()`/`durableSink.flush()` throws — this makes the batch **at-most-once / forward-only** (a throwing sink drops it permanently), NOT the at-least-once its `IOfflineQueue` shape might suggest. The whole body is one task of the owner (see [Ordering](#ordering)). See [Failure modes / durability](#failure-modes--durability). No-op if nothing has been appended since the last checkpoint. |
 
 ### `undoLast()`
 
 No inverse/undo operations are needed on the action types themselves — this
-reuses `replay()` over a shorter prefix of the same log. Takes `modelTypeId`
-plus optional `registry` and `dispatcher` — `registry` and `dispatcher`
-default to the process-level singletons. Dropping the last entry rewinds only
-`SessionLog`'s in-memory history; it does **not** touch the checkpoint
+reuses `replay()` over the same log without the entry being undone. Takes
+`modelTypeId` plus optional `registry` and `dispatcher` — `registry` and
+`dispatcher` default to the process-level singletons.
+
+**An undo takes back the last change, not the last attempt.** The entry it
+drops is the most recent `Succeeded` one. A `Failed` entry records an attempt
+that changed nothing (see [Invariants](#invariants)), so dropping it would
+return the model unchanged and spend the user's undo on nothing. The `Failed`
+entries after the dropped one stay in the history, because the attempts did
+happen; a later `checkpoint()` forwards them like any other entry. A log with no
+`Succeeded` entry has nothing to undo: nothing is dropped.
+
+Dropping that entry rewinds only `SessionLog`'s in-memory history; it does **not** touch the checkpoint
 watermark. The watermark is a committed-`seq` threshold, not a position in the
 mutable history vector (see [checkpoint()](#checkpoint) and the
 [undo / checkpoint / coalescing interaction](#undo--checkpoint--coalescing-interaction)),
-so removing a tail entry cannot lower it. Because the durable sink is
+so removing an entry cannot lower it. Because the durable sink is
 append-only, `undoLast()` cannot remove an entry a prior `checkpoint()` already
 forwarded: undoing a checkpointed entry leaves it durable while the
 reconstructed history diverges from it. Durably reversing a checkpointed action
@@ -949,9 +958,10 @@ both coalescing and `undoLast()`:
   entries than it consumes. An index-based watermark cannot express "these
   specific entries are committed" once coalescing collapses several source
   entries into one.
-- **Undo.** `undoLast()` pops the tail of the history and never moves the watermark.
-  Popping a not-yet-checkpointed tail entry simply means a later `checkpoint()`
-  no longer sees it (its `seq` is gone from the history). Popping an
+- **Undo.** `undoLast()` removes the last `Succeeded` entry from the history and
+  never moves the watermark. Removing a not-yet-checkpointed entry simply means
+  a later `checkpoint()` no longer sees it (its `seq` is gone from the history).
+  Removing an
   already-checkpointed entry does not lower the watermark, so a later
   `checkpoint()` never re-forwards a coalesced-away, already-committed entry —
   durable state is monotonic and forward-only. A fresh action appended after an
@@ -1404,7 +1414,7 @@ and `ServerConfig::logProvider`, declared in `remote.hpp`. See
 | No entry-level deletion | **Append-only, no per-entry deletion API** | Permanent audit trail — unlike `IOfflineQueue` whose `markDone()` deletes retried items. `FileActionLog`'s `rotate()` and `morph::core::repairTornTail()` (shared file-I/O infrastructure, called here at construction; see `docs/spec/core/file_io_ops.md`) operate on the file, not on entries, and are not part of `IActionLog`. `FileOfflineQueue` deliberately does *not* call it — see [offline.md](../offline/offline.md), "No constructor-time `repairTornTail`". |
 | Default log is a function-local static | **`detail::defaultActionLogState()` returns a `pair<mutex, shared_ptr>`** | Safe regardless of translation-unit init order, unlike a namespace-scope global. |
 | `SessionLog::checkpoint` advances the watermark *before* forwarding | **At-most-once / forward-only** | A checkpoint is a forward-only commit point, not a transaction to retry: the watermark advances first, so a throwing durable sink drops that batch permanently. (`IOfflineQueue`'s retry semantics do *not* carry over — the shared shape is superficial.) |
-| Checkpoint watermark is a committed-`seq` threshold, not a history index | **Track committed state by entry identity** | `seq` is assigned once and never reused, so it stays a valid commit marker even as coalescing forwards fewer entries than it consumes and as `undoLast()` pops tail entries. A raw index into the mutable history vector cannot: it silently shifts meaning when entries are removed, making undo and coalescing incoherent with each other. |
+| Checkpoint watermark is a committed-`seq` threshold, not a history index | **Track committed state by entry identity** | `seq` is assigned once and never reused, so it stays a valid commit marker even as coalescing forwards fewer entries than it consumes and as `undoLast()` removes entries. A raw index into the mutable history vector cannot: it silently shifts meaning when entries are removed, making undo and coalescing incoherent with each other. |
 | A log's state belongs to one owner executor | **No lock; one post per append off the owner** | A log written from many models' strands and read by the application is an aggregate: it needs a lock or an owner. With an owner, every append, read and checkpoint is a task of one executor, so a checkpoint's slice and forward are one step and two checkpoints never interleave. On the owner a verb runs inline; elsewhere an append is posted, which is the accepted cost. See [One owner](#one-owner). |
 | The owner is the executor the caller gives, not a strand the log builds | **One queue between a writer and a reader on the same owner** | An append posted from a model's strand and that action's reply, both on the application's executor, are ordered by its one queue; a private strand would add a second queue that can reorder them, and would leave no caller able to use the synchronous verbs. |
 | `SessionLog::undoLast` uses `replay()` | **No inverse operations on actions** | Replays the shorter prefix against a fresh model — no per-action undo logic needed. Undo rewinds only in-memory history and never moves the watermark; reversing a checkpointed action durably needs a compensating action. |
@@ -1456,7 +1466,9 @@ These hold for every sink and are relied on by `replay()`/`undoLast()`:
   mutated model state, so there is nothing to reconstruct from it — and
   re-dispatching it would likely throw the same exception again, aborting
   reconstruction. `replay()` filters `outcome == Outcome::Failed` entries out
-  before dispatching; `Succeeded` entries replay normally.
+  before dispatching; `Succeeded` entries replay normally. `undoLast()` likewise
+  never chooses a `Failed` entry as the one to undo: it drops the last
+  `Succeeded` entry and keeps the `Failed` ones.
 - **`seq` is sink-local and re-stamped on every forward.** Each sink's
   `append()` overwrites `entry.seq` with its own counter, ignoring any
   incoming value. When `SessionLog::checkpoint()` forwards entries to a durable
