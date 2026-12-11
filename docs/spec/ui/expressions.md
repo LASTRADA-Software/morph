@@ -285,7 +285,8 @@ The corpus's `check` entries take an optional `profile` (`"full"`, the default, 
     `B = n·(n − 1)·D²`, and for `rsd` `A = 10^(4 + 2·dp) · n · (n·ΣX² − (ΣX)²)` and
     `B = (n − 1)·(ΣX)²`. The result is exact whenever `D`, each `X`, `A`, `B` and every
     intermediate fit (`D` in 63 bits, `X` in 64, the rest in 128) and the result's numerator fits
-    an `int64`; past that it is `null`, reported "the statistics overflow". In the worst case for ten
+    an `int64`; past that it is `null`, reported "the statistics overflow". Values with no spread
+    (`n·ΣX² = (ΣX)²`) give 0 at any `dp`, since `A` is 0 whatever its other factors. In the worst case for ten
     thousand values of seven significant digits, bounding `n·ΣX² − (ΣX)²` by `n·ΣX² ≤ 10²²`, `A`
     fits for `stdev` to 8 places and for `rsd` to 4; real data, whose spread is small beside its
     magnitude, sits far inside.

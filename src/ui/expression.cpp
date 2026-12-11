@@ -1158,12 +1158,17 @@ using SampleReading = std::expected<std::optional<Moments>, std::string>;
     if (!spread) {
         return std::unexpected(overflow);
     }
+    if (relative && moments.sumMagnitude == U128{}) {
+        return std::unexpected(std::string{"the RSD of values whose mean is zero"});
+    }
     std::optional<U128> numerator;
     std::optional<U128> denominator;
-    if (relative) {
-        if (moments.sumMagnitude == U128{}) {
-            return std::unexpected(std::string{"the RSD of values whose mean is zero"});
-        }
+    if (*spread == U128{}) {
+        // No spread: the result is 0 at any places. The scale factors alone can leave the width at high places,
+        // though their product with the spread cannot.
+        numerator = U128{};
+        denominator = U128{.hi = 0, .lo = 1};
+    } else if (relative) {
         auto const power = math::detail::powerOfTenU128(4 + (2 * places));
         auto const scaled = power ? checkedMulU128(*power, count) : std::nullopt;
         numerator = scaled ? checkedMulU128(*scaled, *spread) : std::nullopt;
