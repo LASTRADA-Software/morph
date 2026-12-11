@@ -1726,13 +1726,29 @@ inline std::expected<Rational, RationalError> Rational::fromFloat(long double va
 }
 
 inline double Rational::toDouble(std::uint32_t requestedDecimalPlaces) const noexcept {
-    auto const raw = static_cast<double>(numerator) / static_cast<double>(denominator);
     auto const scale = detail::powerOfTen(requestedDecimalPlaces);
     if (scale == 0) {
-        return raw;
+        return static_cast<double>(numerator) / static_cast<double>(denominator);
     }
-    auto const scaledDouble = static_cast<double>(scale);
-    return std::round(raw * scaledDouble) / scaledDouble;
+    // Rounded exactly first, half away from zero as the decimal display rounds, then converted. Rounding the
+    // quotient as a double instead misses a tie the double cannot hold: 201/200 is 1.00499... in binary, so it
+    // would round to 1.00 while the display shows 1.01.
+    auto const rounded = detail::roundScaled(*this, requestedDecimalPlaces, RoundingMode::HalfAwayFromZero);
+    auto const unsignedScale = static_cast<std::uint64_t>(scale);
+    // Below 2^53 the rounded magnitude is an exact double, so one division gives the double nearest the decimal.
+    constexpr std::uint64_t kExactInDouble = std::uint64_t{1} << 53U;
+    double value = 0.0;
+    if (rounded.magnitude.hi == 0 && rounded.magnitude.lo < kExactInDouble) {
+        value = static_cast<double>(rounded.magnitude.lo) / static_cast<double>(unsignedScale);
+    } else {
+        // Past it the digits are lost anyway; the whole part is converted on its own, so an integer-valued
+        // Rational converts as its numerator does. Its magnitude is below 2^63, so the quotient fits a limb.
+        auto const split = detail::divModU128(rounded.magnitude, detail::U128{.hi = 0, .lo = unsignedScale})
+                               .value_or(detail::U128Division{});
+        value = static_cast<double>(split.quotient.lo) +
+                (static_cast<double>(split.remainder.lo) / static_cast<double>(unsignedScale));
+    }
+    return rounded.negative ? -value : value;
 }
 
 }  // namespace morph::math

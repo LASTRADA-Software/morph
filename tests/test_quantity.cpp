@@ -340,6 +340,25 @@ TEST_CASE("Quantity::zero-decimal currency (declaredDecimals == 0)", "[quantity]
     CHECK(restored.value()->getDecimalPlaces() == DecimalPlaces{0});
 }
 
+// The display rounds half away from zero and toDouble must agree with it on the last digit. A value that is an
+// exact decimal half at the requested places is the only place two roundings can disagree, so every n/200 at two
+// places (each one such a tie when odd) is checked, against fixed expected values and against the display.
+TEST_CASE("Rational::toDouble agrees with the decimal display on every exact half", "[quantity][format][rational]") {
+    using morph::units::detail::formatRationalDecimal;
+    Rational const above{Numerator{201}, Denominator{200}, DecimalPlaces{2}};  // 1.005
+    CHECK(formatRationalDecimal(above) == "1.01");
+    CHECK(above.toDouble() == 1.01);
+    CHECK(std::format("{:.2f}", above) == "1.01");
+    CHECK((-above).toDouble() == -1.01);
+    CHECK(Rational{Numerator{1}, Denominator{8}, DecimalPlaces{2}}.toDouble() == 0.13);  // 0.125, exact in binary
+    CHECK(Rational{Numerator{2001}, Denominator{2000}, DecimalPlaces{3}}.toDouble() == 1.001);  // 1.0005
+    for (std::int64_t n = -2000; n <= 2000; ++n) {
+        Rational const value{Numerator{n}, Denominator{200}, DecimalPlaces{2}};
+        INFO(n << "/200 displays as " << formatRationalDecimal(value));
+        CHECK(value.toDouble() == std::stod(formatRationalDecimal(value)));
+    }
+}
+
 TEST_CASE("formatRationalDecimal - exact decimal rendering (no double path)", "[quantity][format]") {
     using morph::units::detail::formatRationalDecimal;
 

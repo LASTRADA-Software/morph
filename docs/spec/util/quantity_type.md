@@ -288,8 +288,8 @@ exact as the wire and journal codecs, which serialise the int64
 
 **Rounding rule.** A non-terminating quotient (or one whose denominator does not
 divide `10^DecimalPlaces`) is rounded **half away from zero** at the runtime
-`DecimalPlaces` — the same rule `Rational::toDouble`'s `std::round` uses, so
-display and `toDouble` agree on the last digit. The test is exact integer math:
+`DecimalPlaces` — the same rule `Rational::toDouble` rounds by, exactly and
+before it converts, so display and `toDouble` agree on the last digit. The test is exact integer math:
 after producing `DecimalPlaces` digits, the truncated result rounds up when
 `2 · remainder ≥ denominator`. The rounding carry propagates through the
 fractional digits and, when it reaches the top, into the integer part
