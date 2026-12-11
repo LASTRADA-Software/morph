@@ -188,9 +188,15 @@ it. A view mounted on it is destroyed first.
   `lastError()` and `successCount()`, which ticks once per success. In automatic mode an Effect submits whenever
   the form becomes ready with a body it has not sent; in explicit mode only `submit()` does. A form already ready
   when it is built submits once in automatic mode.
-- **Programmatic changes** — `prefill(bodyJson)`, `refill(bodyJson)`, `assign(path, json)`, `reset()`, and
-  clearing a stale Choice selection — record the body they produce as already seen, so they never submit; the
-  next user edit does.
+- **Programmatic changes** — `prefill(bodyJson)`, `refill(bodyJson)`, `assign(path, json)`, `revert(path)`,
+  `reset()`, a round of derived values, and clearing a stale Choice selection — never submit by themselves: each
+  records the body it produces as already seen, so the next user edit submits. A change made while the form holds an
+  edit not yet sent (typed in the same turn, while a save is in flight, while a Choice's options load, or while the
+  body was not ready) does not, because that body still carries the edit: automatic submission sends it as it would
+  have sent the edit alone. `prefill` and `reset` replace every field, so no edit survives them and they always
+  record their body. "Not yet sent" is judged against the top-level fields' snapshots when the body was last sent or
+  recorded. `submit()` while a submission is in flight is refused and records nothing, so the body typed during the
+  save is sent once it settles.
 - **Edits since the last load.** The session keeps each top-level field's snapshot (its draft, unit and
   engagement, and its members' and rows') as `prefill`, `reset` or `assign` last left it, and as it was built.
   `refill(bodyJson)` loads like `prefill`, except that a top-level field whose snapshot differs (the user changed

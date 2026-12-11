@@ -141,12 +141,17 @@ TEST_CASE("FormSession: an assigned value counts as loaded, so the field reads a
 TEST_CASE("FormSession: refill keeps the fields the user changed since the last load, and loads the rest",
           "[forms-engine][session]") {
     Harness harness;
+    // Every save stays in flight, so what it sent stays an edit and the refills below judge it as one.
+    harness.server.replyWith([](morph::test::formsengine::Call const&) { return std::optional<std::string>{}; });
     auto const form = harness.session("TestAction", kTwoInts);
     harness.type(*form, "a", "9");
     form->refill(R"({"a":1,"b":2})");
     harness.settle();
     CHECK(form->field("a").text().peek() == "9");
     CHECK(form->field("b").text().peek() == "2");
+    // The record completed a body that carries the typed "9", which was never sent: it is saved now.
+    REQUIRE(harness.server.submits().size() == 1);
+    CHECK(harness.server.lastBody() == R"({"a":9,"b":2})");
     // A field it loaded counts as loaded, so the next value of the record loads it again.
     form->refill(R"({"a":1,"b":3})");
     harness.settle();
@@ -162,7 +167,10 @@ TEST_CASE("FormSession: refill keeps the fields the user changed since the last 
     form->prefill(R"({"a":6,"b":7})");
     harness.settle();
     CHECK(form->field("b").text().peek() == "7");
-    CHECK(harness.server.submits().size() == 1);  // the typed "8" on a ready form; no load submitted
+    // The loads sent nothing of their own; the "8" waited for the save in flight and was replaced by the prefill.
+    harness.server.resolveSubmit(0, R"({"ok":true})");
+    harness.settle();
+    CHECK(harness.server.submits().size() == 1);
 }
 
 // Mutation: leave the baseline where the last load put it -> the saved "9" counts as an edit and the record's 5 is
@@ -1111,4 +1119,97 @@ TEST_CASE("FormSession: an automatic save's echo leaves the draft alone in which
         CHECK(form->field("mass").unit().peek() == typed.unit);
     }
     CHECK(harness.server.submits().size() == 1);
+}
+
+// Mutation: mark the body as sent before the Exclusive submission refuses the run -> the body typed during the save
+// is never sent.
+TEST_CASE("FormSession: submit() during an automatic save sends nothing and swallows nothing",
+          "[forms-engine][session]") {
+    Harness harness;
+    harness.server.replyWith([](morph::test::formsengine::Call const&) { return std::optional<std::string>{}; });
+    auto const form =
+        harness.session("Typing", R"({"properties":{"a":{"type":"integer","x-order":0}},"required":["a"]})");
+    harness.type(*form, "a", "1");
+    REQUIRE(harness.server.submits().size() == 1);
+    harness.type(*form, "a", "125");
+    form->submit();
+    harness.settle();
+    CHECK(harness.server.submits().size() == 1);
+    CHECK(form->submitAttempts() == 1);
+    harness.server.resolveSubmit(0, R"({"ok":true})");
+    harness.settle();
+    REQUIRE(harness.server.submits().size() == 2);
+    CHECK(harness.server.lastBody() == R"({"a":125})");
+}
+
+namespace {
+
+constexpr std::string_view kThreeInts = R"({"properties":{
+  "a":{"type":"integer","x-order":0},"b":{"type":"integer","x-order":1},"c":{"type":"integer","x-order":2}},
+  "required":["a"]})";
+
+}  // namespace
+
+// Mutation: record the body every programmatic write leaves as sent -> the person's edit it carries is never sent.
+TEST_CASE("FormSession: a programmatic write never submits by itself and never swallows an edit not yet sent",
+          "[forms-engine][session]") {
+    enum class Write : std::uint8_t { Assign, Refill, Reset };
+    enum class Edit : std::uint8_t { None, SameTurn, WhileSaving, NotReady };
+    Write const write = GENERATE(Write::Assign, Write::Refill, Write::Reset);
+    Edit const edit = GENERATE(Edit::None, Edit::SameTurn, Edit::WhileSaving, Edit::NotReady);
+    CAPTURE(static_cast<int>(write), static_cast<int>(edit));
+    Harness harness;
+    harness.server.replyWith([](morph::test::formsengine::Call const&) { return std::optional<std::string>{}; });
+    auto const form = harness.session("Three", kThreeInts);
+    form->prefill(R"({"a":1,"b":2,"c":3})");
+    harness.settle();
+    REQUIRE(harness.server.submits().empty());
+    switch (edit) {
+        case Edit::None:
+        default:
+            break;
+        case Edit::SameTurn:
+            form->field("a").text().set("10");  // not settled: the automatic Effect has not run yet
+            break;
+        case Edit::WhileSaving:
+            harness.type(*form, "a", "10");
+            REQUIRE(harness.server.submits().size() == 1);
+            harness.type(*form, "a", "11");  // waits for the save in flight
+            break;
+        case Edit::NotReady:
+            harness.type(*form, "a", "");  // the body is not ready, so there is nothing to send yet
+            break;
+    }
+    switch (write) {
+        case Write::Assign:
+            form->assign("c", "30");
+            break;
+        case Write::Refill:
+            form->refill(R"({"a":1,"b":2,"c":30})");
+            break;
+        case Write::Reset:
+            (*form).reset();
+            break;
+        default:
+            break;
+    }
+    harness.settle();
+    if (edit == Edit::WhileSaving) {
+        harness.server.resolveSubmit(0, R"({"ok":true})");
+        harness.settle();
+    }
+    std::size_t const editSends = edit == Edit::WhileSaving ? 1U : 0U;
+    if (write == Write::Reset || edit == Edit::None || edit == Edit::NotReady) {
+        // A reset leaves no edit to send; a write over a form holding no unsent edit sends nothing.
+        CHECK(harness.server.submits().size() == editSends);
+    } else {
+        REQUIRE(harness.server.submits().size() == editSends + 1);
+        std::string const a = edit == Edit::WhileSaving ? "11" : "10";
+        CHECK(harness.server.lastBody() == R"({"a":)" + a + R"(,"b":2,"c":30})");
+    }
+    if (edit == Edit::NotReady && write != Write::Reset) {
+        // The person's next edit sends what the write left.
+        harness.type(*form, "a", "5");
+        CHECK(harness.server.lastBody() == R"({"a":5,"b":2,"c":30})");
+    }
 }

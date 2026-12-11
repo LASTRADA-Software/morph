@@ -132,11 +132,21 @@ public:
     /// @return The fetcher; may be empty.
     [[nodiscard]] ChoiceFetcher const& choices() const noexcept { return _choices; }
 
-    /// @brief Installs what `markProgrammatic` runs (the session records its current body as seen).
-    /// @param hook The hook.
-    void onProgrammatic(std::function<void()> hook) { _programmatic = std::move(hook); }
+    /// @brief Installs what `beginProgrammatic` and `markProgrammatic` run: the session notes whether the form holds
+    ///        an edit not yet sent, and once the change is made records the body it produced as seen only when it
+    ///        did not.
+    /// @param before What runs before the change is made.
+    /// @param after  What runs once it is made.
+    void onProgrammatic(std::function<void()> before, std::function<void()> after) {
+        _beforeProgrammatic = std::move(before);
+        _programmatic = std::move(after);
+    }
 
-    /// @brief Ends a programmatic change: automatic submission does not submit the body it produced.
+    /// @brief Starts a programmatic change, in the batch that makes it, before anything is written.
+    void beginProgrammatic() const;
+
+    /// @brief Ends a programmatic change, in the batch that made it: automatic submission does not submit the body it
+    ///        produced, unless the form held an edit not yet sent when it began, which the body still carries.
     void markProgrammatic() const;
 
     /// @brief Installs the top-level fields rules look up.
@@ -176,6 +186,7 @@ private:
     reactive::Signal<std::uint64_t> _format;
     // Bumped by setTranslations: what resolved a text through the translations reads it.
     reactive::Signal<std::uint64_t> _texts;
+    std::function<void()> _beforeProgrammatic;
     std::function<void()> _programmatic;
     std::vector<std::unique_ptr<FieldState>> const* _fields = nullptr;
     std::shared_ptr<Fetches> _fetches = std::make_shared<Fetches>();
@@ -670,8 +681,9 @@ public:
     [[nodiscard]] std::optional<std::string> body() const { return _body.get(); }
 
     /// @brief Submits the current body; does nothing while not ready, or while a submission is in
-    ///        flight (the submission is `Exclusive`). The explicit-mode trigger; in automatic mode
-    ///        it forces a resubmission of an unchanged body.
+    ///        flight (the submission is `Exclusive`): an automatic form then sends the latest body once the one in
+    ///        flight settles. The explicit-mode trigger; in automatic mode it forces a resubmission of an unchanged
+    ///        body.
     void submit();
 
     /// @brief Loads a stored payload for editing. Every field is replaced (an absent member starts
@@ -882,6 +894,12 @@ private:
     // rebuilding them would replace the row the person is typing in.
     [[nodiscard]] bool endsEditOnSave(FieldState const& field) const;
 
+    // Every top-level field's snapshot, untracked.
+    [[nodiscard]] std::vector<std::string> snapshots() const;
+
+    // Records the body as it is now as seen: automatic submission sends it only once it changes again.
+    void markSeen();
+
     // Ends the edit of what the last success sent. Runs untracked: the accept effect and the next send both call it.
     void acceptSent();
 
@@ -995,6 +1013,7 @@ private:
             }
         });
         runtime().batch([&] {
+            _core->beginProgrammatic();
             write();
             _core->markProgrammatic();
         });
@@ -1055,7 +1074,14 @@ private:
     reactive::Computed<std::optional<std::string>> _body;
     reactive::Mutation<std::string, std::string> _mutation;
     reactive::Signal<std::uint64_t> _attempts;
+    /// @brief The body automatic submission last sent or was told to take as seen; it sends only a body other than
+    ///        this one.
     std::optional<std::string> _lastSubmitted;
+    /// @brief Each top-level field's snapshot when `_lastSubmitted` was taken: a form whose snapshots differ holds an
+    ///        edit not yet sent, which a programmatic change must not mark as seen.
+    std::vector<std::string> _seenSnapshots;
+    /// @brief Whether the programmatic change being made began over a form holding no edit not yet sent.
+    bool _programmaticOverSeen = false;
     /// @brief Each top-level field's snapshot as last loaded; a field whose snapshot differs was edited since.
     std::vector<std::string> _loaded;
     /// @brief Each top-level field's snapshot when the explicit submission in flight was sent.

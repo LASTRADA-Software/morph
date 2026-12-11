@@ -64,6 +64,12 @@ void SessionCore::setTranslations(render::TranslationProvider translations, std:
     _texts.set(_texts.peek() + 1);
 }
 
+void SessionCore::beginProgrammatic() const {
+    if (_beforeProgrammatic) {
+        _beforeProgrammatic();
+    }
+}
+
 void SessionCore::markProgrammatic() const {
     if (_programmatic) {
         _programmatic();
@@ -554,6 +560,7 @@ void FieldState::clearStaleSelection() {
         return;
     }
     _core->runtime().batch([&] {
+        _core->beginProgrammatic();
         _text.set(std::string{});
         _core->markProgrammatic();
     });
@@ -675,7 +682,16 @@ FormSession::FormSession(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, FormMod
         _fields.push_back(std::make_unique<FieldState>(*_core, spec, spec.name, &_fields, nullptr));
     }
     _core->adopt(&_fields);
-    _core->onProgrammatic([this] { _lastSubmitted = _body.peek(); });
+    _core->onProgrammatic(
+        [this] {
+            std::optional<std::string> const& before = _body.peek();
+            _programmaticOverSeen = (before.has_value() && before == _lastSubmitted) || snapshots() == _seenSnapshots;
+        },
+        [this] {
+            if (_programmaticOverSeen) {
+                markSeen();
+            }
+        });
     for (std::size_t i = 0; i < _core->model().groups().size(); ++i) {
         _collapsed.push_back(std::make_unique<reactive::Signal<bool>>(runtime, false));
         _tabs.push_back(std::make_unique<reactive::Signal<std::size_t>>(runtime, std::size_t{0}));
@@ -684,6 +700,7 @@ FormSession::FormSession(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, FormMod
         field->start();
     }
     markLoaded();
+    _seenSnapshots = snapshots();
     _autoSubmit = std::make_unique<reactive::Effect>(runtime, [this] { autoSubmit(); });
     _acceptSent = std::make_unique<reactive::Effect>(runtime, [this, &runtime] {
         static_cast<void>(_mutation.successCount());
@@ -786,9 +803,15 @@ void FormSession::submit() {
         return;
     }
     rememberSent();
-    _lastSubmitted = body;
+    // While a submission is in flight the Exclusive mutation refuses the run: what was last sent stays the body
+    // automatic submission compares with, so a body typed during the save is still sent once it settles.
+    auto lastSubmitted = std::exchange(_lastSubmitted, body);
+    auto seenSnapshots = std::exchange(_seenSnapshots, snapshots());
     if (_mutation.run(*body)) {
         _attempts.set(_attempts.peek() + 1);
+    } else {
+        _lastSubmitted = std::move(lastSubmitted);
+        _seenSnapshots = std::move(seenSnapshots);
     }
 }
 
@@ -801,7 +824,8 @@ void FormSession::prefill(std::string_view bodyJson) {
         for (auto const& field : _fields) {
             field->load(detail::engine::member(*dom, field->spec().name));
         }
-        _core->markProgrammatic();
+        // Every field is replaced, so no edit is left to send.
+        markSeen();
     });
     dropRoundsSent();
     markLoaded();
@@ -814,6 +838,7 @@ void FormSession::refill(std::string_view bodyJson) {
     }
     std::vector<std::size_t> loaded;
     runtime().batch([&] {
+        _core->beginProgrammatic();
         for (std::size_t index = 0; index < _fields.size(); ++index) {
             FieldState& field = *_fields.at(index);
             if (field.snapshot() != _loaded.at(index)) {
@@ -851,6 +876,7 @@ void FormSession::assign(std::string_view path, std::string_view jsonValue) {
         return;
     }
     runtime().batch([&] {
+        _core->beginProgrammatic();
         target.load(&*dom);
         _core->markProgrammatic();
     });
@@ -871,7 +897,8 @@ void FormSession::reset() {
         for (auto const& field : _fields) {
             field->clear();
         }
-        _core->markProgrammatic();
+        // Every field is blanked, so no edit is left to send.
+        markSeen();
     });
     dropRoundsSent();
     markLoaded();
@@ -930,6 +957,7 @@ void FormSession::revert(std::string_view path) {
         }
         FieldState& array = field(path.substr(0, hash));
         runtime().batch([&] {
+            _core->beginProgrammatic();
             if (addedSinceLoad(*row)) {
                 array.removeRow(row->key());
                 // A collection loaded without engagement held no rows then, so once the last row added since is
@@ -955,6 +983,7 @@ void FormSession::revert(std::string_view path) {
         return;
     }
     runtime().batch([&] {
+        _core->beginProgrammatic();
         restoreLoaded(*state);
         _core->markProgrammatic();
     });
@@ -1127,6 +1156,20 @@ void FormSession::rememberSent() {
             _sent.push_back(field->snapshot());
         }
     });
+}
+
+std::vector<std::string> FormSession::snapshots() const {
+    std::vector<std::string> out;
+    out.reserve(_fields.size());
+    for (auto const& field : _fields) {
+        out.push_back(field->snapshot());
+    }
+    return out;
+}
+
+void FormSession::markSeen() {
+    _lastSubmitted = _body.peek();
+    _seenSnapshots = snapshots();
 }
 
 bool FormSession::endsEditOnSave(FieldState const& field) const {
@@ -1360,6 +1403,7 @@ void FormSession::autoSubmit() {
         return;
     }
     _lastSubmitted = body;
+    _seenSnapshots = snapshots();
     rememberSent();
     std::string const toSend = *body;
     runtime().untracked([&] {
