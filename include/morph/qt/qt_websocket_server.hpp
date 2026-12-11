@@ -45,6 +45,10 @@ struct QtWebSocketServerConfig {
     /// Defaults to `morph::wire::kMaxEnvelopeBytes`, the wire layer's own bound, so an
     /// unconfigured server is capped only there. Set lower to reject oversized frames
     /// earlier, before the cost of a pool round-trip and JSON decode.
+    ///
+    /// A message over the cap and up to twice it is answered with an `err` reply. Qt is
+    /// told to refuse anything larger, so such a message closes the connection with
+    /// close code 1009 while it arrives, before the server buffers it whole.
     std::size_t maxMessageBytes = ::morph::wire::kMaxEnvelopeBytes;
 
     /// @brief Per-connection token-bucket rate limit, in messages per second. `0` = unbounded.
