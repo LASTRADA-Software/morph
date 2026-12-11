@@ -526,11 +526,14 @@ public:
     /// @param exc The exception to deliver to the caller's `.onError`.
     void settleException(const std::exception_ptr& exc) override {
         MORPH_ZONE("BridgeSink::settleException");
-        if (settleOnce()) {
-            _pendingCalls->fetch_sub(1, std::memory_order_relaxed);
+        // First result wins, decided by the latch rather than by the state: a
+        // value `settleValue` claimed may still be on its way to the owner,
+        // with the state not yet set, and a failure arriving meanwhile -- a
+        // `cancelPending` from `switchBackend` -- must not overtake it.
+        if (!settleOnce()) {
+            return;
         }
-        // First result wins: a late failure after a settle is dropped by the
-        // state itself.
+        _pendingCalls->fetch_sub(1, std::memory_order_relaxed);
         this->setException(exc);
     }
 

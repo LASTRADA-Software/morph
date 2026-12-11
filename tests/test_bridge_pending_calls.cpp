@@ -9,7 +9,10 @@
 
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
+#include <functional>
+#include <memory>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/registry.hpp>
@@ -273,4 +276,37 @@ TEST_CASE("Bridge: cancelPending followed by the real reply decrements pendingCa
     CHECK(bridge.pendingCalls() == 0);
     CHECK(errors.load() == 1);
     CHECK(results.load() == 0);
+}
+
+TEST_CASE("Bridge: a result the backend settled survives a switchBackend before its delivery runs",
+          "[bridge][pending-calls]") {
+    // The owner is not pumped between the backend's settle and the switch, so the switch lands while the
+    // owner-side delivery -- there only when someone subscribed -- is still queued.
+    auto const subscribed = GENERATE(false, true);
+    INFO("subscribed: " << subscribed);
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor owner;
+    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), owner};
+    morph::bridge::BridgeHandler<PCModel> handler{bridge, &owner};
+    int published = 0;
+    int value = -1;
+    bool failed = false;
+    if (subscribed) {
+        handler.subscribe<int>(std::function<void(int)>{[&](int) { ++published; }});
+    }
+    handler.execute(PCFastAction{.value = 21})
+        .then([&](int result) { value = result; })
+        .onError([&](const std::exception_ptr&) { failed = true; });
+    REQUIRE(morph::testing::waitUntil([&] { return bridge.pendingCalls() == 0; }));
+    bridge.switchBackend(std::make_unique<morph::backend::LocalBackend>(pool));
+    REQUIRE(morph::testing::waitUntil([&] {
+        owner.runOnce();
+        return value != -1 || failed;
+    }));
+    for (int spin = 0; spin < 10; ++spin) {
+        owner.runOnce();
+    }
+    CHECK(value == 42);
+    CHECK_FALSE(failed);
+    CHECK(published == (subscribed ? 1 : 0));
 }

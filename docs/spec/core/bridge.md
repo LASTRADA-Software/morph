@@ -243,6 +243,7 @@ Everything the forwarding would have done is a method on that class:
 |---|---|
 | The deadline is disarmed **first**, before any forwarding work, so a slow `onResult`/`publishResult` cannot give the timer a window to resolve the completion with `ClientTimeoutError` while the real result is in hand | `BridgeSink::settleOnce`, called at the top of both settle methods |
 | `pendingCalls()` is decremented on **exactly one** of two mutually-exclusive paths, whether or not the forwarding that follows then throws | `settleOnce`'s latch |
+| The first settle wins the caller's completion too: a failure arriving after the backend settled a value — a `cancelPending` from `switchBackend` while the value's owner-side delivery is still queued — is dropped, so the caller and the subscribers hear the same outcome | `settleOnce`'s latch, checked by `settleException` before it sets the state |
 | The bridge-side work a result triggers — `onResult` (a result-keyed action's promotion) and the subscription fan-out — runs on the owner, gated on the bridge's `CallbackToken`, before the value reaches the caller | `BridgeSink::settleValue` / `forward` |
 | The value forwarding is `try`/`catch`-guarded, so a throwing move of `R` reaches the error sink rather than the callback executor | `BridgeSink::forward` |
 | A throw out of the backend undoes both the pending count and the deadline | `BridgeSink::abandon`, routed through the same latch |
