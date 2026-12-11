@@ -363,7 +363,8 @@ field)` in `forms/engine/field_control.hpp`, which a grid's cell editor draws to
   reads it; since a switch as loaded moves it not, one grid's switch is never another's load.
 - **`revert(path)`** restores the record's draft, unit and engagement, programmatically, so an `x-blankAs: empty`
   field the record left out is left out of the body again; a row's path (`specimens#3`) reverts each member, and
-  reverting a row added since the load removes it.
+  reverting a row added since the load removes it. Once no row is left, a collection the record left out is left out
+  of the body again; a row removed by hand is an edit, and the collection is then sent as `[]`.
 - **`field(path)`** takes a row by key too: `rows#<key>.member`, as `FieldState::path()` writes it, beside
   `rows[i].member` by position.
 - **Before-submit hooks.** `addBeforeSubmit(hook)` returns an id for `removeBeforeSubmit`; `submit()` runs every

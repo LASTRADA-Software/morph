@@ -4,6 +4,7 @@
 // sent.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <glaze/glaze.hpp>
 #include <morph/forms/derive.hpp>
@@ -235,6 +236,63 @@ TEST_CASE("reverting a row restores its loaded cells, or removes a row added sin
     form->revert("rows#999");
     form->revert("rows#x");
     CHECK(form->field("rows").rows().size() == 1);
+}
+
+// Mutation: leave the collection engaged when a revert removes its last added row -> the body gains "rows":[].
+TEST_CASE("reverting every row added since the load gives back the collection the record had",
+          "[covc][forms][session]") {
+    constexpr std::string_view kList = R"({"properties":{
+      "n":{"type":"integer","x-order":0},
+      "rows":{"type":"array","x-order":1,"items":{"type":"object","properties":{"x":{"type":"integer"}}}}},
+      "x-submitMode":"explicit"})";
+    struct Loaded {
+        std::string_view record;
+        std::string_view body;
+    };
+    auto const loaded =
+        GENERATE(Loaded{.record = R"({"n":1})", .body = R"({"n":1})"},
+                 Loaded{.record = R"({"n":1,"rows":null})", .body = R"({"n":1})"},
+                 Loaded{.record = R"({"n":1,"rows":[]})", .body = R"({"n":1,"rows":[]})"},
+                 Loaded{.record = R"({"n":1,"rows":[{"x":3}]})", .body = R"({"n":1,"rows":[{"x":3}]})"});
+    int const added = GENERATE(1, 2);
+    CAPTURE(loaded.record, added);
+    Harness harness;
+    auto const form = harness.session("List", kList);
+    form->prefill(loaded.record);
+    harness.settle();
+    REQUIRE(form->body() == std::optional<std::string>{loaded.body});
+    auto const before = form->field("rows").rows().size();
+    std::vector<std::uint64_t> keys;
+    keys.reserve(static_cast<std::size_t>(added));
+    for (int row = 0; row < added; ++row) {
+        keys.push_back(form->field("rows").addRow());
+    }
+    harness.settle();
+    for (std::uint64_t const key : keys) {
+        form->revert("rows#" + std::to_string(key));
+        harness.settle();
+    }
+    CHECK(form->field("rows").rows().size() == before);
+    CHECK(form->body() == std::optional<std::string>{loaded.body});
+    form->refill(R"({"n":1,"rows":[{"x":5},{"x":6}]})");
+    harness.settle();
+    CHECK(form->field("rows").rows().size() == 2);
+}
+
+TEST_CASE("a row a person removes by hand leaves the collection engaged; only a revert gives the record's back",
+          "[covc][forms][session]") {
+    constexpr std::string_view kList = R"({"properties":{
+      "n":{"type":"integer","x-order":0},
+      "rows":{"type":"array","x-order":1,"items":{"type":"object","properties":{"x":{"type":"integer"}}}}},
+      "x-submitMode":"explicit"})";
+    Harness harness;
+    auto const form = harness.session("List", kList);
+    form->prefill(R"({"n":1})");
+    harness.settle();
+    auto const key = form->field("rows").addRow();
+    form->field("rows").removeRow(key);
+    harness.settle();
+    CHECK(form->body() == std::optional<std::string>{R"({"n":1,"rows":[]})"});
 }
 
 namespace {

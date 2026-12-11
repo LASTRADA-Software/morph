@@ -896,6 +896,13 @@ void FormSession::revert(std::string_view path) {
         runtime().batch([&] {
             if (addedSinceLoad(*row)) {
                 array.removeRow(row->key());
+                // A collection loaded without engagement held no rows then, so once the last row added since is
+                // reverted it is left out of the body again, as the record left it. A row removed by hand is an edit
+                // and keeps it engaged.
+                auto const loaded = _loadedCells.find(array.path());
+                if (array.rows().empty() && (loaded == _loadedCells.end() || !loaded->second.engaged)) {
+                    array.engaged().set(false);
+                }
             } else {
                 for (auto const& member : row->fields()) {
                     restoreLoaded(*member);
@@ -1176,6 +1183,7 @@ void FormSession::recordLoaded(FieldState const& state) {
                 recordLoaded(*member);
             }
         } else if (spec.kind == FieldKind::ObjectArray) {
+            _loadedCells.insert_or_assign(state.path(), LoadedCell{.engaged = state.engaged().get()});
             for (auto const& row : state.rows()) {
                 _loadedCells.insert_or_assign(state.path() + "#" + std::to_string(row->key()), LoadedCell{});
                 for (auto const& member : row->fields()) {

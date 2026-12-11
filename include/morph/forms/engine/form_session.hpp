@@ -735,7 +735,7 @@ public:
 
     /// @brief Restores what a field held when the form was last loaded, programmatically (nothing is submitted): a
     ///        scalar's draft, unit and engagement, or each member of a row (`rows#key`). A row added since the load is
-    ///        removed.
+    ///        removed; once none is left, a collection the record left out is left out of the body again.
     /// @param path The field's or the row's path.
     void revert(std::string_view path);
 
@@ -879,7 +879,8 @@ private:
     void takeFieldErrors(std::uint64_t successes, std::exception_ptr const& error);
 
     // What one scalar held when the form was last loaded, its engagement included: an `x-blankAs: empty` field loaded
-    // absent is left out of the body, and a revert must leave it out again. A row's own entry marks the row as loaded.
+    // absent is left out of the body, and a revert must leave it out again. A collection's own entry holds only its
+    // engagement, and a row's own entry marks the row as loaded.
     struct LoadedCell {
         std::string text;
         std::size_t unit = 0;
