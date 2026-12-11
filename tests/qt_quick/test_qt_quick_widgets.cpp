@@ -673,6 +673,36 @@ TEST_CASE("qt_quick widgets: a radio select reports a click on an option", "[qt_
     CHECK(chosen == std::vector<ui::Key>{ui::Key{std::int64_t{2}}});
 }
 
+// Mutation: compare the modifiers to none as they come (an arrow carrying the keypad flag, as every arrow does on
+// macOS, chooses nothing).
+TEST_CASE("qt_quick widgets: arrows carrying the keypad flag move a segmented select and a slider", "[qt_quick]") {
+    Scene scene;
+    auto const column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto const select = scene.backend().createSelect(column.get(), ui::SelectStyle::Segmented);
+    std::vector<ui::Key> chosen;
+    select->setOnSelect([&chosen](ui::Key key) { chosen.push_back(std::move(key)); });
+    select->setOptions({{.key = std::int64_t{1}, .label = "One"},
+                        {.key = std::int64_t{2}, .label = "Two"},
+                        {.key = std::int64_t{3}, .label = "Three"}});
+    select->setSelected(std::int64_t{2});
+    auto const slider = scene.backend().createSlider(column.get());
+    std::vector<std::int64_t> values;
+    slider->setOnChange([&values](std::int64_t value) { values.push_back(value); });
+    slider->setRange(0, 10, 1);
+    slider->setValue(4);
+    scene.settle();
+    select->focus();
+    scene.key(Qt::Key_Right, Qt::KeypadModifier);
+    scene.key(Qt::Key_Left, Qt::KeypadModifier);
+    CHECK(chosen == std::vector<ui::Key>{ui::Key{std::int64_t{3}}, ui::Key{std::int64_t{2}}});
+    // A real modifier is still not a plain arrow.
+    scene.key(Qt::Key_Right, Qt::KeypadModifier | Qt::ControlModifier);
+    CHECK(chosen.size() == 2);
+    slider->focus();
+    scene.key(Qt::Key_Right, Qt::KeypadModifier);
+    CHECK(values == std::vector<std::int64_t>{5});
+}
+
 TEST_CASE("qt_quick widgets: a slider moves by keys and reports the value; a read-only one refuses", "[qt_quick]") {
     Scene scene;
     auto slider = scene.backend().createSlider(nullptr);
