@@ -408,7 +408,12 @@ authorizer silently defeat the feature:
 
 - **A shared instance is ownerless.** Its `ownerPrincipal` is empty, so the
   standard policy admits every principal, and gating access to it is the job of
-  `authorize` (per model type and action) or of the model itself.
+  `authorize` (per model type and action) or of the model itself. That holds
+  for an instance `assign` files as well: it was registered privately, with its
+  creator as owner, and filing it under a key clears that owner, so a key
+  reached through a result-keyed create admits the same principals as one a
+  shared register created. Only a caller the owner check admits can file it
+  (below).
 - **`authorizeRegister` still gates creation.** An authorizer that refuses
   `register` for a model type refuses it whether or not the request is shared.
 - **`attach` and `assign` are gated by `authorizeRegister` too**, the same

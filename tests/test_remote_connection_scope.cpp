@@ -1288,6 +1288,63 @@ TEST_CASE("morph::backend::RemoteServer: assign files only an instance its calle
     }
 }
 
+namespace {
+
+// Alice files key "7" (by a shared register, or by registering privately and then assigning), then
+// `attacher` attaches to it on a second connection and executes. Reports the execute's outcome.
+std::string csExecuteOnKeyFiledBy(bool viaAssign, std::string const& attacher) {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto& env = csEnv();
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, std::make_shared<CsOwnerAuthorizer>(),
+                                                                 env.dispatcher, env.registry);
+    auto const cidAlice = server->openConnection();
+    auto const cidOther = server->openConnection();
+    std::uint64_t aliceMid = 0;
+    if (viaAssign) {
+        WaitReply reg;
+        server->handle(csAs(morph::wire::makeRegister("CS_SquareModel"), "alice"), std::ref(reg), cidAlice);
+        REQUIRE(reg.await());
+        REQUIRE(reg.env.kind == "ok");
+        aliceMid = reg.env.modelId;
+        WaitReply asg;
+        server->handle(csAs(morph::wire::makeAssign("CS_SquareModel", "7", aliceMid), "alice"), std::ref(asg),
+                       cidAlice);
+        REQUIRE(asg.await());
+        REQUIRE(asg.env.kind == "ok");
+    } else {
+        WaitReply reg;
+        server->handle(csAs(morph::wire::makeRegisterShared("CS_SquareModel", "7"), "alice"), std::ref(reg), cidAlice);
+        REQUIRE(reg.await());
+        REQUIRE(reg.env.kind == "ok");
+        aliceMid = reg.env.modelId;
+    }
+    WaitReply att;
+    server->handle(csAs(morph::wire::makeRegisterShared("CS_SquareModel", "7"), attacher), std::ref(att), cidOther);
+    REQUIRE(att.await());
+    REQUIRE(att.env.kind == "ok");
+    REQUIRE(att.env.modelId == aliceMid);
+    morph::wire::Envelope exec;
+    exec.kind = "execute";
+    exec.modelId = att.env.modelId;
+    exec.modelType = "CS_SquareModel";
+    exec.actionType = "CS_SquareAction";
+    exec.body = R"({"x":3})";
+    WaitReply done;
+    server->handle(csAs(exec, attacher), std::ref(done), cidOther);
+    REQUIRE(done.await());
+    return done.env.kind + " body=" + done.env.body + " message=" + done.env.message;
+}
+
+}  // namespace
+
+TEST_CASE("morph::backend::RemoteServer: an instance filed by assign is as shared as one a shared register created",
+          "[remote][connection-scope][shared-instances][auth]") {
+    auto const viaAssign = GENERATE(false, true);
+    auto const attacher = GENERATE(std::string{"alice"}, std::string{"bob"});
+    INFO("filed by " << (viaAssign ? "assign" : "a shared register") << ", attached by " << attacher);
+    CHECK(csExecuteOnKeyFiledBy(viaAssign, attacher) == "ok body=9 message=");
+}
+
 TEST_CASE("morph::backend::RemoteServer: the new kinds reject an empty typeId",
           "[remote][connection-scope][shared-instances]") {
     morph::exec::ThreadPoolExecutor pool{2};
