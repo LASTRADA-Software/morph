@@ -147,7 +147,8 @@ canonical body is the body's JSON with record fields in name order.
 - **Every reply applies its action's effects** (spec 8 §9). `Session::actionSucceeded`, which every
   success goes through (mutations, and the submits of forms, collections and wizards; a collection's own list
   query and a form's choice options are reads, not submits), takes the reply
-  and the instance token of the alias the call went through. Each entry knows the records its action
+  and the instance token of the alias the call went through, read when the call is sent: a keyed alias
+  re-pointed while the call is in flight does not move the marks to the instance it names now. Each entry knows the records its action
   returns, with each record's key field and paths, from the catalog's `ActionInfo::records`; an
   `evaluate` entry holds none.
     - `updates R` puts the reply's rows of `R` into every entry holding `R`. Rows are matched by

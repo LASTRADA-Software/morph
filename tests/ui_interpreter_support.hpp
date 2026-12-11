@@ -406,13 +406,17 @@ inline Catalog corpusCatalog() {
         if (action == "Shell_Rename") {
             info.effects = std::vector<ActionEffect>{ActionEffect{.kind = "changes", .record = "T_Row"}};
         }
-        if (action == "Push_Reset") {
+        if (action == "Push_Reset" || action == "Push_ResetForm") {
             info.effects = std::vector<ActionEffect>{ActionEffect{.kind = "changesInstance", .record = std::nullopt}};
         }
         return info;
     };
     // The actions a `form` node, a collection's editor and a wizard's steps build from.
     catalog.schema = [](std::string_view action) -> std::optional<std::string> {
+        if (action == "Push_ResetForm") {
+            return std::string{R"({"type":"object","title":"Reset","properties":{
+              "note":{"type":"string","title":"Note","x-order":0}}})"};
+        }
         if (action == "Lims_ConfirmSample") {
             return std::string{R"({"type":"object","title":"Confirm","properties":{
               "sampleId":{"type":"integer","title":"Sample","x-order":0}},"required":["sampleId"]})"};

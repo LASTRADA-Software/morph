@@ -1984,6 +1984,9 @@ private:
         std::shared_ptr<Bindings const> bindings;
         RunDone done;
         std::string serialKey;
+        /// The alias's instance token when the run was sent: a `changesInstance` reply marks that instance, whatever
+        /// the alias names by the time it arrives.
+        std::string token;
         /// Held weakly: an entry the session dropped has no layer left to settle.
         std::vector<std::weak_ptr<CacheEntry>> layered;
     };

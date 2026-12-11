@@ -2728,6 +2728,7 @@ void MutationRuntime::send(std::shared_ptr<Run> const& run) {
         observer->started(RunStarted{.run = run->sessionRun, .action = _decl->action, .body = run->body});
     }
     applyOptimistic(*run);
+    run->token = _core->runtime().untracked([&] { return _alias->token->get(); });
     std::shared_ptr<ModelChannel> const channel = channelOf(*_alias, _scope->core);
     if (channel == nullptr) {
         settle(run, std::nullopt, std::make_exception_ptr(std::runtime_error{"the model alias has no instance"}));
@@ -2868,17 +2869,15 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
                 }
             }
             delivered = withoutFields(*reply, secret);
-            std::string const token =
-                _alias == nullptr ? std::string{} : core.runtime().untracked([&] { return _alias->token->get(); });
             if (!applied) {
-                session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Discarded, token);
+                session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Discarded, run->token);
                 return;
             }
             _result.set(*reply);
             _error.set(Value{});
             _errorKind.set(Value{});
             _refusal.set(Value{});
-            session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Applied, token);
+            session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Applied, run->token);
             core.runList(_decl->onSuccess, commandCtx(*run->bindings), {});
             if (!secret.empty()) {
                 _result.set(delivered);
