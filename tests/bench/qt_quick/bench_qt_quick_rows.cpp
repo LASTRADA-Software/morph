@@ -348,8 +348,7 @@ Pass scrollPass(Harness& harness, QQuickItem const& table, QQuickItem& flick, st
         pass.frame[bucket].push_back(harness.frame());
         bool const lastOfBucket = (step + 1) * rowsPerStep / kRowsPerBucket > bucket;
         if (lastOfBucket || position >= bottom) {
-            pass.measured[bucket] =
-                static_cast<int>(table.property("measuredIndices").value<QJSValue>().property("length").toInt());
+            pass.measured[bucket] = table.property("measuredIndices").value<QJSValue>().property("length").toInt();
         }
         if (position >= bottom) {
             break;
