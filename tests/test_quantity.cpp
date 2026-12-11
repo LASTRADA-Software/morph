@@ -625,6 +625,25 @@ TEST_CASE("equation() - unary negation of a sub-expression parenthesises", "[qua
     CHECK((-a).equation()[0] == R"(-"a")");
 }
 
+// Unary minus binds tighter than every binary operator, so a negated product or quotient keeps its parentheses:
+// without them `-a * b` would still mean the same, but on the right of `/` it would not (`e / -p * t`).
+TEST_CASE("equation() - a negated product or quotient keeps its parentheses wherever it stands",
+          "[quantity][equation]") {
+    auto e = KilowattHour::fromDouble(12.0).named("e");
+    auto p = Kilowatt::fromDouble(2.0).named("p");
+    auto t = Hours::fromDouble(3.0).named("t");
+    auto const quotient = e / -(p * t);
+    REQUIRE(quotient.hasValue());
+    CHECK(std::format("{}", quotient) == "-2");
+    CHECK(quotient.equation() == std::vector<std::string>{R"("e" / -("p" * "t"))", "    = 12 / -(2 * 3)", "    = -2"});
+    CHECK((-(p * t)).equation()[0] == R"(-("p" * "t"))");
+    CHECK(((-(p * t)) / t).equation()[0] == R"(-("p" * "t") / "t")");
+    auto u = KilowattHour::fromDouble(6.0).named("u");
+    CHECK((u / -(e / u)).equation()[0] == R"("u" / -("e" / "u"))");
+    CHECK((e - -(p * t)).equation()[0] == R"("e" - -("p" * "t"))");
+    CHECK((-(-p)).equation()[0] == R"(--"p")");
+}
+
 // A quantity whose payload is replaced from outside its arithmetic -- decoded into, or assigned -- holds a value its
 // recorded derivation does not lead to. It renders as that value, and arithmetic on it starts from that value.
 TEST_CASE("equation() - a payload replaced by a wire read or an assignment drops the derivation it no longer has",

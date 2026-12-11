@@ -303,12 +303,22 @@ struct EquationRenderer {
     }
 
     /// @brief Renders a unary-negation subexpression.
+    ///
+    /// Unary minus binds tighter than every binary operator, so any operand
+    /// with one at its top is parenthesised. The result is then an operand
+    /// `combine` never has to parenthesise; without the parentheses
+    /// `-(p * t)` would print as `-p * t`, which reads the same alone but
+    /// means something else on the right of `/`.
     /// @param operand Rendered operand.
     /// @return The combined rendering.
     [[nodiscard]] static Rendered combineUnary(const Rendered& operand) {
-        std::string const text = (operand.precedence <= 1) ? "-(" + operand.text + ")" : "-" + operand.text;
-        return Rendered{.text = text, .precedence = 3};
+        std::string const text =
+            (operand.precedence < kUnaryPrecedence) ? "-(" + operand.text + ")" : "-" + operand.text;
+        return Rendered{.text = text, .precedence = kUnaryPrecedence};
     }
+
+    /// @brief Precedence of a unary minus: above `*` and `/` (2), below an atom (100).
+    static constexpr int kUnaryPrecedence = 3;
 
     /// @brief The rendering of a node that stops the walk — a name, a `cK`
     ///        placeholder, a leaf value or a conversion result.

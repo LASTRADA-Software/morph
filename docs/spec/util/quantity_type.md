@@ -514,7 +514,10 @@ so a caller emits them verbatim), in this fixed order:
    both **precedence** (a sum under a `*`/`/`) and **associativity** (the
    right side of the non-associative `-` and `/`: `a - (b + c)`, `a / (b * c)`
    stay parenthesised, while the left-associative `a - b - c` and `a * b * c`
-   do not). No leading indent and no `=`.
+   do not). A unary minus binds tighter than every binary operator, so it
+   parenthesises any operand with one at its top — `-(a * b)`, `-(a + b)`,
+   while `-"a"` stays bare — and the result needs no parentheses of its own:
+   `e / -(p * t)`. No leading indent and no `=`.
 2. **Substitution** — element `[1]` — the same expression with every symbol and
    placeholder replaced by its value — `2 * 3 * 0.3 - 1.8 * 0.3 + 0.1`. Returned
    as a continuation line: indented and prefixed `= `.
