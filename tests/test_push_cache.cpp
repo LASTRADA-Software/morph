@@ -246,6 +246,76 @@ TEST_CASE("changes_instance_refetches_only_that_instance", "[push][cache]") {
 
 namespace {
 
+// `info` reads the instance `key` selects; `reset` (a mutation) and the form both change the instance they run on.
+constexpr char const* kKeyedReset = R"({
+  "vocab": "ui/1", "id": "keyedReset",
+  "state": { "key": { "type": "int?", "init": 1 } },
+  "models": { "sample": { "type": "Lims_SampleModel", "instance": { "ref": "key" } } },
+  "queries": { "info": { "model": "sample", "action": "Lims_Info", "staleTime": 60000 } },
+  "mutations": { "reset": { "model": "sample", "action": "Push_Reset" } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "reset", "label": "reset", "onClick": { "run": "reset" } },
+    { "kind": "form", "model": "sample", "action": "Push_ResetForm", "submit": "explicit" },
+    { "kind": "button", "testId": "one", "label": "1", "onClick": { "set": "key", "value": 1 } },
+    { "kind": "button", "testId": "two", "label": "2", "onClick": { "set": "key", "value": 2 } } ] } })";
+
+}  // namespace
+
+TEST_CASE("changes_instance_marks_the_instance_the_call_went_through", "[push][cache]") {
+    // The alias is re-pointed before the call settles or after it, and the call succeeds or fails, through a mutation
+    // and through a form's submit. Only a success marks, and it marks the instance the call was sent on.
+    for (std::string const via : {"reset", "form_submit"}) {
+        for (bool const repointInFlight : {true, false}) {
+            for (bool const succeeds : {true, false}) {
+                CAPTURE(via, repointInFlight, succeeds);
+                Harness h;
+                auto screen = h.mount(kKeyedReset);
+                REQUIRE(h.dispatcher.count("Lims_Info") == 1);
+                h.reply(0, R"({"name":"one"})");
+                h.backend.click(h.byTestId("Button", via));
+                h.settle();
+                std::string const action = via == "reset" ? "Push_Reset" : "Push_ResetForm";
+                REQUIRE(h.dispatcher.count(action) == 1);
+                std::size_t const call = h.dispatcher.last(action);
+                CHECK(h.dispatcher.calls.at(call).instanceKey == "1");
+                auto const settleCall = [&] {
+                    if (succeeds) {
+                        h.reply(call, "null");
+                    } else {
+                        h.fail(call);
+                    }
+                };
+                if (!repointInFlight) {
+                    settleCall();
+                    // Instance 1 is mounted: a mark refetches it at once.
+                    CHECK(h.dispatcher.count("Lims_Info") == (succeeds ? 2 : 1));
+                    if (succeeds) {
+                        h.reply(h.dispatcher.last("Lims_Info"), R"({"name":"one, reset"})");
+                    }
+                }
+                std::size_t const beforeTwo = h.dispatcher.count("Lims_Info");
+                h.backend.click(h.byTestId("Button", "two"));
+                h.settle();
+                REQUIRE(h.dispatcher.count("Lims_Info") == beforeTwo + 1);
+                h.reply(h.dispatcher.last("Lims_Info"), R"({"name":"two"})");
+                if (repointInFlight) {
+                    settleCall();
+                }
+                // Instance 2 was not reset: it is not fetched again.
+                CHECK(h.dispatcher.count("Lims_Info") == beforeTwo + 1);
+                // Back on instance 1, which is young: it is fetched again only when a reset left it marked.
+                std::size_t const beforeOne = h.dispatcher.count("Lims_Info");
+                h.backend.click(h.byTestId("Button", "one"));
+                h.settle();
+                bool const marked = repointInFlight && succeeds;
+                CHECK(h.dispatcher.count("Lims_Info") == beforeOne + (marked ? 1 : 0));
+            }
+        }
+    }
+}
+
+namespace {
+
 // A local backend's event seam, wired to the session as a remote source wires its transport.
 struct EventSeam {
     explicit EventSeam(Harness& h) : backend{h.owner} {
