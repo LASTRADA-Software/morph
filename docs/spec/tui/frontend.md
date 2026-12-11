@@ -54,7 +54,8 @@ logged. It is destroyed on the loop's thread, between turns or from one of its o
 2. runs the source through `ui::runApp`: the shell is mounted by `FrontendConfig::mountShell`, which receives the
    backend with the context and the source's result;
 3. pumps input until `AppContext::quit`, Ctrl+C or SIGINT (exit code 130, `kInterruptExitCode`), or the end of
-   input (exit code 0);
+   input (exit code 0). Ctrl+C goes to the focused widget first, and interrupts only when nothing takes it: a focused
+   table that copies (`setOnCopy`) copies instead;
 4. tears down in reverse: the shell, the source, the session, the input, the screen, the executor, the loop. The
    process's own terminal is restored.
 
