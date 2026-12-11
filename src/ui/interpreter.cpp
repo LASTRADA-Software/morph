@@ -2507,7 +2507,14 @@ void QueryRuntime::switchTo(Target const& target) {
     if (old && target == _target) {
         return;
     }
-    Value shown = old && old->hasValue.peek() ? old->value.peek() : _carried.peek();
+    // What the next key shows until it has a value: the old key's value, or what the old key carried, unless the old
+    // key failed, which cleared it.
+    Value shown;
+    if (old && old->hasValue.peek()) {
+        shown = old->value.peek();
+    } else if (!old || old->error.peek().empty()) {
+        shown = _carried.peek();
+    }
     _target = target;
     if (target.idle) {
         _carried.set(Value{});
