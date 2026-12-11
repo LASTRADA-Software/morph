@@ -180,8 +180,8 @@ TEST_CASE("app root: `navigation` is the app document's, and each badge names it
 
 TEST_CASE("app root: every write to typed state refuses a value its type does not admit", "[ui][interpreter][app]") {
     // The same values reach typed state by every path that writes it at run time: a screen's `set` of its own state
-    // with a computed value, a screen's `set` of the app's state, and a `set` with a path below it. Each refuses what
-    // the type does not admit and keeps the state as it was.
+    // with a computed value, a screen's `set` of the app's state, a `set` with a path below it, and the host's
+    // `AppRoot::setState`. Each refuses what the type does not admit and keeps the state as it was.
     struct Case {
         std::string type;
         std::string init;
@@ -190,14 +190,25 @@ TEST_CASE("app root: every write to typed state refuses a value its type does no
         bool admitted;
     };
     std::vector<Case> const cases = {
-        {"int", "1", R"("text")", ui::Value{"text"}, false},
-        {"int", "1", "null", ui::Value{}, false},
-        {"int", "1", R"({"lit": {"x": 2}})", ui::Value{ui::ValueRecord{{"x", ui::Value{std::int64_t{2}}}}}, false},
-        {"int", "1", "5", ui::Value{std::int64_t{5}}, true},
-        {"list<int>", R"({"lit": [1]})", R"({"lit": ["a"]})", ui::Value{ui::ValueList{ui::Value{"a"}}}, false},
-        {"list<int>", R"({"lit": [1]})", R"({"lit": [2]})", ui::Value{ui::ValueList{ui::Value{std::int64_t{2}}}},
-         true},
-        {"bool", "false", R"("true")", ui::Value{"true"}, false},
+        {.type = "int", .init = "1", .literal = R"("text")", .value = ui::Value{"text"}, .admitted = false},
+        {.type = "int", .init = "1", .literal = "null", .value = ui::Value{}, .admitted = false},
+        {.type = "int",
+         .init = "1",
+         .literal = R"({"lit": {"x": 2}})",
+         .value = ui::Value{ui::ValueRecord{{"x", ui::Value{std::int64_t{2}}}}},
+         .admitted = false},
+        {.type = "int", .init = "1", .literal = "5", .value = ui::Value{std::int64_t{5}}, .admitted = true},
+        {.type = "list<int>",
+         .init = R"({"lit": [1]})",
+         .literal = R"({"lit": ["a"]})",
+         .value = ui::Value{ui::ValueList{ui::Value{"a"}}},
+         .admitted = false},
+        {.type = "list<int>",
+         .init = R"({"lit": [1]})",
+         .literal = R"({"lit": [2]})",
+         .value = ui::Value{ui::ValueList{ui::Value{std::int64_t{2}}}},
+         .admitted = true},
+        {.type = "bool", .init = "false", .literal = R"("true")", .value = ui::Value{"true"}, .admitted = false},
     };
     for (Case const& item : cases) {
         CAPTURE(item.type, item.literal);
@@ -233,5 +244,9 @@ TEST_CASE("app root: every write to typed state refuses a value its type does no
         h.settle();
         CHECK(readApp(**root, R"({"ref": "x"})") == now);
         CHECK(h.diagnostics.size() == (item.admitted ? 1U : 3U));
+
+        bool const accepted = (*root)->setState("x", item.value);
+        CHECK(accepted == item.admitted);
+        CHECK(readApp(**root, R"({"ref": "x"})") == (item.admitted ? written : now));
     }
 }
