@@ -804,7 +804,7 @@ public:
     ///        nothing is submitted, and a member that held its loaded value holds the new one as loaded. A derived
     ///        member is in no field's snapshot, so a top-level field that held its loaded value, or what the
     ///        submission in flight sent, keeps holding it. A round older than the last loaded derive reply loads
-    ///        nothing.
+    ///        nothing, and so does a round sent before the last `prefill`, `reset` or `refill` that loaded a field.
     /// @param round The round the reply answers.
     /// @param reply The reply.
     /// @return How many members were written, and the paths refused: those naming no derived member.
@@ -813,7 +813,8 @@ public:
     /// @brief Loads an evaluation's recomputed body: every computed member (`x-computed`) of the body @p round sent,
     ///        rows resolved as `loadDerived(round, Derived)` resolves them; a computed member the body leaves out of
     ///        an object it holds is blank. The reply's `errors` and `ready` are not read. Programmatic, and no edit,
-    ///        as `loadDerived(round, Derived)` writes. A round older than the last loaded evaluation loads nothing.
+    ///        as `loadDerived(round, Derived)` writes. A round older than the last loaded evaluation loads nothing,
+    ///        and so does a round sent before the last `prefill`, `reset` or `refill` that loaded a field.
     /// @param round         The round the reply answers.
     /// @param evaluatedBody The recomputed body.
     /// @return How many members were written; nothing is refused, since only computed members are read.
@@ -1031,6 +1032,10 @@ private:
         bool stale = false;
     };
 
+    // Every round sent so far was computed from what the fields held before a load replaced them, so none of its
+    // replies loads: derived values computed for one record never land on another.
+    void dropRoundsSent();
+
     // Sends a round: the evaluation and the derive call, each with the partial body.
     // NOLINTNEXTLINE(misc-no-recursion): a stale round's settling starts the next round, which settles through its replies in turn.
     void startRound();
@@ -1073,6 +1078,8 @@ private:
     DeriveOptions _derive;
     std::optional<InFlight> _round;
     std::uint64_t _sequence = 0;
+    /// @brief The first round whose replies may load: `prefill`, `reset` and a `refill` that loads drop the older.
+    std::uint64_t _roundsFrom = 0;
     std::uint64_t _derivedLoaded = 0;
     std::uint64_t _evaluationLoaded = 0;
     reactive::Signal<DeriveState> _deriveState;

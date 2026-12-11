@@ -801,6 +801,7 @@ void FormSession::prefill(std::string_view bodyJson) {
         }
         _core->markProgrammatic();
     });
+    dropRoundsSent();
     markLoaded();
 }
 
@@ -831,6 +832,12 @@ void FormSession::refill(std::string_view bodyJson) {
     for (std::size_t const index : loaded) {
         _loaded.at(index) = _fields.at(index)->snapshot();
         reloaded(*_fields.at(index));
+    }
+    // The round in flight was computed from what the fields held before: its replies load nothing, and one more round
+    // follows it with what the refill left, as after a commit.
+    if (!loaded.empty() && _round) {
+        _round->stale = true;
+        dropRoundsSent();
     }
 }
 
@@ -864,6 +871,7 @@ void FormSession::reset() {
         }
         _core->markProgrammatic();
     });
+    dropRoundsSent();
     markLoaded();
 }
 
@@ -950,6 +958,8 @@ void FormSession::revert(std::string_view path) {
     });
 }
 
+void FormSession::dropRoundsSent() { _roundsFrom = _sequence + 1; }
+
 void FormSession::deriveWith(DeriveOptions options) {
     _debounce.cancel();
     _derive = std::move(options);
@@ -1007,7 +1017,7 @@ DeriveRound FormSession::captureRound() {
 
 DeriveLoad FormSession::loadDerived(DeriveRound const& round, Derived const& reply) {
     DeriveLoad load;
-    if (round.sequence < _derivedLoaded) {
+    if (round.sequence < _derivedLoaded || round.sequence < _roundsFrom) {
         return load;
     }
     _derivedLoaded = round.sequence;
@@ -1046,7 +1056,7 @@ DeriveLoad FormSession::loadDerived(DeriveRound const& round, Derived const& rep
 
 DeriveLoad FormSession::loadDerived(DeriveRound const& round, std::string_view evaluatedBody) {
     DeriveLoad load;
-    if (round.sequence < _evaluationLoaded) {
+    if (round.sequence < _evaluationLoaded || round.sequence < _roundsFrom) {
         return load;
     }
     auto const dom = detail::engine::parseJson(evaluatedBody);

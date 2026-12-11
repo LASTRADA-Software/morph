@@ -420,7 +420,10 @@ edit, so a round never replaces a draft the user typed.
   per-row `unit` overlay gives each loaded row is, so the cell is not modified by it and a revert returns to it. It
   takes unit switches only, so nothing beyond the cells it names is recorded as loaded.
 - **Order.** Each kind of reply keeps the sequence it last loaded; a reply of an older round loads nothing, so derived
-  values never go back to an older result. When both replies of a round settle, `deriveState()` is `Failed` if
+  values never go back to an older result. A load drops the rounds sent before it: after `prefill` (another record)
+  or `reset`, no reply of a round sent earlier loads, so values computed for one record never land on another; after a
+  `refill` that loads a field, the round in flight loads nothing either and is stale, so one more round follows it
+  with what the refill left. When both replies of a round settle, `deriveState()` is `Failed` if
   either failed (the values stay as they were), else `Current`; a stale round then starts one more at once, with the
   newer body. `recalculate()` starts a round unless one is in flight. `deriveFailing()` is true from a round that
   failed until a round succeeds, a retry in flight included: a grid's stale marks and its standing "Derived values could

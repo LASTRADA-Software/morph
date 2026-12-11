@@ -7,6 +7,8 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <glaze/glaze.hpp>
+#include <memory>
+#include <morph/core/completion.hpp>
 #include <morph/forms/derive.hpp>
 #include <morph/forms/engine/form_session.hpp>
 #include <optional>
@@ -139,6 +141,77 @@ TEST_CASE("a round of derived values is resolved against the rows it was sent fo
     CHECK(form->loadDerived(round, reply).loaded == 2);
     auto const stale = morph::forms::DeriveRound{.sequence = 0, .body = {}, .rowKeys = {}};
     CHECK(form->loadDerived(stale, reply).loaded == 0);
+}
+
+// Mutation: let prefill, reset and refill leave the round in flight alone -> its reply lands on the record loaded
+// since.
+TEST_CASE("a round of derived values sent before a load loads nothing into what the load left",
+          "[covc][forms][session]") {
+    using Promise = morph::async::Completion<std::string>::Promise;
+    enum class Load : std::uint8_t { None, Prefill, Reset, Refill };
+    Load const between = GENERATE(Load::None, Load::Prefill, Load::Reset, Load::Refill);
+    bool const evaluation = GENERATE(true, false);
+    CAPTURE(static_cast<int>(between), evaluation);
+    Harness harness;
+    auto const form = harness.session("Derived", kDerived);
+    std::vector<std::shared_ptr<Promise>> pending;
+    auto const call = [&](std::string const&) {
+        auto [completion, promise] = morph::async::Completion<std::string>::makeSettleable(&harness.owner);
+        pending.push_back(std::make_shared<Promise>(std::move(promise)));
+        return std::move(completion);
+    };
+    morph::forms::DeriveOptions options;
+    if (evaluation) {
+        options.evaluate = call;
+    } else {
+        options.derive = call;
+    }
+    form->deriveWith(std::move(options));
+    // An evaluation writes the computed `sum`, a derive call the derived `limit`.
+    std::string const target = evaluation ? "sum" : "limit";
+    std::string const reply = evaluation ? R"({"name":"A","sum":1})" : R"({"values":[{"path":"limit","value":1}]})";
+    form->prefill(R"({"name":"A","sum":5,"limit":5})");
+    harness.settle();
+    form->noteCommit();
+    REQUIRE(pending.size() == 1);
+    std::string expected = "1";
+    switch (between) {
+        case Load::None:
+        default:
+            break;
+        case Load::Prefill:
+            form->prefill(R"({"name":"B","sum":2,"limit":2})");
+            expected = "2";
+            break;
+        case Load::Reset:
+            (*form).reset();
+            expected = "";
+            break;
+        case Load::Refill:
+            form->refill(R"({"name":"A","sum":2,"limit":2})");
+            expected = "2";
+            break;
+    }
+    harness.settle();
+    pending.front()->resolve(reply);
+    harness.settle();
+    CHECK(form->field(target).text().peek() == expected);
+    if (between == Load::Refill) {
+        // What the refill left is evaluated again, and that round's reply loads.
+        REQUIRE(pending.size() == 2);
+        pending.back()->resolve(evaluation ? R"({"name":"A","sum":3})" : R"({"values":[{"path":"limit","value":3}]})");
+        harness.settle();
+        CHECK(form->field(target).text().peek() == "3");
+    } else {
+        CHECK(pending.size() == 1);
+    }
+    CHECK(form->deriveState() == morph::forms::DeriveState::Current);
+    // A round sent after the load loads as usual.
+    form->noteCommit();
+    REQUIRE_FALSE(pending.empty());
+    pending.back()->resolve(evaluation ? R"({"name":"A","sum":4})" : R"({"values":[{"path":"limit","value":4}]})");
+    harness.settle();
+    CHECK(form->field(target).text().peek() == "4");
 }
 
 TEST_CASE("an evaluation's computed values land on the fields and rows it was sent for", "[covc][forms][session]") {
