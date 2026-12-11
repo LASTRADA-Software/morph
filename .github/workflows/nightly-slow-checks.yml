@@ -12,6 +12,9 @@ name: Nightly slow checks
 # `bench-results` branch, the baseline the pull-request benchmark gate reads
 # (docs/spec/benchmarks.md, "In CI").
 #
+# `windows-all-features` is the Windows counterpart of the all-features
+# leg: the windows-everything preset, built cold and run whole.
+#
 # Another job, `tracy-capture`, is not a copy of anything in ci.yml: it is
 # the check that morph's profiler zones fire under a real capture. See its
 # own comment.
@@ -275,6 +278,128 @@ jobs:
         with:
           name: failure-excerpt-all-features-${{ matrix.compiler }}
           path: /tmp/failure-excerpt-all-features-${{ matrix.compiler }}.txt
+          retention-days: 7
+
+  # ── Windows / every optional feature ──────────────────────────────────
+  # The windows-everything preset: clang-cl release with Qt WebSockets, the
+  # terminal frontend, the SQLite offline queue, the ladder and the examples;
+  # the preset's description says what it leaves out. ci.yml's Windows legs
+  # build none of those, so code that only they reach -- a SQLite path opened
+  # through the ANSI API, say -- is otherwise compiled and run on Linux alone.
+  # Nightly because it builds every target cold: no compile-cache seed is kept
+  # for this preset, and on a pull request it would be the slowest leg by far.
+  windows-all-features:
+    name: Windows / all optional features (nightly, clang-cl)
+    runs-on: windows-latest
+    timeout-minutes: 300
+    # packages: write lets vcpkg push the binaries it builds to the NuGet feed
+    # VCPKG_BINARY_SOURCES names, as ci.yml's windows job does.
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # clang-cl has no line-tables-only mode.
+      MORPH_DEBUG_INFO: full
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgGitCommitId: c3867e714dd3a51c272826eea77267876517ed99
+
+      - name: Add NuGet source (GitHub Packages, for vcpkg binary caching)
+        shell: pwsh
+        run: |
+          dotnet nuget add source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" `
+            --name github `
+            --username "${{ github.repository_owner }}" `
+            --password "${{ secrets.GITHUB_TOKEN }}" `
+            --store-password-in-clear-text
+
+      # Installed under C:/Qt, the directory cmake/FindQt.cmake scans, so the
+      # preset finds it with no path passed. The action also puts Qt's bin on
+      # PATH, which the Qt-linked test binaries need to start.
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@v4.3.1
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          dir: 'C:\'
+          modules: qtwebsockets
+          cache: true
+
+      # The ladder's tests open their database through ODBC with
+      # `DRIVER=SQLite3` (examples/common/testkit/db_fixture.hpp); a hosted
+      # Windows runner has no SQLite ODBC driver, and without one every ladder
+      # case that touches the database fails. The installer is served over
+      # plain http only (its https certificate names another host), so it is
+      # pinned by hash; the file has not changed since 2023-10-23.
+      - name: Install the SQLite ODBC driver
+        shell: pwsh
+        run: |
+          $exe = "$env:RUNNER_TEMP\sqliteodbc_w64.exe"
+          Invoke-WebRequest http://www.ch-werner.de/sqliteodbc/sqliteodbc_w64.exe -OutFile $exe
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+          if ($hash -ne 'A4804E4F54F42C721DF1323C5FCAC101A8C7A577E7F20979227324CEAB572D51') {
+            Write-Host "::error::sqliteodbc_w64.exe has SHA-256 $hash, not the pinned one"
+            exit 1
+          }
+          Start-Process -Wait -FilePath $exe -ArgumentList '/S'
+          Get-OdbcDriver -Name 'SQLite3*' -Platform 64-bit | Format-Table Name, Platform
+          if (-not (Get-OdbcDriver -Name 'SQLite3 ODBC Driver' -Platform 64-bit -ErrorAction SilentlyContinue)) {
+            Write-Host "::error::the SQLite3 ODBC Driver is not registered after the install"
+            exit 1
+          }
+
+      - name: Configure
+        run: cmake --preset windows-everything
+
+      - name: Build
+        run: cmake --build --preset windows-everything
+
+      - name: Test (offscreen Qt platform)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --preset windows-everything --parallel 4
+
+      # The optional suites ran at all: the step above passes just as well when
+      # an option was dropped from the preset and its tests were never built.
+      # `--no-tests=error` turns "selected nothing" red.
+      - name: The tui suite was built and ran
+        if: "!cancelled()"
+        run: ctest --preset windows-everything -L tui --no-tests=error
+
+      - name: Capture a failure excerpt for the issue filer
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "Job: Windows / all optional features (nightly, clang-cl)"
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Commit: ${{ github.sha }}"
+            if [ -f build/windows-everything/Testing/Temporary/LastTestsFailed.log ]; then
+              echo "Failed tests:"
+              cat build/windows-everything/Testing/Temporary/LastTestsFailed.log
+            fi
+          } > "$RUNNER_TEMP/failure-excerpt-windows-all-features.txt"
+
+      - name: Upload failure excerpt
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-excerpt-windows-all-features
+          path: ${{ runner.temp }}/failure-excerpt-windows-all-features.txt
           retention-days: 7
 
   # ── Tracy capture: the profiler zones fire ────────────────────────────
@@ -1045,7 +1170,7 @@ jobs:
   # same auth every workflow already has; no new secret.
   reconcile-issues:
     name: File or close issues for tonight's result
-    needs: [valgrind, linux-all-features, tracy-capture, install-export, install-export-selftest, linux-qt, ladder-sanitizers, benchmarks]
+    needs: [valgrind, linux-all-features, windows-all-features, tracy-capture, install-export, install-export-selftest, linux-qt, ladder-sanitizers, benchmarks]
     if: always() && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     permissions:
@@ -1077,6 +1202,9 @@ jobs:
           gh label create "nightly-check:all-features" --repo "$REPO" \
             --description "Auto-filed by nightly-slow-checks.yml for the all-optional-features leg" \
             --color BFDADC 2>/dev/null || true
+          gh label create "nightly-check:windows-all-features" --repo "$REPO" \
+            --description "Auto-filed by nightly-slow-checks.yml for the Windows all-optional-features leg" \
+            --color BFDADC 2>/dev/null || true
           gh label create "nightly-check:tracy-capture" --repo "$REPO" \
             --description "Auto-filed by nightly-slow-checks.yml for the Tracy capture leg" \
             --color BFDADC 2>/dev/null || true
@@ -1104,6 +1232,7 @@ jobs:
           SHA: ${{ github.sha }}
           VALGRIND_RESULT: ${{ needs.valgrind.result }}
           ALL_FEATURES_RESULT: ${{ needs.linux-all-features.result }}
+          WINDOWS_ALL_FEATURES_RESULT: ${{ needs.windows-all-features.result }}
           TRACY_CAPTURE_RESULT: ${{ needs.tracy-capture.result }}
           INSTALL_EXPORT_RESULT: ${{ needs.install-export.result }}
           INSTALL_EXPORT_SELFTEST_RESULT: ${{ needs.install-export-selftest.result }}
@@ -1190,6 +1319,8 @@ jobs:
             "/tmp/excerpts/failure-excerpt-valgrind.txt"
           reconcile_one "nightly-check:all-features" "Linux / all optional features" "$ALL_FEATURES_RESULT" \
             "/tmp/excerpts/failure-excerpt-all-features-clang.txt"
+          reconcile_one "nightly-check:windows-all-features" "Windows / all optional features" \
+            "$WINDOWS_ALL_FEATURES_RESULT" "/tmp/excerpts/failure-excerpt-windows-all-features.txt"
           reconcile_one "nightly-check:tracy-capture" "Tracy capture" "$TRACY_CAPTURE_RESULT" \
             "/tmp/excerpts/failure-excerpt-tracy-capture.txt"
           reconcile_one "nightly-check:install-export" "find_package(morph CONFIG) consumability" \
