@@ -96,6 +96,7 @@ struct LimitsFile {
     std::optional<std::size_t> maxConversationsPerPrincipal;
     std::optional<std::size_t> maxMessagesPerConversation;
     std::optional<std::size_t> maxTextBytes;
+    std::optional<std::size_t> maxContextBytes;
     std::optional<std::size_t> maxToolResultBytes;
     std::optional<std::size_t> maxConversationBytes;
     std::optional<std::size_t> maxProposalBytes;
@@ -220,6 +221,7 @@ struct ConfigFile {
     apply(limits.maxMessagesPerConversation, config.limits.maxMessagesPerConversation, "maxMessagesPerConversation",
           problem);
     apply(limits.maxTextBytes, config.limits.maxTextBytes, "maxTextBytes", problem);
+    apply(limits.maxContextBytes, config.limits.maxContextBytes, "maxContextBytes", problem);
     apply(limits.maxToolResultBytes, config.limits.maxToolResultBytes, "maxToolResultBytes", problem);
     apply(limits.maxConversationBytes, config.limits.maxConversationBytes, "maxConversationBytes", problem);
     apply(limits.maxProposalBytes, config.limits.maxProposalBytes, "maxProposalBytes", problem);

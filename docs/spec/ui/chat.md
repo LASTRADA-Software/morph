@@ -39,7 +39,11 @@ event with turn id 0 and drops it. Like a turn's events it is a hint: the client
 A `TurnRequest` describes where the person is, and is a hint about what they mean. It grants nothing, because every
 action it leads to is checked under the envelope's session. Its `title` is the screen's title as the person sees it
 (`DocumentScreenHost::chatContext` reads it from the screen's head), and the system text tells the model that the person
-knows the record by that name, so it speaks of "Sample 16/1" and not of a key or an internal number.
+knows the record by that name, so it speaks of "Sample 16/1" and not of a key or an internal number. The screen id,
+identity, title, params and models all go into the system text on every round, so the server refuses a turn whose context
+is over `ChatLimits::maxContextBytes` (32 KiB), counted as the bytes of those strings and of each model's path, alias, type
+and primary key, with 8 bytes per model for its instance id. That also bounds the schema reads a turn makes, one per
+distinct model type.
 
 **What a turn reports.** A tool call carries the call's arguments (JSON text, cut like a result's short form) and
 whether it ran, in `ToolStep` and in its `tool` event. A round's text is not glued to the last one's: `TurnState::text`

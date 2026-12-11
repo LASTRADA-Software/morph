@@ -47,6 +47,10 @@ struct ChatLimits {
     std::size_t maxMessagesPerConversation = 200;
     /// @brief The longest text one turn may carry.
     std::size_t maxTextBytes = std::size_t{64} * 1024;
+    /// @brief The most a turn may say about where the person is: its screen id, identity, title and params, and each
+    ///        model's path, alias, type and primary key with 8 bytes for its instance id, together. All of it goes
+    ///        into the system text on every round, so it is bounded like the text.
+    std::size_t maxContextBytes = std::size_t{32} * 1024;
     /// @brief The most of one tool's result the model is given; past it the result is cut, and the model told.
     std::size_t maxToolResultBytes = std::size_t{64} * 1024;
     /// @brief The most one conversation holds; past it the oldest messages are dropped. Without it, one large result

@@ -1959,3 +1959,49 @@ TEST_CASE("a_turn_stopped_before_any_call_of_its_first_round_ran_leaves_no_trace
     REQUIRE(messages.size() == 1);
     CHECK(messages.at(0).text == "next");
 }
+
+// Everything a turn says about where the person is goes into the system text on every round, so all of it is bounded
+// like the text: the screen id, identity, title and params, and each model's path, alias, type and primary key with 8
+// bytes for its instance id, together. The bound is checked at its value and one byte past it in each field.
+TEST_CASE("a_turns_context_is_bounded_in_every_field_the_client_sends", "[chat][service]") {
+    chat::ChatLimits limits;
+    limits.maxContextBytes = 100;
+    Rig rig{limits};
+    auto const cid = rig.gui();
+    auto const id = rig.instance(cid);
+    // "notes" and one model of "/models/notes", "notes", "Chat_Notes" and an instance id: 41 bytes.
+    auto atTheBound = Rig::turnOn(id, "hi");
+    atTheBound.title = std::string(100 - 41, 't');
+    rig.fake->script(chat::Response{.text = "ok", .calls = {}, .opaque = {}});
+    CHECK(rig.finished(rig.start(atTheBound, cid), cid).status == chat::TurnStatus::Done);
+
+    auto const refused = [&](std::function<void(chat::TurnRequest&)> const& grow) {
+        auto request = atTheBound;
+        grow(request);
+        auto const reply = rig.startRaw(request, cid);
+        CHECK(reply.message.contains("context"));
+        return reply.kind == "err";
+    };
+    CHECK(refused([](chat::TurnRequest& request) { request.title += 't'; }));
+    CHECK(refused([](chat::TurnRequest& request) { request.screenId += 's'; }));
+    CHECK(refused([](chat::TurnRequest& request) { request.identity = "i"; }));
+    CHECK(refused([](chat::TurnRequest& request) { request.paramsJson = "p"; }));
+    CHECK(refused([](chat::TurnRequest& request) { request.models.front().path += 'p'; }));
+    CHECK(refused([](chat::TurnRequest& request) { request.models.front().alias += 'a'; }));
+    CHECK(refused([](chat::TurnRequest& request) { request.models.front().modelType += 'm'; }));
+    CHECK(refused([](chat::TurnRequest& request) { request.models.front().primary = "k"; }));
+    CHECK(refused([](chat::TurnRequest& request) { request.models.push_back({}); }));
+    CHECK(rig.fake->calls() == 1);
+}
+
+// The default bound refuses what the envelope cap alone would let through: a title and params of half a megabyte each.
+TEST_CASE("a_turn_with_a_huge_title_and_params_is_refused_under_the_default_bound", "[chat][service]") {
+    Rig rig;
+    auto const cid = rig.gui();
+    auto const id = rig.instance(cid);
+    auto request = Rig::turnOn(id, "hi");
+    request.title = std::string(std::size_t{512} * 1024, 't');
+    request.paramsJson = R"({"p":")" + std::string(std::size_t{512} * 1024, 'p') + R"("})";
+    CHECK(rig.startRaw(request, cid).kind == "err");
+    CHECK(rig.fake->calls() == 0);
+}
