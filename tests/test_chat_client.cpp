@@ -3,6 +3,7 @@
 // The client's side of a chat: what it sends, what it shows, and how it recovers what an event lost.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cstdint>
 #include <expected>
@@ -397,6 +398,40 @@ TEST_CASE("an_acceptance_after_the_chat_ended_starts_nothing", "[chat][client]")
     CHECK_FALSE(rig.client.running());
     CHECK(rig.fakeExchange.count(chat::kStateKind) == 0);
     CHECK(rig.client.entries().empty());
+}
+
+// A turn's start can still be unanswered when the client lets the turn go - on a reconnect or on `end` - and the
+// person then starts the next one. Whatever answers the earlier start, failure or acceptance, belongs to that turn.
+TEST_CASE("a_late_answer_to_an_earlier_turns_start_leaves_the_next_turn_alone", "[chat][client]") {
+    bool const reconnect = GENERATE(true, false);
+    bool const lateFailure = GENERATE(true, false);
+    CAPTURE(reconnect, lateFailure);
+    Rig rig;
+    rig.client.send(turnOn("s", "1", "first"));
+    if (reconnect) {
+        rig.client.reconnected();
+    } else {
+        rig.client.end(nullptr);
+    }
+    rig.client.send(turnOn("s", "1", "second"));
+    REQUIRE(rig.client.running());
+    auto const statesBefore = rig.fakeExchange.count(chat::kStateKind);
+
+    if (lateFailure) {
+        rig.fakeExchange.answer(chat::kTurnKind, std::unexpected(std::string{"the connection was lost"}));
+    } else {
+        rig.fakeExchange.ok(chat::kTurnKind, chat::writeMessage(chat::TurnAccepted{.turnId = 5}));
+    }
+    CHECK(rig.client.running());
+    CHECK(rig.fakeExchange.count(chat::kStateKind) == statesBefore);
+    CHECK(rig.shown().back() == "user:second");
+
+    rig.fakeExchange.ok(chat::kTurnKind, chat::writeMessage(chat::TurnAccepted{.turnId = 8}));
+    CHECK(rig.client.running());
+    REQUIRE(rig.fakeExchange.count(chat::kStateKind) == statesBefore + 1);
+    auto const read = chat::readStateRequest(rig.fakeExchange.sent.back().request.body);
+    REQUIRE(read.has_value());
+    CHECK(read->turnId == 8);
 }
 
 // Mutation: read the reply's message when there is no reply.
