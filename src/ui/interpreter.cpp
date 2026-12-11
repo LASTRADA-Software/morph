@@ -2669,6 +2669,12 @@ MutationRuntime::MutationRuntime(MutationDecl const& decl, RtScope& scope, Model
 
 MutationRuntime::~MutationRuntime() {
     *_alive = false;
+    if (_decl->concurrency == Concurrency::Latest) {
+        try {
+            dropSuperseded();
+        } catch (...) {  // NOLINT(bugprone-empty-catch): a destructor has no one to report to.
+        }
+    }
     // A run whose reply will now never be read is no longer pending.
     if (int const running = _inFlight.peek(); running > 0) {
         _core->addPending(-running);
@@ -2718,16 +2724,20 @@ void MutationRuntime::send(std::shared_ptr<Run> const& run) {
         return;
     }
     std::weak_ptr<bool> const alive = _alive;
+    // Once the mutation is gone a reply still settles the run's layers. The session outlives every screen, and the
+    // layers are only reached through entries it still holds.
+    Session* const session = &_core->session;
     try {
         auto completion = channel->execute(_decl->action, canonicalJson(run->body),
                                            CallOptions{.queueOffline = _decl->offlineQueue});
         completion
-            .then([this, alive, run](std::string const& reply) {
-                if (alive.expired()) {
-                    return;
-                }
+            .then([this, alive, session, run](std::string const& reply) {
                 auto json = parseJson(reply);
                 auto value = json ? valueFromJson(*json) : std::unexpected(json.error());
+                if (alive.expired()) {
+                    settleLayers(*session, *run, value.has_value());
+                    return;
+                }
                 if (!value) {
                     settle(run, std::nullopt,
                            std::make_exception_ptr(
@@ -2736,10 +2746,12 @@ void MutationRuntime::send(std::shared_ptr<Run> const& run) {
                 }
                 settle(run, std::move(*value), nullptr);
             })
-            .onError([this, alive, run](std::exception_ptr const& error) {
-                if (!alive.expired()) {
-                    settle(run, std::nullopt, error);
+            .onError([this, alive, session, run](std::exception_ptr const& error) {
+                if (alive.expired()) {
+                    settleLayers(*session, *run, false);
+                    return;
                 }
+                settle(run, std::nullopt, error);
             });
     } catch (...) {
         settle(run, std::nullopt, std::current_exception());
@@ -2772,11 +2784,15 @@ void MutationRuntime::applyOptimistic(Run& run) {
     entry->layers.push_back(OptimisticLayer{
         .run = run.sessionRun, .at = _decl->optimistic->at, .key = std::move(key), .with = std::move(with)});
     _scope->core.session.showLayers(*entry);
-    run.layered.push_back(std::move(entry));
+    run.layered.push_back(entry);
 }
 
 void MutationRuntime::settleLayers(Session& session, Run& run, bool confirmed) {
-    for (std::shared_ptr<CacheEntry> const& entry : run.layered) {
+    for (std::weak_ptr<CacheEntry> const& held : run.layered) {
+        std::shared_ptr<CacheEntry> const entry = held.lock();
+        if (!entry) {
+            continue;
+        }
         auto const own = [&](OptimisticLayer const& layer) { return layer.run == run.sessionRun; };
         if (confirmed) {
             Value value = entry->confirmed;
