@@ -2208,6 +2208,15 @@ private:
         return scopeIter != _connectionScopes.end() && scopeIter->second.contains(mid);
     }
 
+    /// @brief Whether `releaseScoped(mid, cid)` would destroy @p mid. On the server strand.
+    /// @param mid Instance asked about.
+    /// @param cid Connection whose reference would be dropped; `0` for unscoped.
+    /// @return `true` if @p cid holds a reference to the live @p mid and it is the instance's last one.
+    [[nodiscard]] bool releaseDestroys(::morph::exec::detail::ModelId mid, ConnectionId cid) const {
+        const auto* inst = _instances.find(mid);
+        return inst != nullptr && scopeHolds(mid, cid) && inst->attachCount <= 1;
+    }
+
     /// @brief Records a new attachment of @p mid to @p cid. On the server strand.
     /// @param mid Instance being attached.
     /// @param cid Connection attaching it; `0` for unscoped (records nothing).
@@ -2288,9 +2297,10 @@ private:
     /// @param releaseCurrent Instance to release once the target is confirmed
     ///                       acquired or about to be created (an `attach`
     ///                       re-point), or `ModelId{0}`. A throwing construction
-    ///                       never touches it. It is released before the
-    ///                       `maxLiveModels` admission check, so a sole holder's
-    ///                       release frees the slot the re-point itself needs.
+    ///                       never touches it. The `maxLiveModels` admission
+    ///                       counts the slot its release would free, so a sole
+    ///                       holder's re-point can reuse it; a refused re-point
+    ///                       never releases it.
     void acquireSharedInstance(const ::morph::wire::Envelope& env, const std::function<void(std::string)>& reply,
                                ConnectionId cid, ::morph::exec::detail::ModelId releaseCurrent) {
         detail::DirectoryKey dirKey{env.typeId, env.primary};
@@ -2320,13 +2330,18 @@ private:
             return;
         }
         ::morph::exec::detail::ModelId const fresh{nextOpaqueId()};
-        if (releaseCurrent.v != 0U) {
-            releaseScoped(releaseCurrent, cid);
-        }
+        // Admission counts the slot the re-point's own release would free, and
+        // the release happens only once admitted: a refused re-point leaves the
+        // caller holding what it held, as the client, told the attach failed,
+        // believes it does.
         LimitPolicy const& limits = _config.limits;
-        if (limits.maxLiveModels != 0 && _instances.size() >= limits.maxLiveModels) {
+        std::size_t const freed = releaseCurrent.v != 0U && releaseDestroys(releaseCurrent, cid) ? 1U : 0U;
+        if (limits.maxLiveModels != 0 && _instances.size() - freed >= limits.maxLiveModels) {
             reply(::morph::wire::encode(::morph::wire::makeErr("too many models", env.callId)));
             return;
+        }
+        if (releaseCurrent.v != 0U) {
+            releaseScoped(releaseCurrent, cid);
         }
         if (!noteScopeAttach(fresh, cid)) {
             reply(::morph::wire::encode(::morph::wire::makeErr("connection closed", env.callId)));

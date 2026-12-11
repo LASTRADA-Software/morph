@@ -310,7 +310,10 @@ lets a peer ignore a field it does not understand.
   primary without tearing down and recreating it, returning the target
   `ModelId`. Semantically a `deregister` + `register` pair, made atomic so a
   re-pointing handler cannot lose its slot to `LimitPolicy::maxLiveModels` in
-  between.
+  between. Atomic both ways: when the target must be created, admission counts
+  the slot the caller's release would free (it frees one only when the caller
+  holds the last reference to its current instance), and a re-point refused at
+  the cap releases nothing, so the caller still holds the instance it had.
 - **The `assign` request.** Files an already-live, still-anonymous `modelId`
   under a primary key, in place. This is what makes a result-sourced key work
   without losing state: an action that creates its own entity runs on a
