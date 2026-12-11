@@ -187,6 +187,17 @@ void QtWebSocketServer::onNewConnection() {
         socket->deleteLater();
         return;
     }
+    // Qt reassembles a whole message before onTextMessage sees it, and its own limit is close to 2 GiB, so the check
+    // there alone would let one message make this server hold far more than the cap. Twice the cap, and not the cap,
+    // because the check counts UTF-8 bytes of the reassembled text: a message somewhat over the cap still reaches it
+    // and gets an err reply its caller can match, while a larger one is closed (1009) as it arrives.
+    {
+        quint64 const qtMessageMax = QWebSocket::maxIncomingMessageSize();
+        quint64 const messageLimit =
+            _cfg.maxMessageBytes > qtMessageMax / 2 ? qtMessageMax : quint64{_cfg.maxMessageBytes} * 2;
+        socket->setMaxAllowedIncomingMessageSize(messageLimit);
+        socket->setMaxAllowedIncomingFrameSize(std::min(messageLimit, QWebSocket::maxIncomingFrameSize()));
+    }
     connect(socket, &QWebSocket::textMessageReceived, this, &QtWebSocketServer::onTextMessage);
     connect(socket, &QWebSocket::disconnected, this, &QtWebSocketServer::onDisconnected);
     connect(socket, &QWebSocket::bytesWritten, this, &QtWebSocketServer::onBytesWritten);
