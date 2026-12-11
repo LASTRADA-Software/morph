@@ -625,6 +625,43 @@ TEST_CASE("equation() - unary negation of a sub-expression parenthesises", "[qua
     CHECK((-a).equation()[0] == R"(-"a")");
 }
 
+// A quantity whose payload is replaced from outside its arithmetic -- decoded into, or assigned -- holds a value its
+// recorded derivation does not lead to. It renders as that value, and arithmetic on it starts from that value.
+TEST_CASE("equation() - a payload replaced by a wire read or an assignment drops the derivation it no longer has",
+          "[quantity][equation]") {
+    SECTION("decoded into a quantity that had a derivation") {
+        Kilowatt power = Kilowatt::fromDouble(3.0) + Kilowatt::fromDouble(4.0);
+        REQUIRE(power.equation().size() == 3);
+        REQUIRE_FALSE(glz::read_json(power, R"({"num":5,"den":1,"dp":3})"));
+        CHECK(std::format("{}", power) == "5kW");
+        CHECK(power.equation() == std::vector<std::string>{"5"});
+        CHECK((power + Kilowatt::fromDouble(1.0)).equation() ==
+              std::vector<std::string>{"5 + 1", "    = 5 + 1", "    = 6"});
+    }
+    SECTION("decoded into a leaf") {
+        Kilowatt leaf = Kilowatt::fromDouble(3.0);
+        REQUIRE_FALSE(glz::read_json(leaf, R"({"num":5,"den":1,"dp":3})"));
+        CHECK(leaf.equation() == std::vector<std::string>{"5"});
+    }
+    SECTION("decoded into an empty quantity") {
+        Kilowatt fresh;
+        REQUIRE_FALSE(glz::read_json(fresh, R"({"num":5,"den":1,"dp":3})"));
+        CHECK(fresh.equation() == std::vector<std::string>{"5"});
+    }
+    SECTION("assigned to the payload directly") {
+        Kilowatt power = Kilowatt::fromDouble(3.0) + Kilowatt::fromDouble(4.0);
+        power.payload = Rational{Numerator{5}, Denominator{1}, DecimalPlaces{3}};
+        CHECK(power.equation() == std::vector<std::string>{"5"});
+    }
+    SECTION("decoded the same value it already held keeps its derivation") {
+        Kilowatt power = Kilowatt::fromDouble(3.0) + Kilowatt::fromDouble(4.0);
+        auto const written = glz::write_json(power);
+        REQUIRE(written.has_value());
+        REQUIRE_FALSE(glz::read_json(power, *written));
+        CHECK(power.equation() == std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    }
+}
+
 TEST_CASE("equation() - two reused values produce a two-line legend", "[quantity][equation]") {
     auto a = KilowattHour::fromDouble(6.0).named("a");
     auto b = KilowattHour::fromDouble(2.0).named("b");

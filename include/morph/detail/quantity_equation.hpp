@@ -473,7 +473,10 @@ std::vector<std::string> Quantity<U, DeclaredDecimals>::equation(std::size_t max
     if (maxSteps == 0) {
         return {detail::formatOptional(payload)};
     }
-    const detail::ASTNode* root = _ctx.node.get();
+    // A payload replaced from outside -- decoded into, or assigned -- no longer matches its recorded derivation,
+    // and is shown as the value it is.
+    auto const derivation = MORPH_Q_NODE(*this);
+    const detail::ASTNode* root = derivation.get();
     if (root == nullptr) {
         return {detail::formatOptional(payload)};
     }

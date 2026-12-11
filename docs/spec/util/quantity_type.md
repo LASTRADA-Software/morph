@@ -631,7 +631,12 @@ substitution/result/legend lines):
 - an **engaged value with no recorded derivation node** — one materialised
   directly (the wire codec writing `payload`, or direct assignment to the public
   `payload` member), bypassing the value constructors that call `recordLeaf()` →
-  its formatted value;
+  its formatted value. That includes a quantity that **had** a derivation when
+  its payload was replaced that way: a node counts only while the value it
+  records (its leaf value, or its step's result) and that value's decimal
+  places are the payload's. Once they differ the node describes a value the
+  quantity no longer holds, so `equation()` ignores it, and an operation that
+  takes the quantity as an operand records it as a value with no derivation;
 - a value whose **root is a bare unit conversion** (a `static_cast` / implicit
   conversion never further operated on, and left unnamed) → its formatted
   (converted) value — a lone `convert` node is treated as an atom;
