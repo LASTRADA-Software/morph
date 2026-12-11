@@ -573,6 +573,53 @@ TEST_CASE(
     removeDbFiles(dbPath);
 }
 
+// ── The path reaches SQLite as UTF-8 ─────────────────────────────────────────
+//
+// SQLite takes UTF-8 file names. A path converted any other way (the active
+// code page, on Windows) names a different file, or cannot be converted at
+// all. The directory name is fixed here, not derived from the host, and mixes
+// a character most single-byte code pages hold, one only some do, and one
+// none does.
+
+TEST_CASE("morph::offline::SqliteOfflineQueue: a non-ASCII path opens the file at that path", "[sqlite]") {
+    std::filesystem::path const dir =
+        std::filesystem::temp_directory_path() / std::filesystem::path{u8"morph_sqlite_caf\u00e9_\u0416_\u65e5\u672c"};
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    std::filesystem::path const dbPath = dir / std::filesystem::path{u8"queue_\u00e9\u65e5.db"};
+
+    std::vector<std::filesystem::path> syncedPaths;
+    morph::core::FileIoOps ioOps;
+    ioOps.syncPath = [&syncedPaths](const std::filesystem::path& syncDir) {
+        syncedPaths.push_back(syncDir);
+        return 0;
+    };
+    uint64_t itemId = 0;
+    {
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath, std::nullopt, ioOps};
+        itemId = queue.enqueue("payload", "K1");
+    }
+    CHECK(std::filesystem::exists(dbPath));
+    // The directory SQLite reports back is the same one, decoded the same way.
+    REQUIRE(syncedPaths.size() == 1);
+    CHECK(syncedPaths[0] == dir);
+    // Nothing was created under another name beside it.
+    std::vector<std::filesystem::path> created;
+    for (const auto& entry : std::filesystem::directory_iterator{dir}) {
+        if (entry.path().extension() == ".db") {
+            created.push_back(entry.path().filename());
+        }
+    }
+    CHECK(created == std::vector<std::filesystem::path>{dbPath.filename()});
+    {
+        morph::offline::SqliteOfflineQueue const reopened{morph::testing::storageOwner(), dbPath};
+        auto const items = reopened.drain();
+        REQUIRE(items.size() == 1);
+        CHECK(items[0].id == itemId);
+    }
+    std::filesystem::remove_all(dir);
+}
+
 // ── Durability PRAGMAs ───────────────────────────────────────
 //
 // journal_mode=WAL, synchronous=FULL, and busy_timeout are all set at

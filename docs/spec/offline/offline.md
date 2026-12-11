@@ -632,6 +632,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_queue_idem
 system clock by default; borrowed, so it must outlive the queue). Nothing in the
 queue reads it back; it is there for a human or a tool inspecting the database.
 
+**The path reaches SQLite as UTF-8.** `sqlite3_open()` takes a UTF-8 file
+name, so the constructor passes `path.u8string()`, never `path.string()`: on
+Windows `string()` converts to the active ANSI code page, which opens a
+differently named file for a non-ASCII path, or throws `std::system_error` for
+a character the code page cannot hold. The name read back from
+`sqlite3_db_filename` is decoded as UTF-8 the same way.
+
 Construction never leaks the SQLite connection: once `sqlite3_open()` has
 succeeded, a failure in one of the schema-setup statements above closes `_db`
 before rethrowing, rather than leaving a live handle behind with no
