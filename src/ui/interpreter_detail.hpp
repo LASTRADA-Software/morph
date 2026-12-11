@@ -163,6 +163,17 @@ void headCommandLists(Document const& doc, std::vector<Commands const*>& lists);
 // NOLINTNEXTLINE(misc-no-recursion): one level per path segment
 [[nodiscard]] Value withPath(Value const& base, std::span<std::string const> path, Value value);
 
+/// @brief The value state holds after a write, when its type admits it: the one check every write to state makes (a
+///        `set`, with or without a path, and `AppRoot::setState`). A path writes into a record, so below state of
+///        another type it gives a value the type does not admit.
+/// @param type    The state's declared type; `any` admits every value.
+/// @param current The state's value now.
+/// @param path    The members below the state written; empty for the state itself.
+/// @param value   The value written.
+/// @return The new value, or nothing when the type does not admit it.
+[[nodiscard]] std::optional<Value> admittedWrite(Type const& type, Value const& current,
+                                                 std::span<std::string const> path, Value value);
+
 /// @brief A row's identity for `patch` and `optimistic`: its `id` field.
 /// @param row The row.
 /// @return The `id` field, or `null`.

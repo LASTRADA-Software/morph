@@ -700,3 +700,27 @@ TEST_CASE("ui document: a literal a typed state's type does not admit is refused
         CHECK(loads(asSet) == item.admitted);
     }
 }
+
+TEST_CASE("ui document: a set with a path writes below state that is a record or untyped, and below nothing else",
+          "[ui][document]") {
+    auto const reason = [](std::string const& state, std::string const& target) {
+        std::string const text = R"({"vocab": "ui/1", "id": "s", "state": {)" + state + R"(},
+          "view": {"kind": "column", "children": [
+            {"kind": "textInput", "id": "note"},
+            {"kind": "button", "label": "a", "onClick": [{"set": ")" +
+                                 target + R"(", "value": 2}]}]}})";
+        auto const loaded = loadDocumentText(text);
+        return loaded.has_value() ? std::string{"<loaded>"} : loaded.error().reason;
+    };
+    CHECK(reason(R"("count": {"type": "int", "init": 1})", "count.x") ==
+          "`count` is int; a `set` with a path writes into a record");
+    CHECK(reason(R"("xs": {"type": "list<int>", "init": {"lit": []}})", "xs.x") ==
+          "`xs` is list<int>; a `set` with a path writes into a record");
+    CHECK(reason(R"("count": {"type": "int?", "init": null})", "count.x.y") ==
+          "`count` is int?; a `set` with a path writes into a record");
+    CHECK(reason(R"("draft": {"type": "record?", "init": null})", "draft.x") == "<loaded>");
+    CHECK(reason(R"("draft": {"type": "record", "init": {"lit": {}}})", "draft.x.y") == "<loaded>");
+    CHECK(reason(R"("loose": {"init": 1})", "loose.x") == "<loaded>");
+    CHECK(reason(R"("count": {"type": "int", "init": 1})", "note.anything") ==
+          "`set` writes an input's draft whole; `note` takes no path");
+}

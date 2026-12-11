@@ -5761,12 +5761,19 @@ private:
                 refuse(cmd.path,
                        "`set` writes state or an input's draft; `" + head + "` is a " + entry.element->kind + hint);
             }
+            if (segments->size() > 1) {
+                refuse(cmd.path, "`set` writes an input's draft whole; `" + head + "` takes no path");
+            }
             return;
         }
         auto const type = derivedType(entry, head);
         // A state with a declared type takes only values of it; one without is compared by kind with the type its
         // init gives.
         bool const declared = entry.derivedFrom == nullptr;
+        // A path writes into a record, so it goes below state that holds one or whose type is not known.
+        if (type && declared && segments->size() > 1 && !type->isAny() && type->kind != TypeKind::Record) {
+            refuse(cmd.path, "`" + head + "` is " + type->name() + "; a `set` with a path writes into a record");
+        }
         if (type && segments->size() == 1 &&
             !(declared ? fitsDeclared(*type, *cmd.value, value) : compatible(*type, value))) {
             refuse(cmd.value->path, "`" + head + "` is " + type->name() + "; the value is " + value.name());
