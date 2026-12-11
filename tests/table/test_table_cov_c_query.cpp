@@ -4,6 +4,7 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -655,4 +656,55 @@ TEST_CASE("a measure's decimal places come from a power-of-ten denominator", "[c
     CHECK(read(5, 0).amount == morph::math::Rational{});
     CHECK(read(5, -2).amount == morph::math::Rational{});
     CHECK(read(5, 10).unit == "kg");
+}
+
+// A key's decimal places are those of its operands: a quantity's canonical amount, `amount * toCanonical`, may need
+// more places than either. Each value is listed to every place it has, shows as its cell does, and filters back to
+// its own rows; a decimal that needs more places than it carries is listed exactly too.
+TEST_CASE("a decimal or quantity distinct value filters back to its own rows", "[covc][table][query]") {
+    struct Case {
+        char const* name;
+        ColumnKind kind;
+        std::vector<Cell> cells;
+        std::vector<std::string> operands;
+        std::vector<std::string> texts;
+    };
+    // 1.5 g and 2 g in a column whose canonical unit is kg: 0.0015 and 0.002.
+    Case const quantity{
+        .name = "quantity",
+        .kind = ColumnKind::Quantity,
+        .cells = {Cell{QuantityCell{.amount = dec("1.5"), .toCanonical = dec("0.001")}},
+                  Cell{QuantityCell{.amount = dec("2"), .toCanonical = dec("0.001")}}},
+        .operands = {"0.0015", "0.002"},
+        .texts = {"1.5", "2"},
+    };
+    // 1/8 carried at one place shows as the cell does, and is listed by its exact value.
+    Case const decimal{
+        .name = "decimal",
+        .kind = ColumnKind::Decimal,
+        .cells = {Cell{morph::math::Rational{morph::math::Numerator{1}, morph::math::Denominator{8},
+                                             morph::math::DecimalPlaces{1}}},
+                  Cell{dec("0.13")}},
+        .operands = {"0.125", "0.13"},
+        .texts = {displayText(Cell{morph::math::Rational{morph::math::Numerator{1}, morph::math::Denominator{8},
+                                                         morph::math::DecimalPlaces{1}}}),
+                  "0.13"},
+    };
+    for (Case const& one : {quantity, decimal}) {
+        CAPTURE(one.name);
+        auto const source = tabletest::column(one.kind, one.cells);
+        auto const values = distinctValues(*source, TableQuery{}, DistinctRequest{.column = "c"});
+        REQUIRE(values);
+        REQUIRE(values->values.size() == 2);
+        for (std::size_t at = 0; at < 2; ++at) {
+            CHECK(values->values[at].operand == one.operands[at]);
+            CHECK(values->values[at].text == one.texts[at]);
+            TableQuery picked;
+            picked.filters.columns["c"] = ColumnFilter{
+                .combine = Combine::Any, .include = {oneOfValues({values->values[at].operand})}, .exclude = {}};
+            auto const page = apply(*source, picked);
+            REQUIRE(page);
+            CHECK(page->rows == std::vector<std::size_t>{at});
+        }
+    }
 }
