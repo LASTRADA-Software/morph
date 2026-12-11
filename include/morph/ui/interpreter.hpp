@@ -1990,7 +1990,10 @@ private:
     void settle(std::shared_ptr<Run> const& run, std::optional<Value> reply, std::exception_ptr const& error);
     void next(std::string const& serialKey);
     void applyOptimistic(Run& run);
-    void dropLayers(Run& run);
+    /// Folds the run's layers into the confirmed values (@p confirmed) or removes them.
+    static void settleLayers(Session& session, Run& run, bool confirmed);
+    /// A latest mutation's runs other than the newest: their replies are never applied, so their layers go.
+    void dropSuperseded();
 
     MutationDecl const* _decl;
     RtScope* _scope;
@@ -2006,6 +2009,8 @@ private:
     std::uint64_t _latest = 0;
     std::map<std::string, std::deque<std::shared_ptr<Run>>, std::less<>> _queues;
     std::set<std::string, std::less<>> _busy;
+    /// The runs sent and not yet settled, oldest first.
+    std::vector<std::shared_ptr<Run>> _sent;
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
 };
 

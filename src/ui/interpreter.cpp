@@ -2706,6 +2706,7 @@ void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, 
 void MutationRuntime::send(std::shared_ptr<Run> const& run) {
     run->id = ++_runs;
     _latest = run->id;
+    _sent.push_back(run);
     run->sessionRun = _core->session.nextRunId();
     for (RunObserver* const observer : _core->session.runObservers()) {
         observer->started(RunStarted{.run = run->sessionRun, .action = _decl->action, .body = run->body});
@@ -2774,12 +2775,34 @@ void MutationRuntime::applyOptimistic(Run& run) {
     run.layered.push_back(std::move(entry));
 }
 
-void MutationRuntime::dropLayers(Run& run) {
-    for (auto const& entry : run.layered) {
-        std::erase_if(entry->layers, [&](OptimisticLayer const& layer) { return layer.run == run.sessionRun; });
-        _scope->core.session.showLayers(*entry);
+void MutationRuntime::settleLayers(Session& session, Run& run, bool confirmed) {
+    for (std::shared_ptr<CacheEntry> const& entry : run.layered) {
+        auto const own = [&](OptimisticLayer const& layer) { return layer.run == run.sessionRun; };
+        if (confirmed) {
+            Value value = entry->confirmed;
+            for (OptimisticLayer const& layer : entry->layers) {
+                if (own(layer)) {
+                    if (auto patched = patchRows(value, layer.at, layer.key, layer.with)) {
+                        value = std::move(*patched);
+                    }
+                }
+            }
+            std::erase_if(entry->layers, own);
+            session.confirm(*entry, value);
+        } else {
+            std::erase_if(entry->layers, own);
+            session.showLayers(*entry);
+        }
     }
     run.layered.clear();
+}
+
+void MutationRuntime::dropSuperseded() {
+    for (std::shared_ptr<Run> const& run : _sent) {
+        if (run->id != _latest) {
+            settleLayers(_core->session, *run, false);
+        }
+    }
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per outcome a reply can have.
@@ -2800,26 +2823,18 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
     Value delivered;
     bool succeeded = false;
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per outcome a reply can have.
+    std::erase(_sent, run);
     core.runtime().batch([&] {
         _inFlight.set(_inFlight.peek() - 1);
         _core->addPending(-1);
+        // A reply that is applied confirms the run's optimistic writes; one a newer run superseded confirms nothing.
+        // Once a latest mutation's newest run settles, no older reply will be applied, so their writes go too.
+        settleLayers(session, *run, reply && applied);
+        if (applied && _decl->concurrency == Concurrency::Latest) {
+            dropSuperseded();
+        }
         if (reply) {
             succeeded = true;
-            // The run's optimistic writes are confirmed by the reply: they become part of the confirmed rows.
-            for (auto const& entry : run->layered) {
-                Value confirmed = entry->confirmed;
-                for (OptimisticLayer const& layer : entry->layers) {
-                    if (layer.run == run->sessionRun) {
-                        if (auto patched = patchRows(confirmed, layer.at, layer.key, layer.with)) {
-                            confirmed = std::move(*patched);
-                        }
-                    }
-                }
-                std::erase_if(entry->layers,
-                              [&](OptimisticLayer const& layer) { return layer.run == run->sessionRun; });
-                session.confirm(*entry, confirmed);
-            }
-            run->layered.clear();
             std::vector<std::string> secret;
             if (session.options().catalog.action) {
                 if (auto const info = session.options().catalog.action(_decl->action)) {
@@ -2844,7 +2859,6 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
             }
             return;
         }
-        dropLayers(*run);
         std::string const kind = session.classify(error);
         if (applied) {
             _error.set(Value{failureText(error)});
