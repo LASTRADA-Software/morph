@@ -61,6 +61,28 @@ If the verdict is `invalid` or `wrong-layer`, **say what would change your
 mind**. A closed issue with a falsifiable re-open condition is useful; one
 closed by assertion is not.
 
+### 6. For a real defect, say why the tests missed it
+
+For every `valid` or `rescope` defect, find the existing tests for the code
+and state why they did not catch it, on a line of its own:
+
+```
+**Escape:** <category> — <one sentence naming the test that came closest and what it lacked>
+```
+
+`<category>` is one of the questions in AGENTS.md, "Designing the tests for a
+library change", spelled as there (`Spec rules`, `Fails without the fix`,
+`Failure halfway`, `Host code throws`, `State and operation`, `Decode into a
+live object`, `Key scope`, `Platform`, `Limits and closed sets`). Use `Spec
+gap` when the spec never stated the rule, so no test could have been written
+against it. That case is a spec finding, and the issue says which spec needs
+the sentence.
+
+The fixed spelling lets anyone count escapes across the backlog with
+`gh search issues "Escape: Platform"`. If one category keeps recurring, the
+checklist question for it is not working, and the guardrail behind it needs
+strengthening (a lint, a conformance case, a CI leg), not more wording.
+
 ## Architecture invariants
 
 Each of these has already caught a real mis-framed issue. Cited sources are

@@ -137,6 +137,61 @@ So, before claiming something works:
 State results as measured or as inferred, and never round the second up to the
 first.
 
+## Designing the tests for a library change
+
+Line coverage records that a line ran, not that anything checked what it did,
+and it cannot see code that was never written. A defect that is a *missing*
+roll-back, catch, check or case sits on lines every test already executes. On
+2026-12-11, twenty bugs from one sweep were reproduced against a tree with ~90%
+line coverage. In most of them an existing test ran the faulty line. In
+thirteen, the spec already stated the rule the code broke, and no test
+enforced it. In three, the spec was silent.
+
+So a change to `include/morph` or `src` answers the questions below, and its
+pull request records the answers in the **Test design** section of the
+template. `scripts/check_pr_test_design.sh` fails the PR while any of them is
+unanswered. Answer each one with the test that covers it, or with
+`n/a — <why the case cannot arise here>`. A bare `n/a` is not an answer.
+
+- **Spec rules.** Every spec sentence the change touches that says *must*,
+  *never*, *always* or *agree* has a test that names it. A rule that holds for
+  every implementation of an interface goes in that interface's conformance
+  suite, not in one implementation's tests, or the next implementation is free
+  to miss it.
+- **Fails without the fix.** The new test was seen failing before the change,
+  or against a deliberately broken copy of it. A test that would pass if the
+  feature did nothing is not evidence: a secrecy test whose input never holds
+  the secret, a fault test that injects only the fault the code already
+  handles.
+- **Failure halfway.** For every call that can throw or fail, especially I/O
+  and anything after the first mutation: what state is left behind? Assert on
+  the state after recovery — reopen the file, rebuild the model, count the
+  rows — not only that the call threw. A completion must settle on every exit.
+- **Host code throws.** Every callable a host supplies (callback, dependency,
+  queue verb) is either documented no-throw or guarded, and a test makes it
+  throw.
+- **State and operation.** List the fields that change an operation's meaning —
+  an outcome, an engaged/empty flag, a sealed/active segment, a restart — and
+  cross each with each operation. Tests built only from the success value of a
+  field test half the type.
+- **Decode into a live object.** A type with state beside its wire members is
+  read into an already-populated object, not only into a default-constructed
+  one. That is how models and state structs are normally decoded.
+- **Key scope.** A new registry or map key: what is it unique *within* — per
+  process, per model, per principal? Test two owners with the same name.
+- **Platform.** `long`, `wchar_t`, `long double`, `std::filesystem::path::string()`,
+  locale and code page, and rounding through floating point all differ
+  between the platforms CI runs. A behaviour documented as
+  platform-independent gets a checked-in expected value, so the platform
+  that disagrees fails. Platform-specific code is built on its platform by
+  some CI leg, or the gap is filed.
+- **Limits and closed sets.** A limit is enforced before the resource it
+  bounds is spent, and a test shows it. A dispatch over node kinds or ops is a
+  `switch` over an `enum` without `default` (the build already runs
+  `-Wswitch-enum`), never a fallback that silently accepts a new kind. The
+  return of every C call that can fail (`sqlite3_step`, `fflush`, `fsync`) is
+  checked.
+
 ## Adding or changing an action
 
 An action that changes data declares what it changes (`BRIDGE_REGISTER_EFFECTS`, beside its
