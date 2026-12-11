@@ -26,6 +26,8 @@
 #include <variant>
 #include <vector>
 
+#include "redacted.hpp"
+
 namespace morph::qt {
 
 namespace {
@@ -127,7 +129,8 @@ constexpr std::string_view kPublicAddress = "https://api.anthropic.com";
 // One call's progress. Runs on the owner's thread, except `cancel`.
 class Call final : public chat::IProviderCall, public std::enable_shared_from_this<Call> {
 public:
-    Call(QPointer<QObject> owner, chat::ProviderSink sink) : _owner{std::move(owner)}, _sink{std::move(sink)} {}
+    Call(QPointer<QObject> owner, chat::ProviderSink sink, std::string secret)
+        : _owner{std::move(owner)}, _sink{std::move(sink)}, _secret{std::move(secret)} {}
 
     void cancel() override {
         _cancelled.store(true);
@@ -153,7 +156,8 @@ public:
         }
         _ended = true;
         if (!_cancelled.load() && _sink.done) {
-            _sink.done(std::unexpected(std::move(reason)));
+            // A reason can carry the provider's own error text, which may echo the key it was sent.
+            _sink.done(std::unexpected(detail::redacted(std::move(reason), _secret)));
         }
         abort();
     }
@@ -361,6 +365,7 @@ private:
 
     QPointer<QObject> _owner;
     chat::ProviderSink _sink;
+    std::string _secret;
     QPointer<QNetworkReply> _reply;
     std::atomic<bool> _cancelled{false};
     bool _ended = false;
@@ -382,7 +387,7 @@ public:
 
     [[nodiscard]] std::shared_ptr<chat::IProviderCall> stream(chat::Request request,
                                                               chat::ProviderSink sink) override {
-        auto call = std::make_shared<Call>(_owner, std::move(sink));
+        auto call = std::make_shared<Call>(_owner, std::move(sink), _config.apiKey);
         QPointer<QObject> const owner = _owner;
         if (owner == nullptr) {
             call->fail("the model provider has shut down");

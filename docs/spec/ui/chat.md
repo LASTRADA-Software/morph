@@ -141,7 +141,9 @@ outside an implementation names a provider. `testing::FakeChatProvider` is a scr
 one name is `anthropic`, over `QNetworkAccessManager` on `owner`'s thread, and `stream` may be called from any thread.
 
 - `model` and `apiKey` have no default. Which model a deployment pays for is the deployer's choice, and the key appears in
-  no log and no chat message.
+  no log and no chat message: a failure's reason, which can carry the provider's own error text from an HTTP error body
+  or a streamed `error` event, has every occurrence of the key replaced with `[redacted]` before it is relayed, as the
+  transcriber does.
 - Requests stream. At the provider's public address they ask for `fallbacks: "default"`, so a request a safety classifier
   declines is rerun on a model suited to that category. At any other `baseUrl` they do not, since a service speaking the
   same format, such as OpenRouter at `https://openrouter.ai/api`, can refuse the whole request for that field. A refusal
