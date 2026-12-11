@@ -167,8 +167,10 @@ private:
         return bytes;
     }
 
-    // Past a bound the oldest go, then whatever would leave the history starting with anything but something a person
-    // said: a provider refuses a history that opens with a reply, or with a result whose call is gone.
+    // Past a bound the oldest go. Then, on every append, whatever would leave the history starting with anything but
+    // something a person said goes too: a provider refuses a history that opens with a reply, or with a result whose
+    // call is gone. Every append and not only one that crossed a bound, because a turn whose own messages pass the
+    // byte bound loses its first message part way, and the rest of it is appended after that trim.
     void trim(std::vector<Message>& messages) const {
         std::size_t bytes = 0;
         for (Message const& message : messages) {
@@ -180,12 +182,12 @@ private:
             bytes -= bytesOf(messages.at(drop));
             ++drop;
         }
-        if (drop == 0) {
-            return;
-        }
         messages.erase(messages.begin(), messages.begin() + static_cast<std::ptrdiff_t>(drop));
         auto const start = std::ranges::find_if(
             messages, [](Message const& message) { return message.role == "user" && message.results.empty(); });
+        if (drop == 0 && start == messages.begin()) {
+            return;
+        }
         messages.erase(messages.begin(), start);
         // A provider's opaque parts are valid only in the conversation that produced them, and this edited it.
         for (Message& message : messages) {
