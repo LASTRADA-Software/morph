@@ -924,6 +924,13 @@ strand, so it never has to post into that strand to wait for a drain.
   unset, the item is logged at `morph::log::LogLevel::error` (the payload
   appears in the log line). A throwing sink
   is caught and logged; the item is still removed.
+- A throwing **queue verb** (`drain`, `markDone`, `setAttempts`) is not caught
+  per item: the shipped durable queues throw from them only when a write
+  failed, and carrying on would charge or drop items against a store that is
+  not recording it. The drain stops there and `run()`'s completion is
+  **rejected with that exception** — on either path, drained at once or
+  posted. What the drain did before it stays done. The completion always
+  settles; a caller waiting on it never waits for ever.
 - Items that succeed implicitly reset their attempt counter (they are removed).
 - There are intentionally no public knobs on the retry cap itself — the
   framework guarantees obvious, safe defaults.
@@ -1118,9 +1125,16 @@ I/O and owns no thread: it owns a strand over the executor it is given — the
 | `activatePrimary` | `void()` | Make the freshly-reconnected primary the active backend. Called once per successful `onOnline()`, after `tryReconnect()` succeeds. |
 | `activateLocal` | `void()` | Switch the active backend to the local/offline one. Called by `onOffline()`. |
 | `bindContext` | `void()` | Rebind per-connection/per-session context to the active backend. Called after every `activate*` step. Must not throw. |
-| `replay` | `void()` | Replay the offline queue against the now-active primary. Typically calls `run()` on a `SyncWorker` owned by `strand()`, which then drains before `replay` returns. Called last in `onOnline()`. |
+| `replay` | `void()` | Replay the offline queue against the now-active primary. Typically calls `run()` on a `SyncWorker` owned by `strand()`, which then drains before `replay` returns. Called last in `onOnline()`. Throwing → the `onOnline()` completion is rejected with that exception; the primary stays active. |
 | `shouldContinue` | `bool()` | Return `false` to abort the current `onOnline()` early (e.g. monitor reports offline mid-retry). Polled before each attempt and once more before replay. Throwing → `false`. |
 | `sleep` | `void(std::chrono::milliseconds)` | Sleep between failed attempts. Tests substitute a no-op/counter; hosts wire to `std::this_thread::sleep_for`. |
+
+`tryReconnect` and `shouldContinue` are guarded as the table says. Any other
+dep that throws inside `onOnline()` — `activatePrimary`, `bindContext`,
+`replay`, `sleep` — ends the sequence there, and the completion `onOnline()`
+returned is **rejected with that exception**. The steps before it stay taken:
+`activatePrimary` has already switched the backend by the time `bindContext`
+or `replay` runs. The completion always settles; it is never left pending.
 
 #### Ordering guarantees (the reason this class exists)
 
@@ -1386,6 +1400,7 @@ Honest boundaries of the design:
 | State transitions use thresholds | **`failureThreshold` / `onlineThreshold`** | A single failed probe does not flip state — hysteresis avoids flapping on transient blips. |
 | Probe exceptions | **Swallowed, treated as `false`** | A crashing probe should not tear down the monitor; the host fixes the probe. |
 | Callback exceptions | **Logged and swallowed; probing continues** | Same reasoning as the probe: `onOffline`/`onOnline` are host code run from the probe timer, and a throw let through would stop the monitor for good. |
+| A `Completion` producer and a throwing host callable | **`SyncWorker::run()` and `ReconnectCoordinator::onOnline()` reject their completion with the exception** | A completion has no broken-promise behaviour, so a producer whose posted body throws must settle it itself, or the caller waits for ever. |
 | Queue interface | **Minimal virtual interface (`IOfflineQueue`)** | Lets callers swap in SQLite, file-backed, or test queues without framework changes. |
 | `drain` is non-destructive | **Items survive between `drain()` and `markDone()`** | Crash safety: a crash after `drain()` but before `markDone()` does not lose items. |
 | SyncWorker retry count | **Hard-coded at 5, no public knob** | The framework guarantees obvious, safe defaults; apps that need different math wrap or replace `SyncWorker`. |
