@@ -379,3 +379,36 @@ TEST_CASE("interpreter relations: a check targets a group, shows once a box insi
     // The legend is drawn in the label role, the caption of a field.
     CHECK(h.backend.prop(lines.front(), "role") == "Label");
 }
+
+TEST_CASE("interpreter relations: the context is a string or an integer, and a document uses it as either",
+          "[ui][interpreter]") {
+    // The switcher's option values are strings or integers, so the context loads where either kind is taken, and
+    // reads at run time as the kind the option has.
+    std::string const doc = R"({
+      "vocab": "ui/1", "id": "scoped",
+      "state": { "n": { "type": "int?", "init": { "env": "context" } },
+                 "s": { "type": "string?", "init": { "env": "context" } },
+                 "k": { "type": "key?", "init": { "env": "context" } } },
+      "view": { "kind": "column", "children": [
+        { "kind": "text", "testId": "next",
+          "text": { "fn": "format", "args": [ "{0}", { "fn": "add", "args": [ { "env": "context" }, 1 ] } ] } },
+        { "kind": "text", "testId": "named",
+          "text": { "fn": "concat", "args": [ "scope ", { "env": "context" } ] } } ] } })";
+    {
+        Harness h;
+        h.session.setContext(ui::Value{std::int64_t{7}});
+        auto const screen = h.mount(doc);
+        CHECK(readJson(*screen, R"({"env": "context"})") == "7");
+        CHECK(readJson(*screen, R"({"ref": "n"})") == "7");
+        CHECK(readJson(*screen, R"({"ref": "k"})") == "7");
+        CHECK(h.text("next") == "8");
+    }
+    {
+        Harness h;
+        h.session.setContext(ui::Value{"north"});
+        auto const screen = h.mount(doc);
+        CHECK(readJson(*screen, R"({"env": "context"})") == R"("north")");
+        CHECK(readJson(*screen, R"({"ref": "s"})") == R"("north")");
+        CHECK(h.text("named") == "scope north");
+    }
+}
