@@ -833,6 +833,22 @@ TEST_CASE("record_changes_merge_keys_and_whole_types", "[push][records]") {
     CHECK_FALSE(changes.records[0].keys.has_value());
     morph::effects::detail::addRecordChange(changes, "S", rawKeys({"1"}));
     CHECK(changes.records.size() == 2);
+    // A whole-type change filed first is not narrowed by keys merged into it later.
+    morph::effects::detail::addRecordChange(changes, "T", std::nullopt);
+    REQUIRE(changes.records.size() == 3);
+    CHECK_FALSE(changes.records[2].keys.has_value());
+    morph::effects::detail::addRecordChange(changes, "T", rawKeys({"5"}));
+    CHECK_FALSE(changes.records[2].keys.has_value());
+}
+
+// "Keys are not repeated", on both branches: the first change for a record, and a merge into one already there.
+TEST_CASE("record_changes_never_repeat_a_key", "[push][records]") {
+    Changes changes;
+    morph::effects::detail::addRecordChange(changes, "R", rawKeys({"1", "1", "2", "1"}));
+    REQUIRE(changes.records.size() == 1);
+    CHECK(keyTexts(changes.records[0]) == std::vector<std::string>{"1", "2"});
+    morph::effects::detail::addRecordChange(changes, "R", rawKeys({"3", "3", "2"}));
+    CHECK(keyTexts(changes.records[0]) == std::vector<std::string>{"1", "2", "3"});
 }
 
 // Mutation: compare instances by model type alone — a second instance of the same model is lost.

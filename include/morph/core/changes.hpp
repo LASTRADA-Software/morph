@@ -114,6 +114,21 @@ inline void addRecordChange(Changes& changes, std::string const& record,
                             std::optional<std::vector<glz::raw_json>> keys) {
     auto entry = std::ranges::find(changes.records, record, &RecordChange::record);
     if (entry == changes.records.end()) {
+        // The first change drops its repeats as a later one's merge does, in place and keeping each key's first
+        // occurrence, so the list it arrived in is filed as it is rather than copied into a new one.
+        if (keys) {
+            auto kept = keys->begin();
+            for (auto key = keys->begin(); key != keys->end(); ++key) {
+                auto const same = [&](glz::raw_json const& have) { return have.str == key->str; };
+                if (std::none_of(keys->begin(), kept, same)) {
+                    if (kept != key) {
+                        *kept = std::move(*key);
+                    }
+                    ++kept;
+                }
+            }
+            keys->erase(kept, keys->end());
+        }
         changes.records.push_back(RecordChange{.record = record, .keys = std::move(keys)});
         return;
     }
