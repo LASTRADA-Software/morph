@@ -152,9 +152,11 @@ public:
         _selected = Key{request.screenId, request.identity};
         Conversation& conversation = _conversations[_selected];
         conversation.push_back(Entry{.kind = "user", .text = request.text, .arguments = {}, .ok = false});
-        _active = Active{.key = _selected, .base = conversation.size(), .origin = origin};
+        std::uint64_t const start = ++_startSeq;
+        _active = Active{.key = _selected, .base = conversation.size(), .origin = origin, .start = start};
         notify();
-        send(std::string{kTurnKind}, writeMessage(request), [this](ExchangeReply const& reply) { accepted(reply); });
+        send(std::string{kTurnKind}, writeMessage(request),
+             [this, start](ExchangeReply const& reply) { accepted(start, reply); });
     }
 
     /// @brief Asks the server to stop the running turn.
@@ -291,6 +293,9 @@ private:
         std::uint64_t origin = 0;
         // The last draft handed on, so the event and the state that both carry it deliver it once.
         std::optional<std::string> handed;
+        // Which `send` started it. A start still unanswered when its turn was let go - on a reconnect or on `end` -
+        // can be answered after the next turn started, and that answer is not this turn's.
+        std::uint64_t start = 0;
     };
 
     // The transcription waiting for its text. `seq` tells this one's accept from an earlier one's; `id` is 0 until
@@ -406,8 +411,8 @@ private:
         }
     }
 
-    void accepted(ExchangeReply const& reply) {
-        if (!_active) {
+    void accepted(std::uint64_t start, ExchangeReply const& reply) {
+        if (!_active || _active->start != start) {
             return;
         }
         if (!reply || reply->kind != "ok") {
@@ -510,6 +515,7 @@ private:
     std::optional<DictationLimits> _dictation;
     std::optional<Transcribing> _transcribing;
     std::uint64_t _transcribeSeq = 0;
+    std::uint64_t _startSeq = 0;
 };
 
 }  // namespace morph::ui::chat
