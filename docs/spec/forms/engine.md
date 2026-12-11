@@ -455,7 +455,8 @@ edit, so a round never replaces a draft the user typed.
 - **The editor** is a `FormSession` over the row action's schema (from `schemas`; none when it is unknown).
   `open(rowKey)` prefills it from the row's bound values; a prefill replaces every field, so nothing typed for
   another row carries over, and it submits nothing. Each success of the editor (its `successCount`) closes it and
-  refetches; a failure keeps it open.
+  refetches; a failure keeps it open, and so does a reply that refuses a field (`FormSession::saves` is false),
+  which saved nothing: the editor stays on the refusal and the list is not refetched.
 
 ## Wizards
 

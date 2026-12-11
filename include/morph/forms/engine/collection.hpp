@@ -620,7 +620,8 @@ private:
         _actions.run(Call{.action = action.action, .body = std::move(body)});
     }
 
-    // Each success of the editor's submission ticks its count: close the editor and reload the list.
+    // Each success of the editor's submission ticks its count: close the editor and reload the list. A reply that
+    // refuses a field saved nothing, so the editor stays open on the refusal and the list is not reloaded.
     void watchEditor() {
         std::uint64_t const successes = _editor->successCount();
         if (successes == _editorSuccesses) {
@@ -628,6 +629,10 @@ private:
         }
         _editorSuccesses = successes;
         _rt->untracked([&] {
+            if (std::optional<std::string> const& reply = _editor->lastReply();
+                reply.has_value() && !_editor->saves(*reply)) {
+                return;
+            }
             _rt->batch([&] {
                 _openRow.set(std::nullopt);
                 _list.refetch();

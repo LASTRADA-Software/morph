@@ -4,6 +4,7 @@
 // view shows (cells in a table, a visible dialog, chrome slots) is test_forms_engine_collection_view.cpp's.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -215,6 +216,54 @@ TEST_CASE("CollectionSession: a failed edit keeps the editor open and reloads no
     stack.harness.settle();
     CHECK(stack.view->openRow() == "2");
     CHECK(stack.count("ListRows") == 1);
+}
+
+// Mutation: close the editor on every resolved reply -> a refused edit closes it and reloads the list.
+TEST_CASE("CollectionSession: an edit refused for a field keeps the editor open until a save succeeds",
+          "[forms-engine][collection]") {
+    // The server refuses the name "Dup" for a field of the editor, and "Ghost" for a field the editor does not have.
+    Stack stack;
+    stack.harness.server.replyWith([](Call const& call) -> std::optional<std::string> {
+        if (call.action == "ListRows") {
+            return std::string{kRows};
+        }
+        if (call.body.contains(R"("name":"Dup")")) {
+            return std::string{R"({"errors":{"name":"already taken"}})"};
+        }
+        if (call.body.contains(R"("name":"Ghost")")) {
+            return std::string{R"({"errors":{"nickname":"unknown"}})"};
+        }
+        return std::string{R"({"ok":true})"};
+    });
+    std::string const row = GENERATE(std::string{"1"}, std::string{"2"});
+    CAPTURE(row);
+    stack.view->open(row);
+    stack.harness.settle();
+    morph::forms::FormSession& editor = *stack.view->editor();
+    stack.harness.type(editor, "name", "Dup");
+    REQUIRE(stack.count("EditRow") == 1);
+    CHECK(stack.view->openRow() == std::optional<std::string>{row});
+    CHECK(editor.refusal("name") == std::optional<std::string>{"already taken"});
+    CHECK(stack.count("ListRows") == 1);
+    // Refused twice in a row: still open, still nothing reloaded.
+    editor.submit();
+    stack.harness.settle();
+    REQUIRE(stack.count("EditRow") == 2);
+    CHECK(stack.view->openRow() == std::optional<std::string>{row});
+    CHECK(stack.count("ListRows") == 1);
+    // An error for a field the editor does not have refuses nothing the form can show: the edit saved.
+    stack.harness.type(editor, "name", "Ghost");
+    REQUIRE(stack.count("EditRow") == 3);
+    CHECK_FALSE(stack.view->openRow().has_value());
+    CHECK(stack.count("ListRows") == 2);
+    // Opened again, refused, then corrected: the clean save closes it and reloads.
+    stack.view->open(row);
+    stack.harness.settle();
+    stack.harness.type(editor, "name", "Dup");
+    CHECK(stack.view->openRow() == std::optional<std::string>{row});
+    stack.harness.type(editor, "name", "Unique");
+    CHECK_FALSE(stack.view->openRow().has_value());
+    CHECK(stack.count("ListRows") == 3);
 }
 
 TEST_CASE("CollectionSession: a confirmed row action fires its bound body and reloads; a cancelled one fires nothing",
