@@ -1183,7 +1183,9 @@ void FormSession::recordLoaded(FieldState const& state) {
                 }
             }
         } else {
-            _loadedCells.insert_or_assign(state.path(), LoadedCell{.text = state.draft(), .unit = state.unit().get()});
+            _loadedCells.insert_or_assign(
+                state.path(),
+                LoadedCell{.text = state.draft(), .unit = state.unit().get(), .engaged = state.engaged().get()});
         }
     });
 }
@@ -1257,8 +1259,10 @@ void FormSession::restoreLoaded(FieldState& state) {
         return;
     }
     auto const found = _loadedCells.find(state.path());
-    state.text().set(found == _loadedCells.end() ? std::string{} : found->second.text);
-    state.unit().set(found == _loadedCells.end() ? spec.entryUnit : found->second.unit);
+    bool const loaded = found != _loadedCells.end();
+    state.text().set(loaded ? found->second.text : std::string{});
+    state.unit().set(loaded ? found->second.unit : spec.entryUnit);
+    state.engaged().set(loaded && found->second.engaged);
 }
 
 std::optional<std::string> FormSession::assemble() const {

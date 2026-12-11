@@ -734,7 +734,8 @@ public:
     [[nodiscard]] std::optional<std::string> refusal(std::string_view path) const;
 
     /// @brief Restores what a field held when the form was last loaded, programmatically (nothing is submitted): a
-    ///        scalar's draft and unit, or each member of a row (`rows#key`). A row added since the load is removed.
+    ///        scalar's draft, unit and engagement, or each member of a row (`rows#key`). A row added since the load is
+    ///        removed.
     /// @param path The field's or the row's path.
     void revert(std::string_view path);
 
@@ -877,10 +878,12 @@ private:
     // Takes the field errors of each submission as it settles: a reply's `errors`, or none for a failure.
     void takeFieldErrors(std::uint64_t successes, std::exception_ptr const& error);
 
-    // What one scalar held when the form was last loaded; a row's own entry marks the row as loaded.
+    // What one scalar held when the form was last loaded, its engagement included: an `x-blankAs: empty` field loaded
+    // absent is left out of the body, and a revert must leave it out again. A row's own entry marks the row as loaded.
     struct LoadedCell {
         std::string text;
         std::size_t unit = 0;
+        bool engaged = false;
     };
 
     // Records what a field holds now as loaded: each scalar's draft and unit, each row of a collection, each member.
@@ -975,8 +978,9 @@ private:
                 if (heldLoaded.at(at)) {
                     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): at < targets.size()
                     FieldState const& target = *targets[at];
-                    _loadedCells.insert_or_assign(target.path(),
-                                                  LoadedCell{.text = target.draft(), .unit = target.unit().peek()});
+                    _loadedCells.insert_or_assign(target.path(), LoadedCell{.text = target.draft(),
+                                                                            .unit = target.unit().peek(),
+                                                                            .engaged = target.engaged().peek()});
                 }
             }
             for (std::size_t index = 0; index < _fields.size(); ++index) {

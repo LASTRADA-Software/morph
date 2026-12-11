@@ -347,7 +347,7 @@ field)` in `forms/engine/field_control.hpp`, which a grid's cell editor draws to
 ## What changed, and edits not yet committed
 
 - **The load record.** For every scalar field, the members of an Object and of each row of an `ObjectArray`
-  included, the session keeps the draft and the unit it held when the form was last loaded, by
+  included, the session keeps the draft, the unit and the engagement it held when the form was last loaded, by
   `FieldState::path()` (`specimens#3.mass`), and each row of a collection then. Construction, `prefill`, `reset`,
   a `refill` that loads a field and a successful submission that ends a field's edit write it, for the fields they
   load.
@@ -361,8 +361,9 @@ field)` in `forms/engine/field_control.hpp`, which a grid's cell editor draws to
   that writes a member are loads. A switch of units as loaded alone (`switchUnitsAsLoaded`) is not, and nor is a
   `revert`. What follows loads, such as a fixed grid's `unit` overlay giving a field its unit again after a load,
   reads it; since a switch as loaded moves it not, one grid's switch is never another's load.
-- **`revert(path)`** restores the record's draft and unit, programmatically; a row's path (`specimens#3`) reverts
-  each member, and reverting a row added since the load removes it.
+- **`revert(path)`** restores the record's draft, unit and engagement, programmatically, so an `x-blankAs: empty`
+  field the record left out is left out of the body again; a row's path (`specimens#3`) reverts each member, and
+  reverting a row added since the load removes it.
 - **`field(path)`** takes a row by key too: `rows#<key>.member`, as `FieldState::path()` writes it, beside
   `rows[i].member` by position.
 - **Before-submit hooks.** `addBeforeSubmit(hook)` returns an id for `removeBeforeSubmit`; `submit()` runs every

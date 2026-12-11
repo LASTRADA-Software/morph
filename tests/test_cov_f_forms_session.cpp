@@ -4,6 +4,7 @@
 // untouched.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <morph/forms/engine/form_session.hpp>
 #include <optional>
@@ -315,6 +316,46 @@ TEST_CASE("a string field that may be sent empty is engaged by a string value an
     harness.settle();
     CHECK_FALSE(form->field("remark").engaged().peek());
     CHECK(form->body() == std::optional<std::string>{R"({"tag":"t"})"});
+}
+
+// Mutation: leave the engagement out of what revert restores -> a field loaded absent is sent as "" after a revert.
+TEST_CASE("reverting a string field that may be sent empty restores its engagement with its text",
+          "[covf][forms][session]") {
+    constexpr std::string_view kRemark = R"({"properties":{
+      "id":{"type":"integer","x-order":0},
+      "remark":{"type":["string","null"],"x-order":1,"x-blankAs":"empty"}},"required":["id"],
+      "x-submitMode":"explicit"})";
+    struct Loaded {
+        std::string_view record;
+        std::string_view body;
+        bool engaged;
+    };
+    auto const loaded = GENERATE(
+        Loaded{.record = R"({"id":1})", .body = R"({"id":1})", .engaged = false},
+        Loaded{.record = R"({"id":1,"remark":null})", .body = R"({"id":1})", .engaged = false},
+        Loaded{.record = R"({"id":1,"remark":""})", .body = R"({"id":1,"remark":""})", .engaged = true},
+        Loaded{.record = R"({"id":1,"remark":"abc"})", .body = R"({"id":1,"remark":"abc"})", .engaged = true});
+    std::string_view const typed = GENERATE(std::string_view{"x"}, std::string_view{"x\b"});
+    CAPTURE(loaded.record, typed);
+    Harness harness;
+    auto const form = harness.session("Remark", kRemark);
+    form->prefill(loaded.record);
+    harness.settle();
+    REQUIRE(form->body() == std::optional<std::string>{loaded.body});
+    // Typed, or typed and cleared again: either way the field was filled once.
+    harness.type(*form, "remark", "x");
+    if (typed.size() > 1) {
+        harness.type(*form, "remark", "");
+    }
+    REQUIRE(form->field("remark").engaged().peek());
+    form->revert("remark");
+    harness.settle();
+    CHECK(form->field("remark").engaged().peek() == loaded.engaged);
+    CHECK_FALSE(form->modified("remark"));
+    CHECK(form->body() == std::optional<std::string>{loaded.body});
+    form->refill(R"({"id":1,"remark":"server"})");
+    harness.settle();
+    CHECK(form->field("remark").draft() == "server");
 }
 
 TEST_CASE("assigning a member does not count the fields whose names it begins with", "[covf][forms][session]") {
