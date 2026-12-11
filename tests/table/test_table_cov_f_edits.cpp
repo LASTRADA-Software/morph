@@ -4,8 +4,10 @@
 // change of columns, and how a settled flight is found among the rows'.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <expected>
+#include <morph/table/data_source.hpp>
 #include <morph/table/edits.hpp>
 #include <optional>
 #include <string>
@@ -79,6 +81,61 @@ TEST_CASE("changing the columns drops a row whose every column is gone and keeps
     CHECK(edits.draft(k2, "b") == "2");
     CHECK(edits.error(k2, "b") == "worse");
     CHECK(edits.errorCount() == 1);
+}
+
+// A column dropped while a commit naming it is in flight, crossed with each way that commit settles.
+TEST_CASE("a row commit in flight when its column is dropped settles nothing onto that column",
+          "[covf][table][edits]") {
+    enum class Outcome : std::uint8_t { NamedRefusal, GeneralRefusal, Success };
+    auto const outcome = GENERATE(Outcome::NamedRefusal, Outcome::GeneralRefusal, Outcome::Success);
+    CAPTURE(outcome);
+    RowCommits c;
+    table::CellEdits edits{c.commit()};
+    edits.commitRow({.row = k1, .cells = {{.column = "a", .json = "1"}, {.column = "b", .json = "2"}}});
+    std::vector<std::string> const kept{"b"};
+    edits.keepColumns(kept);
+    switch (outcome) {
+        case Outcome::NamedRefusal:
+            c.done.at(0)(Ok{std::unexpect, std::vector<table::FieldError>{{.column = "a", .message = "too big"}}});
+            CHECK_FALSE(edits.error(k1, "b"));
+            break;
+        case Outcome::GeneralRefusal:
+            c.done.at(0)(Ok{std::unexpect, std::vector<table::FieldError>{{.column = "", .message = "no"}}});
+            CHECK(edits.error(k1, "b") == "no");
+            break;
+        case Outcome::Success:
+            c.done.at(0)(Ok{});
+            CHECK(edits.modified(k1, "b"));
+            break;
+        default:
+            break;
+    }
+    CHECK_FALSE(edits.error(k1, "a"));
+    CHECK_FALSE(edits.modified(k1, "a"));
+    edits.rowFetched(k1);
+    edits.clearDraft(k1, "b");
+    CHECK(edits.errorCount() == 0);
+    CHECK(edits.modifiedCount() == 0);
+    // The column comes back: nothing of the dropped commit shows on it.
+    std::vector<std::string> const both{"a", "b"};
+    edits.keepColumns(both);
+    CHECK_FALSE(edits.error(k1, "a"));
+}
+
+TEST_CASE("a cell commit in flight when its column is dropped leaves no error on it", "[covf][table][edits]") {
+    struct Patcher final : table::RowPatcher {
+        bool patchRow(table::RowId const& /*key*/, std::vector<table::Cell> /*cells*/) override { return true; }
+    } patcher;
+    std::vector<table::EditDone> pending;
+    table::CellEdits edits{
+        patcher, [&pending](table::EditRequest const&, table::EditDone done) { pending.push_back(std::move(done)); }};
+    edits.commit(table::EditRequest{.row = k1, .column = "a", .value = std::int64_t{1}});
+    REQUIRE(pending.size() == 1);
+    std::vector<std::string> const kept{"b"};
+    edits.keepColumns(kept);
+    pending.at(0)(std::unexpected(table::FieldError{.column = "", .message = "too big"}));
+    CHECK_FALSE(edits.error(k1, "a"));
+    CHECK(edits.errorCount() == 0);
 }
 
 TEST_CASE("a flight is settled among those of other rows, and once", "[covf][table][edits]") {

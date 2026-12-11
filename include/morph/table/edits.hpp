@@ -260,6 +260,8 @@ public:
     void moveRow(RowId const& from, RowId const& destination);
 
     /// @brief Keeps the drafts, errors and modified marks of these columns only: a new description dropped the others.
+    ///        A commit in flight when a column is dropped settles without leaving an error or a mark on that column:
+    ///        no cell of it is shown or edited, so nothing would clear it.
     /// @param columns The ids of the columns kept.
     void keepColumns(std::span<std::string const> columns);
 
@@ -330,6 +332,9 @@ private:
 
     void eraseError(RowId const& row, std::string_view column);
 
+    // Whether the last `keepColumns` dropped the column: a settling commit leaves it nothing.
+    [[nodiscard]] bool dropped(std::string_view column) const;
+
     // Sends the front of a row's queue unless it is out already. The commit runs last: it may settle, commit again
     // or destroy this object.
     void startRow(RowId const& row);
@@ -352,6 +357,7 @@ private:
     std::unordered_map<RowId, std::deque<RowFlight>> _rowQueues;
     std::unordered_map<RowId, std::map<std::string, CellState, std::less<>>> _cells;
     std::function<void(RowId const&, bool)> _rowSettled;
+    std::optional<std::vector<std::string>> _kept;  // the last `keepColumns`, or every column before one
     std::uint64_t _nextFlight = 0;
     async::CallbackScope _alive;
 };
