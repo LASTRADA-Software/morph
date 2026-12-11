@@ -296,8 +296,9 @@ change that has to happen anyway.**
   it (`morph::model::payloadFingerprint<A>()`, `core/payload_schema.hpp`).
 - `replay()` compares it against the fingerprint *this* build computes for the
   same action, and **throws `SchemaMismatchError`** when they differ.
-- An application can register a migration for a `(actionType, fromSchema)`
-  pair, which rewrites the recorded payload JSON in memory before dispatch.
+- An application can register a migration for a
+  `(modelType, actionType, fromSchema)` triple, which rewrites the recorded
+  payload JSON in memory before dispatch.
   The stored journal is never rewritten: reading never mutates history.
 
 This does not replace the additive-only rule below — it makes the rule
@@ -379,7 +380,7 @@ fingerprint of every payload with such a member, so
 for: an entry stamped `1:…` read by a scheme-2 build reports a mismatch whose
 two sides are legibly the product of different *algorithms*, not of different
 payloads. Such an entry is handled the same way as any other mismatch — a
-migration registered for its `(actionType, fromSchema)` pair, a build whose
+migration registered for its `(modelType, actionType, fromSchema)`, a build whose
 fingerprint matches, or a surfaced failure.
 
 **Members are sorted, so reordering a struct is not a schema change.** JSON
@@ -473,36 +474,49 @@ cross-version path.
 ```cpp
 class PayloadMigrationRegistry {
     using Migration = std::function<std::string(std::string_view)>;
-    void add(std::string_view actionType, std::string_view fromSchema, Migration);
-    const Migration* find(std::string_view actionType, std::string_view fromSchema) const;
+    void add(std::string_view modelType, std::string_view actionType, std::string_view fromSchema, Migration);
+    const Migration* find(std::string_view modelType, std::string_view actionType,
+                          std::string_view fromSchema) const;
     void clear();
     std::size_t size() const noexcept;
 };
 PayloadMigrationRegistry& defaultPayloadMigrations();
 ```
 
-The backing store is
-`unordered_map<pair<string, string>, Migration, model::detail::PairKeyHash,
-model::detail::PairKeyEqual>`, and **both functors matter**.
-`std::unordered_map` enables heterogeneous lookup only when the hash *and* the
-equality are transparent, so naming `PairKeyHash` alone leaves `find` silently
-building a `pair<string, string>` to probe with while looking like it does not.
-With `PairKeyEqual` in place `find` takes a `detail::PairKeyView` directly.
-`add` still builds a key, because it inserts one.
+**A migration is keyed by `(modelType, actionType, fromSchema)`.** Action ids
+are scoped per model: two models may each register an action under the same
+id, and the registries that dispatch them key by `(modelType, actionType)`.
+The fingerprint is purely structural, so two such actions whose old payloads
+had the same shape (`(name:s)`, say) carry the same `fromSchema`. Keyed by
+`(actionType, fromSchema)` alone, a migration written for one model's action
+would rewrite the other's payload, and `replay()` would reconstruct a state
+nobody recorded — the silent wrong reconstruction the gate exists to prevent.
+`replay()` looks up with the entry's own `modelType`, so an entry of a model
+nothing was registered for is refused with `SchemaMismatchError`. There is no
+two-part overload: "every model's action of this id" has no meaning a caller
+could rely on, since which models share an id is not something the registering
+code controls.
 
-**Measured** with `morph_bench_alloc`'s migration census (clang 22.1.8 /
-libstdc++ 16.2.1, 200 lookups, 50 warm-up excluded): for a pair whose ids both
-exceed libstdc++'s 15-character SSO buffer, `find` costs **2.00** allocations
-without `PairKeyEqual` and **0.00** with it; for a pair whose ids both fit
-inside it, 0.00 either way. `find` hashes,
-probes and returns a pointer and can do nothing else, so that figure is the
-key's whole cost. The ctest gate `bench.alloc_budget` holds it at zero through
-`--lookup-budget=0`, alongside `ActionDispatcher`'s.
+The backing store is an `unordered_map` over a private three-string key, with a
+hash and an equality that are both transparent, and **both matter**.
+`std::unordered_map` enables heterogeneous lookup only when the hash *and* the
+equality are transparent; with the hash alone, `find` silently builds an owned
+key (three strings) to probe with while looking like it does not. With both,
+`find` probes with a view of its three `string_view` arguments. Owned and
+viewed keys hash through one `string_view` body, so they cannot land in
+different buckets. `add` still builds a key, because it inserts one.
+
+`find` hashes, probes and returns a pointer and can do nothing else, so its
+allocation count is the key's whole cost. The ctest gate `bench.alloc_budget`
+holds it at zero through `--lookup-budget=0`, alongside `ActionDispatcher`'s;
+`morph_bench_alloc`'s migration census measures it for ids past and inside the
+standard library's SSO buffer.
 
 The rate is low and worth stating plainly: `replay()` calls `find` only on the
 branch where a recorded entry's schema fingerprint differs from this build's,
 so a journal written by the current build never reaches it at all; a
-non-transparent equality would cost two allocations per *migrated* entry.
+non-transparent equality would cost an allocation per long id per *migrated*
+entry.
 
 A migration is a pure function over the recorded payload JSON: given the bytes
 the older build wrote, return the bytes this build's `fromJson` should see. It
@@ -1419,7 +1433,7 @@ All symbols live in `namespace morph::journal`.
 | `detail::throwOnGlazeError` | inline function | `void throwOnGlazeError(const glz::error_ctx&, std::string_view)` — shared error path for `toJson`/`fromJson`. |
 | `SchemaMismatchError` | struct | `: std::runtime_error`. Thrown by `replay()` on a payload-fingerprint mismatch with no migration, or on an unstamped entry under `UnstampedPayloadPolicy::Refuse`. Message names the `modelType/actionType` pair and both fingerprints. |
 | `UnstampedPayloadPolicy` | `enum class : std::uint8_t` | `Replay` (default) or `Refuse` — what `replay()` does with an entry carrying no fingerprint. |
-| `PayloadMigrationRegistry` | class | `(actionType, fromSchema) -> std::function<std::string(std::string_view)>`. `add`/`find`/`clear`/`size`. Not thread-safe; populate at start-up. |
+| `PayloadMigrationRegistry` | class | `(modelType, actionType, fromSchema) -> std::function<std::string(std::string_view)>`. `add`/`find`/`clear`/`size`. Not thread-safe; populate at start-up. |
 | `defaultPayloadMigrations` | free function | `[[nodiscard]] PayloadMigrationRegistry& defaultPayloadMigrations()` — the process-level registry `replay()` uses by default. |
 
 ### IActionLog and implementations

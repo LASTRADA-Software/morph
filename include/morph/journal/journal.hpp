@@ -40,9 +40,9 @@ namespace morph::journal {
 /// @par Who handles it
 /// The caller of `replay()` / `SessionLog::undoLast()` — application-level
 /// reconstruction code, not the framework. The three answers available to it
-/// are: register a migration for the pair (see `PayloadMigrationRegistry`),
-/// restore a build whose fingerprint matches, or surface the failure. The
-/// framework deliberately offers no fourth.
+/// are: register a migration for the entry's model, action and fingerprint
+/// (see `PayloadMigrationRegistry`), restore a build whose fingerprint matches,
+/// or surface the failure. The framework deliberately offers no fourth.
 struct SchemaMismatchError : std::runtime_error {
     /// @brief Builds the message naming the action and both fingerprints.
     /// @param modelType    `LogEntry::modelType` of the offending entry.
@@ -85,7 +85,8 @@ enum class UnstampedPayloadPolicy : std::uint8_t {
     Refuse,
 };
 
-/// @brief Registry of payload migrations, keyed by `(actionType, fromSchema)`.
+/// @brief Registry of payload migrations, keyed by
+///        `(modelType, actionType, fromSchema)`.
 ///
 /// The escape hatch that makes "refuse on mismatch" a livable contract rather
 /// than a one-way door. A migration is a pure function over the recorded
@@ -95,13 +96,19 @@ enum class UnstampedPayloadPolicy : std::uint8_t {
 /// history stays exactly what was recorded and the migration stays reviewable
 /// as code.
 ///
+/// The model type is part of the key because action ids are scoped per model:
+/// two models may each have an action with the same id, and a fingerprint is
+/// purely structural, so their old payloads can carry identical fingerprints.
+/// Keyed without it, a migration written for one model's action would rewrite
+/// the other's, and replay would reconstruct a state nobody recorded.
+///
 /// @par Thread safety
 /// None, matching `morph::model::detail::ActionDispatcher`: register every
 /// migration during start-up, before any `replay()` can run.
 ///
 /// @code
 /// morph::journal::PayloadMigrationRegistry migrations;
-/// migrations.add("setState", oldFingerprint, [](std::string_view payload) {
+/// migrations.add("Sample", "setState", oldFingerprint, [](std::string_view payload) {
 ///     // rename "state" -> "stateCode"
 ///     return rewriteKey(payload, "state", "stateCode");
 /// });
@@ -112,28 +119,34 @@ public:
     /// @brief Rewrites one recorded payload JSON into the current shape.
     using Migration = std::function<std::string(std::string_view)>;
 
-    /// @brief Registers @p migration for entries of @p actionType stamped with
-    ///        @p fromSchema. Replaces any migration already registered for that
-    ///        exact pair.
+    /// @brief Registers @p migration for entries of @p modelType's
+    ///        @p actionType stamped with @p fromSchema. Replaces any migration
+    ///        already registered for that exact triple.
+    /// @param modelType  `LogEntry::modelType` the migration applies to.
     /// @param actionType `LogEntry::actionType` the migration applies to.
     /// @param fromSchema `LogEntry::schema` value the migration reads.
     /// @param migration  Payload rewriter.
-    void add(std::string_view actionType, std::string_view fromSchema, Migration migration) {
-        _migrations[Key{std::string{actionType}, std::string{fromSchema}}] = std::move(migration);
+    void add(std::string_view modelType, std::string_view actionType, std::string_view fromSchema,
+             Migration migration) {
+        _migrations[Key{.modelType = std::string{modelType},
+                        .actionType = std::string{actionType},
+                        .fromSchema = std::string{fromSchema}}] = std::move(migration);
     }
 
-    /// @brief Looks up the migration for `(actionType, fromSchema)`.
+    /// @brief Looks up the migration for `(modelType, actionType, fromSchema)`.
     ///
     /// Returns a pointer into the registry, valid until the entry is replaced
     /// or the registry is destroyed (`std::unordered_map` does not invalidate
     /// references to surviving elements on rehash).
+    /// @param modelType  `LogEntry::modelType` to match.
     /// @param actionType `LogEntry::actionType` to match.
     /// @param fromSchema `LogEntry::schema` to match.
     /// @return Pointer to the migration, or `nullptr` if none is registered —
     ///         into this registry, so valid only for as long as it is.
-    [[nodiscard]] const Migration* find(std::string_view actionType,
+    [[nodiscard]] const Migration* find(std::string_view modelType, std::string_view actionType,
                                         std::string_view fromSchema) const MORPH_LIFETIMEBOUND {
-        auto iter = _migrations.find(::morph::model::detail::PairKeyView{actionType, fromSchema});
+        auto iter =
+            _migrations.find(KeyView{.modelType = modelType, .actionType = actionType, .fromSchema = fromSchema});
         return iter == _migrations.end() ? nullptr : &iter->second;
     }
 
@@ -145,14 +158,52 @@ public:
     [[nodiscard]] std::size_t size() const noexcept { return _migrations.size(); }
 
 private:
-    using Key = std::pair<std::string, std::string>;
-    // Both functors, not just the hash: `unordered_map` enables heterogeneous
-    // lookup only when the hash *and* the equality are transparent. Name the
-    // hash alone and every `find` silently builds a `Key` to probe with, while
-    // looking like it does not. `add` builds one regardless, because it
-    // inserts.
-    std::unordered_map<Key, Migration, ::morph::model::detail::PairKeyHash, ::morph::model::detail::PairKeyEqual>
-        _migrations;
+    struct Key {
+        std::string modelType;
+        std::string actionType;
+        std::string fromSchema;
+    };
+    struct KeyView {
+        std::string_view modelType;
+        std::string_view actionType;
+        std::string_view fromSchema;
+    };
+    static KeyView view(const Key& key) noexcept {
+        return {.modelType = key.modelType, .actionType = key.actionType, .fromSchema = key.fromSchema};
+    }
+    static KeyView view(KeyView key) noexcept { return key; }
+
+    // Both functors transparent, not just the hash: `unordered_map` enables
+    // heterogeneous lookup only when the hash *and* the equality are, and
+    // otherwise every `find` silently builds a `Key` (three strings) to probe
+    // with. Owned and viewed keys hash through the one `string_view` body, so
+    // they cannot land in different buckets. `add` builds a `Key` regardless,
+    // because it inserts.
+    struct KeyHash {
+        using is_transparent = void;
+        template <typename K>
+        std::size_t operator()(const K& key) const noexcept {
+            KeyView const keyView = view(key);
+            std::size_t seed = std::hash<std::string_view>{}(keyView.modelType);
+            for (std::string_view const part : {keyView.actionType, keyView.fromSchema}) {
+                // NOLINTNEXTLINE(readability-magic-numbers, cppcoreguidelines-avoid-magic-numbers)
+                seed ^= std::hash<std::string_view>{}(part) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+            }
+            return seed;
+        }
+    };
+    struct KeyEqual {
+        using is_transparent = void;
+        template <typename L, typename R>
+        bool operator()(const L& lhs, const R& rhs) const noexcept {
+            KeyView const left = view(lhs);
+            KeyView const right = view(rhs);
+            return left.modelType == right.modelType && left.actionType == right.actionType &&
+                   left.fromSchema == right.fromSchema;
+        }
+    };
+
+    std::unordered_map<Key, Migration, KeyHash, KeyEqual> _migrations;
 };
 
 /// @brief Returns the process-level migration registry `replay()` uses by
@@ -237,9 +288,9 @@ private:
 /// actionType)` — the fingerprint *this* build computes for that action:
 ///
 /// - **Equal** — dispatch, unchanged.
-/// - **Different, with a migration registered** for `(actionType, entry.schema)`
-///   in @p migrations — the migration rewrites the payload JSON in memory, and
-///   the rewritten bytes are dispatched. The stored entry is untouched.
+/// - **Different, with a migration registered** for
+///   `(entry.modelType, actionType, entry.schema)` in @p migrations — the migration rewrites the payload JSON in
+///   memory, and the rewritten bytes are dispatched. The stored entry is untouched.
 /// - **Different, with no migration** — throw `SchemaMismatchError`. Decoding
 ///   it anyway is what would reconstruct a state nobody ever recorded.
 /// - **Entry unstamped** (`schema` empty) — governed by @p unstamped; see
@@ -301,7 +352,7 @@ inline std::unique_ptr<::morph::model::detail::IModelHolder> replay(
                 throw SchemaMismatchError{entry.modelType, entry.actionType, "(unstamped)", current};
             }
         } else if (!current.empty() && entry.schema != current) {
-            const auto* migration = migrations.find(entry.actionType, entry.schema);
+            const auto* migration = migrations.find(entry.modelType, entry.actionType, entry.schema);
             if (migration == nullptr) {
                 throw SchemaMismatchError{entry.modelType, entry.actionType, entry.schema, current};
             }
