@@ -946,75 +946,112 @@ void FilterMenu::commit(table::FilterSpec spec) {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): one resolve-then-write sequence.
 void FilterMenu::applyValues() {
     std::uint64_t const serial = _serial;
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity): the reply's cases are one decision.
-    resolve([this, serial](std::expected<std::pair<ResolvedTicks, std::int64_t>, std::string> resolved) {
+    resolve([this, serial](std::expected<std::pair<ResolvedTicks, std::int64_t>, std::string> const& resolved) {
         if (serial != _serial) {
             return;
         }
         if (!resolved) {
-            refuse(std::move(resolved.error()));
+            refuse(resolved.error());
             return;
         }
-        auto const& [ticks, distinct] = *resolved;
-        ValueFilterPlan const plan = planValueFilter(distinct, ticks, _host.maxSetValues);
-        std::string const column = _state.peek().target.column;
-        using PlanSide = ValueFilterPlan::Side;
-        if (plan.side == PlanSide::Disabled) {
-            refuse(tableText::tooManyValues());
-            return;
-        }
-        if (plan.side == PlanSide::Nothing) {
-            return;
-        }
-        if (plan.side == PlanSide::All) {
-            table::FilterSpec spec = _host.filters ? _host.filters() : table::FilterSpec{};
-            spec.columns.erase(column);
-            commit(std::move(spec));
-            return;
-        }
-        bool const include = plan.side == PlanSide::Include;
-        auto const write = [this, column, side = plan.side, blanks = ticks.blanks](std::vector<std::string> members) {
-            table::FilterSpec spec = _host.filters ? _host.filters() : table::FilterSpec{};
-            if (auto filter = valueFilter(side, std::move(members), blanks)) {
-                spec.columns.insert_or_assign(column, std::move(*filter));
-            } else {
-                spec.columns.erase(column);
+        // A stored filter seeds ticks for its members, and one may name a value the column no longer lists
+        // (another filter removed its rows). The plan counts the ticked values of the listed set, so such a
+        // member is dropped first: against the list when it holds every value, else against every value paged.
+        auto const& [seeded, distinct] = *resolved;
+        FilterMenuState const& now = _state.peek();
+        auto const listedOnly = [](ResolvedTicks ticks, auto const& values, auto const& operandOf) {
+            std::set<std::string, std::less<>> listed;
+            for (auto const& value : values) {
+                listed.insert(operandOf(value));
             }
-            commit(std::move(spec));
+            std::erase_if(ticks.covered, [&listed](auto const& entry) { return !listed.contains(entry.first); });
+            return ticks;
         };
-        if (!plan.needsComplement) {
-            std::vector<std::string> members;
-            for (auto const& [operand, ticked] : ticks.covered) {
-                if (ticked == include) {
-                    members.push_back(operand);
+        if (seeded.covered.empty()) {
+            applyPlanned(seeded, distinct);
+        } else if (now.search.empty() && std::cmp_equal(now.list.size(), distinct)) {
+            applyPlanned(
+                listedOnly(seeded, now.list, [](FilterListEntry const& entry) { return entry.value.operand; }),
+                distinct);
+        } else {
+            pageAll({}, [this, serial, seeded, listedOnly](
+                            std::expected<std::vector<table::DistinctValue>, std::string> const& values,
+                            std::int64_t all) {
+                if (serial != _serial) {
+                    return;
                 }
+                if (!values) {
+                    refuse(values.error());
+                    return;
+                }
+                applyPlanned(
+                    listedOnly(seeded, *values, [](table::DistinctValue const& value) { return value.operand; }), all);
+            });
+        }
+    });
+}
+
+// The ticks, of the listed values only, against the count of those values: the filter Apply writes.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one plan-then-write sequence.
+void FilterMenu::applyPlanned(ResolvedTicks const& ticks, std::int64_t distinct) {
+    std::uint64_t const serial = _serial;
+    ValueFilterPlan const plan = planValueFilter(distinct, ticks, _host.maxSetValues);
+    std::string const column = _state.peek().target.column;
+    using PlanSide = ValueFilterPlan::Side;
+    if (plan.side == PlanSide::Disabled) {
+        refuse(tableText::tooManyValues());
+        return;
+    }
+    if (plan.side == PlanSide::Nothing) {
+        return;
+    }
+    if (plan.side == PlanSide::All) {
+        table::FilterSpec spec = _host.filters ? _host.filters() : table::FilterSpec{};
+        spec.columns.erase(column);
+        commit(std::move(spec));
+        return;
+    }
+    bool const include = plan.side == PlanSide::Include;
+    auto const write = [this, column, side = plan.side, blanks = ticks.blanks](std::vector<std::string> members) {
+        table::FilterSpec spec = _host.filters ? _host.filters() : table::FilterSpec{};
+        if (auto filter = valueFilter(side, std::move(members), blanks)) {
+            spec.columns.insert_or_assign(column, std::move(*filter));
+        } else {
+            spec.columns.erase(column);
+        }
+        commit(std::move(spec));
+    };
+    if (!plan.needsComplement) {
+        std::vector<std::string> members;
+        for (auto const& [operand, ticked] : ticks.covered) {
+            if (ticked == include) {
+                members.push_back(operand);
             }
-            write(std::move(members));
+        }
+        write(std::move(members));
+        return;
+    }
+    // The side names values no operation reached: every value is paged to name them.
+    pageAll({}, [this, serial, ticks, include, write](
+                    std::expected<std::vector<table::DistinctValue>, std::string> const& values, std::int64_t) {
+        if (serial != _serial) {
             return;
         }
-        // The side names values no operation reached: every value is paged to name them.
-        pageAll({}, [this, serial, ticks, include, write](
-                        std::expected<std::vector<table::DistinctValue>, std::string> const& values, std::int64_t) {
-            if (serial != _serial) {
-                return;
+        if (!values) {
+            refuse(values.error());
+            return;
+        }
+        std::vector<std::string> members;
+        for (table::DistinctValue const& value : *values) {
+            auto const held = ticks.covered.find(value.operand);
+            bool const ticked = held != ticks.covered.end() ? held->second : ticks.ticked;
+            if (ticked == include) {
+                members.push_back(value.operand);
             }
-            if (!values) {
-                refuse(values.error());
-                return;
-            }
-            std::vector<std::string> members;
-            for (table::DistinctValue const& value : *values) {
-                auto const held = ticks.covered.find(value.operand);
-                bool const ticked = held != ticks.covered.end() ? held->second : ticks.ticked;
-                if (ticked == include) {
-                    members.push_back(value.operand);
-                }
-            }
-            write(std::move(members));
-        });
+        }
+        write(std::move(members));
     });
 }
 
@@ -1022,15 +1059,15 @@ void FilterMenu::applyValues() {
 void FilterMenu::applyGroupValues() {
     std::uint64_t const serial = _serial;
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): the reply's cases are one decision.
-    resolve([this, serial](std::expected<std::pair<ResolvedTicks, std::int64_t>, std::string> resolved) {
+    resolve([this, serial](std::expected<std::pair<ResolvedTicks, std::int64_t>, std::string> const& resolved) {
         if (serial != _serial) {
             return;
         }
         if (!resolved) {
-            refuse(std::move(resolved.error()));
+            refuse(resolved.error());
             return;
         }
-        ResolvedTicks const ticks = resolved->first;
+        ResolvedTicks const& ticks = resolved->first;
         auto const write = [this, ticks](std::vector<std::string> ticked) {
             FilterMenuState const& now = _state.peek();
             std::int64_t count = 0;

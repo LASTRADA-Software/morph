@@ -523,8 +523,11 @@ private:
     // Sets @p spec and closes the menu once it is applied.
     void commit(table::FilterSpec spec);
 
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one resolve-then-write sequence.
+    // Resolves the ticks, keeps those of values the column lists, and applies them.
     void applyValues();
+
+    // Plans the ticks of listed values against their count and writes the column's filter.
+    void applyPlanned(ResolvedTicks const& ticks, std::int64_t distinct);
 
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one resolve-then-write sequence.
     void applyGroupValues();

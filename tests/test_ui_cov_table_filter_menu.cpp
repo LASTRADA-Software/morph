@@ -1029,3 +1029,41 @@ TEST_CASE("cov filter menu: a measure condition starts in the first unit and tic
     REQUIRE(blanks.applied.size() == 1);
     CHECK(blanks.applied.back().columns.at("d").include.front().isEmpty == true);
 }
+
+// The stored filter "one of a, b, z" over a column that now lists a, b, c: z is not among the listed values, so
+// a and b ticked of three listed is not "everything", and Apply keeps c out. Crossed with the list holding every
+// value (decided from the list) and a search narrowing it (decided from every value paged).
+TEST_CASE("cov filter menu: Apply counts only the listed values a stored filter ticks",
+          "[ui][table][filter_menu][cov]") {
+    for (bool const searching : {false, true}) {
+        INFO("searching " << searching);
+        Menu m;
+        table::FilterEntry members;
+        members.oneOf = std::vector<std::string>{"a", "b", "z"};
+        m.spec.columns["name"] =
+            table::ColumnFilter{.combine = table::Combine::Any, .include = {members}, .exclude = {}};
+        m.rows.answer = pagesOf(letters(3));
+        m.open("name");
+        REQUIRE(m.state().list.size() == 3);
+        auto const shown = m.menu.rows();
+        CHECK(shown.at(0).checked);
+        CHECK(shown.at(1).checked);
+        CHECK_FALSE(shown.at(2).checked);
+        if (searching) {
+            m.menu.search("a");
+            m.settle();
+            REQUIRE(m.state().list.size() == 1);
+        }
+        REQUIRE(m.menu.canApply());
+        m.menu.apply();
+        m.settle();
+        REQUIRE(m.applied.size() == 1);
+        REQUIRE(m.applied.back().columns.contains("name"));
+        auto const& filter = m.applied.back().columns.at("name");
+        // Two ticked, one not: the smaller side is written, c excluded.
+        REQUIRE(filter.exclude.size() == 1);
+        REQUIRE(filter.exclude.front().oneOf.has_value());
+        CHECK(*filter.exclude.front().oneOf == std::vector<std::string>{"c"});
+        CHECK(filter.include.empty());
+    }
+}
