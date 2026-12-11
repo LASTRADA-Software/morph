@@ -295,6 +295,18 @@ struct ChatService::Shared {
         return std::nullopt;
     }
 
+    // What a turn says about where the person is, as `ChatLimits::maxContextBytes` counts it.
+    [[nodiscard]] static std::size_t contextBytes(TurnRequest const& request) {
+        constexpr std::size_t kInstanceIdBytes = 8;
+        std::size_t bytes =
+            request.screenId.size() + request.identity.size() + request.title.size() + request.paramsJson.size();
+        for (ModelRef const& model : request.models) {
+            bytes += model.path.size() + model.alias.size() + model.modelType.size() + model.primary.size() +
+                     kInstanceIdBytes;
+        }
+        return bytes;
+    }
+
     [[nodiscard]] static std::string startTurn(std::shared_ptr<Shared> const& self, wire::Envelope const& request,
                                                backend::ConnectionId cid) {
         auto parsed = readTurnRequest(request.body);
@@ -309,6 +321,9 @@ struct ChatService::Shared {
         }
         if (parsed->text.size() > self->options.limits.maxTextBytes) {
             return err(request, "the message is too long");
+        }
+        if (std::size_t const limit = self->options.limits.maxContextBytes; contextBytes(*parsed) > limit) {
+            return err(request, "the screen's context is longer than " + std::to_string(limit) + " bytes");
         }
         if (parsed->draft) {
             if (auto const refused = refuseDraft(*parsed->draft, self->options.limits.maxDraftBytes)) {
