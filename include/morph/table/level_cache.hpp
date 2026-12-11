@@ -956,6 +956,11 @@ private:
             auto const nowTicks = ticks(instant);
             auto const until = ticks(instant + core->options.orderLease);
             if (use == LevelUse::Order) {
+                if (pass == Pass::Lease) {
+                    // A set whose lease has run out holds nothing: it ends before the fit counts its keys. An
+                    // unretried `wantSet` has ended them already.
+                    core->endExpiredSets(nowTicks);
+                }
                 core->fits.fetch_add(1);
                 if (auto fitted = core->fitOrder(keys, nowTicks, keyBytes); !fitted) {
                     return fitted;

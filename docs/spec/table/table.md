@@ -1532,7 +1532,9 @@ Rules:
       last holder or when its lease has run out. A repeat that arrives while the set's fitting `want` runs waits
       for it, and is then a repeat, or fitted itself when that want was refused. A key is kept from eviction
       while its own lease runs or a set protects it. A level no query has ordered by for `orderLease` is
-      evictable again. Leases are compared with the clock when a request reads them; nothing is scheduled.
+      evictable again. Leases are compared with the clock when a request reads them; nothing is scheduled:
+      every order use, a plain or retried `want` as much as a `wantSet`, first ends the sets whose lease has run
+      out, so a lapsed set neither refuses it nor counts in its fit.
     - The cache decides whether the use fits before it loads: the keys times the mean size of its stored values
       (`expectedBytes` while it holds none), plus the bytes other leases hold, against `maxBytes`. Over it,
       `want` returns `Unavailable`, the framework refuses the query naming the column, and nothing is loaded.
