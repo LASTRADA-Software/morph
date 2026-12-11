@@ -442,6 +442,13 @@ public:
     /// @return The new row's key; nothing at `maxItems`.
     std::optional<Key> insertRow(std::size_t position) override;
 
+    /// @brief Inserts a blank row into the collection next to a row, below `maxItems`, by the row's place in the
+    ///        record: sorting or filtering the grid never changes where it lands.
+    /// @param row   The row's key.
+    /// @param below `true` to insert after the row, `false` before it.
+    /// @return The new row's key; nothing at `maxItems`, or for a key the collection does not hold.
+    std::optional<Key> insertBeside(Key const& row, bool below) override;
+
     /// @brief Removes rows from the collection in one change (`forms::FieldState::removeRows`), kept until the next
     ///        removal for `undoRemove`.
     /// @param keys The rows' keys.

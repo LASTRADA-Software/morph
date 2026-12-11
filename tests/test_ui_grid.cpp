@@ -2617,3 +2617,40 @@ TEST_CASE("fixed grid: a derived field keeps its unit overlay after a derive rou
 }
 
 }  // namespace
+
+// "Insert row above" and "below" crossed with every row of a grid sorted against its record and of the same grid
+// unsorted: the new row lands next to its row in the field's array. Record order 1, 2, 3; sorted by mass the view
+// is 2, 3, 1.
+// Mutation: inserting by view position (below row 3 of the sorted view the new row lands first in the record).
+TEST_CASE("grid: a row inserted above or below lands next to its row in the record, however the grid is sorted",
+          "[ui][grid][rows]") {
+    for (bool const sorted : {false, true}) {
+        for (bool const below : {false, true}) {
+            for (int const target : {1, 2, 3}) {
+                INFO("sorted " << sorted << ", below " << below << ", row " << target);
+                GridFixture f{3};
+                for (auto const& [key, text] : {std::pair{1, "3"}, std::pair{2, "1"}, std::pair{3, "2"}}) {
+                    f.grid->focusCell(at(key, "mass"));
+                    f.grid->type(text);
+                    f.grid->press("Enter");
+                }
+                if (sorted) {
+                    REQUIRE(f.source->view().setSort({table::SortKey{.column = "mass"}}).has_value());
+                }
+                f.grid->focusCell(at(target, "mass"));
+                f.grid->insertRow(below);
+                auto const& rows = f.form->field("specimens").rows();
+                REQUIRE(rows.size() == 4);
+                std::vector<std::uint64_t> order;
+                order.reserve(rows.size());
+                for (auto const& one : rows) {
+                    order.push_back(one->key());
+                }
+                std::vector<std::uint64_t> expected{1, 2, 3};
+                std::uint64_t const added = *std::ranges::max_element(order);
+                expected.insert(expected.begin() + target - (below ? 0 : 1), added);
+                CHECK(order == expected);
+            }
+        }
+    }
+}
