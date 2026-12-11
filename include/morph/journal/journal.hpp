@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -401,10 +402,17 @@ public:
     /// Synchronous: it returns the reconstructed holder, and its caller — the
     /// application — is the owner.
     ///
+    /// If the replay throws (an unregistered model or action, a payload that
+    /// does not decode or fails the schema gate, a re-executed action that
+    /// throws), the exception propagates and the history is left exactly as it
+    /// was: nothing was undone, so nothing is dropped.
+    ///
     /// @param modelTypeId String type-id of the model to reconstruct.
     /// @param registry    Model factory registry; defaults to the process-level singleton.
     /// @param dispatcher  Action dispatcher; defaults to the process-level singleton.
     /// @return A freshly created holder with the pre-undo state replayed onto it.
+    /// @throws std::runtime_error, or `SchemaMismatchError`, whatever `replay()`
+    ///         throws; the history is unchanged.
     std::unique_ptr<::morph::model::detail::IModelHolder> undoLast(
         std::string_view modelTypeId,
         ::morph::model::detail::ModelRegistryFactory& registry = ::morph::model::detail::defaultRegistry(),
@@ -416,14 +424,29 @@ public:
         auto const lastApplied = std::ranges::find_if(state.all.rbegin(), state.all.rend(), [](const LogEntry& entry) {
             return entry.outcome == Outcome::Succeeded;
         });
-        if (lastApplied != state.all.rend()) {
-            // The checkpoint watermark is a *seq* threshold, not an index into
-            // `all`, so dropping an entry cannot lower it: undo never rewinds
-            // the watermark, and a later checkpoint never re-forwards a
-            // coalesced-away, already-committed entry.
-            state.all.erase(std::next(lastApplied).base());
+        if (lastApplied == state.all.rend()) {
+            return replay(modelTypeId, state.all, registry, dispatcher);
         }
-        return replay(modelTypeId, state.all, registry, dispatcher);
+        // The checkpoint watermark is a *seq* threshold, not an index into
+        // `all`, so dropping an entry cannot lower it: undo never rewinds the
+        // watermark, and a later checkpoint never re-forwards a coalesced-away,
+        // already-committed entry.
+        auto const index = std::distance(state.all.begin(), std::next(lastApplied).base());
+        LogEntry taken = std::move(*(state.all.begin() + index));
+        state.all.erase(state.all.begin() + index);
+        try {
+            return replay(modelTypeId, state.all, registry, dispatcher);
+        } catch (...) {
+            // A replay that throws hands back no model, so nothing was undone,
+            // and the entry goes back where it was: it still records an action
+            // whose effect stands, and the next checkpoint must forward it. The
+            // erase left the capacity as it was, so this insert cannot
+            // reallocate, and moving a `LogEntry` cannot throw.
+            static_assert(std::is_nothrow_move_constructible_v<LogEntry> &&
+                          std::is_nothrow_move_assignable_v<LogEntry>);
+            state.all.insert(state.all.begin() + index, std::move(taken));
+            throw;
+        }
     }
 
     /// @brief Coalesces entries appended since the last checkpoint and forwards

@@ -870,7 +870,7 @@ thread, typically, which constructed it.
 | `append` | `void append(LogEntry)` | Always full fidelity — nothing is coalesced or dropped here. |
 | `flush` | `void flush()` | No-op — `checkpoint()` is the real commit point. |
 | `entries` | `std::vector<LogEntry> entries(std::string_view entityKey = {})` | Full history (or one entity's slice) in append order. |
-| `undoLast` | `std::unique_ptr<IModelHolder> undoLast(modelTypeId, registry, dispatcher)` | Drops the most recent `Succeeded` entry and replays the remainder against a **fresh, detached** model instance, reconstructing pre-undo state. `Failed` entries after it stay in the history. Returns that new holder — the caller must install/use it (it does not mutate any live instance). With no `Succeeded` entry in the log, drops nothing and returns a freshly created, un-replayed holder. |
+| `undoLast` | `std::unique_ptr<IModelHolder> undoLast(modelTypeId, registry, dispatcher)` | Drops the most recent `Succeeded` entry and replays the remainder against a **fresh, detached** model instance, reconstructing pre-undo state. `Failed` entries after it stay in the history. If the replay throws, the exception propagates and the history is unchanged. Returns that new holder — the caller must install/use it (it does not mutate any live instance). With no `Succeeded` entry in the log, drops nothing and returns a freshly created, un-replayed holder. |
 | `checkpoint` | `void checkpoint(IActionLog& durableSink, ActionDispatcher& dispatcher = defaultDispatcher())` | Coalesces entries since the last checkpoint and forwards the reduced set to `durableSink`; then flushes it. Advances the internal checkpoint watermark (the highest committed entry `seq`) *before* forwarding anything, so it stays advanced regardless of whether the subsequent `durableSink.append()`/`durableSink.flush()` throws — this makes the batch **at-most-once / forward-only** (a throwing sink drops it permanently), NOT the at-least-once its `IOfflineQueue` shape might suggest. The whole body is one task of the owner (see [Ordering](#ordering)). See [Failure modes / durability](#failure-modes--durability). No-op if nothing has been appended since the last checkpoint. |
 
 ### `undoLast()`
@@ -887,6 +887,15 @@ return the model unchanged and spend the user's undo on nothing. The `Failed`
 entries after the dropped one stay in the history, because the attempts did
 happen; a later `checkpoint()` forwards them like any other entry. A log with no
 `Succeeded` entry has nothing to undo: nothing is dropped.
+
+**An undo that throws leaves the history as it was.** The replay can throw at
+any of its steps — the model type or an action unregistered, a payload that
+fails the schema gate or does not decode, a re-executed action that throws.
+The caller then gets the exception and no rebuilt model, so nothing was undone,
+and the entry stays in the history where it was: it records an action whose
+effect stands, and the next `checkpoint()` forwards it. The entry is set aside
+for the replay and put back if it throws; the put-back cannot fail (the vector
+keeps its capacity across the erase, and moving a `LogEntry` does not throw).
 
 Dropping that entry rewinds only `SessionLog`'s in-memory history; it does **not** touch the checkpoint
 watermark. The watermark is a committed-`seq` threshold, not a position in the

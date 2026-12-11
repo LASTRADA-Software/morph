@@ -1212,6 +1212,85 @@ TEST_CASE("SessionLog::undoLast: repeated undo steps back one applied change at 
     CHECK(session.entries().size() == 2);
 }
 
+// ── An undo that cannot finish leaves the history as it found it ─────────────
+//
+// undoLast's replay can throw at each of its steps: creating the model, the
+// payload-schema gate, finding the action, decoding the payload, and running
+// it. Whichever step throws, the caller gets no rebuilt model, so nothing was
+// undone, and the entry the undo would have dropped must still be in the
+// history and still reach the durable sink at the next checkpoint.
+
+TEST_CASE("SessionLog::undoLast: a replay that throws at any step keeps every entry", "[action_log][journal]") {
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALDeposit>("AL_Model", "AL_Deposit");
+    dispatcher.registerAction<ALModel, ALWithdraw>("AL_Model", "AL_Withdraw");
+
+    auto const withSchema = [](LogEntry entry, std::string schema) {
+        entry.schema = std::move(schema);
+        return entry;
+    };
+    struct Step {
+        const char* name;
+        std::string modelType;
+        LogEntry first;  // replayed by the undo; the step under test throws on it
+    };
+    std::vector<Step> const steps{
+        {.name = "the model type is unregistered", .modelType = "AL_Model_unregistered", .first = depositEntry(10)},
+        {.name = "the payload schema mismatches with no migration",
+         .modelType = "AL_Model",
+         .first = withSchema(depositEntry(10), "1:0000000000000000")},
+        {.name = "the action is unregistered",
+         .modelType = "AL_Model",
+         .first = makeEntry("AL_Model", "acct", "AL_NoSuchAction", "{}", "0")},
+        {.name = "the payload does not decode",
+         .modelType = "AL_Model",
+         .first = makeEntry("AL_Model", "acct", "AL_Deposit", "not json", "10")},
+        {.name = "the re-executed action throws",
+         .modelType = "AL_Model",
+         .first = makeEntry("AL_Model", "acct", "AL_Withdraw",
+                            morph::model::ActionTraits<ALWithdraw>::toJson(ALWithdraw{.amount = 999}), "0")},
+    };
+    for (const auto& step : steps) {
+        INFO("replay throws because " << step.name);
+        SessionLog session{morph::testing::storageOwner()};
+        session.append(step.first);
+        session.append(depositEntry(5));
+        session.append(depositEntry(7, morph::journal::Outcome::Failed));
+        auto const before = session.entries();
+        REQUIRE(before.size() == 3);
+
+        CHECK_THROWS(session.undoLast(step.modelType, registry, dispatcher));
+
+        auto const after = session.entries();
+        CHECK(after.size() == before.size());
+        for (std::size_t i = 0; i < std::min(after.size(), before.size()); ++i) {
+            CHECK(after[i].seq == before[i].seq);
+            CHECK(after[i].payload == before[i].payload);
+        }
+        InMemoryActionLog durable{morph::testing::storageOwner()};
+        session.checkpoint(durable, dispatcher);
+        CHECK(durable.entries().size() == before.size());
+    }
+}
+
+TEST_CASE("SessionLog::undoLast: after a failed undo the next undo takes back the same entry",
+          "[action_log][journal]") {
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALDeposit>("AL_Model", "AL_Deposit");
+
+    SessionLog session{morph::testing::storageOwner()};
+    session.append(depositEntry(10));
+    session.append(depositEntry(5));
+
+    REQUIRE_THROWS_AS(session.undoLast("AL_Model_unregistered", registry, dispatcher), std::runtime_error);
+    CHECK(session.undoLast("AL_Model", registry, dispatcher)->into<ALModel>().balance == 10);
+    CHECK(session.entries().size() == 1);
+}
+
 // ── Checkpoints asked for from two threads forward in append order ──────────
 //
 // Two threads ask for a checkpoint of the same SessionLog, interleaved with
