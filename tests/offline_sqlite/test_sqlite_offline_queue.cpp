@@ -573,6 +573,75 @@ TEST_CASE(
     removeDbFiles(dbPath);
 }
 
+// ── The row count is read, or the call throws ───────────────────────────────
+//
+// `COUNT(*)` is the one statement whose result is a column, and a column read
+// without `SQLITE_ROW` is undefined (in practice 0). A second connection
+// replaces the table with a view whose rows fail to evaluate, so the count's
+// step fails while an unkeyed insert, routed through an INSTEAD OF trigger,
+// still succeeds: the case where a count read as 0 admits an enqueue past the
+// cap instead of merely failing a statement later.
+
+namespace {
+struct CountFails {
+    std::filesystem::path dbPath = tempDbPath();
+    std::unique_ptr<morph::offline::SqliteOfflineQueue> queue;
+
+    explicit CountFails(std::optional<std::size_t> maxDepth) {
+        removeDbFiles(dbPath);
+        queue = std::make_unique<morph::offline::SqliteOfflineQueue>(morph::testing::storageOwner(), dbPath, maxDepth);
+        (void)queue->enqueue("not json");
+        sqlite3* second = nullptr;
+        REQUIRE(sqlite3_open(dbPath.string().c_str(), &second) == SQLITE_OK);
+        char* err = nullptr;
+        // json() raises "malformed JSON" for the seed row's payload, at step time.
+        REQUIRE(sqlite3_exec(second,
+                             "ALTER TABLE morph_offline_queue RENAME TO real_queue;"
+                             "CREATE VIEW morph_offline_queue AS SELECT * FROM real_queue "
+                             "  WHERE json(payload) IS NOT NULL;"
+                             "CREATE TRIGGER forward INSTEAD OF INSERT ON morph_offline_queue BEGIN "
+                             "  INSERT INTO real_queue (payload, idempotency_key, attempts, enqueued_at) "
+                             "  VALUES (NEW.payload, NEW.idempotency_key, NEW.attempts, NEW.enqueued_at); END;",
+                             nullptr, nullptr, &err) == SQLITE_OK);
+        sqlite3_close(second);
+    }
+    ~CountFails() {
+        queue.reset();
+        removeDbFiles(dbPath);
+    }
+    CountFails(const CountFails&) = delete;
+    CountFails& operator=(const CountFails&) = delete;
+    CountFails(CountFails&&) = delete;
+    CountFails& operator=(CountFails&&) = delete;
+
+    /// Rows in the real table, read past the view.
+    [[nodiscard]] std::int64_t realRows() const {
+        sqlite3* reader = nullptr;
+        REQUIRE(sqlite3_open(dbPath.string().c_str(), &reader) == SQLITE_OK);
+        sqlite3_stmt* stmt = nullptr;
+        REQUIRE(sqlite3_prepare_v2(reader, "SELECT COUNT(*) FROM real_queue;", -1, &stmt, nullptr) == SQLITE_OK);
+        REQUIRE(sqlite3_step(stmt) == SQLITE_ROW);
+        std::int64_t const rows = sqlite3_column_int64(stmt, 0);
+        sqlite3_finalize(stmt);
+        sqlite3_close(reader);
+        return rows;
+    }
+};
+}  // namespace
+
+TEST_CASE("morph::offline::SqliteOfflineQueue: size() throws when the row count cannot be read", "[sqlite]") {
+    CountFails const fixture{std::nullopt};
+    CHECK_THROWS_AS(fixture.queue->size(), morph::offline::SqliteOfflineQueueError);
+}
+
+TEST_CASE("morph::offline::SqliteOfflineQueue: the maxDepth check refuses when the row count cannot be read",
+          "[sqlite][overflow]") {
+    // One row against a cap of one: the queue is full.
+    CountFails const fixture{std::size_t{1}};
+    CHECK_THROWS_AS(fixture.queue->enqueue("over-cap"), morph::offline::SqliteOfflineQueueError);
+    CHECK(fixture.realRows() == 1);
+}
+
 // ── The path reaches SQLite as UTF-8 ─────────────────────────────────────────
 //
 // SQLite takes UTF-8 file names. A path converted any other way (the active

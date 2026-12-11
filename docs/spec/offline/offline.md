@@ -468,7 +468,11 @@ Per-implementation notes:
   existing id, even on a full queue — it inserts nothing new, so there is
   nothing to reject.
 - **`SqliteOfflineQueue`** checks capacity (`SELECT COUNT(*)`) before
-  attempting either INSERT path (empty-key and keyed). For the keyed path,
+  attempting either INSERT path (empty-key and keyed). A count whose step does
+  not return a row (a locked database, an I/O error) throws
+  `SqliteOfflineQueueError`, from the check and from `size()` alike: a column
+  read without a row is undefined and reads as 0, which would report an empty
+  queue and admit an enqueue past the cap. For the keyed path,
   this means the check runs *before* the `INSERT ... ON CONFLICT ... DO
   NOTHING` can resolve to a dedup hit — a re-enqueue of an already-queued key
   can be rejected if the queue happens to be full at that moment, even though

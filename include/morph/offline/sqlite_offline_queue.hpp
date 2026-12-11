@@ -236,6 +236,8 @@ public:
     /// @param payload Serialised action to persist.
     /// @return The new row's id (`SELECT last_insert_rowid()`).
     /// @throws OfflineQueueFullError if the queue is already at `maxDepth()`.
+    /// @throws SqliteOfflineQueueError if a statement fails, including the
+    ///         row count the `maxDepth()` check reads.
     [[nodiscard]] uint64_t enqueue(std::string payload) override {
         return _owned.read("SqliteOfflineQueue::enqueue").enqueue(payload);
     }
@@ -253,6 +255,8 @@ public:
     ///         rejected when the queue happens to be full at the same time —
     ///         a documented, accepted conservatism rather than an extra
     ///         round trip to special-case it.
+    /// @throws SqliteOfflineQueueError if a statement fails, including the
+    ///         row count the `maxDepth()` check reads.
     [[nodiscard]] uint64_t enqueue(std::string payload, std::string idempotencyKey) override {
         return _owned.read("SqliteOfflineQueue::enqueue").enqueue(payload, idempotencyKey);
     }
@@ -283,6 +287,8 @@ public:
 
     /// @brief Returns the number of pending rows. On the owner.
     /// @return Current pending item count (`COUNT(*)` against the table).
+    /// @throws SqliteOfflineQueueError if the count cannot be read (a locked
+    ///         database, an I/O error), rather than reporting an empty queue.
     [[nodiscard]] std::size_t size() const override { return _owned.read("SqliteOfflineQueue::size").size(); }
 
     /// @brief Returns the configured maximum depth, or `std::nullopt` if
@@ -749,10 +755,18 @@ private:
         }
 
         /// @brief Returns the current row count. On the owner.
+        ///
+        /// Anything but `SQLITE_ROW` throws: without a row, `sqlite3_column_*`
+        /// is undefined and in practice reads 0, so a locked database or an I/O
+        /// error would report an empty queue and let `checkCapacity()` admit an
+        /// enqueue past `maxDepth`.
         /// @return `COUNT(*)` against `morph_offline_queue`.
         std::size_t countRows() const {
             detail::StatementGuard const guard{prepare("SELECT COUNT(*) FROM morph_offline_queue;")};
-            sqlite3_step(guard.get());
+            if (sqlite3_step(guard.get()) != SQLITE_ROW) {
+                throw SqliteOfflineQueueError{std::string{"SqliteOfflineQueue: counting rows failed: "} +
+                                              sqlite3_errmsg(_db)};
+            }
             return static_cast<std::size_t>(sqlite3_column_int64(guard.get(), 0));
         }
 
