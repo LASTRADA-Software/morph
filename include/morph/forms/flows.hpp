@@ -339,7 +339,8 @@ public:
 
 private:
     template <typename A>
-    void captureResult(const ::morph::model::ActionTraits<A>::Result& result, std::size_t stepIndex) {
+    void captureResult(A const& submitted, const ::morph::model::ActionTraits<A>::Result& result,
+                       std::size_t stepIndex) {
         note("FlowSession::captureResult");
         if (stepIndex != _activeStep) {
             // A reply for a step the flow has already left. A dispatch in
@@ -370,8 +371,10 @@ private:
                     }
                 });
         };
-        record(std::get<A>(_drafts));  // submitted draft fields first...
-        record(result);                // ...result fields win on name collision
+        // The draft as it was dispatched, not as it is now: an edit made while the step was in flight never reached
+        // the server, and a later step prefilled from it would build on a value nothing saved.
+        record(submitted);  // submitted draft fields first...
+        record(result);     // ...result fields win on name collision
         _currentReady = true;
     }
 
@@ -386,10 +389,11 @@ private:
     /// @param stepIndex Index of the step this dispatch belongs to.
     template <typename A>
     void fireStep(A draft, std::size_t stepIndex) {
+        A submitted = draft;
         _handler.execute(std::move(draft))
             .then(_callbacks,
-                  [this, stepIndex](::morph::model::ActionTraits<A>::Result result) {
-                      this->template captureResult<A>(result, stepIndex);
+                  [this, stepIndex, submitted = std::move(submitted)](::morph::model::ActionTraits<A>::Result result) {
+                      this->template captureResult<A>(submitted, result, stepIndex);
                   })
             .onError(_callbacks, [this, stepIndex](const std::exception_ptr& err) {
                 note("FlowSession::fireStep");
