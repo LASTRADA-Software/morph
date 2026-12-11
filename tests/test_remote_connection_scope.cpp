@@ -1345,6 +1345,61 @@ TEST_CASE("morph::backend::RemoteServer: an instance filed by assign is as share
     CHECK(csExecuteOnKeyFiledBy(viaAssign, attacher) == "ok body=9 message=");
 }
 
+TEST_CASE("morph::backend::RemoteServer: assign files an instance only under its own model type's key",
+          "[remote][connection-scope][shared-instances]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto& env = csEnv();
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, env.dispatcher, env.registry);
+    auto const cid = server->openConnection();
+    WaitReply reg;
+    server->handle(morph::wire::encode(morph::wire::makeRegister("CS_SquareModel")), std::ref(reg), cid);
+    REQUIRE(reg.await());
+    REQUIRE(reg.env.kind == "ok");
+
+    SECTION("another registered type's key is refused, and stays free for that type") {
+        WaitReply asg;
+        server->handle(morph::wire::encode(morph::wire::makeAssign("CS_SlowModel", "k", reg.env.modelId)),
+                       std::ref(asg), cid);
+        REQUIRE(asg.await());
+        CHECK(asg.env.kind == "err");
+
+        WaitReply listed;
+        server->handle(morph::wire::encode(morph::wire::makeInstances("CS_SlowModel")), std::ref(listed), cid);
+        REQUIRE(listed.await());
+        CHECK(listed.env.body == "[]");
+
+        WaitReply shared;
+        server->handle(morph::wire::encode(morph::wire::makeRegisterShared("CS_SlowModel", "k")), std::ref(shared),
+                       cid);
+        REQUIRE(shared.await());
+        REQUIRE(shared.env.kind == "ok");
+        CHECK(shared.env.modelId != reg.env.modelId);
+    }
+    SECTION("an unregistered type's key is refused") {
+        WaitReply asg;
+        server->handle(morph::wire::encode(morph::wire::makeAssign("CS_NoSuchModel", "k", reg.env.modelId)),
+                       std::ref(asg), cid);
+        REQUIRE(asg.await());
+        CHECK(asg.env.kind == "err");
+        WaitReply listed;
+        server->handle(morph::wire::encode(morph::wire::makeInstances("CS_NoSuchModel")), std::ref(listed), cid);
+        REQUIRE(listed.await());
+        CHECK(listed.env.body == "[]");
+    }
+    SECTION("the instance's own type's key is filed") {
+        WaitReply asg;
+        server->handle(morph::wire::encode(morph::wire::makeAssign("CS_SquareModel", "k", reg.env.modelId)),
+                       std::ref(asg), cid);
+        REQUIRE(asg.await());
+        CHECK(asg.env.kind == "ok");
+        WaitReply shared;
+        server->handle(morph::wire::encode(morph::wire::makeRegisterShared("CS_SquareModel", "k")), std::ref(shared),
+                       cid);
+        REQUIRE(shared.await());
+        CHECK(shared.env.modelId == reg.env.modelId);
+    }
+}
+
 TEST_CASE("morph::backend::RemoteServer: the new kinds reject an empty typeId",
           "[remote][connection-scope][shared-instances]") {
     morph::exec::ThreadPoolExecutor pool{2};

@@ -327,6 +327,11 @@ lets a peer ignore a field it does not understand.
   created for that key and told so once, permanently, via
   `IModelHolder::attachIdentity` — so `assign` leaves it alone too rather than
   handing later attachers a model that identifies itself as a different entity.
+  The instance must also be of the key's model type: an `assign` naming
+  another type's key (or an unregistered one) is refused with an `err` and
+  files nothing, because a key resolves to its type's model, and an instance
+  of another type under it would fail every action that type sends while
+  holding the key against the real instance.
 - **The `instances` request.** Takes a model type id, replies with the live
   primary keys for it. Subject to `authorize` like any other request; see below.
 

@@ -801,6 +801,7 @@ class ModelRegistryFactory {
 
     std::unique_ptr<IModelHolder> create(std::string_view modelId, std::string_view primary = {});
     bool contains(std::string_view modelId) const;
+    std::optional<std::type_index> typeOf(std::string_view modelId) const;
     static ModelRegistryFactory& instance();
 };
 ```
@@ -808,6 +809,10 @@ class ModelRegistryFactory {
 - `contains` answers whether a model type is registered, without creating
   one. `RemoteServer` refuses an instance watch on a model type it does not
   have.
+
+- `typeOf` names the C++ model type registered under an id, or nothing.
+  `RemoteServer` compares it with a live instance's `IModelHolder::type()`
+  before an `assign` files that instance under a key of that id.
 
 - `create` throws `std::runtime_error` for unknown model types. The optional
   @p primary parameter is the instance's stable primary key (empty for an

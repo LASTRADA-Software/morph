@@ -2614,6 +2614,18 @@ private:
                     reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, {}, env.modelId)));
                     return;
                 }
+                // A key names its model type. An instance of another type filed
+                // under it would answer that type's actions with a failed cast,
+                // and, since the holder of a key always wins, keep a real
+                // instance from ever taking the key.
+                if (const auto* inst = _instances.find(assigned); inst != nullptr) {
+                    auto const keyType = _registry.typeOf(env.typeId);
+                    if (!keyType || *keyType != inst->holder->type()) {
+                        reply(::morph::wire::encode(::morph::wire::makeErr(
+                            "assign: the instance is not of the key's model type", env.callId)));
+                        return;
+                    }
+                }
                 applyAssign(env);
                 reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, {}, env.modelId)));
             } else if (env.kind == "instances") {
