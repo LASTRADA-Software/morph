@@ -510,7 +510,8 @@ body:
   check below (so a validator inspecting a computed field sees the
   authoritative value). See [forms.md](../forms/forms.md).
 - **Validator enforcement.** `ActionValidator<Action>::ready(action)` is checked;
-  if it returns `false` the executor throws `std::invalid_argument` and the
+  if it returns `false` the executor throws `morph::model::ValidationError`,
+  the type every other dispatch path throws, and the
   completion resolves through `onError` (a proper error reply upstream) — the
   handler is never invoked with an invalid action, so this path checks what the
   other dispatch paths check. `ActionValidator::ready` auto-detects a
@@ -749,7 +750,7 @@ executor and invokes it. The executor `static_cast`s the `void*` back to
 `BridgeHandler<Model, Sharing>*`, deserializes the JSON body, applies the four
 normalisations listed under [`BridgeHandler<Model>`](#bridgehandlermodel)
 (precision reconciliation, bounds, computed-field recompute, and
-`ActionValidator<Action>::ready`, throwing `std::invalid_argument` on failure),
+`ActionValidator<Action>::ready`, throwing `ValidationError` on failure),
 calls `handler->execute<Action>()`, and serializes the result back to JSON.
 Throws `std::runtime_error` if no executor is registered for the key — which
 includes a correctly registered action requested with a sharing tag other than

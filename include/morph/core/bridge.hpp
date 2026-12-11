@@ -3188,11 +3188,11 @@ inline void ActionExecuteRegistry::registerAction(std::string_view modelId, std:
                 // auto-detects a `bool validate() const` member and defaults to
                 // `true` for actions with no validator, so this is a no-op for
                 // unvalidated actions and a hard gate for validated ones. An invalid
-                // action resolves the completion through `setException` (a proper
-                // error reply upstream), never a bad execution.
+                // action resolves the completion through `setException` with the
+                // `ValidationError` every other path raises, never a bad execution.
                 if (!::morph::model::ActionValidator<Action>::ready(action)) {
-                    throw std::invalid_argument{"action failed validation: " +
-                                                std::string{::morph::model::ActionTraits<Action>::typeId()}};
+                    throw ::morph::model::ValidationError{::morph::model::ModelTraits<Model>::typeId(),
+                                                          ::morph::model::ActionTraits<Action>::typeId()};
                 }
                 handler
                     ->template execute<Action>(std::move(action))

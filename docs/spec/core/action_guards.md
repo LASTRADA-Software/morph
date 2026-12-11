@@ -256,7 +256,9 @@ template <typename Model, typename Action>
 auto executeChecked(Model& model, Action action);
 ```
 
-Recomputes `action`'s computed fields (`forms::recomputeAll`), runs
+Clears `action`'s derived members (`forms::clearDerived`), as every dispatch
+path does, so a value the caller put in one never reaches the model or a
+computed field; recomputes its computed fields (`forms::recomputeAll`); runs
 `ActionValidator<Action>::ready` (throwing `ValidationError`), then the guard in
 whichever form the action declares, calling `model.onGuardRefused` on a refusal
 when the model declares it, then `model.execute(action)`, and returns what
@@ -265,7 +267,7 @@ of a guard's outcome against a plainly constructed model, or server-side code
 that runs a model in process rather than through a client. There is no holder,
 so the framework records nothing and never skips the guard.
 
-It takes the action by value, because recomputing changes it. That copy dies
+It takes the action by value, because clearing and recomputing change it. That copy dies
 when `executeChecked` returns, so it accepts ordinary handlers only: for a
 handler returning `core::async::Task` it is a compile error, since the Task
 would outlive the action it refers to. A `Task` handler's guard is exercised
