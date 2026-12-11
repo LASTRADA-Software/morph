@@ -1852,3 +1852,110 @@ TEST_CASE("a_callback_kept_past_its_deadline_does_not_keep_the_service_alive", "
     }
     CHECK(weakBundle.expired());
 }
+
+namespace {
+
+// The history the next turn on the same record is given, after a first turn whose first round asked for two calls.
+std::vector<chat::Message> historyAfterAStoppedRound(Rig& rig, morph::backend::ConnectionId cid, std::uint64_t id) {
+    rig.fake->script(chat::Response{.text = "ok", .calls = {}, .opaque = {}});
+    static_cast<void>(rig.finished(rig.start(Rig::turnOn(id, "next"), cid), cid));
+    return rig.fake->requests().back().messages;
+}
+
+chat::Response twoCalls(std::string const& second) {
+    return chat::Response{
+        .text = "",
+        .calls = {chat::ToolCall{.id = "1", .name = "notes__Chat_Add", .argumentsJson = R"({"text":"a"})"},
+                  chat::ToolCall{.id = "2", .name = second, .argumentsJson = R"({"text":"b"})"}},
+        .opaque = {}};
+}
+
+// The words, the model's two calls, a result for each in order, and the next turn's words: what a provider needs, so a
+// call that ran and changed data is not lost.
+void checkKeptRound(std::vector<chat::Message> const& messages, std::string_view secondResult) {
+    REQUIRE(messages.size() == 4);
+    CHECK(messages.at(0).text == "add two");
+    CHECK(messages.at(0).results.empty());
+    REQUIRE(messages.at(1).calls.size() == 2);
+    REQUIRE(messages.at(2).results.size() == 2);
+    CHECK(messages.at(2).results.at(0).callId == "1");
+    CHECK_FALSE(messages.at(2).results.at(0).isError);
+    CHECK(messages.at(2).results.at(1).callId == "2");
+    CHECK(messages.at(2).results.at(1).isError);
+    CHECK(messages.at(2).results.at(1).text == secondResult);
+    CHECK(messages.at(3).text == "next");
+}
+
+}  // namespace
+
+// A turn can stop between two calls of one round: at the call limit, at a tool's stop, or at a cancel with the second
+// call still running. The call that ran changed data, so the round is kept, with each call it never heard back from
+// answered as not run.
+TEST_CASE("a_turn_stopped_part_way_through_a_round_keeps_the_round", "[chat][conversation]") {
+    SECTION("at the call limit") {
+        chat::ChatLimits limits;
+        limits.maxToolCallsPerTurn = 1;
+        Rig rig{limits};
+        auto const cid = rig.gui();
+        auto const id = rig.instance(cid);
+        rig.fake->script(twoCalls("notes__Chat_Add"));
+        CHECK(rig.finished(rig.start(Rig::turnOn(id, "add two"), cid), cid).status == chat::TurnStatus::Failed);
+        CHECK(noteCount() == 1);
+        checkKeptRound(historyAfterAStoppedRound(rig, cid, id), "the turn stopped before this call ran");
+    }
+    SECTION("at a tool's stop") {
+        auto const seen = std::make_shared<Seen>();
+        Rig rig{{}, true, nullptr, {extraTool("halt", seen, [](auto const&) {
+                    return chat::ChatToolOutcome{
+                        .text = "halted", .isError = true, .draft = {}, .stop = std::string{"stopped by the tool"}};
+                })}};
+        auto const cid = rig.gui();
+        auto const id = rig.instance(cid);
+        auto calls = twoCalls("halt");
+        calls.calls.push_back(
+            chat::ToolCall{.id = "3", .name = "notes__Chat_Add", .argumentsJson = R"({"text":"c"})"});
+        rig.fake->script(std::move(calls));
+        CHECK(rig.finished(rig.start(Rig::turnOn(id, "add two"), cid), cid).status == chat::TurnStatus::Failed);
+        CHECK(noteCount() == 1);
+        rig.fake->script(chat::Response{.text = "ok", .calls = {}, .opaque = {}});
+        static_cast<void>(rig.finished(rig.start(Rig::turnOn(id, "next"), cid), cid));
+        auto const messages = rig.fake->requests().back().messages;
+        REQUIRE(messages.size() == 4);
+        REQUIRE(messages.at(2).results.size() == 3);
+        CHECK_FALSE(messages.at(2).results.at(0).isError);
+        CHECK(messages.at(2).results.at(1).text == "halted");
+        CHECK(messages.at(2).results.at(2).text == "the turn stopped before this call ran");
+    }
+    SECTION("at a cancel while the second call runs") {
+        auto const seen = std::make_shared<Seen>();
+        Rig rig{{}, true, nullptr, {keepingTool(seen)}};
+        auto const cid = rig.gui();
+        auto const id = rig.instance(cid);
+        rig.fake->script(twoCalls("keeper"));
+        auto const turnId = rig.start(Rig::turnOn(id, "add two"), cid);
+        REQUIRE(waitFor([&] { return heldCallback(seen); }));
+        wire::Envelope cancel;
+        cancel.kind = std::string{chat::kCancelKind};
+        auto const cancelReply = rig.call(std::move(cancel), cid);
+        REQUIRE(cancelReply.kind == "ok");
+        CHECK(rig.finished(turnId, cid).status == chat::TurnStatus::Cancelled);
+        CHECK(noteCount() == 1);
+        checkKeptRound(historyAfterAStoppedRound(rig, cid, id),
+                       "the turn stopped before this call's result arrived, so it may have run");
+    }
+}
+
+// Mutation: keep a round none of whose calls ran, so a stopped request reads as still wanted.
+TEST_CASE("a_turn_stopped_before_any_call_of_its_first_round_ran_leaves_no_trace", "[chat][conversation]") {
+    chat::ChatLimits limits;
+    limits.maxToolCallsPerTurn = 0;
+    Rig rig{limits};
+    auto const cid = rig.gui();
+    auto const id = rig.instance(cid);
+    rig.fake->script(twoCalls("notes__Chat_Add"));
+    CHECK(rig.finished(rig.start(Rig::turnOn(id, "add two"), cid), cid).status == chat::TurnStatus::Failed);
+    CHECK(noteCount() == 0);
+    auto const messages = historyAfterAStoppedRound(rig, cid, id);
+    REQUIRE(messages.size() == 1);
+    CHECK(messages.at(0).text == "next");
+}
