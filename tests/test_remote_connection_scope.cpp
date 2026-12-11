@@ -1400,6 +1400,38 @@ TEST_CASE("morph::backend::RemoteServer: assign files an instance only under its
     }
 }
 
+TEST_CASE(
+    "morph::backend::RemoteServer: assign files nothing from a closed connection or for an id naming no instance",
+    "[remote][connection-scope][shared-instances]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto& env = csEnv();
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, env.dispatcher, env.registry);
+    auto const cid = server->openConnection();
+    WaitReply reg;
+    server->handle(morph::wire::encode(morph::wire::makeRegister("CS_SquareModel")), std::ref(reg), cid);
+    REQUIRE(reg.await());
+    REQUIRE(reg.env.kind == "ok");
+
+    WaitReply asg;
+    SECTION("a connection that has closed holds nothing, so it files nothing") {
+        auto const closed = server->openConnection();
+        server->closeConnection(closed);
+        server->handle(morph::wire::encode(morph::wire::makeAssign("CS_SquareModel", "k", reg.env.modelId)),
+                       std::ref(asg), closed);
+    }
+    SECTION("an unscoped caller naming an id no instance has") {
+        server->handle(morph::wire::encode(morph::wire::makeAssign("CS_SquareModel", "k", reg.env.modelId + 1000)),
+                       std::ref(asg));
+    }
+    REQUIRE(asg.await());
+    CHECK(asg.env.kind == "ok");
+
+    WaitReply listed;
+    server->handle(morph::wire::encode(morph::wire::makeInstances("CS_SquareModel")), std::ref(listed), cid);
+    REQUIRE(listed.await());
+    CHECK(listed.env.body == "[]");
+}
+
 TEST_CASE("morph::backend::RemoteServer: the new kinds reject an empty typeId",
           "[remote][connection-scope][shared-instances]") {
     morph::exec::ThreadPoolExecutor pool{2};
