@@ -87,6 +87,13 @@ type breaks constructor-default-argument lookup on clang/GCC.
 **Probe exceptions are swallowed** — a throwing probe is treated as a failed
 probe (`safeProbe` catches everything and returns `false`).
 
+**Callback exceptions are logged and swallowed** — a throwing `onOffline` or
+`onOnline` is logged at `error` (`safeNotify`), the state change it reported
+stands, and the timer is re-armed as usual. The callbacks run from the probe
+timer before the re-arm, so an exception let through would stop probing for
+good, and on a caller-driven loop it would also come out of the host's
+`runOnce()`.
+
 ## NetworkMonitor callback constraint
 
 **The probe, `onOffline` and `onOnline` run on the I/O loop's thread, inline
@@ -1378,6 +1385,7 @@ Honest boundaries of the design:
 | Monitor probe interval | **Caller-chosen, default 5s** | Tunable per application; 5s is polite for most backends. |
 | State transitions use thresholds | **`failureThreshold` / `onlineThreshold`** | A single failed probe does not flip state — hysteresis avoids flapping on transient blips. |
 | Probe exceptions | **Swallowed, treated as `false`** | A crashing probe should not tear down the monitor; the host fixes the probe. |
+| Callback exceptions | **Logged and swallowed; probing continues** | Same reasoning as the probe: `onOffline`/`onOnline` are host code run from the probe timer, and a throw let through would stop the monitor for good. |
 | Queue interface | **Minimal virtual interface (`IOfflineQueue`)** | Lets callers swap in SQLite, file-backed, or test queues without framework changes. |
 | `drain` is non-destructive | **Items survive between `drain()` and `markDone()`** | Crash safety: a crash after `drain()` but before `markDone()` does not lose items. |
 | SyncWorker retry count | **Hard-coded at 5, no public knob** | The framework guarantees obvious, safe defaults; apps that need different math wrap or replace `SyncWorker`. |
