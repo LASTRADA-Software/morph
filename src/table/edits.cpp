@@ -200,6 +200,28 @@ void CellEdits::clearDraft(RowId const& row, std::string_view column) {
     eraseError(row, column);
 }
 
+HeldDraft CellEdits::heldDraft(RowId const& row, std::string_view column) const {
+    CellState const* const cell = cellOf(row, column);
+    return HeldDraft{.draft = cell == nullptr ? std::nullopt : cell->draft,
+                     .settled = cell != nullptr && cell->settled,
+                     .error = error(row, column)};
+}
+
+void CellEdits::restoreDraft(RowId const& row, std::string_view column, HeldDraft held) {
+    if (!held.draft) {
+        clearDraft(row, column);
+    } else {
+        CellState& cell = _cells[row][std::string{column}];
+        cell.draft = std::move(held.draft);
+        cell.settled = held.settled;
+    }
+    if (held.error) {
+        _errors[row].insert_or_assign(std::string{column}, std::move(*held.error));
+    } else {
+        eraseError(row, column);
+    }
+}
+
 bool CellEdits::modified(RowId const& row, std::string_view column) const {
     CellState const* const cell = cellOf(row, column);
     return cell != nullptr && cell->modified;
