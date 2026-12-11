@@ -586,6 +586,13 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     if (!path.empty()) {
         if (auto const found = record->find(path.front()); found != record->end()) {
             keyedRowsAt(found->second, path.subspan(1), keyField, out);
+            return;
+        }
+        // A map adds no member to a record's path: without the member, the record is a map, and each of its values
+        // is followed with the same path.
+        for (auto const& [name, item] : *record) {
+            static_cast<void>(name);
+            keyedRowsAt(item, path, keyField, out);
         }
         return;
     }
@@ -593,10 +600,13 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         out.push_back(&value);
         return;
     }
+    // A map at the end of the path: its values are rows, or lists of rows.
     for (auto const& [name, item] : *record) {
         static_cast<void>(name);
         if (ValueRecord const* const row = item.asRecord(); row != nullptr && row->contains(keyField)) {
             out.push_back(&item);
+        } else if (item.asList() != nullptr) {
+            keyedRowsAt(item, path, keyField, out);
         }
     }
 }
@@ -610,19 +620,68 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
 /// @param keyField The record's key field.
 /// @param rows     The new rows.
 /// @return The new value, or nothing when no row matched.
+[[nodiscard]] std::optional<Value> patchKeyedRows(Value const& value, std::span<std::string const> path,
+                                                  std::string_view keyField, RowsByKey const& rows);
+
+/// @brief Replaces a value by its patched form, when there is one.
+/// @param item    The value.
+/// @param patched The patched value, or nothing.
+/// @return `true` when the value was replaced.
+[[nodiscard]] bool replacePatched(Value& item, std::optional<Value> patched) {
+    if (!patched) {
+        return false;
+    }
+    item = std::move(*patched);
+    return true;
+}
+
+/// @brief Patches the keyed rows in every element of a list.
+/// @param items    The list.
+/// @param path     The members still to follow from each element.
+/// @param keyField The record's key field.
+/// @param rows     The new rows.
+/// @return The new list, or nothing when no row matched.
+// NOLINTNEXTLINE(misc-no-recursion): one level per path member or nested list.
+[[nodiscard]] std::optional<Value> patchKeyedItems(ValueList const& items, std::span<std::string const> path,
+                                                   std::string_view keyField, RowsByKey const& rows) {
+    ValueList out = items;
+    bool changed = false;
+    for (Value& item : out) {
+        changed = replacePatched(item, patchKeyedRows(item, path, keyField, rows)) || changed;
+    }
+    return changed ? std::optional<Value>{Value{std::move(out)}} : std::nullopt;
+}
+
+/// @brief Patches the keyed rows in every value of a record that is a map.
+///
+/// Below the path's end only the values that are rows or lists are followed: a record without the key field there is
+/// a member of a row, not a map of rows.
+/// @param record   The record.
+/// @param path     The members still to follow from each value.
+/// @param keyField The record's key field.
+/// @param rows     The new rows.
+/// @return The new record, or nothing when no row matched.
+// NOLINTNEXTLINE(misc-no-recursion): one level per path member or nested list.
+[[nodiscard]] std::optional<Value> patchKeyedMembers(ValueRecord const& record, std::span<std::string const> path,
+                                                     std::string_view keyField, RowsByKey const& rows) {
+    ValueRecord out = record;
+    bool changed = false;
+    for (auto& [name, item] : out) {
+        static_cast<void>(name);
+        bool const isRow = item.asRecord() != nullptr && item.asRecord()->contains(keyField);
+        if (path.empty() && !isRow && item.asList() == nullptr) {
+            continue;
+        }
+        changed = replacePatched(item, patchKeyedRows(item, path, keyField, rows)) || changed;
+    }
+    return changed ? std::optional<Value>{Value{std::move(out)}} : std::nullopt;
+}
+
 // NOLINTNEXTLINE(misc-no-recursion): one level per path member or nested list.
 [[nodiscard]] std::optional<Value> patchKeyedRows(Value const& value, std::span<std::string const> path,
                                                   std::string_view keyField, RowsByKey const& rows) {
     if (ValueList const* const items = value.asList()) {
-        ValueList out = *items;
-        bool changed = false;
-        for (Value& item : out) {
-            if (auto patched = patchKeyedRows(item, path, keyField, rows)) {
-                item = std::move(*patched);
-                changed = true;
-            }
-        }
-        return changed ? std::optional<Value>{Value{std::move(out)}} : std::nullopt;
+        return patchKeyedItems(*items, path, keyField, rows);
     }
     ValueRecord const* const record = value.asRecord();
     if (record == nullptr) {
@@ -631,7 +690,9 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     if (!path.empty()) {
         auto const found = record->find(path.front());
         if (found == record->end()) {
-            return std::nullopt;
+            // Without the member the record is a map, which adds no member to the path: each value follows the same
+            // path.
+            return patchKeyedMembers(*record, path, keyField, rows);
         }
         auto patched = patchKeyedRows(found->second, path.subspan(1), keyField, rows);
         if (!patched) {
@@ -645,18 +706,7 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         auto const row = rows.find(canonicalJson(key->second));
         return row == rows.end() ? std::nullopt : std::optional<Value>{*row->second};
     }
-    ValueRecord out = *record;
-    bool changed = false;
-    for (auto& [name, item] : out) {
-        static_cast<void>(name);
-        if (ValueRecord const* const row = item.asRecord(); row != nullptr && row->contains(keyField)) {
-            if (auto patched = patchKeyedRows(item, {}, keyField, rows)) {
-                item = std::move(*patched);
-                changed = true;
-            }
-        }
-    }
-    return changed ? std::optional<Value>{Value{std::move(out)}} : std::nullopt;
+    return patchKeyedMembers(*record, path, keyField, rows);
 }
 
 /// @brief Whether a member at a path is set: a non-empty list, a record, `true`, or a number other than zero.

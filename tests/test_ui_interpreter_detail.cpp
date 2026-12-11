@@ -502,6 +502,65 @@ TEST_CASE("interpreter: held rows are found and patched in a list, under a membe
     CHECK_FALSE(patchHeldRows(Value{"flat"}, {""}, "id", rows).has_value());
 }
 
+TEST_CASE("interpreter: held rows are found and patched through every container a result can hold them in",
+          "[ui][interpreter]") {
+    // The rows 1 and 2 of `groups.rows`, and of `groups` for a map at the end, held by each container shape a result
+    // type can have on the way: a struct member, a list, a map, a map of lists, and a map in a map.
+    using ui::detail::keyedRowsOf;
+    using ui::detail::patchHeldRows;
+    using ui::detail::RowsByKey;
+    auto const group = [](Value rows) { return record({{"rows", std::move(rows)}}); };
+    Value const both{ValueList{row(1, "a"), row(2, "b")}};
+    Value const one{ValueList{row(1, "a")}};
+    Value const two{ValueList{row(2, "b")}};
+    struct Shape {
+        std::string name;
+        Value held;
+        std::string path;
+    };
+    std::vector<Shape> const shapes = {
+        {.name = "a struct", .held = record({{"groups", group(both)}}), .path = "groups.rows"},
+        {.name = "a list",
+         .held = record({{"groups", Value{ValueList{group(one), group(two)}}}}),
+         .path = "groups.rows"},
+        {.name = "a map",
+         .held = record({{"groups", record({{"g1", group(one)}, {"g2", group(two)}})}}),
+         .path = "groups.rows"},
+        {.name = "a map of lists",
+         .held = record(
+             {{"groups", record({{"g1", Value{ValueList{group(one)}}}, {"g2", Value{ValueList{group(two)}}}})}}),
+         .path = "groups.rows"},
+        {.name = "a map in a map",
+         .held = record(
+             {{"groups", record({{"north", record({{"g1", group(one)}})}, {"south", record({{"g2", group(two)}})}})}}),
+         .path = "groups.rows"},
+        {.name = "a map of rows at the end",
+         .held = record({{"groups", record({{"g1", row(1, "a")}, {"g2", row(2, "b")}})}}),
+         .path = "groups"},
+        {.name = "a map of row lists at the end",
+         .held = record({{"groups", record({{"g1", one}, {"g2", two}})}}),
+         .path = "groups"},
+    };
+    Value const newer = row(2, "B");
+    RowsByKey const rows{{ui::detail::canonicalJson(Value{std::int64_t{2}}), &newer}};
+    for (Shape const& shape : shapes) {
+        CAPTURE(shape.name);
+        std::vector<Value const*> const found = keyedRowsOf(shape.held, {shape.path}, "id");
+        std::optional<Value> const patched = patchHeldRows(shape.held, {shape.path}, "id", rows);
+        CHECK(found.size() == 2);
+        CHECK(patched.has_value());
+        if (found.size() != 2 || !patched) {
+            continue;
+        }
+        CHECK(*found.at(0) == row(1, "a"));
+        CHECK(*found.at(1) == row(2, "b"));
+        std::vector<Value const*> const after = keyedRowsOf(*patched, {shape.path}, "id");
+        REQUIRE(after.size() == 2);
+        CHECK(*after.at(0) == row(1, "a"));
+        CHECK(*after.at(1) == row(2, "B"));
+    }
+}
+
 // Mutation: accept a record with a second member (`{"fixed": 3, "stretch": 1}` reads as fixed and hides the slip).
 TEST_CASE("interpreter: a sizing is \"content\", or one fixed or stretch member holding an int", "[ui][interpreter]") {
     using ui::detail::isSizing;
