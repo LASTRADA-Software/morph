@@ -32,6 +32,7 @@
 #include <utility>
 
 #include "table/wide_table_model.hpp"
+#include "test_support.hpp"
 
 namespace unloaded_push {
 
@@ -175,7 +176,7 @@ struct SessionClient {
     }
 
     template <typename Done>
-    bool pumpUntil(Done done, std::chrono::milliseconds budget = 10s) {
+    bool pumpUntil(Done done, std::chrono::milliseconds budget = morph::testing::scaledBudget(10s)) {
         auto const deadline = std::chrono::steady_clock::now() + budget;
         while (!done()) {
             if (std::chrono::steady_clock::now() > deadline) {
@@ -249,7 +250,8 @@ inline std::string keyedBody(morph::table::RowsFetch const& fetch) {
 }
 
 // Calls @p done every 2 ms until it holds or @p budget runs out; whether it held.
-inline bool waitFor(std::function<bool()> const& done, std::chrono::milliseconds budget = 10s) {
+inline bool waitFor(std::function<bool()> const& done,
+                    std::chrono::milliseconds budget = morph::testing::scaledBudget(10s)) {
     auto const deadline = std::chrono::steady_clock::now() + budget;
     while (!done()) {
         if (std::chrono::steady_clock::now() > deadline) {

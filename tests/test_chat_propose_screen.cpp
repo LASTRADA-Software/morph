@@ -35,6 +35,7 @@
 #include <utility>
 #include <vector>
 
+#include "test_support.hpp"
 #include "ui_custom_screens_support.hpp"
 #include "ui_service_support.hpp"
 
@@ -192,7 +193,7 @@ struct Rig {
         auto replied = std::make_shared<std::promise<std::string>>();
         auto answer = replied->get_future();
         server->handle(wire::encode(env), [replied](std::string const& text) { replied->set_value(text); }, cid);
-        REQUIRE(answer.wait_for(5s) == std::future_status::ready);
+        REQUIRE(answer.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
         return wire::decode(answer.get());
     }
 
@@ -851,7 +852,7 @@ struct Direct {
         auto answer = answered.get_future();
         tool.offer(std::move(context),
                    [&answered](chat::ChatToolOffer offer) { answered.set_value(std::move(offer)); });
-        REQUIRE(answer.wait_for(5s) == std::future_status::ready);
+        REQUIRE(answer.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
         return answer.get();
     }
 
@@ -863,7 +864,7 @@ struct Direct {
         auto answer = answered.get_future();
         tool.handler(std::move(context), *parsed,
                      [&answered](chat::ChatToolOutcome outcome) { answered.set_value(std::move(outcome)); });
-        REQUIRE(answer.wait_for(5s) == std::future_status::ready);
+        REQUIRE(answer.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
         return answer.get();
     }
 

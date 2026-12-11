@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "table/wide_table_model.hpp"
+#include "test_support.hpp"
 
 namespace table_push {
 
@@ -176,7 +177,7 @@ struct Client {
     }
 
     template <typename Done>
-    bool pumpUntil(Done done, std::chrono::milliseconds budget = 5s) {
+    bool pumpUntil(Done done, std::chrono::milliseconds budget = morph::testing::scaledBudget(5s)) {
         auto const deadline = std::chrono::steady_clock::now() + budget;
         while (!done()) {
             if (std::chrono::steady_clock::now() > deadline) {

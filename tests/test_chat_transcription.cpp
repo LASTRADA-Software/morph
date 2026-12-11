@@ -97,7 +97,7 @@ struct EventWire {
     }
 };
 
-bool waitFor(auto done, std::chrono::milliseconds limit = 5s) {
+bool waitFor(auto done, std::chrono::milliseconds limit = morph::testing::scaledBudget(5s)) {
     auto const deadline = std::chrono::steady_clock::now() + limit;
     while (!done()) {
         if (std::chrono::steady_clock::now() > deadline) {
@@ -455,7 +455,8 @@ TEST_CASE("chat_transcription_deadline_fails_and_cancels", "[chat][dictation]") 
     auto const state = rig.settled(id, cid);
     CHECK(state.status == chat::TranscriptionStatus::Failed);
     CHECK(state.error == "the transcription did not answer in time");
-    CHECK(rig.fake->cancelled() == 1);
+    // The entry reads Failed before its call is cancelled: the cancel runs after the service's lock is released.
+    CHECK(waitFor([&] { return rig.fake->cancelled() == 1; }));
     REQUIRE(waitFor([&] { return eventsFor(rig, id) == 1; }));
 }
 
