@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <morph/ui/document.hpp>
 #include <string>
+#include <vector>
 
 #include "ui_corpus.hpp"
 
@@ -642,4 +643,60 @@ TEST_CASE("ui document: the load options' expression profile refuses a form or f
     CHECK(nested.error().path == "/view/text/args/1");
     // What a profile leaves in still loads.
     CHECK(loadDocumentText(text(R"({"fn": "concat", "args": ["a", "b"]})"), sessionFree).has_value());
+}
+
+TEST_CASE("ui document: a literal a typed state's type does not admit is refused as its set as it is as its init",
+          "[ui][document]") {
+    struct Case {
+        std::string type;
+        std::string literal;
+        bool admitted;
+    };
+    // Every literal is tried as the state's init and as the value of a `set`: the two answer alike.
+    std::vector<Case> const cases = {
+        {.type = "int", .literal = "null", .admitted = false},
+        {.type = "int", .literal = R"("a")", .admitted = false},
+        {.type = "int", .literal = R"({"lit": ["a"]})", .admitted = false},
+        {.type = "int", .literal = R"({"lit": {"x": 2}})", .admitted = false},
+        {.type = "int", .literal = "3", .admitted = true},
+        {.type = "int?", .literal = "null", .admitted = true},
+        {.type = "decimal", .literal = "3", .admitted = true},
+        {.type = "bool", .literal = "1", .admitted = false},
+        {.type = "key", .literal = R"("a")", .admitted = true},
+        {.type = "key", .literal = "true", .admitted = false},
+        {.type = "list<int>", .literal = R"({"lit": ["a"]})", .admitted = false},
+        {.type = "list<int>", .literal = R"({"lit": [1, null]})", .admitted = false},
+        {.type = "list<int>", .literal = R"({"lit": [1, 2]})", .admitted = true},
+        {.type = "list<int>", .literal = "null", .admitted = false},
+        {.type = "list<int>?", .literal = "null", .admitted = true},
+        {.type = "record", .literal = R"({"lit": {"x": 2}})", .admitted = true},
+        {.type = "record", .literal = "1", .admitted = false},
+    };
+    auto const loads = [](std::string const& text) { return loadDocumentText(text).has_value(); };
+    auto const admittedBy = [](std::string const& type) -> std::string {
+        if (type.ends_with("?")) {
+            return "null";
+        }
+        if (type.starts_with("list")) {
+            return R"({"lit": []})";
+        }
+        if (type == "record") {
+            return R"({"lit": {}})";
+        }
+        return type == "bool" ? "false" : "0";
+    };
+    for (Case const& item : cases) {
+        CAPTURE(item.type, item.literal);
+        // The other init is one the type admits whatever it is, so only the literal under test can be refused.
+        std::string const admitted = admittedBy(item.type);
+        std::string const asInit = R"({"vocab": "ui/1", "id": "s", "state": {"x": {"type": ")" + item.type +
+                                   R"(", "init": )" + item.literal +
+                                   R"(}}, "view": {"kind": "button", "label": "a"}})";
+        std::string const asSet =
+            R"({"vocab": "ui/1", "id": "s", "state": {"x": {"type": ")" + item.type + R"(", "init": )" + admitted +
+            R"(}}, "view": {"kind": "button", "label": "a", "onClick": [{"set": "x", "value": )" + item.literal +
+            "}]}}";
+        CHECK(loads(asInit) == item.admitted);
+        CHECK(loads(asSet) == item.admitted);
+    }
 }
