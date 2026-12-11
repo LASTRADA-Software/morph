@@ -424,14 +424,23 @@ std::optional<std::string> ModelGridSource::error(Key const& key, std::string_vi
     return _edits->error(key, column);
 }
 
+void ModelGridSource::noteOpened(CellRef const& cell) {
+    if (!_opened || !(_opened->cell == cell)) {
+        _opened = Opened{.cell = cell,
+                         .dirty = std::ranges::contains(_dirty, cell),
+                         .held = _edits->heldDraft(cell.key, cell.column)};
+    }
+}
+
 void ModelGridSource::write(Key const& key, std::string_view column, std::string draft) {
     Session const* const session = loaded(key, column);
     if (session == nullptr) {
         return;
     }
-    _open.set(CellRef{.key = key, .column = std::string{column}});
-    fieldOf(column)->text().set(std::move(draft));
     CellRef const cell{.key = key, .column = std::string{column}};
+    noteOpened(cell);
+    _open.set(cell);
+    fieldOf(column)->text().set(std::move(draft));
     if (!std::ranges::contains(_dirty, cell)) {
         _dirty.push_back(cell);
     }
@@ -458,6 +467,7 @@ void ModelGridSource::committed() {
         held.push_back(*made);
     }
     _open.set(std::nullopt);
+    _opened.reset();
     bump();
 }
 
@@ -465,8 +475,28 @@ void ModelGridSource::editorOpened(Key const& key, std::string_view column) {
     if (loaded(key, column) == nullptr) {
         return;
     }
-    _open.set(CellRef{.key = key, .column = std::string{column}});
+    CellRef const cell{.key = key, .column = std::string{column}};
+    noteOpened(cell);
+    _open.set(cell);
     fieldOf(column)->openOptions();
+}
+
+void ModelGridSource::editorCancelled(Key const& key, std::string_view column, std::string kept) {
+    CellRef const cell{.key = key, .column = std::string{column}};
+    if (_opened && _opened->cell == cell) {
+        if (!_opened->dirty) {
+            std::erase(_dirty, cell);
+        }
+        _edits->restoreDraft(key, column, std::move(_opened->held));
+        _opened.reset();
+    }
+    if (Session const* const session = sessionOf(column); session != nullptr && session->loadedFor == key) {
+        _rt->untracked([&] { fieldOf(column)->text().set(std::move(kept)); });
+    }
+    if (std::optional<CellRef> const open = _open.peek(); open && *open == cell) {
+        _open.set(std::nullopt);
+    }
+    bump();
 }
 
 CellMarks ModelGridSource::marks(Key const& key, std::string_view column) const {
@@ -1002,7 +1032,7 @@ KeyOutcome GridController::press(std::string_view chord) {
     }
     if (chord == "Escape") {
         if (open) {
-            _source->write(open->key, open->column, _kept);
+            _source->editorCancelled(open->key, open->column, _kept);
             _editing.set(std::nullopt);
         }
         return KeyOutcome::Handled;

@@ -280,6 +280,15 @@ public:
     /// @param column The column's id.
     virtual void editorOpened(Key const& key, std::string_view column);
 
+    /// @brief A cell's editor closed without a commit (Escape): the cell goes back to what it held when the editor
+    ///        opened. The default writes the draft it had then.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @param kept   The draft the cell had when its editor opened.
+    virtual void editorCancelled(Key const& key, std::string_view column, std::string kept) {
+        write(key, column, std::move(kept));
+    }
+
     /// @brief Whether the derived values are the last ones loaded before a failed round, until a round succeeds: what
     /// the
     ///        status line offers to recalculate. Tracked.
