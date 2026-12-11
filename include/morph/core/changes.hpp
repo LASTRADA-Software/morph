@@ -68,7 +68,9 @@ inline void collectKeysAtLeaf(ResultJson const& value, std::string_view keyField
 /// @brief Walks the remaining path segments from @p value, then collects the keys found there.
 ///
 /// A vector or optional adds no segment, so an array is entered without consuming one. A map adds
-/// none either, so an object that lacks the next segment is searched through its values.
+/// none either, so an object is also searched through its values with the segment still unconsumed --
+/// even when it has a member of that name, which in a map is just an entry whose key spells the
+/// segment. A struct searched that way only over-notifies.
 /// @param value The current value.
 /// @param path The dot-joined member names; `""` is the value itself.
 /// @param keyField The record's key member.
@@ -95,7 +97,6 @@ inline void collectKeysAtPath(ResultJson const& value, std::string_view path, st
     auto const& members = value.get_object();
     if (auto const* const next = members.find(segment); next != members.end()) {
         collectKeysAtPath(next->second, rest, keyField, out);
-        return;
     }
     for (auto const& [name, entry] : members) {
         collectKeysAtPath(entry, path, keyField, out);

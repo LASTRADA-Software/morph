@@ -791,6 +791,23 @@ TEST_CASE("derive_walks_arrays_and_wrappers_before_the_path_ends", "[push][recor
     CHECK(updatedKeys(resolved, R"({"rows":{"a":{"n":1},"b":5,"c":{"id":4}}})") == std::vector<std::string>{"4"});
 }
 
+// A map adds no segment to a record's path, so a map key can spell the path's next member name. Such an entry is
+// still one of the map's values: the walk must not take it for the member and stop there.
+TEST_CASE("derive_reaches_every_map_value_when_a_map_key_equals_the_next_segment", "[push][records]") {
+    auto const resolved = rowsAt("groups.rows");
+    auto const sortedKeys = [&](std::string_view result) {
+        auto keys = updatedKeys(resolved, result);
+        std::ranges::sort(keys);
+        return keys;
+    };
+    CHECK(sortedKeys(R"({"groups":{"g1":{"rows":[{"id":1}]},"g2":{"rows":[{"id":2}]}}})") ==
+          std::vector<std::string>{"1", "2"});
+    CHECK(sortedKeys(R"({"groups":{"rows":{"rows":[{"id":1}]},"g2":{"rows":[{"id":2}]}}})") ==
+          std::vector<std::string>{"1", "2"});
+    CHECK(sortedKeys(R"({"groups":{"g1":{"rows":[{"id":1}]},"rows":{"rows":[{"id":2}]}}})") ==
+          std::vector<std::string>{"1", "2"});
+}
+
 // Mutation: append keys without the duplicate check, or let keys narrow a whole-type change.
 TEST_CASE("record_changes_merge_keys_and_whole_types", "[push][records]") {
     Changes changes;
