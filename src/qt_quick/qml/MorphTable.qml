@@ -1730,6 +1730,8 @@ MorphWidget {
 
     onRealizedFirstChanged: root.remeasureRowHeight()
     onRealizedCountChanged: root.remeasureRowHeight()
+    // A total that grows under an unchanged viewport leaves part of it blank until the range is reported again.
+    onTotalRowsChanged: Qt.callLater(root.reportVisibleRange)
 
     // ── A table over a source ──
 

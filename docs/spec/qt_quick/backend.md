@@ -577,6 +577,8 @@ Two consequences follow directly from only some rows ever being realized:
   key still exists. A virtualized table additionally tracks every key the mount reports as existing in
   the data at all (`TableWidget::setExistingKeys`), realized or not, and a requested key already in
   that set is never dropped from the reported selection just because it has no realized row right now.
+- **The range is reported on every change that can uncover rows**: a scroll, a change of the viewport's height, and a
+  change of `totalRows`, since a total that grows under an unchanged viewport leaves part of it blank otherwise.
 
 ## Keys
 

@@ -2093,6 +2093,53 @@ TEST_CASE("qt_quick table: rows that arrive after the mount fill the viewport wi
     CHECK(tableItem.property("realizedCount").toInt() >= rowsToFill(tableItem, *flick));
 }
 
+// Mutation: drop MorphTable.qml's report on a change of totalRows (a table virtualized already keeps the window it
+// had, part of its unchanged viewport blank).
+TEST_CASE("qt_quick table: a virtualized table whose rows grow under an unchanged viewport fills it", "[qt_quick]") {
+    struct Growth {
+        std::int64_t from;
+        std::int64_t to;
+        std::size_t threshold;
+    };
+    // Below the threshold to above it, virtualized already, and from empty at a threshold of 0.
+    Growth const growth =
+        GENERATE(Growth{.from = 3, .to = 500, .threshold = 5}, Growth{.from = 6, .to = 500, .threshold = 5},
+                 Growth{.from = 0, .to = 1, .threshold = 0}, Growth{.from = 0, .to = 500, .threshold = 0});
+    CAPTURE(growth.from, growth.to, growth.threshold);
+    Scene scene;
+    auto const make = [](std::int64_t count) {
+        std::vector<VirtualRow> rows;
+        rows.reserve(static_cast<std::size_t>(count));
+        for (std::int64_t i = 0; i < count; ++i) {
+            rows.push_back(VirtualRow{.id = i, .name = "row-" + std::to_string(i)});
+        }
+        return rows;
+    };
+    morph::reactive::Signal<std::vector<VirtualRow>> rows{scene.runtime(), make(growth.from)};
+    ui::Mounted const mounted{scene.runtime(), scene.backend(),
+                              ui::table<VirtualRow>(
+                                  {{.label = "Name"}}, [&rows] { return rows.get(); },
+                                  [](VirtualRow const& row) { return ui::Key{row.id}; }, virtualRowCell,
+                                  {.virtualize = {.threshold = growth.threshold, .overscan = 1},
+                                   .common = {.layout = {.height = ui::Sizing::fixed(20)}}})};
+    scene.settle();
+    QQuickItem const& tableItem = Scene::itemOf(mounted.root());
+    auto* const flick = tableItem.findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    double const height = flick->height();
+
+    rows.set(make(growth.to));
+    scene.settle();
+    CHECK(tableItem.property("totalRows").toInt() == growth.to);
+    INFO("flick height " << flick->height() << ", realized " << tableItem.property("realizedCount").toInt());
+    CHECK(flick->height() > 0);
+    if (std::cmp_greater_equal(growth.from, growth.threshold)) {
+        CHECK(flick->height() == height);  // virtualized already: no resize reports the new rows
+    }
+    CHECK(tableItem.property("realizedCount").toInt() >=
+          std::min<int>(static_cast<int>(growth.to), rowsToFill(tableItem, *flick)));
+}
+
 namespace {
 
 // A row 3 in 4 of whose names run to five lines, so the rows' heights differ.
@@ -2548,6 +2595,22 @@ TEST_CASE("qt_quick table window: hiding and moving a column create no cell item
     f.settle();
     CHECK(f.stats().cellsCreated == created);
     CHECK(f.cellItems() == items);
+}
+
+// Mutation: drop MorphTable.qml's report on a change of totalRows (the source is told the window of the old total).
+TEST_CASE("qt_quick table window: a source whose total grows is told the whole viewport", "[qt_quick]") {
+    std::int64_t const fills = [] {
+        QuickWindowFixture const whole{500, 4};
+        return whole.rows->lastVisible.count;
+    }();
+    REQUIRE(fills > 3);
+    std::int64_t const from = GENERATE(std::int64_t{0}, std::int64_t{3});
+    CAPTURE(from);
+    QuickWindowFixture f{from, 4};
+    f.rows->setTotal(500, morph::table::TotalKind::Exact);
+    f.settle();
+    CHECK(f.rows->lastVisible.first == 0);
+    CHECK(f.rows->lastVisible.count >= fills);
 }
 
 // Mutation: MorphTable ignoring setStatus (statusText is empty).
