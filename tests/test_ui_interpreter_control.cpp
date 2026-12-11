@@ -493,6 +493,116 @@ TEST_CASE("interpreter control: two mutations' optimistic writes on one query ea
 
 namespace {
 
+// A dialog declares the mutation; its save runs it (CONCURRENCY) with one or two writes to row 2 of the screen's
+// query and closes the dialog, which destroys the mutation while the runs are in flight.
+constexpr char const* kDialogWriter = R"({
+  "vocab": "ui/1", "id": "dialogsave",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "queries": { "results": { "model": "sample", "action": "Lims_ListResults" } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+    { "kind": "button", "testId": "refetch", "label": "refetch", "onClick": { "refetch": "results" } },
+    { "kind": "dialog", "id": "dlg",
+      "scope": { "mutations": { "guess": { "model": "sample", "action": "Lims_Save", "concurrency": "CONCURRENCY",
+                   "optimistic": { "query": "results", "key": { "ref": "body.id" },
+                                   "with": { "obj": { "mass": { "ref": "body.mass" } } } } } } },
+      "actions": [ { "id": "save", "label": "Save", "onClick": RUNS } ] } ] } })";
+
+std::string dialogWriter(std::string_view concurrency, std::string_view runs) {
+    std::string text = kDialogWriter;
+    text.replace(text.find("CONCURRENCY"), 11, concurrency);
+    text.replace(text.find("RUNS"), 4, runs);
+    return text;
+}
+
+}  // namespace
+
+TEST_CASE(
+    "interpreter control: an optimistic write outlives the mutation whose scope closed, until its reply settles it",
+    "[ui][interpreter]") {
+    // One run, closed while it is in flight; its reply succeeds or fails, with or without a refetch of the entry
+    // landing in between. Afterwards a refetch must show the server's rows as they are: no layer is left over them.
+    for (bool const succeeds : {true, false}) {
+        for (bool const refetchInFlight : {false, true}) {
+            CAPTURE(succeeds, refetchInFlight);
+            Harness h;
+            auto const screen = h.mount(dialogWriter(
+                "parallel",
+                R"([ { "run": "guess", "body": { "obj": { "id": 2, "mass": 30 } } }, { "close": "self" } ])"));
+            h.reply(0, massRows(10, 20));
+            h.backend.click(h.byTestId("Button", "open"));
+            h.settle();
+            h.backend.click(h.byTestId("Button", "action_save"));
+            h.settle();
+            REQUIRE(h.dispatcher.count("Lims_Save") == 1);
+            REQUIRE(readJson(*screen, R"({"ref": "dlg.open"})") == "false");
+            CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(10, 30));
+            if (refetchInFlight) {
+                h.backend.click(h.byTestId("Button", "refetch"));
+                h.settle();
+                h.reply(h.dispatcher.last("Lims_ListResults"), massRows(11, 20));
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(11, 30));
+            }
+            int const one = refetchInFlight ? 11 : 10;
+            std::size_t const save = h.dispatcher.last("Lims_Save");
+            if (succeeds) {
+                h.reply(save, "{}");
+            } else {
+                h.fail(save);
+            }
+            CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(one, succeeds ? 30 : 20));
+            h.backend.click(h.byTestId("Button", "refetch"));
+            h.settle();
+            h.reply(h.dispatcher.last("Lims_ListResults"), massRows(12, 25));
+            CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(12, 25));
+        }
+    }
+    // A latest mutation with two runs in flight when it is destroyed: only the newest run's success is kept, in
+    // whichever order the replies arrive.
+    for (bool const newestFirst : {true, false}) {
+        for (bool const olderSucceeds : {true, false}) {
+            for (bool const newestSucceeds : {true, false}) {
+                CAPTURE(newestFirst, olderSucceeds, newestSucceeds);
+                Harness h;
+                auto const screen = h.mount(dialogWriter("latest", R"([
+                    { "run": "guess", "body": { "obj": { "id": 2, "mass": 30 } } },
+                    { "run": "guess", "body": { "obj": { "id": 2, "mass": 40 } } },
+                    { "close": "self" } ])"));
+                h.reply(0, massRows(10, 20));
+                h.backend.click(h.byTestId("Button", "open"));
+                h.settle();
+                h.backend.click(h.byTestId("Button", "action_save"));
+                h.settle();
+                REQUIRE(h.dispatcher.count("Lims_Save") == 2);
+                REQUIRE(readJson(*screen, R"({"ref": "dlg.open"})") == "false");
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(10, 40));
+                std::size_t const newest = h.dispatcher.last("Lims_Save");
+                auto const settleOne = [&](std::size_t call, bool succeeds) {
+                    if (succeeds) {
+                        h.reply(call, "{}");
+                    } else {
+                        h.fail(call);
+                    }
+                };
+                if (newestFirst) {
+                    settleOne(newest, newestSucceeds);
+                    settleOne(newest - 1, olderSucceeds);
+                } else {
+                    settleOne(newest - 1, olderSucceeds);
+                    settleOne(newest, newestSucceeds);
+                }
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(10, newestSucceeds ? 40 : 20));
+                h.backend.click(h.byTestId("Button", "refetch"));
+                h.settle();
+                h.reply(h.dispatcher.last("Lims_ListResults"), massRows(12, 25));
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(12, 25));
+            }
+        }
+    }
+}
+
+namespace {
+
 // The rows of `results` live in the record member its `at` names, as a list action that answers
 // `{"results": [...]}` gives them. AT is replaced with the `at` member of the optimistic write, or with nothing.
 constexpr char const* kRecordRows = R"({

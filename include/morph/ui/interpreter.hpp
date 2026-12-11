@@ -1937,7 +1937,8 @@ public:
     MutationRuntime(MutationRuntime&&) = delete;
     MutationRuntime& operator=(MutationRuntime&&) = delete;
 
-    /// @brief Drops the replies still to come.
+    /// @brief Drops the replies still to come. Their optimistic writes stay until those replies settle them, except a
+    ///        latest mutation's superseded runs', which go now.
     ~MutationRuntime();
 
     /// @brief Runs it, queues the run or refuses it, as its concurrency says.
@@ -1983,14 +1984,16 @@ private:
         std::shared_ptr<Bindings const> bindings;
         RunDone done;
         std::string serialKey;
-        std::vector<std::shared_ptr<CacheEntry>> layered;
+        /// Held weakly: an entry the session dropped has no layer left to settle.
+        std::vector<std::weak_ptr<CacheEntry>> layered;
     };
 
     void send(std::shared_ptr<Run> const& run);
     void settle(std::shared_ptr<Run> const& run, std::optional<Value> reply, std::exception_ptr const& error);
     void next(std::string const& serialKey);
     void applyOptimistic(Run& run);
-    /// Folds the run's layers into the confirmed values (@p confirmed) or removes them.
+    /// Folds the run's layers into the confirmed values (@p confirmed) or removes them. It needs no mutation, so a
+    /// reply that arrives after its mutation is gone still settles the layers it left on shared entries.
     static void settleLayers(Session& session, Run& run, bool confirmed);
     /// A latest mutation's runs other than the newest: their replies are never applied, so their layers go.
     void dropSuperseded();

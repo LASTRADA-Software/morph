@@ -247,7 +247,9 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
   confirmed value; a failure removes it before `onError` runs. Overlapping runs therefore end at the last
   confirmed value whatever order they settle in. A `latest` mutation applies only its newest reply, so only the
   newest run's success folds its layer: an older run's layer is removed when that run settles, or when the newest
-  settles, whichever comes first.
+  settles, whichever comes first. A mutation destroyed with runs in flight (its dialog closed) drops their replies
+  but not their layers: each reply still folds or removes its run's layer, and a `latest` mutation's older runs'
+  layers are removed at once.
 - **A success** (applied) sets `result`, clears the error, applies the action's effects through the
   session, runs `onSuccess` — all in one batch — and then removes the action's secret fields from `result`.
 - **A failure** (applied) sets the error and its kind and runs `onError`; a `denied` kind calls
