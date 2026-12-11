@@ -236,16 +236,24 @@ public:
 
     /// @brief Closes a batch; closing the outermost one requests a flush when effects are queued.
     ///
-    /// The outermost batch closing outside a flush is a write from outside the graph, which starts a new count
-    /// of the re-posts after a throwing Effect.
+    /// An outermost batch that wrote a source and closed outside a flush is a write from outside the graph, which
+    /// starts a new count of the re-posts after a throwing Effect. A batch that only read -- a `Computed` read opens
+    /// one -- starts nothing: past the bound it does not post the queue either, which waits for that write.
     void endBatch() {
         if (--_batchDepth == 0) {
-            if (!_flushing) {
+            bool const wrote = std::exchange(_wroteInBatch, false);
+            if (!_flushing && wrote) {
                 _throwReposts = 0;
+                _stalled = false;
             }
-            requestFlush();
+            if (!_stalled) {
+                requestFlush();
+            }
         }
     }
+
+    /// @brief Notes that a source was written in the batch open now.
+    void noteSourceWrite() noexcept { _wroteInBatch = true; }
 
     /// @brief Queues an Effect that turned stale. Defined below `Node`.
     /// @param effect The Effect node.
@@ -343,6 +351,10 @@ private:
     FlushBounds _bounds;
     // Flushes re-posted in a row after an Effect threw.
     std::size_t _throwReposts = 0;
+    // Whether a source was written since the outermost batch opened; see endBatch.
+    bool _wroteInBatch = false;
+    // Whether the queue is waiting for a write: the last flush stopped on a throw past the re-post bound.
+    bool _stalled = false;
     std::size_t _batchDepth = 0;
     std::size_t _computing = 0;
     std::size_t _widgetEventDepth = 0;
@@ -784,12 +796,15 @@ inline void RuntimeCore::flush() {
     _flushing = false;
     if (!stopped) {
         _throwReposts = 0;
+        _stalled = false;
     } else if (_throwReposts < _bounds.maxThrowReposts) {
         // What is still queued runs in a flush of its own, so a defect does not stall it until the next write;
         // a bounded number of times in a row, so an Effect that throws on every run cannot loop for ever. Past
         // the bound the queue waits for the next write.
         ++_throwReposts;
         requestFlush();
+    } else {
+        _stalled = true;
     }
     if (_afterFlush) {
         // The hook runs as a task of the owner executor, which has no use for the exception; the flush is
