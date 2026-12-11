@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <expected>
 #include <functional>
@@ -369,6 +370,9 @@ public:
     // NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes): the test redeploys and counts.
     std::shared_ptr<morph::ui::UiService> service = serving(kCounterServed);
     int hellos = 0;
+    // While set, a `ui-hello` is counted and its reply held, never sent: a poll in flight.
+    bool holdHellos = false;
+    std::vector<std::function<void(morph::ui::ExchangeReply)>> held;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
     RedeployedSource() = default;
@@ -388,6 +392,10 @@ protected:
                                std::function<void(morph::ui::ExchangeReply)> const& done) {
                 if (request.kind == "ui-hello") {
                     ++hellos;
+                    if (holdHellos) {
+                        held.push_back(done);
+                        return;
+                    }
                 }
                 done(morph::wire::decode(service->handle(request, *morph::session::allowAllAuthorizer())));
             }};
@@ -399,6 +407,29 @@ private:
 };
 
 }  // namespace
+
+// Mutation: leave `_polling` set across close() (a poll in flight at the close stops every later poll of the source).
+TEST_CASE("Source: a poll is sent after the source is closed and opened again, whether or not one was in flight",
+          "[client][source][dev-reload]") {
+    bool const inFlight = GENERATE(false, true);
+    CAPTURE(inFlight);
+    FakeAppContext context;
+    RedeployedSource source;
+    REQUIRE(openAndWait(context, source).has_value());
+    if (inFlight) {
+        source.holdHellos = true;
+        source.poll([](std::vector<std::string> const&) {});
+        REQUIRE(pumpUntil(context.owner(), [&source] { return source.held.size() == 1; }));
+        source.holdHellos = false;
+    }
+    source.close();
+    REQUIRE(openAndWait(context, source).has_value());
+    int const hellosAtOpen = source.hellos;
+    source.poll([](std::vector<std::string> const&) {});
+    CHECK(pumpUntil(context.owner(), [&] { return source.hellos > hellosAtOpen; }, std::chrono::milliseconds{500}));
+    source.close();
+    source.held.clear();
+}
 
 // Mutation: leave `dev` out of the shell's options (or never arm the poll) — the edited label never shows.
 // Mutation: arm the poll whatever `dev` says — the production case sends a second ui-hello.
