@@ -280,7 +280,7 @@ that changed the source and reads the view in the same turn (a grid of a form, w
 - A recompute while updates are pending re-keys the dirty rows on copies and
   merges them into the cached full order before it filters.
 
-**Deferred reorder** (`ReorderPolicy::Deferred`): after a repair, every
+**Deferred reorder** (`ReorderPolicy::Deferred`): after an update, every
 updated row that was in the view, and every row between `beginEdit` and
 `endEdit`, keeps its displayed index; the rest of the view takes its true
 order around it. A held row stays even if its update took it out of the
@@ -294,7 +294,11 @@ already taken in the commit's update drops it, so a later update holds the
 row as usual. Holds released while a job runs are laid out with its result.
 `settleNow()` releases without a timer. A sort or filter change, or a
 structural change, releases everything when its view is applied, rows being
-edited included; the next repair holds them again.
+edited included; the next repair holds them again. A view with retained rows
+is recomputed whole on an update (a repair merges into the order the filter
+made, which retained rows are not part of), and that recompute holds rows
+exactly as a repair would: retained rows, and a change of them, release
+nothing.
 
 ## Server mode
 
