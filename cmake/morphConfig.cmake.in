@@ -75,6 +75,11 @@ if("offline_sqlite" IN_LIST morph_KNOWN_COMPONENTS)
 endif()
 if("qt" IN_LIST morph_KNOWN_COMPONENTS)
     find_dependency(Qt6 COMPONENTS WebSockets)
+    # morph::qt_impl links Qt6::Multimedia when the build had the chat's dictation recorder, with the same bound the
+    # build checked.
+    if("@MORPH_ENABLE_DICTATION@")
+        find_dependency(Qt6 6.2 COMPONENTS Multimedia)
+    endif()
 endif()
 # morph::qt_quick links Qt Quick and its Controls, and morph::qt for QtExecutor.
 if("qt_quick" IN_LIST morph_KNOWN_COMPONENTS)
