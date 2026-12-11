@@ -243,8 +243,8 @@ the key bubble only while it is still alive.
 
 A chord is modifiers (`Ctrl` or `Control`, `Alt`, `Shift`, `Super`, `Meta` or `Cmd`) joined by `+` to one character
 or a named key (`Enter`, `Tab`, `Escape`, `Space`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`,
-`PageDown`, the arrows, `F1`–`F12`). Names and letters match without regard to case, the modifiers must be exactly
-those pressed, and the lock keys are not modifiers. A capital letter without a reported Shift counts as Shift and
+`PageDown`, the arrows, `F1`–`F24`, the range a document may bind). Names and letters match without regard to case,
+the modifiers must be exactly those pressed, and the lock keys are not modifiers. A capital letter without a reported Shift counts as Shift and
 the letter, since a terminal speaking no keyboard protocol reports Shift+S as `S`.
 
 ## Pointer and drag

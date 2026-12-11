@@ -52,6 +52,18 @@ constexpr std::array kNamedKeys{
     NamedKey{.name = "f10", .code = KeyCode::F10},
     NamedKey{.name = "f11", .code = KeyCode::F11},
     NamedKey{.name = "f12", .code = KeyCode::F12},
+    NamedKey{.name = "f13", .code = KeyCode::F13},
+    NamedKey{.name = "f14", .code = KeyCode::F14},
+    NamedKey{.name = "f15", .code = KeyCode::F15},
+    NamedKey{.name = "f16", .code = KeyCode::F16},
+    NamedKey{.name = "f17", .code = KeyCode::F17},
+    NamedKey{.name = "f18", .code = KeyCode::F18},
+    NamedKey{.name = "f19", .code = KeyCode::F19},
+    NamedKey{.name = "f20", .code = KeyCode::F20},
+    NamedKey{.name = "f21", .code = KeyCode::F21},
+    NamedKey{.name = "f22", .code = KeyCode::F22},
+    NamedKey{.name = "f23", .code = KeyCode::F23},
+    NamedKey{.name = "f24", .code = KeyCode::F24},
     NamedKey{.name = "space", .code = ::core::tui::keyCodeFromCodepoint(U' ')},
 };
 
