@@ -421,7 +421,17 @@ void WindowRows::setDescription(table::TableDescription description) {
                                                        .carried = {}},
                                   description, report);
     _sort = fitted.sort.value_or(SortChain{});
-    _filter = fitted.filters.value_or(table::FilterSpec{});
+    auto filter = fitted.filters.value_or(table::FilterSpec{});
+    if (filter != _filter) {
+        // The description fitted the filter to other columns: as `setFilter` does, the revision and the retained
+        // rows held are of the old filter's view.
+        _filter = std::move(filter);
+        _viewRevision.clear();
+        _outOfView.clear();
+        _retained.clear();
+        _retainedSet.clear();
+        ++_retainStamp;
+    }
     _description = std::move(description);
     // One registry for the description: a page's measure cells and the records made of them name units by its
     // numbers. A description whose units do not build leaves it null, and its pages are refused as they read.
