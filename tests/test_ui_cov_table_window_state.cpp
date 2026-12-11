@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <glaze/glaze.hpp>
 #include <limits>
 #include <memory>
 #include <morph/table/filter.hpp>
@@ -350,4 +351,40 @@ TEST_CASE("cov window state: locate answers the row's index to its caller and a 
     REQUIRE(found.size() == 2);
     CHECK_FALSE(found.back().has_value());  // not in the view
     rows->stopLocating();
+}
+
+// A new description changes the filter when it fits a filtered column away; that is a new filter's view, as
+// `setFilter` makes one. Crossed with a description that keeps the filtered column.
+TEST_CASE("cov window state: a description that fits the filter away drops the view's revision and retained rows",
+          "[ui][table][cov]") {
+    for (bool const fitsAway : {true, false}) {
+        INFO("fits the filter away " << fitsAway);
+        RowsFixture h;
+        auto const rows = h.windowRows("samples");
+        REQUIRE(rows->setFilter(filterOn("c3", "5")).has_value());
+        rows->visible(0, 30, h.columns);
+        h.settle();
+        table::GenericPage page = morph::ui::testing::pageAt(h.described.revision, 0, 1, 1, h.columns);
+        page.viewRevision = "membership-under-c3";
+        h.replyPage(glz::write_json(page).value_or(""));
+        // Retaining asks for the view again; the reply gives it its revision back.
+        REQUIRE(rows->retain(std::vector<table::RowId>{id(7)}) == ui::RetainResult::Retained);
+        h.settle();
+        h.replyPage(glz::write_json(page).value_or(""));
+        auto const before = rows->selectView();
+        REQUIRE(before.has_value());
+        REQUIRE(before->revision == "membership-under-c3");
+        REQUIRE(before->retained == std::vector<table::RowId>{id(7)});
+        rows->setDescription(samplesDescription(fitsAway ? 2 : 4));
+        CHECK(rows->filter().columns.contains("c3") == !fitsAway);
+        auto const after = rows->selectView();
+        if (fitsAway) {
+            // The old filter's view is gone: its revision would select by membership under a filter no longer set.
+            CHECK_FALSE(after.has_value());
+        } else {
+            REQUIRE(after.has_value());
+            CHECK(after->revision == "membership-under-c3");
+            CHECK(after->retained == std::vector<table::RowId>{id(7)});
+        }
+    }
 }
