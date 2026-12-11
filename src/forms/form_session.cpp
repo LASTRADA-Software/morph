@@ -126,7 +126,8 @@ FieldState::FieldState(detail::engine::SessionCore& core MORPH_LIFETIMEBOUND,
       _opened{core.runtime(), false},
       _narrow{core.runtime(), std::optional<std::vector<std::string>>{}},
       _rows{core.runtime(), std::vector<std::shared_ptr<RowState>>{}},
-      _encoded{core.runtime(), [this] { return computeEncoding(); }},
+      _entered{core.runtime(), [this] { return computeEncoding(); }},
+      _encoded{core.runtime(), [this] { return answerEncoding(); }},
       _error{core.runtime(),
              [this] -> std::optional<FieldError> {
                  Encoding const& encoding = _encoded.get();
@@ -220,8 +221,9 @@ bool FieldState::blank() const {
 
 bool FieldState::sendsEmpty() const { return _spec->blankAs == BlankAs::Empty && _engaged.get() && !_required.get(); }
 
-RuleOperand FieldState::ruleOperand() const {
-    Encoding const& encoding = _encoded.get();
+RuleOperand FieldState::ruleOperand() const { return operandOf(_encoded.get()); }
+
+RuleOperand FieldState::operandOf(Encoding const& encoding) {
     if (!encoding.has_value()) {
         return RuleOperand{};
     }
@@ -622,6 +624,23 @@ Encoding FieldState::computeEncoding() const {
         return WireValue{.json = json + "]", .value = ui::Value{}};
     }
     return encodeScalar(*_spec, _text.get(), _unit.get(), _core->values(), _places.get());
+}
+
+Encoding FieldState::answerEncoding() const {
+    if (_spec->kind == FieldKind::Boolean && !_spec->required && _parent == nullptr &&
+        detail::engine::trim(_text.get()).empty()) {
+        // A checkbox always shows a definite state, so a box a `requiredWhen` makes required answers `false` while
+        // unchecked, as one the schema requires does. The rule reads every field as entered, this one as the blank it
+        // is here: no field's answer is read, so boxes whose rules name each other, or themselves, form no cycle.
+        RuleLookup const entered = [this](std::string_view name) {
+            FieldState const* const field = name == _spec->name ? nullptr : _core->topLevel(name);
+            return field == nullptr ? RuleOperand{} : operandOf(field->_entered.get());
+        };
+        if (requiredVerdict(_core->model().rules(), _spec->name, entered) == Tri::True) {
+            return WireValue{.json = "false", .value = ui::Value{false}};
+        }
+    }
+    return _entered.get();
 }
 
 FormSession::FormSession(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, FormModel model, Submitter submit,

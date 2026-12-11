@@ -143,7 +143,9 @@ is a `SchemaError`.
 ## Values and exactness
 
 `encodeScalar(spec, draft, unit, context) -> Encoding` trims the draft; blank is `std::nullopt` (a required
-`Boolean` encodes `false`: an unchecked box is an answer); otherwise the `WireValue` (the literal, byte for byte,
+`Boolean` encodes `false`: an unchecked box is an answer. A field's encoding applies the same to a top-level
+`Boolean` a `requiredWhen` rule makes required, reading the rule over every field as entered and the field itself
+as blank, so boxes whose rules name each other form no cycle); otherwise the `WireValue` (the literal, byte for byte,
 and the `ui::Value` rules compare) or a `FieldError` with a stable code — `malformed`, `too-precise`,
 `below-minimum`, `above-maximum`, `not-a-multiple`, `not-an-option`, `out-of-range`, `incomplete`,
 `unrepresentable` — and its message resolved through the translations (`morph.forms.error.<code>`).

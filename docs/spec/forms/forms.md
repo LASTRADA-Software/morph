@@ -1144,7 +1144,9 @@ The control emits a bare `true` or `false`, never quoted. A `bool` member is
 state, so a required boolean with no value encodes `false` rather than blank:
 an unchecked box is an answer. Otherwise the form would show an unchecked box
 while the required-field gate silently withheld submission, with nothing on
-screen indicating what was missing. An *optional* boolean stays blank and is
+screen indicating what was missing. The same holds for an optional boolean
+while a `requiredWhen` rule makes it required: its box shows unchecked, so it
+answers `false`. An *optional* boolean no rule requires stays blank and is
 omitted from the request body until the user touches it, which is what
 distinguishes "not answered" from an explicit `false` for a
 `std::optional<bool>` member.

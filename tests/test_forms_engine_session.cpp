@@ -986,3 +986,71 @@ TEST_CASE("FormSession: a Choice reports its options as pending only while they 
     harness.settle();
     CHECK_FALSE(form->field("slot").optionsPending());
 }
+
+namespace {
+
+// `agree` is an optional Boolean that `promo` makes required; `terms` is required by the schema itself; `self` is
+// required by a rule whose condition names `self`.
+constexpr std::string_view kCheckboxes = R"({"properties":{
+  "promo":{"type":["boolean","null"],"x-order":0},
+  "agree":{"type":["boolean","null"],"x-order":1},
+  "terms":{"type":"boolean","x-order":2},
+  "self":{"type":["boolean","null"],"x-order":3}},
+  "required":["terms"],
+  "x-rules":[{"kind":"requiredWhen","fields":["agree"],"when":{"kind":"equals","fields":["promo"],"value":true}},
+             {"kind":"requiredWhen","fields":["self"],"when":{"kind":"notEngaged","fields":["self"]}}],
+  "x-submitMode":"explicit"})";
+
+}  // namespace
+
+// Mutation: encode a blank Boolean as false only when the schema requires it -> a box a rule requires blocks the body.
+TEST_CASE("FormSession: an unchecked box answers false whether the schema or a rule makes it required",
+          "[forms-engine][session]") {
+    struct Case {
+        std::string_view name;
+        std::string_view promo;  // what `promo` holds: "" blank, "true", "false"
+        std::string_view agree;  // what `agree` holds
+        std::string_view body;
+    };
+    auto const step = GENERATE(
+        Case{"required by the rule, unchecked", "true", "",
+             R"({"promo":true,"agree":false,"terms":false,"self":false})"},
+        Case{"required by the rule, checked", "true", "true",
+             R"({"promo":true,"agree":true,"terms":false,"self":false})"},
+        Case{"required by the rule, answered no", "true", "false",
+             R"({"promo":true,"agree":false,"terms":false,"self":false})"},
+        Case{"not required, unchecked", "false", "", R"({"promo":false,"terms":false,"self":false})"},
+        Case{"not required, rule blank", "", "", R"({"terms":false,"self":false})"},
+        Case{"not required, checked", "false", "true", R"({"promo":false,"agree":true,"terms":false,"self":false})"});
+    bool const prefilled = GENERATE(false, true);
+    CAPTURE(step.name, prefilled);
+    Harness harness;
+    auto const form = harness.session("TestAction", kCheckboxes);
+    if (prefilled) {
+        form->prefill(R"({"terms":false})");
+        harness.settle();
+    }
+    harness.type(*form, "promo", step.promo);
+    harness.type(*form, "agree", step.agree);
+    CHECK(form->field("agree").text().peek() == step.agree);
+    CHECK(form->field("agree").required().get() == (step.promo == "true"));
+    CHECK(form->body().value_or("<not ready>") == step.body);
+}
+
+// Mutation: read the other fields' answered encodings in the rule -> two boxes that require each other read each
+// other's encoding while it is being computed, and the read throws.
+TEST_CASE("FormSession: two boxes whose rules require each other answer without reading each other in a cycle",
+          "[forms-engine][session]") {
+    constexpr std::string_view kEachOther = R"({"properties":{
+      "a":{"type":["boolean","null"],"x-order":0},
+      "b":{"type":["boolean","null"],"x-order":1}},
+      "x-rules":[{"kind":"requiredWhen","fields":["a"],"when":{"kind":"notEngaged","fields":["b"]}},
+                 {"kind":"requiredWhen","fields":["b"],"when":{"kind":"notEngaged","fields":["a"]}}],
+      "x-submitMode":"explicit"})";
+    Harness harness;
+    auto const form = harness.session("TestAction", kEachOther);
+    // Each box reads the other as the person left it: both blank, so each is required and answers false.
+    CHECK(form->body().value_or("<not ready>") == R"({"a":false,"b":false})");
+    harness.type(*form, "a", "true");
+    CHECK(form->body().value_or("<not ready>") == R"({"a":true})");
+}

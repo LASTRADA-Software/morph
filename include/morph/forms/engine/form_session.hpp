@@ -491,6 +491,12 @@ private:
     // NOLINTNEXTLINE(misc-no-recursion,readability-function-cognitive-complexity)
     [[nodiscard]] Encoding computeEncoding() const;
 
+    // The encoding as entered, except that a blank box a `requiredWhen` rule requires answers `false`.
+    [[nodiscard]] Encoding answerEncoding() const;
+
+    // What a rule sees of an encoding.
+    [[nodiscard]] static RuleOperand operandOf(Encoding const& encoding);
+
     // Declaration order is destruction order reversed: the signals precede the computeds that
     // read them, and the effects are last, so nothing is torn down while something reads it.
     detail::engine::SessionCore* _core;
@@ -509,6 +515,8 @@ private:
     std::string _placeholderOverride;
     reactive::Signal<std::vector<std::shared_ptr<RowState>>> _rows;
     std::vector<std::unique_ptr<FieldState>> _members;
+    // The draft's encoding as entered; `_encoded` adds the answer a rule-required box gives while blank.
+    reactive::Computed<Encoding> _entered;
     reactive::Computed<Encoding> _encoded;
     reactive::Computed<std::optional<FieldError>> _error;
     reactive::Computed<bool> _visible;
