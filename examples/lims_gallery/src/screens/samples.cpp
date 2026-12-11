@@ -365,7 +365,8 @@ ui::Node bulkBar(Samples const& list) {
                          ui::button(
                              {.label = "Clear", .emphasis = ButtonEmphasis::Ghost, .onClick = clearSelection(list)})
                              .testId("clear")},
-                        {.align = Align::Center})
+                        // The buttons go on a second line when a wider font leaves the page too narrow for one.
+                        {.align = Align::Center, .wrap = true})
                         .testId("bulk-actions")},
                    {.padding = ui::padding(0, 2)})},
                {.padding = 1})
