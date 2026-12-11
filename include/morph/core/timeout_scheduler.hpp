@@ -14,6 +14,7 @@
 
 #include "../attributes.hpp"
 #include "detail/owner_probe.hpp"
+#include "detail/saturating_deadline.hpp"
 #include "io_loop.hpp"
 #include "logger.hpp"
 
@@ -95,12 +96,14 @@ public:
 
     /// @brief Schedules @p callback to run after @p delay, unless cancelled
     ///        first via `cancel()`.
-    /// @param delay    Time to wait before firing, measured from this call.
+    /// @param delay    Time to wait before firing, measured from this call. A
+    ///                 delay past the clock's range, `milliseconds::max()`
+    ///                 included, is clamped to the range's end and never fires.
     /// @param callback Invoked on the loop's thread if not cancelled in time.
     ///                 Exceptions it throws are logged and swallowed.
     /// @return Handle usable with `cancel()`.
     Handle schedule(std::chrono::milliseconds delay, std::function<void()> callback) {
-        auto const deadline = _loop->loop().clock().now() + delay;
+        auto const deadline = saturatingDeadline(_loop->loop().clock().now(), delay);
         Handle const handle = _nextHandle.fetch_add(1, std::memory_order_relaxed) + 1;
         _loop->post([state = _state, handle, deadline, callback = std::move(callback)]() mutable {
             // Exchanged, not moved: a moved-from `std::function` may keep a

@@ -374,7 +374,9 @@ The constructor does the same with the (typically empty) initial session. See
 opt-in, client-side wall-clock bound on how long any subsequent `executeVia()`
 waits for a reply, measured from the call — a wait for the binding's bind
 included. Defaults to `std::chrono::milliseconds{0}` (disabled, and no extra
-thread). When enabled, each dispatch races the real reply against a
+thread). Any positive duration enables it, `milliseconds::max()` included: a
+deadline past the clock's range is clamped to its end, so it never fires rather
+than overflowing into the past. When enabled, each dispatch races the real reply against a
 `morph::async::detail::TimeoutScheduler` timer that resolves the pending
 `Completion` with `morph::backend::ClientTimeoutError` and requests stop on a
 Task handler's `StopSource`; whichever settles first wins, and the loser is
