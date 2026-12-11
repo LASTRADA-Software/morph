@@ -380,3 +380,29 @@ TEST_CASE("cov expression: the functions give null and report what they cannot c
         CHECK(run(item.expr, item.names) == item.expected);
     }
 }
+
+TEST_CASE("cov expression: the spread of identical values is zero at every place up to the bound",
+          "[ui][expr][cov][r3]") {
+    // With no spread the result is 0 however many places are asked for, up to the bound of 18; one past it is refused
+    // as for any sample. A sample with a spread still overflows where its true result does.
+    std::vector<std::string> const samples = {"[3,3]", "[3,3,3,3]", "[-2,-2,-2]",
+                                              R"([{"num":15,"den":10,"dp":1},{"num":15,"den":10,"dp":1}])"};
+    for (std::string const function : {"stdev", "rsd"}) {
+        for (std::string const& sample : samples) {
+            auto const call = [&](int places) {
+                std::string expr = R"({"fn":")";
+                expr.append(function).append(R"(","args":[{"lit":)").append(sample).append("},");
+                expr.append(std::to_string(places)).append("]}");
+                return expr;
+            };
+            for (int const places : {0, 2, 16, 17, 18}) {
+                CAPTURE(function, sample, places);
+                CHECK(run(call(places)) == R"({"num":0,"den":1,"dp":)" + std::to_string(places) + "}");
+            }
+            CAPTURE(function, sample);
+            CHECK(run(call(19)) == "null | the statistics take a list, places from 0 to 18 and a rounding mode");
+        }
+    }
+    CHECK(run(R"({"fn":"rsd","args":[{"lit":[1,2]},18]})") == "null | the statistics overflow");
+    CHECK(run(R"({"fn":"rsd","args":[{"lit":[0,0]},18]})") == "null | the RSD of values whose mean is zero");
+}
