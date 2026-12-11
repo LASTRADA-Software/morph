@@ -338,6 +338,11 @@ public:
     // NOLINTNEXTLINE(misc-no-recursion): an Object asks its members.
     [[nodiscard]] bool blank() const;
 
+    /// @brief Whether the field, while blank, is sent as `""` rather than left out: an optional `x-blankAs: empty`
+    ///        string that was filled once. The same at the top level, in an object and in a collection row. Tracked.
+    /// @return `true` when a blank draft is sent as `""`.
+    [[nodiscard]] bool sendsEmpty() const;
+
     /// @brief What a rule sees of this field. Tracked.
     /// @return Blank, Invalid, or Valid with the exact value.
     [[nodiscard]] RuleOperand ruleOperand() const;

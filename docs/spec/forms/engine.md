@@ -155,8 +155,9 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
   Bounds, instance bounds and `multipleOf` are checked exactly in the canonical unit.
 - A `Number` is the canonical text typed, gated by its bounds and `x-displayDecimals`.
 - A date-time is the wall clock typed in the display zone, sent as UTC.
-- `x-blankAs: empty` sends `""` for a blank field once it was filled (or prefilled with a string); `omit` leaves it
-  out.
+- `x-blankAs: empty` sends `""` for a blank optional field once it was filled (or prefilled with a string); `omit`
+  leaves it out. A member of an object or of a collection row follows the same rule as a top-level field
+  (`FieldState::sendsEmpty`); an object whose every member is blank is still left out whole.
 
 `decodeScalar` is the inverse, for prefill: numbers in the display locale without grouping, instants in the
 display zone. `convertDraft` converts a draft between units exactly, rounding half away from zero to the target's

@@ -218,6 +218,8 @@ bool FieldState::blank() const {
     return detail::engine::trim(_text.get()).empty();
 }
 
+bool FieldState::sendsEmpty() const { return _spec->blankAs == BlankAs::Empty && _engaged.get() && !_required.get(); }
+
 RuleOperand FieldState::ruleOperand() const {
     Encoding const& encoding = _encoded.get();
     if (!encoding.has_value()) {
@@ -561,6 +563,11 @@ std::expected<std::string, FieldError> FieldState::encodeMembers(
     for (auto const& entry : members) {
         Encoding const& encoding = entry->encoded().get();
         if (!encoding.has_value()) {
+            if (entry->sendsEmpty()) {
+                json += (first ? "" : ",") + detail::engine::quote(entry->spec().name) + R"(:"")";
+                first = false;
+                continue;
+            }
             if (entry->spec().required) {
                 return std::unexpected(fieldError("incomplete", _core->values()));
             }
@@ -1281,7 +1288,7 @@ std::optional<std::string> FormSession::assemble() const {
         bool const required = field->required().get();
         std::string literal;
         if (!encoding.has_value()) {
-            if (field->spec().blankAs == BlankAs::Empty && field->engaged().get() && !required) {
+            if (field->sendsEmpty()) {
                 literal = R"("")";
             } else if (required) {
                 return std::nullopt;
