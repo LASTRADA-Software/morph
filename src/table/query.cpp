@@ -830,6 +830,36 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
     return DistinctValue{.text = std::move(text), .operand = std::move(operand), .count = 0};
 }
 
+namespace {
+
+// Each listed Measure column's places mapped onto one list of dimensions: the first column's, then those only a later
+// column lists. A place is a dimension's index in its own column's list, and the columns of a group may list their
+// dimensions in different orders, so places of two columns are compared only through this map.
+std::vector<std::vector<std::uint32_t>> pooledPlaces(std::span<ColumnInfo const> columns,
+                                                     std::span<std::size_t const> listed, UnitRegistry const& units) {
+    std::vector<std::string> names;
+    std::vector<std::vector<std::uint32_t>> out;
+    out.reserve(listed.size());
+    for (auto const column : listed) {
+        auto const& info = columns[column];
+        std::span<std::string const> const order =
+            info.dimensions.empty() ? units.dimensions() : std::span<std::string const>{info.dimensions};
+        auto& places = out.emplace_back();
+        places.reserve(order.size());
+        for (auto const& dimension : order) {
+            auto found = std::ranges::find(names, dimension);
+            if (found == names.end()) {
+                names.push_back(dimension);
+                found = std::prev(names.end());
+            }
+            places.push_back(static_cast<std::uint32_t>(found - names.begin()));
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one sequential pass whose steps share its running state; splitting it would thread that state through parameters.
 std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& input, DistinctRequest const& validated) {
     try {
@@ -906,6 +936,7 @@ std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& inpu
         // Every listed column is of one kind: a declared group's are, by `checkGroups`.
         auto const& info = input.columns[listed.front()];
         std::vector<DistinctGroup> groups;
+        std::vector<std::vector<std::uint32_t>> pooled;  // a Measure's places, mapped onto one list of dimensions
         switch (info.kind) {
             case ColumnKind::Text:
                 groupRows<std::string_view>(
@@ -920,10 +951,13 @@ std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& inpu
                     groups, out);
                 break;
             case ColumnKind::Measure:
+                pooled = pooledPlaces(input.columns, listed, *input.services.units);
                 groupRows<MeasureKey, MeasureKeyHash>(
                     candidates, listedKeys,
-                    [](KeyColumn const& keys, std::uint32_t row) {
-                        return MeasureKey{.place = keys.places[row], .amount = keys.exact[row]};
+                    [&pooled, &listedKeys](KeyColumn const& keys, std::uint32_t row) {
+                        auto const listedAt =
+                            static_cast<std::size_t>(std::ranges::find(listedKeys, &keys) - listedKeys.begin());
+                        return MeasureKey{.place = pooled[listedAt][keys.places[row]], .amount = keys.exact[row]};
                     },
                     groups, out);
                 break;
@@ -981,12 +1015,21 @@ std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& inpu
         auto const begin = std::min(validated.offset, count);
         auto const end = validated.limit >= count - begin ? count : begin + validated.limit;
         // Only the values up to the page's end are put in order: a menu's first page of 50,000 values sorts 200.
-        std::ranges::partial_sort(groups, groups.begin() + static_cast<std::ptrdiff_t>(end),
-                                  [&listedKeys](DistinctGroup const& left, DistinctGroup const& right) {
-                                      int const order = compareValues(*listedKeys[left.column], left.first,
-                                                                      *listedKeys[right.column], right.first);
-                                      return order != 0 ? order < 0 : left.first < right.first;
-                                  });
+        std::ranges::partial_sort(
+            groups, groups.begin() + static_cast<std::ptrdiff_t>(end),
+            [&listedKeys, &pooled](DistinctGroup const& left, DistinctGroup const& right) {
+                if (!pooled.empty()) {
+                    auto const placeOf = [&](DistinctGroup const& group) {
+                        return pooled[group.column][listedKeys[group.column]->places[group.first]];
+                    };
+                    if (placeOf(left) != placeOf(right)) {
+                        return placeOf(left) < placeOf(right);
+                    }
+                }
+                int const order =
+                    compareValues(*listedKeys[left.column], left.first, *listedKeys[right.column], right.first);
+                return order != 0 ? order < 0 : left.first < right.first;
+            });
         for (auto at = begin; at < end; ++at) {
             auto const& group = groups[static_cast<std::size_t>(at)];
             auto value = describe(group);
