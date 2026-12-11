@@ -1380,22 +1380,8 @@ void ScreenCore::runMutation(Command const& command, CommandCtx const& ctx, Done
         done(false);
         return;
     }
-    RtScope const& declaring = *[&] -> RtScope const* {
-        for (RtScope const* candidate = &scope; candidate != nullptr; candidate = candidate->parent.get()) {
-            if (candidate->names.contains(command.target)) {
-                return candidate;
-            }
-        }
-        return &scope;
-    }();
     auto const bodyFor = [&](Bindings const& bindings) {
-        if (command.value) {
-            return evalIn(scope, &bindings, command.value);
-        }
-        if (mutation.decl().body) {
-            return evalIn(declaring, &bindings, mutation.decl().body);
-        }
-        return Value{ValueRecord{}};
+        return command.value ? evalIn(scope, &bindings, command.value) : mutation.declaredBody(bindings);
     };
     if (!command.extra) {
         Value body = bodyFor(*ctx.bindings);

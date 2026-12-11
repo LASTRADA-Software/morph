@@ -2691,6 +2691,10 @@ MutationRuntime::~MutationRuntime() {
     }
 }
 
+Value MutationRuntime::declaredBody(Bindings const& bindings) const {
+    return _decl->body ? evalIn(*_scope, &bindings, _decl->body) : Value{ValueRecord{}};
+}
+
 // NOLINTBEGIN(misc-no-recursion): a mutation's commands can run another mutation, and a serial queue sends its next
 // run as the last one settles.
 void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, RunDone done) {

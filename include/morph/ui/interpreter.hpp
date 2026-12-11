@@ -1971,6 +1971,12 @@ public:
     /// @return It.
     [[nodiscard]] MutationDecl const& decl() const noexcept { return *_decl; }
 
+    /// @brief The declared body, evaluated in the scope that declares the mutation, where the loader checked it: a
+    ///        nearer scope that re-declares a name the body reads does not change what it reads.
+    /// @param bindings The names bound where the run is started.
+    /// @return The body; an empty record when the declaration gives none.
+    [[nodiscard]] Value declaredBody(Bindings const& bindings) const;
+
     /// @brief The model type.
     /// @return It.
     [[nodiscard]] std::string const& typeId() const noexcept { return _typeId; }
