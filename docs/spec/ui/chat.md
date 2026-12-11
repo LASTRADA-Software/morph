@@ -242,8 +242,10 @@ screen with no record has one conversation per principal.
 least recently used goes past `maxConversationsPerPrincipal`. Past `maxMessagesPerConversation` or `maxConversationBytes`
 the oldest messages go,
 along with whatever would leave the history starting with anything but something a person said, since a provider refuses
-a history that opens with a reply or with a result whose call is gone. Nothing survives a restart, and the journal keeps
-what actually changed.
+a history that opens with a reply or with a result whose call is gone. That second step runs on every append, not only
+on one that crossed a bound: a turn whose own messages pass `maxConversationBytes` loses what the person said part way,
+and the call, results and reply it appends after that are dropped as they come, so such a turn leaves nothing. Nothing
+survives a restart, and the journal keeps what actually changed.
 
 A turn adds whole rounds only, a call together with its results, so one stopped part way leaves nothing a provider would
 refuse. What the person said goes in with the first round, so a turn stopped before the model answered leaves no trace: the
