@@ -592,7 +592,10 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     }
 }
 
-/// @brief Merges new rows over the rows with the same key that a value holds at a path.
+/// @brief Replaces the rows with the same key that a value holds at a path by the new rows.
+///
+/// A new row is the record as it is now, so it replaces the old one whole: a result is written without its null
+/// members, and a member the old row has and the new one lacks was cleared.
 /// @param value    The value.
 /// @param path     The members still to follow.
 /// @param keyField The record's key field.
@@ -631,7 +634,7 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     }
     if (auto const key = record->find(keyField); key != record->end()) {
         auto const row = rows.find(canonicalJson(key->second));
-        return row == rows.end() ? std::nullopt : std::optional<Value>{mergeRow(value, *row->second)};
+        return row == rows.end() ? std::nullopt : std::optional<Value>{*row->second};
     }
     ValueRecord out = *record;
     bool changed = false;

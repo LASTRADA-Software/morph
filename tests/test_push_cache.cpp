@@ -102,6 +102,37 @@ TEST_CASE("own_updates_reply_patches_by_key_field_without_fetch", "[push][cache]
     CHECK(h.dispatcher.count("Push_ListRows") == 1);
 }
 
+TEST_CASE("own_updates_reply_replaces_the_cached_row_whole", "[push][cache]") {
+    // The reply's row is the record as it is now: a member it lacks was cleared (a result is written without its null
+    // members), a member it adds is new, and a row it does not name keeps every member.
+    Harness h;
+    SECTION("at the top of the list") {
+        auto screen = h.mount(kRows);
+        h.reply(0, R"([{"code":"a","name":"x","note":"kept"},{"code":"b","name":"y","note":"old"}])");
+        edit(h, "z");
+        h.reply(h.dispatcher.last("Push_EditRow"), R"({"code":"b","name":"z","tag":"new"})");
+        CHECK(ui::testing::readJson(*screen, R"({"query": "rows"})") ==
+              R"([{"code":"a","name":"x","note":"kept"},{"code":"b","name":"z","tag":"new"}])");
+        CHECK(h.dispatcher.count("Push_ListRows") == 1);
+    }
+    SECTION("at a nested path of a record") {
+        auto screen = h.mount(R"({
+          "vocab": "ui/1", "id": "header",
+          "models": { "sample": { "type": "Lims_SampleModel" } },
+          "queries": { "head": { "model": "sample", "action": "Push_Header" } },
+          "mutations": { "edit": { "model": "sample", "action": "Push_EditRow" } },
+          "view": { "kind": "textInput", "testId": "edit", "onSubmit": { "run": "edit", "body": { "obj": { "code": "b", "name": { "ref": "event" } } } } } })");
+        h.reply(
+            0,
+            R"({"header":{"title":"t","rows":[{"code":"a","name":"x","note":"kept"},{"code":"b","name":"y","note":"old"}]}})");
+        edit(h, "z");
+        h.reply(h.dispatcher.last("Push_EditRow"), R"({"code":"b","name":"z"})");
+        CHECK(ui::testing::readJson(*screen, R"({"query": "head"})") ==
+              R"({"header":{"rows":[{"code":"a","name":"x","note":"kept"},{"code":"b","name":"z"}],"title":"t"}})");
+        CHECK(h.dispatcher.count("Push_Header") == 1);
+    }
+}
+
 TEST_CASE("reply_patch_at_nested_path", "[push][cache]") {
     Harness h;
     auto screen = h.mount(R"({

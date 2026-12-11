@@ -616,7 +616,7 @@ struct MORPH_API CacheEntry {
 /// @brief New rows by the canonical text of their key.
 using RowsByKey = std::map<std::string, Value const*, std::less<>>;
 
-/// @brief Merges new rows into a value at each of the record's paths.
+/// @brief Replaces rows of a value by their key, at each of the record's paths: a new row replaces the old one whole.
 /// @param value    The value.
 /// @param paths    The record's paths.
 /// @param keyField The record's key field.
