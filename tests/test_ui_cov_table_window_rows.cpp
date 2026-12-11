@@ -182,3 +182,40 @@ TEST_CASE("cov window rows: locating a row by a failed, empty or index-less repl
     h.replyPage(emptyPage(h));
     CHECK(answers.size() == 4);
 }
+
+// A range whose keys the window lacks is fetched like every other read: from the list action of a table over one,
+// its typed reply read as a typed page, and from `Table.<id>` otherwise.
+TEST_CASE("cov window rows: a range's missing keys are fetched from the table's own action", "[ui][table][cov]") {
+    for (bool const listAction : {false, true}) {
+        INFO("list action " << listAction);
+        RowsFixture h;
+        ui::WindowRowsOptions options = h.options(listAction ? "" : "samples", true);
+        if (listAction) {
+            options.action = "listSamples";
+            options.queryMember = "query";
+        }
+        auto const rows = std::make_shared<WindowRows>(h.session, options);
+        h.settle();
+        rows->setDescription(table::TableDescription{h.described});
+        h.settle();
+        rows->release();
+        h.settle();
+        std::size_t const before = h.dispatcher.calls.size();
+        std::optional<Keys> got;
+        rows->keysOf(0, 3).then([&got](Keys const& result) { got = result; });
+        h.settle();
+        REQUIRE(h.dispatcher.calls.size() == before + 1);
+        std::string const action = listAction ? "listSamples" : "Table.samples";
+        CHECK(h.dispatcher.calls.back().action == action);
+        CHECK(h.dispatcher.count("Table.") == 0);
+        std::string const reply = listAction
+                                      ? std::string{R"({"rows":[{"id":1},{"id":2},{"id":3}],"total":3,"offset":0})"}
+                                      : R"({"revision":")" + h.described.revision +
+                                            R"(","columns":[],"keys":[1,2,3],"rows":[[],[],[]],"total":3,"offset":0})";
+        h.dispatcher.reply(h.dispatcher.calls.size() - 1, reply);
+        h.settle();
+        REQUIRE(got.has_value());
+        REQUIRE(got->has_value());
+        CHECK(**got == std::vector<table::RowId>{id(1), id(2), id(3)});
+    }
+}
