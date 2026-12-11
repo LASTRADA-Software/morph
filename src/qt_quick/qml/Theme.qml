@@ -132,16 +132,16 @@ QtObject {
     readonly property real spacing: unitHeight / 2
 
     property color text: "#1d1d1f"
-    property color muted: "#6e6e73"
+    property color muted: "#636366"
     property color error: "#c62828"
     property color success: "#2e7d32"
     property color info: "#1565c0"
-    property color warn: "#b26a00"
+    property color warn: "#995a00"
     // The neutral tone's text, fill, outline and marker: `color.neutral` and its `.bg`, `.border` and `.dot`.
-    property color neutral: "#6e6e73"
-    property color neutralBg: "#266e6e73"
-    property color neutralBorder: "#6e6e73"
-    property color neutralDot: "#6e6e73"
+    property color neutral: "#636366"
+    property color neutralBg: "#26636366"
+    property color neutralBorder: "#636366"
+    property color neutralDot: "#636366"
     // The fill under a hovered or pressed item, and the unfilled part of a progress bar: `color.hover`, `color.track`.
     property color hover: "#141d1d1f"
     property color track: "#e5e5ea"
@@ -155,7 +155,7 @@ QtObject {
     // A control's fill and outline, and the rule between rows: `color.controlSurface`, `color.controlBorder`,
     // `color.divider`.
     property color controlSurface: "#ffffff"
-    property color controlBorder: "#c7c7cc"
+    property color controlBorder: "#8e8e93"
     property color divider: "#dcdce0"
     // Whether outlines are stroked in dashes: `border.style`.
     property bool borderDashed: false
@@ -170,7 +170,7 @@ QtObject {
     property bool hasSelectionText: false
     // The colour of an input's placeholder and whether the theme sets one: `color.placeholder`. Unset, a placeholder is
     // drawn in the surface's muted colour.
-    property color placeholder: "#6e6e73"
+    property color placeholder: "#636366"
     property bool hasPlaceholder: false
     // The rules of a dialog and a drawer and whether the theme sets them: `color.dialogRule`.
     property color dialogRule: "#dcdce0"
@@ -186,7 +186,7 @@ QtObject {
     property color successDot: "#2e7d32"
     property color warnBg: "#fff4e5"
     property color warnBorder: "#ffcc80"
-    property color warnDot: "#b26a00"
+    property color warnDot: "#995a00"
     property color errorBg: "#fdecea"
     property color errorBorder: "#ef9a9a"
     property color errorDot: "#c62828"
@@ -743,7 +743,7 @@ QtObject {
         hover: "#141d1d1f"
         track: "#d2d7de"
         controlSurface: "#ffffff"
-        controlBorder: "#c3c9d2"
+        controlBorder: "#868e9a"
         divider: "#e6e9ed"
         listSelectionFill: false
         error: "#9b1c1c"
