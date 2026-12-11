@@ -195,3 +195,32 @@ TEST_CASE("model table: Escape leaves no edit behind, whatever the cell held whe
         CHECK(f.commits.sent.back().cells.size() == 1);
     }
 }
+
+// A row's key changes while an editor is open on it, crossed with whether the editor was typed into before the change
+// or after it: either way the commit is sent under the new key and no error is left under the old one.
+// Mutation: ModelGridSource::moveKey leaving the open and written cells under the old key (nothing is sent, and a
+// "not loaded" error stays on key 1).
+TEST_CASE("model table: an editor open while its row's key changes commits under the new key", "[ui][table][edit]") {
+    for (bool const typedBefore : {true, false}) {
+        INFO("typed before the key change " << typedBefore);
+        ModelGridFixture f{{1, 2}};
+        f.grid->focusCell(at(1, "label"));
+        if (typedBefore) {
+            f.grid->type("a");
+        } else {
+            f.grid->press("F2");
+        }
+        f.rows->rekey(row(1), row(9));
+        f.source->moveKey(key(1), key(9));
+        if (!typedBefore) {
+            f.grid->type("a");
+        }
+        f.grid->press("Enter");
+        REQUIRE(f.commits.sent.size() == 1);
+        CHECK(f.commits.sent.at(0).row == row(9));
+        REQUIRE(f.commits.sent.at(0).cells.size() == 1);
+        CHECK(f.commits.sent.at(0).cells.at(0).column == "label");
+        CHECK(f.edits.errorCount() == 0);
+        CHECK_FALSE(f.edits.error(row(1), "label").has_value());
+    }
+}

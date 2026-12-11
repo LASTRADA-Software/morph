@@ -310,6 +310,25 @@ void ModelGridSource::moveKey(Key const& from, Key const& destination) {
             cell.key = destination;
         }
     }
+    // The cells written since the last commit and the open editor's cell follow the row too: the commit encodes
+    // them by key, and under the old one it would find no row.
+    for (CellRef& cell : _dirty) {
+        if (cell.key == from) {
+            cell.key = destination;
+        }
+    }
+    if (_opened && _opened->cell.key == from) {
+        _opened->cell.key = destination;
+    }
+    if (std::optional<CellRef> open = _open.peek(); open && open->key == from) {
+        open->key = destination;
+        _open.set(std::move(open));
+    }
+    for (auto& [column, session] : _sessions) {
+        if (session.loadedFor == from) {
+            session.loadedFor = destination;
+        }
+    }
     _positionsVersion.reset();
     bump();
     if (_focus.moved) {
