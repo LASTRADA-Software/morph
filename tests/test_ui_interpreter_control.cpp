@@ -382,6 +382,49 @@ TEST_CASE("interpreter control: an optimistic write shows before the reply and r
     }
 }
 
+TEST_CASE("interpreter control: a latest mutation keeps only the newest run's optimistic write, in any settle order",
+          "[ui][interpreter]") {
+    // The older run's reply is never applied, so its write is never confirmed: it goes when it settles, or when the
+    // newest run settles first. The newest run's success keeps its write and its failure rolls back to the server's.
+    std::string doc{kRows};
+    doc.replace(doc.find("\"parallel\""), 10, "\"latest\"");
+    for (bool const newestFirst : {true, false}) {
+        for (bool const olderSucceeds : {true, false}) {
+            for (bool const newestSucceeds : {true, false}) {
+                CAPTURE(newestFirst, olderSucceeds, newestSucceeds);
+                Harness h;
+                auto const screen = h.mount(doc);
+                h.reply(0, R"([{"id":1,"mass":10},{"id":2,"mass":20}])");
+                int const guess = h.byTestId("TextInput", "guess");
+                h.backend.submit(guess, "30");
+                h.settle();
+                h.backend.submit(guess, "40");
+                h.settle();
+                CHECK(rowTexts(h) == std::vector<std::string>{"1:10", "2:40"});
+                std::size_t const newest = h.dispatcher.last("Lims_Save");
+                auto const settleOne = [&](std::size_t call, bool succeeds) {
+                    if (succeeds) {
+                        h.reply(call, "{}");
+                    } else {
+                        h.fail(call);
+                    }
+                };
+                std::string const last = newestSucceeds ? "2:40" : "2:20";
+                if (newestFirst) {
+                    settleOne(newest, newestSucceeds);
+                    CHECK(rowTexts(h) == std::vector<std::string>{"1:10", last});
+                    settleOne(newest - 1, olderSucceeds);
+                } else {
+                    settleOne(newest - 1, olderSucceeds);
+                    CHECK(rowTexts(h) == std::vector<std::string>{"1:10", "2:40"});
+                    settleOne(newest, newestSucceeds);
+                }
+                CHECK(rowTexts(h) == std::vector<std::string>{"1:10", last});
+            }
+        }
+    }
+}
+
 namespace {
 
 // Two mutations write optimistically to different rows of one query: `weigh` row 2, `pin` row 1.

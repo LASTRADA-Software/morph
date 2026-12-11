@@ -245,7 +245,9 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
   value with every waiting layer over it, in run order. A layer belongs to its run by the session's run id, so the
   writes of two mutations on one entry settle apart. A success folds the run's layer into the
   confirmed value; a failure removes it before `onError` runs. Overlapping runs therefore end at the last
-  confirmed value whatever order they settle in.
+  confirmed value whatever order they settle in. A `latest` mutation applies only its newest reply, so only the
+  newest run's success folds its layer: an older run's layer is removed when that run settles, or when the newest
+  settles, whichever comes first.
 - **A success** (applied) sets `result`, clears the error, applies the action's effects through the
   session, runs `onSuccess` — all in one batch — and then removes the action's secret fields from `result`.
 - **A failure** (applied) sets the error and its kind and runs `onError`; a `denied` kind calls
