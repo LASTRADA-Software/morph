@@ -43,11 +43,12 @@ inline void collectKey(ResultJson const& value, std::string_view keyField, std::
 
 /// @brief Appends the keys of the records held at a value that the path has reached.
 ///
-/// An object is one record when it has the key member, and otherwise a map whose values are records.
+/// An object is one record when it has the key member, and otherwise a map, whose values hold records
+/// the same ways: one, a list of them, or a further map.
 /// @param value The value at the end of a path.
 /// @param keyField The record's key member.
 /// @param out Where to append.
-// NOLINTNEXTLINE(misc-no-recursion): an array nests records to any depth, and the walk follows it.
+// NOLINTNEXTLINE(misc-no-recursion): arrays and maps nest records to any depth, and the walk follows them.
 inline void collectKeysAtLeaf(ResultJson const& value, std::string_view keyField, std::vector<glz::raw_json>& out) {
     if (value.is_array()) {
         for (auto const& element : value.get_array()) {
@@ -59,7 +60,7 @@ inline void collectKeysAtLeaf(ResultJson const& value, std::string_view keyField
             collectKey(value, keyField, out);
         } else {
             for (auto const& [name, entry] : members) {
-                collectKey(entry, keyField, out);
+                collectKeysAtLeaf(entry, keyField, out);
             }
         }
     }

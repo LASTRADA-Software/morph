@@ -808,6 +808,18 @@ TEST_CASE("derive_reaches_every_map_value_when_a_map_key_equals_the_next_segment
           std::vector<std::string>{"1", "2"});
 }
 
+// A record held at the end of its path through a map, whatever the map's values are: a record, a list of records,
+// or a further map of them.
+TEST_CASE("derive_names_the_rows_of_a_map_whatever_its_values_hold", "[push][records]") {
+    auto const resolved = rowsAt("rows");
+    CHECK(updatedKeys(resolved, R"({"rows":{"a":{"id":1},"b":{"id":2}}})") == std::vector<std::string>{"1", "2"});
+    CHECK(updatedKeys(resolved, R"({"rows":{"a":[{"id":1}],"b":[{"id":2},{"id":3}]}})") ==
+          std::vector<std::string>{"1", "2", "3"});
+    CHECK(updatedKeys(resolved, R"({"rows":{"a":{"x":{"id":1}},"b":{"y":[{"id":2}]}}})") ==
+          std::vector<std::string>{"1", "2"});
+    CHECK(updatedKeys(resolved, R"({"rows":{"a":[],"b":[[{"id":4}]]}})") == std::vector<std::string>{"4"});
+}
+
 // Mutation: append keys without the duplicate check, or let keys narrow a whole-type change.
 TEST_CASE("record_changes_merge_keys_and_whole_types", "[push][records]") {
     Changes changes;
