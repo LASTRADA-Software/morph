@@ -14,6 +14,7 @@
 #include <functional>
 #include <future>
 #include <memory>
+#include <morph/client/browser_files.hpp>
 #include <morph/client/shell.hpp>
 #include <morph/client/source.hpp>
 #include <morph/core/backend.hpp>
@@ -668,6 +669,36 @@ std::size_t goodbyes(morph::ui::testing::RecordingBackend const& backend) {
 }
 
 }  // namespace
+
+// Mutation: let the frame's Sign out call the shell's own sign-out alone (the file the user picked stays held).
+TEST_CASE("Client shell: the frame's Sign out releases the browser's files, as a document's signOut does",
+          "[client][shell][browser-files]") {
+    FakeAppContext context;
+    morph::ui::testing::RecordingBackend backend;
+    LocalSource source{morph::client::LocalApp{.name = "probe", .bundle = &withLogin, .setUp = {}},
+                       LocalSetup{.db = {}, .user = "alice"}};
+    ShellLog log;
+    ShellOptions options = log.options({});
+    options.signIn = [](morph::ui::Value const& /*reply*/) {
+        return std::optional<morph::client::SignedIn>{morph::client::SignedIn{.principal = "alice", .token = "t"}};
+    };
+    auto const files = std::make_shared<morph::client::BrowserFileTable>();
+    options.browserFiles = files;
+    {
+        auto const shell =
+            morph::client::mountShell(context, backend, openAndWait(context, source), source, std::move(options));
+        backend.click(*backend.find("Button", "testId", "login"));
+        REQUIRE(pumpUntil(context.owner(), [&] { return chromeShown(backend) == true; }));
+        std::string const token =
+            files->add(morph::client::BrowserFile{.name = "a.csv", .mediaType = "text/csv", .bytes = "x"});
+        REQUIRE(files->find(token) != nullptr);
+        backend.click(*backend.find("Button", "testId", "shell_signOut"));
+        REQUIRE(pumpUntil(context.owner(), [&] { return chromeShown(backend) == false; }));
+        CHECK(files->find(token) == nullptr);
+        CHECK(log.mounted.back() == "probe.login");
+    }
+    source.close();
+}
 
 // Control: drop the shell's mountApp call — the text reads `x null`.
 TEST_CASE("Client shell: the app document is mounted with each frame, and its root goes before the session changes",

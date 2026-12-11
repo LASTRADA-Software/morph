@@ -168,7 +168,9 @@ at least 80 (`expanded` begins at `kExpandedWidthUnits`, 108, which is the compa
 
 The frame shows its sidebar (with the principal and the sign-out button at its foot, or, compact, the navigation
 menu's sign-out entry) and top bar while the shell is signed in, and the page alone otherwise
-(`ShellFrame::showSignedIn`). The shell is signed in after a sign-in, until a sign-out, and from the start
+(`ShellFrame::showSignedIn`). The frame's sign-out is a document's `signOut`: the session's cache is cleared and the
+application host signs out, releasing every browser file before the shell's own sign-out runs, so the two ways out
+leave the same state. The shell is signed in after a sign-in, until a sign-out, and from the start
 when its start screen is not public: an application without a public screen, or a `--screen` that is not public, is
 used by the principal the source opened with. While it is signed out, opening a listed screen that is not public (a
 route the history holds at start, a move back or forward) signs it in the same way. Whether a sign-in happened is the
