@@ -354,14 +354,11 @@ bool FieldState::encodesLike(detail::engine::Json const* value) const {
         return false;
     }
     bool const present = value != nullptr && !value->is_null();
-    std::string draft = present ? decodeScalar(*_spec, *value, _core->values(), _places.peek()) : std::string{};
     // The record's value is read in the unit the draft is in, not the entry unit: an encoding is not reduced and
     // depends on the unit, so the same amount typed in a unit the person switched to encodes alike only there.
     std::size_t const unit = _unit.peek();
-    if (unit != 0 && unit < _spec->units.size() && !draft.empty()) {
-        draft = convertDraft(draft, _spec->units.front(), _spec->units.at(unit), _core->values().locale)
-                    .value_or(std::string{});
-    }
+    std::string const draft =
+        present ? decodeScalar(*_spec, *value, _core->values(), _places.peek(), unit) : std::string{};
     Encoding const incoming = encodeScalar(*_spec, draft, unit, _core->values(), _places.peek());
     Encoding const& current = _encoded.peek();
     if (incoming.has_value() != current.has_value()) {
@@ -417,13 +414,9 @@ void FieldState::load(detail::engine::Json const* value) {
         _engaged.set(present && value->is_array());
         return;
     }
-    std::string draft = present ? decodeScalar(*_spec, *value, _core->values(), _places.peek()) : std::string{};
+    // The wire value is in the canonical unit; the draft is shown in the entry unit.
     std::size_t const unit = _spec->entryUnit;
-    if (unit != 0 && unit < _spec->units.size() && !draft.empty()) {
-        // The wire value is in the canonical unit; the draft is shown in the entry unit.
-        draft = convertDraft(draft, _spec->units.front(), _spec->units.at(unit), _core->values().locale)
-                    .value_or(std::string{});
-    }
+    std::string draft = present ? decodeScalar(*_spec, *value, _core->values(), _places.peek(), unit) : std::string{};
     _text.set(std::move(draft));
     _unit.set(unit);
     _engaged.set(_spec->blankAs == BlankAs::Empty && present && value->is_string());

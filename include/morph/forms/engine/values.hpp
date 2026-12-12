@@ -574,11 +574,14 @@ struct DraftItem {
 /// @param places  For a Number, Decimal or Quantity, the field's places when a record gives it its own (see
 ///                `encodeExact`); the value is shown at them rather than at the schema's, so what is loaded is what is
 ///                accepted.
+/// @param unit    For a Quantity, the index into `spec.units` the draft is shown in. The exact wire value is
+///                converted to that unit and rounded once, half away from zero, to the unit's own places.
 /// @return The draft text.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind.
 [[nodiscard]] inline std::string decodeScalar(FieldSpec const& spec, detail::engine::Json const& value,
                                               ValueContext const& context,
-                                              std::optional<std::uint32_t> places = std::nullopt) {
+                                              std::optional<std::uint32_t> places = std::nullopt,
+                                              std::size_t unit = 0) {
     using namespace detail::engine;
     if (value.is_null()) {
         return {};
@@ -657,6 +660,17 @@ struct DraftItem {
                 return {};
             }
             math::Rational const exact{math::Numerator{*num}, math::Denominator{*den}, math::DecimalPlaces{0}};
+            if (unit != 0 && unit < spec.units.size()) {
+                UnitOption const& target = spec.units.at(unit);
+                if (target.num == 0) {
+                    return {};
+                }
+                math::Rational const fromCanonical{math::Numerator{target.den}, math::Denominator{target.num},
+                                                   math::DecimalPlaces{0}};
+                auto const converted = math::checkedMul(exact, fromCanonical);
+                return converted ? draftNumber(decimalText(*converted, target.decimals), context.locale)
+                                 : std::string{};
+            }
             std::uint32_t const shown =
                 places.has_value() ? std::min(*places, math::kMaxDecimalPlaces) : spec.decimalPlaces.value_or(0);
             return draftNumber(decimalText(exact, shown), context.locale);
