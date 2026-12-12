@@ -694,7 +694,8 @@ std::string isoDate(std::int64_t days) {
 
 std::int64_t dayOfSeconds(std::int64_t seconds) {
     constexpr std::int64_t kDay = 86'400;
-    return (seconds >= 0 ? seconds : seconds - (kDay - 1)) / kDay;
+    // Floor division without forming `seconds - (kDay - 1)`, which overflows near the type's lower end.
+    return (seconds / kDay) - (seconds % kDay < 0 ? 1 : 0);
 }
 
 std::string isoDateTime(std::int64_t seconds) {
@@ -773,6 +774,28 @@ std::optional<Measure> measureOf(Cell const& cell, UnitRegistry const* units) {
     return std::nullopt;
 }
 
+namespace {
+
+// A decimal written out to every place its value has, when it has finitely many within `kMaxDecimalPlaces`; else to
+// its own places. A key's places are those of its operands, not of its value: a quantity's canonical amount is
+// `amount * toCanonical`, and 1.5 g at a factor of 0.001 carries 3 places for a value that needs 4.
+std::string exactDecimal(math::Rational value) {
+    constexpr std::uint64_t kTen = 10;
+    auto const denominator = static_cast<std::uint64_t>(value.denominator);
+    std::uint64_t power = 1;
+    for (std::uint32_t places = 0; places <= math::kMaxDecimalPlaces; ++places, power *= kTen) {
+        if (denominator != 0 && power % denominator == 0) {
+            if (places > value.decimalPlaces.value) {
+                value.decimalPlaces = math::DecimalPlaces{places};
+            }
+            break;
+        }
+    }
+    return units::detail::formatRationalDecimal(value);
+}
+
+}  // namespace
+
 DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, ColumnInfo const& info,
                             KeyColumn const& keys, std::uint32_t row, DateBucket bucket, UnitRegistry const* units) {
     auto const both = [](std::string const& text) { return DistinctValue{.text = text, .operand = text, .count = 0}; };
@@ -783,8 +806,9 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
         }
         auto const& unit = units->info(measure->unit);
         auto const amount = units::detail::formatRationalDecimal(measure->amount);
+        auto const exact = exactDecimal(measure->amount);
         return DistinctValue{.text = unit.symbol.empty() ? amount : amount + " " + unit.symbol,
-                             .operand = unit.id.empty() ? amount : amount + " " + unit.id,
+                             .operand = unit.id.empty() ? exact : exact + " " + unit.id,
                              .count = 0,
                              .dimension = unit.dimension,
                              .unit = unit.id};
@@ -797,7 +821,10 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
             return both(std::to_string(keys.ints[row]));
         case ColumnKind::Decimal:
         case ColumnKind::Quantity:
-            return both(units::detail::formatRationalDecimal(keys.exact[row]));
+            // The operand is the key, which a filter compares, to every place it has; the text is the first row's
+            // cell as it shows, a quantity's in its own unit.
+            return DistinctValue{
+                .text = displayText(snapshot.cell(row, column)), .operand = exactDecimal(keys.exact[row]), .count = 0};
         case ColumnKind::Number:
             return both(std::format("{}", keys.reals[row]));
         case ColumnKind::Bool:
@@ -819,16 +846,48 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
     }
     auto const day = dateTime ? dayOfSeconds(keys.ints[row]) : keys.ints[row];
     auto const [first, last] = bucketDays(day, bucket);
+    // The year has as many digits as it needs, so the label drops the fixed-width tail rather than keeping a fixed
+    // head: "-MM-DD" for a year, "-DD" for a month.
     auto text = isoDate(first);
     if (bucket == DateBucket::Year) {
-        text.resize(4);
+        text.resize(text.size() - 6);
     } else if (bucket == DateBucket::Month) {
-        text.resize(7);
+        text.resize(text.size() - 3);
     }
     auto operand = dateTime ? isoDate(first) + "T00:00:00Z.." + isoDate(last) + "T23:59:59Z"
                             : isoDate(first) + ".." + isoDate(last);
     return DistinctValue{.text = std::move(text), .operand = std::move(operand), .count = 0};
 }
+
+namespace {
+
+// Each listed Measure column's places mapped onto one list of dimensions: the first column's, then those only a later
+// column lists. A place is a dimension's index in its own column's list, and the columns of a group may list their
+// dimensions in different orders, so places of two columns are compared only through this map.
+std::vector<std::vector<std::uint32_t>> pooledPlaces(std::span<ColumnInfo const> columns,
+                                                     std::span<std::size_t const> listed, UnitRegistry const& units) {
+    std::vector<std::string> names;
+    std::vector<std::vector<std::uint32_t>> out;
+    out.reserve(listed.size());
+    for (auto const column : listed) {
+        auto const& info = columns[column];
+        std::span<std::string const> const order =
+            info.dimensions.empty() ? units.dimensions() : std::span<std::string const>{info.dimensions};
+        auto& places = out.emplace_back();
+        places.reserve(order.size());
+        for (auto const& dimension : order) {
+            auto found = std::ranges::find(names, dimension);
+            if (found == names.end()) {
+                names.push_back(dimension);
+                found = std::prev(names.end());
+            }
+            places.push_back(static_cast<std::uint32_t>(found - names.begin()));
+        }
+    }
+    return out;
+}
+
+}  // namespace
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one sequential pass whose steps share its running state; splitting it would thread that state through parameters.
 std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& input, DistinctRequest const& validated) {
@@ -906,6 +965,7 @@ std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& inpu
         // Every listed column is of one kind: a declared group's are, by `checkGroups`.
         auto const& info = input.columns[listed.front()];
         std::vector<DistinctGroup> groups;
+        std::vector<std::vector<std::uint32_t>> pooled;  // a Measure's places, mapped onto one list of dimensions
         switch (info.kind) {
             case ColumnKind::Text:
                 groupRows<std::string_view>(
@@ -920,10 +980,13 @@ std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& inpu
                     groups, out);
                 break;
             case ColumnKind::Measure:
+                pooled = pooledPlaces(input.columns, listed, *input.services.units);
                 groupRows<MeasureKey, MeasureKeyHash>(
                     candidates, listedKeys,
-                    [](KeyColumn const& keys, std::uint32_t row) {
-                        return MeasureKey{.place = keys.places[row], .amount = keys.exact[row]};
+                    [&pooled, &listedKeys](KeyColumn const& keys, std::uint32_t row) {
+                        auto const listedAt =
+                            static_cast<std::size_t>(std::ranges::find(listedKeys, &keys) - listedKeys.begin());
+                        return MeasureKey{.place = pooled[listedAt][keys.places[row]], .amount = keys.exact[row]};
                     },
                     groups, out);
                 break;
@@ -981,12 +1044,21 @@ std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& inpu
         auto const begin = std::min(validated.offset, count);
         auto const end = validated.limit >= count - begin ? count : begin + validated.limit;
         // Only the values up to the page's end are put in order: a menu's first page of 50,000 values sorts 200.
-        std::ranges::partial_sort(groups, groups.begin() + static_cast<std::ptrdiff_t>(end),
-                                  [&listedKeys](DistinctGroup const& left, DistinctGroup const& right) {
-                                      int const order = compareValues(*listedKeys[left.column], left.first,
-                                                                      *listedKeys[right.column], right.first);
-                                      return order != 0 ? order < 0 : left.first < right.first;
-                                  });
+        std::ranges::partial_sort(
+            groups, groups.begin() + static_cast<std::ptrdiff_t>(end),
+            [&listedKeys, &pooled](DistinctGroup const& left, DistinctGroup const& right) {
+                if (!pooled.empty()) {
+                    auto const placeOf = [&](DistinctGroup const& group) {
+                        return pooled[group.column][listedKeys[group.column]->places[group.first]];
+                    };
+                    if (placeOf(left) != placeOf(right)) {
+                        return placeOf(left) < placeOf(right);
+                    }
+                }
+                int const order =
+                    compareValues(*listedKeys[left.column], left.first, *listedKeys[right.column], right.first);
+                return order != 0 ? order < 0 : left.first < right.first;
+            });
         for (auto at = begin; at < end; ++at) {
             auto const& group = groups[static_cast<std::size_t>(at)];
             auto value = describe(group);

@@ -188,12 +188,14 @@ void RowStates::move(table::RowId const& from, table::RowId const& target) {
             *old = target;
         }
     }
-    // A view run holds a row unless its `except` names it: a busy old key makes the new key busy, and is then
-    // left out itself.
+    // A view run holds a row unless its `except` names it: the new key takes the old key's state. A busy old key
+    // makes the new key busy and is then left out itself; a left-out old key leaves the new key out.
     for (auto& [run, view] : _viewRuns) {
         if (!std::ranges::contains(view.except, from)) {
             std::erase(view.except, target);
             view.except.push_back(from);
+        } else if (!std::ranges::contains(view.except, target)) {
+            view.except.push_back(target);
         }
     }
     auto const old = std::ranges::find(_failed, from, &table::FailedRow::key);

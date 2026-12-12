@@ -280,7 +280,7 @@ that changed the source and reads the view in the same turn (a grid of a form, w
 - A recompute while updates are pending re-keys the dirty rows on copies and
   merges them into the cached full order before it filters.
 
-**Deferred reorder** (`ReorderPolicy::Deferred`): after a repair, every
+**Deferred reorder** (`ReorderPolicy::Deferred`): after an update, every
 updated row that was in the view, and every row between `beginEdit` and
 `endEdit`, keeps its displayed index; the rest of the view takes its true
 order around it. A held row stays even if its update took it out of the
@@ -294,7 +294,11 @@ already taken in the commit's update drops it, so a later update holds the
 row as usual. Holds released while a job runs are laid out with its result.
 `settleNow()` releases without a timer. A sort or filter change, or a
 structural change, releases everything when its view is applied, rows being
-edited included; the next repair holds them again.
+edited included; the next repair holds them again. A view with retained rows
+is recomputed whole on an update (a repair merges into the order the filter
+made, which retained rows are not part of), and that recompute holds rows
+exactly as a repair would: retained rows, and a change of them, release
+nothing.
 
 ## Server mode
 
@@ -388,7 +392,9 @@ Drafts and their errors are held by row key and column (`setDraft`, `draft`,
 `moveRow` moves a row's drafts, errors, marks and queued requests to its new
 key; `rowAbsent` drops them, and the requests not yet sent, for a row a keyed
 refetch found gone, while the one out settles unheard; `keepColumns` drops
-every column a new description lacks. `errorCount` and `modifiedCount` count
+every column a new description lacks, and a commit in flight that settles
+afterwards leaves no error or modified mark on a dropped column, since no
+cell of it is shown or edited to clear one. `errorCount` and `modifiedCount` count
 across rows. `onRowSettled` hears each settled request with the row's key and
 whether it was refused.
 

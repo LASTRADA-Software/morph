@@ -1526,11 +1526,15 @@ Rules:
       set's event. A fit also releases the sets no query has wanted since the level's generation moved past the
       one they were last wanted at: a view is found only at its level's generation, so their views are
       superseded. An accepted set's keys count in the level's bound. `unwant` of the set is one
-      holder fewer; the set's protection is taken off its keys, a chunk at a time under the lock, only with its
+      holder fewer. A retried order use of a set leases its keys one by one and holds no set, so the reply passes
+      its `retry` to `unwant`, which then ends those leases and never takes a holder off a set another query
+      accepted for the same key vector. The set's protection is taken off its keys, a chunk at a time under the lock, only with its
       last holder or when its lease has run out. A repeat that arrives while the set's fitting `want` runs waits
       for it, and is then a repeat, or fitted itself when that want was refused. A key is kept from eviction
       while its own lease runs or a set protects it. A level no query has ordered by for `orderLease` is
-      evictable again. Leases are compared with the clock when a request reads them; nothing is scheduled.
+      evictable again. Leases are compared with the clock when a request reads them; nothing is scheduled:
+      every order use, a plain or retried `want` as much as a `wantSet`, first ends the sets whose lease has run
+      out, so a lapsed set neither refuses it nor counts in its fit.
     - The cache decides whether the use fits before it loads: the keys times the mean size of its stored values
       (`expectedBytes` while it holds none), plus the bytes other leases hold, against `maxBytes`. Over it,
       `want` returns `Unavailable`, the framework refuses the query naming the column, and nothing is loaded.

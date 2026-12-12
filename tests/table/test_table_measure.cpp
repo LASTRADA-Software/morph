@@ -349,6 +349,42 @@ TEST_CASE("measure: 0.3 kg and 300 g are one distinct value", "[table][measure]"
     // Mutation: a measure value described by its key's base amount, with no unit (`text` is "0.3").
 }
 
+// The columns of a group may list their dimensions in any order: the pooled values are keyed by dimension, not by
+// its index in one column's list, and each value's operand filters the group back to the rows counted under it.
+TEST_CASE("measure: a group's pooled values keep dimensions apart whatever order each column lists them in",
+          "[table][measure][groups]") {
+    // w1 lists mass, ratio; w2 lists ratio, mass; w3 lists ratio alone.
+    // 0: 0.5 kg | empty | empty     1: empty | 50 % | empty     2: 2 kg | 2 kg | empty     3: empty | empty | 50 %
+    auto source = tabletest::makeSource(
+        {measureCol("w1", {"mass", "ratio"}), measureCol("w2", {"ratio", "mass"}), measureCol("w3", {"ratio"})},
+        {{m("0.5", "kg"), Cell{}, Cell{}},
+         {Cell{}, m("50", "percent"), Cell{}},
+         {m("2", "kg"), m("2", "kg"), Cell{}},
+         {Cell{}, Cell{}, m("50", "percent")}});
+    source->setGroups({ColumnGroupInfo{.id = "pair", .label = "Pair", .columns = {"w1", "w2", "w3"}}});
+    auto const values = distinctValues(*source, TableQuery{}, DistinctRequest{.group = "pair"}, applyOptions());
+    REQUIRE(values.has_value());
+    REQUIRE(values->values.size() == 3);
+    // In the first column's order of dimensions: the masses, then the ratio.
+    CHECK(values->values[0].operand == "0.5 kg");
+    CHECK(values->values[0].count == 1);
+    CHECK(values->values[1].operand == "2 kg");
+    CHECK(values->values[1].count == 1);
+    CHECK(values->values[2].operand == "50 percent");
+    CHECK(values->values[2].count == 2);
+    std::vector<Order> const expected{{0}, {2}, {1, 3}};
+    for (std::size_t at = 0; at < values->values.size(); ++at) {
+        auto const& value = values->values[at];
+        CAPTURE(value.operand);
+        TableQuery picked;
+        picked.filters.groups.push_back(GroupFilter{.group = "pair", .include = {oneOf({value.operand})}});
+        auto const page = apply(*source, picked, applyOptions());
+        REQUIRE(page.has_value());
+        CHECK(page->rows == expected[at]);
+    }
+    // Mutation: the pooled key read from each column's own place (0.5 kg and 50 % are one value of count 2).
+}
+
 TEST_CASE("measure: invariant 25 over random amounts", "[table][measure]") {
     // NOLINTNEXTLINE(bugprone-random-generator-seed, cert-msc32-c, cert-msc51-cpp): the fixed seed 25 replays the same sequence on every run, so a failing case reproduces
     std::mt19937 random{25};

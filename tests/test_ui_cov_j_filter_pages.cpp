@@ -175,6 +175,17 @@ TEST_CASE("covj filter menu: the pages of an apply that finish while the menu is
     REQUIRE(rig.held.size() == 3);
     rig.held.back().resolve(listing({"b"}));
     rig.settle();
+    // Under a search the list does not hold every value, so the ticks are checked against every value paged before
+    // the filter is written.
+    CHECK(rig.applied.empty());
+    REQUIRE(rig.held.size() == 4);
+    CHECK(rig.rows.requests.back().search.empty());
+    rig.held.back().resolve(listing({"a", "b", "c"}));
+    rig.settle();
     REQUIRE(rig.applied.size() == 1);
-    CHECK(rig.applied.back().columns.contains("name"));
+    REQUIRE(rig.applied.back().columns.contains("name"));
+    auto const& written = rig.applied.back().columns.at("name");
+    REQUIRE(written.exclude.size() == 1);
+    CHECK(written.exclude.front().oneOf == std::vector<std::string>{"b"});
+    CHECK(written.include.empty());
 }

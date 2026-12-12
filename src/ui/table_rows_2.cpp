@@ -316,6 +316,27 @@ std::expected<table::GenericPage, table::TableError> readTypedPage(std::string_v
     return detail::typedPageOf(*dom, description, units);
 }
 
+namespace {
+
+// The pages of @p size rows that hold a row of [first, first + count) whose key the window lacks, in order.
+std::vector<std::int64_t> pagesMissingKeys(table::PageWindow<table::GenericRow> const& window, std::int64_t first,
+                                           std::int64_t count, std::int64_t size) {
+    std::vector<std::int64_t> missing;
+    for (std::int64_t page = first / size; count > 0 && page <= (first + count - 1) / size; ++page) {
+        std::int64_t const from = std::max(first, page * size);
+        std::int64_t const end = std::min(first + count, (page + 1) * size);
+        for (std::int64_t row = from; row < end; ++row) {
+            if (window.key(row) == nullptr) {
+                missing.push_back(page);
+                break;
+            }
+        }
+    }
+    return missing;
+}
+
+}  // namespace
+
 WindowRows::WindowRows(Session& session, WindowRowsOptions options)
     : _session{&session},
       _options{std::move(options)},
@@ -400,7 +421,17 @@ void WindowRows::setDescription(table::TableDescription description) {
                                                        .carried = {}},
                                   description, report);
     _sort = fitted.sort.value_or(SortChain{});
-    _filter = fitted.filters.value_or(table::FilterSpec{});
+    auto filter = fitted.filters.value_or(table::FilterSpec{});
+    if (filter != _filter) {
+        // The description fitted the filter to other columns: as `setFilter` does, the revision and the retained
+        // rows held are of the old filter's view.
+        _filter = std::move(filter);
+        _viewRevision.clear();
+        _outOfView.clear();
+        _retained.clear();
+        _retainedSet.clear();
+        ++_retainStamp;
+    }
     _description = std::move(description);
     // One registry for the description: a page's measure cells and the records made of them name units by its
     // numbers. A description whose units do not build leaves it null, and its pages are refused as they read.
@@ -539,17 +570,7 @@ async::Completion<std::expected<std::vector<table::RowId>, table::TableError>> W
                                                            .pages = {},
                                                            .waiting = 0,
                                                            .failed = std::nullopt});
-    std::vector<std::int64_t> missing;
-    for (std::int64_t page = first / size; count > 0 && page <= (first + count - 1) / size; ++page) {
-        std::int64_t const from = std::max(first, page * size);
-        std::int64_t const end = std::min(first + count, (page + 1) * size);
-        for (std::int64_t at = from; at < end; ++at) {
-            if (_window.key(at) == nullptr) {
-                missing.push_back(page);
-                break;
-            }
-        }
-    }
+    auto const missing = pagesMissingKeys(_window, first, count, size);
     if (missing.empty() || !_description) {
         finishKeys(*state);
         return std::move(completion);
@@ -566,10 +587,15 @@ async::Completion<std::expected<std::vector<table::RowId>, table::TableError>> W
             continue;
         }
         ::core::async::StopSource stop;
-        auto reply = _session->read(_options.channel, "Table." + _options.table, *body, stop.get_token());
+        auto reply = _session->read(_options.channel, actionName(), *body, stop.get_token());
         state->stops.push_back(std::move(stop));
         reply.then(_scope, [this, state, page](std::string const& text) {
-            auto read = table::readGenericPage(text, *_description, _units.get());
+            if (!_description) {
+                keysAnswered(*state, page, std::unexpected(unavailable()));
+                return;
+            }
+            auto read = _options.action.empty() ? table::readGenericPage(text, *_description, _units.get())
+                                                : readTypedPage(text, *_description, _units.get());
             if (!read) {
                 keysAnswered(*state, page, std::unexpected(read.error()));
                 return;
