@@ -157,6 +157,11 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
   Bounds, instance bounds and `multipleOf` are checked exactly in the canonical unit.
 - A `Number` is the canonical text typed, gated by its bounds and `x-displayDecimals`.
 - A date-time is the wall clock typed in the display zone, sent as UTC.
+- An `EpochDate` or `EpochDateTime` holds what its input edits: the years 0000 to 9999, for a date-time in the display
+  zone. That is days -719528 (0000-01-01) to 2932896 (9999-12-31), and at offset 0 seconds -62167219200 to
+  253402300799, both inclusive; a display zone east of UTC moves the second range earlier by its offset, one west of
+  it later. `decodeScalar` reads a count outside the range as a mismatched value: blank, never another date, so a
+  load followed by a save cannot write a different count.
 - An `Array` draft is its items separated by commas, or by semicolons when the items are `integer` or `number` and
   the locale's decimal separator is a comma, so that `1,5` is one item there and never two (`1,5; 2` is
   `[1.5,2]`). A `number` item is read in the locale without grouping, an `integer` item as digits, so a comma-decimal
