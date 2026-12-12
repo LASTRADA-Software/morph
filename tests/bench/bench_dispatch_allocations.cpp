@@ -74,9 +74,10 @@
 // is then a property of the code rather than of the machine's load, which is
 // what lets `tests/bench/CMakeLists.txt` compare it against a ceiling.
 //
-// With the gate in place the figure is *exact*: 7.06 per call in every one of
-// 84 processes across clang Release, clang Debug and gcc Debug, idle and
-// oversubscribed alike. Take more than one run anyway -- a single process is a single
+// With the gate in place, and with neither executor allocating to queue a task,
+// the figure is *exact*: every process of one build reports the same count, idle
+// and oversubscribed alike (`tests/bench/CMakeLists.txt` records the
+// measurements). Take more than one run anyway -- a single process is a single
 // sample -- but if two runs disagree here, something has changed.
 //
 // A last census runs the typed call twice more: once with nothing subscribed and once with a subscription, on another
@@ -112,7 +113,6 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
-#include <deque>
 #include <exception>
 #include <format>
 #include <functional>
@@ -309,6 +309,12 @@ private:
 // Deliberately not a `ThreadPoolExecutor` with a bolt-on gate: the hold has to
 // sit between taking a task off the queue and running it, which is inside the
 // worker loop.
+//
+// Queued in a fixed ring of slots, like `PumpedCallbackExecutor`, not a
+// `std::deque`: a deque allocates a node every so many pushes, so the count
+// would carry the queue's own allocations, and how many of those fall inside a
+// window depends on how many tasks were posted before it, which the earlier
+// censuses do not pin.
 class GatedWorkerExecutor : public ::morph::exec::IExecutor {
 public:
     GatedWorkerExecutor() : _worker{[this] { loop(); }} {}
@@ -334,7 +340,12 @@ public:
         _posted.fetch_add(1, std::memory_order_relaxed);
         {
             std::scoped_lock const lock{_mtx};
-            _queue.push_back(std::move(task));
+            if (_count == _slots.size()) {
+                static_cast<void>(std::fputs("GatedWorkerExecutor: more tasks queued than it has slots\n", stderr));
+                std::abort();
+            }
+            _slots.at((_head + _count) % _slots.size()) = std::move(task);
+            ++_count;
         }
         _cv.notify_all();
     }
@@ -363,15 +374,16 @@ private:
             std::function<void()> task;
             {
                 std::unique_lock lock{_mtx};
-                _cv.wait(lock, [this] { return (!_held && !_queue.empty()) || _stopping; });
-                if (_queue.empty()) {
+                _cv.wait(lock, [this] { return (!_held && _count != 0) || _stopping; });
+                if (_count == 0) {
                     if (_stopping) {
                         return;
                     }
                     continue;
                 }
-                task = std::move(_queue.front());
-                _queue.pop_front();
+                task = std::move(_slots.at(_head));
+                _head = (_head + 1) % _slots.size();
+                --_count;
             }
             if (task) {
                 task();
@@ -381,7 +393,9 @@ private:
 
     std::mutex _mtx;
     std::condition_variable _cv;
-    std::deque<std::function<void()>> _queue;
+    std::array<std::function<void()>, 64> _slots;
+    std::size_t _head = 0;
+    std::size_t _count = 0;
     bool _held = false;
     bool _stopping = false;
     std::atomic<std::size_t> _posted{0};

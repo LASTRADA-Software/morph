@@ -232,10 +232,11 @@ vectors, and a second posted settle task.
 from `async::detail::ISettleSink` (so the backend settles it directly, through
 [`IBackend::executeInto`](backend.md#executeinto--settling-the-callers-own-completion)).
 Measured on a `Ping{int}` → `Pong{int}` local round trip, clang 22.1.8 Release,
-twenty runs each, every run identical: **7.06 allocations per call, 886.7
+twenty runs each, every run identical: **7 allocations per call, 856
 bytes**; the forwarding pair costs six allocations more per call. The
 schema-driven `executeJson` path, which runs through the same function, takes
-14.06.
+14. (The runs read 7.06 and 886.7: the benchmark's own worker queue added a
+512-byte node every 16 calls. The figures here are those runs less the queue.)
 
 Everything the forwarding would have done is a method on that class:
 

@@ -113,13 +113,19 @@ endif()
 # figure measured on the toolchains that actually run this target in CI, and
 # anything else can set its own. Setting it to 0 disables the gate.
 #
-# Measured on this tree at 7.06, which is why the ceiling below is 8.0. 20 processes per
-# configuration, plus one run of 24 concurrent processes on twelve cores:
+# The figure is 7.00 on libstdc++, which is why the ceiling below is 7.5. 20 processes per
+# configuration, plus one run of 24 concurrent processes on twelve cores, read 7.06 in every
+# process:
 #
 #   clang 22.1.8 / libstdc++ 16.2.1, Release, idle       : 7.06, 20 of 20
 #   clang 22.1.8 / libstdc++ 16.2.1, Debug,   idle       : 7.06, 20 of 20
 #   clang 22.1.8 / libstdc++ 16.2.1, Debug,   24-way     : 7.06, 24 of 24
 #   gcc 16.2.1   / libstdc++ 16.2.1, Debug,   idle       : 7.06, 20 of 20
+#
+# Those 0.06 were the benchmark's own worker queue, a `std::deque` that allocated a 512-byte
+# node every 16 tasks: 12 nodes over 200 calls, and 30.72 of the 886.72 bytes per call. The
+# queue is a fixed ring now, so 7.00 is that measurement less the queue (inferred, not re-run
+# on these toolchains).
 #
 # The CI legs that build this target are Linux `clang-debug` and `gcc-debug`
 # (.github/workflows/nightly-slow-checks.yml, the "all optional features" job), so the Debug
@@ -130,19 +136,22 @@ endif()
 # `CompletionState` path and the figure is exact under load as well as idle.
 # Without that gate the figure is bimodal -- which side of the race wins decides
 # the path -- and no single ceiling separates a regression from a busy runner.
-# So 8.0 is not a tolerance band: it is "one more allocation per call than we
-# spend now", the smallest regression worth a red build. Whoever lowers the
+# So 7.5 is not a tolerance band: one more allocation per call reads 8.00 and fails,
+# the smallest regression worth a red build, and the half allocation below it
+# only keeps the ceiling off a figure that was inferred rather than re-measured.
+# A ceiling of 8.0 would pass that regression, since the gate fails only above it. Whoever lowers the
 # figure moves this constant in the same commit; a ceiling above the figure by
 # more than one allocation lets a regression through without a word.
 #
 # **Shown firing, not assumed to.** Adding a single `new char[8]` to
-# `Bridge::executeVia`'s steady-state path (gcc-debug) takes the census to 8.06
-# and fails the gate, from the case's own output:
+# `Bridge::executeVia`'s steady-state path (gcc-debug) took the census one
+# allocation per call above the figure and failed the gate; the case's own
+# output, from a build whose worker queue still added 0.06:
 #
 #   heap allocations total     : 1612 (8.06 per call)
 #   FAIL: 8.06 allocations per call exceeds --budget=8.00
 #
-# With the injection removed the same binary passes at 7.06.
+# With the injection removed the same binary passed.
 #
 # MSVC's STL is excluded by default rather than guessed at: nothing in CI
 # measures it, and a ceiling nobody has measured is exactly the kind of control
@@ -150,7 +159,7 @@ endif()
 if(MSVC)
     set(_morph_alloc_budget_default 0)
 else()
-    set(_morph_alloc_budget_default 8.0)
+    set(_morph_alloc_budget_default 7.5)
 endif()
 set(MORPH_ALLOC_BUDGET_PER_CALL "${_morph_alloc_budget_default}" CACHE STRING
     "Ceiling, in heap allocations per local execute round trip, that morph_bench_alloc enforces as a ctest case. 0 disables the gate. See tests/bench/CMakeLists.txt for how the default was measured.")
