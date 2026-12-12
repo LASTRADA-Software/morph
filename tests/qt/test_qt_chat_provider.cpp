@@ -196,7 +196,8 @@ TEST_CASE("a_request_carries_system_tools_key_and_model", "[qt][chat_provider]")
     CHECK(sent.contains(kKey));
     // Header names are case-insensitive, and Qt may send them in either form.
     std::string lowered = sent;
-    std::ranges::transform(lowered, lowered.begin(), [](unsigned char letter) { return std::tolower(letter); });
+    std::ranges::transform(lowered, lowered.begin(),
+                           [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
     CHECK(lowered.contains("anthropic-version: 2026-10-21"));
     CHECK(lowered.contains("x-api-key: "));
     // The body is the request object itself, and not wrapped in anything.
