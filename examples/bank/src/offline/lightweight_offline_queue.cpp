@@ -182,6 +182,27 @@ void LightweightOfflineQueue::setAttempts(std::uint64_t itemId, morph::offline::
     _mapper.Update(*record);
 }
 
+void LightweightOfflineQueue::setIdempotencyKey(std::uint64_t itemId, std::string idempotencyKey) {
+    const std::scoped_lock lock{_mtx};
+    auto record = _mapper.QuerySingle<OfflineQueueRecord>(itemId);
+    if (!record.has_value()) {
+        return;
+    }
+    std::string keyHex = toHex(idempotencyKey);
+    if (!keyHex.empty()) {
+        // Every row in the table is pending (markDone deletes), so any other row
+        // carrying the key holds it.
+        auto holder = _mapper.Query<OfflineQueueRecord>()
+                          .Where(Lightweight::FieldNameOf<&OfflineQueueRecord::idempotencyKeyHex>, "=", keyHex)
+                          .First();
+        if (holder.has_value() && holder->id.Value() != itemId) {
+            return;
+        }
+    }
+    record->idempotencyKeyHex = std::move(keyHex);
+    _mapper.Update(*record);
+}
+
 }  // namespace bank::offline
 
 // ─── Schema migration ────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cstdint>
 #include <morph/core/executor.hpp>
 #include <morph/core/logger.hpp>
 #include <morph/core/observability.hpp>
@@ -10,6 +11,7 @@
 #include <morph/offline/offline_queue.hpp>
 #include <morph/offline/sync_worker.hpp>
 #include <morph/testing/owner_probe_recorder.hpp>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -123,6 +125,113 @@ TEST_CASE("morph::offline::SyncWorker: replay exception is caught  -  item stays
     auto remaining = queue.drain();
     REQUIRE(remaining.size() == 1);
     REQUIRE(remaining[0].payload == "throws");
+}
+
+// ── run()'s completion settles whichever queue verb throws ──────────────────
+//
+// The replay function and the dead-letter sink are guarded; the queue's own
+// verbs are host code too, and the shipped file and SQLite queues throw from
+// them on a failed write. Whichever one throws, and whether run() drains at
+// once (called on the owner) or posts the drain, the caller's completion must
+// settle, carrying the exception, rather than never firing.
+
+namespace {
+enum class ThrowingVerb : std::uint8_t { drain, markDoneOnSuccess, setAttemptsOnReject, markDoneOnDeadLetter };
+
+struct ThrowingQueue : morph::offline::IOfflineQueue {
+    explicit ThrowingQueue(ThrowingVerb throwingVerb) : verb{throwingVerb} {}
+    uint64_t enqueue(std::string payload) override {
+        items.push_back(
+            morph::offline::QueueItem{.id = ++nextId, .payload = std::move(payload), .idempotencyKey = {}});
+        return nextId;
+    }
+    [[nodiscard]] std::vector<morph::offline::QueueItem> drain() const override {
+        if (verb == ThrowingVerb::drain) {
+            throw std::runtime_error("disk full");
+        }
+        return items;
+    }
+    void markDone(uint64_t) override {
+        if (verb == ThrowingVerb::markDoneOnSuccess || verb == ThrowingVerb::markDoneOnDeadLetter) {
+            throw std::runtime_error("disk full");
+        }
+    }
+    void setAttempts(uint64_t, morph::offline::Attempts) override {
+        if (verb == ThrowingVerb::setAttemptsOnReject) {
+            throw std::runtime_error("disk full");
+        }
+    }
+    ThrowingVerb verb;
+    std::vector<morph::offline::QueueItem> items;
+    uint64_t nextId{0};
+};
+
+const char* nameOf(ThrowingVerb verb) {
+    switch (verb) {
+        case ThrowingVerb::drain:
+            return "drain";
+        case ThrowingVerb::markDoneOnSuccess:
+            return "markDone after a successful replay";
+        case ThrowingVerb::setAttemptsOnReject:
+            return "setAttempts after a rejected replay";
+        case ThrowingVerb::markDoneOnDeadLetter:
+            return "markDone after the last attempt";
+        default:
+            return "?";
+    }
+}
+}  // namespace
+
+TEST_CASE("morph::offline::SyncWorker: a throwing queue verb settles run()'s completion with the exception",
+          "[sync][exception]") {
+    morph::log::ScopedLoggerOverride const quiet{[](morph::log::LogLevel, std::string_view) {}};
+    for (auto const verb : {ThrowingVerb::drain, ThrowingVerb::markDoneOnSuccess, ThrowingVerb::setAttemptsOnReject,
+                            ThrowingVerb::markDoneOnDeadLetter}) {
+        // Called from a task of the worker's owner, run() drains at once;
+        // called from outside it, run() posts the drain.
+        for (bool const onOwner : {true, false}) {
+            INFO(nameOf(verb) << " throws; run() called " << (onOwner ? "on" : "off") << " the owner");
+            ThrowingQueue queue{verb};
+            (void)queue.enqueue("item");
+            if (verb == ThrowingVerb::markDoneOnDeadLetter) {
+                queue.items.front().attempts = 4;  // this rejection is the last one the budget allows
+            }
+            bool const replaySucceeds = verb == ThrowingVerb::markDoneOnSuccess;
+            morph::exec::IExecutor& owner = onOwner
+                                                ? static_cast<morph::exec::IExecutor&>(morph::testing::storageOwner())
+                                                : morph::testing::inlineOwner();
+            morph::offline::SyncWorker worker{owner, queue,
+                                              [replaySucceeds](const std::string&) { return replaySucceeds; }};
+            morph::exec::MainThreadExecutor app;
+            std::optional<morph::async::Completion<morph::offline::SyncResult>> completion;
+            std::string runThrew;
+            auto const callRun = [&] {
+                try {
+                    completion.emplace(worker.run(app));
+                } catch (const std::exception& error) {
+                    runThrew = error.what();
+                }
+            };
+            if (onOwner) {
+                morph::testing::storageOwner().post(callRun);
+                morph::testing::storageOwner().drain();
+            } else {
+                callRun();
+            }
+            CHECK(runThrew.empty());
+            CHECK(completion.has_value());
+            if (!completion) {
+                continue;
+            }
+            std::string outcome = "settled with a result";
+            try {
+                (void)morph::testing::awaitValueOn(app, std::move(*completion), std::chrono::seconds{2});
+            } catch (const std::exception& error) {
+                outcome = error.what();
+            }
+            CHECK(outcome == "disk full");
+        }
+    }
 }
 
 TEST_CASE("morph::offline::SyncWorker: concurrent run() calls are serialised  -  second waits for first",

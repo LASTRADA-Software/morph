@@ -35,6 +35,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "test_support.hpp"
@@ -508,7 +509,7 @@ TEST_CASE("journal::replay: a registered migration reconstructs the state that w
     const LogEntry entry = entryFromOldBuild("quarantined");
 
     PayloadMigrationRegistry migrations;
-    migrations.add("PE_SetState", payloadFingerprint<PESetStateV1>(), [](std::string_view payload) {
+    migrations.add("PE_Model", "PE_SetState", payloadFingerprint<PESetStateV1>(), [](std::string_view payload) {
         // The rename, done honestly: decode the old shape, emit the new one.
         PESetStateV1 legacy{};
         static constexpr glz::opts kOpts{.null_terminated = false, .error_on_unknown_keys = false};
@@ -528,28 +529,137 @@ TEST_CASE("journal::replay: a migration registered for a different fingerprint d
     const LogEntry entry = entryFromOldBuild("quarantined");
 
     PayloadMigrationRegistry migrations;
-    migrations.add("PE_SetState", "1:0000000000000000",
+    migrations.add("PE_Model", "PE_SetState", "1:0000000000000000",
                    [](std::string_view) { return std::string{R"({"stateCode":"wrong"})"}; });
     REQUIRE(migrations.size() == 1);
-    REQUIRE(migrations.find("PE_SetState", payloadFingerprint<PESetStateV1>()) == nullptr);
+    REQUIRE(migrations.find("PE_Model", "PE_SetState", payloadFingerprint<PESetStateV1>()) == nullptr);
 
     REQUIRE_THROWS_AS(morph::journal::replay("PE_Model", {entry}, fixture.registry, fixture.dispatcher, migrations),
                       SchemaMismatchError);
+}
+
+// ── A migration is scoped to the model its action belongs to ───────────────
+//
+// Action ids are unique within a model, not across models, and a fingerprint
+// is purely structural, so two models' old payloads can carry the same one.
+// PEOtherModel has its own action under the id "PE_SetState", and its old
+// build recorded the same `(state:s)` shape PE_Model's did.
+
+struct PEOtherSetState {
+    std::string label;
+};
+struct PEOtherModel {
+    std::string label;
+    std::string execute(const PEOtherSetState& action) {
+        label = action.label;
+        return label;
+    }
+};
+
+// Hand-written rather than BRIDGE_REGISTER_ACTION: the macro would register a
+// second action under "PE_SetState" in the process-wide dispatcher, which a
+// RemoteServer elsewhere in this binary refuses. This model lives only in the
+// fixture's own registry and dispatcher.
+template <>
+struct morph::model::ActionTraits<PEOtherSetState> {
+    using Result = std::string;
+    static constexpr std::string_view typeId() { return "PE_SetState"; }
+    static std::string toJson(const PEOtherSetState& action) { return R"({"label":")" + action.label + R"("})"; }
+    static PEOtherSetState fromJson(std::string_view json) {
+        PEOtherSetState action{};
+        static constexpr glz::opts kOpts{.null_terminated = false, .error_on_unknown_keys = false};
+        if (glz::read<kOpts>(action, json)) {
+            throw std::runtime_error("PEOtherSetState: undecodable payload");
+        }
+        return action;
+    }
+    static std::string resultToJson(const std::string& result) { return '"' + result + '"'; }
+    static std::string resultFromJson(std::string_view json) { return std::string{json}; }
+    // The codec reads and writes the struct's reflected shape, so its
+    // fingerprint is the struct's, as the macro would stamp it.
+    static const std::string& payloadSchema() { return morph::model::payloadFingerprint<PEOtherSetState>(); }
+};
+template <>
+struct morph::model::ModelTraits<PEOtherModel> {
+    static constexpr std::string_view typeId() { return "PE_Other"; }
+};
+
+namespace {
+struct PETwoModelFixture : PEFixture {
+    PETwoModelFixture() {
+        registry.registerModel<PEOtherModel>("PE_Other");
+        dispatcher.registerAction<PEOtherModel, PEOtherSetState>("PE_Other", "PE_SetState");
+    }
+};
+
+LogEntry otherEntryFromOldBuild(std::string_view value) {
+    LogEntry entry = entryFromOldBuild(value);
+    entry.modelType = "PE_Other";
+    return entry;
+}
+
+// A migration that rewrites a legacy `PESetStateV1` payload's `state` under @p field.
+PayloadMigrationRegistry::Migration renameStateTo(std::string field) {
+    return [field = std::move(field)](std::string_view payload) {
+        PESetStateV1 legacy{};
+        static constexpr glz::opts kOpts{.null_terminated = false, .error_on_unknown_keys = false};
+        if (glz::read<kOpts>(legacy, payload)) {
+            throw std::runtime_error("migration: undecodable legacy payload");
+        }
+        return "{\"" + field + "\":\"" + legacy.state + "\"}";
+    };
+}
+}  // namespace
+
+TEST_CASE("journal::replay: a migration registered for one model is not applied to another model's same-named action",
+          "[journal][payload_evolution]") {
+    PETwoModelFixture fixture;
+    PayloadMigrationRegistry migrations;
+    migrations.add("PE_Model", "PE_SetState", payloadFingerprint<PESetStateV1>(), renameStateTo("stateCode"));
+
+    // The model it was registered for migrates.
+    auto own = morph::journal::replay("PE_Model", {entryFromOldBuild("quarantined")}, fixture.registry,
+                                      fixture.dispatcher, migrations);
+    CHECK(own->into<PEModel>().stateCode == "quarantined");
+
+    // The other model has nothing registered, so its old entry is refused
+    // rather than decoded through a migration written for a different action.
+    CHECK_THROWS_AS(morph::journal::replay("PE_Other", {otherEntryFromOldBuild("archived")}, fixture.registry,
+                                           fixture.dispatcher, migrations),
+                    SchemaMismatchError);
+    CHECK(migrations.find("PE_Other", "PE_SetState", payloadFingerprint<PESetStateV1>()) == nullptr);
+}
+
+TEST_CASE("PayloadMigrationRegistry: the same action id and fingerprint under two models are two migrations",
+          "[journal][payload_evolution]") {
+    PETwoModelFixture fixture;
+    PayloadMigrationRegistry migrations;
+    migrations.add("PE_Model", "PE_SetState", payloadFingerprint<PESetStateV1>(), renameStateTo("stateCode"));
+    migrations.add("PE_Other", "PE_SetState", payloadFingerprint<PESetStateV1>(), renameStateTo("label"));
+    // Neither replaced the other.
+    CHECK(migrations.size() == 2);
+
+    auto own = morph::journal::replay("PE_Model", {entryFromOldBuild("quarantined")}, fixture.registry,
+                                      fixture.dispatcher, migrations);
+    CHECK(own->into<PEModel>().stateCode == "quarantined");
+    auto other = morph::journal::replay("PE_Other", {otherEntryFromOldBuild("archived")}, fixture.registry,
+                                        fixture.dispatcher, migrations);
+    CHECK(other->into<PEOtherModel>().label == "archived");
 }
 
 // Coverage: journal.hpp:137, PayloadMigrationRegistry::clear().
 TEST_CASE("PayloadMigrationRegistry::clear removes every registered migration",
           "[journal][payload_evolution][coverage]") {
     PayloadMigrationRegistry migrations;
-    migrations.add("PE_SetState", payloadFingerprint<PESetStateV1>(),
+    migrations.add("PE_Model", "PE_SetState", payloadFingerprint<PESetStateV1>(),
                    [](std::string_view payload) { return std::string{payload}; });
     REQUIRE(migrations.size() == 1);
-    REQUIRE(migrations.find("PE_SetState", payloadFingerprint<PESetStateV1>()) != nullptr);
+    REQUIRE(migrations.find("PE_Model", "PE_SetState", payloadFingerprint<PESetStateV1>()) != nullptr);
 
     migrations.clear();
 
     REQUIRE(migrations.size() == 0);
-    REQUIRE(migrations.find("PE_SetState", payloadFingerprint<PESetStateV1>()) == nullptr);
+    REQUIRE(migrations.find("PE_Model", "PE_SetState", payloadFingerprint<PESetStateV1>()) == nullptr);
 }
 
 TEST_CASE("journal::replay: a migration never rewrites the stored entry", "[journal][payload_evolution][issue174]") {
@@ -559,7 +669,7 @@ TEST_CASE("journal::replay: a migration never rewrites the stored entry", "[jour
     const std::string recordedSchema = entries.front().schema;
 
     PayloadMigrationRegistry migrations;
-    migrations.add("PE_SetState", payloadFingerprint<PESetStateV1>(),
+    migrations.add("PE_Model", "PE_SetState", payloadFingerprint<PESetStateV1>(),
                    [](std::string_view) { return std::string{R"({"stateCode":"quarantined"})"}; });
 
     auto holder = morph::journal::replay("PE_Model", entries, fixture.registry, fixture.dispatcher, migrations);

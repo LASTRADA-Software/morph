@@ -12,6 +12,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "../attributes.hpp"
@@ -61,6 +62,26 @@ public:
 private:
     sqlite3_stmt* _stmt;
 };
+
+/// @brief @p path as the UTF-8 bytes SQLite's file-name arguments expect.
+///
+/// Not `path::string()`: on Windows that converts to the active ANSI code
+/// page, so a non-ASCII path opens a differently named file, or throws
+/// `std::system_error` for a character the code page cannot hold.
+/// @param path Path to convert.
+/// @return The path's UTF-8 encoding.
+inline std::string utf8Path(const std::filesystem::path& path) {
+    std::u8string const bytes = path.u8string();
+    return {bytes.begin(), bytes.end()};
+}
+
+/// @brief The path a UTF-8 file name from SQLite names.
+/// @param utf8 A NUL-terminated UTF-8 file name, as `sqlite3_db_filename` returns.
+/// @return The path, decoded as UTF-8 rather than in the active code page.
+inline std::filesystem::path pathFromUtf8(const char* utf8) {
+    std::string_view const bytes{utf8};
+    return std::filesystem::path{std::u8string{bytes.begin(), bytes.end()}};
+}
 
 }  // namespace detail
 
@@ -215,6 +236,8 @@ public:
     /// @param payload Serialised action to persist.
     /// @return The new row's id (`SELECT last_insert_rowid()`).
     /// @throws OfflineQueueFullError if the queue is already at `maxDepth()`.
+    /// @throws SqliteOfflineQueueError if a statement fails, including the
+    ///         row count the `maxDepth()` check reads.
     [[nodiscard]] uint64_t enqueue(std::string payload) override {
         return _owned.read("SqliteOfflineQueue::enqueue").enqueue(payload);
     }
@@ -232,6 +255,8 @@ public:
     ///         rejected when the queue happens to be full at the same time —
     ///         a documented, accepted conservatism rather than an extra
     ///         round trip to special-case it.
+    /// @throws SqliteOfflineQueueError if a statement fails, including the
+    ///         row count the `maxDepth()` check reads.
     [[nodiscard]] uint64_t enqueue(std::string payload, std::string idempotencyKey) override {
         return _owned.read("SqliteOfflineQueue::enqueue").enqueue(payload, idempotencyKey);
     }
@@ -262,6 +287,8 @@ public:
 
     /// @brief Returns the number of pending rows. On the owner.
     /// @return Current pending item count (`COUNT(*)` against the table).
+    /// @throws SqliteOfflineQueueError if the count cannot be read (a locked
+    ///         database, an I/O error), rather than reporting an empty queue.
     [[nodiscard]] std::size_t size() const override { return _owned.read("SqliteOfflineQueue::size").size(); }
 
     /// @brief Returns the configured maximum depth, or `std::nullopt` if
@@ -337,8 +364,8 @@ private:
               _synchronous{synchronous},
               _busyTimeout{busyTimeout},
               _wallClock{wallClock} {
-            if (sqlite3_open(_path.string().c_str(), &_db) != SQLITE_OK) {
-                std::string const msg = "SqliteOfflineQueue: failed to open " + _path.string() + ": " +
+            if (sqlite3_open(detail::utf8Path(_path).c_str(), &_db) != SQLITE_OK) {
+                std::string const msg = "SqliteOfflineQueue: failed to open " + detail::utf8Path(_path) + ": " +
                                         (_db != nullptr ? sqlite3_errmsg(_db) : "unknown error");
                 if (_db != nullptr) {
                     sqlite3_close(_db);
@@ -412,7 +439,7 @@ private:
                             "on "
                             "that mode -- durability is carried by PRAGMA synchronous, but concurrent readers and the "
                             "writer will not overlap as they do under WAL",
-                            _path.string(), _journalMode);
+                            detail::utf8Path(_path), _journalMode);
                     }
                 }
                 execOrThrow(
@@ -449,11 +476,11 @@ private:
                 // class having to re-parse SQLite's own filename grammar.
                 const char* const backingFile = sqlite3_db_filename(_db, "main");
                 if (backingFile != nullptr && *backingFile != '\0') {
-                    std::filesystem::path const backingPath{backingFile};
+                    std::filesystem::path const backingPath = detail::pathFromUtf8(backingFile);
                     auto const dirSync = ::morph::core::classifyDirectorySync(_io.syncPath(backingPath.parent_path()));
                     if (dirSync == ::morph::core::DirectorySync::failed) {
                         throw SqliteOfflineQueueError{"SqliteOfflineQueue: failed to fsync directory after creating " +
-                                                      backingPath.string()};
+                                                      std::string{backingFile}};
                     }
                     if (dirSync == ::morph::core::DirectorySync::unsupported) {
                         ::morph::log::logWarn(
@@ -461,7 +488,7 @@ private:
                             "cover the database contents, but its directory entry is only as durable as this "
                             "filesystem "
                             "makes it",
-                            backingPath.string());
+                            std::string_view{backingFile});
                     }
                 }
             } catch (...) {
@@ -728,10 +755,18 @@ private:
         }
 
         /// @brief Returns the current row count. On the owner.
+        ///
+        /// Anything but `SQLITE_ROW` throws: without a row, `sqlite3_column_*`
+        /// is undefined and in practice reads 0, so a locked database or an I/O
+        /// error would report an empty queue and let `checkCapacity()` admit an
+        /// enqueue past `maxDepth`.
         /// @return `COUNT(*)` against `morph_offline_queue`.
         std::size_t countRows() const {
             detail::StatementGuard const guard{prepare("SELECT COUNT(*) FROM morph_offline_queue;")};
-            sqlite3_step(guard.get());
+            if (sqlite3_step(guard.get()) != SQLITE_ROW) {
+                throw SqliteOfflineQueueError{std::string{"SqliteOfflineQueue: counting rows failed: "} +
+                                              sqlite3_errmsg(_db)};
+            }
             return static_cast<std::size_t>(sqlite3_column_int64(guard.get(), 0));
         }
 

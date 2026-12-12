@@ -8,6 +8,8 @@
 #include <morph/core/io_loop.hpp>
 #include <morph/offline/network_monitor.hpp>
 #include <morph/testing/owner_probe_recorder.hpp>
+#include <stdexcept>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -294,4 +296,56 @@ TEST_CASE("morph::offline::NetworkMonitor: destroyed from inside its own callbac
         [] {}, [] {}, morph::offline::NetworkMonitor::Config{.probeInterval = 5ms});
     ready.store(mon.get());
     REQUIRE(waitUntil([&] { return destroyed.load(); }));
+}
+
+// ── A throwing callback neither escapes the loop nor stops probing ─────────────
+//
+// The probe is guarded; onOffline and onOnline are host code of the same kind,
+// run from the same timer. Each case lets one of them throw on every call, on
+// a loop the test drives itself, so anything that escapes comes out of
+// runOnce() where the test can see it.
+
+TEST_CASE("morph::offline::NetworkMonitor: a throwing onOffline or onOnline does not escape the loop or stop probing",
+          "[monitor][exception]") {
+    for (bool const throwFromOnline : {false, true}) {
+        INFO((throwFromOnline ? "onOnline" : "onOffline") << " throws");
+        morph::exec::IoLoop loop{morph::exec::IoLoopDriver::Caller};
+        std::atomic<int> probes{0};
+        std::atomic<int> offlineCalls{0};
+        std::atomic<int> onlineCalls{0};
+        // Alternates, so with both thresholds at 1 every probe is a transition.
+        auto const probe = [&] { return ++probes % 2 == 0; };
+        auto const onOffline = [&, throwFromOnline] {
+            ++offlineCalls;
+            if (!throwFromOnline) {
+                throw std::runtime_error("offline handler boom");
+            }
+        };
+        auto const onOnline = [&, throwFromOnline] {
+            ++onlineCalls;
+            if (throwFromOnline) {
+                throw std::runtime_error("online handler boom");
+            }
+        };
+        morph::offline::NetworkMonitor mon{
+            loop, probe, onOffline, onOnline,
+            morph::offline::NetworkMonitor::Config{.probeInterval = 1ms, .failureThreshold = 1, .onlineThreshold = 1}};
+        std::string escaped = "nothing escaped";
+        auto const deadline = std::chrono::steady_clock::now() + 2s;
+        while (std::chrono::steady_clock::now() < deadline && (offlineCalls.load() < 3 || onlineCalls.load() < 3)) {
+            try {
+                if (loop.loop().runOnce(5ms).idle) {
+                    std::this_thread::sleep_for(1ms);
+                }
+            } catch (std::exception const& error) {
+                escaped = std::string{"runOnce threw: "} + error.what();
+                break;
+            }
+        }
+        CHECK(escaped == "nothing escaped");
+        // Probing went on after the throws, through further transitions both ways.
+        CHECK(offlineCalls.load() >= 3);
+        CHECK(onlineCalls.load() >= 3);
+        mon.stop();
+    }
 }

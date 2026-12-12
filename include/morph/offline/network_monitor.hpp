@@ -4,13 +4,16 @@
 #include <atomic>
 #include <chrono>
 #include <core/net/EventLoop.hpp>
+#include <exception>
 #include <functional>
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "../attributes.hpp"
 #include "../core/detail/owner_probe.hpp"
 #include "../core/io_loop.hpp"
+#include "../core/logger.hpp"
 
 namespace morph::offline {
 
@@ -75,9 +78,12 @@ public:
     ///                  lifetime, so anything the callable refers to must outlive
     ///                  the monitor.
     /// @param onOffline Called on the loop's thread when the monitor goes
-    ///                  offline. Retained on the same terms as @p probe.
+    ///                  offline. Retained on the same terms as @p probe. An
+    ///                  exception from it is logged and swallowed; probing
+    ///                  goes on.
     /// @param onOnline  Called on the loop's thread when the monitor comes back
-    ///                  online. Retained on the same terms as @p probe.
+    ///                  online. Retained, and its exceptions handled, on the
+    ///                  same terms as @p onOffline.
     /// @param cfg       Tuning parameters (interval, thresholds).
     NetworkMonitor(::morph::exec::IoLoop& loop MORPH_LIFETIMEBOUND, ProbeFunction probe MORPH_LIFETIMEBOUND,
                    Callback onOffline MORPH_LIFETIMEBOUND, Callback onOnline MORPH_LIFETIMEBOUND,
@@ -165,24 +171,38 @@ private:
             }
         }
 
+        /// Runs a state-change callback. A throw is logged and goes no
+        /// further: it would otherwise leave the timer callback before the
+        /// re-arm, and probing would stop for good (on a caller-driven loop it
+        /// would also come out of the host's `runOnce()`). The transition it
+        /// reported has already happened either way.
+        static void safeNotify(const Callback& callback, const char* which) noexcept {
+            if (!callback) {
+                return;
+            }
+            try {
+                callback();
+            } catch (const std::exception& error) {
+                ::morph::log::logError(std::string{"[network_monitor] "} + which + " threw: " + error.what());
+            } catch (...) {
+                ::morph::log::logError(std::string{"[network_monitor] "} + which + " threw a non-std exception");
+            }
+        }
+
         void handleProbeResult(bool probeOk) {
             if (!probeOk) {
                 consecutiveSuccesses = 0;
                 ++consecutiveFailures;
                 if (online.load() && consecutiveFailures >= cfg.failureThreshold) {
                     online.store(false);
-                    if (onOffline) {
-                        onOffline();
-                    }
+                    safeNotify(onOffline, "onOffline");
                 }
             } else {
                 consecutiveFailures = 0;
                 ++consecutiveSuccesses;
                 if (!online.load() && consecutiveSuccesses >= cfg.onlineThreshold) {
                     online.store(true);
-                    if (onOnline) {
-                        onOnline();
-                    }
+                    safeNotify(onOnline, "onOnline");
                 }
             }
         }

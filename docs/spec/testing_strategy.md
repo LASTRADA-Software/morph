@@ -394,9 +394,9 @@ opaque again takes the gap to 3.00 (the `Key`'s two `std::string`s, plus the one
 residue from the thing guarded with wide margin on both sides. Like the lookup half it needs no
 per-toolchain default: it is a difference between two runs of one build.
 
-All three ceilings were checked against a reverted fix. Removing
-`PayloadMigrationRegistry`'s `PairKeyEqual` takes `--lookup-budget` to 2.00 and
-turns the case red; restoring `ActionExecuteRegistry`'s `Key{...}` temporary
+All three ceilings were checked against a reverted fix. Making
+`PayloadMigrationRegistry`'s key equality non-transparent makes `find` build an
+owned key and turns the case red; restoring `ActionExecuteRegistry`'s `Key{...}` temporary
 takes `--id-length-budget` to 2.01; restoring `executeJson`'s
 `std::string{typeId()}` alone takes it to 1.01.
 

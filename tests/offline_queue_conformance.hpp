@@ -145,6 +145,51 @@ inline void checkIdempotencyKeyContract(const std::string& name, KeyDedup declar
         CHECK(item->payload == "payload-B");
     }
 
+    // ── The base two-arg default stamps a key through setIdempotencyKey ──
+    //
+    // `IOfflineQueue::enqueue(payload, key)` inserts first and stamps the key
+    // second, so on a conflict the item already exists. The contract: a key
+    // another pending item holds is skipped, never raised, and the item stays
+    // unkeyed. Without the skip two pending items share the key, and marking
+    // one done leaves the key taken by the other.
+    {
+        auto queue = make();
+        auto const first = queue->enqueue("payload-A", "K1");
+        auto const second = queue->IOfflineQueue::enqueue("payload-B", "K1");
+        INFO("the base default inserts before it stamps, so it always yields a new item");
+        CHECK(second != first);
+        CHECK(queue->size() == 2);
+        auto const firstItem = detail::itemById(*queue, first);
+        auto const secondItem = detail::itemById(*queue, second);
+        REQUIRE(firstItem.has_value());
+        REQUIRE(secondItem.has_value());
+        CHECK(firstItem->idempotencyKey == "K1");
+        if (declared == KeyDedup::onPendingItems) {
+            INFO("declared KeyDedup::onPendingItems: a key another pending item holds is skipped");
+            CHECK(secondItem->idempotencyKey.empty());
+
+            queue->markDone(first);
+            auto const third = queue->enqueue("payload-C", "K1");
+            INFO("after the key's holder is done, the key is free: a keyed enqueue stores a new item");
+            CHECK(third != second);
+            CHECK(queue->size() == 2);
+            auto const thirdItem = detail::itemById(*queue, third);
+            REQUIRE(thirdItem.has_value());
+            CHECK(thirdItem->payload == "payload-C");
+        }
+    }
+
+    // ── The base default stamps a key nothing else holds ──
+    if (declared == KeyDedup::onPendingItems) {
+        auto queue = make();
+        auto const itemId = queue->IOfflineQueue::enqueue("payload-A", "K1");
+        auto const item = detail::itemById(*queue, itemId);
+        REQUIRE(item.has_value());
+        CHECK(item->idempotencyKey == "K1");
+        INFO("a key stamped by the base default deduplicates like one given to enqueue");
+        CHECK(queue->enqueue("payload-B", "K1") == itemId);
+    }
+
     // ── Pending items are presented in enqueue order ──
     {
         auto queue = make();

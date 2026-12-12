@@ -136,17 +136,22 @@ public:
     /// outbox and absent from the log. Throwing aborts `relay()` before
     /// `markRelayed`, leaving the batch to be retried.
     ///
-    /// On failure the keys buffered since the last successful flush are
-    /// forgotten, so a retry writes them again instead of being deduplicated
-    /// away. A duplicated audit row is recoverable; a dropped one is not.
+    /// On failure every entry appended since the last successful flush is
+    /// rolled back off the file, and their keys are forgotten, so a retry
+    /// writes them again instead of being deduplicated away. The roll-back is
+    /// what keeps the next append from being written straight after a partly
+    /// written record and merging with it into one unreadable line. If the
+    /// file cannot be truncated (the roll-back's own flush fails too), every
+    /// later `append()` is refused until the log is reopened, which repairs
+    /// the torn tail.
     ///
-    /// A write posted from another thread that failed since the last flush is
-    /// reported here too, after the rest is made durable: that entry is not on
-    /// disk.
+    /// Reported here too, after the rest is made durable: a write posted from
+    /// another thread that failed since the last flush, and entries a failed
+    /// `rotate()` rolled back. Neither is on disk.
     ///
     /// @throws std::runtime_error if the buffer flush or the fsync fails, if a
-    ///         posted append failed since the last flush, or if the log has no
-    ///         open file.
+    ///         posted append failed or a `rotate()` rolled entries back since
+    ///         the last flush, or if the log has no open file.
     void flush() override { _owned.read("FileActionLog::flush").flush(); }
 
     /// @brief Re-reads the file from disk and decodes every line. On the owner.
@@ -191,7 +196,9 @@ public:
     ///        that does not collide with an existing segment.
     /// @throws std::runtime_error if the pre-rotation flush/fsync fails (raised
     ///         before anything is closed or renamed, so no segment is ever
-    ///         sealed around entries that never reached the disk); if renaming
+    ///         sealed around entries that never reached the disk; the entries
+    ///         appended since the last flush are rolled back as a failed
+    ///         `flush()` does, and the next `flush()` reports them); if renaming
     ///         to @p sealedPath fails — in that case the *original* active file
     ///         is reopened in place (still holding every entry recorded before
     ///         the call, so no data is lost; the rotation simply did not
@@ -266,6 +273,7 @@ private:
             if (_file == nullptr) {
                 throw std::runtime_error("FileActionLog: failed to open " + _path.string());
             }
+            _durableEnd = ::morph::core::wideFtell(_file);
             // "a" mode creates the file if it did not already exist -- a fresh
             // directory entry that `_file`'s own later fsyncs never make durable.
             // Unconditional: harmless when the file already existed,
@@ -316,8 +324,8 @@ private:
             requireOpen("append");
             if (_tornTail) {
                 throw std::runtime_error("FileActionLog::append: refusing to append to " + _path.string() +
-                                         " after a short write that could not be rolled back; reopen the log to have "
-                                         "it repaired");
+                                         " after a failed write that could not be rolled back; reopen the log to "
+                                         "have it repaired");
             }
             if (!entry.idempotencyKey.empty() && (_seenIdempotencyKeys.contains(entry.idempotencyKey) ||
                                                   _unflushedIdempotencyKeys.contains(entry.idempotencyKey))) {
@@ -328,31 +336,9 @@ private:
             line.push_back('\n');
             long long const offsetBeforeWrite = ::morph::core::wideFtell(_file);
             if (_io.fwrite(line.data(), line.size(), _file) != line.size()) {
-                // See FileOfflineQueue::writeLine's identical comment:
-                // "a"-mode means a short write's partial bytes sit exactly where the
-                // next append() would resume, merging into one line repairTornTail()
-                // can only heal at construction, before this can happen. Roll the
-                // file back to its pre-write length instead, so the failed write
-                // leaves nothing for a later append to merge with. Best-effort --
-                // already the failure path. See `rollBackShortWrite()`'s own docs
-                // for why it also resyncs `_file`'s stdio position, not just the
-                // on-disk length: without that, a second consecutive short write
-                // (e.g. `OutboxRelay::relay()` retrying `append()` on this same
-                // long-lived sink while disk space stays exhausted) would roll back
-                // to a stale offset and pad the file with NUL bytes instead of
-                // truncating it.
-                if (::morph::core::rollBackShortWrite(_io, _file, _path, offsetBeforeWrite) ==
-                    ::morph::core::RollBack::torn) {
-                    // The rollback could not truncate, so partial bytes may remain at
-                    // the end of the file. `repairTornTail()` heals that at the next
-                    // construction, but only while it is still the *trailing* line --
-                    // one more successful append on this handle would concatenate
-                    // onto it and move the damage into an interior position, which
-                    // nothing heals. Refuse every later append instead, so the file
-                    // stays in the one shape the next open can repair.
-                    _tornTail = true;
-                }
-                throw std::runtime_error("FileActionLog::append: short write to " + _path.string());
+                // Only this record is rolled back: the ones before it are still
+                // buffered, and the next flush() decides their fate.
+                rollBackAndThrow(offsetBeforeWrite, "append: short write to");
             }
             if (!entry.idempotencyKey.empty()) {
                 _unflushedIdempotencyKeys.insert(std::move(entry.idempotencyKey));
@@ -361,30 +347,14 @@ private:
 
         /// Keeps the first failure of a posted append, for the next `flush()`.
         void notePostedFailure(std::string_view what) {
-            if (_postedFailure.empty()) {
-                _postedFailure = what;
-            }
+            notePendingFailure("an append posted from another thread was not written: " + std::string{what});
         }
 
         void flush() {
             requireOpen("flush");
-            if (_io.fflush(_file) != 0) {
-                _unflushedIdempotencyKeys.clear();
-                throw std::runtime_error("FileActionLog::flush: failed to flush " + _path.string());
-            }
-            if (_io.fsync(_file) != 0) {
-                _unflushedIdempotencyKeys.clear();
-                throw std::runtime_error("FileActionLog::flush: failed to fsync " + _path.string());
-            }
-            // Durable now: promote this window's keys so they survive as dedup state.
-            for (const auto& key : _unflushedIdempotencyKeys) {
-                _seenIdempotencyKeys.insert(key);
-            }
-            _unflushedIdempotencyKeys.clear();
-            if (!_postedFailure.empty()) {
-                std::string const what = std::exchange(_postedFailure, {});
-                throw std::runtime_error(
-                    "FileActionLog::flush: an append posted from another thread was not written: " + what);
+            makeDurableOrRollBack("flush");
+            if (!_pendingFailure.empty()) {
+                throw std::runtime_error("FileActionLog::flush: " + std::exchange(_pendingFailure, {}));
             }
         }
 
@@ -436,21 +406,19 @@ private:
 
         void rotate(const std::filesystem::path& sealedPath) {
             requireOpen("rotate");
-            // Same durability steps as flush(), without its posted-failure
+            // Same durability steps as flush(), without its pending-failure
             // report: a failure is raised before the file is closed and
             // renamed, so a segment is never sealed around entries that never
-            // reached the disk.
-            if (_io.fflush(_file) != 0) {
-                throw std::runtime_error("FileActionLog::rotate: failed to flush " + _path.string());
+            // reached the disk. The entries it rolls back were appended by
+            // whoever flushes next, not by the caller of rotate(), so that flush
+            // is told too.
+            try {
+                makeDurableOrRollBack("rotate");
+            } catch (const std::exception& exc) {
+                notePendingFailure(std::string{"entries appended before a failed rotate() were not written: "} +
+                                   exc.what());
+                throw;
             }
-            if (_io.fsync(_file) != 0) {
-                throw std::runtime_error("FileActionLog::rotate: failed to fsync " + _path.string());
-            }
-            // Everything buffered is now durable in the segment about to be sealed.
-            for (const auto& key : _unflushedIdempotencyKeys) {
-                _seenIdempotencyKeys.insert(key);
-            }
-            _unflushedIdempotencyKeys.clear();
             // NOLINTNEXTLINE(cert-err33-c, cppcoreguidelines-owning-memory)
             std::fclose(_file);  // the data is already fsynced above
             _file = nullptr;
@@ -500,6 +468,7 @@ private:
                                          (renameError ? "a failed" : "a successful") + " rename to " +
                                          sealedPath.string());
             }
+            _durableEnd = ::morph::core::wideFtell(_file);
             if (renameError) {
                 throw std::runtime_error("FileActionLog::rotate: failed to rename " + _path.string() + " to " +
                                          sealedPath.string() + ": " + renameError.message());
@@ -511,6 +480,60 @@ private:
         }
 
     private:
+        /// Flushes and fsyncs, then promotes the keys written since the last
+        /// success into the durable dedup set. On failure it rolls the file back
+        /// to where the last success left it, forgets those keys so their rows
+        /// stay retryable, and throws.
+        ///
+        /// The roll-back is what keeps the file ending on a record boundary. A
+        /// record's `fwrite` is a copy into the stdio buffer, so a full disk
+        /// shows up here, possibly with part of a record already written; left
+        /// in place, the next record would be written straight after those
+        /// bytes and merge with them into one unreadable line. Rolling back to
+        /// the last durable offset is right whether the runtime discarded the
+        /// rest of its buffer or kept it, because either way nothing after that
+        /// offset was confirmed to anyone.
+        void makeDurableOrRollBack(std::string_view operation) {
+            if (_io.fflush(_file) != 0) {
+                _unflushedIdempotencyKeys.clear();
+                rollBackAndThrow(_durableEnd, std::string{operation} + ": failed to flush");
+            }
+            if (_io.fsync(_file) != 0) {
+                _unflushedIdempotencyKeys.clear();
+                rollBackAndThrow(_durableEnd, std::string{operation} + ": failed to fsync");
+            }
+            _durableEnd = ::morph::core::wideFtell(_file);
+            for (const auto& key : _unflushedIdempotencyKeys) {
+                _seenIdempotencyKeys.insert(key);
+            }
+            _unflushedIdempotencyKeys.clear();
+        }
+
+        /// Truncates the file back to @p offset after a failed write, flush or
+        /// fsync, then throws. "a" mode means any partial bytes would sit exactly
+        /// where the next append resumes. See `rollBackShortWrite()` for why it
+        /// flushes before truncating and resyncs `_file`'s stdio position.
+        ///
+        /// When the truncation cannot be done, partial bytes may remain at the
+        /// end of the file. `repairTornTail()` heals that at the next
+        /// construction, but only while it is still the *trailing* line: one more
+        /// append on this handle would concatenate onto it and move the damage to
+        /// an interior position, which nothing heals. So every later append is
+        /// refused until the log is reopened.
+        [[noreturn]] void rollBackAndThrow(long long offset, const std::string& what) {
+            if (::morph::core::rollBackShortWrite(_io, _file, _path, offset) == ::morph::core::RollBack::torn) {
+                _tornTail = true;
+            }
+            throw std::runtime_error("FileActionLog::" + what + " " + _path.string());
+        }
+
+        /// Keeps the first failure the next `flush()` must report.
+        void notePendingFailure(std::string what) {
+            if (_pendingFailure.empty()) {
+                _pendingFailure = std::move(what);
+            }
+        }
+
         /// Throws if no file handle is open. Reachable only after a `rotate()` whose
         /// reopen failed: that path deliberately leaves `_file` null rather than
         /// dangling, so every entry point has to say so instead of dereferencing it.
@@ -529,6 +552,10 @@ private:
         // what keeps that partial record the trailing line -- the only position
         // `repairTornTail()` can heal it from at the next construction.
         bool _tornTail = false;
+        /// File offset at which the last successful flush (or the open) left
+        /// the file: everything before it is durable, nothing after it was
+        /// confirmed. A failed flush rolls back to here.
+        long long _durableEnd = -1;
         uint64_t _nextSeq{0};
         /// Keys confirmed durable by a successful `flush()`.
         std::unordered_set<std::string> _seenIdempotencyKeys;
@@ -536,8 +563,10 @@ private:
         /// `_seenIdempotencyKeys` on success, discarded on failure so the
         /// corresponding rows stay retryable.
         std::unordered_set<std::string> _unflushedIdempotencyKeys;
-        /// The first failure of a posted append since the last `flush()`.
-        std::string _postedFailure;
+        /// The first failure since the last `flush()` that the next `flush()`
+        /// must report: a posted append that failed, or entries a failed
+        /// `rotate()` rolled back.
+        std::string _pendingFailure;
     };
 
     ::morph::exec::detail::OwnedState<State> _owned;

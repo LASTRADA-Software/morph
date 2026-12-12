@@ -383,7 +383,10 @@ protected:
     /// Called by the default `enqueue(payload, key)` overload so implementations
     /// that only override the single-argument `enqueue` still support keys. The
     /// default is a no-op (an implementation with no per-item key storage simply
-    /// drops it); `InMemoryOfflineQueue` overrides it to record the key.
+    /// drops it). An implementation that deduplicates skips a non-empty key
+    /// another pending item already holds, leaving the item unkeyed, and never
+    /// throws for it: the default `enqueue` has inserted the item by then, so an
+    /// exception could not undo anything.
     /// @param itemId         Id of the item to stamp.
     /// @param idempotencyKey Key to store; ignored by the default no-op.
     virtual void setIdempotencyKey([[maybe_unused]] uint64_t itemId, [[maybe_unused]] std::string idempotencyKey) {}

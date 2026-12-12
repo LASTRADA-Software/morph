@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <string>
@@ -236,15 +237,18 @@ public:
     ///        outlive the returned `Completion`.
     /// @return A `Completion` settled on the owner with the counts of
     ///         successful / failed / dead-lettered replays, delivered on
-    ///         @p replyExec.
+    ///         @p replyExec. If a queue verb (`drain`, `markDone`,
+    ///         `setAttempts`) throws, the drain stops there and the
+    ///         completion is rejected with that exception; what the drain did
+    ///         before it stays done.
     ::morph::async::Completion<SyncResult> run(::morph::exec::IExecutor& replyExec MORPH_LIFETIMEBOUND) {
         auto settleable = ::morph::async::Completion<SyncResult>::makeSettleable(&replyExec);
         if (::morph::exec::runningOn(_owner)) {
-            settleable.second.resolve(drainHere());
+            settleWithDrain(settleable.second);
             return std::move(settleable.first);
         }
         _owner.post([this, promise = std::make_shared<::morph::async::Completion<SyncResult>::Promise>(
-                               std::move(settleable.second))] { promise->resolve(drainHere()); });
+                               std::move(settleable.second))] { settleWithDrain(*promise); });
         return std::move(settleable.first);
     }
 
@@ -257,6 +261,22 @@ public:
     void stop() { _stopped.store(true); }
 
 private:
+    /// @brief Runs the drain and settles @p promise with its result, or with
+    ///        the exception a queue verb threw. On the owner.
+    ///
+    /// The replay function and the dead-letter sink are guarded inside the
+    /// drain; the queue's verbs are not, and the shipped queues throw from
+    /// them on a failed write. Without this, that exception would leave the
+    /// task with the promise unsettled, and the caller would wait for ever.
+    /// @param promise The promise of the `run()` being answered.
+    void settleWithDrain(::morph::async::Completion<SyncResult>::Promise& promise) {
+        try {
+            promise.resolve(drainHere());
+        } catch (...) {
+            promise.reject(std::current_exception());
+        }
+    }
+
     /// @brief The drain itself. On the owner.
     /// @return Counts of successful / failed / dead-lettered replays.
     SyncResult drainHere() {

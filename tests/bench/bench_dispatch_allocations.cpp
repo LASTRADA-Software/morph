@@ -461,20 +461,21 @@ double registryCreateCensus(std::string_view modelId) {
 // probes and returns a pointer. Nothing else in it can allocate, so the figure
 // *is* the key's cost and a fix has to take it to zero.
 //
+// @param modelType  Registered model type-id to look up.
 // @param actionType Registered action type-id to look up.
 // @param fromSchema Registered schema fingerprint to look up.
 // @return Allocations per single `find`, averaged over `kLookups` of them.
-double migrationFindCensus(std::string_view actionType, std::string_view fromSchema) {
+double migrationFindCensus(std::string_view modelType, std::string_view actionType, std::string_view fromSchema) {
     Census& state = census();
     ::morph::journal::PayloadMigrationRegistry migrations;
-    migrations.add(actionType, fromSchema, [](std::string_view payload) { return std::string{payload}; });
+    migrations.add(modelType, actionType, fromSchema, [](std::string_view payload) { return std::string{payload}; });
     for (int i = 0; i < kWarmup; ++i) {
-        (void)migrations.find(actionType, fromSchema);
+        (void)migrations.find(modelType, actionType, fromSchema);
     }
     auto const before = state.allocations.load();
     state.counting.store(true, std::memory_order_relaxed);
     for (int i = 0; i < kLookups; ++i) {
-        (void)migrations.find(actionType, fromSchema);
+        (void)migrations.find(modelType, actionType, fromSchema);
     }
     state.counting.store(false, std::memory_order_relaxed);
     auto const after = state.allocations.load();
@@ -647,9 +648,9 @@ int run(bool attribute, double budget, double lookupBudget, double idLengthBudge
     // id-length-dependent and a census over one side only would either
     // measure zero or overstate the saving. morph's real ids straddle the
     // line -- `"CreateSwimlane"` is 14 characters, one under.
-    double const longMigrationFind =
-        migrationFindCensus("BenchAllocLongId_ActionTypeId", "BenchAllocLongId_SchemaFingerprint");
-    double const shortMigrationFind = migrationFindCensus("BA_A", "BA_S");
+    double const longMigrationFind = migrationFindCensus(
+        "BenchAllocLongId_ModelTypeId", "BenchAllocLongId_ActionTypeId", "BenchAllocLongId_SchemaFingerprint");
+    double const shortMigrationFind = migrationFindCensus("BA_M", "BA_A", "BA_S");
     double const longCreate = registryCreateCensus("BenchAllocLongId_ModelTypeId");
     double const shortCreate = registryCreateCensus("BA_M");
     double const longExecuteJson =

@@ -4,6 +4,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <string>
@@ -176,13 +177,22 @@ public:
     ///        returned `Completion`.
     /// @return A `Completion` settled on the offline strand with how the
     ///         sequence ended (see `ReconnectOutcome`), delivered on
-    ///         @p replyExec.
+    ///         @p replyExec. If `activatePrimary`, `bindContext`, `replay` or
+    ///         `sleep` throws, the sequence stops there and the completion is
+    ///         rejected with that exception; the steps before it stay taken
+    ///         (a throwing `replay` leaves the primary backend active).
     ::morph::async::Completion<ReconnectOutcome> onOnline(::morph::exec::IExecutor& replyExec MORPH_LIFETIMEBOUND) {
         auto settleable = ::morph::async::Completion<ReconnectOutcome>::makeSettleable(&replyExec);
         _strand.postTask([state = _state, strand = &_strand, promise = std::move(settleable.second)]() mutable {
             ::morph::exec::detail::noteOwner("ReconnectCoordinator::onOnline", strand->coreExecutor(),
                                              strand->runningHere());
-            promise.resolve(state->runOnline());
+            // A dep that throws would otherwise leave this task with the
+            // promise unsettled, and the caller waiting for ever.
+            try {
+                promise.resolve(state->runOnline());
+            } catch (...) {
+                promise.reject(std::current_exception());
+            }
         });
         return std::move(settleable.first);
     }
