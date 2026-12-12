@@ -15,11 +15,13 @@
 //
 // This file pins the compiled verdicts for one action and four field states.
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <morph/core/bridge.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/forms/forms.hpp>
+#include <morph/util/rational.hpp>
 #include <optional>
 #include <string>
 
@@ -49,6 +51,25 @@ struct RuleAgreementModel {
         seen += action.flag.has_value() ? 1 : 0;
         return true;
     }
+};
+
+// An `equals` against a `Rational` literal: the emitter writes `{num, den}`, which the forms engine must read as the
+// exact value the compiled evaluator compares.
+struct RuleAgreementRationalAction {
+    std::optional<morph::math::Rational> promo;
+    std::optional<std::string> reason;
+
+    static constexpr std::array<morph::forms::FieldMeta, 1> fieldMetadata{
+        morph::forms::FieldMeta{.field = "promo", .decimals = morph::math::DecimalPlaces{2}},
+    };
+
+    static constexpr auto formRules = morph::forms::ruleList(morph::forms::requiredWhen(
+        &RuleAgreementRationalAction::reason,
+        morph::forms::equals(&RuleAgreementRationalAction::promo,
+                             morph::math::Rational{morph::math::Numerator{5}, morph::math::Denominator{1},
+                                                   morph::math::DecimalPlaces{2}})));
+
+    [[nodiscard]] bool validate() const { return morph::forms::allRulesSatisfied(*this); }
 };
 
 BRIDGE_REGISTER_MODEL(RuleAgreementModel, "Test_RuleAgreement_Model")
@@ -130,5 +151,36 @@ TEST_CASE("the forms engine reaches the compiled verdicts on the emitted schema"
         CHECK_FALSE(form->ready());
         harness.type(*form, "reason", "because");
         CHECK(form->ready());
+    }
+}
+
+// One emitted schema through both evaluators: the compiled one and the forms engine reach the same verdict for a
+// Rational literal, on the literal, beside it and with the field blank.
+TEST_CASE("the forms engine reaches the compiled verdict for an equals against a Rational literal",
+          "[forms][rules][agreement][forms-engine]") {
+    using morph::math::DecimalPlaces;
+    using morph::math::Denominator;
+    using morph::math::Numerator;
+    using morph::math::Rational;
+    using morph::test::formsengine::Harness;
+    auto const& schema = morph::forms::schemaJson<RuleAgreementRationalAction>();
+    struct Case {
+        Case(std::string_view text, std::optional<Rational> value) : typed{text}, held{value} {}
+        std::string_view typed;
+        std::optional<Rational> held;
+    };
+    for (Case const& entry :
+         {Case{"5.00", Rational{Numerator{500}, Denominator{100}, DecimalPlaces{2}}},
+          Case{"5", Rational{Numerator{5}, Denominator{1}, DecimalPlaces{2}}},
+          Case{"6.00", Rational{Numerator{600}, Denominator{100}, DecimalPlaces{2}}}, Case{"", std::nullopt}}) {
+        CAPTURE(entry.typed);
+        RuleAgreementRationalAction action{};
+        action.promo = entry.held;
+        bool const compiled = morph::forms::allRulesSatisfied(action);
+        Harness harness;
+        auto const form = harness.session("Test_RuleAgreementRational", schema);
+        harness.type(*form, "promo", entry.typed);
+        CHECK(form->ready() == compiled);
+        CHECK(form->field("reason").required().get() == !compiled);
     }
 }
