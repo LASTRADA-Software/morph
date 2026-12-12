@@ -328,6 +328,15 @@ namespace detail::engine {
     return !numericItems(spec) && spec.itemType != "boolean";
 }
 
+/// @brief The character between an Array draft's items: a semicolon for numeric items when the locale's decimal
+///        separator is a comma, so that a decimal is never split into two items; a comma otherwise.
+/// @param spec   The field.
+/// @param locale The display locale.
+/// @return `;` or `,`.
+[[nodiscard]] inline char listSeparator(FieldSpec const& spec, render::NumericLocale const& locale) noexcept {
+    return numericItems(spec) && locale.decimalSeparator == "," ? ';' : ',';
+}
+
 /// @brief One item of an Array draft.
 struct DraftItem {
     /// @brief The item's text: trimmed, or for a quoted item the text between the quotes with `""` read as `"`.
@@ -403,17 +412,19 @@ struct DraftItem {
     return out;
 }
 
-/// @brief Encodes an Array draft by the item type: items separated by commas, text items optionally in double
-///        quotes.
+/// @brief Encodes an Array draft by the item type: items separated by `listSeparator`, numbers in the locale without
+///        grouping, text items optionally in double quotes.
 /// @param spec    The field.
 /// @param text    The trimmed draft.
 /// @param context The locale, and messages.
 /// @return The encoding; blank unquoted items are dropped, so `" , "` is `[]`.
 [[nodiscard]] inline Encoding encodeArray(FieldSpec const& spec, std::string_view text, ValueContext const& context) {
-    auto const items = splitDraftItems(text, ',', textItems(spec));
+    auto const items = splitDraftItems(text, listSeparator(spec, context.locale), textItems(spec));
     if (!items) {
         return std::unexpected(fieldError("malformed", context));
     }
+    render::NumericLocale ungrouped = context.locale;
+    ungrouped.groupSeparator = {};
     std::string json = "[";
     for (DraftItem const& item : *items) {
         std::string literal;
@@ -423,10 +434,11 @@ struct DraftItem {
             }
             literal = stripLeadingZeros(item.text);
         } else if (spec.itemType == "number") {
-            if (!isCanonicalDecimal(item.text)) {
+            auto const canonical = render::normalizeLocaleNumber(item.text, ungrouped);
+            if (!canonical || !isCanonicalDecimal(*canonical)) {
                 return std::unexpected(fieldError("malformed", context));
             }
-            literal = stripLeadingZeros(item.text);
+            literal = stripLeadingZeros(*canonical);
         } else if (spec.itemType == "boolean") {
             if (item.text != "true" && item.text != "false") {
                 return std::unexpected(fieldError("malformed", context));
@@ -632,12 +644,14 @@ struct DraftItem {
             if (!value.is_array()) {
                 return {};
             }
-            char const separator = ',';
+            char const separator = listSeparator(spec, context.locale);
             std::string out;
             bool first = true;
             for (Json const& item : value.get_array()) {
                 std::string text;
-                if (textItems(spec)) {
+                if (auto const canonical = numberText(item); canonical && spec.itemType == "number") {
+                    text = draftNumber(*canonical, context.locale);
+                } else if (textItems(spec)) {
                     text = draftItem(displayText(item), separator);
                 } else {
                     text = displayText(item);
@@ -721,11 +735,12 @@ struct DraftItem {
 }
 
 /// @brief The placeholder a control shows when the schema declares none.
-/// @param spec The field.
+/// @param spec   The field.
+/// @param locale The display locale, which decides an Array's separator.
 /// @return `x-placeholder` when declared; else `0.000…` for a Decimal or Quantity (at least one
-///         place), `0` for an integer, the declared precision for a Number, a hint for an Array,
-///         and empty otherwise.
-[[nodiscard]] inline std::string defaultPlaceholder(FieldSpec const& spec) {
+///         place), `0` for an integer, the declared precision for a Number, a hint naming the
+///         separator for an Array, and empty otherwise.
+[[nodiscard]] inline std::string defaultPlaceholder(FieldSpec const& spec, render::NumericLocale const& locale = {}) {
     if (!spec.placeholder.empty()) {
         return spec.placeholder;
     }
@@ -742,7 +757,8 @@ struct DraftItem {
             }
             return *spec.displayDecimals == 0 ? std::string{"0"} : "0." + std::string(*spec.displayDecimals, '0');
         case FieldKind::Array:
-            return "comma-separated (e.g. red, green, blue)";
+            return detail::engine::listSeparator(spec, locale) == ';' ? "semicolon-separated (e.g. 1,5; 2; 3)"
+                                                                      : "comma-separated (e.g. red, green, blue)";
         case FieldKind::Text:
         case FieldKind::Multiline:
         case FieldKind::Boolean:

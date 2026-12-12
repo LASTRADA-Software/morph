@@ -157,7 +157,10 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
   Bounds, instance bounds and `multipleOf` are checked exactly in the canonical unit.
 - A `Number` is the canonical text typed, gated by its bounds and `x-displayDecimals`.
 - A date-time is the wall clock typed in the display zone, sent as UTC.
-- An `Array` draft is its items separated by commas. An unquoted item is trimmed, and a blank one is dropped, so
+- An `Array` draft is its items separated by commas, or by semicolons when the items are `integer` or `number` and
+  the locale's decimal separator is a comma, so that `1,5` is one item there and never two (`1,5; 2` is
+  `[1.5,2]`). A `number` item is read in the locale without grouping, an `integer` item as digits, so a comma-decimal
+  `integer` list refuses `1,5` as `malformed`. The placeholder names the separator the field reads. An unquoted item is trimmed, and a blank one is dropped, so
   `" , "` is `[]`. A text item (any item type but `integer`, `number` and `boolean`) may be written in double quotes,
   a doubled `""` inside standing for one quote; a quoted item is kept as written, so it may hold a comma, padding or
   nothing. An unterminated quote, or anything but spaces between a closing quote and the next separator, is
@@ -167,7 +170,8 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
   (`FieldState::sendsEmpty`); an object whose every member is blank is still left out whole.
 
 `decodeScalar` is the inverse, for prefill: numbers in the display locale without grouping, instants in the
-display zone. An `Array` quotes exactly the text items that need it (an empty item, one holding the separator, one
+display zone. An `Array` shows `number` items in the locale and joins items with the separator it reads, and quotes exactly the
+text items that need it (an empty item, one holding the separator, one
 starting with a quote, one with leading or trailing spaces), so every array of the item type decodes to a draft that
 encodes back to the same array. `convertDraft` converts a draft between units exactly, rounding half away from zero to the target's
 decimals. `parseOptions` reads option rows: the reply if it is an array, else its first array member; values keep
