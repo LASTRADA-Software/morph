@@ -201,7 +201,7 @@ std::string FieldState::placeholder() const {
         return _placeholderOverride;
     }
     if (_spec->placeholder.empty()) {
-        return defaultPlaceholder(*_spec);
+        return defaultPlaceholder(*_spec, _core->values().locale);
     }
     _core->trackTexts();
     return resolveSlot(i18n::FieldSlot::Placeholder, _spec->placeholder);

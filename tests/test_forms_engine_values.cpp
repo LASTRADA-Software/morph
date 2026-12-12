@@ -457,3 +457,54 @@ TEST_CASE("values: a string array item in double quotes keeps its commas, spaces
     CHECK(error(encode(R"("a" b)")) == "malformed");
     CHECK(error(encode(R"(a, "b"c)")) == "malformed");
 }
+
+// The list separator is the one the locale's decimal separator leaves free: a comma-decimal locale separates numeric
+// items with a semicolon, so "1,5" is one item there and never two.
+TEST_CASE("values: a numeric array reads its items in the locale and separates them by what the decimal leaves free",
+          "[forms-engine][values][array]") {
+    FieldSpec const readings = field(R"({"type":"array","items":{"type":"number"}})");
+    FieldSpec const counts = field(R"({"type":"array","items":{"type":"integer"}})");
+    auto const encode = [](FieldSpec const& spec, std::string_view draft, ValueContext const& context) {
+        return morph::forms::encodeScalar(spec, draft, 0, context);
+    };
+    auto const decode = [](FieldSpec const& spec, std::string_view wire, ValueContext const& context) {
+        auto const dom = engine::parseJson(wire);
+        REQUIRE(dom.has_value());
+        return morph::forms::decodeScalar(spec, *dom, context);
+    };
+    // A comma-decimal locale.
+    CHECK(json(encode(readings, "1,5", germanContext())) == "[1.5]");
+    CHECK(json(encode(readings, "1,5; 2; -0,25", germanContext())) == "[1.5,2,-0.25]");
+    CHECK(json(encode(readings, " 1,5 ;; 2 ; ", germanContext())) == "[1.5,2]");
+    CHECK(error(encode(readings, "1.5", germanContext())) == "malformed");      // the point is not its decimal
+    CHECK(error(encode(readings, "1.000,5", germanContext())) == "malformed");  // items are typed without grouping
+    CHECK(error(encode(readings, "1, 2", germanContext())) == "malformed");
+    CHECK(json(encode(counts, "1; 2; 30", germanContext())) == "[1,2,30]");
+    CHECK(error(encode(counts, "1,5", germanContext())) == "malformed");
+    CHECK(decode(readings, "[1.5,2,-0.25]", germanContext()) == "1,5; 2; -0,25");
+    CHECK(decode(counts, "[1,2,30]", germanContext()) == "1; 2; 30");
+    // A point-decimal locale keeps the comma.
+    CHECK(json(encode(readings, "1.5, 2", plainContext())) == "[1.5,2]");
+    CHECK(error(encode(readings, "1,5; 2", plainContext())) == "malformed");
+    CHECK(decode(readings, "[1.5,2,-0.25]", plainContext()) == "1.5, 2, -0.25");
+    // Either way, what is decoded encodes back.
+    for (ValueContext const* const context : {&plainContext(), &germanContext()}) {
+        for (std::string_view const wire : {"[1.5,2,-0.25]", "[0.001]", "[100000]"}) {
+            CAPTURE(wire);
+            CHECK(json(encode(readings, decode(readings, wire, *context), *context)) == wire);
+        }
+        CHECK(json(encode(counts, decode(counts, "[1,-2,9007199254740993]", *context), *context)) ==
+              "[1,-2,9007199254740993]");
+    }
+    // String and boolean items are not numbers: the comma separates them in every locale.
+    FieldSpec const tags = field(R"({"type":"array","items":{"type":"string"}})");
+    CHECK(json(encode(tags, "a, b", germanContext())) == R"(["a","b"])");
+    FieldSpec const flags = field(R"({"type":"array","items":{"type":"boolean"}})");
+    CHECK(json(encode(flags, "true, false", germanContext())) == "[true,false]");
+    // The placeholder names the separator the field reads.
+    CHECK(morph::forms::defaultPlaceholder(readings, germanContext().locale) ==
+          "semicolon-separated (e.g. 1,5; 2; 3)");
+    CHECK(morph::forms::defaultPlaceholder(readings, plainContext().locale) ==
+          "comma-separated (e.g. red, green, blue)");
+    CHECK(morph::forms::defaultPlaceholder(tags, germanContext().locale) == "comma-separated (e.g. red, green, blue)");
+}
