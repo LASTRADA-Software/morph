@@ -151,7 +151,10 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
 `unrepresentable` — and its message resolved through the translations (`morph.forms.error.<code>`).
 
 - Integers compare as digit strings against the exact bounds (`x-exactMinimum` wins over `minimum`), so nothing
-  passes through a double.
+  passes through a double. That holds within one layer of the schema. A property's own `minimum` laid over a `$ref`
+  (or over the branch of a nullable `anyOf`) replaces the definition's whole lower bound, its `x-exactMinimum`
+  included, as a declared `FieldMeta` bound on an `int64_t` or `uint64_t` member is written; `maximum` likewise. A
+  property that states its own `x-exactMinimum` keeps it over its own `minimum`.
 - A `Decimal` or `Quantity` typed in unit *u* (decimals *d*, factor *n/m* to the canonical unit) encodes the
   unreduced `{num: digits·10^(d−places)·n, den: 10^d·m, dp: canonical places}` — the bytes the body corpus pins.
   Bounds, instance bounds and `multipleOf` are checked exactly in the canonical unit.

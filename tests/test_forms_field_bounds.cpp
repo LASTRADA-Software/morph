@@ -20,10 +20,14 @@
 #include <cstdint>
 #include <glaze/glaze.hpp>
 #include <limits>
+#include <morph/forms/engine/field_model.hpp>
+#include <morph/forms/engine/values.hpp>
 #include <morph/forms/forms.hpp>
 #include <morph/util/quantity.hpp>
 #include <morph/util/rational.hpp>
+#include <optional>
 #include <string>
+#include <string_view>
 
 using morph::math::DecimalPlaces;
 using morph::math::Denominator;
@@ -83,6 +87,32 @@ struct FBRangeAction {
 /// feature existed.
 struct FBUnannotatedAction {
     FBReads budget;
+};
+
+/// The same declared range on every integer width: the wide ones refer to a definition carrying the type's exact
+/// bounds, which the declared range must still narrow.
+struct FBIntegerWidthsAction {
+    std::int32_t narrow = 0;
+    std::int64_t signed64 = 0;
+    std::uint64_t unsigned64 = 0;
+    std::optional<std::int64_t> maybe64;
+    std::optional<std::uint64_t> maybeUnsigned64;
+
+    static constexpr std::array<morph::forms::FieldMeta, 5> fieldMetadata{
+        morph::forms::FieldMeta{
+            .field = "narrow", .minimum = Rational{0, DecimalPlaces{0}}, .maximum = Rational{5, DecimalPlaces{0}}},
+        morph::forms::FieldMeta{
+            .field = "signed64", .minimum = Rational{0, DecimalPlaces{0}}, .maximum = Rational{5, DecimalPlaces{0}}},
+        morph::forms::FieldMeta{
+            .field = "unsigned64", .minimum = Rational{0, DecimalPlaces{0}}, .maximum = Rational{5, DecimalPlaces{0}}},
+        morph::forms::FieldMeta{
+            .field = "maybe64", .minimum = Rational{0, DecimalPlaces{0}}, .maximum = Rational{5, DecimalPlaces{0}}},
+        morph::forms::FieldMeta{.field = "maybeUnsigned64",
+                                .minimum = Rational{0, DecimalPlaces{0}},
+                                .maximum = Rational{5, DecimalPlaces{0}}},
+    };
+
+    [[nodiscard]] bool validate() const noexcept { return morph::forms::allFieldBoundsSatisfied(*this); }
 };
 // NOLINTEND(misc-use-internal-linkage)
 
@@ -371,4 +401,30 @@ struct FBHugePositiveBoundAction {
 TEST_CASE("Forms::FieldBounds::HugePositiveMinimumGetsAnExactTextCompanion", "[forms][bounds]") {
     auto const schema = morph::forms::schemaJson<FBHugePositiveBoundAction>();
     CHECK(schema.contains(R"("x-exactMinimum":"9223372036854775807")"));
+}
+
+// The declared bound reaches the served schema and the forms engine enforces it, on every integer width: the engine
+// and the member's own check agree on the value one past each bound.
+TEST_CASE("a declared integer bound is enforced by the forms engine on every width", "[forms][bounds][forms-engine]") {
+    auto const model =
+        morph::forms::FormModel::fromSchema("FB_IntegerWidths", morph::forms::schemaJson<FBIntegerWidthsAction>());
+    REQUIRE(model.has_value());
+    for (std::string_view const name : {"narrow", "signed64", "unsigned64", "maybe64", "maybeUnsigned64"}) {
+        CAPTURE(name);
+        auto const* const spec = model->find(name);
+        REQUIRE(spec != nullptr);
+        auto const verdict = [&](std::string_view draft) -> std::string {
+            auto const encoding = morph::forms::encodeScalar(*spec, draft, 0, morph::forms::ValueContext{});
+            REQUIRE(encoding.has_value());
+            return encoding->has_value() ? std::string{"accepted"} : encoding->error().code;
+        };
+        CHECK(verdict("0") == "accepted");
+        CHECK(verdict("5") == "accepted");
+        CHECK(verdict("6") == "above-maximum");
+        CHECK(verdict("-1") == "below-minimum");
+    }
+    FBIntegerWidthsAction action{};
+    CHECK(action.validate());
+    action.signed64 = 6;
+    CHECK_FALSE(action.validate());
 }
