@@ -1213,3 +1213,18 @@ TEST_CASE("FormSession: a programmatic write never submits by itself and never s
         CHECK(harness.server.lastBody() == R"({"a":5,"b":2,"c":30})");
     }
 }
+
+// A prefilled string array the user never touches is sent back as it was loaded, item for item.
+TEST_CASE("FormSession: a prefilled string array is submitted unchanged when another field is edited",
+          "[forms-engine][session][array]") {
+    constexpr std::string_view kTagged =
+        R"({"properties":{"tags":{"type":"array","items":{"type":"string"},"x-order":0},)"
+        R"("n":{"type":"integer","x-order":1}},"required":["tags","n"]})";
+    Harness harness;
+    auto const form = harness.session("TestAction", kTagged);
+    form->prefill(R"({"tags":["Smith, John",""," padded ","\"quoted\""],"n":1})");
+    harness.settle();
+    harness.type(*form, "n", "2");
+    REQUIRE(form->body().has_value());
+    CHECK(*form->body() == R"({"tags":["Smith, John",""," padded ","\"quoted\""],"n":2})");
+}

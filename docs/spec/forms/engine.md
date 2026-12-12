@@ -78,7 +78,7 @@ the text does not matter).
 | `DateTime`, `Date` | `format: date-time` / `date` | ISO 8601 UTC / `YYYY-MM-DD` |
 | `EpochDateTime`, `EpochDate` | `x-widget: epochSeconds` / `epochDays` on an integer | int64 seconds / days since the epoch, UTC |
 | `Slider` | `x-widget: slider` with `x-min` and `x-max` | integer (number for a `number` type) |
-| `Array` | an array of scalars, entered comma-separated | a JSON array of the item type |
+| `Array` | an array of scalars, entered as a list (see "Values and exactness") | a JSON array of the item type |
 | `Object` | a nested object | a nested object |
 | `ObjectArray` | an array of objects | an array of nested objects |
 
@@ -157,12 +157,19 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
   Bounds, instance bounds and `multipleOf` are checked exactly in the canonical unit.
 - A `Number` is the canonical text typed, gated by its bounds and `x-displayDecimals`.
 - A date-time is the wall clock typed in the display zone, sent as UTC.
+- An `Array` draft is its items separated by commas. An unquoted item is trimmed, and a blank one is dropped, so
+  `" , "` is `[]`. A text item (any item type but `integer`, `number` and `boolean`) may be written in double quotes,
+  a doubled `""` inside standing for one quote; a quoted item is kept as written, so it may hold a comma, padding or
+  nothing. An unterminated quote, or anything but spaces between a closing quote and the next separator, is
+  `malformed`. A quote inside an unquoted item is the item's own (`say "hi"` is one item).
 - `x-blankAs: empty` sends `""` for a blank optional field once it was filled (or prefilled with a string); `omit`
   leaves it out. A member of an object or of a collection row follows the same rule as a top-level field
   (`FieldState::sendsEmpty`); an object whose every member is blank is still left out whole.
 
 `decodeScalar` is the inverse, for prefill: numbers in the display locale without grouping, instants in the
-display zone. `convertDraft` converts a draft between units exactly, rounding half away from zero to the target's
+display zone. An `Array` quotes exactly the text items that need it (an empty item, one holding the separator, one
+starting with a quote, one with leading or trailing spaces), so every array of the item type decodes to a draft that
+encodes back to the same array. `convertDraft` converts a draft between units exactly, rounding half away from zero to the target's
 decimals. `parseOptions` reads option rows: the reply if it is an array, else its first array member; values keep
 every digit.
 
@@ -303,7 +310,7 @@ before it.
 | Enum, Choice | `Select` (dropdown, or radio for `x-widget: radio`) keyed by each option's JSON literal; a Choice adds a `Busy` while its options load |
 | DateTime, EpochDateTime; Date, EpochDate | `DateTimeInput` (date-time in the display zone; date); the input shows and reads `FormSessionOptions::datePattern` or `dateTimePattern` while they are set (`ScreenCore::engineOptions` fills them from the session's formatting), and the draft text stays ISO; the input follows `FormSession::setFormat`, which the screen calls whenever its formatting changes |
 | Slider | `Slider` over `x-min`..`x-max` by `x-step` |
-| Array | `TextInput`, comma-separated |
+| Array | `TextInput` of the list draft ("Values and exactness") |
 | Object | `Panel` of its members' cells |
 | ObjectArray | a `forEach` of row panels, each with Remove, and an Add button; with `x-widget: grid` (or an overlay's `widget: grid`), a grid of its rows (`ui::formGrid`, [../table/editing.md](../table/editing.md#a-grid-of-a-form)), one column per member in schema order |
 
