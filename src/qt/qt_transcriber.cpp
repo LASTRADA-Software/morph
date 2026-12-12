@@ -25,6 +25,8 @@
 #include <utility>
 #include <variant>
 
+#include "redacted.hpp"
+
 namespace morph::qt {
 
 namespace {
@@ -34,8 +36,6 @@ using ui::Json;
 
 // A transcription makes no progress for this long before it is given up on; the service's own deadline is shorter.
 constexpr int kTransferTimeoutMs = 120000;
-
-constexpr std::string_view kRedacted = "[redacted]";
 
 constexpr std::string_view kPublicAddress = "https://api.openai.com";
 
@@ -101,23 +101,11 @@ public:
         }
         _ended = true;
         if (!_cancelled.load() && _sink.done) {
-            _sink.done(std::unexpected(scrubbed(std::move(reason))));
+            _sink.done(std::unexpected(detail::redacted(std::move(reason), _secret)));
         }
     }
 
 private:
-    // A provider's message is relayed to the person, and a misbehaving one may echo the credential it was sent.
-    [[nodiscard]] std::string scrubbed(std::string text) const {
-        if (_secret.empty()) {
-            return text;
-        }
-        for (auto at = text.find(_secret); at != std::string::npos; at = text.find(_secret, at)) {
-            text.replace(at, _secret.size(), kRedacted);
-            at += kRedacted.size();
-        }
-        return text;
-    }
-
     void abort() {
         _ended = true;
         if (_reply != nullptr) {

@@ -31,7 +31,7 @@ TEST_CASE("a_whole_file_fills_the_config", "[chat][config]") {
                     "apiKeyEnv": "THE_KEY", "maxTokens": 1000 },
       "limits": { "maxToolCallsPerTurn": 3, "maxTurnsPerPrincipal": 4, "maxTurnsPerConnection": 5,
                   "maxConversationsPerPrincipal": 6, "maxMessagesPerConversation": 7, "maxTextBytes": 8,
-                  "maxToolResultBytes": 10, "maxConversationBytes": 11,
+                  "maxContextBytes": 15, "maxToolResultBytes": 10, "maxConversationBytes": 11,
                   "maxProposalBytes": 12, "maxDraftBytes": 13, "maxInlineDocumentBytes": 14, "maxProposalsPerTurn": 2,
                   "idleRetentionMinutes": 9 },
       "systemPrompt": "Be brief." })",
@@ -48,6 +48,7 @@ TEST_CASE("a_whole_file_fills_the_config", "[chat][config]") {
     CHECK(config->limits.maxConversationsPerPrincipal == 6);
     CHECK(config->limits.maxMessagesPerConversation == 7);
     CHECK(config->limits.maxTextBytes == 8);
+    CHECK(config->limits.maxContextBytes == 15);
     CHECK(config->limits.maxToolResultBytes == 10);
     CHECK(config->limits.maxConversationBytes == 11);
     CHECK(config->limits.maxProposalBytes == 12);

@@ -1848,13 +1848,67 @@ TEST_CASE("morph::qt::QtWebSocketServer: maxMessageBytes rejects an oversized fr
     morph::wire::Envelope req;
     req.kind = "register";
     req.typeId = "WsEchoModel";
-    req.contextKey = std::string(2000, 'x');  // pushes the frame past 1024 bytes
+    req.contextKey = std::string(1500, 'x');  // past 1024 bytes, and under twice that, where Qt closes it
     auto reply = morph::wire::decode(sendRawAndAwaitReply(sock, QString::fromStdString(morph::wire::encode(req))));
     REQUIRE(reply.kind == "err");
     REQUIRE(reply.message.find("maxMessageBytes") != std::string::npos);
 
     sock.close();
     pumpUntil([&] { return sock.state() == QAbstractSocket::UnconnectedState; }, 50);
+}
+
+// The cap bounds what one message can make the server hold, so Qt is told a limit too and drops a far larger message
+// while it arrives, before it is ever buffered whole. Below that limit - up to twice the cap - an oversized message is
+// still answered with an err reply. Checked at the cap, one past it, at twice it, one past that, and 100 times over.
+TEST_CASE("morph::qt::QtWebSocketServer: a message far over maxMessageBytes is closed while it arrives, not buffered",
+          "[qt][ws][limits]") {
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::qt::QtWebSocketServerConfig cfg;
+    cfg.maxMessageBytes = 1024;
+    morph::qt::QtWebSocketServer wsServer{*server, 0, std::nullopt, cfg};
+    REQUIRE(wsServer.listen());
+    QUrl const url{QString("ws://127.0.0.1:%1").arg(wsServer.port())};
+
+    struct Outcome {
+        std::optional<std::string> reply;
+        bool closed = false;
+        QWebSocketProtocol::CloseCode code = QWebSocketProtocol::CloseCodeNormal;
+    };
+    // Sends one message of @p bytes on a fresh connection; it is not an envelope, so a reply can only be the cap's.
+    auto const send = [&](std::size_t bytes) {
+        QWebSocket sock;
+        sock.open(url);
+        pumpUntil([&] { return sock.state() == QAbstractSocket::ConnectedState; }, 100);
+        REQUIRE(sock.state() == QAbstractSocket::ConnectedState);
+        Outcome outcome;
+        auto const replied = QObject::connect(&sock, &QWebSocket::textMessageReceived,
+                                              [&](QString const& message) { outcome.reply = message.toStdString(); });
+        auto const closed = QObject::connect(&sock, &QWebSocket::disconnected, [&] { outcome.closed = true; });
+        sock.sendTextMessage(QString(static_cast<qsizetype>(bytes), QChar{'x'}));
+        pumpUntil([&] { return outcome.reply.has_value() || outcome.closed; }, 300);
+        QObject::disconnect(replied);
+        QObject::disconnect(closed);
+        outcome.code = sock.closeCode();
+        sock.abort();
+        return outcome;
+    };
+    auto const answeredByTheCap = [](Outcome const& outcome) {
+        return outcome.reply.has_value() && outcome.reply->contains("maxMessageBytes") && !outcome.closed;
+    };
+    auto const closedForSize = [](Outcome const& outcome) {
+        return !outcome.reply.has_value() && outcome.closed &&
+               outcome.code == QWebSocketProtocol::CloseCodeTooMuchData;
+    };
+
+    auto const atTheCap = send(1024);
+    CHECK_FALSE(closedForSize(atTheCap));
+    CHECK_FALSE((atTheCap.reply && atTheCap.reply->contains("maxMessageBytes")));
+    CHECK(answeredByTheCap(send(1025)));
+    CHECK(answeredByTheCap(send(2048)));
+    CHECK(closedForSize(send(2049)));
+    CHECK(closedForSize(send(std::size_t{1024} * 100)));
 }
 
 TEST_CASE("morph::qt::QtWebSocketServer: an oversized frame's err reply carries the rejected call's id",
@@ -1883,7 +1937,7 @@ TEST_CASE("morph::qt::QtWebSocketServer: an oversized frame's err reply carries 
     req.modelId = 1;
     req.modelType = "WsEchoModel";
     req.actionType = "WsEchoAction";
-    req.body = std::string(2000, 'x');  // pushes the frame past 1024 bytes
+    req.body = std::string(1500, 'x');  // past 1024 bytes, and under twice that, where Qt closes it
     auto reply = morph::wire::decode(sendRawAndAwaitReply(sock, QString::fromStdString(morph::wire::encode(req))));
     REQUIRE(reply.kind == "err");
     REQUIRE(reply.message.contains("maxMessageBytes"));

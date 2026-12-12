@@ -78,13 +78,21 @@ struct ChatService::Turn {
     std::map<std::string, std::shared_ptr<void const>, std::less<>> carried;
     std::vector<Message> messages;
     std::deque<ToolCall> pending;
-    std::vector<ToolResult> results;
     std::vector<ToolCall> roundCalls;
     std::string roundText;
     bool roundStreamed = false;
     std::size_t toolCalls = 0;
-    // What the person said, until a round of the model's answer goes into the conversation with it.
+    // What the person said, until a round of the model's answer goes into the conversation with it. Guarded by
+    // Shared::mutex.
     std::optional<Message> said;
+    // The round whose calls are running: the model's message, the results so far, and how many of its calls started.
+    // Guarded by Shared::mutex, so a stop from another thread part way through the round can still keep it.
+    struct Round {
+        Message asked;
+        std::vector<ToolResult> results;
+        std::size_t started = 0;
+    };
+    std::optional<Round> round;
     // The pending extra call's answer for when its deadline passes, and the timer that fires it. Guarded by
     // Shared::mutex; `deadlineSeq` tells a timer that fired late from the call it was set for.
     std::function<void()> deadline;
@@ -210,13 +218,18 @@ struct ChatService::Shared {
 
     // Adds complete messages to the turn's conversation, with what the person said ahead of the first. So a turn
     // stopped before the model answered leaves no trace: the next turn must not read a stopped request as still
-    // wanted. One stopped later keeps what it did, since those changes happened. Whole rounds only, a call with
-    // its results, so nothing is left that a provider would refuse.
+    // wanted. One stopped later keeps what it did, since those changes happened. Whole rounds only, a call with a
+    // result for each of its calls, so nothing is left that a provider would refuse.
     static void remember(Shared& self, Turn& turn, std::vector<Message> const& messages) {
         std::scoped_lock const lock{self.mutex};
         if (turn.state.status != TurnStatus::Running) {
             return;
         }
+        rememberHeld(self, turn, messages);
+    }
+
+    // `remember`, for a caller that holds the lock and has checked the turn still runs.
+    static void rememberHeld(Shared& self, Turn& turn, std::vector<Message> const& messages) {
         if (turn.said) {
             self.conversations.append(keyOf(turn), *turn.said, self.now());
             turn.said.reset();
@@ -224,6 +237,29 @@ struct ChatService::Shared {
         for (Message const& message : messages) {
             self.conversations.append(keyOf(turn), recorded(self, message), self.now());
         }
+    }
+
+    // A turn stopping part way through a round keeps the round once a call of it started, since that call may have
+    // changed data and the model must not be left to repeat it. A call the turn never heard back from is answered as
+    // an error saying whether it may have run, so the round is still one a provider takes. Called under the lock,
+    // while the turn still runs.
+    static void keepStoppedRound(Shared& self, Turn& turn) {
+        std::optional<Turn::Round> round = std::exchange(turn.round, std::nullopt);
+        if (!round || round->started == 0) {
+            return;
+        }
+        std::vector<ToolResult> results = std::move(round->results);
+        for (std::size_t index = results.size(); index < round->asked.calls.size(); ++index) {
+            results.push_back(ToolResult{
+                .callId = round->asked.calls.at(index).id,
+                .text = index < round->started
+                            ? std::string{"the turn stopped before this call's result arrived, so it may have run"}
+                            : std::string{"the turn stopped before this call ran"},
+                .isError = true});
+        }
+        rememberHeld(self, turn,
+                     {round->asked,
+                      Message{.role = "user", .text = {}, .calls = {}, .results = std::move(results), .opaque = {}}});
     }
 
     // @p message as the conversation keeps it: a call of an extra tool with the arguments that tool says to keep.
@@ -259,6 +295,18 @@ struct ChatService::Shared {
         return std::nullopt;
     }
 
+    // What a turn says about where the person is, as `ChatLimits::maxContextBytes` counts it.
+    [[nodiscard]] static std::size_t contextBytes(TurnRequest const& request) {
+        constexpr std::size_t kInstanceIdBytes = 8;
+        std::size_t bytes =
+            request.screenId.size() + request.identity.size() + request.title.size() + request.paramsJson.size();
+        for (ModelRef const& model : request.models) {
+            bytes += model.path.size() + model.alias.size() + model.modelType.size() + model.primary.size() +
+                     kInstanceIdBytes;
+        }
+        return bytes;
+    }
+
     [[nodiscard]] static std::string startTurn(std::shared_ptr<Shared> const& self, wire::Envelope const& request,
                                                backend::ConnectionId cid) {
         auto parsed = readTurnRequest(request.body);
@@ -273,6 +321,9 @@ struct ChatService::Shared {
         }
         if (parsed->text.size() > self->options.limits.maxTextBytes) {
             return err(request, "the message is too long");
+        }
+        if (std::size_t const limit = self->options.limits.maxContextBytes; contextBytes(*parsed) > limit) {
+            return err(request, "the screen's context is longer than " + std::to_string(limit) + " bytes");
         }
         if (parsed->draft) {
             if (auto const refused = refuseDraft(*parsed->draft, self->options.limits.maxDraftBytes)) {
@@ -373,6 +424,7 @@ struct ChatService::Shared {
             if (turn->state.status != TurnStatus::Running) {
                 return;
             }
+            keepStoppedRound(*self, *turn);
             turn->state.status = status;
             turn->state.error = std::move(error);
             call = std::move(turn->call);
@@ -1010,8 +1062,8 @@ struct ChatService::Shared {
             {
                 std::scoped_lock const lock{self->mutex};
                 turn->messages = self->conversations.history(keyOf(*turn), self->now());
+                turn->said = said;
             }
-            turn->said = said;
             turn->messages.push_back(std::move(said));
             callProvider(self, turn);
             return;
@@ -1168,18 +1220,28 @@ struct ChatService::Shared {
             return;
         }
         turn->pending.assign(outcome->calls.begin(), outcome->calls.end());
-        turn->results.clear();
+        {
+            std::scoped_lock const lock{self->mutex};
+            turn->round = Turn::Round{.asked = turn->messages.back(), .results = {}, .started = 0};
+        }
         nextTool(self, turn);
     }
 
     // NOLINTNEXTLINE(misc-no-recursion): each pass takes one pending call, and maxToolCallsPerTurn bounds them.
     static void nextTool(std::shared_ptr<Shared> const& self, TurnPtr const& turn) {
         if (turn->pending.empty()) {
-            Message const asked = turn->messages.back();
-            turn->messages.push_back(
-                Message{.role = "user", .text = {}, .calls = {}, .results = std::move(turn->results), .opaque = {}});
-            turn->results.clear();
-            remember(*self, *turn, {asked, turn->messages.back()});
+            {
+                // One lock for taking the round and keeping it, so a stop between the two cannot lose it.
+                std::scoped_lock const lock{self->mutex};
+                if (turn->state.status != TurnStatus::Running || !turn->round) {
+                    return;
+                }
+                Turn::Round round = std::move(*turn->round);
+                turn->round.reset();
+                turn->messages.push_back(Message{
+                    .role = "user", .text = {}, .calls = {}, .results = std::move(round.results), .opaque = {}});
+                rememberHeld(*self, *turn, {round.asked, turn->messages.back()});
+            }
             callProvider(self, turn);
             return;
         }
@@ -1190,6 +1252,12 @@ struct ChatService::Shared {
             return;
         }
         ++turn->toolCalls;
+        {
+            std::scoped_lock const lock{self->mutex};
+            if (turn->round) {
+                ++turn->round->started;
+            }
+        }
         ToolCall const call = std::move(turn->pending.front());
         turn->pending.pop_front();
         auto const tool = std::ranges::find_if(
@@ -1325,9 +1393,14 @@ struct ChatService::Shared {
                           .arguments = bounded(call.argumentsJson, kStepMessageBytes)};
             turn->state.parts.push_back(TurnPart{.kind = "tool", .text = {}, .step = step});
             turn->state.steps.push_back(std::move(step));
+            // A turn that stopped meanwhile has already kept its round, or dropped it.
+            if (turn->round) {
+                turn->round->results.push_back(
+                    ToolResult{.callId = call.id,
+                               .text = bounded(text, self->options.limits.maxToolResultBytes),
+                               .isError = !succeeded});
+            }
         }
-        turn->results.push_back(ToolResult{
-            .callId = call.id, .text = bounded(text, self->options.limits.maxToolResultBytes), .isError = !succeeded});
         announce(*self, *turn, "tool", call.name,
                  EventExtras{
                      .arguments = bounded(call.argumentsJson, kStepMessageBytes), .ok = succeeded, .newRound = false});

@@ -214,15 +214,30 @@ TEST_CASE("a_request_carries_system_tools_key_and_model", "[qt][chat_provider]")
     CHECK_FALSE(sent.contains("fallbacks"));
 }
 
-// Mutation: put the configuration in the reason.
+// Mutation: relay the provider's message as it came. The provider echoes the key, twice, so the check fails unless
+// the key is taken out of the reason.
 TEST_CASE("an_http_error_is_a_done_error_without_the_key", "[qt][chat_provider]") {
-    std::string const body = R"({"type":"error","error":{"type":"authentication_error","message":"bad credentials"}})";
+    std::string const body = R"({"type":"error","error":{"type":"authentication_error","message":"bad credentials )" +
+                             std::string{kKey} + " for " + std::string{kKey} + R"("}})";
     Rig rig{"HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: " +
             std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body};
     static_cast<void>(rig.call());
     rig.finish();
     REQUIRE_FALSE(rig.done->has_value());
-    CHECK(rig.done->error().contains("bad credentials"));
+    CAPTURE(rig.done->error());
+    CHECK(rig.done->error().contains("bad credentials [redacted] for [redacted]"));
+    CHECK_FALSE(rig.done->error().contains(kKey));
+}
+
+// Mutation: relay a streamed error event's message as it came.
+TEST_CASE("an_error_event_that_echoes_the_key_is_a_done_error_without_it", "[qt][chat_provider]") {
+    Rig rig{streamOf(event("error", R"({"type":"error","error":{"type":"overloaded_error","message":"busy for )" +
+                                        std::string{kKey} + R"("}})"))};
+    static_cast<void>(rig.call());
+    rig.finish();
+    REQUIRE_FALSE(rig.done->has_value());
+    CAPTURE(rig.done->error());
+    CHECK(rig.done->error().contains("busy for [redacted]"));
     CHECK_FALSE(rig.done->error().contains(kKey));
 }
 
