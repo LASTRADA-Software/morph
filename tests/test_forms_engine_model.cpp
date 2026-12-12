@@ -107,9 +107,9 @@ TEST_CASE("FormModel: widget hints become Multiline, Slider and a radio Choice",
     CHECK(hints.fields()[0].kind == FieldKind::Multiline);
     FieldSpec const& level = hints.fields()[1];
     CHECK(level.kind == FieldKind::Slider);
-    CHECK(level.sliderMin == 0);
-    CHECK(level.sliderMax == 100);
-    CHECK(level.sliderStep == 5);
+    CHECK(level.sliderMin == "0");
+    CHECK(level.sliderMax == "100");
+    CHECK(level.sliderStep == "5");
     CHECK(hints.fields()[2].kind == FieldKind::Choice);
     CHECK(hints.fields()[2].widget == "radio");
     CHECK(hints.fields()[3].kind == FieldKind::Text);
@@ -474,4 +474,26 @@ TEST_CASE("SchemaReader: counts read as unsigned or signed only inside the range
     CHECK_FALSE(SchemaReader::unsignedOf(read("-1")).has_value());
     CHECK(SchemaReader::signedOf(read("9.1e18")).has_value());
     CHECK_FALSE(SchemaReader::signedOf(read("9.2e18")).has_value());
+}
+
+// The track is read as the exact decimals the schema writes, never truncated to integers: a fractional slider keeps
+// its declared bounds and step, and a step that is not positive is the default 1.
+TEST_CASE("FormModel: a slider's track keeps its fractional bounds and step", "[forms-engine][model]") {
+    FormModel const probe = model("Probe", R"({"$defs":{"r":{"type":["number","null"]}},"properties":{
+      "fraction":{"$ref":"#/$defs/r","x-widget":"slider","x-min":0.5,"x-max":2.5,"x-step":0.5},
+      "tenths":{"type":"number","x-widget":"slider","x-min":-1,"x-max":1,"x-step":0.1},
+      "flat":{"type":"integer","x-widget":"slider","x-min":0,"x-max":10,"x-step":0},
+      "backwards":{"type":"integer","x-widget":"slider","x-min":0,"x-max":10,"x-step":-2},
+      "unstepped":{"type":"integer","x-widget":"slider","x-min":-5,"x-max":5}}})");
+    FieldSpec const& fraction = *probe.find("fraction");
+    REQUIRE(fraction.kind == FieldKind::Slider);
+    CHECK(fraction.sliderMin == "0.5");
+    CHECK(fraction.sliderMax == "2.5");
+    CHECK(fraction.sliderStep == "0.5");
+    CHECK(probe.find("tenths")->sliderStep == "0.1");
+    CHECK(probe.find("tenths")->sliderMin == "-1");
+    CHECK(probe.find("flat")->sliderStep == "1");
+    CHECK(probe.find("backwards")->sliderStep == "1");
+    CHECK(probe.find("unstepped")->sliderStep == "1");
+    CHECK(probe.find("unstepped")->sliderMin == "-5");
 }

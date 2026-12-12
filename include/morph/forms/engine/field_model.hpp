@@ -226,12 +226,13 @@ struct FieldSpec {
     int colspan = 1;
     /// @brief `x-widget`, empty when none.
     std::string widget;
-    /// @brief A Slider's track minimum (`x-min`).
-    std::int64_t sliderMin = 0;
-    /// @brief A Slider's track maximum (`x-max`).
-    std::int64_t sliderMax = 100;
-    /// @brief A Slider's increment (`x-step`, at least 1).
-    std::int64_t sliderStep = 1;
+    /// @brief A Slider's track minimum (`x-min`), as canonical decimal text.
+    std::string sliderMin = "0";
+    /// @brief A Slider's track maximum (`x-max`), as canonical decimal text.
+    std::string sliderMax = "100";
+    /// @brief A Slider's increment (`x-step`), as canonical decimal text; `1` when the schema gives none or one that
+    ///        is not positive.
+    std::string sliderStep = "1";
     /// @brief An Array's item JSON type (`"string"` when undeclared).
     std::string itemType;
     /// @brief An Array's or ObjectArray's `minItems`: the fewest rows it holds, which a grid's row deletion keeps.
@@ -683,8 +684,12 @@ private:
         }();
         std::vector<ChoiceOption> enumRows = optionsAction != nullptr ? std::vector<ChoiceOption>{} : enumChoices(raw);
         auto const format = textOf(prop, prop, "format");
-        auto const sliderMin = signedOf(either(raw, prop, "x-min"));
-        auto const sliderMax = signedOf(either(raw, prop, "x-max"));
+        auto const trackText = [&](std::string_view key) -> std::optional<std::string> {
+            Json const* const node = either(raw, prop, key);
+            return node == nullptr ? std::nullopt : numberText(*node);
+        };
+        auto const sliderMin = trackText("x-min");
+        auto const sliderMax = trackText("x-max");
         std::string const refName = refNameOf(raw);
         bool const describesNested = depth < kMaxNestingDepth && (refName.empty() || !contains(refChain, refName));
         std::vector<std::string> nestedChain = refChain;
@@ -776,7 +781,9 @@ private:
             spec.kind = FieldKind::Slider;
             spec.sliderMin = *sliderMin;
             spec.sliderMax = *sliderMax;
-            spec.sliderStep = std::max<std::int64_t>(1, signedOf(either(raw, prop, "x-step")).value_or(1));
+            if (auto step = trackText("x-step"); step && compareDecimal(*step, "0") == std::strong_ordering::greater) {
+                spec.sliderStep = *std::move(step);
+            }
         } else if (hasType("integer") && spec.widget == "epochSeconds") {
             spec.kind = FieldKind::EpochDateTime;
         } else if (hasType("integer") && spec.widget == "epochDays") {

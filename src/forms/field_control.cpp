@@ -13,8 +13,10 @@
 #include <morph/forms/engine/field_model.hpp>
 #include <morph/forms/engine/form_session.hpp>
 #include <morph/reactive/control.hpp>
+#include <morph/render/locale_format.hpp>
 #include <morph/ui/view.hpp>
 #include <morph/util/datetime.hpp>
+#include <morph/util/rational.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -23,6 +25,82 @@
 #include <vector>
 
 namespace morph::forms::detail::engine {
+
+namespace {
+
+/// A slider's track as its control draws it. The control holds integers, so a track whose bounds and step are all
+/// integers is drawn over its own values, and any other over its positions 0..N, position i being min + i * step.
+struct SliderTrack {
+    math::Rational minimum;
+    math::Rational maximum;
+    math::Rational step;
+    /// The last position: the most whole steps that fit between the bounds.
+    std::int64_t positions = 0;
+    /// The fraction digits of the bounds and the step, which every position's value is written at.
+    std::uint32_t places = 0;
+    bool integral = false;
+
+    /// The position nearest the draft's value, clamped to the track; 0 for a draft that is not a number.
+    [[nodiscard]] std::int64_t positionOf(std::string_view draft) const {
+        auto const value = render::parseDecimal(trim(draft), render::NumericLocale{});
+        if (!value) {
+            return 0;
+        }
+        auto const offset = math::checkedSub(*value, minimum);
+        auto const steps = offset ? math::checkedDiv(*offset, step) : offset;
+        auto const half = math::Rational{math::Numerator{1}, math::Denominator{2}, math::DecimalPlaces{1}};
+        auto const rounded = steps ? math::checkedAdd(*steps, half) : steps;
+        if (!rounded) {
+            return 0;
+        }
+        return std::clamp<std::int64_t>(math::floor(*rounded), 0, positions);
+    }
+
+    /// The exact value at @p position, as canonical decimal text.
+    [[nodiscard]] std::string valueAt(std::int64_t position) const {
+        math::Rational const index{math::Numerator{std::clamp<std::int64_t>(position, 0, positions)},
+                                   math::Denominator{1}, math::DecimalPlaces{0}};
+        auto const along = math::checkedMul(index, step);
+        auto const value = along ? math::checkedAdd(minimum, *along) : along;
+        return decimalText(value ? *value : minimum, places);
+    }
+};
+
+/// The fraction digits canonical decimal text is written with.
+[[nodiscard]] std::uint32_t placesOf(std::string_view canonical) {
+    auto const dot = canonical.find('.');
+    return dot == std::string_view::npos ? 0U : static_cast<std::uint32_t>(canonical.size() - dot - 1);
+}
+
+/// A Slider field's track, or `std::nullopt` when it cannot be drawn as one: a bound or step outside the exact range,
+/// or more positions than an `int64` counts. Such a field is drawn as a text input.
+[[nodiscard]] std::optional<SliderTrack> sliderTrack(FieldSpec const& spec) {
+    auto const minimum = render::parseDecimal(spec.sliderMin, render::NumericLocale{});
+    auto const maximum = render::parseDecimal(spec.sliderMax, render::NumericLocale{});
+    auto const step = render::parseDecimal(spec.sliderStep, render::NumericLocale{});
+    if (!minimum || !maximum || !step) {
+        return std::nullopt;
+    }
+    SliderTrack track{
+        .minimum = *minimum,
+        .maximum = *maximum,
+        .step = *step,
+        .positions = 0,
+        .places = std::max({placesOf(spec.sliderMin), placesOf(spec.sliderMax), placesOf(spec.sliderStep)}),
+        .integral = minimum->isInteger() && maximum->isInteger() && step->isInteger()};
+    if (track.integral) {
+        return track;
+    }
+    auto const span = math::checkedSub(*maximum, *minimum);
+    auto const steps = span ? math::checkedDiv(*span, *step) : span;
+    if (!steps) {
+        return std::nullopt;
+    }
+    track.positions = std::max<std::int64_t>(0, math::floor(*steps));
+    return track;
+}
+
+}  // namespace
 
 std::string resultText(FormSession const& session) {
     if (std::exception_ptr const error = session.lastError()) {
@@ -241,21 +319,35 @@ ui::Node scalarControl(FormSession& session, FieldState& state) {
         return dateInput(true);
     }
     if (spec.kind == FieldKind::Slider) {
-        return ui::slider(ui::Slider{
-            .value =
-                [field] {
-                    std::string_view const text = trim(field->text().get());
-                    std::int64_t value = field->spec().sliderMin;
-                    std::from_chars(std::to_address(text.begin()), std::to_address(text.end()), value);
-                    return value;
-                },
-            .minimum = spec.sliderMin,
-            .maximum = spec.sliderMax,
-            .step = spec.sliderStep,
-            .onChange = [field](std::int64_t value) { field->text().set(std::to_string(value)); },
-            .field = fieldState(field),
-            .common = controlCommon(field),
-        });
+        if (auto const track = sliderTrack(spec)) {
+            if (track->integral) {
+                return ui::slider(ui::Slider{
+                    .value =
+                        [field, start = track->minimum.numerator] {
+                            std::string_view const text = trim(field->text().get());
+                            std::int64_t value = start;
+                            std::from_chars(std::to_address(text.begin()), std::to_address(text.end()), value);
+                            return value;
+                        },
+                    .minimum = track->minimum.numerator,
+                    .maximum = track->maximum.numerator,
+                    .step = track->step.numerator,
+                    .onChange = [field](std::int64_t value) { field->text().set(std::to_string(value)); },
+                    .field = fieldState(field),
+                    .common = controlCommon(field),
+                });
+            }
+            return ui::slider(ui::Slider{
+                .value = [field, drawn = *track] { return drawn.positionOf(field->text().get()); },
+                .minimum = 0,
+                .maximum = track->positions,
+                .step = 1,
+                .onChange = [field,
+                             drawn = *track](std::int64_t position) { field->text().set(drawn.valueAt(position)); },
+                .field = fieldState(field),
+                .common = controlCommon(field),
+            });
+        }
     }
     return textInput(ui::TextInputMode::SingleLine);
 }

@@ -4,6 +4,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <morph/core/registry.hpp>
+#include <morph/forms/engine/field_model.hpp>
+#include <morph/forms/engine/values.hpp>
 #include <morph/forms/forms.hpp>
 #include <morph/forms/widget_hints.hpp>
 #include <optional>
@@ -320,4 +322,28 @@ TEST_CASE("Forms::SchemaJson::WidgetOverrideInteropsWithRealFieldMeta", "[forms]
     CHECK(schema.contains(R"("x-max":10)"));
     CHECK(schema.contains(R"("x-step":1)"));
     CHECK(schema.contains(R"("x-widget":"radio")"));
+}
+
+// The track the emitter writes is the track the forms engine reads, for an integer and a floating `Ranged` alike, and
+// a value on a fractional track encodes as the number typed.
+TEST_CASE("Forms::SchemaJson::RangedTrackReachesTheFormsEngine", "[forms][widget-hints][forms-engine]") {
+    auto const model =
+        morph::forms::FormModel::fromSchema("WH_MixedRanged", morph::forms::schemaJson<WHMixedRangedAction>());
+    REQUIRE(model.has_value());
+    auto const* const count = model->find("count");
+    auto const* const ratio = model->find("ratio");
+    REQUIRE(count != nullptr);
+    REQUIRE(ratio != nullptr);
+    REQUIRE(count->kind == morph::forms::FieldKind::Slider);
+    REQUIRE(ratio->kind == morph::forms::FieldKind::Slider);
+    CHECK(count->sliderMin == "0");
+    CHECK(count->sliderMax == "100");
+    CHECK(count->sliderStep == "5");
+    CHECK(ratio->sliderMin == "0.5");
+    CHECK(ratio->sliderMax == "2.5");
+    CHECK(ratio->sliderStep == "0.5");
+    auto const encoded = morph::forms::encodeScalar(*ratio, "1.5", 0, morph::forms::ValueContext{});
+    REQUIRE(encoded.has_value());
+    REQUIRE(encoded->has_value());
+    CHECK((*encoded)->json == "1.5");
 }
