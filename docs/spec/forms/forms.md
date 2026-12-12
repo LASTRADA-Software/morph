@@ -2624,7 +2624,11 @@ among the `type` names for an optional, `oneOf` of `const` for an enum, and `$re
   `$defs` when it is used twice; a type that moved reports nothing. The same holds wherever a schema is compared: the
   values of a keyword in no table are compared with every `$ref` followed, never as text.
 - **Each `$ref` is followed once per path**: a reference already followed on the way down stands for a recursive type
-  and is not entered again, so a recursive type terminates.
+  and is not entered again, so a recursive type terminates. When both sides of a pair reach such a reference, the pair
+  is not compared further. When only one side does, that side is read through its definition once more and compared
+  with the other's shape, so a property that becomes, or stops being, a recursive type reports its retype, and a
+  recursive type against the same shape written out one level reports nothing. Such a pair is compared once, like a
+  shared definition, so two sides that repeat at alternating depths still terminate.
 - **A definition reached by several paths is compared once.** Two resolved definitions (one from each schema) are
   compared the first time a path reaches the pair, and its changes are reported under that first path (`/a/x`, not
   also `/b/x`). This keeps a chain of definitions that each use the next twice linear rather than exponential.
