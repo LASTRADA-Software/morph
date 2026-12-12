@@ -744,10 +744,12 @@ public:
     ::morph::async::Completion<::morph::exec::detail::ModelId> bindModel(detail::BindRequest request,
                                                                          ::morph::exec::IExecutor& cbExec) override {
         note("SynchronousBackendAdapter::bindModel");
-        return dispatch(cbExec, [request = std::move(request)](detail::IBackend& inner,
-                                                               ::morph::exec::IExecutor& replyExec) mutable {
-            return inner.bindModel(std::move(request), replyExec);
-        });
+        return dispatch(
+            cbExec,
+            [request = std::move(request)](detail::IBackend& inner, ::morph::exec::IExecutor& replyExec) mutable {
+                return inner.bindModel(std::move(request), replyExec);
+            },
+            Unclaimed::release);
     }
 
     /// @brief Files an already-live instance under a key without blocking the caller.
@@ -761,10 +763,12 @@ public:
     ::morph::async::Completion<::morph::exec::detail::ModelId> promoteModel(
         detail::PromoteRequest request, ::morph::exec::IExecutor& cbExec) override {
         note("SynchronousBackendAdapter::promoteModel");
-        return dispatch(cbExec, [request = std::move(request)](detail::IBackend& inner,
-                                                               ::morph::exec::IExecutor& replyExec) mutable {
-            return inner.promoteModel(std::move(request), replyExec);
-        });
+        return dispatch(
+            cbExec,
+            [request = std::move(request)](detail::IBackend& inner, ::morph::exec::IExecutor& replyExec) mutable {
+                return inner.promoteModel(std::move(request), replyExec);
+            },
+            Unclaimed::keep);
     }
 
     /// @brief Records the caller's owner. Not forwarded: the wrapped backend's
@@ -871,7 +875,10 @@ public:
     /// here before the promise is rejected: a bind still queued sees it when it
     /// reaches the head of the strand and never reaches the wrapped backend, so
     /// no instance is created that nothing will deregister. A bind already
-    /// running on the strand cannot be recalled; its completion stays rejected.
+    /// running on the strand cannot be recalled; its completion stays rejected,
+    /// and the instance it goes on to create is deregistered on the strand when
+    /// its answer arrives, since the caller, told the bind failed, will never
+    /// release it.
     /// The wrapped backend's own pending calls are cancelled on the strand, in
     /// order with everything queued before this call.
     /// @param exc Exception delivered to every still-pending completion, this
@@ -928,6 +935,14 @@ public:
     }
 
 private:
+    /// @brief What `dispatch` does with an id its caller was told it would not get.
+    enum class Unclaimed : std::uint8_t {
+        /// The call created the instance (a bind): nothing else will release it, so it is deregistered.
+        release,
+        /// The call named an instance the caller already holds (a promote): it is the caller's to release.
+        keep,
+    };
+
     /// @brief One queued bind: its promise and its cancellation flag.
     ///
     /// The strand task holds the only `shared_ptr` to this record; `_pending`
@@ -994,25 +1009,44 @@ private:
     /// attached to there, by a task posted from the strand: its owner is the
     /// caller's, which runs one task at a time, while the strand is not an
     /// executor that answer could be delivered on.
-    /// @tparam Op    Callable taking `detail::IBackend&` and the executor its
-    ///               `Completion<ModelId>` is to be delivered on, and returning it.
-    /// @param cbExec Executor the continuation is delivered on.
-    /// @param op     The call to run on the strand.
+    ///
+    /// An answer that arrives after `cancelPending` rejected the caller is an
+    /// id nobody will receive. When @p unclaimed says the call created it, it
+    /// is deregistered on the strand, through `_alive`: @p cbExec is the
+    /// caller's owner, which is also where this adapter is destroyed, so the
+    /// check and the post cannot race the destructor.
+    /// @tparam Op       Callable taking `detail::IBackend&` and the executor its
+    ///                  `Completion<ModelId>` is to be delivered on, and returning it.
+    /// @param cbExec    Executor the continuation is delivered on.
+    /// @param op        The call to run on the strand.
+    /// @param unclaimed What to do with an id answered after the caller was rejected.
     /// @return A `Completion` settled by @p op's outcome.
     template <typename Op>
-    ::morph::async::Completion<::morph::exec::detail::ModelId> dispatch(::morph::exec::IExecutor& cbExec, Op op) {
+    ::morph::async::Completion<::morph::exec::detail::ModelId> dispatch(::morph::exec::IExecutor& cbExec, Op op,
+                                                                        Unclaimed unclaimed) {
         using Settled = ::morph::async::Completion<::morph::exec::detail::ModelId>;
         auto [completion, promise] = Settled::makeSettleable(&cbExec);
         auto pending = std::make_shared<PendingControl>(std::move(promise));
         trackPending(pending);
-        post([pending, op = std::move(op), replyExec = &cbExec](detail::IBackend& inner) mutable {
+        std::weak_ptr<void> alive = _alive;
+        post([this, pending, op = std::move(op), replyExec = &cbExec, unclaimed,
+              alive = std::move(alive)](detail::IBackend& inner) mutable {
             if (pending->cancelled.load(std::memory_order_acquire)) {
                 return;
             }
             try {
                 auto answer = std::make_shared<Settled>(op(inner, *replyExec));
-                replyExec->post([pending, answer] {
-                    answer->then([pending](::morph::exec::detail::ModelId mid) { pending->promise.resolve(mid); })
+                replyExec->post([this, pending, answer, unclaimed, alive] {
+                    answer
+                        ->then([this, pending, unclaimed, alive](::morph::exec::detail::ModelId mid) {
+                            if (pending->cancelled.load(std::memory_order_acquire)) {
+                                if (unclaimed == Unclaimed::release && mid.v != 0U && !alive.expired()) {
+                                    post([mid](detail::IBackend& wrapped) { wrapped.deregisterModel(mid); });
+                                }
+                                return;
+                            }
+                            pending->promise.resolve(mid);
+                        })
                         .onError([pending](const std::exception_ptr& failure) { pending->promise.reject(failure); });
                 });
             } catch (...) {
@@ -1054,6 +1088,8 @@ private:
     std::vector<std::weak_ptr<PendingControl>> _pending;
     // Size at which `trackPending` next sweeps `_pending`.
     std::size_t _compactAt = kPendingCompactFloor;
+    // Expires with the adapter; an answer delivered after that releases nothing through it.
+    std::shared_ptr<void> _alive = std::make_shared<int>(0);
 };
 
 /// @brief In-process backend that executes model actions on a thread pool strand.

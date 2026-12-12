@@ -15,7 +15,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <morph/core/detail/saturating_deadline.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/io_loop.hpp>
 #include <morph/core/timeout_scheduler.hpp>
@@ -381,4 +383,60 @@ TEST_CASE("TimeoutScheduler: on a caller-driven loop, a callback fires in the dr
     CHECK(fired);
     CHECK(where == std::this_thread::get_id());
     CHECK_FALSE(cancelledFired);
+}
+
+TEST_CASE("saturatingDeadline: a deadline at or past the clock's range is its end, one inside it is exact",
+          "[timeout_scheduler]") {
+    using morph::async::detail::saturatingDeadline;
+    using Nanos = std::chrono::time_point<std::chrono::steady_clock, std::chrono::nanoseconds>;
+    using Seconds = std::chrono::time_point<std::chrono::steady_clock, std::chrono::seconds>;
+    constexpr std::int64_t kMaxNanos = INT64_MAX;  // 9223372036854775807
+
+    Nanos const epoch{};
+    CHECK(saturatingDeadline(epoch, std::chrono::milliseconds::max()) == Nanos::max());
+    CHECK(saturatingDeadline(epoch, std::chrono::years{300}) == Nanos::max());
+    CHECK(saturatingDeadline(epoch, std::chrono::years{200}).time_since_epoch().count() == 6311390400000000000);
+    CHECK(saturatingDeadline(epoch, std::chrono::milliseconds{1500}).time_since_epoch().count() == 1500000000);
+
+    // 5 ms of room left: one below the bound is exact, the bound and one past it are the end of the range.
+    Nanos const late{std::chrono::nanoseconds{kMaxNanos - 5000000}};
+    CHECK(saturatingDeadline(late, std::chrono::milliseconds{4}).time_since_epoch().count() == kMaxNanos - 1000000);
+    CHECK(saturatingDeadline(late, std::chrono::milliseconds{5}) == Nanos::max());
+    CHECK(saturatingDeadline(late, std::chrono::milliseconds{6}) == Nanos::max());
+
+    CHECK(saturatingDeadline(epoch, std::chrono::milliseconds::min()) == Nanos::min());
+    CHECK(saturatingDeadline(epoch, std::chrono::milliseconds{-3}).time_since_epoch().count() == -3000000);
+
+    // Before the epoch the bounds trade places: 5 ms of room is left below, and the whole range above.
+    constexpr std::int64_t kMinNanos = INT64_MIN;  // -9223372036854775808
+    Nanos const early{std::chrono::nanoseconds{kMinNanos + 5000000}};
+    CHECK(saturatingDeadline(early, std::chrono::milliseconds{-4}).time_since_epoch().count() == kMinNanos + 1000000);
+    CHECK(saturatingDeadline(early, std::chrono::milliseconds{-5}) == Nanos::min());
+    CHECK(saturatingDeadline(early, std::chrono::milliseconds{-6}) == Nanos::min());
+    CHECK(saturatingDeadline(early, std::chrono::milliseconds{1500}).time_since_epoch().count() ==
+          kMinNanos + 1505000000);
+    CHECK(saturatingDeadline(early, std::chrono::milliseconds::max()) == Nanos::max());
+
+    // A delay finer than the clock: the clock's unit is the coarser, and the sum is truncated to it.
+    Seconds const coarse{};
+    CHECK(saturatingDeadline(coarse, std::chrono::nanoseconds::max()).time_since_epoch().count() == 9223372036);
+    CHECK(saturatingDeadline(coarse, std::chrono::nanoseconds::min()).time_since_epoch().count() == -9223372036);
+    CHECK(saturatingDeadline(Seconds::min() + std::chrono::seconds{1}, std::chrono::nanoseconds{-1500000000}) ==
+          Seconds::min());
+    CHECK(saturatingDeadline(Seconds::max() - std::chrono::seconds{1}, std::chrono::nanoseconds{1500000000}) ==
+          Seconds::max());
+}
+
+TEST_CASE("TimeoutScheduler: a delay past the clock's range never fires", "[timeout_scheduler]") {
+    TimeoutScheduler scheduler;
+    std::atomic<int> fired{0};
+    scheduler.schedule(std::chrono::milliseconds::max(), [&fired] { fired.fetch_add(1); });
+    scheduler.schedule(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::years{300}),
+                       [&fired] { fired.fetch_add(1); });
+    // A control that does fire, scheduled after them: once it has, the two before it were armed and are not due.
+    std::atomic<bool> control{false};
+    scheduler.schedule(20ms, [&control] { control = true; });
+    REQUIRE(waitFor([&] { return control.load(); }));
+    std::this_thread::sleep_for(50ms);
+    CHECK(fired.load() == 0);
 }

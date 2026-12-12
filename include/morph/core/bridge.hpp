@@ -526,11 +526,14 @@ public:
     /// @param exc The exception to deliver to the caller's `.onError`.
     void settleException(const std::exception_ptr& exc) override {
         MORPH_ZONE("BridgeSink::settleException");
-        if (settleOnce()) {
-            _pendingCalls->fetch_sub(1, std::memory_order_relaxed);
+        // First result wins, decided by the latch rather than by the state: a
+        // value `settleValue` claimed may still be on its way to the owner,
+        // with the state not yet set, and a failure arriving meanwhile -- a
+        // `cancelPending` from `switchBackend` -- must not overtake it.
+        if (!settleOnce()) {
+            return;
         }
-        // First result wins: a late failure after a settle is dropped by the
-        // state itself.
+        _pendingCalls->fetch_sub(1, std::memory_order_relaxed);
         this->setException(exc);
     }
 
@@ -3185,11 +3188,11 @@ inline void ActionExecuteRegistry::registerAction(std::string_view modelId, std:
                 // auto-detects a `bool validate() const` member and defaults to
                 // `true` for actions with no validator, so this is a no-op for
                 // unvalidated actions and a hard gate for validated ones. An invalid
-                // action resolves the completion through `setException` (a proper
-                // error reply upstream), never a bad execution.
+                // action resolves the completion through `setException` with the
+                // `ValidationError` every other path raises, never a bad execution.
                 if (!::morph::model::ActionValidator<Action>::ready(action)) {
-                    throw std::invalid_argument{"action failed validation: " +
-                                                std::string{::morph::model::ActionTraits<Action>::typeId()}};
+                    throw ::morph::model::ValidationError{::morph::model::ModelTraits<Model>::typeId(),
+                                                          ::morph::model::ActionTraits<Action>::typeId()};
                 }
                 handler
                     ->template execute<Action>(std::move(action))

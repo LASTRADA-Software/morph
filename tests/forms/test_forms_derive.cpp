@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <glaze/glaze.hpp>
 #include <memory>
+#include <morph/core/action_guard.hpp>
 #include <morph/core/bridge.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/forms/derive.hpp>
@@ -116,6 +117,25 @@ struct ConstTagged {
 inline const std::array<morph::forms::FieldMeta, 1> ConstTagged::fieldMetadata{
     morph::forms::derived<&ConstTagged::limit>()};
 
+// A derived member beside a validator: what every execution path prepares before the model runs.
+struct CheckedPick {
+    std::int64_t count = 0;
+    std::int64_t limit = 0;  // derived: the model's
+    static const std::array<morph::forms::FieldMeta, 1> fieldMetadata;
+    [[nodiscard]] bool validate() const { return count > 0; }
+};
+inline const std::array<morph::forms::FieldMeta, 1> CheckedPick::fieldMetadata{
+    morph::forms::derived<&CheckedPick::limit>()};
+struct CheckedPickModel {
+    static inline std::optional<CheckedPick> last{};
+    bool execute(CheckedPick const& pick) {
+        last = pick;
+        return true;
+    }
+};
+BRIDGE_REGISTER_MODEL(CheckedPickModel, "T_CheckedPicks")
+BRIDGE_REGISTER_ACTION(CheckedPickModel, CheckedPick, "T_CheckedPick")
+
 namespace {
 
 constexpr std::string_view kForged = R"({"boxes":[{"count":2,"perBox":3,"total":999,"limit":555}],"sum":999})";
@@ -200,6 +220,60 @@ TEST_CASE("derive: the in-process paths clear a derived member as the server doe
     static_cast<void>(morph::testing::awaitValueOn(rig.owner, boxes.executeJson("T_RecordBoxes", kForged)));
     CHECK(DeriveBoxModel::last.boxes.at(0).total == 6);
     CHECK(DeriveBoxModel::last.boxes.at(0).limit == 0);
+}
+
+// One action through every path that runs it: the server's dispatch, the typed in-process call, the JSON in-process
+// call and the direct `executeChecked`. Each must prepare it the same way -- clear the derived member a caller sent,
+// and refuse a failed validator with `ValidationError`.
+TEST_CASE("derive: every execution path clears a derived member and reports a failed validator alike",
+          "[forms][derive]") {
+    LocalDeriveRig rig;
+    morph::bridge::BridgeHandler<CheckedPickModel> picks{rig.bridge, &rig.owner};
+    auto const viaDispatch = [](std::string_view body) {
+        auto holder = morph::model::detail::defaultRegistry().create("T_CheckedPicks");
+        morph::model::detail::defaultDispatcher().dispatch("T_CheckedPicks", "T_CheckedPick", *holder, body);
+    };
+    auto const viaExecute = [&](CheckedPick const& pick) {
+        static_cast<void>(morph::testing::awaitValueOn(rig.owner, picks.execute(pick)));
+    };
+    auto const viaExecuteJson = [&](std::string_view body) {
+        static_cast<void>(morph::testing::awaitValueOn(rig.owner, picks.executeJson("T_CheckedPick", body)));
+    };
+    auto const viaExecuteChecked = [](CheckedPick const& pick) {
+        CheckedPickModel model;
+        static_cast<void>(morph::model::executeChecked(model, pick));
+    };
+
+    SECTION("a forged derived member is cleared") {
+        CheckedPick const forged{.count = 3, .limit = 555};
+        std::string_view const body = R"({"count":3,"limit":555})";
+        CheckedPickModel::last.reset();
+        viaDispatch(body);
+        REQUIRE(CheckedPickModel::last.has_value());
+        CHECK(CheckedPickModel::last->limit == 0);
+        CheckedPickModel::last.reset();
+        viaExecute(forged);
+        REQUIRE(CheckedPickModel::last.has_value());
+        CHECK(CheckedPickModel::last->limit == 0);
+        CheckedPickModel::last.reset();
+        viaExecuteJson(body);
+        REQUIRE(CheckedPickModel::last.has_value());
+        CHECK(CheckedPickModel::last->limit == 0);
+        CheckedPickModel::last.reset();
+        viaExecuteChecked(forged);
+        REQUIRE(CheckedPickModel::last.has_value());
+        CHECK(CheckedPickModel::last->limit == 0);
+    }
+    SECTION("a failed validator is a ValidationError, and the model never runs") {
+        CheckedPick const invalid{.count = 0, .limit = 0};
+        std::string_view const body = R"({"count":0,"limit":0})";
+        CheckedPickModel::last.reset();
+        CHECK_THROWS_AS(viaDispatch(body), morph::model::ValidationError);
+        CHECK_THROWS_AS(viaExecute(invalid), morph::model::ValidationError);
+        CHECK_THROWS_AS(viaExecuteJson(body), morph::model::ValidationError);
+        CHECK_THROWS_AS(viaExecuteChecked(invalid), morph::model::ValidationError);
+        CHECK_FALSE(CheckedPickModel::last.has_value());
+    }
 }
 
 // Mutations: the `meta->derived` skip removed from allFieldBoundsSatisfied (the dispatch is refused); removed from

@@ -631,9 +631,35 @@ struct Context {
 
 #endif
 
+#if MORPH_QUANTITY_PROVENANCE
+namespace detail {
+
+/// @brief @p node, when it records @p payload; null when it records another value.
+///
+/// A derivation is only meaningful for the value it produced. The payload is public and decoded straight from the
+/// wire, so it can be replaced without the node that described the old one being replaced too; from then on the
+/// node describes a value the quantity no longer holds. Such a quantity is treated as one with no derivation -- a
+/// value taken as it is -- by `equation()` and by every operation that records it as an operand.
+/// @param node    The recorded derivation; may be null.
+/// @param payload The value it should lead to.
+/// @return @p node if its recorded value and decimal places are @p payload's, else null.
+[[nodiscard]] inline std::shared_ptr<ASTNode> agreeingNode(const std::shared_ptr<ASTNode>& node,
+                                                           const std::optional<morph::math::Rational>& payload) {
+    if (node == nullptr) {
+        return nullptr;
+    }
+    auto const& recorded = node->current.operation.empty() ? node->current.lhs : node->current.result;
+    bool const same = recorded.has_value() == payload.has_value() &&
+                      (!payload || (*recorded == *payload && recorded->decimalPlaces == payload->decimalPlaces));
+    return same ? node : nullptr;
+}
+
+}  // namespace detail
+#endif
+
 /// @cond INTERNAL
 #if MORPH_QUANTITY_PROVENANCE
-#define MORPH_Q_NODE(quantity) (quantity)._ctx.node
+#define MORPH_Q_NODE(quantity) ::morph::units::detail::agreeingNode((quantity)._ctx.node, (quantity).payload)
 // clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
 #define MORPH_Q_BUILD(out, op, lhsValue, rhsValue, resultValue, leftNode, rightNode) \
     do {                                                                             \
@@ -873,7 +899,7 @@ struct Quantity {
             node->name = std::move(label);
             node->current.lhs = payload;
             node->current.result = payload;
-            node->left = _ctx.node;
+            node->left = MORPH_Q_NODE(*this);
             out._ctx.node = std::move(node);
         }
 #endif

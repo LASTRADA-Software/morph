@@ -340,6 +340,25 @@ TEST_CASE("Quantity::zero-decimal currency (declaredDecimals == 0)", "[quantity]
     CHECK(restored.value()->getDecimalPlaces() == DecimalPlaces{0});
 }
 
+// The display rounds half away from zero and toDouble must agree with it on the last digit. A value that is an
+// exact decimal half at the requested places is the only place two roundings can disagree, so every n/200 at two
+// places (each one such a tie when odd) is checked, against fixed expected values and against the display.
+TEST_CASE("Rational::toDouble agrees with the decimal display on every exact half", "[quantity][format][rational]") {
+    using morph::units::detail::formatRationalDecimal;
+    Rational const above{Numerator{201}, Denominator{200}, DecimalPlaces{2}};  // 1.005
+    CHECK(formatRationalDecimal(above) == "1.01");
+    CHECK(above.toDouble() == 1.01);
+    CHECK(std::format("{:.2f}", above) == "1.01");
+    CHECK((-above).toDouble() == -1.01);
+    CHECK(Rational{Numerator{1}, Denominator{8}, DecimalPlaces{2}}.toDouble() == 0.13);  // 0.125, exact in binary
+    CHECK(Rational{Numerator{2001}, Denominator{2000}, DecimalPlaces{3}}.toDouble() == 1.001);  // 1.0005
+    for (std::int64_t n = -2000; n <= 2000; ++n) {
+        Rational const value{Numerator{n}, Denominator{200}, DecimalPlaces{2}};
+        INFO(n << "/200 displays as " << formatRationalDecimal(value));
+        CHECK(value.toDouble() == std::stod(formatRationalDecimal(value)));
+    }
+}
+
 TEST_CASE("formatRationalDecimal - exact decimal rendering (no double path)", "[quantity][format]") {
     using morph::units::detail::formatRationalDecimal;
 
@@ -604,6 +623,80 @@ TEST_CASE("equation() - unary negation of a sub-expression parenthesises", "[qua
     // Negating a sum parenthesises it; negating an atom does not.
     CHECK((-(a + b)).equation()[0] == R"(-("a" + "b"))");
     CHECK((-a).equation()[0] == R"(-"a")");
+}
+
+// Unary minus binds tighter than every binary operator, so a negated product or quotient keeps its parentheses:
+// without them `-a * b` would still mean the same, but on the right of `/` it would not (`e / -p * t`).
+TEST_CASE("equation() - a negated product or quotient keeps its parentheses wherever it stands",
+          "[quantity][equation]") {
+    auto e = KilowattHour::fromDouble(12.0).named("e");
+    auto p = Kilowatt::fromDouble(2.0).named("p");
+    auto t = Hours::fromDouble(3.0).named("t");
+    auto const quotient = e / -(p * t);
+    REQUIRE(quotient.hasValue());
+    CHECK(std::format("{}", quotient) == "-2");
+    CHECK(quotient.equation() == std::vector<std::string>{R"("e" / -("p" * "t"))", "    = 12 / -(2 * 3)", "    = -2"});
+    CHECK((-(p * t)).equation()[0] == R"(-("p" * "t"))");
+    CHECK(((-(p * t)) / t).equation()[0] == R"(-("p" * "t") / "t")");
+    auto u = KilowattHour::fromDouble(6.0).named("u");
+    CHECK((u / -(e / u)).equation()[0] == R"("u" / -("e" / "u"))");
+    CHECK((e - -(p * t)).equation()[0] == R"("e" - -("p" * "t"))");
+    CHECK((-(-p)).equation()[0] == R"(--"p")");
+}
+
+// A retag keeps the value and a rounding that changes nothing keeps it too; neither is a negation, and the derivation
+// above them still shows. A rounding that changes the value renders as the value it produced, as a conversion does.
+TEST_CASE("equation() - a retag or rounding step is not rendered as a negation", "[quantity][equation]") {
+    auto const a = Gram::fromDouble(3.0);
+    auto const b = Gram::fromDouble(4.0);
+    CHECK((a + b).equation() == std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    CHECK((a + b).withDecimalPlaces(DecimalPlaces{2}).equation() ==
+          std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    CHECK((a.roundedToDecimalPlaces(DecimalPlaces{1}) + b).equation() ==
+          std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    CHECK((a.atDeclaredPrecision() + b).equation() == std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    auto const c = Gram::fromDouble(3.14);
+    CHECK((c.roundedToDecimalPlaces(DecimalPlaces{1}) + b).equation() ==
+          std::vector<std::string>{"3.1 + 4", "    = 3.1 + 4", "    = 7.1"});
+    auto const named = Gram::fromDouble(3.0).named("a");
+    CHECK((named.withDecimalPlaces(DecimalPlaces{1}) - b).equation()[0] == R"("a" - 4)");
+}
+
+// A quantity whose payload is replaced from outside its arithmetic -- decoded into, or assigned -- holds a value its
+// recorded derivation does not lead to. It renders as that value, and arithmetic on it starts from that value.
+TEST_CASE("equation() - a payload replaced by a wire read or an assignment drops the derivation it no longer has",
+          "[quantity][equation]") {
+    SECTION("decoded into a quantity that had a derivation") {
+        Kilowatt power = Kilowatt::fromDouble(3.0) + Kilowatt::fromDouble(4.0);
+        REQUIRE(power.equation().size() == 3);
+        REQUIRE_FALSE(glz::read_json(power, R"({"num":5,"den":1,"dp":3})"));
+        CHECK(std::format("{}", power) == "5kW");
+        CHECK(power.equation() == std::vector<std::string>{"5"});
+        CHECK((power + Kilowatt::fromDouble(1.0)).equation() ==
+              std::vector<std::string>{"5 + 1", "    = 5 + 1", "    = 6"});
+    }
+    SECTION("decoded into a leaf") {
+        Kilowatt leaf = Kilowatt::fromDouble(3.0);
+        REQUIRE_FALSE(glz::read_json(leaf, R"({"num":5,"den":1,"dp":3})"));
+        CHECK(leaf.equation() == std::vector<std::string>{"5"});
+    }
+    SECTION("decoded into an empty quantity") {
+        Kilowatt fresh;
+        REQUIRE_FALSE(glz::read_json(fresh, R"({"num":5,"den":1,"dp":3})"));
+        CHECK(fresh.equation() == std::vector<std::string>{"5"});
+    }
+    SECTION("assigned to the payload directly") {
+        Kilowatt power = Kilowatt::fromDouble(3.0) + Kilowatt::fromDouble(4.0);
+        power.payload = Rational{Numerator{5}, Denominator{1}, DecimalPlaces{3}};
+        CHECK(power.equation() == std::vector<std::string>{"5"});
+    }
+    SECTION("decoded the same value it already held keeps its derivation") {
+        Kilowatt power = Kilowatt::fromDouble(3.0) + Kilowatt::fromDouble(4.0);
+        auto const written = glz::write_json(power);
+        REQUIRE(written.has_value());
+        REQUIRE_FALSE(glz::read_json(power, *written));
+        CHECK(power.equation() == std::vector<std::string>{"3 + 4", "    = 3 + 4", "    = 7"});
+    }
 }
 
 TEST_CASE("equation() - two reused values produce a two-line legend", "[quantity][equation]") {

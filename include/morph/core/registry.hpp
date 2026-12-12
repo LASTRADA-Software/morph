@@ -14,6 +14,7 @@
 #include <memory>
 #include <morph/export.hpp>
 #include <morph/util/rational.hpp>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -1575,6 +1576,18 @@ public:
     [[nodiscard]] bool contains(std::string_view modelId) const {
         detail::noteRegistryRead(this == &defaultRegistry());
         return _factories.contains(std::string{modelId});
+    }
+
+    /// @brief The model type registered under @p modelId.
+    /// @param modelId Model type-id.
+    /// @return The `Model` type `create(modelId)` builds, or `std::nullopt` when nothing is registered under it.
+    [[nodiscard]] std::optional<std::type_index> typeOf(std::string_view modelId) const {
+        detail::noteRegistryRead(this == &defaultRegistry());
+        auto const iter = _types.find(std::string{modelId});
+        if (iter == _types.end()) {
+            return std::nullopt;
+        }
+        return iter->second;
     }
 
     /// @brief Returns the process-level singleton registry.

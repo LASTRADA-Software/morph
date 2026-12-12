@@ -912,6 +912,65 @@ TEST_CASE("a shared handler re-pointing to a new key does not lose its slot to m
     REQUIRE(settle(exec, handler.execute(ShiPeek{})).value == 7);
 }
 
+TEST_CASE(
+    "a re-point at the model cap succeeds only when it frees the slot, and a refused one keeps the caller's hold",
+    "[shared-instances]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::backend::ServerConfig serverConfig;
+    serverConfig.limits = morph::backend::LimitPolicy{.maxLiveModels = 1};
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, serverConfig);
+    auto send = [&](const morph::wire::Envelope& envelope) {
+        return morph::wire::decode(server->handleInline(morph::wire::encode(envelope)));
+    };
+
+    SECTION("the caller is the shared instance's only holder: the re-point takes its slot") {
+        auto const first = send(morph::wire::makeRegisterShared("SHI_CounterModel", "1"));
+        REQUIRE(first.kind == "ok");
+        auto const repoint = send(morph::wire::makeAttach("SHI_CounterModel", "2", first.modelId));
+        CHECK(repoint.kind == "ok");
+        CHECK(repoint.modelId != first.modelId);
+        CHECK(send(morph::wire::makeInstances("SHI_CounterModel")).body == R"(["2"])");
+    }
+    SECTION("the caller holds a private instance: the re-point takes its slot") {
+        auto const first = send(morph::wire::makeRegister("SHI_CounterModel"));
+        REQUIRE(first.kind == "ok");
+        auto const repoint = send(morph::wire::makeAttach("SHI_CounterModel", "2", first.modelId));
+        CHECK(repoint.kind == "ok");
+        CHECK(send(morph::wire::makeInstances("SHI_CounterModel")).body == R"(["2"])");
+    }
+    SECTION("another client holds the caller's instance too: the re-point is refused and the hold kept") {
+        auto const first = send(morph::wire::makeRegisterShared("SHI_CounterModel", "1"));  // the caller
+        REQUIRE(first.kind == "ok");
+        auto const other = send(morph::wire::makeRegisterShared("SHI_CounterModel", "1"));  // another holder
+        REQUIRE(other.modelId == first.modelId);
+        auto const repoint = send(morph::wire::makeAttach("SHI_CounterModel", "2", first.modelId));
+        CHECK(repoint.kind + " " + repoint.message == "err too many models");
+        // The other holder lets go; the caller's hold is what keeps the instance alive.
+        REQUIRE(send(morph::wire::makeDeregister(first.modelId)).kind == "ok");
+        auto const again = send(morph::wire::makeRegisterShared("SHI_CounterModel", "1"));
+        REQUIRE(again.kind == "ok");
+        CHECK(again.modelId == first.modelId);
+    }
+    SECTION("the instance named is another connection's: the re-point frees no slot and is refused") {
+        auto const sendOn = [&](const morph::wire::Envelope& envelope, morph::backend::ConnectionId cid) {
+            morph::testing::WaitReply reply;
+            server->handle(morph::wire::encode(envelope), std::ref(reply), cid);
+            REQUIRE(reply.await());
+            return reply.env;
+        };
+        auto const owner = server->openConnection();
+        auto const caller = server->openConnection();
+        auto const first = sendOn(morph::wire::makeRegisterShared("SHI_CounterModel", "1"), owner);
+        REQUIRE(first.kind == "ok");
+        auto const repoint = sendOn(morph::wire::makeAttach("SHI_CounterModel", "2", first.modelId), caller);
+        CHECK(repoint.kind + " " + repoint.message == "err too many models");
+        CHECK(send(morph::wire::makeInstances("SHI_CounterModel")).body == R"(["1"])");
+        auto const again = sendOn(morph::wire::makeRegisterShared("SHI_CounterModel", "1"), owner);
+        REQUIRE(again.kind == "ok");
+        CHECK(again.modelId == first.modelId);
+    }
+}
+
 TEST_CASE("a throwing construction during attach's re-point never releases the old instance", "[shared-instances]") {
     // Discriminates the fix directly (unlike the maxLiveModels re-point test
     // above, which happens to pass under both the old and new ordering for

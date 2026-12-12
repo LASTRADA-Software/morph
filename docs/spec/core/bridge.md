@@ -243,6 +243,7 @@ Everything the forwarding would have done is a method on that class:
 |---|---|
 | The deadline is disarmed **first**, before any forwarding work, so a slow `onResult`/`publishResult` cannot give the timer a window to resolve the completion with `ClientTimeoutError` while the real result is in hand | `BridgeSink::settleOnce`, called at the top of both settle methods |
 | `pendingCalls()` is decremented on **exactly one** of two mutually-exclusive paths, whether or not the forwarding that follows then throws | `settleOnce`'s latch |
+| The first settle wins the caller's completion too: a failure arriving after the backend settled a value — a `cancelPending` from `switchBackend` while the value's owner-side delivery is still queued — is dropped, so the caller and the subscribers hear the same outcome | `settleOnce`'s latch, checked by `settleException` before it sets the state |
 | The bridge-side work a result triggers — `onResult` (a result-keyed action's promotion) and the subscription fan-out — runs on the owner, gated on the bridge's `CallbackToken`, before the value reaches the caller | `BridgeSink::settleValue` / `forward` |
 | The value forwarding is `try`/`catch`-guarded, so a throwing move of `R` reaches the error sink rather than the callback executor | `BridgeSink::forward` |
 | A throw out of the backend undoes both the pending count and the deadline | `BridgeSink::abandon`, routed through the same latch |
@@ -373,7 +374,9 @@ The constructor does the same with the (typically empty) initial session. See
 opt-in, client-side wall-clock bound on how long any subsequent `executeVia()`
 waits for a reply, measured from the call — a wait for the binding's bind
 included. Defaults to `std::chrono::milliseconds{0}` (disabled, and no extra
-thread). When enabled, each dispatch races the real reply against a
+thread). Any positive duration enables it, `milliseconds::max()` included: a
+deadline past the clock's range is clamped to its end, so it never fires rather
+than overflowing into the past. When enabled, each dispatch races the real reply against a
 `morph::async::detail::TimeoutScheduler` timer that resolves the pending
 `Completion` with `morph::backend::ClientTimeoutError` and requests stop on a
 Task handler's `StopSource`; whichever settles first wins, and the loser is
@@ -507,7 +510,8 @@ body:
   check below (so a validator inspecting a computed field sees the
   authoritative value). See [forms.md](../forms/forms.md).
 - **Validator enforcement.** `ActionValidator<Action>::ready(action)` is checked;
-  if it returns `false` the executor throws `std::invalid_argument` and the
+  if it returns `false` the executor throws `morph::model::ValidationError`,
+  the type every other dispatch path throws, and the
   completion resolves through `onError` (a proper error reply upstream) — the
   handler is never invoked with an invalid action, so this path checks what the
   other dispatch paths check. `ActionValidator::ready` auto-detects a
@@ -746,7 +750,7 @@ executor and invokes it. The executor `static_cast`s the `void*` back to
 `BridgeHandler<Model, Sharing>*`, deserializes the JSON body, applies the four
 normalisations listed under [`BridgeHandler<Model>`](#bridgehandlermodel)
 (precision reconciliation, bounds, computed-field recompute, and
-`ActionValidator<Action>::ready`, throwing `std::invalid_argument` on failure),
+`ActionValidator<Action>::ready`, throwing `ValidationError` on failure),
 calls `handler->execute<Action>()`, and serializes the result back to JSON.
 Throws `std::runtime_error` if no executor is registered for the key — which
 includes a correctly registered action requested with a sharing tag other than

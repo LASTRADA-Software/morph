@@ -43,11 +43,12 @@ inline void collectKey(ResultJson const& value, std::string_view keyField, std::
 
 /// @brief Appends the keys of the records held at a value that the path has reached.
 ///
-/// An object is one record when it has the key member, and otherwise a map whose values are records.
+/// An object is one record when it has the key member, and otherwise a map, whose values hold records
+/// the same ways: one, a list of them, or a further map.
 /// @param value The value at the end of a path.
 /// @param keyField The record's key member.
 /// @param out Where to append.
-// NOLINTNEXTLINE(misc-no-recursion): an array nests records to any depth, and the walk follows it.
+// NOLINTNEXTLINE(misc-no-recursion): arrays and maps nest records to any depth, and the walk follows them.
 inline void collectKeysAtLeaf(ResultJson const& value, std::string_view keyField, std::vector<glz::raw_json>& out) {
     if (value.is_array()) {
         for (auto const& element : value.get_array()) {
@@ -59,7 +60,7 @@ inline void collectKeysAtLeaf(ResultJson const& value, std::string_view keyField
             collectKey(value, keyField, out);
         } else {
             for (auto const& [name, entry] : members) {
-                collectKey(entry, keyField, out);
+                collectKeysAtLeaf(entry, keyField, out);
             }
         }
     }
@@ -68,7 +69,9 @@ inline void collectKeysAtLeaf(ResultJson const& value, std::string_view keyField
 /// @brief Walks the remaining path segments from @p value, then collects the keys found there.
 ///
 /// A vector or optional adds no segment, so an array is entered without consuming one. A map adds
-/// none either, so an object that lacks the next segment is searched through its values.
+/// none either, so an object is also searched through its values with the segment still unconsumed --
+/// even when it has a member of that name, which in a map is just an entry whose key spells the
+/// segment. A struct searched that way only over-notifies.
 /// @param value The current value.
 /// @param path The dot-joined member names; `""` is the value itself.
 /// @param keyField The record's key member.
@@ -95,7 +98,6 @@ inline void collectKeysAtPath(ResultJson const& value, std::string_view path, st
     auto const& members = value.get_object();
     if (auto const* const next = members.find(segment); next != members.end()) {
         collectKeysAtPath(next->second, rest, keyField, out);
-        return;
     }
     for (auto const& [name, entry] : members) {
         collectKeysAtPath(entry, path, keyField, out);
@@ -112,6 +114,21 @@ inline void addRecordChange(Changes& changes, std::string const& record,
                             std::optional<std::vector<glz::raw_json>> keys) {
     auto entry = std::ranges::find(changes.records, record, &RecordChange::record);
     if (entry == changes.records.end()) {
+        // The first change drops its repeats as a later one's merge does, in place and keeping each key's first
+        // occurrence, so the list it arrived in is filed as it is rather than copied into a new one.
+        if (keys) {
+            auto kept = keys->begin();
+            for (auto key = keys->begin(); key != keys->end(); ++key) {
+                auto const same = [&](glz::raw_json const& have) { return have.str == key->str; };
+                if (std::none_of(keys->begin(), kept, same)) {
+                    if (kept != key) {
+                        *kept = std::move(*key);
+                    }
+                    ++kept;
+                }
+            }
+            keys->erase(kept, keys->end());
+        }
         changes.records.push_back(RecordChange{.record = record, .keys = std::move(keys)});
         return;
     }

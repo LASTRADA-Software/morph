@@ -310,7 +310,10 @@ lets a peer ignore a field it does not understand.
   primary without tearing down and recreating it, returning the target
   `ModelId`. Semantically a `deregister` + `register` pair, made atomic so a
   re-pointing handler cannot lose its slot to `LimitPolicy::maxLiveModels` in
-  between.
+  between. Atomic both ways: when the target must be created, admission counts
+  the slot the caller's release would free (it frees one only when the caller
+  holds the last reference to its current instance), and a re-point refused at
+  the cap releases nothing, so the caller still holds the instance it had.
 - **The `assign` request.** Files an already-live, still-anonymous `modelId`
   under a primary key, in place. This is what makes a result-sourced key work
   without losing state: an action that creates its own entity runs on a
@@ -327,6 +330,11 @@ lets a peer ignore a field it does not understand.
   created for that key and told so once, permanently, via
   `IModelHolder::attachIdentity` — so `assign` leaves it alone too rather than
   handing later attachers a model that identifies itself as a different entity.
+  The instance must also be of the key's model type: an `assign` naming
+  another type's key (or an unregistered one) is refused with an `err` and
+  files nothing, because a key resolves to its type's model, and an instance
+  of another type under it would fail every action that type sends while
+  holding the key against the real instance.
 - **The `instances` request.** Takes a model type id, replies with the live
   primary keys for it. Subject to `authorize` like any other request; see below.
 
@@ -408,7 +416,12 @@ authorizer silently defeat the feature:
 
 - **A shared instance is ownerless.** Its `ownerPrincipal` is empty, so the
   standard policy admits every principal, and gating access to it is the job of
-  `authorize` (per model type and action) or of the model itself.
+  `authorize` (per model type and action) or of the model itself. That holds
+  for an instance `assign` files as well: it was registered privately, with its
+  creator as owner, and filing it under a key clears that owner, so a key
+  reached through a result-keyed create admits the same principals as one a
+  shared register created. Only a caller the owner check admits can file it
+  (below).
 - **`authorizeRegister` still gates creation.** An authorizer that refuses
   `register` for a model type refuses it whether or not the request is shared.
 - **`attach` and `assign` are gated by `authorizeRegister` too**, the same
@@ -416,6 +429,15 @@ authorizer silently defeat the feature:
   creating it (`register`, `attach`) or by promoting one already live
   (`assign`) — is bounds-checked identically; there is no path that reaches
   the directory without it.
+- **`assign` also checks the instance it files.** It names a live instance by
+  id, and filing that instance under a key lets every later attacher reach it
+  and keeps it alive past its creator, so the server asks
+  `authorizeInstance(session, typeId, {}, modelId, ownerPrincipal)` first, as
+  `execute` and `deregister` do; a refusal replies `err "unauthorized"` and
+  files nothing. A scoped connection, besides, files only an instance it holds
+  a reference to: an id learned elsewhere is not enough, even under an
+  authorizer that records no owners. That case files nothing and replies `ok`,
+  like the other no-op cases above.
 - **`instances` is gated by `authorize`** for the model type with an empty
   action id, so an authorizer can refuse enumeration without refusing use. It
   leaks the set of live keys to anyone permitted to call it, which is a

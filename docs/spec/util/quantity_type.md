@@ -288,8 +288,8 @@ exact as the wire and journal codecs, which serialise the int64
 
 **Rounding rule.** A non-terminating quotient (or one whose denominator does not
 divide `10^DecimalPlaces`) is rounded **half away from zero** at the runtime
-`DecimalPlaces` — the same rule `Rational::toDouble`'s `std::round` uses, so
-display and `toDouble` agree on the last digit. The test is exact integer math:
+`DecimalPlaces` — the same rule `Rational::toDouble` rounds by, exactly and
+before it converts, so display and `toDouble` agree on the last digit. The test is exact integer math:
 after producing `DecimalPlaces` digits, the truncated result rounds up when
 `2 · remainder ≥ denominator`. The rounding carry propagates through the
 fractional digits and, when it reaches the top, into the integer part
@@ -383,7 +383,12 @@ rounded one, so `equation()` — and any `std::format` output that walks the
 chain — would print a value inconsistent with what the call actually returned.
 A fresh node records the real operation (`"retag decimal places"` /
 `"round to decimal places"`) against the input node, keeping the derivation
-and the returned value in agreement.
+and the returned value in agreement. `equation()` writes a retag, and a
+rounding that left the value as it was, as their operand — neither changes a
+value, so neither has anything to show, and neither is a negation. A rounding
+that changed the value is written as the value it produced, an atom exactly
+like a conversion, since its operand's digits would no longer lead to the
+result line.
 
 ## Provenance — a build-time toggle, on by default
 
@@ -514,7 +519,10 @@ so a caller emits them verbatim), in this fixed order:
    both **precedence** (a sum under a `*`/`/`) and **associativity** (the
    right side of the non-associative `-` and `/`: `a - (b + c)`, `a / (b * c)`
    stay parenthesised, while the left-associative `a - b - c` and `a * b * c`
-   do not). No leading indent and no `=`.
+   do not). A unary minus binds tighter than every binary operator, so it
+   parenthesises any operand with one at its top — `-(a * b)`, `-(a + b)`,
+   while `-"a"` stays bare — and the result needs no parentheses of its own:
+   `e / -(p * t)`. No leading indent and no `=`.
 2. **Substitution** — element `[1]` — the same expression with every symbol and
    placeholder replaced by its value — `2 * 3 * 0.3 - 1.8 * 0.3 + 0.1`. Returned
    as a continuation line: indented and prefixed `= `.
@@ -631,7 +639,12 @@ substitution/result/legend lines):
 - an **engaged value with no recorded derivation node** — one materialised
   directly (the wire codec writing `payload`, or direct assignment to the public
   `payload` member), bypassing the value constructors that call `recordLeaf()` →
-  its formatted value;
+  its formatted value. That includes a quantity that **had** a derivation when
+  its payload was replaced that way: a node counts only while the value it
+  records (its leaf value, or its step's result) and that value's decimal
+  places are the payload's. Once they differ the node describes a value the
+  quantity no longer holds, so `equation()` ignores it, and an operation that
+  takes the quantity as an operand records it as a value with no derivation;
 - a value whose **root is a bare unit conversion** (a `static_cast` / implicit
   conversion never further operated on, and left unnamed) → its formatted
   (converted) value — a lone `convert` node is treated as an atom;

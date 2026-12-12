@@ -791,6 +791,35 @@ TEST_CASE("derive_walks_arrays_and_wrappers_before_the_path_ends", "[push][recor
     CHECK(updatedKeys(resolved, R"({"rows":{"a":{"n":1},"b":5,"c":{"id":4}}})") == std::vector<std::string>{"4"});
 }
 
+// A map adds no segment to a record's path, so a map key can spell the path's next member name. Such an entry is
+// still one of the map's values: the walk must not take it for the member and stop there.
+TEST_CASE("derive_reaches_every_map_value_when_a_map_key_equals_the_next_segment", "[push][records]") {
+    auto const resolved = rowsAt("groups.rows");
+    auto const sortedKeys = [&](std::string_view result) {
+        auto keys = updatedKeys(resolved, result);
+        std::ranges::sort(keys);
+        return keys;
+    };
+    CHECK(sortedKeys(R"({"groups":{"g1":{"rows":[{"id":1}]},"g2":{"rows":[{"id":2}]}}})") ==
+          std::vector<std::string>{"1", "2"});
+    CHECK(sortedKeys(R"({"groups":{"rows":{"rows":[{"id":1}]},"g2":{"rows":[{"id":2}]}}})") ==
+          std::vector<std::string>{"1", "2"});
+    CHECK(sortedKeys(R"({"groups":{"g1":{"rows":[{"id":1}]},"rows":{"rows":[{"id":2}]}}})") ==
+          std::vector<std::string>{"1", "2"});
+}
+
+// A record held at the end of its path through a map, whatever the map's values are: a record, a list of records,
+// or a further map of them.
+TEST_CASE("derive_names_the_rows_of_a_map_whatever_its_values_hold", "[push][records]") {
+    auto const resolved = rowsAt("rows");
+    CHECK(updatedKeys(resolved, R"({"rows":{"a":{"id":1},"b":{"id":2}}})") == std::vector<std::string>{"1", "2"});
+    CHECK(updatedKeys(resolved, R"({"rows":{"a":[{"id":1}],"b":[{"id":2},{"id":3}]}})") ==
+          std::vector<std::string>{"1", "2", "3"});
+    CHECK(updatedKeys(resolved, R"({"rows":{"a":{"x":{"id":1}},"b":{"y":[{"id":2}]}}})") ==
+          std::vector<std::string>{"1", "2"});
+    CHECK(updatedKeys(resolved, R"({"rows":{"a":[],"b":[[{"id":4}]]}})") == std::vector<std::string>{"4"});
+}
+
 // Mutation: append keys without the duplicate check, or let keys narrow a whole-type change.
 TEST_CASE("record_changes_merge_keys_and_whole_types", "[push][records]") {
     Changes changes;
@@ -804,6 +833,22 @@ TEST_CASE("record_changes_merge_keys_and_whole_types", "[push][records]") {
     CHECK_FALSE(changes.records[0].keys.has_value());
     morph::effects::detail::addRecordChange(changes, "S", rawKeys({"1"}));
     CHECK(changes.records.size() == 2);
+    // A whole-type change filed first is not narrowed by keys merged into it later.
+    morph::effects::detail::addRecordChange(changes, "T", std::nullopt);
+    REQUIRE(changes.records.size() == 3);
+    CHECK_FALSE(changes.records[2].keys.has_value());
+    morph::effects::detail::addRecordChange(changes, "T", rawKeys({"5"}));
+    CHECK_FALSE(changes.records[2].keys.has_value());
+}
+
+// "Keys are not repeated", on both branches: the first change for a record, and a merge into one already there.
+TEST_CASE("record_changes_never_repeat_a_key", "[push][records]") {
+    Changes changes;
+    morph::effects::detail::addRecordChange(changes, "R", rawKeys({"1", "1", "2", "1"}));
+    REQUIRE(changes.records.size() == 1);
+    CHECK(keyTexts(changes.records[0]) == std::vector<std::string>{"1", "2"});
+    morph::effects::detail::addRecordChange(changes, "R", rawKeys({"3", "3", "2"}));
+    CHECK(keyTexts(changes.records[0]) == std::vector<std::string>{"1", "2", "3"});
 }
 
 // Mutation: compare instances by model type alone — a second instance of the same model is lost.

@@ -102,8 +102,9 @@ struct Instance {
     /// @brief Recorded owner principal, for `IAuthorizer::authorizeInstance`.
     ///
     /// Empty for an ownerless instance — which is every shared instance by
-    /// design (see `RemoteServer::acquireSharedInstance`) and every instance in
-    /// a `LocalBackend`, which has no authorizer.
+    /// design, whether created for its key (see
+    /// `RemoteServer::acquireSharedInstance`) or filed under it by `promote()`,
+    /// and every instance in a `LocalBackend`, which has no authorizer.
     std::string owner;
 
     /// @brief Number of outstanding attachments, or `0` for a private instance.
@@ -279,6 +280,11 @@ public:
         // attachments at all. The directory now references it, so it gets the
         // one attachment that reference stands for.
         inst.attachCount = 1;
+        // A shared instance is ownerless: every principal that attaches to the
+        // key must be able to use it, as with one a shared register created.
+        // Whether this caller may file it at all is the backend's check, made
+        // before it gets here.
+        inst.owner.clear();
         return true;
     }
 

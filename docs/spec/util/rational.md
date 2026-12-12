@@ -322,13 +322,19 @@ Rational-family operand must be present).
 | `toDouble(n)` | `double toDouble(uint32_t) const noexcept` | Converts to `double`, rounded to `n` decimal places. Falls back to unrounded conversion when `n > 18`. |
 
 **`toDouble` is a display/interop reading, never an exact path.** The
-implementation computes `double(numerator) / double(denominator)` *first*, then
-rounds the quotient to `n` decimal places (`std::round(raw * 10^n) / 10^n`).
-The division happens in IEEE-754 `double`, whose mantissa holds only 53 bits:
-any numerator or denominator beyond 2^53 (~9.0e15) is already rounded to the
-nearest representable `double` **before** the decimal rounding runs, so the
-result can differ from the exact rational even at magnitudes the `int64`
-components represent perfectly. Treat `toDouble` as the way to *show* or hand a
+implementation rounds the exact value to `n` decimal places first, in integer
+arithmetic and half away from zero (the decimal display's rule), giving
+`m / 10^n` with `m` exact, and then converts: `double(m) / double(10^n)`, one
+correctly rounded division while `m` is below 2^53.
+Rounding first is what keeps a tie a tie: `201/200` is `1.005` exactly but
+`1.00499…` as a `double`, so rounding the `double` quotient would give `1.00`
+where the display gives `1.01`. The conversion happens in IEEE-754 `double`,
+whose mantissa holds only 53 bits: past 2^53 (~9.0e15) the whole part and the
+fraction are converted separately, the whole part rounded to the nearest
+representable `double` as `double(numerator)` would be, so the result can
+differ from the exact rational at magnitudes the `int64` components represent
+perfectly. Below that, `toDouble(n)` is the `double` nearest the value the
+display shows at `n` places. Past 18 places it is the unrounded quotient. Treat `toDouble` as the way to *show* or hand a
 `Rational` to a floating-point consumer — never as a lossless round-trip. The
 exact value lives only in the `(numerator, denominator)` pair; the empty-spec
 `"{}"` format (`"n/d"`) and the wire codec are the exactness-preserving

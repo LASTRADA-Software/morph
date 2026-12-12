@@ -14,6 +14,7 @@
 #include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -62,10 +63,42 @@ namespace morph::units::detail {
     return node.current.operation.starts_with("convert");
 }
 
-/// @brief Whether a node renders as a single atom (leaf or conversion value).
+/// @brief The operation a unary minus records; the binary subtraction records the same token with two operands.
+inline constexpr std::string_view kNegateOperation = "-";
+
+/// @brief The operation `withDecimalPlaces` records: the tag changes, the value does not.
+inline constexpr std::string_view kRetagOperation = "retag decimal places";
+
+/// @brief The operation `roundedToDecimalPlaces` and `atDeclaredPrecision` record.
+inline constexpr std::string_view kRoundOperation = "round to decimal places";
+
+/// @brief Whether a node is a rounding step that changed the value.
+///
+/// Rendered as the value it produced, as a conversion is: written as its
+/// operand, the formula would no longer lead to the result line.
+/// @param node The node.
+/// @return `true` for a value-changing rounding.
+[[nodiscard]] inline bool isValueRoundingNode(const ASTNode& node) {
+    return node.current.operation == kRoundOperation && node.current.lhs != node.current.result;
+}
+
+/// @brief Whether a one-operand node is written as its operand: a retag, or a
+///        rounding that changed nothing. Neither alters the value, so neither
+///        has anything to show.
+/// @param node The node.
+/// @return `true` for a step rendered as its operand.
+[[nodiscard]] inline bool isTransparentNode(const ASTNode& node) {
+    return node.current.operation == kRetagOperation ||
+           (node.current.operation == kRoundOperation && !isValueRoundingNode(node));
+}
+
+/// @brief Whether a node renders as a single atom (leaf, conversion value or
+///        value-changing rounding).
 /// @param node The node.
 /// @return `true` when atomic.
-[[nodiscard]] inline bool isAtomNode(const ASTNode& node) { return isLeafNode(node) || isConversionNode(node); }
+[[nodiscard]] inline bool isAtomNode(const ASTNode& node) {
+    return isLeafNode(node) || isConversionNode(node) || isValueRoundingNode(node);
+}
 
 /// @brief The value a node contributes (leaf value, else the step result).
 /// @param node The node. Borrowed: the returned reference points into it, so it
@@ -303,12 +336,22 @@ struct EquationRenderer {
     }
 
     /// @brief Renders a unary-negation subexpression.
+    ///
+    /// Unary minus binds tighter than every binary operator, so any operand
+    /// with one at its top is parenthesised. The result is then an operand
+    /// `combine` never has to parenthesise; without the parentheses
+    /// `-(p * t)` would print as `-p * t`, which reads the same alone but
+    /// means something else on the right of `/`.
     /// @param operand Rendered operand.
     /// @return The combined rendering.
     [[nodiscard]] static Rendered combineUnary(const Rendered& operand) {
-        std::string const text = (operand.precedence <= 1) ? "-(" + operand.text + ")" : "-" + operand.text;
-        return Rendered{.text = text, .precedence = 3};
+        std::string const text =
+            (operand.precedence < kUnaryPrecedence) ? "-(" + operand.text + ")" : "-" + operand.text;
+        return Rendered{.text = text, .precedence = kUnaryPrecedence};
     }
+
+    /// @brief Precedence of a unary minus: above `*` and `/` (2), below an atom (100).
+    static constexpr int kUnaryPrecedence = 3;
 
     /// @brief The rendering of a node that stops the walk — a name, a `cK`
     ///        placeholder, a leaf value or a conversion result.
@@ -342,7 +385,7 @@ struct EquationRenderer {
         if (isLeafNode(*node)) {
             return Rendered{.text = formatOptional(node->current.lhs), .precedence = 100};
         }
-        if (isConversionNode(*node)) {
+        if (isConversionNode(*node) || isValueRoundingNode(*node)) {
             return Rendered{.text = formatOptional(node->current.result), .precedence = 100};
         }
         return std::nullopt;
@@ -397,7 +440,11 @@ struct EquationRenderer {
                 finished = Rendered{};
                 bool const hasRight = top.node->right || top.node->current.rhs.has_value();
                 if (!hasRight) {
-                    finished = combineUnary(top.left);
+                    // A one-operand step is a negation only when it records one;
+                    // the retag and rounding steps reaching here leave the value
+                    // as it was and are written as their operand.
+                    finished =
+                        top.node->current.operation == kNegateOperation ? combineUnary(top.left) : std::move(top.left);
                     stack.pop_back();
                     continue;
                 }
@@ -473,7 +520,10 @@ std::vector<std::string> Quantity<U, DeclaredDecimals>::equation(std::size_t max
     if (maxSteps == 0) {
         return {detail::formatOptional(payload)};
     }
-    const detail::ASTNode* root = _ctx.node.get();
+    // A payload replaced from outside -- decoded into, or assigned -- no longer matches its recorded derivation,
+    // and is shown as the value it is.
+    auto const derivation = MORPH_Q_NODE(*this);
+    const detail::ASTNode* root = derivation.get();
     if (root == nullptr) {
         return {detail::formatOptional(payload)};
     }
@@ -483,7 +533,7 @@ std::vector<std::string> Quantity<U, DeclaredDecimals>::equation(std::size_t max
     if (detail::isLeafNode(*root)) {
         return {detail::formatOptional(root->current.lhs)};
     }
-    if (detail::isConversionNode(*root)) {
+    if (detail::isConversionNode(*root) || detail::isValueRoundingNode(*root)) {
         return {detail::formatOptional(root->current.result)};
     }
 

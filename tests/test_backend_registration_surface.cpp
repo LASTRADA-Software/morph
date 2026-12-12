@@ -23,6 +23,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <future>
@@ -791,6 +792,167 @@ TEST_CASE(
     CHECK(okRan.load() == 0);
     CHECK(errRan.load() == 2);
     CHECK(inner->cancels.load() == 1);
+}
+
+namespace {
+
+/// @brief A `GatedBackend` that counts the instances released through it.
+struct ReleaseCountingGatedBackend : GatedBackend {
+    std::atomic<int> deregistered{0};
+    std::atomic<std::uint64_t> lastDeregistered{0};
+
+    void deregisterModel(ModelId mid) override {
+        lastDeregistered.store(mid.v);
+        deregistered.fetch_add(1);
+    }
+};
+
+}  // namespace
+
+TEST_CASE(
+    "morph::backend::SynchronousBackendAdapter: a control call cancelled while running releases only an instance it "
+    "created",
+    "[backend][registration-surface][threading]") {
+    morph::exec::ThreadPoolExecutor pool{1};
+    morph::exec::MainThreadExecutor callerExec;
+    auto inner = std::make_shared<ReleaseCountingGatedBackend>();
+    SynchronousBackendAdapter adapter{inner, pool};
+
+    std::function<ModelCompletion()> dispatchOne;
+    int expectReleased = 0;
+    SECTION("bind: the instance it created is released") {
+        dispatchOne = [&] {
+            return adapter.bindModel(
+                BindRequest{.typeId = std::string{kTypeId}, .factory = makeHolder, .contextKey = "ctx", .primary = {}},
+                callerExec);
+        };
+        expectReleased = 1;
+    }
+    SECTION("promote: the instance it names belongs to the caller and is kept") {
+        dispatchOne = [&] {
+            return adapter.promoteModel(
+                PromoteRequest{.mid = ModelId{7}, .typeId = std::string{kTypeId}, .primary = "key"}, callerExec);
+        };
+        expectReleased = 0;
+    }
+
+    std::atomic<int> okRan{0};
+    std::atomic<int> errRan{0};
+    dispatchOne().then([&](ModelId /*mid*/) { okRan.fetch_add(1); }).onError([&](const std::exception_ptr& /*exc*/) {
+        errRan.fetch_add(1);
+    });
+    REQUIRE(morph::testing::waitUntil([&] { return inner->entered.load() == 1; }));
+    adapter.cancelPending(std::make_exception_ptr(morph::backend::BridgeDestroyedError{}));
+    inner->letGo();
+
+    // Two probes queued behind the cancelled call. The strand and the caller's executor are both FIFO: the
+    // cancelled call's answer is delivered before the first probe's, so a release it queues on the strand is
+    // queued before the second probe is dispatched, and has run once that probe settles.
+    auto const probe = [&](std::string const& key) {
+        std::atomic<int> probeOk{0};
+        adapter
+            .promoteModel(PromoteRequest{.mid = ModelId{9}, .typeId = std::string{kTypeId}, .primary = key},
+                          callerExec)
+            .then([&](ModelId /*mid*/) { probeOk.fetch_add(1); });
+        REQUIRE(morph::testing::waitUntil([&] {
+            callerExec.runOnce();
+            return probeOk.load() == 1;
+        }));
+    };
+    probe("first");
+    probe("second");
+
+    CHECK(okRan.load() == 0);
+    CHECK(errRan.load() == 1);
+    CHECK(inner->deregistered.load() == expectReleased);
+    if (expectReleased == 1) {
+        CHECK(inner->lastDeregistered.load() == 2U);  // the id GatedBackend's bind returns
+    }
+}
+
+namespace {
+
+/// @brief A `ReleaseCountingGatedBackend` whose bind answers with no instance.
+struct NoInstanceGatedBackend : ReleaseCountingGatedBackend {
+    ModelId registerModelWithContext(const std::string& /*typeId*/,
+                                     std::function<std::unique_ptr<morph::model::detail::IModelHolder>()> /*factory*/,
+                                     std::string_view /*contextKey*/) override {
+        hold();
+        finished.fetch_add(1);
+        return ModelId{0};
+    }
+};
+
+}  // namespace
+
+TEST_CASE(
+    "morph::backend::SynchronousBackendAdapter: a bind cancelled while running whose answer names no instance "
+    "releases nothing",
+    "[backend][registration-surface][threading]") {
+    morph::exec::ThreadPoolExecutor pool{1};
+    morph::exec::MainThreadExecutor callerExec;
+    auto inner = std::make_shared<NoInstanceGatedBackend>();
+    SynchronousBackendAdapter adapter{inner, pool};
+
+    std::atomic<int> errRan{0};
+    adapter
+        .bindModel(
+            BindRequest{.typeId = std::string{kTypeId}, .factory = makeHolder, .contextKey = "ctx", .primary = {}},
+            callerExec)
+        .onError([&](const std::exception_ptr& /*exc*/) { errRan.fetch_add(1); });
+    REQUIRE(morph::testing::waitUntil([&] { return inner->entered.load() == 1; }));
+    adapter.cancelPending(std::make_exception_ptr(morph::backend::BridgeDestroyedError{}));
+    inner->letGo();
+
+    // As above: the cancelled answer is delivered before the probe's, and a release it queued would run on the strand
+    // before the one after the probe settles.
+    for (char const* const key : {"first", "second"}) {
+        std::atomic<int> probeOk{0};
+        adapter
+            .promoteModel(PromoteRequest{.mid = ModelId{9}, .typeId = std::string{kTypeId}, .primary = key},
+                          callerExec)
+            .then([&](ModelId /*mid*/) { probeOk.fetch_add(1); });
+        REQUIRE(morph::testing::waitUntil([&] {
+            callerExec.runOnce();
+            return probeOk.load() == 1;
+        }));
+    }
+
+    CHECK(errRan.load() == 1);
+    CHECK(inner->deregistered.load() == 0);
+}
+
+TEST_CASE(
+    "morph::backend::SynchronousBackendAdapter: a cancelled bind answered after the adapter is destroyed "
+    "releases nothing through it",
+    "[backend][registration-surface][threading]") {
+    morph::exec::ThreadPoolExecutor pool{1};
+    morph::exec::MainThreadExecutor callerExec;
+    auto inner = std::make_shared<ReleaseCountingGatedBackend>();
+    auto adapter = std::make_unique<SynchronousBackendAdapter>(inner, pool);
+
+    std::atomic<int> okRan{0};
+    std::atomic<int> errRan{0};
+    adapter
+        ->bindModel(
+            BindRequest{.typeId = std::string{kTypeId}, .factory = makeHolder, .contextKey = "ctx", .primary = {}},
+            callerExec)
+        .then([&](ModelId /*mid*/) { okRan.fetch_add(1); })
+        .onError([&](const std::exception_ptr& /*exc*/) { errRan.fetch_add(1); });
+    REQUIRE(morph::testing::waitUntil([&] { return inner->entered.load() == 1; }));
+    adapter->cancelPending(std::make_exception_ptr(morph::backend::BridgeDestroyedError{}));
+    inner->letGo();
+
+    // The destructor waits for the strand, so the bind has finished and its answer is queued on the caller's
+    // executor; delivering it now finds no adapter to release the instance through.
+    adapter.reset();
+    while (callerExec.runOnce()) {
+    }
+
+    CHECK(inner->finished.load() == 1);
+    CHECK(okRan.load() == 0);
+    CHECK(errRan.load() == 1);
+    CHECK(inner->deregistered.load() == 0);
 }
 
 // ── A synchronous verb re-entered from the control strand ───────────────────

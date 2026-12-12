@@ -371,6 +371,9 @@ private:
                       _rt->batch([&] {
                           _value.set(result);
                           _valueKey = _keys;
+                          if constexpr (kKeysComparable) {
+                              _valueFor = _current;
+                          }
                           _error.set(nullptr);
                           _pending.set(false);
                       });
@@ -384,11 +387,21 @@ private:
     }
 
     // Settles the current call with @p error. Every call in flight is for the current key, since a key change
-    // supersedes, so a value fetched under an earlier key belongs to a key the query no longer stands for.
+    // supersedes, so a value fetched under a key that is not the current one belongs to a key the query no longer
+    // stands for. With `==` on the key, "the current one" is a key that compares equal, however the query got back
+    // to it; without it, only the key taken last.
+    [[nodiscard]] bool valueIsForCurrentKey() const {
+        if constexpr (kKeysComparable) {
+            return _valueFor == _current;
+        } else {
+            return _valueKey == _keys;
+        }
+    }
+
     void fail(std::exception_ptr error) {
         _rt->batch([&] {
             _error.set(std::move(error));
-            if (_valueKey != _keys && _value.peek().has_value()) {
+            if (!valueIsForCurrentKey() && _value.peek().has_value()) {
                 _value.set(std::nullopt);
             }
             _pending.set(false);
@@ -423,9 +436,13 @@ private:
     Signal<std::optional<R>> _value;
     Signal<std::exception_ptr> _error;
     std::optional<A> _current;
+    // Whether keys are told apart by `==`, and can be kept to do so.
+    static constexpr bool kKeysComparable = kEqualityUsable<A> && std::is_copy_constructible_v<A>;
     // How many keys the query has taken, and which of them `_value` was fetched for.
     std::uint64_t _keys = 0;
     std::uint64_t _valueKey = 0;
+    // The key `_value` was fetched for, when keys compare; empty while there is no value.
+    std::optional<A> _valueFor;
     bool _keyed = false;
     QueryOptions _refresh;
     std::unique_ptr<Effect> _effect;

@@ -127,6 +127,7 @@ private:
 
     void notify() {
         detail::BatchScope const batch{core()};
+        core().noteSourceWrite();
         markObserversStale(detail::Colour::Dirty);
     }
 

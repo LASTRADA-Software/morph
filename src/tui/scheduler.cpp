@@ -5,6 +5,7 @@
 #include <core/async/ExecutorContext.hpp>
 #include <cstdint>
 #include <exception>
+#include <morph/core/detail/saturating_deadline.hpp>
 #include <morph/core/logger.hpp>
 #include <stdexcept>
 #include <unordered_map>
@@ -25,7 +26,8 @@ struct LoopScheduler::State {
     State(::core::net::EventLoop& eventLoop, exec::IExecutor& executor) : loop{&eventLoop}, owner{&executor} {}
 
     void arm(Timer& timer, std::chrono::milliseconds delay) const {
-        timer.timer = loop->addTimer(loop->clock().now() + delay, &State::fire, &timer);
+        timer.timer = loop->addTimer(::morph::async::detail::saturatingDeadline(loop->clock().now(), delay),
+                                     &State::fire, &timer);
     }
 
     /// cancelTimer also retires a timer the loop has found due and queued but not yet run, which is what keeps a

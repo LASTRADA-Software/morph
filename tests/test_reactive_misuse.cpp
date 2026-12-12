@@ -10,6 +10,7 @@
 #include <morph/reactive/signal.hpp>
 #include <morph/testing/owner_probe_recorder.hpp>
 #include <stdexcept>
+#include <string>
 #include <thread>
 
 #include "test_support.hpp"
@@ -93,6 +94,62 @@ TEST_CASE("reactive misuse: re-posting after a throwing Effect is bounded, and a
     owner.runAll();
     CHECK(probe.count(site::kEffectThrew) == 6);
     CHECK(owner.pending() == 0);
+}
+
+// The bound's count restarts on a write from outside a flush, and on nothing else. A Computed read opens and closes
+// a batch of its own, outside a flush when it is made from the host or from afterFlush; neither is a write.
+TEST_CASE("reactive misuse: a Computed read, by the host or in afterFlush, does not restart the throw re-post count",
+          "[reactive][misuse]") {
+    enum class Read : std::uint8_t { get, peek };
+    auto const read = GENERATE(Read::get, Read::peek);
+    auto const inAfterFlush = GENERATE(false, true);
+    INFO((read == Read::get ? "get()" : "peek()") << (inAfterFlush ? " in afterFlush" : " by the host"));
+
+    Owner owner;
+    Probe const probe{owner.coreExecutor()};
+    std::function<void()> readOnce;
+    Runtime runtime{owner, RuntimeOptions{.maxThrowReposts = 2, .afterFlush = [&] {
+                                              if (inAfterFlush && readOnce) {
+                                                  readOnce();
+                                              }
+                                          }}};
+    Signal<int> armed{runtime, 1};
+    Signal<int> ping{runtime, 0};
+    Signal<int> pong{runtime, 0};
+    Computed<int> const computed{runtime, [&] { return armed.get(); }};
+    readOnce = [&] { static_cast<void>(read == Read::get ? computed.get() : computed.peek()); };
+    Effect const first{runtime, [&] {
+                           int const seen = ping.get();
+                           if (armed.peek() == 1 && seen != 0) {
+                               pong.set(seen + 1);
+                               throw std::runtime_error{"first"};
+                           }
+                       }};
+    Effect const second{runtime, [&] {
+                            int const seen = pong.get();
+                            if (armed.peek() == 1 && seen != 0) {
+                                ping.set(seen + 1);
+                                throw std::runtime_error{"second"};
+                            }
+                        }};
+    ping.set(1);
+    std::string outcome = "settled";
+    try {
+        owner.runAll(200);
+    } catch (std::exception const& error) {
+        outcome = error.what();
+    }
+    CHECK(outcome == "settled");
+    CHECK(probe.count(site::kEffectThrew) == 3);
+    if (!inAfterFlush) {
+        readOnce();
+        CHECK(owner.pending() == 0);
+        owner.runAll();
+        CHECK(probe.count(site::kEffectThrew) == 3);
+    }
+    readOnce = nullptr;
+    armed.set(0);
+    owner.runAll();
 }
 
 // Mutation: call afterFlush outside the try/catch in RuntimeCore::flush.

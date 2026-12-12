@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <exception>
 #include <memory>
@@ -674,6 +675,40 @@ TEST_CASE("reactive::Query: a failed refetch of the same key keeps its value", "
     CHECK_FALSE(detail.pending());
     CHECK(detail.value() == std::optional<std::string>{"two"});
     CHECK(morph::reactive::errorMessage(detail.error()) == "refetch failed");
+}
+
+// "Same key" is a key that compares equal, however the query got back to it: a failed fetch after A -> B -> A keeps
+// A's value. Crossed with the routes back: a value fetched for B in between, and none.
+TEST_CASE("reactive::Query: a failed fetch for a key equal to the value's keeps the value, however the key returned",
+          "[reactive][control]") {
+    auto const bFetched = GENERATE(false, true);
+    INFO("the fetch for the other key " << (bFetched ? "succeeded" : "never settled"));
+    Owner owner;
+    Runtime runtime{owner};
+    FakeServer server{owner};
+    Signal<int> selected{runtime, 1};
+    Detail const detail{runtime, server.via<Lookup>(), [&] { return std::optional{Lookup{selected.get()}}; }};
+    server.resolve(0, "one");
+    owner.runAll();
+    selected.set(2);
+    owner.runAll();
+    if (bFetched) {
+        server.resolve(1, "two");
+        owner.runAll();
+        REQUIRE(detail.value() == std::optional<std::string>{"two"});
+    }
+    selected.set(1);
+    owner.runAll();
+    REQUIRE(server.calls() == 3);
+    server.reject(2, "one failed");
+    owner.runAll();
+    CHECK(morph::reactive::errorMessage(detail.error()) == "one failed");
+    if (bFetched) {
+        // The value held is B's, fetched for a key the query no longer stands for.
+        CHECK_FALSE(detail.value().has_value());
+    } else {
+        CHECK(detail.value() == std::optional<std::string>{"one"});
+    }
 }
 
 // Mutation: errorMessage returns "unknown error" for a std::exception too.
