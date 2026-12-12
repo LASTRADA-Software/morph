@@ -317,7 +317,27 @@ public:
     /// @param root The whole schema document. Borrowed: it must outlive the reader.
     explicit SchemaReader(Json const& root) : _defs{member(root, "$defs")} {}
 
-    /// @brief Follows a `$ref` into `$defs`; the property's own keys win over the definition's.
+    /// @brief Whether a lower layer's @p key gives way to @p upper: @p upper has the key itself, or the key is an
+    ///        exact bound and @p upper states that bound, since a layer's `minimum` replaces the whole lower bound
+    ///        beneath it, exact digits included (likewise `maximum`).
+    /// @param upper The layer laid over.
+    /// @param key   A key of the layer beneath.
+    /// @return `true` when the key is not taken from the layer beneath.
+    [[nodiscard]] static bool shadowed(Json const& upper, std::string_view key) {
+        if (member(upper, key) != nullptr) {
+            return true;
+        }
+        if (key == "x-exactMinimum") {
+            return member(upper, "minimum") != nullptr;
+        }
+        if (key == "x-exactMaximum") {
+            return member(upper, "maximum") != nullptr;
+        }
+        return false;
+    }
+
+    /// @brief Follows a `$ref` into `$defs`; the property's own keys win over the definition's, and a property's
+    ///        `minimum` or `maximum` replaces the definition's exact bound on that side too.
     /// @param prop A property schema.
     /// @return The merged object (`{}` for a non-object).
     [[nodiscard]] Json resolveRef(Json const& prop) const {
@@ -333,7 +353,11 @@ public:
         Json merged = emptyObject();
         if (Json const* const def = _defs == nullptr ? nullptr : member(*_defs, name);
             def != nullptr && def->is_object()) {
-            merged = *def;
+            for (auto const& [key, value] : def->get_object()) {
+                if (!shadowed(prop, key)) {
+                    merged.get_object().insert_or_assign(key, value);
+                }
+            }
         }
         for (auto const& [key, value] : prop.get_object()) {
             merged.get_object().insert_or_assign(key, value);
@@ -342,7 +366,8 @@ public:
     }
 
     /// @brief Resolves `$ref`, then collapses a nullable `anyOf`/`oneOf` onto its first non-null
-    ///        branch; the outer keys win, and the branches' `anyOf`/`oneOf`/`const` are dropped.
+    ///        branch; the outer keys win (an outer bound over the branch's exact bound too, as in `resolveRef`), and
+    ///        the branches' `anyOf`/`oneOf`/`const` are dropped.
     /// @param prop A property schema.
     /// @return The resolved property.
     [[nodiscard]] Json resolveProp(Json const& prop) const {
@@ -362,7 +387,7 @@ public:
             }
             Json merged = emptyObject();
             for (auto const& [key, value] : branch.get_object()) {
-                if (member(resolved, key) == nullptr && !dropped(key)) {
+                if (!shadowed(resolved, key) && !dropped(key)) {
                     merged.get_object().insert_or_assign(key, value);
                 }
             }

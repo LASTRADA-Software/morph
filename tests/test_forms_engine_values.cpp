@@ -571,3 +571,35 @@ TEST_CASE("values: an epoch count outside the editable range decodes blank, and 
     CHECK(json(morph::forms::encodeScalar(when, "0000-01-01T00:00:00", 0, plainContext())) ==
           R"("0000-01-01T00:00:00Z")");
 }
+
+// A declared bound on the property and the exact bounds of the type it refers to are two layers: the property's
+// `minimum` replaces the definition's `x-exactMinimum`, as it replaces the definition's `minimum`.
+TEST_CASE("values: a property's bound beside a $ref to a wide integer is the one enforced",
+          "[forms-engine][values][bounds]") {
+    constexpr std::string_view kUint64Defs = R"({"uint64_t":{"type":"integer","minimum":0,
+      "maximum":18446744073709551615,"x-exactMinimum":"0","x-exactMaximum":"18446744073709551615"}})";
+    std::vector<FieldSpec> const retries{
+        field(R"({"$ref":"#/$defs/int64_t","minimum":0,"maximum":5})", kInt64Defs),
+        field(R"({"anyOf":[{"$ref":"#/$defs/int64_t"},{"type":"null"}],"minimum":0,"maximum":5})", kInt64Defs),
+        field(R"({"$ref":"#/$defs/uint64_t","minimum":0,"maximum":5})", kUint64Defs),
+        field(R"({"anyOf":[{"$ref":"#/$defs/uint64_t"},{"type":"null"}],"minimum":0,"maximum":5})", kUint64Defs),
+    };
+    for (FieldSpec const& spec : retries) {
+        CAPTURE(spec.minimum, spec.maximum, spec.exactMinimum, spec.exactMaximum);
+        CHECK(json(morph::forms::encodeScalar(spec, "0", 0, plainContext())) == "0");
+        CHECK(json(morph::forms::encodeScalar(spec, "5", 0, plainContext())) == "5");
+        CHECK(error(morph::forms::encodeScalar(spec, "6", 0, plainContext())) == "above-maximum");
+        CHECK(error(morph::forms::encodeScalar(spec, "-1", 0, plainContext())) == "below-minimum");
+    }
+    // One side only: the other keeps the type's exact bound.
+    FieldSpec const floor = field(R"({"$ref":"#/$defs/int64_t","minimum":0})", kInt64Defs);
+    CHECK(error(morph::forms::encodeScalar(floor, "-1", 0, plainContext())) == "below-minimum");
+    CHECK(json(morph::forms::encodeScalar(floor, "9223372036854775807", 0, plainContext())) == "9223372036854775807");
+    CHECK(error(morph::forms::encodeScalar(floor, "9223372036854775808", 0, plainContext())) == "above-maximum");
+    // A property that states its own exact pair keeps it over its rounded one.
+    FieldSpec const wide = field(R"({"$ref":"#/$defs/int64_t","minimum":9007199254740992,
+      "x-exactMinimum":"9007199254740993"})",
+                                 kInt64Defs);
+    CHECK(error(morph::forms::encodeScalar(wide, "9007199254740992", 0, plainContext())) == "below-minimum");
+    CHECK(json(morph::forms::encodeScalar(wide, "9007199254740993", 0, plainContext())) == "9007199254740993");
+}
