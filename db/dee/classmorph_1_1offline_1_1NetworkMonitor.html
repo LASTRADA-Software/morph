@@ -163,7 +163,7 @@ Public Member Functions</h2></td></tr>
 <p>Cross-thread surface: <span class="tt"><a class="el" href="#a4c93dfd54f19a863d724a196b4bfb319" title="Returns true if the monitor currently considers the network reachable.">isOnline()</a></span>, an atomic read, and <span class="tt"><a class="el" href="#ac4251df7c4776d6cd0c68f4751952d45" title="Stops probing. Idempotent.">stop()</a></span> and the destructor, which run their close on the loop and wait for it. Every other field is touched only on the loop.</p>
 <p>The monitor is non-copyable and non-movable. Destroy it to stop monitoring. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00052">52</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="a8c76a4cf471cef70d76876ac51bb8ff0" name="a8c76a4cf471cef70d76876ac51bb8ff0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8c76a4cf471cef70d76876ac51bb8ff0">&#9670;&#160;</a></span>ProbeFunction</h2>
@@ -179,7 +179,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Returns <span class="tt">true</span> when the network is reachable. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00058">58</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
 
 </div>
 </div>
@@ -197,7 +197,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Called on connectivity state change. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00058">58</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
 
 </div>
 </div>
@@ -215,7 +215,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Alias for the configuration struct. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00061">61</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00064">64</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
 
 </div>
 </div>
@@ -268,14 +268,14 @@ Public Member Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">loop</td><td>The application's loop, whose thread runs the probe and the callbacks. Borrowed: it must outlive this monitor. </td></tr>
     <tr><td class="paramname">probe</td><td>Callable that tests connectivity. Must not throw (exceptions are swallowed) and must not block. Stored and invoked on the loop's thread for this monitor's whole lifetime, so anything the callable refers to must outlive the monitor. </td></tr>
-    <tr><td class="paramname">onOffline</td><td>Called on the loop's thread when the monitor goes offline. Retained on the same terms as <code class="param">probe</code>. </td></tr>
-    <tr><td class="paramname">onOnline</td><td>Called on the loop's thread when the monitor comes back online. Retained on the same terms as <code class="param">probe</code>. </td></tr>
+    <tr><td class="paramname">onOffline</td><td>Called on the loop's thread when the monitor goes offline. Retained on the same terms as <code class="param">probe</code>. An exception from it is logged and swallowed; probing goes on. </td></tr>
+    <tr><td class="paramname">onOnline</td><td>Called on the loop's thread when the monitor comes back online. Retained, and its exceptions handled, on the same terms as <code class="param">onOffline</code>. </td></tr>
     <tr><td class="paramname">cfg</td><td>Tuning parameters (interval, thresholds). </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00082">82</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
 
 </div>
 </div>
@@ -327,7 +327,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00097">97</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00103">103</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
 
 </div>
 </div>
@@ -357,7 +357,7 @@ Public Member Functions</h2></td></tr>
 <p>Stops the monitor. Once this returns, no probe or callback of this monitor will run again, and from any thread but the loop's none is running. </p>
 <p>May run anywhere, including inside this monitor's own probe or callback: the timer that called it keeps the loop-side state alive until it has returned. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00113">113</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00119">119</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
 
 </div>
 </div>
@@ -389,7 +389,7 @@ Public Member Functions</h2></td></tr>
 <p>Reads an atomic flag — safe to call from any thread at any time.</p>
 <dl class="section return"><dt>Returns</dt><dd>Current online state. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00125">125</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00131">131</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
 
 </div>
 </div>
@@ -419,7 +419,7 @@ Public Member Functions</h2></td></tr>
 <p>Stops probing. Idempotent. </p>
 <p>Runs on the loop: inline when called there (from the probe or a callback, which then finishes normally, and no further probe runs), posted and waited for from any other thread, so that once it returns no probe or callback is running. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00133">133</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html#l00139">139</a> of file <a class="el" href="../../d1/d6f/network__monitor_8hpp_source.html">network_monitor.hpp</a>.</p>
 
 </div>
 </div>

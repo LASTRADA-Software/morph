@@ -715,7 +715,7 @@ Protected Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Stamps an idempotency key onto an already-enqueued item. </p>
-<p>Called by the default <span class="tt">enqueue(payload, key)</span> overload so implementations that only override the single-argument <span class="tt"><a class="el" href="#a580ca19c41a025fd3a6f45f2f7fb9490" title="Appends payload to the queue with no idempotency key.">enqueue</a></span> still support keys. The default is a no-op (an implementation with no per-item key storage simply drops it); <span class="tt"><a class="el" href="../../d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html" title="In-memory implementation of IOfflineQueue, owned by one executor.">InMemoryOfflineQueue</a></span> overrides it to record the key. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Called by the default <span class="tt">enqueue(payload, key)</span> overload so implementations that only override the single-argument <span class="tt"><a class="el" href="#a580ca19c41a025fd3a6f45f2f7fb9490" title="Appends payload to the queue with no idempotency key.">enqueue</a></span> still support keys. The default is a no-op (an implementation with no per-item key storage simply drops it). An implementation that deduplicates skips a non-empty key another pending item already holds, leaving the item unkeyed, and never throws for it: the default <span class="tt"><a class="el" href="#a580ca19c41a025fd3a6f45f2f7fb9490" title="Appends payload to the queue with no idempotency key.">enqueue</a></span> has inserted the item by then, so an exception could not undo anything. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">itemId</td><td>Id of the item to stamp. </td></tr>
     <tr><td class="paramname">idempotencyKey</td><td>Key to store; ignored by the default no-op. </td></tr>
@@ -725,7 +725,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../df/d07/classmorph_1_1offline_1_1FileOfflineQueue.html#af6a72b2805560d317866b924d4cb8039">morph::offline::FileOfflineQueue</a>, and <a class="el" href="../../df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a158cd872caa3d353fd4a7a04e0327b5c">morph::offline::SqliteOfflineQueue</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00389">389</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html#l00392">392</a> of file <a class="el" href="../../d3/d1c/offline__queue_8hpp_source.html">offline_queue.hpp</a>.</p>
 
 </div>
 </div>

@@ -307,18 +307,18 @@ Protected Member Functions</h2></td></tr>
 
 <p>Flushes stdio's buffer, then fsyncs the file descriptor. On the owner. </p>
 <p>Throws rather than returning a status because the interface is <span class="tt">void</span>-returning and the failure is not one a caller may ignore: <span class="tt"><a class="el" href="../../d9/d67/structmorph_1_1journal_1_1OutboxRelay.html#a1248cb453951d71a0c28c7b3e5babf9c" title="Moves every row drainOutbox() currently reports to sink, then marks the whole batch relayed via markR...">OutboxRelay::relay()</a></span> calls <span class="tt">markRelayed()</span> immediately after this, and on a silent failure would record rows as relayed in the model's own store while nothing reached the durable sink — the rows are then gone from the outbox and absent from the log. Throwing aborts <span class="tt">relay()</span> before <span class="tt">markRelayed</span>, leaving the batch to be retried.</p>
-<p>On failure the keys buffered since the last successful flush are forgotten, so a retry writes them again instead of being deduplicated away. A duplicated audit row is recoverable; a dropped one is not.</p>
-<p>A write posted from another thread that failed since the last flush is reported here too, after the rest is made durable: that entry is not on disk.</p>
+<p>On failure every entry appended since the last successful flush is rolled back off the file, and their keys are forgotten, so a retry writes them again instead of being deduplicated away. The roll-back is what keeps the next append from being written straight after a partly written record and merging with it into one unreadable line. If the file cannot be truncated (the roll-back's own flush fails too), every later <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span> is refused until the log is reopened, which repairs the torn tail.</p>
+<p>Reported here too, after the rest is made durable: a write posted from another thread that failed since the last flush, and entries a failed <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> rolled back. Neither is on disk.</p>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::runtime_error</td><td>if the buffer flush or the fsync fails, if a posted append failed since the last flush, or if the log has no open file. </td></tr>
+    <tr><td class="paramname">std::runtime_error</td><td>if the buffer flush or the fsync fails, if a posted append failed or a <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> rolled entries back since the last flush, or if the log has no open file. </td></tr>
   </table>
   </dd>
 </dl>
 
 <p>Implements <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#a1166c1f704607f315395a209c27e2bf9">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00155">155</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -356,7 +356,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#ac13399c56e34fdd944a9a75cd8df4cda">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00160">160</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00165">165</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -388,7 +388,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#aa86b40cd5de2e717ad5f1545d79bbd8e">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00166">166</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00171">171</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -426,12 +426,12 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::runtime_error</td><td>if the pre-rotation flush/fsync fails (raised before anything is closed or renamed, so no segment is ever sealed around entries that never reached the disk); if renaming to <code class="param">sealedPath</code> fails — in that case the <em>original</em> active file is reopened in place (still holding every entry recorded before the call, so no data is lost; the rotation simply did not happen) — or if reopening the active path afterward fails outright (only possible if the rename itself succeeded and the original path's directory then became unwritable). After that last case the log has no open file: <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span>, <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span>, and a further <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> all throw with that diagnosis rather than dereferencing a null handle, and destruction is still safe. </td></tr>
+    <tr><td class="paramname">std::runtime_error</td><td>if the pre-rotation flush/fsync fails (raised before anything is closed or renamed, so no segment is ever sealed around entries that never reached the disk; the entries appended since the last flush are rolled back as a failed <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span> does, and the next <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span> reports them); if renaming to <code class="param">sealedPath</code> fails — in that case the <em>original</em> active file is reopened in place (still holding every entry recorded before the call, so no data is lost; the rotation simply did not happen) — or if reopening the active path afterward fails outright (only possible if the rename itself succeeded and the original path's directory then became unwritable). After that last case the log has no open file: <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span>, <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span>, and a further <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> all throw with that diagnosis rather than dereferencing a null handle, and destruction is still safe. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00204">204</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00211">211</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -474,7 +474,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#af9aad4a907dc5a79613a57c01c12615a">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00211">211</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00218">218</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -512,7 +512,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#a3f493205ab439c0aa15f37e3e4332e7c">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00221">221</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00228">228</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
