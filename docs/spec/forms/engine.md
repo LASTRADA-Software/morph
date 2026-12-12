@@ -77,7 +77,7 @@ the text does not matter).
 | `Choice` | `x-optionsAction`, `x-optionValue`, `x-optionLabel`, `x-optionsDependsOn` | the option's literal |
 | `DateTime`, `Date` | `format: date-time` / `date` | ISO 8601 UTC / `YYYY-MM-DD` |
 | `EpochDateTime`, `EpochDate` | `x-widget: epochSeconds` / `epochDays` on an integer | int64 seconds / days since the epoch, UTC |
-| `Slider` | `x-widget: slider` with `x-min` and `x-max` | integer (number for a `number` type) |
+| `Slider` | `x-widget: slider` with `x-min` and `x-max`; the track (`x-step`, default 1) is read as the exact decimals written, and a step that is not positive is 1 | integer (number for a `number` type) |
 | `Array` | an array of scalars, entered as a list (see "Values and exactness") | a JSON array of the item type |
 | `Object` | a nested object | a nested object |
 | `ObjectArray` | an array of objects | an array of nested objects |
@@ -321,11 +321,19 @@ before it.
 | Boolean | `Checkbox` labelled with the field |
 | Enum, Choice | `Select` (dropdown, or radio for `x-widget: radio`) keyed by each option's JSON literal; a Choice adds a `Busy` while its options load |
 | DateTime, EpochDateTime; Date, EpochDate | `DateTimeInput` (date-time in the display zone; date); the input shows and reads `FormSessionOptions::datePattern` or `dateTimePattern` while they are set (`ScreenCore::engineOptions` fills them from the session's formatting), and the draft text stays ISO; the input follows `FormSession::setFormat`, which the screen calls whenever its formatting changes |
-| Slider | `Slider` over `x-min`..`x-max` by `x-step` |
+| Slider | `Slider` over `x-min`..`x-max` by `x-step` when all three are integers; otherwise over the track's positions `0..N` (see below) |
 | Array | `TextInput` of the list draft ("Values and exactness") |
 | Object | `Panel` of its members' cells |
 | ObjectArray | a `forEach` of row panels, each with Remove, and an Add button; with `x-widget: grid` (or an overlay's `widget: grid`), a grid of its rows (`ui::formGrid`, [../table/editing.md](../table/editing.md#a-grid-of-a-form)), one column per member in schema order |
 
+- **A fractional slider.** The view tree's `Slider` holds integers, so a track whose bounds or step have a fraction is
+  drawn over its positions: position `i` is `x-min + i·x-step`, and `N` is the most whole steps that fit between the
+  bounds (`0.5..2.5` by `0.5` is `0..4`; `0..1` by `0.3` is `0..3`, ending at 0.9). Moving it writes the exact value
+  at the position, at the most fraction digits the bounds and step are written with (`1.5`, `-0.75`, `0.00`); a draft
+  shows at its nearest position, clamped to the track, and a blank or non-number draft at position 0. A track whose
+  bounds, step or position count leave the exact range is drawn as a `TextInput`. The control is named by the field's
+  label like every other; assistive technology reads the position, not the value, since the view tree's slider carries
+  no value text.
 - **A cell** is the label (a `ui::TextRole::Label` text, so the theme's `field.caption.case` shapes it) and the control (which marks a required field, live, and describes itself with the help),
   visible while the field is. The cell owns the caption, and the control owns the required mark and the unit: the mark is the
   control's alone, so a required field shows it once on every backend, and the control is told the field's label
