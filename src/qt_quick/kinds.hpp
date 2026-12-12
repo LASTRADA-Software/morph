@@ -173,10 +173,12 @@ public:
     [[nodiscard]] std::string shownText() const override;
 
 private:
-    /// Notes the value shown now: what it replaces is told to the client as gone.
-    void shows(std::string const& path);
+    /// Tells the client @p held is gone unless it is @p kept, and empties it.
+    void releaseUnless(std::string& held, std::string const& kept);
 
     std::string _shown;
+    /// What was shown before a pick the application has not answered: kept while a refusal may re-assert it.
+    std::string _superseded;
     Context::BrowserFileReleaser _release;
 };
 

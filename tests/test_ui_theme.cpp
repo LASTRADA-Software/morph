@@ -219,7 +219,7 @@ TEST_CASE("theme: a missing token takes its default; an unknown path is ignored"
     REQUIRE(resolved);
     morph::ui::ThemeValues const values = morph::ui::themeValues(*resolved);
     CHECK(values.numbers.at("opacity.stale") == 0.4);
-    CHECK(values.colors.at("color.muted").hex() == "#6e6e73");
+    CHECK(values.colors.at("color.muted").hex() == "#636366");
     CHECK(values.colors.at("color.warn.bg").hex() == "#fff4e5");
     CHECK_FALSE(values.colors.contains("space.2"));
     CHECK(values.dimensions.at("space.2") == 8.0);

@@ -284,9 +284,10 @@ MorphField {
         Keys.onPressed: event => {
             if (root.takeOwnChord(event))
                 event.accepted = true
-            else if (event.key === Qt.Key_Left && event.modifiers === Qt.NoModifier)
+            // The keypad flag is not a modifier: macOS sets it on every arrow key.
+            else if (event.key === Qt.Key_Left && (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier)
                 event.accepted = root.step(-1)
-            else if (event.key === Qt.Key_Right && event.modifiers === Qt.NoModifier)
+            else if (event.key === Qt.Key_Right && (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier)
                 event.accepted = root.step(1)
         }
 

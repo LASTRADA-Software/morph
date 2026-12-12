@@ -6,7 +6,7 @@ import QtQuick
 QtObject {
     property color surface: "#ffffff"
     property color text: "#1d1d1f"
-    property color muted: "#6e6e73"
+    property color muted: "#636366"
     property color accent: "#1565c0"
     property color focus: "#1565c0"
     property color selection: "#cfe3ff"
@@ -17,15 +17,15 @@ QtObject {
     readonly property color selectedText: hasSelectionText ? selectionText : text
     // The colour of an input's placeholder: `color.placeholder`, when the surface has one (`hasPlaceholder`), and the
     // surface's muted colour when not.
-    property color placeholder: "#6e6e73"
+    property color placeholder: "#636366"
     property bool hasPlaceholder: false
     readonly property color placeholderText: hasPlaceholder ? placeholder : muted
     property color border: "#c7c7cc"
     // The neutral tone's text, fill, outline and marker: `color.neutral` and its `.bg`, `.border` and `.dot`.
-    property color neutral: "#6e6e73"
-    property color neutralBg: "#266e6e73"
-    property color neutralBorder: "#6e6e73"
-    property color neutralDot: "#6e6e73"
+    property color neutral: "#636366"
+    property color neutralBg: "#26636366"
+    property color neutralBorder: "#636366"
+    property color neutralDot: "#636366"
     // The fill under a hovered or pressed list item, ghost button, segmented option and menu entry; and the unfilled
     // part of a progress bar and the segmented select's track.
     property color hover: "#141d1d1f"
@@ -33,7 +33,7 @@ QtObject {
     // A text input's, a text area's, a select's, a date input's, a check box's and a normal button's fill and outline;
     // the rule between the rows of a table or a divided list.
     property color controlSurface: "#ffffff"
-    property color controlBorder: "#c7c7cc"
+    property color controlBorder: "#8e8e93"
     property color divider: "#dcdce0"
     // Whether the outlines of the controls on this surface are stroked in dashes: `border.style`.
     property bool borderDashed: false
@@ -43,14 +43,14 @@ QtObject {
     property color error: "#c62828"
     property color success: "#2e7d32"
     property color info: "#1565c0"
-    property color warn: "#b26a00"
+    property color warn: "#995a00"
     // A tone's fill, outline and marker: `color.<ok|warn|err|info>.<bg|border|dot>`.
     property color successBg: "#e8f5e9"
     property color successBorder: "#a5d6a7"
     property color successDot: "#2e7d32"
     property color warnBg: "#fff4e5"
     property color warnBorder: "#ffcc80"
-    property color warnDot: "#b26a00"
+    property color warnDot: "#995a00"
     property color errorBg: "#fdecea"
     property color errorBorder: "#ef9a9a"
     property color errorDot: "#c62828"

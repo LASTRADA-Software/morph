@@ -8,11 +8,13 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <expected>
 #include <functional>
 #include <future>
 #include <memory>
+#include <morph/client/browser_files.hpp>
 #include <morph/client/shell.hpp>
 #include <morph/client/source.hpp>
 #include <morph/core/backend.hpp>
@@ -369,6 +371,9 @@ public:
     // NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes): the test redeploys and counts.
     std::shared_ptr<morph::ui::UiService> service = serving(kCounterServed);
     int hellos = 0;
+    // While set, a `ui-hello` is counted and its reply held, never sent: a poll in flight.
+    bool holdHellos = false;
+    std::vector<std::function<void(morph::ui::ExchangeReply)>> held;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
     RedeployedSource() = default;
@@ -388,6 +393,10 @@ protected:
                                std::function<void(morph::ui::ExchangeReply)> const& done) {
                 if (request.kind == "ui-hello") {
                     ++hellos;
+                    if (holdHellos) {
+                        held.push_back(done);
+                        return;
+                    }
                 }
                 done(morph::wire::decode(service->handle(request, *morph::session::allowAllAuthorizer())));
             }};
@@ -399,6 +408,29 @@ private:
 };
 
 }  // namespace
+
+// Mutation: leave `_polling` set across close() (a poll in flight at the close stops every later poll of the source).
+TEST_CASE("Source: a poll is sent after the source is closed and opened again, whether or not one was in flight",
+          "[client][source][dev-reload]") {
+    bool const inFlight = GENERATE(false, true);
+    CAPTURE(inFlight);
+    FakeAppContext context;
+    RedeployedSource source;
+    REQUIRE(openAndWait(context, source).has_value());
+    if (inFlight) {
+        source.holdHellos = true;
+        source.poll([](std::vector<std::string> const&) {});
+        REQUIRE(pumpUntil(context.owner(), [&source] { return source.held.size() == 1; }));
+        source.holdHellos = false;
+    }
+    source.close();
+    REQUIRE(openAndWait(context, source).has_value());
+    int const hellosAtOpen = source.hellos;
+    source.poll([](std::vector<std::string> const&) {});
+    CHECK(pumpUntil(context.owner(), [&] { return source.hellos > hellosAtOpen; }, std::chrono::milliseconds{500}));
+    source.close();
+    source.held.clear();
+}
 
 // Mutation: leave `dev` out of the shell's options (or never arm the poll) — the edited label never shows.
 // Mutation: arm the poll whatever `dev` says — the production case sends a second ui-hello.
@@ -637,6 +669,36 @@ std::size_t goodbyes(morph::ui::testing::RecordingBackend const& backend) {
 }
 
 }  // namespace
+
+// Mutation: let the frame's Sign out call the shell's own sign-out alone (the file the user picked stays held).
+TEST_CASE("Client shell: the frame's Sign out releases the browser's files, as a document's signOut does",
+          "[client][shell][browser-files]") {
+    FakeAppContext context;
+    morph::ui::testing::RecordingBackend backend;
+    LocalSource source{morph::client::LocalApp{.name = "probe", .bundle = &withLogin, .setUp = {}},
+                       LocalSetup{.db = {}, .user = "alice"}};
+    ShellLog log;
+    ShellOptions options = log.options({});
+    options.signIn = [](morph::ui::Value const& /*reply*/) {
+        return std::optional<morph::client::SignedIn>{morph::client::SignedIn{.principal = "alice", .token = "t"}};
+    };
+    auto const files = std::make_shared<morph::client::BrowserFileTable>();
+    options.browserFiles = files;
+    {
+        auto const shell =
+            morph::client::mountShell(context, backend, openAndWait(context, source), source, std::move(options));
+        backend.click(*backend.find("Button", "testId", "login"));
+        REQUIRE(pumpUntil(context.owner(), [&] { return chromeShown(backend) == true; }));
+        std::string const token =
+            files->add(morph::client::BrowserFile{.name = "a.csv", .mediaType = "text/csv", .bytes = "x"});
+        REQUIRE(files->find(token) != nullptr);
+        backend.click(*backend.find("Button", "testId", "shell_signOut"));
+        REQUIRE(pumpUntil(context.owner(), [&] { return chromeShown(backend) == false; }));
+        CHECK(files->find(token) == nullptr);
+        CHECK(log.mounted.back() == "probe.login");
+    }
+    source.close();
+}
 
 // Control: drop the shell's mountApp call — the text reads `x null`.
 TEST_CASE("Client shell: the app document is mounted with each frame, and its root goes before the session changes",

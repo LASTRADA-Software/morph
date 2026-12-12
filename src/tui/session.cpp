@@ -180,11 +180,12 @@ void Session::handle(::core::tui::InputEvent const& event) {
 }
 
 void Session::handleKey(::core::tui::KeyEvent const& key, ::core::tui::InputEvent const& event) {
-    if (isInterrupt(key)) {
+    // Ctrl+C is the focused widget's first (a table's copy key); it interrupts only when nothing takes it.
+    auto const result = _screen->dispatchEvent(event);
+    if (isInterrupt(key) && result == EventResult::Ignored) {
         quit(kInterruptExitCode);
         return;
     }
-    auto const result = _screen->dispatchEvent(event);
     bool const tab = key.key == ::core::tui::KeyCode::Tab;
     bool const back = ::core::tui::hasModifier(key.modifiers, ::core::tui::Modifier::Shift);
     if (result == EventResult::FocusNext || (result == EventResult::Ignored && tab && !back)) {

@@ -608,28 +608,40 @@ FilePickerImpl::FilePickerImpl(Context& context, ui::ContainerWidget* parent, ui
 }
 
 FilePickerImpl::~FilePickerImpl() {
-    if (_release && !_shown.empty()) {
-        _release(_shown);
+    if (_release) {
+        releaseUnless(_superseded, {});
+        releaseUnless(_shown, {});
     }
 }
 
-void FilePickerImpl::shows(std::string const& path) {
-    _release = context().browserFileReleaser();
-    if (path != _shown && !_shown.empty() && _release) {
-        _release(_shown);
+void FilePickerImpl::releaseUnless(std::string& held, std::string const& kept) {
+    if (!held.empty() && held != kept && _release) {
+        _release(held);
     }
-    _shown = path;
+    held.clear();
 }
 
 void FilePickerImpl::setPath(std::string_view path) {
-    shows(std::string{path});
+    std::string const value{path};
+    _release = context().browserFileReleaser();
+    // The application's value: a re-asserted older value refuses the pick it replaces, a new one ends both.
+    releaseUnless(_superseded, value);
+    releaseUnless(_shown, value);
+    _shown = value;
     write("path", toQString(path));
 }
 
 void FilePickerImpl::setOnPicked(std::function<void(std::string)> onPicked) {
     relay().on(QStringLiteral("picked"), [this, onPicked = std::move(onPicked)](QVariant const& payload) {
         std::string path = localPath(payload.toString());
-        shows(path);
+        _release = context().browserFileReleaser();
+        if (path != _shown) {
+            // The pick is only asked for: the value it replaces stays held until the application keeps the pick
+            // (a later value replaces both) or refuses it (`setPath` re-asserts the old value). An accepted pick is
+            // not sent back, so the value before an unrefused pick goes at the next pick.
+            releaseUnless(_superseded, path);
+            _superseded = std::exchange(_shown, path);
+        }
         write("path", toQString(path));
         if (onPicked) {
             onPicked(std::move(path));

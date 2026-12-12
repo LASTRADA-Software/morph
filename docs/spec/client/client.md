@@ -168,7 +168,9 @@ at least 80 (`expanded` begins at `kExpandedWidthUnits`, 108, which is the compa
 
 The frame shows its sidebar (with the principal and the sign-out button at its foot, or, compact, the navigation
 menu's sign-out entry) and top bar while the shell is signed in, and the page alone otherwise
-(`ShellFrame::showSignedIn`). The shell is signed in after a sign-in, until a sign-out, and from the start
+(`ShellFrame::showSignedIn`). The frame's sign-out is a document's `signOut`: the session's cache is cleared and the
+application host signs out, releasing every browser file before the shell's own sign-out runs, so the two ways out
+leave the same state. The shell is signed in after a sign-in, until a sign-out, and from the start
 when its start screen is not public: an application without a public screen, or a `--screen` that is not public, is
 used by the principal the source opened with. While it is signed out, opening a listed screen that is not public (a
 route the history holds at start, a move back or forward) signs it in the same way. Whether a sign-in happened is the
@@ -238,8 +240,11 @@ path. In the WebAssembly build the client therefore moves a file's bytes, not it
 - **A token is released when nothing shows it.** The picker that shows a token tells the client when its value changes
   to another or is cleared, and when it is destroyed, which is when its screen closes
   (`qt_quick::Backend::setBrowserFileReleaser`; the generic client releases the table's entry); `signOut` releases
-  every token. A document that keeps a token in a state after its picker is gone keeps a token the client may have
-  released, and an upload of it fails as above.
+  every token. A pick only asks for a change, so the value it would replace stays held until the application answers:
+  a refusal re-asserts that value and releases the refused pick; an accepted pick is not sent back to the picker, so
+  the value before it is released when another value is set, at the next pick, or with the picker. A document that
+  keeps a token in a state after its picker is gone keeps a token the client may have released, and an upload of it
+  fails as above.
 - **A save is the browser's own.** `ApplicationHost::setBrowserSaver(saver)` makes `download` and `saveFile` with
   `save: "dialog"` hand the file to `saver`, which offers it to the browser (`qt_quick::saveBrowserFile`: a `Blob` behind
   a temporary link with a `download` name), in place of writing into the downloads directory. A preview is not affected
