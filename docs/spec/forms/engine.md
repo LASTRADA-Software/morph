@@ -143,7 +143,9 @@ is a `SchemaError`.
 ## Values and exactness
 
 `encodeScalar(spec, draft, unit, context) -> Encoding` trims the draft; blank is `std::nullopt` (a required
-`Boolean` encodes `false`: an unchecked box is an answer); otherwise the `WireValue` (the literal, byte for byte,
+`Boolean` encodes `false`: an unchecked box is an answer. A field's encoding applies the same to a top-level
+`Boolean` a `requiredWhen` rule makes required, reading the rule over every field as entered and the field itself
+as blank, so boxes whose rules name each other form no cycle); otherwise the `WireValue` (the literal, byte for byte,
 and the `ui::Value` rules compare) or a `FieldError` with a stable code — `malformed`, `too-precise`,
 `below-minimum`, `above-maximum`, `not-a-multiple`, `not-an-option`, `out-of-range`, `incomplete`,
 `unrepresentable` — and its message resolved through the translations (`morph.forms.error.<code>`).
@@ -155,8 +157,9 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
   Bounds, instance bounds and `multipleOf` are checked exactly in the canonical unit.
 - A `Number` is the canonical text typed, gated by its bounds and `x-displayDecimals`.
 - A date-time is the wall clock typed in the display zone, sent as UTC.
-- `x-blankAs: empty` sends `""` for a blank field once it was filled (or prefilled with a string); `omit` leaves it
-  out.
+- `x-blankAs: empty` sends `""` for a blank optional field once it was filled (or prefilled with a string); `omit`
+  leaves it out. A member of an object or of a collection row follows the same rule as a top-level field
+  (`FieldState::sendsEmpty`); an object whose every member is blank is still left out whole.
 
 `decodeScalar` is the inverse, for prefill: numbers in the display locale without grouping, instants in the
 display zone. `convertDraft` converts a draft between units exactly, rounding half away from zero to the target's
@@ -173,7 +176,8 @@ it. A view mounted on it is destroyed first.
   `edit(json)`, a load of a wire value the session does not mark programmatic, refused for an object field given
   anything but an object and a list field given anything but an array); the
   `encoded`, `error`, `visible`, `readonly` and `required` computeds; the resolved label, help and placeholder.
-  `field(path)` takes `name`, `parent.member` and `rows[i].member`.
+  `field(path)` takes `name`, `parent.member`, `rows[i].member` (a row by position) and `rows#key.member` (by key,
+  as `FieldState::path()` writes it); `assign`, `revert` and `modified` take the same paths.
 - **Nesting.** An `Object` owns a `FieldState` per member and encodes them with their own encoders; a blank
   optional object is left out, a blank required member makes it `incomplete`. An `ObjectArray` owns `RowState`s
   with stable keys (`addRow`, `removeRow`), encodes `[]` once engaged or while required, and a truncated member
@@ -184,9 +188,15 @@ it. A view mounted on it is destroyed first.
   `lastError()` and `successCount()`, which ticks once per success. In automatic mode an Effect submits whenever
   the form becomes ready with a body it has not sent; in explicit mode only `submit()` does. A form already ready
   when it is built submits once in automatic mode.
-- **Programmatic changes** — `prefill(bodyJson)`, `refill(bodyJson)`, `assign(path, json)`, `reset()`, and
-  clearing a stale Choice selection — record the body they produce as already seen, so they never submit; the
-  next user edit does.
+- **Programmatic changes** — `prefill(bodyJson)`, `refill(bodyJson)`, `assign(path, json)`, `revert(path)`,
+  `reset()`, a round of derived values, and clearing a stale Choice selection — never submit by themselves: each
+  records the body it produces as already seen, so the next user edit submits. A change made while the form holds an
+  edit not yet sent (typed in the same turn, while a save is in flight, while a Choice's options load, or while the
+  body was not ready) does not, because that body still carries the edit: automatic submission sends it as it would
+  have sent the edit alone. `prefill` and `reset` replace every field, so no edit survives them and they always
+  record their body. "Not yet sent" is judged against the top-level fields' snapshots when the body was last sent or
+  recorded. `submit()` while a submission is in flight is refused and records nothing, so the body typed during the
+  save is sent once it settles.
 - **Edits since the last load.** The session keeps each top-level field's snapshot (its draft, unit and
   engagement, and its members' and rows') as `prefill`, `reset` or `assign` last left it, and as it was built.
   `refill(bodyJson)` loads like `prefill`, except that a top-level field whose snapshot differs (the user changed
@@ -196,7 +206,8 @@ it. A view mounted on it is destroyed first.
   submission failed, stays an edit. An automatic form submits while the person may still be typing, which two rules
   make safe. First, the record's form of the value just sent does not load: a saved scalar takes the record's value
   only when it would encode differently from the draft, so a typed `1` stays `1` when the record answers `1.000`
-  (the comparison is the encoded body entry, not the text). Second, the snapshot a success is judged against is the
+  (the comparison is the encoded body entry, not the text, with the record's value read in the unit the draft is in,
+  so `1500` typed in grams stays when the record holds 1.5 kg). Second, the snapshot a success is judged against is the
   one taken when that submission went out, so text typed while it was in flight is never mistaken for it, even when a
   following submission starts in the same turn as the reply. The engine has no focus, so "still typing" is "changed
   since the last send", which is exactly what the snapshots record. An automatic form's object and collection do not
@@ -346,7 +357,7 @@ field)` in `forms/engine/field_control.hpp`, which a grid's cell editor draws to
 ## What changed, and edits not yet committed
 
 - **The load record.** For every scalar field, the members of an Object and of each row of an `ObjectArray`
-  included, the session keeps the draft and the unit it held when the form was last loaded, by
+  included, the session keeps the draft, the unit and the engagement it held when the form was last loaded, by
   `FieldState::path()` (`specimens#3.mass`), and each row of a collection then. Construction, `prefill`, `reset`,
   a `refill` that loads a field and a successful submission that ends a field's edit write it, for the fields they
   load.
@@ -360,8 +371,10 @@ field)` in `forms/engine/field_control.hpp`, which a grid's cell editor draws to
   that writes a member are loads. A switch of units as loaded alone (`switchUnitsAsLoaded`) is not, and nor is a
   `revert`. What follows loads, such as a fixed grid's `unit` overlay giving a field its unit again after a load,
   reads it; since a switch as loaded moves it not, one grid's switch is never another's load.
-- **`revert(path)`** restores the record's draft and unit, programmatically; a row's path (`specimens#3`) reverts
-  each member, and reverting a row added since the load removes it.
+- **`revert(path)`** restores the record's draft, unit and engagement, programmatically, so an `x-blankAs: empty`
+  field the record left out is left out of the body again; a row's path (`specimens#3`) reverts each member, and
+  reverting a row added since the load removes it. Once no row is left, a collection the record left out is left out
+  of the body again; a row removed by hand is an edit, and the collection is then sent as `[]`.
 - **`field(path)`** takes a row by key too: `rows#<key>.member`, as `FieldState::path()` writes it, beside
   `rows[i].member` by position.
 - **Before-submit hooks.** `addBeforeSubmit(hook)` returns an id for `removeBeforeSubmit`; `submit()` runs every
@@ -414,7 +427,10 @@ edit, so a round never replaces a draft the user typed.
   per-row `unit` overlay gives each loaded row is, so the cell is not modified by it and a revert returns to it. It
   takes unit switches only, so nothing beyond the cells it names is recorded as loaded.
 - **Order.** Each kind of reply keeps the sequence it last loaded; a reply of an older round loads nothing, so derived
-  values never go back to an older result. When both replies of a round settle, `deriveState()` is `Failed` if
+  values never go back to an older result. A load drops the rounds sent before it: after `prefill` (another record)
+  or `reset`, no reply of a round sent earlier loads, so values computed for one record never land on another; after a
+  `refill` that loads a field, the round in flight loads nothing either and is stale, so one more round follows it
+  with what the refill left. When both replies of a round settle, `deriveState()` is `Failed` if
   either failed (the values stay as they were), else `Current`; a stale round then starts one more at once, with the
   newer body. `recalculate()` starts a round unless one is in flight. `deriveFailing()` is true from a round that
   failed until a round succeeds, a retry in flight included: a grid's stale marks and its standing "Derived values could
@@ -449,7 +465,8 @@ edit, so a round never replaces a draft the user typed.
 - **The editor** is a `FormSession` over the row action's schema (from `schemas`; none when it is unknown).
   `open(rowKey)` prefills it from the row's bound values; a prefill replaces every field, so nothing typed for
   another row carries over, and it submits nothing. Each success of the editor (its `successCount`) closes it and
-  refetches; a failure keeps it open.
+  refetches; a failure keeps it open, and so does a reply that refuses a field (`FormSession::saves` is false),
+  which saved nothing: the editor stays on the refusal and the list is not refetched.
 
 ## Wizards
 
@@ -460,7 +477,9 @@ edit, so a round never replaces a draft the user typed.
 wizard's lifetime, and throws `std::invalid_argument` when a step's schema is unknown or does not read.
 
 - **Done.** A step is done while its current body is the one whose submission last succeeded; an edit makes it not
-  done until the new body succeeds, and a failed submission leaves it not done.
+  done until the new body succeeds, and a failed submission leaves it not done. A reply that names a field error
+  (`FormSession::saves` is false) did not save the record, so it counts as a failed submission: the step is not
+  done, nothing of it is resolved, and a Next waiting on it stays on the step, where the refusal shows.
 - **Next** moves on at once from a done step; from a step that is ready and not in flight it submits and moves on
   when that submission succeeds. `canNext()` says which. **Back** always returns, every step keeping its values.
 - **Resolved values.** Each success records its body's members, then its reply's, as JSON under

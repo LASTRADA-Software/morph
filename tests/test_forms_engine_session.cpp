@@ -2,6 +2,7 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -140,12 +141,17 @@ TEST_CASE("FormSession: an assigned value counts as loaded, so the field reads a
 TEST_CASE("FormSession: refill keeps the fields the user changed since the last load, and loads the rest",
           "[forms-engine][session]") {
     Harness harness;
+    // Every save stays in flight, so what it sent stays an edit and the refills below judge it as one.
+    harness.server.replyWith([](morph::test::formsengine::Call const&) { return std::optional<std::string>{}; });
     auto const form = harness.session("TestAction", kTwoInts);
     harness.type(*form, "a", "9");
     form->refill(R"({"a":1,"b":2})");
     harness.settle();
     CHECK(form->field("a").text().peek() == "9");
     CHECK(form->field("b").text().peek() == "2");
+    // The record completed a body that carries the typed "9", which was never sent: it is saved now.
+    REQUIRE(harness.server.submits().size() == 1);
+    CHECK(harness.server.lastBody() == R"({"a":9,"b":2})");
     // A field it loaded counts as loaded, so the next value of the record loads it again.
     form->refill(R"({"a":1,"b":3})");
     harness.settle();
@@ -161,7 +167,10 @@ TEST_CASE("FormSession: refill keeps the fields the user changed since the last 
     form->prefill(R"({"a":6,"b":7})");
     harness.settle();
     CHECK(form->field("b").text().peek() == "7");
-    CHECK(harness.server.submits().size() == 1);  // the typed "8" on a ready form; no load submitted
+    // The loads sent nothing of their own; the "8" waited for the save in flight and was replaced by the prefill.
+    harness.server.resolveSubmit(0, R"({"ok":true})");
+    harness.settle();
+    CHECK(harness.server.submits().size() == 1);
 }
 
 // Mutation: leave the baseline where the last load put it -> the saved "9" counts as an edit and the record's 5 is
@@ -896,6 +905,37 @@ TEST_CASE("FormSession: assigning any path of a field makes the next refill repl
     CHECK(form->field("rows[0].x").text().peek() == "32");
 }
 
+// Mutation: drop `#` from assign's test of which top-level field holds the path -> a row-key path stays an edit.
+TEST_CASE("FormSession: an assigned row cell counts as loaded whether the path names the row by position or by key",
+          "[forms-engine][session]") {
+    bool const byKey = GENERATE(false, true);
+    bool const addedRow = GENERATE(false, true);
+    CAPTURE(byKey, addedRow);
+    Harness harness;
+    auto const form = harness.session("TestAction", kGroupAndRows);
+    form->prefill(R"({"n":1,"obj":{"c":2},"rows":[{"x":3}]})");
+    harness.settle();
+    if (addedRow) {
+        static_cast<void>(form->field("rows").addRow());
+        harness.settle();
+    }
+    std::string const position = addedRow ? "rows[1].x" : "rows[0].x";
+    std::string const path = byKey ? form->field(position).path() : position;
+    CAPTURE(path);
+    std::uint64_t const key = form->field("rows").rows().back()->key();
+    harness.type(*form, path, "30");
+    REQUIRE(form->modified(path));
+    form->assign(path, "31");
+    harness.settle();
+    CHECK_FALSE(form->modified(path));
+    CHECK_FALSE(form->rowModified("rows", key));
+    CHECK(form->field(path).text().peek() == "31");
+    form->refill(R"({"n":1,"obj":{"c":2},"rows":[{"x":3},{"x":32}]})");
+    harness.settle();
+    REQUIRE(form->field("rows").rows().size() == 2);
+    CHECK(form->field("rows[1].x").text().peek() == "32");
+}
+
 TEST_CASE("FormSession: a path with an unclosed bracket names no field", "[forms-engine][session]") {
     Harness harness;
     auto const form = harness.session("TestAction", kGroupAndRows);
@@ -953,4 +993,223 @@ TEST_CASE("FormSession: a Choice reports its options as pending only while they 
     harness.server.resolveFetch(0, R"([{"id":1,"name":"One"}])");
     harness.settle();
     CHECK_FALSE(form->field("slot").optionsPending());
+}
+
+namespace {
+
+// `agree` is an optional Boolean that `promo` makes required; `terms` is required by the schema itself; `self` is
+// required by a rule whose condition names `self`.
+constexpr std::string_view kCheckboxes = R"({"properties":{
+  "promo":{"type":["boolean","null"],"x-order":0},
+  "agree":{"type":["boolean","null"],"x-order":1},
+  "terms":{"type":"boolean","x-order":2},
+  "self":{"type":["boolean","null"],"x-order":3}},
+  "required":["terms"],
+  "x-rules":[{"kind":"requiredWhen","fields":["agree"],"when":{"kind":"equals","fields":["promo"],"value":true}},
+             {"kind":"requiredWhen","fields":["self"],"when":{"kind":"notEngaged","fields":["self"]}}],
+  "x-submitMode":"explicit"})";
+
+}  // namespace
+
+// Mutation: encode a blank Boolean as false only when the schema requires it -> a box a rule requires blocks the body.
+TEST_CASE("FormSession: an unchecked box answers false whether the schema or a rule makes it required",
+          "[forms-engine][session]") {
+    struct Case {
+        std::string_view name;
+        std::string_view promo;  // what `promo` holds: "" blank, "true", "false"
+        std::string_view agree;  // what `agree` holds
+        std::string_view body;
+    };
+    auto const step = GENERATE(
+        Case{"required by the rule, unchecked", "true", "",
+             R"({"promo":true,"agree":false,"terms":false,"self":false})"},
+        Case{"required by the rule, checked", "true", "true",
+             R"({"promo":true,"agree":true,"terms":false,"self":false})"},
+        Case{"required by the rule, answered no", "true", "false",
+             R"({"promo":true,"agree":false,"terms":false,"self":false})"},
+        Case{"not required, unchecked", "false", "", R"({"promo":false,"terms":false,"self":false})"},
+        Case{"not required, rule blank", "", "", R"({"terms":false,"self":false})"},
+        Case{"not required, checked", "false", "true", R"({"promo":false,"agree":true,"terms":false,"self":false})"});
+    bool const prefilled = GENERATE(false, true);
+    CAPTURE(step.name, prefilled);
+    Harness harness;
+    auto const form = harness.session("TestAction", kCheckboxes);
+    if (prefilled) {
+        form->prefill(R"({"terms":false})");
+        harness.settle();
+    }
+    harness.type(*form, "promo", step.promo);
+    harness.type(*form, "agree", step.agree);
+    CHECK(form->field("agree").text().peek() == step.agree);
+    CHECK(form->field("agree").required().get() == (step.promo == "true"));
+    CHECK(form->body().value_or("<not ready>") == step.body);
+}
+
+// Mutation: read the other fields' answered encodings in the rule -> two boxes that require each other read each
+// other's encoding while it is being computed, and the read throws.
+TEST_CASE("FormSession: two boxes whose rules require each other answer without reading each other in a cycle",
+          "[forms-engine][session]") {
+    constexpr std::string_view kEachOther = R"({"properties":{
+      "a":{"type":["boolean","null"],"x-order":0},
+      "b":{"type":["boolean","null"],"x-order":1}},
+      "x-rules":[{"kind":"requiredWhen","fields":["a"],"when":{"kind":"notEngaged","fields":["b"]}},
+                 {"kind":"requiredWhen","fields":["b"],"when":{"kind":"notEngaged","fields":["a"]}}],
+      "x-submitMode":"explicit"})";
+    Harness harness;
+    auto const form = harness.session("TestAction", kEachOther);
+    // Each box reads the other as the person left it: both blank, so each is required and answers false.
+    CHECK(form->body().value_or("<not ready>") == R"({"a":false,"b":false})");
+    harness.type(*form, "a", "true");
+    CHECK(form->body().value_or("<not ready>") == R"({"a":true})");
+}
+
+// Mutation: re-encode the record's value in the entry unit rather than the draft's -> a draft typed in grams is
+// rewritten in kilograms when the record echoes exactly what was saved.
+TEST_CASE("FormSession: an automatic save's echo leaves the draft alone in whichever unit it was typed",
+          "[forms-engine][session]") {
+    constexpr std::string_view kMass =
+        R"({"properties":{"mass":{"type":["object","null"],"x-decimalPlaces":3,)"
+        R"("ExtUnits":{"unitAscii":"kg","unitUnicode":"kg"},"x-order":0,)"
+        R"("x-unitAlternatives":[{"id":"g","display":"g","decimals":1,"num":1,"den":1000}]}},"required":["mass"]})";
+    struct Typed {
+        std::size_t unit;
+        std::string_view text;
+        std::string_view sameAmount;  // another wire form of the amount typed
+        std::string_view other;       // a different amount, and how the entry unit shows it
+        std::string_view otherText;
+    };
+    auto const typed = GENERATE(Typed{.unit = 0,
+                                      .text = "1.5",
+                                      .sameAmount = R"({"num":3,"den":2,"dp":3})",
+                                      .other = R"({"num":2,"den":1,"dp":3})",
+                                      .otherText = "2.000"},
+                                Typed{.unit = 1,
+                                      .text = "1500",
+                                      .sameAmount = R"({"num":3,"den":2,"dp":3})",
+                                      .other = R"({"num":2,"den":1,"dp":3})",
+                                      .otherText = "2.000"},
+                                Typed{.unit = 1,
+                                      .text = "1500.0",
+                                      .sameAmount = R"({"num":1500,"den":1000,"dp":3})",
+                                      .other = R"({"num":2,"den":1,"dp":3})",
+                                      .otherText = "2.000"});
+    std::string_view const echo =
+        GENERATE(std::string_view{"sent"}, std::string_view{"same"}, std::string_view{"other"});
+    CAPTURE(typed.unit, typed.text, echo);
+    Harness harness;
+    auto const form = harness.session("TestAction", kMass);
+    form->field("mass").switchUnit(typed.unit);
+    harness.type(*form, "mass", typed.text);
+    REQUIRE(form->successCount() == 1);
+    std::string const sent = harness.server.lastBody();
+    INFO("sent: " << sent);
+    std::string record = sent;
+    if (echo == "same") {
+        record = R"({"mass":)" + std::string{typed.sameAmount} + "}";
+    } else if (echo == "other") {
+        record = R"({"mass":)" + std::string{typed.other} + "}";
+    }
+    form->refill(record);
+    harness.settle();
+    if (echo == "other") {
+        CHECK(form->field("mass").text().peek() == typed.otherText);
+        CHECK(form->field("mass").unit().peek() == 0U);
+    } else {
+        CHECK(form->field("mass").text().peek() == typed.text);
+        CHECK(form->field("mass").unit().peek() == typed.unit);
+    }
+    CHECK(harness.server.submits().size() == 1);
+}
+
+// Mutation: mark the body as sent before the Exclusive submission refuses the run -> the body typed during the save
+// is never sent.
+TEST_CASE("FormSession: submit() during an automatic save sends nothing and swallows nothing",
+          "[forms-engine][session]") {
+    Harness harness;
+    harness.server.replyWith([](morph::test::formsengine::Call const&) { return std::optional<std::string>{}; });
+    auto const form =
+        harness.session("Typing", R"({"properties":{"a":{"type":"integer","x-order":0}},"required":["a"]})");
+    harness.type(*form, "a", "1");
+    REQUIRE(harness.server.submits().size() == 1);
+    harness.type(*form, "a", "125");
+    form->submit();
+    harness.settle();
+    CHECK(harness.server.submits().size() == 1);
+    CHECK(form->submitAttempts() == 1);
+    harness.server.resolveSubmit(0, R"({"ok":true})");
+    harness.settle();
+    REQUIRE(harness.server.submits().size() == 2);
+    CHECK(harness.server.lastBody() == R"({"a":125})");
+}
+
+namespace {
+
+constexpr std::string_view kThreeInts = R"({"properties":{
+  "a":{"type":"integer","x-order":0},"b":{"type":"integer","x-order":1},"c":{"type":"integer","x-order":2}},
+  "required":["a"]})";
+
+}  // namespace
+
+// Mutation: record the body every programmatic write leaves as sent -> the person's edit it carries is never sent.
+TEST_CASE("FormSession: a programmatic write never submits by itself and never swallows an edit not yet sent",
+          "[forms-engine][session]") {
+    enum class Write : std::uint8_t { Assign, Refill, Reset };
+    enum class Edit : std::uint8_t { None, SameTurn, WhileSaving, NotReady };
+    Write const write = GENERATE(Write::Assign, Write::Refill, Write::Reset);
+    Edit const edit = GENERATE(Edit::None, Edit::SameTurn, Edit::WhileSaving, Edit::NotReady);
+    CAPTURE(static_cast<int>(write), static_cast<int>(edit));
+    Harness harness;
+    harness.server.replyWith([](morph::test::formsengine::Call const&) { return std::optional<std::string>{}; });
+    auto const form = harness.session("Three", kThreeInts);
+    form->prefill(R"({"a":1,"b":2,"c":3})");
+    harness.settle();
+    REQUIRE(harness.server.submits().empty());
+    switch (edit) {
+        case Edit::None:
+        default:
+            break;
+        case Edit::SameTurn:
+            form->field("a").text().set("10");  // not settled: the automatic Effect has not run yet
+            break;
+        case Edit::WhileSaving:
+            harness.type(*form, "a", "10");
+            REQUIRE(harness.server.submits().size() == 1);
+            harness.type(*form, "a", "11");  // waits for the save in flight
+            break;
+        case Edit::NotReady:
+            harness.type(*form, "a", "");  // the body is not ready, so there is nothing to send yet
+            break;
+    }
+    switch (write) {
+        case Write::Assign:
+            form->assign("c", "30");
+            break;
+        case Write::Refill:
+            form->refill(R"({"a":1,"b":2,"c":30})");
+            break;
+        case Write::Reset:
+            (*form).reset();
+            break;
+        default:
+            break;
+    }
+    harness.settle();
+    if (edit == Edit::WhileSaving) {
+        harness.server.resolveSubmit(0, R"({"ok":true})");
+        harness.settle();
+    }
+    std::size_t const editSends = edit == Edit::WhileSaving ? 1U : 0U;
+    if (write == Write::Reset || edit == Edit::None || edit == Edit::NotReady) {
+        // A reset leaves no edit to send; a write over a form holding no unsent edit sends nothing.
+        CHECK(harness.server.submits().size() == editSends);
+    } else {
+        REQUIRE(harness.server.submits().size() == editSends + 1);
+        std::string const a = edit == Edit::WhileSaving ? "11" : "10";
+        CHECK(harness.server.lastBody() == R"({"a":)" + a + R"(,"b":2,"c":30})");
+    }
+    if (edit == Edit::NotReady && write != Write::Reset) {
+        // The person's next edit sends what the write left.
+        harness.type(*form, "a", "5");
+        CHECK(harness.server.lastBody() == R"({"a":5,"b":2,"c":30})");
+    }
 }

@@ -131,10 +131,11 @@ private:
 /// @brief The reactive state of one wizard: its steps' sessions, the position, and what each step resolved.
 ///
 /// A step is **done** while its current body is the one whose submission last succeeded: editing a done step
-/// makes it not done until that body succeeds. Next moves on from a done step without submitting; from a step that
-/// is ready but not done it submits and moves on once that submission succeeds. Back always returns, keeping every
-/// step's values. Entering a step applies its prefill from the resolved values as JSON values (programmatic, so it
-/// submits nothing by itself); a step left ready and not done by its prefill submits once in automatic mode.
+/// makes it not done until that body succeeds. A reply that refuses a field (`FormSession::saves`) is no success. Next
+/// moves on from a done step without submitting; from a step that is ready but not done it submits and moves on once
+/// that submission succeeds. Back always returns, keeping every step's values. Entering a step applies its prefill
+/// from the resolved values as JSON values (programmatic, so it submits nothing by itself); a step left ready and not
+/// done by its prefill submits once in automatic mode.
 ///
 /// Non-copyable and non-movable: the steps' submitters point into it. Destroy a view of it before the session.
 class WizardSession {
@@ -326,6 +327,14 @@ private:
             .then(_callbacks,
                   [this, index, settle, submitted = std::move(submitted),
                    type = std::move(type)](std::string const& reply) {
+                      // A reply that refuses a field saved nothing: the step is not done, nothing resolves, and Next
+                      // stays on the step the person must correct. The step's session still takes the reply, so the
+                      // refusal shows at its field.
+                      if (!_steps.at(index)->saves(reply)) {
+                          refused(index);
+                          settle->resolve(reply);
+                          return;
+                      }
                       _rt->batch([&] {
                           record(type, submitted);
                           record(type, reply);
@@ -337,13 +346,19 @@ private:
                       }
                   })
             .onError(_callbacks, [this, index, settle](std::exception_ptr const& error) {
-                _succeeded.at(index)->set(std::nullopt);
-                if (_advanceFrom == index) {
-                    _advanceFrom.reset();
-                }
+                refused(index);
                 settle->reject(error);
             });
         return std::move(completion);
+    }
+
+    // A submission of the step failed or was refused: the step is not done, even for a body that once succeeded, and
+    // a Next waiting on it does not move on.
+    void refused(std::size_t index) {
+        _succeeded.at(index)->set(std::nullopt);
+        if (_advanceFrom == index) {
+            _advanceFrom.reset();
+        }
     }
 
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): an action type and a JSON document.

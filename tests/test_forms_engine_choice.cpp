@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <morph/forms/engine/form_session.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -74,6 +76,37 @@ TEST_CASE("choice: a selection the new options no longer back is cleared, withou
     harness.type(*form, "country", "2");
     CHECK(form->field("city").text().peek().empty());
     CHECK(harness.server.submits().size() == submitted);
+}
+
+// Mutation: record the body every programmatic write leaves as sent -> the parent change the clearing completes is
+// never saved.
+TEST_CASE("choice: clearing an optional child the new options no longer back still saves the parent change",
+          "[forms-engine][choice]") {
+    constexpr std::string_view kOptionalCity = R"({"properties":{
+      "country":{"type":["integer","null"],"x-order":0,"x-optionsAction":"ListCountries","x-optionValue":"id","x-optionLabel":"name"},
+      "city":{"type":["integer","null"],"x-order":1,"x-optionsAction":"ListCities","x-optionValue":"id","x-optionLabel":"name","x-optionsDependsOn":["country"]}},
+      "required":["country"]})";
+    Harness harness;
+    harness.server.optionsWith(geography);
+    auto const form = harness.session("ShipTo", kOptionalCity);
+    bool const prefilled = GENERATE(false, true);
+    CAPTURE(prefilled);
+    if (prefilled) {
+        form->prefill(R"({"country":1,"city":10})");
+        harness.settle();
+        REQUIRE(harness.server.submits().empty());
+    } else {
+        harness.type(*form, "country", "1");
+        harness.type(*form, "city", "10");
+        REQUIRE(harness.server.lastBody() == R"({"country":1,"city":10})");
+    }
+    auto const before = harness.server.submits().size();
+    harness.type(*form, "country", "2");
+    harness.settle();
+    CHECK(form->field("city").text().peek().empty());
+    CHECK(form->body() == std::optional<std::string>{R"({"country":2})"});
+    REQUIRE(harness.server.submits().size() == before + 1);
+    CHECK(harness.server.lastBody() == R"({"country":2})");
 }
 
 TEST_CASE("choice: a reply for a superseded parent value is dropped, and a prefilled selection survives its refetch",

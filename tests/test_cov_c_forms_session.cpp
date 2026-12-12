@@ -4,8 +4,11 @@
 // sent.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <glaze/glaze.hpp>
+#include <memory>
+#include <morph/core/completion.hpp>
 #include <morph/forms/derive.hpp>
 #include <morph/forms/engine/form_session.hpp>
 #include <optional>
@@ -140,6 +143,77 @@ TEST_CASE("a round of derived values is resolved against the rows it was sent fo
     CHECK(form->loadDerived(stale, reply).loaded == 0);
 }
 
+// Mutation: let prefill, reset and refill leave the round in flight alone -> its reply lands on the record loaded
+// since.
+TEST_CASE("a round of derived values sent before a load loads nothing into what the load left",
+          "[covc][forms][session]") {
+    using Promise = morph::async::Completion<std::string>::Promise;
+    enum class Load : std::uint8_t { None, Prefill, Reset, Refill };
+    Load const between = GENERATE(Load::None, Load::Prefill, Load::Reset, Load::Refill);
+    bool const evaluation = GENERATE(true, false);
+    CAPTURE(static_cast<int>(between), evaluation);
+    Harness harness;
+    auto const form = harness.session("Derived", kDerived);
+    std::vector<std::shared_ptr<Promise>> pending;
+    auto const call = [&](std::string const&) {
+        auto [completion, promise] = morph::async::Completion<std::string>::makeSettleable(&harness.owner);
+        pending.push_back(std::make_shared<Promise>(std::move(promise)));
+        return std::move(completion);
+    };
+    morph::forms::DeriveOptions options;
+    if (evaluation) {
+        options.evaluate = call;
+    } else {
+        options.derive = call;
+    }
+    form->deriveWith(std::move(options));
+    // An evaluation writes the computed `sum`, a derive call the derived `limit`.
+    std::string const target = evaluation ? "sum" : "limit";
+    std::string const reply = evaluation ? R"({"name":"A","sum":1})" : R"({"values":[{"path":"limit","value":1}]})";
+    form->prefill(R"({"name":"A","sum":5,"limit":5})");
+    harness.settle();
+    form->noteCommit();
+    REQUIRE(pending.size() == 1);
+    std::string expected = "1";
+    switch (between) {
+        case Load::None:
+        default:
+            break;
+        case Load::Prefill:
+            form->prefill(R"({"name":"B","sum":2,"limit":2})");
+            expected = "2";
+            break;
+        case Load::Reset:
+            (*form).reset();
+            expected = "";
+            break;
+        case Load::Refill:
+            form->refill(R"({"name":"A","sum":2,"limit":2})");
+            expected = "2";
+            break;
+    }
+    harness.settle();
+    pending.front()->resolve(reply);
+    harness.settle();
+    CHECK(form->field(target).text().peek() == expected);
+    if (between == Load::Refill) {
+        // What the refill left is evaluated again, and that round's reply loads.
+        REQUIRE(pending.size() == 2);
+        pending.back()->resolve(evaluation ? R"({"name":"A","sum":3})" : R"({"values":[{"path":"limit","value":3}]})");
+        harness.settle();
+        CHECK(form->field(target).text().peek() == "3");
+    } else {
+        CHECK(pending.size() == 1);
+    }
+    CHECK(form->deriveState() == morph::forms::DeriveState::Current);
+    // A round sent after the load loads as usual.
+    form->noteCommit();
+    REQUIRE_FALSE(pending.empty());
+    pending.back()->resolve(evaluation ? R"({"name":"A","sum":4})" : R"({"values":[{"path":"limit","value":4}]})");
+    harness.settle();
+    CHECK(form->field(target).text().peek() == "4");
+}
+
 TEST_CASE("an evaluation's computed values land on the fields and rows it was sent for", "[covc][forms][session]") {
     Harness harness;
     auto const form = harness.session("Derived", kDerived);
@@ -235,6 +309,63 @@ TEST_CASE("reverting a row restores its loaded cells, or removes a row added sin
     form->revert("rows#999");
     form->revert("rows#x");
     CHECK(form->field("rows").rows().size() == 1);
+}
+
+// Mutation: leave the collection engaged when a revert removes its last added row -> the body gains "rows":[].
+TEST_CASE("reverting every row added since the load gives back the collection the record had",
+          "[covc][forms][session]") {
+    constexpr std::string_view kList = R"({"properties":{
+      "n":{"type":"integer","x-order":0},
+      "rows":{"type":"array","x-order":1,"items":{"type":"object","properties":{"x":{"type":"integer"}}}}},
+      "x-submitMode":"explicit"})";
+    struct Loaded {
+        std::string_view record;
+        std::string_view body;
+    };
+    auto const loaded =
+        GENERATE(Loaded{.record = R"({"n":1})", .body = R"({"n":1})"},
+                 Loaded{.record = R"({"n":1,"rows":null})", .body = R"({"n":1})"},
+                 Loaded{.record = R"({"n":1,"rows":[]})", .body = R"({"n":1,"rows":[]})"},
+                 Loaded{.record = R"({"n":1,"rows":[{"x":3}]})", .body = R"({"n":1,"rows":[{"x":3}]})"});
+    int const added = GENERATE(1, 2);
+    CAPTURE(loaded.record, added);
+    Harness harness;
+    auto const form = harness.session("List", kList);
+    form->prefill(loaded.record);
+    harness.settle();
+    REQUIRE(form->body() == std::optional<std::string>{loaded.body});
+    auto const before = form->field("rows").rows().size();
+    std::vector<std::uint64_t> keys;
+    keys.reserve(static_cast<std::size_t>(added));
+    for (int row = 0; row < added; ++row) {
+        keys.push_back(form->field("rows").addRow());
+    }
+    harness.settle();
+    for (std::uint64_t const key : keys) {
+        form->revert("rows#" + std::to_string(key));
+        harness.settle();
+    }
+    CHECK(form->field("rows").rows().size() == before);
+    CHECK(form->body() == std::optional<std::string>{loaded.body});
+    form->refill(R"({"n":1,"rows":[{"x":5},{"x":6}]})");
+    harness.settle();
+    CHECK(form->field("rows").rows().size() == 2);
+}
+
+TEST_CASE("a row a person removes by hand leaves the collection engaged; only a revert gives the record's back",
+          "[covc][forms][session]") {
+    constexpr std::string_view kList = R"({"properties":{
+      "n":{"type":"integer","x-order":0},
+      "rows":{"type":"array","x-order":1,"items":{"type":"object","properties":{"x":{"type":"integer"}}}}},
+      "x-submitMode":"explicit"})";
+    Harness harness;
+    auto const form = harness.session("List", kList);
+    form->prefill(R"({"n":1})");
+    harness.settle();
+    auto const key = form->field("rows").addRow();
+    form->field("rows").removeRow(key);
+    harness.settle();
+    CHECK(form->body() == std::optional<std::string>{R"({"n":1,"rows":[]})"});
 }
 
 namespace {

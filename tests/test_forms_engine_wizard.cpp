@@ -4,7 +4,9 @@
 // changed one. Back and Next drawn as buttons, and the chrome, are test_forms_engine_wizard_view.cpp's.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <morph/forms/engine/form_session.hpp>
 #include <morph/forms/engine/wizard.hpp>
@@ -357,4 +359,65 @@ TEST_CASE("WizardSession: a step that failed after Next does not advance when it
     harness.settle();
     CHECK(wizard.stepDone(0));
     CHECK(wizard.current() == 0);
+}
+
+// Mutation: take every resolved reply as a save -> a refused step is done, records `errors` and Next moves on.
+TEST_CASE("WizardSession: a reply that refuses a field saved nothing, however the step was submitted",
+          "[forms-engine][wizard]") {
+    // Step one is refused while its label is "taken"; any other label saves.
+    auto const server = [](Call const& call) -> std::optional<std::string> {
+        if (call.action == "WizStepOne") {
+            return call.body.contains(R"("label":"taken")") ? std::string{R"({"errors":{"label":"already taken"}})"}
+                                                            : std::string{R"({"id":1})"};
+        }
+        return std::string{R"({"summary":"ok"})"};
+    };
+    enum class How : std::uint8_t { Automatic, NextOnExplicit, ResubmitDoneStep };
+    How const how = GENERATE(How::Automatic, How::NextOnExplicit, How::ResubmitDoneStep);
+    CAPTURE(static_cast<int>(how));
+    Harness harness;
+    harness.server.replyWith(server);
+    auto const explicitFirst = [](std::string_view action) -> std::optional<std::string> {
+        if (action == "WizStepOne") {
+            return R"({"properties":{"label":{"type":"string","x-order":0}},"required":["label"],)"
+                   R"("x-submitMode":"explicit"})";
+        }
+        return R"({"properties":{"refId":{"type":"integer","x-order":0}},"required":["refId"]})";
+    };
+    WizardSession wizard{harness.rt, wizardModel(),
+                         how == How::NextOnExplicit ? morph::forms::SchemaLookup{explicitFirst} : schemas(),
+                         harness.server.submitter(), harness.server.fetcher()};
+    harness.settle();
+    morph::forms::FormSession& first = wizard.step(0);
+    if (how == How::ResubmitDoneStep) {
+        harness.type(first, "label", "fine");
+        REQUIRE(wizard.stepDone(0));
+        REQUIRE(wizard.resolved("WizStepOne.id") == std::optional<std::string>{"1"});
+    }
+    harness.type(first, "label", "taken");
+    if (how == How::NextOnExplicit) {
+        wizard.next();
+        harness.settle();
+    }
+    REQUIRE(harness.server.lastBody() == R"({"label":"taken"})");
+    CHECK(first.refusal("label") == std::optional<std::string>{"already taken"});
+    CHECK_FALSE(wizard.stepDone(0));
+    CHECK_FALSE(wizard.resolved("WizStepOne.errors").has_value());
+    CHECK(wizard.resolved("WizStepOne.label") ==
+          (how == How::ResubmitDoneStep ? std::optional<std::string>{R"("fine")"} : std::nullopt));
+    CHECK(wizard.current() == 0);
+    wizard.next();
+    harness.settle();
+    CHECK(wizard.current() == 0);  // Next submits the refused body again, and it is refused again
+    // A clean save of a changed body makes the step done, and Next moves on.
+    harness.type(first, "label", "free");
+    if (how == How::NextOnExplicit) {
+        wizard.next();
+    } else {
+        REQUIRE(wizard.stepDone(0));
+        wizard.next();
+    }
+    harness.settle();
+    CHECK(wizard.current() == 1);
+    CHECK(wizard.resolved("WizStepOne.label") == std::optional<std::string>{R"("free")"});
 }

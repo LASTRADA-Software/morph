@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -292,6 +293,56 @@ TEST_CASE("FlowSession: every set<> that leaves the draft ready dispatches again
         cbExec.runAll();
     }
     CHECK(flow.ready());  // every one of the five replies landed
+}
+
+// Mutation: capture the live draft rather than the one dispatched -> the note an edit in flight made is recorded
+// beside a summary the server computed from another note.
+TEST_CASE("FlowSession: a step's resolved draft is the one it submitted, whatever was edited while it was in flight",
+          "[flows]") {
+    // The edit made while the first dispatch is in flight: blank (the draft is no longer ready, nothing more is sent),
+    // or another note (a second dispatch).
+    std::string const edit = GENERATE(std::string{}, std::string{"b"});
+    CAPTURE(edit);
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::testing::StepExecutor cbExec;
+    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), cbExec};
+    morph::bridge::BridgeHandler<FlowTestModel> handler{bridge, &cbExec};
+    morph::flows::FlowSession<FlowTestModel, FlowStepOne, FlowStepTwo> flow{handler};
+
+    flow.set<&FlowStepOne::label>(std::string{"sample"});
+    while (!flow.ready()) {
+        REQUIRE(morph::testing::waitUntil([&] { return cbExec.pending() > 0; }));
+        cbExec.runAll();
+    }
+    REQUIRE(flow.advance());
+
+    auto const before = FlowTestModel::stepTwoExecutions.load();
+    flow.set<&FlowStepTwo::refId>(std::int64_t{7});
+    flow.set<&FlowStepTwo::note>(std::string{"a"});
+    flow.set<&FlowStepTwo::note>(edit);
+    int const dispatched = edit.empty() ? 1 : 2;
+    REQUIRE(morph::testing::waitUntil([&] { return FlowTestModel::stepTwoExecutions.load() >= before + dispatched; }));
+
+    // Deliver one task at a time: after every one, what is resolved is one submission's draft and its own result.
+    std::vector<std::string> notesSeen;
+    while (morph::testing::waitUntil([&] { return cbExec.pending() > 0; },
+                                     morph::testing::WaitBudget{std::chrono::milliseconds{250}})) {
+        cbExec.runOne();
+        auto const note = flow.resolved("FlowsTest_FlowStepTwo.note");
+        auto const summary = flow.resolved("FlowsTest_FlowStepTwo.summary");
+        CHECK(note.has_value() == summary.has_value());
+        if (note.has_value() && summary.has_value()) {
+            std::string const sent = note->substr(1, note->size() - 2);  // the JSON string's text
+            CHECK(*summary == "\"7:" + sent + "\"");
+            if (notesSeen.empty() || notesSeen.back() != sent) {
+                notesSeen.push_back(sent);
+            }
+        }
+    }
+    CHECK(flow.ready());
+    REQUIRE_FALSE(notesSeen.empty());
+    CHECK(notesSeen.front() == "a");
+    CHECK(notesSeen.back() == (edit.empty() ? std::string{"a"} : edit));
 }
 
 TEST_CASE("FlowSession: back() returns to step one with its draft intact", "[flows]") {

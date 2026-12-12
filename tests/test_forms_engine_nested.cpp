@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <morph/forms/engine/form_session.hpp>
 #include <optional>
 #include <stdexcept>
@@ -352,4 +353,71 @@ TEST_CASE("nested: refill with text that is not a JSON object changes nothing", 
     harness.settle();
     CHECK(form->body() == before);
     CHECK(form->field("calibrationFactor").text().peek() == "1.5");
+}
+
+namespace {
+
+// The same optional `x-blankAs: empty` string at the top level, in an object beside a filled member, and in a row.
+constexpr std::string_view kBlankAsEverywhere = R"({"properties":{
+  "id":{"type":"integer","x-order":0},
+  "remark":{"type":["string","null"],"x-order":1,"x-blankAs":"empty"},
+  "addr":{"type":"object","x-order":2,"properties":{
+    "remark":{"type":["string","null"],"x-order":0,"x-blankAs":"empty"},
+    "city":{"type":["string","null"],"x-order":1}}},
+  "rows":{"type":"array","x-order":3,"items":{"type":"object","properties":{
+    "remark":{"type":["string","null"],"x-order":0,"x-blankAs":"empty"},
+    "n":{"type":["integer","null"],"x-order":1}}}}},
+  "required":["id"],"x-submitMode":"explicit"})";
+
+}  // namespace
+
+// Mutation: skip a blank member whatever its blankAs -> the member's "" is dropped from the object and the row.
+TEST_CASE("nested: a member that may be sent empty is sent as \"\" exactly when the same field at the top level is",
+          "[forms-engine][nested]") {
+    struct Case {
+        std::string_view name;
+        std::string_view stored;      // the remark the record holds, as JSON; empty for none
+        std::string_view typed;       // what the person types into the remark after the prefill; "-" for nothing
+        std::string_view remarkJson;  // what the body carries for the remark; empty for nothing
+    };
+    auto const step = GENERATE(
+        Case{"stored empty, untouched", R"("")", "-", R"("")"}, Case{"stored text, cleared", R"("abc")", "", R"("")"},
+        Case{"stored text, untouched", R"("abc")", "-", R"("abc")"}, Case{"absent, untouched", "", "-", ""},
+        Case{"null, untouched", "null", "-", ""}, Case{"absent, typed and cleared", "", "x\b", R"("")"});
+    std::string const where = GENERATE(std::string{"top"}, std::string{"object"}, std::string{"row"});
+    CAPTURE(step.name, where);
+    auto const remarkMember = [&] {
+        return step.stored.empty() ? std::string{} : R"("remark":)" + std::string{step.stored} + ",";
+    };
+    auto const sentMember = [&] {
+        return step.remarkJson.empty() ? std::string{} : R"("remark":)" + std::string{step.remarkJson} + ",";
+    };
+    std::string record = R"({"id":7,)";
+    std::string expected = R"({"id":7,)";
+    std::string path;
+    if (where == "top") {
+        record += remarkMember() + R"("addr":{"city":"X"}})";
+        expected += sentMember() + R"("addr":{"city":"X"}})";
+        path = "remark";
+    } else if (where == "object") {
+        record += R"("addr":{)" + remarkMember() + R"("city":"X"}})";
+        expected += R"("addr":{)" + sentMember() + R"("city":"X"}})";
+        path = "addr.remark";
+    } else {
+        record += R"("addr":{"city":"X"},"rows":[{)" + remarkMember() + R"("n":1}]})";
+        expected += R"("addr":{"city":"X"},"rows":[{)" + sentMember() + R"("n":1}]})";
+        path = "rows[0].remark";
+    }
+    Harness harness;
+    auto const form = harness.session("T_Edit", kBlankAsEverywhere);
+    form->prefill(record);
+    harness.settle();
+    REQUIRE(form->field(path).spec().blankAs == morph::forms::BlankAs::Empty);
+    if (step.typed == "x\b") {
+        harness.type(*form, path, "x");
+        harness.type(*form, path, "");
+    } else if (step.typed != "-") {
+        harness.type(*form, path, step.typed);
+    }
+    CHECK(form->body().value_or("<not ready>") == expected);
 }

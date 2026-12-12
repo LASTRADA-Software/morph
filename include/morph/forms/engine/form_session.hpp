@@ -132,11 +132,21 @@ public:
     /// @return The fetcher; may be empty.
     [[nodiscard]] ChoiceFetcher const& choices() const noexcept { return _choices; }
 
-    /// @brief Installs what `markProgrammatic` runs (the session records its current body as seen).
-    /// @param hook The hook.
-    void onProgrammatic(std::function<void()> hook) { _programmatic = std::move(hook); }
+    /// @brief Installs what `beginProgrammatic` and `markProgrammatic` run: the session notes whether the form holds
+    ///        an edit not yet sent, and once the change is made records the body it produced as seen only when it
+    ///        did not.
+    /// @param before What runs before the change is made.
+    /// @param after  What runs once it is made.
+    void onProgrammatic(std::function<void()> before, std::function<void()> after) {
+        _beforeProgrammatic = std::move(before);
+        _programmatic = std::move(after);
+    }
 
-    /// @brief Ends a programmatic change: automatic submission does not submit the body it produced.
+    /// @brief Starts a programmatic change, in the batch that makes it, before anything is written.
+    void beginProgrammatic() const;
+
+    /// @brief Ends a programmatic change, in the batch that made it: automatic submission does not submit the body it
+    ///        produced, unless the form held an edit not yet sent when it began, which the body still carries.
     void markProgrammatic() const;
 
     /// @brief Installs the top-level fields rules look up.
@@ -176,6 +186,7 @@ private:
     reactive::Signal<std::uint64_t> _format;
     // Bumped by setTranslations: what resolved a text through the translations reads it.
     reactive::Signal<std::uint64_t> _texts;
+    std::function<void()> _beforeProgrammatic;
     std::function<void()> _programmatic;
     std::vector<std::unique_ptr<FieldState>> const* _fields = nullptr;
     std::shared_ptr<Fetches> _fetches = std::make_shared<Fetches>();
@@ -338,6 +349,11 @@ public:
     // NOLINTNEXTLINE(misc-no-recursion): an Object asks its members.
     [[nodiscard]] bool blank() const;
 
+    /// @brief Whether the field, while blank, is sent as `""` rather than left out: an optional `x-blankAs: empty`
+    ///        string that was filled once. The same at the top level, in an object and in a collection row. Tracked.
+    /// @return `true` when a blank draft is sent as `""`.
+    [[nodiscard]] bool sendsEmpty() const;
+
     /// @brief What a rule sees of this field. Tracked.
     /// @return Blank, Invalid, or Valid with the exact value.
     [[nodiscard]] RuleOperand ruleOperand() const;
@@ -421,7 +437,8 @@ public:
     [[nodiscard]] std::string snapshot() const;
 
     /// @brief Whether loading @p value would leave what the field encodes unchanged: a scalar whose draft decodes
-    ///        from the wire value to the same body entry as the current draft, such as `1` and the record's `1.000`.
+    ///        from the wire value, in the unit the draft is in, to the same body entry as the current draft, such as
+    ///        `1` and the record's `1.000`, or `1500` grams and the record's `1.5` kilograms.
     ///        An Object, a collection and a truncated field never match (their rows and members would be rebuilt
     ///        rather than compared). Untracked.
     /// @param value The wire value, or null for blank.
@@ -486,6 +503,12 @@ private:
     // NOLINTNEXTLINE(misc-no-recursion,readability-function-cognitive-complexity)
     [[nodiscard]] Encoding computeEncoding() const;
 
+    // The encoding as entered, except that a blank box a `requiredWhen` rule requires answers `false`.
+    [[nodiscard]] Encoding answerEncoding() const;
+
+    // What a rule sees of an encoding.
+    [[nodiscard]] static RuleOperand operandOf(Encoding const& encoding);
+
     // Declaration order is destruction order reversed: the signals precede the computeds that
     // read them, and the effects are last, so nothing is torn down while something reads it.
     detail::engine::SessionCore* _core;
@@ -504,6 +527,8 @@ private:
     std::string _placeholderOverride;
     reactive::Signal<std::vector<std::shared_ptr<RowState>>> _rows;
     std::vector<std::unique_ptr<FieldState>> _members;
+    // The draft's encoding as entered; `_encoded` adds the answer a rule-required box gives while blank.
+    reactive::Computed<Encoding> _entered;
     reactive::Computed<Encoding> _encoded;
     reactive::Computed<std::optional<FieldError>> _error;
     reactive::Computed<bool> _visible;
@@ -656,8 +681,9 @@ public:
     [[nodiscard]] std::optional<std::string> body() const { return _body.get(); }
 
     /// @brief Submits the current body; does nothing while not ready, or while a submission is in
-    ///        flight (the submission is `Exclusive`). The explicit-mode trigger; in automatic mode
-    ///        it forces a resubmission of an unchanged body.
+    ///        flight (the submission is `Exclusive`): an automatic form then sends the latest body once the one in
+    ///        flight settles. The explicit-mode trigger; in automatic mode it forces a resubmission of an unchanged
+    ///        body.
     void submit();
 
     /// @brief Loads a stored payload for editing. Every field is replaced (an absent member starts
@@ -733,8 +759,18 @@ public:
     /// @return The message; empty while none holds.
     [[nodiscard]] std::optional<std::string> refusal(std::string_view path) const;
 
+    /// @brief Whether a successful reply saved the record: one whose `errors` member names a field of this form
+    ///        refused it (see `refusal`), and what it was sent for stays an edit. What a wizard step and a collection
+    ///        editor ask of a reply before they take it as a save. Untracked.
+    /// @param reply The reply.
+    /// @return `true` unless the reply names a field error.
+    [[nodiscard]] bool saves(std::string const& reply) const {
+        return runtime().untracked([&] { return fieldErrorsOf(reply).empty(); });
+    }
+
     /// @brief Restores what a field held when the form was last loaded, programmatically (nothing is submitted): a
-    ///        scalar's draft and unit, or each member of a row (`rows#key`). A row added since the load is removed.
+    ///        scalar's draft, unit and engagement, or each member of a row (`rows#key`). A row added since the load is
+    ///        removed; once none is left, a collection the record left out is left out of the body again.
     /// @param path The field's or the row's path.
     void revert(std::string_view path);
 
@@ -781,7 +817,7 @@ public:
     ///        nothing is submitted, and a member that held its loaded value holds the new one as loaded. A derived
     ///        member is in no field's snapshot, so a top-level field that held its loaded value, or what the
     ///        submission in flight sent, keeps holding it. A round older than the last loaded derive reply loads
-    ///        nothing.
+    ///        nothing, and so does a round sent before the last `prefill`, `reset` or `refill` that loaded a field.
     /// @param round The round the reply answers.
     /// @param reply The reply.
     /// @return How many members were written, and the paths refused: those naming no derived member.
@@ -790,7 +826,8 @@ public:
     /// @brief Loads an evaluation's recomputed body: every computed member (`x-computed`) of the body @p round sent,
     ///        rows resolved as `loadDerived(round, Derived)` resolves them; a computed member the body leaves out of
     ///        an object it holds is blank. The reply's `errors` and `ready` are not read. Programmatic, and no edit,
-    ///        as `loadDerived(round, Derived)` writes. A round older than the last loaded evaluation loads nothing.
+    ///        as `loadDerived(round, Derived)` writes. A round older than the last loaded evaluation loads nothing,
+    ///        and so does a round sent before the last `prefill`, `reset` or `refill` that loaded a field.
     /// @param round         The round the reply answers.
     /// @param evaluatedBody The recomputed body.
     /// @return How many members were written; nothing is refused, since only computed members are read.
@@ -857,6 +894,12 @@ private:
     // rebuilding them would replace the row the person is typing in.
     [[nodiscard]] bool endsEditOnSave(FieldState const& field) const;
 
+    // Every top-level field's snapshot, untracked.
+    [[nodiscard]] std::vector<std::string> snapshots() const;
+
+    // Records the body as it is now as seen: automatic submission sends it only once it changes again.
+    void markSeen();
+
     // Ends the edit of what the last success sent. Runs untracked: the accept effect and the next send both call it.
     void acceptSent();
 
@@ -877,10 +920,13 @@ private:
     // Takes the field errors of each submission as it settles: a reply's `errors`, or none for a failure.
     void takeFieldErrors(std::uint64_t successes, std::exception_ptr const& error);
 
-    // What one scalar held when the form was last loaded; a row's own entry marks the row as loaded.
+    // What one scalar held when the form was last loaded, its engagement included: an `x-blankAs: empty` field loaded
+    // absent is left out of the body, and a revert must leave it out again. A collection's own entry holds only its
+    // engagement, and a row's own entry marks the row as loaded.
     struct LoadedCell {
         std::string text;
         std::size_t unit = 0;
+        bool engaged = false;
     };
 
     // Records what a field holds now as loaded: each scalar's draft and unit, each row of a collection, each member.
@@ -967,6 +1013,7 @@ private:
             }
         });
         runtime().batch([&] {
+            _core->beginProgrammatic();
             write();
             _core->markProgrammatic();
         });
@@ -975,8 +1022,9 @@ private:
                 if (heldLoaded.at(at)) {
                     // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): at < targets.size()
                     FieldState const& target = *targets[at];
-                    _loadedCells.insert_or_assign(target.path(),
-                                                  LoadedCell{.text = target.draft(), .unit = target.unit().peek()});
+                    _loadedCells.insert_or_assign(target.path(), LoadedCell{.text = target.draft(),
+                                                                            .unit = target.unit().peek(),
+                                                                            .engaged = target.engaged().peek()});
                 }
             }
             for (std::size_t index = 0; index < _fields.size(); ++index) {
@@ -1004,6 +1052,10 @@ private:
         bool stale = false;
     };
 
+    // Every round sent so far was computed from what the fields held before a load replaced them, so none of its
+    // replies loads: derived values computed for one record never land on another.
+    void dropRoundsSent();
+
     // Sends a round: the evaluation and the derive call, each with the partial body.
     // NOLINTNEXTLINE(misc-no-recursion): a stale round's settling starts the next round, which settles through its replies in turn.
     void startRound();
@@ -1022,7 +1074,14 @@ private:
     reactive::Computed<std::optional<std::string>> _body;
     reactive::Mutation<std::string, std::string> _mutation;
     reactive::Signal<std::uint64_t> _attempts;
+    /// @brief The body automatic submission last sent or was told to take as seen; it sends only a body other than
+    ///        this one.
     std::optional<std::string> _lastSubmitted;
+    /// @brief Each top-level field's snapshot when `_lastSubmitted` was taken: a form whose snapshots differ holds an
+    ///        edit not yet sent, which a programmatic change must not mark as seen.
+    std::vector<std::string> _seenSnapshots;
+    /// @brief Whether the programmatic change being made began over a form holding no edit not yet sent.
+    bool _programmaticOverSeen = false;
     /// @brief Each top-level field's snapshot as last loaded; a field whose snapshot differs was edited since.
     std::vector<std::string> _loaded;
     /// @brief Each top-level field's snapshot when the explicit submission in flight was sent.
@@ -1046,6 +1105,8 @@ private:
     DeriveOptions _derive;
     std::optional<InFlight> _round;
     std::uint64_t _sequence = 0;
+    /// @brief The first round whose replies may load: `prefill`, `reset` and a `refill` that loads drop the older.
+    std::uint64_t _roundsFrom = 0;
     std::uint64_t _derivedLoaded = 0;
     std::uint64_t _evaluationLoaded = 0;
     reactive::Signal<DeriveState> _deriveState;

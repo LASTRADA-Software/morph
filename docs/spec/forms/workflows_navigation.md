@@ -225,7 +225,10 @@ public:
   result, `FlowSession` flattens both the step's submitted draft (via
   `morph::forms::detail::forEachNamedMember`) and its result into a
   `"<ActionTypeId>.<field>"` → JSON-value map — result fields overwrite
-  draft fields of the same name on collision. Applying a `w-steps[].prefill`
+  draft fields of the same name on collision. The submitted draft is the one
+  that dispatch sent, kept with it: an edit made while the step is in flight
+  never becomes a resolved value, and each reply records the draft it
+  answers. Applying a `w-steps[].prefill`
   binding (reading `resolved(path)` and calling the target step's `set<>`)
   is the **caller's** responsibility, matching the wizard document's own
   wording ("the renderer resolves each prefill path ... and issues the
