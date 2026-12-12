@@ -419,3 +419,41 @@ TEST_CASE("values: a unit conversion that leaves the exact range has no draft", 
     CHECK(convertDraft("9000000000000000", base, micro, {}) == std::nullopt);
     CHECK(convertDraft("9000000000000000", mega, base, {}) == std::nullopt);
 }
+
+// Every item a string array can hold decodes to a draft that encodes back to the same array: an item holding the
+// separator, an empty item, padding, and an item that starts with the quote the draft uses to protect the others.
+TEST_CASE("values: a string array decodes to a draft that encodes back to every item",
+          "[forms-engine][values][array]") {
+    FieldSpec const tags = field(R"({"type":"array","items":{"type":"string"}})");
+    for (std::string_view const wire : {R"(["a","b"])", R"(["Smith, John"])", R"(["","a"])", R"([""])",
+                                        R"([" padded "])", R"([" "])", R"(["\"quoted\""])", R"(["say \"hi\""])",
+                                        R"(["a\"b","c,d",""," "])", R"([","])", R"(["\""])", R"(["x, \"y\", z"])"}) {
+        auto const dom = engine::parseJson(wire);
+        REQUIRE(dom.has_value());
+        std::string const draft = morph::forms::decodeScalar(tags, *dom, plainContext());
+        CAPTURE(wire, draft);
+        CHECK(json(morph::forms::encodeScalar(tags, draft, 0, plainContext())) == wire);
+        CHECK(json(morph::forms::encodeScalar(tags, draft, 0, germanContext())) == wire);
+    }
+    // Items that need no protection are shown as typed.
+    auto const plain = engine::parseJson(R"(["red","say \"hi\""])");
+    REQUIRE(plain.has_value());
+    CHECK(morph::forms::decodeScalar(tags, *plain, plainContext()) == R"(red, say "hi")");
+}
+
+TEST_CASE("values: a string array item in double quotes keeps its commas, spaces and emptiness",
+          "[forms-engine][values][array]") {
+    FieldSpec const tags = field(R"({"type":"array","items":{"type":"string"}})");
+    auto const encode = [&](std::string_view draft) {
+        return morph::forms::encodeScalar(tags, draft, 0, plainContext());
+    };
+    CHECK(json(encode(R"("Smith, John", Doe)")) == R"(["Smith, John","Doe"])");
+    CHECK(json(encode(R"( "" , a)")) == R"(["","a"])");
+    CHECK(json(encode(R"(" padded ")")) == R"([" padded "])");
+    CHECK(json(encode(R"("say ""hi""")")) == R"(["say \"hi\""])");
+    CHECK(json(encode(R"(say "hi")")) == R"(["say \"hi\""])");  // a quote inside an unquoted item is the item's own
+    CHECK(json(encode(R"(a, "",)")) == R"(["a",""])");          // a quoted empty item stays; a bare blank one does not
+    CHECK(error(encode(R"("open)")) == "malformed");
+    CHECK(error(encode(R"("a" b)")) == "malformed");
+    CHECK(error(encode(R"(a, "b"c)")) == "malformed");
+}

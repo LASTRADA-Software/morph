@@ -314,44 +314,128 @@ namespace detail::engine {
     return WireValue{.json = json, .value = ui::Value{ui::Decimal{value}}};
 }
 
-/// @brief Encodes a comma-separated array draft by the item type.
-/// @param spec    The field.
-/// @param text    The trimmed draft.
-/// @param context For messages.
-/// @return The encoding; blank items are dropped, so `" , "` is `[]`.
-[[nodiscard]] inline Encoding encodeArray(FieldSpec const& spec, std::string_view text, ValueContext const& context) {
-    std::string json = "[";
-    bool first = true;
+/// @brief Whether an Array's items are numbers.
+/// @param spec The field.
+/// @return `true` for `integer` and `number` items.
+[[nodiscard]] inline bool numericItems(FieldSpec const& spec) noexcept {
+    return spec.itemType == "integer" || spec.itemType == "number";
+}
+
+/// @brief Whether an Array's items are text, which a draft may protect with double quotes.
+/// @param spec The field.
+/// @return `true` unless the items are numbers or booleans.
+[[nodiscard]] inline bool textItems(FieldSpec const& spec) noexcept {
+    return !numericItems(spec) && spec.itemType != "boolean";
+}
+
+/// @brief One item of an Array draft.
+struct DraftItem {
+    /// @brief The item's text: trimmed, or for a quoted item the text between the quotes with `""` read as `"`.
+    std::string text;
+    /// @brief Whether the item was quoted; a quoted item is kept even when empty.
+    bool quoted = false;
+};
+
+/// @brief Splits an Array draft into its items at @p separator. With @p quoting, an item that starts with `"` runs to
+///        the matching `"` (a doubled `""` inside is one quote), so it may hold the separator, padding or nothing.
+/// @param text      The draft.
+/// @param separator The character between items.
+/// @param quoting   Whether items may be quoted.
+/// @return The items, blank unquoted ones dropped; `std::nullopt` for an unterminated quote or text after one.
+[[nodiscard]] inline std::optional<std::vector<DraftItem>> splitDraftItems(std::string_view text, char separator,
+                                                                           bool quoting) {
+    constexpr std::string_view kSpace = " \t\r\n\f\v";
+    std::vector<DraftItem> items;
     std::size_t start = 0;
     while (start <= text.size()) {
-        auto const comma = text.find(',', start);
-        std::string_view const item =
-            trim(text.substr(start, comma == std::string_view::npos ? std::string_view::npos : comma - start));
-        start = comma == std::string_view::npos ? text.size() + 1 : comma + 1;
-        if (item.empty()) {
+        std::size_t const first = std::min(text.find_first_not_of(kSpace, start), text.size());
+        if (quoting && first < text.size() && text.at(first) == '"') {
+            DraftItem item{.text = {}, .quoted = true};
+            std::size_t at = first + 1;
+            bool closed = false;
+            while (at < text.size()) {
+                char const chr = text.at(at);
+                ++at;
+                if (chr != '"') {
+                    item.text += chr;
+                } else if (at < text.size() && text.at(at) == '"') {
+                    item.text += '"';
+                    ++at;
+                } else {
+                    closed = true;
+                    break;
+                }
+            }
+            at = std::min(text.find_first_not_of(kSpace, at), text.size());
+            if (!closed || (at < text.size() && text.at(at) != separator)) {
+                return std::nullopt;
+            }
+            items.push_back(std::move(item));
+            start = at + 1;
             continue;
         }
+        auto const end = text.find(separator, start);
+        std::string_view const item =
+            trim(text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
+        if (!item.empty()) {
+            items.push_back(DraftItem{.text = std::string{item}, .quoted = false});
+        }
+        start = end == std::string_view::npos ? text.size() + 1 : end + 1;
+    }
+    return items;
+}
+
+/// @brief A text item as an Array draft shows it: as itself, or in double quotes (a quote inside doubled) when it is
+///        empty, holds @p separator, starts with a quote, or has padding a bare item would lose.
+/// @param item      The item's text.
+/// @param separator The character between items.
+/// @return The item's draft text.
+[[nodiscard]] inline std::string draftItem(std::string_view item, char separator) {
+    bool const bare = !item.empty() && !item.contains(separator) && !item.starts_with('"') && trim(item) == item;
+    if (bare) {
+        return std::string{item};
+    }
+    std::string out = "\"";
+    for (char const chr : item) {
+        out += chr == '"' ? std::string_view{"\"\""} : std::string_view{&chr, 1};
+    }
+    out += '"';
+    return out;
+}
+
+/// @brief Encodes an Array draft by the item type: items separated by commas, text items optionally in double
+///        quotes.
+/// @param spec    The field.
+/// @param text    The trimmed draft.
+/// @param context The locale, and messages.
+/// @return The encoding; blank unquoted items are dropped, so `" , "` is `[]`.
+[[nodiscard]] inline Encoding encodeArray(FieldSpec const& spec, std::string_view text, ValueContext const& context) {
+    auto const items = splitDraftItems(text, ',', textItems(spec));
+    if (!items) {
+        return std::unexpected(fieldError("malformed", context));
+    }
+    std::string json = "[";
+    for (DraftItem const& item : *items) {
         std::string literal;
         if (spec.itemType == "integer") {
-            if (!isCanonicalInteger(item)) {
+            if (!isCanonicalInteger(item.text)) {
                 return std::unexpected(fieldError("malformed", context));
             }
-            literal = stripLeadingZeros(item);
+            literal = stripLeadingZeros(item.text);
         } else if (spec.itemType == "number") {
-            if (!isCanonicalDecimal(item)) {
+            if (!isCanonicalDecimal(item.text)) {
                 return std::unexpected(fieldError("malformed", context));
             }
-            literal = stripLeadingZeros(item);
+            literal = stripLeadingZeros(item.text);
         } else if (spec.itemType == "boolean") {
-            if (item != "true" && item != "false") {
+            if (item.text != "true" && item.text != "false") {
                 return std::unexpected(fieldError("malformed", context));
             }
-            literal = std::string{item};
+            literal = item.text;
         } else {
-            literal = quote(item);
+            literal = quote(item.text);
         }
-        json += (first ? "" : ",") + literal;
-        first = false;
+        json += (json.size() == 1 ? "" : ",") + literal;
     }
     json += ']';
     auto const parsed = parseJson(json);
@@ -548,9 +632,22 @@ namespace detail::engine {
             if (!value.is_array()) {
                 return {};
             }
+            char const separator = ',';
             std::string out;
+            bool first = true;
             for (Json const& item : value.get_array()) {
-                out += (out.empty() ? "" : ", ") + displayText(item);
+                std::string text;
+                if (textItems(spec)) {
+                    text = draftItem(displayText(item), separator);
+                } else {
+                    text = displayText(item);
+                }
+                if (!first) {
+                    out += separator;
+                    out += ' ';
+                }
+                out += text;
+                first = false;
             }
             return out;
         }
