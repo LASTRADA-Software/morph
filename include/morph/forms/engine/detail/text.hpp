@@ -438,8 +438,10 @@ using Json = glz::generic_u64;
     if (!date.ok()) {
         return std::nullopt;
     }
-    return std::chrono::sys_days{date} + std::chrono::hours{*hour} + std::chrono::minutes{*minute} +
-           std::chrono::seconds{*second};
+    // Converted to seconds before the clock is added: `hours` and `minutes` may have a 32-bit rep, and a date past
+    // the year 6000 counted in minutes does not fit one.
+    return std::chrono::sys_seconds{std::chrono::sys_days{date}} +
+           std::chrono::seconds{(std::int64_t{*hour} * 3600) + (std::int64_t{*minute} * 60) + *second};
 }
 
 /// @brief Reads an ISO-8601 instant: `YYYY-MM-DDTHH:MM[:SS[.fraction]][Z|±HH:MM|±HHMM]`.

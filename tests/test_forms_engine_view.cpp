@@ -619,3 +619,65 @@ TEST_CASE("formView: an inline cell under an override draws the help in a row of
     CHECK(mounted.backend.prop(help.at(1), "text") == "Shown to the customer");
     CHECK(mounted.backend.prop(help.at(1), "role") == "Muted");
 }
+
+// A fractional track is drawn as its positions, min + i * step, because a slider control holds integers: the control
+// moves over 0..N and the draft is the exact value at the position. An integer track is drawn over its own values.
+TEST_CASE("formView: a fractional slider moves over its track's positions and writes the exact value",
+          "[forms-engine][view]") {
+    constexpr std::string_view kSchema = R"({"properties":{
+      "ratio":{"type":["number","null"],"x-widget":"slider","x-min":0.5,"x-max":2.5,"x-step":0.5,"x-order":0},
+      "offset":{"type":["number","null"],"x-widget":"slider","x-min":-1,"x-max":1,"x-step":0.25,"x-order":1},
+      "uneven":{"type":["number","null"],"x-widget":"slider","x-min":0,"x-max":1,"x-step":0.3,"x-order":2},
+      "level":{"type":["integer","null"],"x-widget":"slider","x-min":-4,"x-max":10,"x-step":2,"x-order":3},
+      "huge":{"type":["number","null"],"x-widget":"slider","x-min":0.5,"x-max":1e30,"x-step":0.5,"x-order":4},
+      "wide":{"type":["number","null"],"x-widget":"slider","x-min":0,"x-max":9000000000000000000,"x-step":0.5,
+              "x-order":5}}})";
+    Mounted mounted{kSchema};
+    int const ratio = mounted.widget("Slider", "field_ratio");
+    CHECK(mounted.backend.prop(ratio, "range") == "0..4/1");
+    mounted.backend.slide(ratio, 2);
+    CHECK(mounted.form->field("ratio").text().peek() == "1.5");
+    CHECK(mounted.form->body() == R"({"ratio":1.5})");
+    mounted.backend.slide(ratio, 0);
+    CHECK(mounted.form->field("ratio").text().peek() == "0.5");
+    mounted.backend.slide(ratio, 4);
+    CHECK(mounted.form->field("ratio").text().peek() == "2.5");
+    // A typed or loaded value shows at its position; one between positions shows at the nearest, one off the track at
+    // its end.
+    mounted.form->field("ratio").text().set("2.0");
+    mounted.harness.settle();
+    CHECK(mounted.backend.prop(ratio, "value") == "3");
+    mounted.form->field("ratio").text().set("1.3");
+    mounted.harness.settle();
+    CHECK(mounted.backend.prop(ratio, "value") == "2");
+    mounted.form->field("ratio").text().set("9");
+    mounted.harness.settle();
+    CHECK(mounted.backend.prop(ratio, "value") == "4");
+    mounted.form->field("ratio").text().set("");
+    mounted.harness.settle();
+    CHECK(mounted.backend.prop(ratio, "value") == "0");
+
+    int const offset = mounted.widget("Slider", "field_offset");
+    CHECK(mounted.backend.prop(offset, "range") == "0..8/1");
+    mounted.backend.slide(offset, 1);
+    CHECK(mounted.form->field("offset").text().peek() == "-0.75");
+    mounted.backend.slide(offset, 4);
+    CHECK(mounted.form->field("offset").text().peek() == "0.00");
+
+    // A step that does not divide the track ends at the last position inside it.
+    int const uneven = mounted.widget("Slider", "field_uneven");
+    CHECK(mounted.backend.prop(uneven, "range") == "0..3/1");
+    mounted.backend.slide(uneven, 3);
+    CHECK(mounted.form->field("uneven").text().peek() == "0.9");
+
+    int const level = mounted.widget("Slider", "field_level");
+    CHECK(mounted.backend.prop(level, "range") == "-4..10/2");
+    mounted.backend.slide(level, 6);
+    CHECK(mounted.form->field("level").text().peek() == "6");
+
+    // A bound beyond the exact range, or more positions than an int64 counts: typed, not slid.
+    CHECK(mounted.has("TextInput", "field_huge"));
+    CHECK_FALSE(mounted.has("Slider", "field_huge"));
+    CHECK(mounted.has("TextInput", "field_wide"));
+    CHECK_FALSE(mounted.has("Slider", "field_wide"));
+}

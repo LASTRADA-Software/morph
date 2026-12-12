@@ -1496,3 +1496,55 @@ TEST_CASE("compareSchemas: ignored keywords beside the compared ones report noth
     expectNone(make("one", "1"), make("two", "2"), Direction::Input);
     expectNone(make("one", "1"), make("two", "2"), Direction::Output);
 }
+
+// Each side of a property is plain or reaches a reference already being followed; every pairing is compared. Where one
+// side is recursive and the other is not, the recursive side is read through its definition once more, so a plain type
+// becoming (or ceasing to be) a recursive object is a retype in either direction.
+TEST_CASE("compareSchemas: a property that becomes or stops being a recursive reference is compared by shape",
+          "[forms][schema-compare]") {
+    auto const node = [](std::string_view next) {
+        return leafWithDefs(R"({"$ref":"#/$defs/Node"})",
+                            R"("Node":{"type":"object","properties":{"next":)" + std::string{next} + "}}");
+    };
+    std::string const plain = node(R"({"type":"string"})");
+    std::string const recursive = node(R"({"$ref":"#/$defs/Node"})");
+    std::string const flat = node(R"({"type":"object","properties":{"v":{"type":"integer"}}})");
+    std::string const unrolled = node(R"({"type":"object","properties":{"next":{"$ref":"#/$defs/Node"}}})");
+    std::string const unrolledOther =
+        node(R"({"type":"object","properties":{"next":{"$ref":"#/$defs/Node"},"w":{"type":"integer"}}})");
+    for (Direction const direction : {Direction::Input, Direction::Output}) {
+        CAPTURE(direction == Direction::Input);
+        // Plain on both sides: the control.
+        expectChanges(plain, flat, direction, {{Kind::Retyped, "/a/next", "type string -> object", true}});
+        // Plain on one side, recursive on the other, both ways round.
+        expectChanges(plain, recursive, direction, {{Kind::Retyped, "/a/next", "type string -> object", true}});
+        expectChanges(recursive, plain, direction, {{Kind::Retyped, "/a/next", "type object -> string", true}});
+        // Recursive on both sides, and recursive against the same shape written out one level: no change.
+        expectNone(recursive, recursive, direction);
+        expectNone(recursive, unrolled, direction);
+        expectNone(unrolled, recursive, direction);
+        // Recursive against a shape written out one level with a member more: that member is reported.
+        auto const added = changes(recursive, unrolledOther, direction);
+        REQUIRE(added.size() == 1);
+        CHECK(added.front().kind == Kind::Added);
+        CHECK(added.front().pointer == "/a/next/w");
+        auto const removed = changes(unrolledOther, recursive, direction);
+        REQUIRE(removed.size() == 1);
+        CHECK(removed.front().kind == Kind::Removed);
+        CHECK(removed.front().pointer == "/a/next/w");
+    }
+}
+
+// Two recursive types that repeat at alternating depths: each side unrolls where the other is plain, and a pair
+// already compared ends the walk, so the comparison terminates and finds the same shape.
+TEST_CASE("compareSchemas: two sides recursive at alternating depths terminate", "[forms][schema-compare]") {
+    std::string const everySecond = leafWithDefs(
+        R"({"$ref":"#/$defs/A"})",
+        R"("A":{"type":"object","properties":{"n":{"type":"object","properties":{"n":{"$ref":"#/$defs/A"}}}}})");
+    std::string const offByOne = leafWithDefs(
+        R"({"$ref":"#/$defs/B"})",
+        R"("B":{"type":"object","properties":{"n":{"$ref":"#/$defs/C"}}},)"
+        R"("C":{"type":"object","properties":{"n":{"type":"object","properties":{"n":{"$ref":"#/$defs/C"}}}}})");
+    expectNone(everySecond, offByOne);
+    expectNone(offByOne, everySecond);
+}

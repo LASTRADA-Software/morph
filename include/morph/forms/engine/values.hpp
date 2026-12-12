@@ -119,6 +119,17 @@ namespace detail::engine {
     return value ? *std::move(value) : ui::Value{};
 }
 
+/// @brief The first day a date input edits, 0000-01-01, in days since the epoch.
+inline constexpr std::int64_t kFirstEditableDay =
+    std::chrono::sys_days{std::chrono::year{0} / 1 / 1}.time_since_epoch().count();
+/// @brief The last day a date input edits, 9999-12-31, in days since the epoch.
+inline constexpr std::int64_t kLastEditableDay =
+    std::chrono::sys_days{std::chrono::year{9999} / 12 / 31}.time_since_epoch().count();
+/// @brief The first second a date-time input edits, 0000-01-01T00:00:00, in seconds since the epoch.
+inline constexpr std::int64_t kFirstEditableSecond = kFirstEditableDay * 86'400;
+/// @brief The last second a date-time input edits, 9999-12-31T23:59:59, in seconds since the epoch.
+inline constexpr std::int64_t kLastEditableSecond = ((kLastEditableDay + 1) * 86'400) - 1;
+
 /// @brief The `int` canonical integer digits spell.
 /// @param digits Canonical integer text.
 /// @return The value; `null` beyond int64.
@@ -314,44 +325,140 @@ namespace detail::engine {
     return WireValue{.json = json, .value = ui::Value{ui::Decimal{value}}};
 }
 
-/// @brief Encodes a comma-separated array draft by the item type.
-/// @param spec    The field.
-/// @param text    The trimmed draft.
-/// @param context For messages.
-/// @return The encoding; blank items are dropped, so `" , "` is `[]`.
-[[nodiscard]] inline Encoding encodeArray(FieldSpec const& spec, std::string_view text, ValueContext const& context) {
-    std::string json = "[";
-    bool first = true;
+/// @brief Whether an Array's items are numbers.
+/// @param spec The field.
+/// @return `true` for `integer` and `number` items.
+[[nodiscard]] inline bool numericItems(FieldSpec const& spec) noexcept {
+    return spec.itemType == "integer" || spec.itemType == "number";
+}
+
+/// @brief Whether an Array's items are text, which a draft may protect with double quotes.
+/// @param spec The field.
+/// @return `true` unless the items are numbers or booleans.
+[[nodiscard]] inline bool textItems(FieldSpec const& spec) noexcept {
+    return !numericItems(spec) && spec.itemType != "boolean";
+}
+
+/// @brief The character between an Array draft's items: a semicolon for numeric items when the locale's decimal
+///        separator is a comma, so that a decimal is never split into two items; a comma otherwise.
+/// @param spec   The field.
+/// @param locale The display locale.
+/// @return `;` or `,`.
+[[nodiscard]] inline char listSeparator(FieldSpec const& spec, render::NumericLocale const& locale) noexcept {
+    return numericItems(spec) && locale.decimalSeparator == "," ? ';' : ',';
+}
+
+/// @brief One item of an Array draft.
+struct DraftItem {
+    /// @brief The item's text: trimmed, or for a quoted item the text between the quotes with `""` read as `"`.
+    std::string text;
+    /// @brief Whether the item was quoted; a quoted item is kept even when empty.
+    bool quoted = false;
+};
+
+/// @brief Splits an Array draft into its items at @p separator. With @p quoting, an item that starts with `"` runs to
+///        the matching `"` (a doubled `""` inside is one quote), so it may hold the separator, padding or nothing.
+/// @param text      The draft.
+/// @param separator The character between items.
+/// @param quoting   Whether items may be quoted.
+/// @return The items, blank unquoted ones dropped; `std::nullopt` for an unterminated quote or text after one.
+[[nodiscard]] inline std::optional<std::vector<DraftItem>> splitDraftItems(std::string_view text, char separator,
+                                                                           bool quoting) {
+    constexpr std::string_view kSpace = " \t\r\n\f\v";
+    std::vector<DraftItem> items;
     std::size_t start = 0;
     while (start <= text.size()) {
-        auto const comma = text.find(',', start);
-        std::string_view const item =
-            trim(text.substr(start, comma == std::string_view::npos ? std::string_view::npos : comma - start));
-        start = comma == std::string_view::npos ? text.size() + 1 : comma + 1;
-        if (item.empty()) {
+        std::size_t const first = std::min(text.find_first_not_of(kSpace, start), text.size());
+        if (quoting && first < text.size() && text.at(first) == '"') {
+            DraftItem item{.text = {}, .quoted = true};
+            std::size_t at = first + 1;
+            bool closed = false;
+            while (at < text.size()) {
+                char const chr = text.at(at);
+                ++at;
+                if (chr != '"') {
+                    item.text += chr;
+                } else if (at < text.size() && text.at(at) == '"') {
+                    item.text += '"';
+                    ++at;
+                } else {
+                    closed = true;
+                    break;
+                }
+            }
+            at = std::min(text.find_first_not_of(kSpace, at), text.size());
+            if (!closed || (at < text.size() && text.at(at) != separator)) {
+                return std::nullopt;
+            }
+            items.push_back(std::move(item));
+            start = at + 1;
             continue;
         }
+        auto const end = text.find(separator, start);
+        std::string_view const item =
+            trim(text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
+        if (!item.empty()) {
+            items.push_back(DraftItem{.text = std::string{item}, .quoted = false});
+        }
+        start = end == std::string_view::npos ? text.size() + 1 : end + 1;
+    }
+    return items;
+}
+
+/// @brief A text item as an Array draft shows it: as itself, or in double quotes (a quote inside doubled) when it is
+///        empty, holds @p separator, starts with a quote, or has padding a bare item would lose.
+/// @param item      The item's text.
+/// @param separator The character between items.
+/// @return The item's draft text.
+[[nodiscard]] inline std::string draftItem(std::string_view item, char separator) {
+    bool const bare = !item.empty() && !item.contains(separator) && !item.starts_with('"') && trim(item) == item;
+    if (bare) {
+        return std::string{item};
+    }
+    std::string out = "\"";
+    for (char const chr : item) {
+        out += chr == '"' ? std::string_view{"\"\""} : std::string_view{&chr, 1};
+    }
+    out += '"';
+    return out;
+}
+
+/// @brief Encodes an Array draft by the item type: items separated by `listSeparator`, numbers in the locale without
+///        grouping, text items optionally in double quotes.
+/// @param spec    The field.
+/// @param text    The trimmed draft.
+/// @param context The locale, and messages.
+/// @return The encoding; blank unquoted items are dropped, so `" , "` is `[]`.
+[[nodiscard]] inline Encoding encodeArray(FieldSpec const& spec, std::string_view text, ValueContext const& context) {
+    auto const items = splitDraftItems(text, listSeparator(spec, context.locale), textItems(spec));
+    if (!items) {
+        return std::unexpected(fieldError("malformed", context));
+    }
+    render::NumericLocale ungrouped = context.locale;
+    ungrouped.groupSeparator = {};
+    std::string json = "[";
+    for (DraftItem const& item : *items) {
         std::string literal;
         if (spec.itemType == "integer") {
-            if (!isCanonicalInteger(item)) {
+            if (!isCanonicalInteger(item.text)) {
                 return std::unexpected(fieldError("malformed", context));
             }
-            literal = stripLeadingZeros(item);
+            literal = stripLeadingZeros(item.text);
         } else if (spec.itemType == "number") {
-            if (!isCanonicalDecimal(item)) {
+            auto const canonical = render::normalizeLocaleNumber(item.text, ungrouped);
+            if (!canonical || !isCanonicalDecimal(*canonical)) {
                 return std::unexpected(fieldError("malformed", context));
             }
-            literal = stripLeadingZeros(item);
+            literal = stripLeadingZeros(*canonical);
         } else if (spec.itemType == "boolean") {
-            if (item != "true" && item != "false") {
+            if (item.text != "true" && item.text != "false") {
                 return std::unexpected(fieldError("malformed", context));
             }
-            literal = std::string{item};
+            literal = item.text;
         } else {
-            literal = quote(item);
+            literal = quote(item.text);
         }
-        json += (first ? "" : ",") + literal;
-        first = false;
+        json += (json.size() == 1 ? "" : ",") + literal;
     }
     json += ']';
     auto const parsed = parseJson(json);
@@ -461,16 +568,20 @@ namespace detail::engine {
 ///        so encoding the result re-encodes @p value (numbers in the display locale, without
 ///        grouping; instants in the display zone).
 /// @param spec    The field.
-/// @param value   The wire value (JSON null and a mismatched shape decode to blank).
+/// @param value   The wire value (JSON null, a mismatched shape and an epoch count outside the years 0000 to 9999
+///                in the display zone decode to blank).
 /// @param context The locale and display zone.
 /// @param places  For a Number, Decimal or Quantity, the field's places when a record gives it its own (see
 ///                `encodeExact`); the value is shown at them rather than at the schema's, so what is loaded is what is
 ///                accepted.
+/// @param unit    For a Quantity, the index into `spec.units` the draft is shown in. The exact wire value is
+///                converted to that unit and rounded once, half away from zero, to the unit's own places.
 /// @return The draft text.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind.
 [[nodiscard]] inline std::string decodeScalar(FieldSpec const& spec, detail::engine::Json const& value,
                                               ValueContext const& context,
-                                              std::optional<std::uint32_t> places = std::nullopt) {
+                                              std::optional<std::uint32_t> places = std::nullopt,
+                                              std::size_t unit = 0) {
     using namespace detail::engine;
     if (value.is_null()) {
         return {};
@@ -495,10 +606,19 @@ namespace detail::engine {
                 return {};
             }
             if (spec.kind == FieldKind::EpochDate) {
-                return formatWallClock(std::chrono::sys_seconds{std::chrono::days{*count}}).substr(0, 10);
+                if (*count < kFirstEditableDay || *count > kLastEditableDay) {
+                    return {};
+                }
+                std::chrono::days const days{static_cast<std::chrono::days::rep>(*count)};
+                return formatWallClock(std::chrono::sys_seconds{days}).substr(0, 10);
             }
-            return formatWallClock(std::chrono::sys_seconds{std::chrono::seconds{*count}} +
-                                   std::chrono::minutes{context.displayOffsetMinutes});
+            // The range is the wall clock's in the display zone; the offset is minutes in an `int`, so the shifted
+            // bounds stay far inside int64.
+            std::int64_t const offset = std::int64_t{context.displayOffsetMinutes} * 60;
+            if (*count < kFirstEditableSecond - offset || *count > kLastEditableSecond - offset) {
+                return {};
+            }
+            return formatWallClock(std::chrono::sys_seconds{std::chrono::seconds{*count + offset}});
         }
         case FieldKind::Boolean: {
             auto const* const flag = value.get_if<bool>();
@@ -540,6 +660,17 @@ namespace detail::engine {
                 return {};
             }
             math::Rational const exact{math::Numerator{*num}, math::Denominator{*den}, math::DecimalPlaces{0}};
+            if (unit != 0 && unit < spec.units.size()) {
+                UnitOption const& target = spec.units.at(unit);
+                if (target.num == 0) {
+                    return {};
+                }
+                math::Rational const fromCanonical{math::Numerator{target.den}, math::Denominator{target.num},
+                                                   math::DecimalPlaces{0}};
+                auto const converted = math::checkedMul(exact, fromCanonical);
+                return converted ? draftNumber(decimalText(*converted, target.decimals), context.locale)
+                                 : std::string{};
+            }
             std::uint32_t const shown =
                 places.has_value() ? std::min(*places, math::kMaxDecimalPlaces) : spec.decimalPlaces.value_or(0);
             return draftNumber(decimalText(exact, shown), context.locale);
@@ -548,9 +679,24 @@ namespace detail::engine {
             if (!value.is_array()) {
                 return {};
             }
+            char const separator = listSeparator(spec, context.locale);
             std::string out;
+            bool first = true;
             for (Json const& item : value.get_array()) {
-                out += (out.empty() ? "" : ", ") + displayText(item);
+                std::string text;
+                if (auto const canonical = numberText(item); canonical && spec.itemType == "number") {
+                    text = draftNumber(*canonical, context.locale);
+                } else if (textItems(spec)) {
+                    text = draftItem(displayText(item), separator);
+                } else {
+                    text = displayText(item);
+                }
+                if (!first) {
+                    out += separator;
+                    out += ' ';
+                }
+                out += text;
+                first = false;
             }
             return out;
         }
@@ -624,11 +770,12 @@ namespace detail::engine {
 }
 
 /// @brief The placeholder a control shows when the schema declares none.
-/// @param spec The field.
+/// @param spec   The field.
+/// @param locale The display locale, which decides an Array's separator.
 /// @return `x-placeholder` when declared; else `0.000…` for a Decimal or Quantity (at least one
-///         place), `0` for an integer, the declared precision for a Number, a hint for an Array,
-///         and empty otherwise.
-[[nodiscard]] inline std::string defaultPlaceholder(FieldSpec const& spec) {
+///         place), `0` for an integer, the declared precision for a Number, a hint naming the
+///         separator for an Array, and empty otherwise.
+[[nodiscard]] inline std::string defaultPlaceholder(FieldSpec const& spec, render::NumericLocale const& locale = {}) {
     if (!spec.placeholder.empty()) {
         return spec.placeholder;
     }
@@ -645,7 +792,8 @@ namespace detail::engine {
             }
             return *spec.displayDecimals == 0 ? std::string{"0"} : "0." + std::string(*spec.displayDecimals, '0');
         case FieldKind::Array:
-            return "comma-separated (e.g. red, green, blue)";
+            return detail::engine::listSeparator(spec, locale) == ';' ? "semicolon-separated (e.g. 1,5; 2; 3)"
+                                                                      : "comma-separated (e.g. red, green, blue)";
         case FieldKind::Text:
         case FieldKind::Multiline:
         case FieldKind::Boolean:

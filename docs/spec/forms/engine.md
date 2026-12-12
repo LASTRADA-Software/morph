@@ -77,8 +77,8 @@ the text does not matter).
 | `Choice` | `x-optionsAction`, `x-optionValue`, `x-optionLabel`, `x-optionsDependsOn` | the option's literal |
 | `DateTime`, `Date` | `format: date-time` / `date` | ISO 8601 UTC / `YYYY-MM-DD` |
 | `EpochDateTime`, `EpochDate` | `x-widget: epochSeconds` / `epochDays` on an integer | int64 seconds / days since the epoch, UTC |
-| `Slider` | `x-widget: slider` with `x-min` and `x-max` | integer (number for a `number` type) |
-| `Array` | an array of scalars, entered comma-separated | a JSON array of the item type |
+| `Slider` | `x-widget: slider` with `x-min` and `x-max`; the track (`x-step`, default 1) is read as the exact decimals written, and a step that is not positive is 1 | integer (number for a `number` type) |
+| `Array` | an array of scalars, entered as a list (see "Values and exactness") | a JSON array of the item type |
 | `Object` | a nested object | a nested object |
 | `ObjectArray` | an array of objects | an array of nested objects |
 
@@ -121,7 +121,7 @@ the rules treat them differently.
 | Kind | Holds when |
 |---|---|
 | `engaged`, `notEngaged` | `fN.engaged`, `not(fN.engaged)` |
-| `equals` | `if(fN.engaged, eq(fN.value, literal), false)`; the literal is a bool, a string, an `int` (from `valueText` when the emitter wrote the digits) or a decimal |
+| `equals` | `if(fN.engaged, eq(fN.value, literal), false)`; the literal is a bool, a string, an `int` (from `valueText` when the emitter wrote the digits) or a decimal: a number, `{num, den}` as the emitter writes a `Rational` literal, or `{num, den, dp}`. Any other object (a missing or non-integer member, a zero `den`, another member) is `null`, so the comparison is `Unknown` |
 | `greater`, `greaterOrEqual`, `less`, `lessOrEqual` | `if(and(fa.engaged, fb.engaged), gt(fa.value, fb.value), true)`: vacuous while either is blank, `null` while either is invalid or the kinds do not order |
 | `exactlyOneOf`, `atLeastOneOf`, `mutuallyExclusive` | counts of the definite (`filter` on `engaged`) and the open (`not(engaged(x))`) operands; `null` only while the open count could change the answer |
 | `and`, `or`, `not` | the functions of the same names, three-valued |
@@ -151,19 +151,41 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
 `unrepresentable` — and its message resolved through the translations (`morph.forms.error.<code>`).
 
 - Integers compare as digit strings against the exact bounds (`x-exactMinimum` wins over `minimum`), so nothing
-  passes through a double.
+  passes through a double. That holds within one layer of the schema. A property's own `minimum` laid over a `$ref`
+  (or over the branch of a nullable `anyOf`) replaces the definition's whole lower bound, its `x-exactMinimum`
+  included, as a declared `FieldMeta` bound on an `int64_t` or `uint64_t` member is written; `maximum` likewise. A
+  property that states its own `x-exactMinimum` keeps it over its own `minimum`.
 - A `Decimal` or `Quantity` typed in unit *u* (decimals *d*, factor *n/m* to the canonical unit) encodes the
   unreduced `{num: digits·10^(d−places)·n, den: 10^d·m, dp: canonical places}` — the bytes the body corpus pins.
   Bounds, instance bounds and `multipleOf` are checked exactly in the canonical unit.
 - A `Number` is the canonical text typed, gated by its bounds and `x-displayDecimals`.
 - A date-time is the wall clock typed in the display zone, sent as UTC.
+- An `EpochDate` or `EpochDateTime` holds what its input edits: the years 0000 to 9999, for a date-time in the display
+  zone. That is days -719528 (0000-01-01) to 2932896 (9999-12-31), and at offset 0 seconds -62167219200 to
+  253402300799, both inclusive; a display zone east of UTC moves the second range earlier by its offset, one west of
+  it later. `decodeScalar` reads a count outside the range as a mismatched value: blank, never another date, so a
+  load followed by a save cannot write a different count.
+- An `Array` draft is its items separated by commas, or by semicolons when the items are `integer` or `number` and
+  the locale's decimal separator is a comma, so that `1,5` is one item there and never two (`1,5; 2` is
+  `[1.5,2]`). A `number` item is read in the locale without grouping, an `integer` item as digits, so a comma-decimal
+  `integer` list refuses `1,5` as `malformed`. The placeholder names the separator the field reads. An unquoted item is trimmed, and a blank one is dropped, so
+  `" , "` is `[]`. A text item (any item type but `integer`, `number` and `boolean`) may be written in double quotes,
+  a doubled `""` inside standing for one quote; a quoted item is kept as written, so it may hold a comma, padding or
+  nothing. An unterminated quote, or anything but spaces between a closing quote and the next separator, is
+  `malformed`. A quote inside an unquoted item is the item's own (`say "hi"` is one item).
 - `x-blankAs: empty` sends `""` for a blank optional field once it was filled (or prefilled with a string); `omit`
   leaves it out. A member of an object or of a collection row follows the same rule as a top-level field
   (`FieldState::sendsEmpty`); an object whose every member is blank is still left out whole.
 
 `decodeScalar` is the inverse, for prefill: numbers in the display locale without grouping, instants in the
-display zone. `convertDraft` converts a draft between units exactly, rounding half away from zero to the target's
-decimals. `parseOptions` reads option rows: the reply if it is an array, else its first array member; values keep
+display zone. An `Array` shows `number` items in the locale and joins items with the separator it reads, and quotes exactly the
+text items that need it (an empty item, one holding the separator, one
+starting with a quote, one with leading or trailing spaces), so every array of the item type decodes to a draft that
+encodes back to the same array. A Quantity decodes into a unit (`decodeScalar`'s `unit`): the exact wire value is converted to it and
+rounded once, half away from zero, to the unit's own places, never first rounded to the canonical unit's. A load
+into a non-canonical entry unit, and the comparison of a saved field with the record's value (below), read it that
+way, so a value typed in a finer unit than the canonical one loads, and saves, unchanged. `convertDraft` converts a
+draft between units exactly, rounding half away from zero to the target's decimals. `parseOptions` reads option rows: the reply if it is an array, else its first array member; values keep
 every digit.
 
 ## FormSession
@@ -302,11 +324,19 @@ before it.
 | Boolean | `Checkbox` labelled with the field |
 | Enum, Choice | `Select` (dropdown, or radio for `x-widget: radio`) keyed by each option's JSON literal; a Choice adds a `Busy` while its options load |
 | DateTime, EpochDateTime; Date, EpochDate | `DateTimeInput` (date-time in the display zone; date); the input shows and reads `FormSessionOptions::datePattern` or `dateTimePattern` while they are set (`ScreenCore::engineOptions` fills them from the session's formatting), and the draft text stays ISO; the input follows `FormSession::setFormat`, which the screen calls whenever its formatting changes |
-| Slider | `Slider` over `x-min`..`x-max` by `x-step` |
-| Array | `TextInput`, comma-separated |
+| Slider | `Slider` over `x-min`..`x-max` by `x-step` when all three are integers; otherwise over the track's positions `0..N` (see below) |
+| Array | `TextInput` of the list draft ("Values and exactness") |
 | Object | `Panel` of its members' cells |
 | ObjectArray | a `forEach` of row panels, each with Remove, and an Add button; with `x-widget: grid` (or an overlay's `widget: grid`), a grid of its rows (`ui::formGrid`, [../table/editing.md](../table/editing.md#a-grid-of-a-form)), one column per member in schema order |
 
+- **A fractional slider.** The view tree's `Slider` holds integers, so a track whose bounds or step have a fraction is
+  drawn over its positions: position `i` is `x-min + i·x-step`, and `N` is the most whole steps that fit between the
+  bounds (`0.5..2.5` by `0.5` is `0..4`; `0..1` by `0.3` is `0..3`, ending at 0.9). Moving it writes the exact value
+  at the position, at the most fraction digits the bounds and step are written with (`1.5`, `-0.75`, `0.00`); a draft
+  shows at its nearest position, clamped to the track, and a blank or non-number draft at position 0. A track whose
+  bounds, step or position count leave the exact range is drawn as a `TextInput`. The control is named by the field's
+  label like every other; assistive technology reads the position, not the value, since the view tree's slider carries
+  no value text.
 - **A cell** is the label (a `ui::TextRole::Label` text, so the theme's `field.caption.case` shapes it) and the control (which marks a required field, live, and describes itself with the help),
   visible while the field is. The cell owns the caption, and the control owns the required mark and the unit: the mark is the
   control's alone, so a required field shows it once on every backend, and the control is told the field's label

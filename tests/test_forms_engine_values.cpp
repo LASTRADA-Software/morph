@@ -419,3 +419,206 @@ TEST_CASE("values: a unit conversion that leaves the exact range has no draft", 
     CHECK(convertDraft("9000000000000000", base, micro, {}) == std::nullopt);
     CHECK(convertDraft("9000000000000000", mega, base, {}) == std::nullopt);
 }
+
+// Every item a string array can hold decodes to a draft that encodes back to the same array: an item holding the
+// separator, an empty item, padding, and an item that starts with the quote the draft uses to protect the others.
+TEST_CASE("values: a string array decodes to a draft that encodes back to every item",
+          "[forms-engine][values][array]") {
+    FieldSpec const tags = field(R"({"type":"array","items":{"type":"string"}})");
+    for (std::string_view const wire : {R"(["a","b"])", R"(["Smith, John"])", R"(["","a"])", R"([""])",
+                                        R"([" padded "])", R"([" "])", R"(["\"quoted\""])", R"(["say \"hi\""])",
+                                        R"(["a\"b","c,d",""," "])", R"([","])", R"(["\""])", R"(["x, \"y\", z"])"}) {
+        auto const dom = engine::parseJson(wire);
+        REQUIRE(dom.has_value());
+        std::string const draft = morph::forms::decodeScalar(tags, *dom, plainContext());
+        CAPTURE(wire, draft);
+        CHECK(json(morph::forms::encodeScalar(tags, draft, 0, plainContext())) == wire);
+        CHECK(json(morph::forms::encodeScalar(tags, draft, 0, germanContext())) == wire);
+    }
+    // Items that need no protection are shown as typed.
+    auto const plain = engine::parseJson(R"(["red","say \"hi\""])");
+    REQUIRE(plain.has_value());
+    CHECK(morph::forms::decodeScalar(tags, *plain, plainContext()) == R"(red, say "hi")");
+}
+
+TEST_CASE("values: a string array item in double quotes keeps its commas, spaces and emptiness",
+          "[forms-engine][values][array]") {
+    FieldSpec const tags = field(R"({"type":"array","items":{"type":"string"}})");
+    auto const encode = [&](std::string_view draft) {
+        return morph::forms::encodeScalar(tags, draft, 0, plainContext());
+    };
+    CHECK(json(encode(R"("Smith, John", Doe)")) == R"(["Smith, John","Doe"])");
+    CHECK(json(encode(R"( "" , a)")) == R"(["","a"])");
+    CHECK(json(encode(R"(" padded ")")) == R"([" padded "])");
+    CHECK(json(encode(R"("say ""hi""")")) == R"(["say \"hi\""])");
+    CHECK(json(encode(R"(say "hi")")) == R"(["say \"hi\""])");  // a quote inside an unquoted item is the item's own
+    CHECK(json(encode(R"(a, "",)")) == R"(["a",""])");          // a quoted empty item stays; a bare blank one does not
+    CHECK(error(encode(R"("open)")) == "malformed");
+    CHECK(error(encode(R"("a" b)")) == "malformed");
+    CHECK(error(encode(R"(a, "b"c)")) == "malformed");
+}
+
+// The list separator is the one the locale's decimal separator leaves free: a comma-decimal locale separates numeric
+// items with a semicolon, so "1,5" is one item there and never two.
+TEST_CASE("values: a numeric array reads its items in the locale and separates them by what the decimal leaves free",
+          "[forms-engine][values][array]") {
+    FieldSpec const readings = field(R"({"type":"array","items":{"type":"number"}})");
+    FieldSpec const counts = field(R"({"type":"array","items":{"type":"integer"}})");
+    auto const encode = [](FieldSpec const& spec, std::string_view draft, ValueContext const& context) {
+        return morph::forms::encodeScalar(spec, draft, 0, context);
+    };
+    auto const decode = [](FieldSpec const& spec, std::string_view wire, ValueContext const& context) {
+        auto const dom = engine::parseJson(wire);
+        REQUIRE(dom.has_value());
+        return morph::forms::decodeScalar(spec, *dom, context);
+    };
+    // A comma-decimal locale.
+    CHECK(json(encode(readings, "1,5", germanContext())) == "[1.5]");
+    CHECK(json(encode(readings, "1,5; 2; -0,25", germanContext())) == "[1.5,2,-0.25]");
+    CHECK(json(encode(readings, " 1,5 ;; 2 ; ", germanContext())) == "[1.5,2]");
+    CHECK(error(encode(readings, "1.5", germanContext())) == "malformed");      // the point is not its decimal
+    CHECK(error(encode(readings, "1.000,5", germanContext())) == "malformed");  // items are typed without grouping
+    CHECK(error(encode(readings, "1, 2", germanContext())) == "malformed");
+    CHECK(json(encode(counts, "1; 2; 30", germanContext())) == "[1,2,30]");
+    CHECK(error(encode(counts, "1,5", germanContext())) == "malformed");
+    CHECK(decode(readings, "[1.5,2,-0.25]", germanContext()) == "1,5; 2; -0,25");
+    CHECK(decode(counts, "[1,2,30]", germanContext()) == "1; 2; 30");
+    // A point-decimal locale keeps the comma.
+    CHECK(json(encode(readings, "1.5, 2", plainContext())) == "[1.5,2]");
+    CHECK(error(encode(readings, "1,5; 2", plainContext())) == "malformed");
+    CHECK(decode(readings, "[1.5,2,-0.25]", plainContext()) == "1.5, 2, -0.25");
+    // Either way, what is decoded encodes back.
+    for (ValueContext const* const context : {&plainContext(), &germanContext()}) {
+        for (std::string_view const wire : {"[1.5,2,-0.25]", "[0.001]", "[100000]"}) {
+            CAPTURE(wire);
+            CHECK(json(encode(readings, decode(readings, wire, *context), *context)) == wire);
+        }
+        CHECK(json(encode(counts, decode(counts, "[1,-2,9007199254740993]", *context), *context)) ==
+              "[1,-2,9007199254740993]");
+    }
+    // String and boolean items are not numbers: the comma separates them in every locale.
+    FieldSpec const tags = field(R"({"type":"array","items":{"type":"string"}})");
+    CHECK(json(encode(tags, "a, b", germanContext())) == R"(["a","b"])");
+    FieldSpec const flags = field(R"({"type":"array","items":{"type":"boolean"}})");
+    CHECK(json(encode(flags, "true, false", germanContext())) == "[true,false]");
+    // The placeholder names the separator the field reads.
+    CHECK(morph::forms::defaultPlaceholder(readings, germanContext().locale) ==
+          "semicolon-separated (e.g. 1,5; 2; 3)");
+    CHECK(morph::forms::defaultPlaceholder(readings, plainContext().locale) ==
+          "comma-separated (e.g. red, green, blue)");
+    CHECK(morph::forms::defaultPlaceholder(tags, germanContext().locale) == "comma-separated (e.g. red, green, blue)");
+}
+
+// The editable range is what the date input can show: years 0000 to 9999 in the display zone. A count outside it is
+// a mismatched wire value and decodes blank, rather than to a date that encodes to another count.
+TEST_CASE("values: an epoch count outside the editable range decodes blank, and every count inside round-trips",
+          "[forms-engine][values][epoch]") {
+    FieldSpec const days = field(R"({"type":"integer","x-widget":"epochDays"})");
+    FieldSpec const seconds = field(R"({"type":"integer","x-widget":"epochSeconds"})");
+    ValueContext const east{.displayOffsetMinutes = 120};
+    ValueContext const west{.displayOffsetMinutes = -600};
+    auto const decode = [](FieldSpec const& spec, std::string_view wire, ValueContext const& context) {
+        auto const dom = engine::parseJson(wire);
+        REQUIRE(dom.has_value());
+        return morph::forms::decodeScalar(spec, *dom, context);
+    };
+    struct Edge {
+        // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the wire count, then the draft it shows as.
+        Edge(FieldSpec const& field, ValueContext const& zone, std::string_view count, std::string_view shown)
+            : spec{&field}, context{&zone}, wire{count}, draft{shown} {}
+        FieldSpec const* spec;
+        ValueContext const* context;
+        std::string_view wire;
+        std::string_view draft;  // empty: outside the range
+    };
+    std::vector<Edge> const edges{
+        {days, plainContext(), "-719528", "0000-01-01"},
+        {days, plainContext(), "-719529", ""},
+        {days, plainContext(), "2932896", "9999-12-31"},
+        {days, plainContext(), "2932897", ""},
+        {days, plainContext(), "3000000", ""},
+        {days, plainContext(), "4294967301", ""},
+        {days, plainContext(), "9223372036854775807", ""},
+        {days, plainContext(), "-9223372036854775808", ""},
+        {seconds, plainContext(), "-62167219200", "0000-01-01T00:00:00"},
+        {seconds, plainContext(), "-62167219201", ""},
+        {seconds, plainContext(), "253402300799", "9999-12-31T23:59:59"},
+        {seconds, plainContext(), "253402300800", ""},
+        {seconds, plainContext(), "9223372036854775807", ""},
+        {seconds, plainContext(), "-9223372036854775808", ""},
+        // The range is the display zone's: east of UTC the last count is two hours earlier, west of it ten later.
+        {seconds, east, "253402293599", "9999-12-31T23:59:59"},
+        {seconds, east, "253402293600", ""},
+        {seconds, east, "-62167226400", "0000-01-01T00:00:00"},
+        {seconds, east, "-62167226401", ""},
+        {seconds, west, "253402336799", "9999-12-31T23:59:59"},
+        {seconds, west, "253402336800", ""},
+        {seconds, west, "-62167183200", "0000-01-01T00:00:00"},
+        {seconds, west, "-62167183201", ""},
+    };
+    for (Edge const& edge : edges) {
+        CAPTURE(edge.wire, edge.context->displayOffsetMinutes);
+        std::string const draft = decode(*edge.spec, edge.wire, *edge.context);
+        CHECK(draft == edge.draft);
+        if (!draft.empty()) {
+            CHECK(json(morph::forms::encodeScalar(*edge.spec, draft, 0, *edge.context)) == edge.wire);
+        }
+    }
+    // The last instant the inputs edit encodes to its own count, not one wrapped through a narrow clock rep.
+    FieldSpec const when = field(R"({"type":"string","format":"date-time"})");
+    CHECK(json(morph::forms::encodeScalar(when, "9999-12-31T23:59:59", 0, plainContext())) ==
+          R"("9999-12-31T23:59:59Z")");
+    CHECK(json(morph::forms::encodeScalar(when, "0000-01-01T00:00:00", 0, plainContext())) ==
+          R"("0000-01-01T00:00:00Z")");
+}
+
+// A declared bound on the property and the exact bounds of the type it refers to are two layers: the property's
+// `minimum` replaces the definition's `x-exactMinimum`, as it replaces the definition's `minimum`.
+TEST_CASE("values: a property's bound beside a $ref to a wide integer is the one enforced",
+          "[forms-engine][values][bounds]") {
+    constexpr std::string_view kUint64Defs = R"({"uint64_t":{"type":"integer","minimum":0,
+      "maximum":18446744073709551615,"x-exactMinimum":"0","x-exactMaximum":"18446744073709551615"}})";
+    std::vector<FieldSpec> const retries{
+        field(R"({"$ref":"#/$defs/int64_t","minimum":0,"maximum":5})", kInt64Defs),
+        field(R"({"anyOf":[{"$ref":"#/$defs/int64_t"},{"type":"null"}],"minimum":0,"maximum":5})", kInt64Defs),
+        field(R"({"$ref":"#/$defs/uint64_t","minimum":0,"maximum":5})", kUint64Defs),
+        field(R"({"anyOf":[{"$ref":"#/$defs/uint64_t"},{"type":"null"}],"minimum":0,"maximum":5})", kUint64Defs),
+    };
+    for (FieldSpec const& spec : retries) {
+        CAPTURE(spec.minimum, spec.maximum, spec.exactMinimum, spec.exactMaximum);
+        CHECK(json(morph::forms::encodeScalar(spec, "0", 0, plainContext())) == "0");
+        CHECK(json(morph::forms::encodeScalar(spec, "5", 0, plainContext())) == "5");
+        CHECK(error(morph::forms::encodeScalar(spec, "6", 0, plainContext())) == "above-maximum");
+        CHECK(error(morph::forms::encodeScalar(spec, "-1", 0, plainContext())) == "below-minimum");
+    }
+    // One side only: the other keeps the type's exact bound.
+    FieldSpec const floor = field(R"({"$ref":"#/$defs/int64_t","minimum":0})", kInt64Defs);
+    CHECK(error(morph::forms::encodeScalar(floor, "-1", 0, plainContext())) == "below-minimum");
+    CHECK(json(morph::forms::encodeScalar(floor, "9223372036854775807", 0, plainContext())) == "9223372036854775807");
+    CHECK(error(morph::forms::encodeScalar(floor, "9223372036854775808", 0, plainContext())) == "above-maximum");
+    // A property that states its own exact pair keeps it over its rounded one.
+    FieldSpec const wide = field(R"({"$ref":"#/$defs/int64_t","minimum":9007199254740992,
+      "x-exactMinimum":"9007199254740993"})",
+                                 kInt64Defs);
+    CHECK(error(morph::forms::encodeScalar(wide, "9007199254740992", 0, plainContext())) == "below-minimum");
+    CHECK(json(morph::forms::encodeScalar(wide, "9007199254740993", 0, plainContext())) == "9007199254740993");
+}
+
+// The conversion into a unit is exact or nothing: a value it would carry past the exact range decodes blank rather
+// than wrapping, and so does a unit with no factor.
+TEST_CASE("values: a Quantity decoded into another unit converts its exact value, or is blank beyond the exact range",
+          "[forms-engine][values][units]") {
+    FieldSpec mass = field(kMass, kMassDefs);
+    auto const decode = [&](std::string_view wire, std::size_t unit) {
+        auto const dom = engine::parseJson(wire);
+        REQUIRE(dom.has_value());
+        return morph::forms::decodeScalar(mass, *dom, plainContext(), std::nullopt, unit);
+    };
+    CHECK(decode(R"({"num":26505002,"den":10000,"dp":3})", 1) == "2650500.2");  // grams, at their one place
+    CHECK(decode(R"({"num":26505002,"den":10000,"dp":3})", 2) == "2.6505");     // tonnes, at their four
+    CHECK(decode(R"({"num":26505002,"den":10000,"dp":3})", 0) == "2650.500");   // the canonical unit, at its three
+    CHECK(decode(R"({"num":26505002,"den":10000,"dp":3})", 9) == "2650.500");   // no such unit: the canonical one
+    CHECK(decode(R"({"num":9223372036854775807,"den":1,"dp":3})", 1).empty());
+    mass.units.at(1).num = 0;
+    CHECK(decode(R"({"num":1,"den":1,"dp":3})", 1).empty());
+}
