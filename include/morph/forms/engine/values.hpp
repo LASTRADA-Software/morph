@@ -119,6 +119,17 @@ namespace detail::engine {
     return value ? *std::move(value) : ui::Value{};
 }
 
+/// @brief The first day a date input edits, 0000-01-01, in days since the epoch.
+inline constexpr std::int64_t kFirstEditableDay =
+    std::chrono::sys_days{std::chrono::year{0} / 1 / 1}.time_since_epoch().count();
+/// @brief The last day a date input edits, 9999-12-31, in days since the epoch.
+inline constexpr std::int64_t kLastEditableDay =
+    std::chrono::sys_days{std::chrono::year{9999} / 12 / 31}.time_since_epoch().count();
+/// @brief The first second a date-time input edits, 0000-01-01T00:00:00, in seconds since the epoch.
+inline constexpr std::int64_t kFirstEditableSecond = kFirstEditableDay * 86'400;
+/// @brief The last second a date-time input edits, 9999-12-31T23:59:59, in seconds since the epoch.
+inline constexpr std::int64_t kLastEditableSecond = ((kLastEditableDay + 1) * 86'400) - 1;
+
 /// @brief The `int` canonical integer digits spell.
 /// @param digits Canonical integer text.
 /// @return The value; `null` beyond int64.
@@ -557,7 +568,8 @@ struct DraftItem {
 ///        so encoding the result re-encodes @p value (numbers in the display locale, without
 ///        grouping; instants in the display zone).
 /// @param spec    The field.
-/// @param value   The wire value (JSON null and a mismatched shape decode to blank).
+/// @param value   The wire value (JSON null, a mismatched shape and an epoch count outside the years 0000 to 9999
+///                in the display zone decode to blank).
 /// @param context The locale and display zone.
 /// @param places  For a Number, Decimal or Quantity, the field's places when a record gives it its own (see
 ///                `encodeExact`); the value is shown at them rather than at the schema's, so what is loaded is what is
@@ -591,10 +603,19 @@ struct DraftItem {
                 return {};
             }
             if (spec.kind == FieldKind::EpochDate) {
-                return formatWallClock(std::chrono::sys_seconds{std::chrono::days{*count}}).substr(0, 10);
+                if (*count < kFirstEditableDay || *count > kLastEditableDay) {
+                    return {};
+                }
+                std::chrono::days const days{static_cast<std::chrono::days::rep>(*count)};
+                return formatWallClock(std::chrono::sys_seconds{days}).substr(0, 10);
             }
-            return formatWallClock(std::chrono::sys_seconds{std::chrono::seconds{*count}} +
-                                   std::chrono::minutes{context.displayOffsetMinutes});
+            // The range is the wall clock's in the display zone; the offset is minutes in an `int`, so the shifted
+            // bounds stay far inside int64.
+            std::int64_t const offset = std::int64_t{context.displayOffsetMinutes} * 60;
+            if (*count < kFirstEditableSecond - offset || *count > kLastEditableSecond - offset) {
+                return {};
+            }
+            return formatWallClock(std::chrono::sys_seconds{std::chrono::seconds{*count + offset}});
         }
         case FieldKind::Boolean: {
             auto const* const flag = value.get_if<bool>();

@@ -508,3 +508,66 @@ TEST_CASE("values: a numeric array reads its items in the locale and separates t
           "comma-separated (e.g. red, green, blue)");
     CHECK(morph::forms::defaultPlaceholder(tags, germanContext().locale) == "comma-separated (e.g. red, green, blue)");
 }
+
+// The editable range is what the date input can show: years 0000 to 9999 in the display zone. A count outside it is
+// a mismatched wire value and decodes blank, rather than to a date that encodes to another count.
+TEST_CASE("values: an epoch count outside the editable range decodes blank, and every count inside round-trips",
+          "[forms-engine][values][epoch]") {
+    FieldSpec const days = field(R"({"type":"integer","x-widget":"epochDays"})");
+    FieldSpec const seconds = field(R"({"type":"integer","x-widget":"epochSeconds"})");
+    ValueContext const east{.displayOffsetMinutes = 120};
+    ValueContext const west{.displayOffsetMinutes = -600};
+    auto const decode = [](FieldSpec const& spec, std::string_view wire, ValueContext const& context) {
+        auto const dom = engine::parseJson(wire);
+        REQUIRE(dom.has_value());
+        return morph::forms::decodeScalar(spec, *dom, context);
+    };
+    struct Edge {
+        // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the wire count, then the draft it shows as.
+        Edge(FieldSpec const& field, ValueContext const& zone, std::string_view count, std::string_view shown)
+            : spec{&field}, context{&zone}, wire{count}, draft{shown} {}
+        FieldSpec const* spec;
+        ValueContext const* context;
+        std::string_view wire;
+        std::string_view draft;  // empty: outside the range
+    };
+    std::vector<Edge> const edges{
+        {days, plainContext(), "-719528", "0000-01-01"},
+        {days, plainContext(), "-719529", ""},
+        {days, plainContext(), "2932896", "9999-12-31"},
+        {days, plainContext(), "2932897", ""},
+        {days, plainContext(), "3000000", ""},
+        {days, plainContext(), "4294967301", ""},
+        {days, plainContext(), "9223372036854775807", ""},
+        {days, plainContext(), "-9223372036854775808", ""},
+        {seconds, plainContext(), "-62167219200", "0000-01-01T00:00:00"},
+        {seconds, plainContext(), "-62167219201", ""},
+        {seconds, plainContext(), "253402300799", "9999-12-31T23:59:59"},
+        {seconds, plainContext(), "253402300800", ""},
+        {seconds, plainContext(), "9223372036854775807", ""},
+        {seconds, plainContext(), "-9223372036854775808", ""},
+        // The range is the display zone's: east of UTC the last count is two hours earlier, west of it ten later.
+        {seconds, east, "253402293599", "9999-12-31T23:59:59"},
+        {seconds, east, "253402293600", ""},
+        {seconds, east, "-62167226400", "0000-01-01T00:00:00"},
+        {seconds, east, "-62167226401", ""},
+        {seconds, west, "253402336799", "9999-12-31T23:59:59"},
+        {seconds, west, "253402336800", ""},
+        {seconds, west, "-62167183200", "0000-01-01T00:00:00"},
+        {seconds, west, "-62167183201", ""},
+    };
+    for (Edge const& edge : edges) {
+        CAPTURE(edge.wire, edge.context->displayOffsetMinutes);
+        std::string const draft = decode(*edge.spec, edge.wire, *edge.context);
+        CHECK(draft == edge.draft);
+        if (!draft.empty()) {
+            CHECK(json(morph::forms::encodeScalar(*edge.spec, draft, 0, *edge.context)) == edge.wire);
+        }
+    }
+    // The last instant the inputs edit encodes to its own count, not one wrapped through a narrow clock rep.
+    FieldSpec const when = field(R"({"type":"string","format":"date-time"})");
+    CHECK(json(morph::forms::encodeScalar(when, "9999-12-31T23:59:59", 0, plainContext())) ==
+          R"("9999-12-31T23:59:59Z")");
+    CHECK(json(morph::forms::encodeScalar(when, "0000-01-01T00:00:00", 0, plainContext())) ==
+          R"("0000-01-01T00:00:00Z")");
+}
