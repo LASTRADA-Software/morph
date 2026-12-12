@@ -237,6 +237,11 @@ protected:
     ///        caller invokes the base `IOfflineQueue::enqueue(payload, key)`
     ///        default through an `IOfflineQueue&` — this class's own
     ///        `enqueue(payload, key)` override above stamps the key inline instead.
+    ///
+    ///        A non-empty key another pending item already holds is skipped,
+    ///        never raised: the item stays unkeyed, so that path yields an
+    ///        extra unkeyed item rather than a dedup hit (`IOfflineQueue`'s
+    ///        contract for a deduplicating implementation).
     /// @param itemId         Id of the item to stamp.
     /// @param idempotencyKey Key to store.
     void setIdempotencyKey(uint64_t itemId, std::string idempotencyKey) override {
@@ -395,8 +400,24 @@ private:
             if (iter == _items.end()) {
                 return;
             }
-            iter->second.idempotencyKey = std::move(idempotencyKey);
-            appendPut(iter->second);
+            // A key another pending item holds is skipped, not stamped: two items
+            // sharing it would make `enqueue` answer the key with whichever it
+            // finds first, and `markDone` of one would leave the key taken by the
+            // other. The base `enqueue(payload, key)` has already inserted this
+            // item, so the skip leaves it unkeyed rather than undoing anything.
+            if (!idempotencyKey.empty()) {
+                for (const auto& [otherId, other] : _items) {
+                    if (otherId != itemId && other.idempotencyKey == idempotencyKey) {
+                        return;
+                    }
+                }
+            }
+            // Durable first, as in `setAttempts`: memory changes only once the
+            // record is on disk.
+            auto updated = iter->second;
+            updated.idempotencyKey = std::move(idempotencyKey);
+            appendPut(updated);
+            iter->second = std::move(updated);
         }
 
     private:

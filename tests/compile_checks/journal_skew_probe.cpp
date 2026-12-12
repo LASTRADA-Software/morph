@@ -326,7 +326,8 @@ int main(int argc, char** argv) {
         // payload through unchanged proves it: the recorded sampleId survives,
         // and the field this build added defaults.
         morph::journal::PayloadMigrationRegistry migrations;
-        migrations.add("Skew_SetReading", entry.schema, [](std::string_view payload) { return std::string{payload}; });
+        migrations.add("Skew_Model", "Skew_SetReading", entry.schema,
+                       [](std::string_view payload) { return std::string{payload}; });
         auto holder = morph::journal::replay("Skew_Model", {entry}, fixture.registry, fixture.dispatcher, migrations);
         check(holder->into<SkewModel>().sampleId == "S-1",
               "an added field decodes the old payload faithfully once a migration admits it");

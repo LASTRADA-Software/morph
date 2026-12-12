@@ -236,6 +236,62 @@ TEST_CASE("ReconnectCoordinator: tryReconnect throwing is treated as a failed at
     REQUIRE(f.activatePrimaryCalls == 0);
 }
 
+// tryReconnect and shouldContinue are guarded. The other deps are host code of
+// the same kind, and the onOnline completion must settle whichever of them
+// throws: rejected with that exception, with the steps before it left taken.
+TEST_CASE("ReconnectCoordinator: a throwing dep settles onOnline's completion with the exception",
+          "[reconnect][exception]") {
+    morph::log::ScopedLoggerOverride const quiet{[](morph::log::LogLevel, std::string_view) {}};
+    struct Case {
+        const char* dep;
+        std::vector<std::string> eventsBeforeThrow;
+    };
+    std::vector<Case> const cases{
+        {.dep = "sleep", .eventsBeforeThrow = {"shouldContinue", "tryReconnect", "sleep"}},
+        {.dep = "activatePrimary",
+         .eventsBeforeThrow = {"shouldContinue", "tryReconnect", "sleep", "shouldContinue", "tryReconnect",
+                               "activatePrimary"}},
+        {.dep = "bindContext",
+         .eventsBeforeThrow = {"shouldContinue", "tryReconnect", "sleep", "shouldContinue", "tryReconnect",
+                               "activatePrimary", "bindContext"}},
+        {.dep = "replay",
+         .eventsBeforeThrow = {"shouldContinue", "tryReconnect", "sleep", "shouldContinue", "tryReconnect",
+                               "activatePrimary", "bindContext", "shouldContinue", "replay"}},
+    };
+    for (const auto& testCase : cases) {
+        std::string const dep = testCase.dep;
+        INFO(dep << " throws");
+        Fakes f;
+        f.reconnectResults = {false, true};  // one failed attempt, so sleep runs, then a reconnect
+        auto deps = f.deps();
+        auto const throwAfterRecording = [dep](const auto& original) {
+            return [dep, original](auto... args) {
+                original(args...);
+                throw std::runtime_error(dep + " boom");
+            };
+        };
+        if (dep == "sleep") {
+            deps.sleep = throwAfterRecording(deps.sleep);
+        } else if (dep == "activatePrimary") {
+            deps.activatePrimary = throwAfterRecording(deps.activatePrimary);
+        } else if (dep == "bindContext") {
+            deps.bindContext = throwAfterRecording(deps.bindContext);
+        } else {
+            deps.replay = throwAfterRecording(deps.replay);
+        }
+        ReconnectCoordinator coord{std::move(deps), morph::exec::detail::inlineExecutor()};
+        std::string outcome = "settled with an outcome";
+        try {
+            (void)morph::testing::awaitAnswer([&](morph::exec::IExecutor& reply) { return coord.onOnline(reply); },
+                                              std::chrono::seconds{2});
+        } catch (const std::exception& error) {
+            outcome = error.what();
+        }
+        CHECK(outcome == dep + " boom");
+        CHECK(f.events == testCase.eventsBeforeThrow);
+    }
+}
+
 TEST_CASE("ReconnectCoordinator: onOffline activates local then binds context", "[reconnect]") {
     Fakes f;
     ReconnectCoordinator coord{f.deps(), morph::exec::detail::inlineExecutor()};

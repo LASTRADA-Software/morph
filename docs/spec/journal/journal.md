@@ -296,8 +296,9 @@ change that has to happen anyway.**
   it (`morph::model::payloadFingerprint<A>()`, `core/payload_schema.hpp`).
 - `replay()` compares it against the fingerprint *this* build computes for the
   same action, and **throws `SchemaMismatchError`** when they differ.
-- An application can register a migration for a `(actionType, fromSchema)`
-  pair, which rewrites the recorded payload JSON in memory before dispatch.
+- An application can register a migration for a
+  `(modelType, actionType, fromSchema)` triple, which rewrites the recorded
+  payload JSON in memory before dispatch.
   The stored journal is never rewritten: reading never mutates history.
 
 This does not replace the additive-only rule below — it makes the rule
@@ -379,7 +380,7 @@ fingerprint of every payload with such a member, so
 for: an entry stamped `1:…` read by a scheme-2 build reports a mismatch whose
 two sides are legibly the product of different *algorithms*, not of different
 payloads. Such an entry is handled the same way as any other mismatch — a
-migration registered for its `(actionType, fromSchema)` pair, a build whose
+migration registered for its `(modelType, actionType, fromSchema)`, a build whose
 fingerprint matches, or a surfaced failure.
 
 **Members are sorted, so reordering a struct is not a schema change.** JSON
@@ -473,36 +474,49 @@ cross-version path.
 ```cpp
 class PayloadMigrationRegistry {
     using Migration = std::function<std::string(std::string_view)>;
-    void add(std::string_view actionType, std::string_view fromSchema, Migration);
-    const Migration* find(std::string_view actionType, std::string_view fromSchema) const;
+    void add(std::string_view modelType, std::string_view actionType, std::string_view fromSchema, Migration);
+    const Migration* find(std::string_view modelType, std::string_view actionType,
+                          std::string_view fromSchema) const;
     void clear();
     std::size_t size() const noexcept;
 };
 PayloadMigrationRegistry& defaultPayloadMigrations();
 ```
 
-The backing store is
-`unordered_map<pair<string, string>, Migration, model::detail::PairKeyHash,
-model::detail::PairKeyEqual>`, and **both functors matter**.
-`std::unordered_map` enables heterogeneous lookup only when the hash *and* the
-equality are transparent, so naming `PairKeyHash` alone leaves `find` silently
-building a `pair<string, string>` to probe with while looking like it does not.
-With `PairKeyEqual` in place `find` takes a `detail::PairKeyView` directly.
-`add` still builds a key, because it inserts one.
+**A migration is keyed by `(modelType, actionType, fromSchema)`.** Action ids
+are scoped per model: two models may each register an action under the same
+id, and the registries that dispatch them key by `(modelType, actionType)`.
+The fingerprint is purely structural, so two such actions whose old payloads
+had the same shape (`(name:s)`, say) carry the same `fromSchema`. Keyed by
+`(actionType, fromSchema)` alone, a migration written for one model's action
+would rewrite the other's payload, and `replay()` would reconstruct a state
+nobody recorded — the silent wrong reconstruction the gate exists to prevent.
+`replay()` looks up with the entry's own `modelType`, so an entry of a model
+nothing was registered for is refused with `SchemaMismatchError`. There is no
+two-part overload: "every model's action of this id" has no meaning a caller
+could rely on, since which models share an id is not something the registering
+code controls.
 
-**Measured** with `morph_bench_alloc`'s migration census (clang 22.1.8 /
-libstdc++ 16.2.1, 200 lookups, 50 warm-up excluded): for a pair whose ids both
-exceed libstdc++'s 15-character SSO buffer, `find` costs **2.00** allocations
-without `PairKeyEqual` and **0.00** with it; for a pair whose ids both fit
-inside it, 0.00 either way. `find` hashes,
-probes and returns a pointer and can do nothing else, so that figure is the
-key's whole cost. The ctest gate `bench.alloc_budget` holds it at zero through
-`--lookup-budget=0`, alongside `ActionDispatcher`'s.
+The backing store is an `unordered_map` over a private three-string key, with a
+hash and an equality that are both transparent, and **both matter**.
+`std::unordered_map` enables heterogeneous lookup only when the hash *and* the
+equality are transparent; with the hash alone, `find` silently builds an owned
+key (three strings) to probe with while looking like it does not. With both,
+`find` probes with a view of its three `string_view` arguments. Owned and
+viewed keys hash through one `string_view` body, so they cannot land in
+different buckets. `add` still builds a key, because it inserts one.
+
+`find` hashes, probes and returns a pointer and can do nothing else, so its
+allocation count is the key's whole cost. The ctest gate `bench.alloc_budget`
+holds it at zero through `--lookup-budget=0`, alongside `ActionDispatcher`'s;
+`morph_bench_alloc`'s migration census measures it for ids past and inside the
+standard library's SSO buffer.
 
 The rate is low and worth stating plainly: `replay()` calls `find` only on the
 branch where a recorded entry's schema fingerprint differs from this build's,
 so a journal written by the current build never reaches it at all; a
-non-transparent equality would cost two allocations per *migrated* entry.
+non-transparent equality would cost an allocation per long id per *migrated*
+entry.
 
 A migration is a pure function over the recorded payload JSON: given the bytes
 the older build wrote, return the bytes this build's `fromJson` should see. It
@@ -753,6 +767,34 @@ record rows as relayed in the model's own store while nothing reached the
 durable sink, dropping them from the outbox *and* from the log with no error
 anywhere.
 
+**A failed write leaves the file ending on a record boundary.** A record is a
+few hundred bytes, so its `fwrite` is a copy into the stdio buffer and returns
+the full count even on a full disk; the write that fails happens inside the
+`fflush`, possibly after part of a record has reached the file. The file is
+opened `"a"`, so if those bytes stayed, the next record would be written
+straight after them and the two would merge into one line: the row of a flush
+that returned normally becomes unreadable, and once a further append makes it
+an interior line the journal no longer opens. So every write failure rolls the
+file back, with one helper (`rollBackShortWrite`, `core/file_io_ops.hpp`)
+behind all three paths:
+
+| Failure | Rolled back to | Entries lost |
+|---|---|---|
+| `append()`'s `fwrite` is short | the offset before that record | that record; earlier buffered ones stay for the next `flush()` |
+| `flush()`'s `fflush` or `fsync` fails | the offset the last successful `flush()` (or the open) left | every entry appended since; `flush()` throws for them |
+| `rotate()`'s pre-rotation `fflush` or `fsync` fails | the same | the same; `rotate()` throws, and so does the next `flush()`, because the caller of `rotate()` is not the one who appended them |
+
+Rolling back to the last durable offset is right whatever the C runtime did
+with the rest of its buffer after the failed write, because nothing after that
+offset was confirmed to anyone. The keys of the lost entries are forgotten (see
+*Dedup keys follow durability* below), so a retry writes them again.
+
+The roll-back itself starts with a flush, and on a disk that is still full that
+flush fails too. Then nothing can be truncated safely, partial bytes may remain,
+and the log **refuses every later `append()`** until it is reopened: one more
+record would bury the partial one as an interior line, where nothing repairs it,
+while left trailing it is removed by the torn-write repair on open.
+
 ### Directory durability
 
 Creating or renaming a file is a **directory** mutation. An `fsync` on the file
@@ -786,8 +828,9 @@ rather than a bare `-1` precisely so that distinction can be made.
 
 **Dedup keys follow durability.** An entry's `idempotencyKey` is only recorded
 as *seen* once a `flush()` confirms it reached the disk; keys written since the
-last successful flush are held separately and discarded if that flush fails, so
-a retry writes them again instead of being deduplicated away. A duplicated audit
+last successful flush are held separately and discarded if that flush (or a
+`rotate()`'s pre-rotation flush) fails, together with the entries themselves,
+so a retry writes them again instead of being deduplicated away. A duplicated audit
 row is recoverable; a dropped one is not.
 
 **`rotate()` warns on `unsupported` too.** Both directory fsyncs it performs —
@@ -857,8 +900,9 @@ directly via `IModelHolder::attachActionLog` — every loggable action attempt
 
 `checkpoint()` is where coalescing happens: entries accumulated since the last
 checkpoint are reduced by `(modelType, entityKey, actionType)` — keeping only
-the latest occurrence where the action's policy says `coalesce == true`, keeping
-every occurrence otherwise — and only that reduced set reaches the durable sink.
+the latest `Succeeded` occurrence where the action's policy says
+`coalesce == true`, keeping every occurrence otherwise, and keeping every
+`Failed` attempt — and only that reduced set reaches the durable sink.
 
 Owned by one executor (`SessionLog(IExecutor& owner)`; see
 [One owner](#one-owner)): appends from models' strands are posted there, and
@@ -870,20 +914,38 @@ thread, typically, which constructed it.
 | `append` | `void append(LogEntry)` | Always full fidelity — nothing is coalesced or dropped here. |
 | `flush` | `void flush()` | No-op — `checkpoint()` is the real commit point. |
 | `entries` | `std::vector<LogEntry> entries(std::string_view entityKey = {})` | Full history (or one entity's slice) in append order. |
-| `undoLast` | `std::unique_ptr<IModelHolder> undoLast(modelTypeId, registry, dispatcher)` | Drops the most recent entry and replays the remainder against a **fresh, detached** model instance, reconstructing pre-undo state. Returns that new holder — the caller must install/use it (it does not mutate any live instance). No-op (returns a freshly created, un-replayed holder) if the log is empty. |
+| `undoLast` | `std::unique_ptr<IModelHolder> undoLast(modelTypeId, registry, dispatcher)` | Drops the most recent `Succeeded` entry and replays the remainder against a **fresh, detached** model instance, reconstructing pre-undo state. `Failed` entries after it stay in the history. If the replay throws, the exception propagates and the history is unchanged. Returns that new holder — the caller must install/use it (it does not mutate any live instance). With no `Succeeded` entry in the log, drops nothing and returns a freshly created, un-replayed holder. |
 | `checkpoint` | `void checkpoint(IActionLog& durableSink, ActionDispatcher& dispatcher = defaultDispatcher())` | Coalesces entries since the last checkpoint and forwards the reduced set to `durableSink`; then flushes it. Advances the internal checkpoint watermark (the highest committed entry `seq`) *before* forwarding anything, so it stays advanced regardless of whether the subsequent `durableSink.append()`/`durableSink.flush()` throws — this makes the batch **at-most-once / forward-only** (a throwing sink drops it permanently), NOT the at-least-once its `IOfflineQueue` shape might suggest. The whole body is one task of the owner (see [Ordering](#ordering)). See [Failure modes / durability](#failure-modes--durability). No-op if nothing has been appended since the last checkpoint. |
 
 ### `undoLast()`
 
 No inverse/undo operations are needed on the action types themselves — this
-reuses `replay()` over a shorter prefix of the same log. Takes `modelTypeId`
-plus optional `registry` and `dispatcher` — `registry` and `dispatcher`
-default to the process-level singletons. Dropping the last entry rewinds only
-`SessionLog`'s in-memory history; it does **not** touch the checkpoint
+reuses `replay()` over the same log without the entry being undone. Takes
+`modelTypeId` plus optional `registry` and `dispatcher` — `registry` and
+`dispatcher` default to the process-level singletons.
+
+**An undo takes back the last change, not the last attempt.** The entry it
+drops is the most recent `Succeeded` one. A `Failed` entry records an attempt
+that changed nothing (see [Invariants](#invariants)), so dropping it would
+return the model unchanged and spend the user's undo on nothing. The `Failed`
+entries after the dropped one stay in the history, because the attempts did
+happen; a later `checkpoint()` forwards them like any other entry. A log with no
+`Succeeded` entry has nothing to undo: nothing is dropped.
+
+**An undo that throws leaves the history as it was.** The replay can throw at
+any of its steps — the model type or an action unregistered, a payload that
+fails the schema gate or does not decode, a re-executed action that throws.
+The caller then gets the exception and no rebuilt model, so nothing was undone,
+and the entry stays in the history where it was: it records an action whose
+effect stands, and the next `checkpoint()` forwards it. The entry is set aside
+for the replay and put back if it throws; the put-back cannot fail (the vector
+keeps its capacity across the erase, and moving a `LogEntry` does not throw).
+
+Dropping that entry rewinds only `SessionLog`'s in-memory history; it does **not** touch the checkpoint
 watermark. The watermark is a committed-`seq` threshold, not a position in the
 mutable history vector (see [checkpoint()](#checkpoint) and the
 [undo / checkpoint / coalescing interaction](#undo--checkpoint--coalescing-interaction)),
-so removing a tail entry cannot lower it. Because the durable sink is
+so removing an entry cannot lower it. Because the durable sink is
 append-only, `undoLast()` cannot remove an entry a prior `checkpoint()` already
 forwarded: undoing a checkpointed entry leaves it durable while the
 reconstructed history diverges from it. Durably reversing a checkpointed action
@@ -908,6 +970,15 @@ pairs default to *not* coalescing, so every such entry is kept); every other
 entry is kept as-is. The checkpoint watermark is advanced to the current tail
 *before* any entry is forwarded, so it stays advanced regardless of whether
 `durableSink.append()` or `durableSink.flush()` then throws.
+
+**Only a `Succeeded` entry takes part in coalescing.** "The latest occurrence"
+means the latest *change*, and a `Failed` entry is an attempt that changed
+nothing. Were it allowed to overwrite the kept entry, the durable sink would
+receive the refusal and not the change that was applied, and a replay from it —
+which skips `Failed` entries — would rebuild the model without that change. So a
+`Failed` entry is forwarded as itself, in its own position, like an entry of a
+non-coalescing action, and it never displaces the `Succeeded` entry kept for
+its key.
 
 **This is at-most-once, forward-only — not the at-least-once its `IOfflineQueue`
 shape suggests.** Because the watermark advances *before* forwarding, a
@@ -949,9 +1020,10 @@ both coalescing and `undoLast()`:
   entries than it consumes. An index-based watermark cannot express "these
   specific entries are committed" once coalescing collapses several source
   entries into one.
-- **Undo.** `undoLast()` pops the tail of the history and never moves the watermark.
-  Popping a not-yet-checkpointed tail entry simply means a later `checkpoint()`
-  no longer sees it (its `seq` is gone from the history). Popping an
+- **Undo.** `undoLast()` removes the last `Succeeded` entry from the history and
+  never moves the watermark. Removing a not-yet-checkpointed entry simply means
+  a later `checkpoint()` no longer sees it (its `seq` is gone from the history).
+  Removing an
   already-checkpointed entry does not lower the watermark, so a later
   `checkpoint()` never re-forwards a coalesced-away, already-committed entry —
   durable state is monotonic and forward-only. A fresh action appended after an
@@ -1361,7 +1433,7 @@ All symbols live in `namespace morph::journal`.
 | `detail::throwOnGlazeError` | inline function | `void throwOnGlazeError(const glz::error_ctx&, std::string_view)` — shared error path for `toJson`/`fromJson`. |
 | `SchemaMismatchError` | struct | `: std::runtime_error`. Thrown by `replay()` on a payload-fingerprint mismatch with no migration, or on an unstamped entry under `UnstampedPayloadPolicy::Refuse`. Message names the `modelType/actionType` pair and both fingerprints. |
 | `UnstampedPayloadPolicy` | `enum class : std::uint8_t` | `Replay` (default) or `Refuse` — what `replay()` does with an entry carrying no fingerprint. |
-| `PayloadMigrationRegistry` | class | `(actionType, fromSchema) -> std::function<std::string(std::string_view)>`. `add`/`find`/`clear`/`size`. Not thread-safe; populate at start-up. |
+| `PayloadMigrationRegistry` | class | `(modelType, actionType, fromSchema) -> std::function<std::string(std::string_view)>`. `add`/`find`/`clear`/`size`. Not thread-safe; populate at start-up. |
 | `defaultPayloadMigrations` | free function | `[[nodiscard]] PayloadMigrationRegistry& defaultPayloadMigrations()` — the process-level registry `replay()` uses by default. |
 
 ### IActionLog and implementations
@@ -1404,7 +1476,7 @@ and `ServerConfig::logProvider`, declared in `remote.hpp`. See
 | No entry-level deletion | **Append-only, no per-entry deletion API** | Permanent audit trail — unlike `IOfflineQueue` whose `markDone()` deletes retried items. `FileActionLog`'s `rotate()` and `morph::core::repairTornTail()` (shared file-I/O infrastructure, called here at construction; see `docs/spec/core/file_io_ops.md`) operate on the file, not on entries, and are not part of `IActionLog`. `FileOfflineQueue` deliberately does *not* call it — see [offline.md](../offline/offline.md), "No constructor-time `repairTornTail`". |
 | Default log is a function-local static | **`detail::defaultActionLogState()` returns a `pair<mutex, shared_ptr>`** | Safe regardless of translation-unit init order, unlike a namespace-scope global. |
 | `SessionLog::checkpoint` advances the watermark *before* forwarding | **At-most-once / forward-only** | A checkpoint is a forward-only commit point, not a transaction to retry: the watermark advances first, so a throwing durable sink drops that batch permanently. (`IOfflineQueue`'s retry semantics do *not* carry over — the shared shape is superficial.) |
-| Checkpoint watermark is a committed-`seq` threshold, not a history index | **Track committed state by entry identity** | `seq` is assigned once and never reused, so it stays a valid commit marker even as coalescing forwards fewer entries than it consumes and as `undoLast()` pops tail entries. A raw index into the mutable history vector cannot: it silently shifts meaning when entries are removed, making undo and coalescing incoherent with each other. |
+| Checkpoint watermark is a committed-`seq` threshold, not a history index | **Track committed state by entry identity** | `seq` is assigned once and never reused, so it stays a valid commit marker even as coalescing forwards fewer entries than it consumes and as `undoLast()` removes entries. A raw index into the mutable history vector cannot: it silently shifts meaning when entries are removed, making undo and coalescing incoherent with each other. |
 | A log's state belongs to one owner executor | **No lock; one post per append off the owner** | A log written from many models' strands and read by the application is an aggregate: it needs a lock or an owner. With an owner, every append, read and checkpoint is a task of one executor, so a checkpoint's slice and forward are one step and two checkpoints never interleave. On the owner a verb runs inline; elsewhere an append is posted, which is the accepted cost. See [One owner](#one-owner). |
 | The owner is the executor the caller gives, not a strand the log builds | **One queue between a writer and a reader on the same owner** | An append posted from a model's strand and that action's reply, both on the application's executor, are ordered by its one queue; a private strand would add a second queue that can reorder them, and would leave no caller able to use the synchronous verbs. |
 | `SessionLog::undoLast` uses `replay()` | **No inverse operations on actions** | Replays the shorter prefix against a fresh model — no per-action undo logic needed. Undo rewinds only in-memory history and never moves the watermark; reversing a checkpointed action durably needs a compensating action. |
@@ -1456,7 +1528,9 @@ These hold for every sink and are relied on by `replay()`/`undoLast()`:
   mutated model state, so there is nothing to reconstruct from it — and
   re-dispatching it would likely throw the same exception again, aborting
   reconstruction. `replay()` filters `outcome == Outcome::Failed` entries out
-  before dispatching; `Succeeded` entries replay normally.
+  before dispatching; `Succeeded` entries replay normally. `undoLast()` likewise
+  never chooses a `Failed` entry as the one to undo: it drops the last
+  `Succeeded` entry and keeps the `Failed` ones.
 - **`seq` is sink-local and re-stamped on every forward.** Each sink's
   `append()` overwrites `entry.seq` with its own counter, ignoring any
   incoming value. When `SessionLog::checkpoint()` forwards entries to a durable

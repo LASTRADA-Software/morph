@@ -172,6 +172,18 @@ public:
     /// @param attempts New cumulative attempt count to persist.
     void setAttempts(std::uint64_t itemId, morph::offline::Attempts attempts) override;
 
+protected:
+    /// @brief Stores @p idempotencyKey on the row identified by @p itemId.
+    ///
+    /// This is the hook the base two-argument `enqueue` calls after it has
+    /// inserted the row. A non-empty key another pending row already carries is
+    /// skipped and the row stays unkeyed, so no two pending rows share a key;
+    /// nothing is thrown, because the row exists by then and a throw could not
+    /// undo it. No-op if the row is gone.
+    /// @param itemId         Id of the row to stamp.
+    /// @param idempotencyKey Key to store; may be empty.
+    void setIdempotencyKey(std::uint64_t itemId, std::string idempotencyKey) override;
+
 private:
     mutable std::mutex _mtx;
     /// Mutable because `drain()` and `size()` are `const` on the interface

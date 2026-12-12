@@ -101,15 +101,17 @@ TEST_CASE("morph::offline::SqliteOfflineQueue: item survives a crash between dra
 TEST_CASE("morph::offline::SqliteOfflineQueue: re-enqueue with the same idempotencyKey is deduplicated", "[sqlite]") {
     auto dbPath = tempDbPath();
     removeDbFiles(dbPath);
-    morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath};
+    {
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath};
 
-    auto id1 = queue.enqueue("first-payload", "op-123");
-    auto id2 = queue.enqueue("second-payload", "op-123");
+        auto id1 = queue.enqueue("first-payload", "op-123");
+        auto id2 = queue.enqueue("second-payload", "op-123");
 
-    REQUIRE(id1 == id2);
-    auto items = queue.drain();
-    REQUIRE(items.size() == 1);
-    REQUIRE(items[0].payload == "first-payload");  // first write wins
+        REQUIRE(id1 == id2);
+        auto items = queue.drain();
+        REQUIRE(items.size() == 1);
+        REQUIRE(items[0].payload == "first-payload");  // first write wins
+    }
 
     removeDbFiles(dbPath);
 }
@@ -117,12 +119,14 @@ TEST_CASE("morph::offline::SqliteOfflineQueue: re-enqueue with the same idempote
 TEST_CASE("morph::offline::SqliteOfflineQueue: empty idempotencyKey items are never deduplicated", "[sqlite]") {
     auto dbPath = tempDbPath();
     removeDbFiles(dbPath);
-    morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath};
+    {
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath};
 
-    (void)queue.enqueue("a");
-    (void)queue.enqueue("b");
+        (void)queue.enqueue("a");
+        (void)queue.enqueue("b");
 
-    REQUIRE(queue.drain().size() == 2);
+        REQUIRE(queue.drain().size() == 2);
+    }
     removeDbFiles(dbPath);
 }
 
@@ -500,23 +504,25 @@ TEST_CASE(
     // default 5s timeout would make it surface five seconds later while still
     // passing, turning a sub-millisecond assertion into a stall that says
     // nothing more than this one does.
-    morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(),
-                                             dbPath,
-                                             std::nullopt,
-                                             {},
-                                             morph::offline::SqliteOfflineQueue::Synchronous::normal,
-                                             std::chrono::milliseconds{0}};
-    (void)queue.enqueue("seed");
+    {
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(),
+                                                 dbPath,
+                                                 std::nullopt,
+                                                 {},
+                                                 morph::offline::SqliteOfflineQueue::Synchronous::normal,
+                                                 std::chrono::milliseconds{0}};
+        (void)queue.enqueue("seed");
 
-    sqlite3* second = nullptr;
-    REQUIRE(sqlite3_open(dbPath.string().c_str(), &second) == SQLITE_OK);
-    char* err = nullptr;
-    REQUIRE(sqlite3_exec(second, "BEGIN IMMEDIATE;", nullptr, nullptr, &err) == SQLITE_OK);
+        sqlite3* second = nullptr;
+        REQUIRE(sqlite3_open(dbPath.string().c_str(), &second) == SQLITE_OK);
+        char* err = nullptr;
+        REQUIRE(sqlite3_exec(second, "BEGIN IMMEDIATE;", nullptr, nullptr, &err) == SQLITE_OK);
 
-    REQUIRE_THROWS_AS(queue.enqueue("blocked-by-second-connection"), morph::offline::SqliteOfflineQueueError);
+        REQUIRE_THROWS_AS(queue.enqueue("blocked-by-second-connection"), morph::offline::SqliteOfflineQueueError);
 
-    REQUIRE(sqlite3_exec(second, "ROLLBACK;", nullptr, nullptr, &err) == SQLITE_OK);
-    sqlite3_close(second);
+        REQUIRE(sqlite3_exec(second, "ROLLBACK;", nullptr, nullptr, &err) == SQLITE_OK);
+        sqlite3_close(second);
+    }
     removeDbFiles(dbPath);
 }
 
@@ -535,42 +541,160 @@ TEST_CASE(
     // "no such table" (finding #6).
     auto dbPath = tempDbPath();
     removeDbFiles(dbPath);
-    morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath};
-    (void)queue.enqueue("seed");
-
     {
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath};
+        (void)queue.enqueue("seed");
+
+        {
+            sqlite3* second = nullptr;
+            REQUIRE(sqlite3_open(dbPath.string().c_str(), &second) == SQLITE_OK);
+            char* err = nullptr;
+            REQUIRE(sqlite3_exec(second, "DROP TABLE morph_offline_queue;", nullptr, nullptr, &err) == SQLITE_OK);
+            sqlite3_close(second);
+        }
+
+        // Finding #5: drain()'s prepare() succeeds (stale cached schema), but its
+        // own first sqlite3_step() returns SQLITE_ERROR rather than
+        // SQLITE_ROW/SQLITE_DONE.
+        bool drainThrew = false;
+        try {
+            (void)queue.drain();
+        } catch (const morph::offline::SqliteOfflineQueueError& exc) {
+            drainThrew = true;
+            CHECK(std::string{exc.what()}.contains("drain failed part-way through"));
+        }
+        REQUIRE(drainThrew);
+
+        // Finding #6: this second, later prepare() call on the same instance now
+        // genuinely fails at the prepare() level -- the schema-cookie mismatch
+        // drain() triggered above is now visible to a fresh prepare().
+        bool enqueueThrew = false;
+        try {
+            (void)queue.enqueue("after-drop");
+        } catch (const morph::offline::SqliteOfflineQueueError& exc) {
+            enqueueThrew = true;
+            CHECK(std::string{exc.what()}.contains("prepare failed"));
+        }
+        REQUIRE(enqueueThrew);
+    }
+
+    removeDbFiles(dbPath);
+}
+
+// ── The row count is read, or the call throws ───────────────────────────────
+//
+// `COUNT(*)` is the one statement whose result is a column, and a column read
+// without `SQLITE_ROW` is undefined (in practice 0). A second connection
+// replaces the table with a view whose rows fail to evaluate, so the count's
+// step fails while an unkeyed insert, routed through an INSTEAD OF trigger,
+// still succeeds: the case where a count read as 0 admits an enqueue past the
+// cap instead of merely failing a statement later.
+
+namespace {
+struct CountFails {
+    std::filesystem::path dbPath = tempDbPath();
+    std::unique_ptr<morph::offline::SqliteOfflineQueue> queue;
+
+    explicit CountFails(std::optional<std::size_t> maxDepth) {
+        removeDbFiles(dbPath);
+        queue = std::make_unique<morph::offline::SqliteOfflineQueue>(morph::testing::storageOwner(), dbPath, maxDepth);
+        (void)queue->enqueue("not json");
         sqlite3* second = nullptr;
         REQUIRE(sqlite3_open(dbPath.string().c_str(), &second) == SQLITE_OK);
         char* err = nullptr;
-        REQUIRE(sqlite3_exec(second, "DROP TABLE morph_offline_queue;", nullptr, nullptr, &err) == SQLITE_OK);
+        // json() raises "malformed JSON" for the seed row's payload, at step time.
+        REQUIRE(sqlite3_exec(second,
+                             "ALTER TABLE morph_offline_queue RENAME TO real_queue;"
+                             "CREATE VIEW morph_offline_queue AS SELECT * FROM real_queue "
+                             "  WHERE json(payload) IS NOT NULL;"
+                             "CREATE TRIGGER forward INSTEAD OF INSERT ON morph_offline_queue BEGIN "
+                             "  INSERT INTO real_queue (payload, idempotency_key, attempts, enqueued_at) "
+                             "  VALUES (NEW.payload, NEW.idempotency_key, NEW.attempts, NEW.enqueued_at); END;",
+                             nullptr, nullptr, &err) == SQLITE_OK);
         sqlite3_close(second);
     }
-
-    // Finding #5: drain()'s prepare() succeeds (stale cached schema), but its
-    // own first sqlite3_step() returns SQLITE_ERROR rather than
-    // SQLITE_ROW/SQLITE_DONE.
-    bool drainThrew = false;
-    try {
-        (void)queue.drain();
-    } catch (const morph::offline::SqliteOfflineQueueError& exc) {
-        drainThrew = true;
-        CHECK(std::string{exc.what()}.contains("drain failed part-way through"));
+    ~CountFails() {
+        queue.reset();
+        removeDbFiles(dbPath);
     }
-    REQUIRE(drainThrew);
+    CountFails(const CountFails&) = delete;
+    CountFails& operator=(const CountFails&) = delete;
+    CountFails(CountFails&&) = delete;
+    CountFails& operator=(CountFails&&) = delete;
 
-    // Finding #6: this second, later prepare() call on the same instance now
-    // genuinely fails at the prepare() level -- the schema-cookie mismatch
-    // drain() triggered above is now visible to a fresh prepare().
-    bool enqueueThrew = false;
-    try {
-        (void)queue.enqueue("after-drop");
-    } catch (const morph::offline::SqliteOfflineQueueError& exc) {
-        enqueueThrew = true;
-        CHECK(std::string{exc.what()}.contains("prepare failed"));
+    /// Rows in the real table, read past the view.
+    [[nodiscard]] std::int64_t realRows() const {
+        sqlite3* reader = nullptr;
+        REQUIRE(sqlite3_open(dbPath.string().c_str(), &reader) == SQLITE_OK);
+        sqlite3_stmt* stmt = nullptr;
+        REQUIRE(sqlite3_prepare_v2(reader, "SELECT COUNT(*) FROM real_queue;", -1, &stmt, nullptr) == SQLITE_OK);
+        REQUIRE(sqlite3_step(stmt) == SQLITE_ROW);
+        std::int64_t const rows = sqlite3_column_int64(stmt, 0);
+        sqlite3_finalize(stmt);
+        sqlite3_close(reader);
+        return rows;
     }
-    REQUIRE(enqueueThrew);
+};
+}  // namespace
 
-    removeDbFiles(dbPath);
+TEST_CASE("morph::offline::SqliteOfflineQueue: size() throws when the row count cannot be read", "[sqlite]") {
+    CountFails const fixture{std::nullopt};
+    CHECK_THROWS_AS(fixture.queue->size(), morph::offline::SqliteOfflineQueueError);
+}
+
+TEST_CASE("morph::offline::SqliteOfflineQueue: the maxDepth check refuses when the row count cannot be read",
+          "[sqlite][overflow]") {
+    // One row against a cap of one: the queue is full.
+    CountFails const fixture{std::size_t{1}};
+    CHECK_THROWS_AS(fixture.queue->enqueue("over-cap"), morph::offline::SqliteOfflineQueueError);
+    CHECK(fixture.realRows() == 1);
+}
+
+// ── The path reaches SQLite as UTF-8 ─────────────────────────────────────────
+//
+// SQLite takes UTF-8 file names. A path converted any other way (the active
+// code page, on Windows) names a different file, or cannot be converted at
+// all. The directory name is fixed here, not derived from the host, and mixes
+// a character most single-byte code pages hold, one only some do, and one
+// none does.
+
+TEST_CASE("morph::offline::SqliteOfflineQueue: a non-ASCII path opens the file at that path", "[sqlite]") {
+    std::filesystem::path const dir =
+        std::filesystem::temp_directory_path() / std::filesystem::path{u8"morph_sqlite_caf\u00e9_\u0416_\u65e5\u672c"};
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    std::filesystem::path const dbPath = dir / std::filesystem::path{u8"queue_\u00e9\u65e5.db"};
+
+    std::vector<std::filesystem::path> syncedPaths;
+    morph::core::FileIoOps ioOps;
+    ioOps.syncPath = [&syncedPaths](const std::filesystem::path& syncDir) {
+        syncedPaths.push_back(syncDir);
+        return 0;
+    };
+    uint64_t itemId = 0;
+    {
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath, std::nullopt, ioOps};
+        itemId = queue.enqueue("payload", "K1");
+    }
+    CHECK(std::filesystem::exists(dbPath));
+    // The directory SQLite reports back is the same one, decoded the same way.
+    REQUIRE(syncedPaths.size() == 1);
+    CHECK(syncedPaths[0] == dir);
+    // Nothing was created under another name beside it.
+    std::vector<std::filesystem::path> created;
+    for (const auto& entry : std::filesystem::directory_iterator{dir}) {
+        if (entry.path().extension() == ".db") {
+            created.push_back(entry.path().filename());
+        }
+    }
+    CHECK(created == std::vector<std::filesystem::path>{dbPath.filename()});
+    {
+        morph::offline::SqliteOfflineQueue const reopened{morph::testing::storageOwner(), dbPath};
+        auto const items = reopened.drain();
+        REQUIRE(items.size() == 1);
+        CHECK(items[0].id == itemId);
+    }
+    std::filesystem::remove_all(dir);
 }
 
 // ── Durability PRAGMAs ───────────────────────────────────────
@@ -697,7 +821,7 @@ TEST_CASE(
     // for whatever runs next.
     sqlite3* second = nullptr;
     REQUIRE(sqlite3_open(dbPath.string().c_str(), &second) == SQLITE_OK);
-    auto const closeSecond = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>{second, &sqlite3_close};
+    auto closeSecond = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>{second, &sqlite3_close};
     char* err = nullptr;
     REQUIRE(sqlite3_exec(second, "BEGIN IMMEDIATE;", nullptr, nullptr, &err) == SQLITE_OK);
 
@@ -741,6 +865,15 @@ TEST_CASE(
 
     CHECK(enqueueSucceeded.load());
     CHECK_FALSE(enqueueThrew.load());
+    // The database files can only be unlinked once both connections are closed:
+    // Windows refuses to remove a file any process still holds open.
+    closeSecond.reset();
+    std::atomic<bool> released{false};
+    ownerThread.post([&] {
+        built.reset();
+        released = true;
+    });
+    REQUIRE(morph::testing::waitUntil([&] { return released.load(); }));
     removeDbFiles(dbPath);
 }
 
@@ -767,10 +900,8 @@ TEST_CASE("morph::offline::SqliteOfflineQueue: construction syncs the containing
     };
 
     // Scoped so the connection (and its -wal/-shm siblings) is closed before
-    // removeDbFiles() unlinks them -- the same open-handle-vs-unlink ordering
-    // that made the FileOfflineQueue twin of this test fail on Windows. This
-    // suite is Linux-only today, where the unlink would succeed regardless;
-    // scoped anyway so it does not become a Windows failure the day it is not.
+    // removeDbFiles() unlinks them: Windows refuses to remove a file that is
+    // still open.
     {
         morph::offline::SqliteOfflineQueue const queue{morph::testing::storageOwner(), dbPath, std::nullopt, ioOps};
     }
@@ -860,9 +991,11 @@ TEST_CASE(
 
     // The failed construction must not have left the connection open -- a
     // fresh, real-I/O open of the same path must succeed cleanly.
-    morph::offline::SqliteOfflineQueue reopened{morph::testing::storageOwner(), dbPath};
-    (void)reopened.enqueue("payload");
-    REQUIRE(reopened.size() == 1);
+    {
+        morph::offline::SqliteOfflineQueue reopened{morph::testing::storageOwner(), dbPath};
+        (void)reopened.enqueue("payload");
+        REQUIRE(reopened.size() == 1);
+    }
     removeDbFiles(dbPath);
 }
 
