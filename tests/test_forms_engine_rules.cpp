@@ -346,3 +346,32 @@ TEST_CASE("RuleExpr: a malformed nested condition is reported at its own index",
     REQUIRE_FALSE(parsed.has_value());
     CHECK(parsed.error().path == "x-rules[0].conditions[1]");
 }
+
+// The emitter writes a Rational literal as `{num, den}`; the engine reads that shape as the exact decimal, as it reads
+// the `{num, den, dp}` a value carries, so the condition is never Unknown for a field that holds a value.
+TEST_CASE("RuleExpr: equals against a Rational literal reads {num, den} with or without dp", "[forms-engine][rules]") {
+    Fields fields{};
+    RuleExpr const emitted = rule(R"({"kind":"equals","fields":["promo"],"value":{"num":5,"den":1}})");
+    RuleExpr const withPlaces = rule(R"({"kind":"equals","fields":["promo"],"value":{"num":5,"den":1,"dp":2}})");
+    RuleExpr const fraction = rule(R"({"kind":"equals","fields":["promo"],"value":{"num":-1,"den":3}})");
+    CHECK(emitted.evaluate(fields.lookup()) == Tri::False);  // blank
+    fields.values["promo"] = valid(decimal(500, 100, 2));
+    CHECK(withPlaces.evaluate(fields.lookup()) == Tri::True);
+    CHECK(emitted.evaluate(fields.lookup()) == Tri::True);
+    CHECK(fraction.evaluate(fields.lookup()) == Tri::False);
+    fields.values["promo"] = valid(decimal(600, 100, 2));
+    CHECK(withPlaces.evaluate(fields.lookup()) == Tri::False);
+    CHECK(emitted.evaluate(fields.lookup()) == Tri::False);
+    fields.values["promo"] = valid(decimal(-1, 3, 2));
+    CHECK(fraction.evaluate(fields.lookup()) == Tri::True);
+    fields.values["promo"] = invalid();
+    CHECK(emitted.evaluate(fields.lookup()) == Tri::Unknown);
+    // A literal that is not an exact value stays null: the comparison is Unknown, never a guess.
+    for (std::string_view const literal : {R"({"num":5,"den":0})", R"({"num":5})", R"({"num":"5","den":1})",
+                                           R"({"num":5,"den":1,"extra":1})", R"({"num":1.5,"den":1})"}) {
+        CAPTURE(literal);
+        RuleExpr const odd = rule(R"({"kind":"equals","fields":["promo"],"value":)" + std::string{literal} + "}");
+        fields.values["promo"] = valid(decimal(500, 100, 2));
+        CHECK(odd.evaluate(fields.lookup()) == Tri::Unknown);
+    }
+}

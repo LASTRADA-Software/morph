@@ -121,7 +121,7 @@ the rules treat them differently.
 | Kind | Holds when |
 |---|---|
 | `engaged`, `notEngaged` | `fN.engaged`, `not(fN.engaged)` |
-| `equals` | `if(fN.engaged, eq(fN.value, literal), false)`; the literal is a bool, a string, an `int` (from `valueText` when the emitter wrote the digits) or a decimal |
+| `equals` | `if(fN.engaged, eq(fN.value, literal), false)`; the literal is a bool, a string, an `int` (from `valueText` when the emitter wrote the digits) or a decimal: a number, `{num, den}` as the emitter writes a `Rational` literal, or `{num, den, dp}`. Any other object (a missing or non-integer member, a zero `den`, another member) is `null`, so the comparison is `Unknown` |
 | `greater`, `greaterOrEqual`, `less`, `lessOrEqual` | `if(and(fa.engaged, fb.engaged), gt(fa.value, fb.value), true)`: vacuous while either is blank, `null` while either is invalid or the kinds do not order |
 | `exactlyOneOf`, `atLeastOneOf`, `mutuallyExclusive` | counts of the definite (`filter` on `engaged`) and the open (`not(engaged(x))`) operands; `null` only while the open count could change the answer |
 | `and`, `or`, `not` | the functions of the same names, three-valued |

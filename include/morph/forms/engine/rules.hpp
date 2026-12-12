@@ -540,7 +540,8 @@ private:
     }
 
     /// The literal `equals` compares against, as an `expr/1` literal: a bool, a string, an `int` (from `valueText`
-    /// when the emitter wrote the digits, so nothing passes through a double), or a decimal. A literal the language
+    /// when the emitter wrote the digits, so nothing passes through a double), or a decimal (a number, or an object
+    /// `{num, den}` or `{num, den, dp}`). A literal the language
     /// cannot hold exactly (an integer beyond int64) is `null`, so the comparison is `Unknown`.
     [[nodiscard]] static detail::engine::Json literalOf(detail::engine::Json const& node) {
         using detail::engine::Json;
@@ -572,7 +573,14 @@ private:
         if (auto const number = detail::engine::numberText(*value)) {
             exact = render::parseDecimal(*number, render::NumericLocale{});
         } else if (value->is_object()) {
-            auto const decoded = ui::valueFromJson(*value);
+            // The emitter writes a Rational literal as `{num, den}`; a value carries `{num, den, dp}`. Both are the
+            // exact value, and the places do not take part in an equality.
+            Json literal = *value;
+            if (literal.get_object().size() == 2 && detail::engine::member(literal, "num") != nullptr &&
+                detail::engine::member(literal, "den") != nullptr) {
+                literal.get_object().insert_or_assign("dp", detail::engine::integer(0));
+            }
+            auto const decoded = ui::valueFromJson(literal);
             if (decoded && decoded->asDecimal() != nullptr) {
                 exact = decoded->asDecimal()->value;
             }
