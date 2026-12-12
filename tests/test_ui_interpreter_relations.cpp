@@ -5,7 +5,9 @@
 // refusal.
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 #include "ui_interpreter_support.hpp"
 
@@ -378,4 +380,85 @@ TEST_CASE("interpreter relations: a check targets a group, shows once a box insi
     CHECK(h.backend.prop(lines.front(), "text") == "Condition on receipt");
     // The legend is drawn in the label role, the caption of a field.
     CHECK(h.backend.prop(lines.front(), "role") == "Label");
+}
+
+TEST_CASE("interpreter relations: the context is a string or an integer, and a document uses it as either",
+          "[ui][interpreter]") {
+    // The switcher's option values are strings or integers, so the context loads where either kind is taken, and
+    // reads at run time as the kind the option has.
+    std::string const doc = R"({
+      "vocab": "ui/1", "id": "scoped",
+      "state": { "n": { "type": "int?", "init": { "env": "context" } },
+                 "s": { "type": "string?", "init": { "env": "context" } },
+                 "k": { "type": "key?", "init": { "env": "context" } } },
+      "view": { "kind": "column", "children": [
+        { "kind": "text", "testId": "next",
+          "text": { "fn": "format", "args": [ "{0}", { "fn": "add", "args": [ { "env": "context" }, 1 ] } ] } },
+        { "kind": "text", "testId": "named",
+          "text": { "fn": "concat", "args": [ "scope ", { "env": "context" } ] } } ] } })";
+    {
+        Harness h;
+        h.session.setContext(ui::Value{std::int64_t{7}});
+        auto const screen = h.mount(doc);
+        CHECK(readJson(*screen, R"({"env": "context"})") == "7");
+        CHECK(readJson(*screen, R"({"ref": "n"})") == "7");
+        CHECK(readJson(*screen, R"({"ref": "k"})") == "7");
+        CHECK(h.text("next") == "8");
+    }
+    {
+        Harness h;
+        h.session.setContext(ui::Value{"north"});
+        auto const screen = h.mount(doc);
+        CHECK(readJson(*screen, R"({"env": "context"})") == R"("north")");
+        CHECK(readJson(*screen, R"({"ref": "s"})") == R"("north")");
+        CHECK(h.text("named") == "scope north");
+    }
+}
+
+TEST_CASE("interpreter relations: a select hands back the value of the option picked, whatever its kind",
+          "[ui][interpreter]") {
+    // Option values of every kind a key can be made of. The pick reaches `selected`, the `event` of `onChoose`, a
+    // state typed for the kind, and `selectedOption`, all as the option's own value.
+    struct Case {
+        std::string type;
+        std::string first;
+        std::string second;
+    };
+    std::vector<Case> const cases = {
+        {.type = "bool", .first = "true", .second = "false"},
+        {.type = "decimal", .first = R"({"num": 3, "den": 2, "dp": 1})", .second = R"({"num": 5, "den": 2, "dp": 1})"},
+        {.type = "int", .first = "1", .second = "2"},
+        {.type = "string", .first = R"("y")", .second = R"("n")"},
+    };
+    for (Case const& item : cases) {
+        CAPTURE(item.type);
+        Harness h;
+        auto screen = h.mount(R"({
+          "vocab": "ui/1", "id": "kinds",
+          "state": { "picked": { "init": null }, "typed": { "type": ")" +
+                              item.type + R"(?", "init": null } },
+          "view": { "kind": "column", "children": [
+            { "kind": "select", "id": "pick", "testId": "pick",
+              "options": { "lit": [ { "value": )" +
+                              item.first + R"(, "label": "First" },
+                                    { "value": )" +
+                              item.second + R"(, "label": "Second" } ] },
+              "onChoose": [ { "set": "picked", "value": { "ref": "event" } }, { "set": "typed", "value": { "ref": "event" } } ] },
+            { "kind": "text", "testId": "chosen",
+              "text": { "fn": "coalesce", "args": [ { "ref": "pick.selectedOption.label" }, "none" ] } } ] } })");
+        std::string const second = readJson(*screen, R"({"lit": )" + item.second + "}");
+        ui::Key key{second};
+        if (item.type == "int") {
+            key = ui::Key{std::int64_t{2}};
+        } else if (item.type == "string") {
+            key = ui::Key{std::string{"n"}};
+        }
+        h.backend.choose(h.byTestId("Select", "pick"), key);
+        h.settle();
+        CHECK(readJson(*screen, R"({"ref": "pick.selected"})") == second);
+        CHECK(readJson(*screen, R"({"ref": "picked"})") == second);
+        CHECK(readJson(*screen, R"({"ref": "typed"})") == second);
+        CHECK(h.text("chosen") == "Second");
+        CHECK(h.diagnostics.empty());
+    }
 }

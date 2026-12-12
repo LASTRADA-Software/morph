@@ -111,7 +111,9 @@ A name resolves through the names bound at the place first (`event`, a step's `a
 `props`, `boundary`), then the scope chain, innermost first.
 
 - **State** is a `Signal<Value>`. `set` with a path writes into a record (`withPath`), creating records
-  along it; `set` of typed state with a value its type does not admit is refused and reported.
+  along it. Every write to typed state (a `set`, with or without a path, and `AppRoot::setState`) goes through one
+  check: the state's value after the write is one its type admits, or the write is refused and reported. A path
+  below state whose type is not a record therefore never writes.
 - **`let`** is a `Computed<Value>` over `evaluate`.
 - **A model alias** has an instance token: `private#<n>` (unique in the session) for `"private"` and for
   the default of a model the catalog does not mark stateless, `shared` for `"shared"` and the default of
@@ -135,8 +137,9 @@ canonical body is the body's JSON with record fields in name order.
   generation, `fetchedAt`, `stale` and `refetchAfter`. A fetch takes a new generation; a reply of an older one is
   dropped. One entry serves every query with its key, so two screens on one key send one request.
 - **Latest wins.** A key change moves the query to another entry. The previous key's value is shown
-  until the new entry has a value; a failure for the new key clears it. A failed refetch of the same key
-  keeps the value beside the error.
+  until the new entry has a value; a failure for the new key clears it, and a key change after that failure
+  carries nothing, so the next key shows no value until it has its own. A failed refetch of the same key
+  keeps the value beside the error, and a key change carries that value on.
 - **Freshness.** Moving onto an entry fetches unless it is in flight, or has a value younger than
   `staleTime` and is not stale.
 - **`debounce`** waits that long after a key change before moving, with `pending` true meanwhile; the
@@ -146,12 +149,16 @@ canonical body is the body's JSON with record fields in name order.
 - **Every reply applies its action's effects** (spec 8 §9). `Session::actionSucceeded`, which every
   success goes through (mutations, and the submits of forms, collections and wizards; a collection's own list
   query and a form's choice options are reads, not submits), takes the reply
-  and the instance token of the alias the call went through. Each entry knows the records its action
+  and the instance token of the alias the call went through, read when the call is sent: a keyed alias
+  re-pointed while the call is in flight does not move the marks to the instance it names now. Each entry knows the records its action
   returns, with each record's key field and paths, from the catalog's `ActionInfo::records`; an
   `evaluate` entry holds none.
-    - `updates R` merges the reply's rows of `R` into every entry holding `R`. Rows are matched by
+    - `updates R` puts the reply's rows of `R` into every entry holding `R`. Rows are matched by
       the record's key field, at each path the catalog gives (`header.rows` follows members; a list
-      on the way is looked through). There is no fetch. An entry whose fetch is in flight is also
+      on the way is looked through, and so is a map, which adds no member to the path: a record without
+      the next member has each of its values followed; at the end of the path a map's values are rows
+      or lists of rows), and a reply row replaces the cached row whole: a result is written
+      without its null members, so a member the reply lacks was cleared. There is no fetch. An entry whose fetch is in flight is also
       marked, because that fetch may have read before the write and would settle over the patch.
     - `changes R` marks every entry holding `R` stale, and `changesInstance` every entry read through
       the same instance token. A marked entry refetches through a mounted query that uses it.
@@ -236,15 +243,20 @@ canonical body is the body's JSON with record fields in name order.
 ## Mutations
 
 A run evaluates its body (the command's, in the command's scope, or the declaration's, in the
-mutation's scope; `{}` without either) and is refused, queued or sent as `concurrency` says:
+mutation's scope whichever command runs it, `run` or `upload`; `{}` without either) and is refused, queued or sent as `concurrency` says:
 `exclusive` refuses a run while one is in flight; `serial` queues per `serialKey` (its canonical JSON;
 the key is evaluated with the run's body bound as `body`) and sends the next when the previous settles; `latest` sends every run and applies only the newest
 reply; `parallel` applies each. `pending` counts runs in flight and queued.
 
 - **Optimistic writes** are layers on the entry of the named query: the shown value is the confirmed
-  value with every waiting layer over it, in run order. A success folds the run's layer into the
+  value with every waiting layer over it, in run order. A layer belongs to its run by the session's run id, so the
+  writes of two mutations on one entry settle apart. A success folds the run's layer into the
   confirmed value; a failure removes it before `onError` runs. Overlapping runs therefore end at the last
-  confirmed value whatever order they settle in.
+  confirmed value whatever order they settle in. A `latest` mutation applies only its newest reply, so only the
+  newest run's success folds its layer: an older run's layer is removed when that run settles, or when the newest
+  settles, whichever comes first. A mutation destroyed with runs in flight (its dialog closed) drops their replies
+  but not their layers: each reply still folds or removes its run's layer, and a `latest` mutation's older runs'
+  layers are removed at once.
 - **A success** (applied) sets `result`, clears the error, applies the action's effects through the
   session, runs `onSuccess` — all in one batch — and then removes the action's secret fields from `result`.
 - **A failure** (applied) sets the error and its kind and runs `onError`; a `denied` kind calls
@@ -267,7 +279,9 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
 - **Inputs.** A text input, date-time input, slider or colour input whose `value` is bound (a checkbox's `checked`,
   a select's `selected`) is controlled: its draft follows the bound value while the user has not edited
   it, and keeps the user's edit until the bound value equals it. An input whose value is not bound keeps
-  its own `committed` value. A text input's values are text.
+  its own `committed` value. A text input's values are text. A select's pick hands the document the picked
+  option's own value (its `key`, `id` or `value`) as `selected` and `event`, whatever its kind: the view tree's key
+  holds only an integer or a string, so a boolean or a decimal is found again among the options.
 - **Tables.** A table's `selection` is controlled as a select's `selected` is: any expression but a literal
   `null` binds it, and the table then shows the bound keys and nothing else. A user's change runs
   `onSelectionChange` with `event` the new keys, and shows only once the document writes them back.

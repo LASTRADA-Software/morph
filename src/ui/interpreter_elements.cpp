@@ -1380,22 +1380,8 @@ void ScreenCore::runMutation(Command const& command, CommandCtx const& ctx, Done
         done(false);
         return;
     }
-    RtScope const& declaring = *[&] -> RtScope const* {
-        for (RtScope const* candidate = &scope; candidate != nullptr; candidate = candidate->parent.get()) {
-            if (candidate->names.contains(command.target)) {
-                return candidate;
-            }
-        }
-        return &scope;
-    }();
     auto const bodyFor = [&](Bindings const& bindings) {
-        if (command.value) {
-            return evalIn(scope, &bindings, command.value);
-        }
-        if (mutation.decl().body) {
-            return evalIn(declaring, &bindings, mutation.decl().body);
-        }
-        return Value{ValueRecord{}};
+        return command.value ? evalIn(scope, &bindings, command.value) : mutation.declaredBody(bindings);
     };
     if (!command.extra) {
         Value body = bodyFor(*ctx.bindings);
@@ -1467,14 +1453,14 @@ void ScreenCore::writeSlot(StateSlot& slot, std::span<std::string const> within,
                            Done const& done) {
     slot.scope->core.initState(*slot.scope, slot);
     Type const& type = slot.decl->type;
-    if (within.empty() && !type.isAny() && !type.admits(value)) {
+    std::optional<Value> next = admittedWrite(type, slot.value->peek(), within, std::move(value));
+    if (!next) {
         report(command.path, "`set` writes a value that is not a " + type.name());
         done(false);
         return;
     }
-    Value next = withPath(slot.value->peek(), within, std::move(value));
     session.noteWrite();
-    slot.value->set(std::move(next));
+    slot.value->set(*std::move(next));
     done(true);
 }
 

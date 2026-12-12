@@ -2397,6 +2397,13 @@ private:
            (declared.kind == TypeKind::Key && (integer || actual.kind == TypeKind::String));
 }
 
+/// @brief Whether an expression of static type @p actual can be a value of the type a state declares: its kind fits,
+///        and a literal is itself a value of the type, so `null` is refused for a type that is not optional and a list
+///        literal for an element type it does not hold. One rule for a state's `init` and for a `set` of it.
+[[nodiscard]] bool fitsDeclared(Type const& declared, Expr const& expr, Type const& actual) {
+    return (expr.kind != ExprKind::Literal || declared.admits(expr.literal)) && compatible(declared, actual);
+}
+
 // NOLINTBEGIN(misc-no-recursion): a document is a tree of scopes, nodes and command lists, and checking descends it.
 /// @brief Checks a parsed document against its own names and the catalog: every load-time rule that needs more
 ///        than one place in the document.
@@ -2999,8 +3006,7 @@ private:
                 continue;
             }
             Type const type = checkExpr(*state.init, context);
-            bool const literalFits = state.init->kind != ExprKind::Literal || state.type.admits(state.init->literal);
-            if (!literalFits || !compatible(state.type, type)) {
+            if (!fitsDeclared(state.type, *state.init, type)) {
                 refuse(state.init->path,
                        "the init of `" + state.name + "` does not have its type " + state.type.name());
             }
@@ -5755,10 +5761,21 @@ private:
                 refuse(cmd.path,
                        "`set` writes state or an input's draft; `" + head + "` is a " + entry.element->kind + hint);
             }
+            if (segments->size() > 1) {
+                refuse(cmd.path, "`set` writes an input's draft whole; `" + head + "` takes no path");
+            }
             return;
         }
         auto const type = derivedType(entry, head);
-        if (type && segments->size() == 1 && !compatible(*type, value)) {
+        // A state with a declared type takes only values of it; one without is compared by kind with the type its
+        // init gives.
+        bool const declared = entry.derivedFrom == nullptr;
+        // A path writes into a record, so it goes below state that holds one or whose type is not known.
+        if (type && declared && segments->size() > 1 && !type->isAny() && type->kind != TypeKind::Record) {
+            refuse(cmd.path, "`" + head + "` is " + type->name() + "; a `set` with a path writes into a record");
+        }
+        if (type && segments->size() == 1 &&
+            !(declared ? fitsDeclared(*type, *cmd.value, value) : compatible(*type, value))) {
             refuse(cmd.value->path, "`" + head + "` is " + type->name() + "; the value is " + value.name());
         }
     }

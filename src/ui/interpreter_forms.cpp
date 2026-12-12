@@ -623,16 +623,17 @@ forms::Submitter ScreenCore::aliasCalls(ModelAlias* alias) {
 forms::Submitter ScreenCore::aliasSubmits(ModelAlias* alias, std::string read) {
     return [this, alias, call = aliasCalls(alias), read = std::move(read)](
                std::string_view actionId, std::string body) -> async::Completion<std::string> {
+        // The instance the call goes through, which a `changesInstance` reply marks whatever the alias names by then.
+        std::string token = runtime().untracked([&] { return alias->token->get(); });
         async::Completion<std::string> completion = call(actionId, std::move(body));
         if (actionId != read) {
-            completion.then([this, alive = std::weak_ptr<bool>{_alive}, alias, typeId = alias->decl->type,
-                             action = std::string{actionId}](std::string const& reply) {
+            completion.then([this, alive = std::weak_ptr<bool>{_alive}, typeId = alias->decl->type,
+                             action = std::string{actionId}, token = std::move(token)](std::string const& reply) {
                 if (alive.expired()) {
                     return;
                 }
                 auto json = parseJson(reply);
                 auto value = json ? valueFromJson(*json) : std::unexpected(json.error());
-                std::string const token = runtime().untracked([&] { return alias->token->get(); });
                 session.actionSucceeded(typeId, action, value ? *value : Value{}, ReplyUse::Applied, token);
             });
         }

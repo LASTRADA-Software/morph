@@ -432,6 +432,15 @@ namespace {
     return glz::write_json(valueToJson(value)).value_or(std::string{});
 }
 
+[[nodiscard]] std::optional<Value> admittedWrite(Type const& type, Value const& current,
+                                                 std::span<std::string const> path, Value value) {
+    Value next = withPath(current, path, std::move(value));
+    if (!type.admits(next)) {
+        return std::nullopt;
+    }
+    return next;
+}
+
 [[nodiscard]] Value withPath(Value const& base, std::span<std::string const> path, Value value) {
     if (path.empty()) {
         return value;
@@ -577,6 +586,13 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     if (!path.empty()) {
         if (auto const found = record->find(path.front()); found != record->end()) {
             keyedRowsAt(found->second, path.subspan(1), keyField, out);
+            return;
+        }
+        // A map adds no member to a record's path: without the member, the record is a map, and each of its values
+        // is followed with the same path.
+        for (auto const& [name, item] : *record) {
+            static_cast<void>(name);
+            keyedRowsAt(item, path, keyField, out);
         }
         return;
     }
@@ -584,33 +600,88 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         out.push_back(&value);
         return;
     }
+    // A map at the end of the path: its values are rows, or lists of rows.
     for (auto const& [name, item] : *record) {
         static_cast<void>(name);
         if (ValueRecord const* const row = item.asRecord(); row != nullptr && row->contains(keyField)) {
             out.push_back(&item);
+        } else if (item.asList() != nullptr) {
+            keyedRowsAt(item, path, keyField, out);
         }
     }
 }
 
-/// @brief Merges new rows over the rows with the same key that a value holds at a path.
+/// @brief Replaces the rows with the same key that a value holds at a path by the new rows.
+///
+/// A new row is the record as it is now, so it replaces the old one whole: a result is written without its null
+/// members, and a member the old row has and the new one lacks was cleared.
 /// @param value    The value.
 /// @param path     The members still to follow.
 /// @param keyField The record's key field.
 /// @param rows     The new rows.
 /// @return The new value, or nothing when no row matched.
+[[nodiscard]] std::optional<Value> patchKeyedRows(Value const& value, std::span<std::string const> path,
+                                                  std::string_view keyField, RowsByKey const& rows);
+
+/// @brief Replaces a value by its patched form, when there is one.
+/// @param item    The value.
+/// @param patched The patched value, or nothing.
+/// @return `true` when the value was replaced.
+[[nodiscard]] bool replacePatched(Value& item, std::optional<Value> patched) {
+    if (!patched) {
+        return false;
+    }
+    item = std::move(*patched);
+    return true;
+}
+
+/// @brief Patches the keyed rows in every element of a list.
+/// @param items    The list.
+/// @param path     The members still to follow from each element.
+/// @param keyField The record's key field.
+/// @param rows     The new rows.
+/// @return The new list, or nothing when no row matched.
+// NOLINTNEXTLINE(misc-no-recursion): one level per path member or nested list.
+[[nodiscard]] std::optional<Value> patchKeyedItems(ValueList const& items, std::span<std::string const> path,
+                                                   std::string_view keyField, RowsByKey const& rows) {
+    ValueList out = items;
+    bool changed = false;
+    for (Value& item : out) {
+        changed = replacePatched(item, patchKeyedRows(item, path, keyField, rows)) || changed;
+    }
+    return changed ? std::optional<Value>{Value{std::move(out)}} : std::nullopt;
+}
+
+/// @brief Patches the keyed rows in every value of a record that is a map.
+///
+/// Below the path's end only the values that are rows or lists are followed: a record without the key field there is
+/// a member of a row, not a map of rows.
+/// @param record   The record.
+/// @param path     The members still to follow from each value.
+/// @param keyField The record's key field.
+/// @param rows     The new rows.
+/// @return The new record, or nothing when no row matched.
+// NOLINTNEXTLINE(misc-no-recursion): one level per path member or nested list.
+[[nodiscard]] std::optional<Value> patchKeyedMembers(ValueRecord const& record, std::span<std::string const> path,
+                                                     std::string_view keyField, RowsByKey const& rows) {
+    ValueRecord out = record;
+    bool changed = false;
+    for (auto& [name, item] : out) {
+        static_cast<void>(name);
+        bool const isRow = item.asRecord() != nullptr && item.asRecord()->contains(keyField);
+        if (path.empty() && !isRow && item.asList() == nullptr) {
+            continue;
+        }
+        changed = replacePatched(item, patchKeyedRows(item, path, keyField, rows)) || changed;
+    }
+    return changed ? std::optional<Value>{Value{std::move(out)}} : std::nullopt;
+}
+
 // NOLINTNEXTLINE(misc-no-recursion): one level per path member or nested list.
 [[nodiscard]] std::optional<Value> patchKeyedRows(Value const& value, std::span<std::string const> path,
                                                   std::string_view keyField, RowsByKey const& rows) {
     if (ValueList const* const items = value.asList()) {
-        ValueList out = *items;
-        bool changed = false;
-        for (Value& item : out) {
-            if (auto patched = patchKeyedRows(item, path, keyField, rows)) {
-                item = std::move(*patched);
-                changed = true;
-            }
-        }
-        return changed ? std::optional<Value>{Value{std::move(out)}} : std::nullopt;
+        return patchKeyedItems(*items, path, keyField, rows);
     }
     ValueRecord const* const record = value.asRecord();
     if (record == nullptr) {
@@ -619,7 +690,9 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     if (!path.empty()) {
         auto const found = record->find(path.front());
         if (found == record->end()) {
-            return std::nullopt;
+            // Without the member the record is a map, which adds no member to the path: each value follows the same
+            // path.
+            return patchKeyedMembers(*record, path, keyField, rows);
         }
         auto patched = patchKeyedRows(found->second, path.subspan(1), keyField, rows);
         if (!patched) {
@@ -631,20 +704,9 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     }
     if (auto const key = record->find(keyField); key != record->end()) {
         auto const row = rows.find(canonicalJson(key->second));
-        return row == rows.end() ? std::nullopt : std::optional<Value>{mergeRow(value, *row->second)};
+        return row == rows.end() ? std::nullopt : std::optional<Value>{*row->second};
     }
-    ValueRecord out = *record;
-    bool changed = false;
-    for (auto& [name, item] : out) {
-        static_cast<void>(name);
-        if (ValueRecord const* const row = item.asRecord(); row != nullptr && row->contains(keyField)) {
-            if (auto patched = patchKeyedRows(item, {}, keyField, rows)) {
-                item = std::move(*patched);
-                changed = true;
-            }
-        }
-    }
-    return changed ? std::optional<Value>{Value{std::move(out)}} : std::nullopt;
+    return patchKeyedMembers(*record, path, keyField, rows);
 }
 
 /// @brief Whether a member at a path is set: a non-empty list, a record, `true`, or a number other than zero.
@@ -1511,8 +1573,13 @@ bool AppRoot::setState(std::string_view name, Value value) {
     }
     detail::StateSlot& slot = *found->state;
     slot.scope->core.initState(*slot.scope, slot);
+    std::optional<Value> next = detail::admittedWrite(slot.decl->type, slot.value->peek(), {}, std::move(value));
+    if (!next) {
+        _core->report(slot.decl->path, "`setState` writes a value that is not a " + slot.decl->type.name());
+        return false;
+    }
     _core->session.noteWrite();
-    slot.value->set(std::move(value));
+    slot.value->set(*std::move(next));
     return true;
 }
 
@@ -2507,7 +2574,14 @@ void QueryRuntime::switchTo(Target const& target) {
     if (old && target == _target) {
         return;
     }
-    Value shown = old && old->hasValue.peek() ? old->value.peek() : _carried.peek();
+    // What the next key shows until it has a value: the old key's value, or what the old key carried, unless the old
+    // key failed, which cleared it.
+    Value shown;
+    if (old && old->hasValue.peek()) {
+        shown = old->value.peek();
+    } else if (!old || old->error.peek().empty()) {
+        shown = _carried.peek();
+    }
     _target = target;
     if (target.idle) {
         _carried.set(Value{});
@@ -2669,10 +2743,20 @@ MutationRuntime::MutationRuntime(MutationDecl const& decl, RtScope& scope, Model
 
 MutationRuntime::~MutationRuntime() {
     *_alive = false;
+    if (_decl->concurrency == Concurrency::Latest) {
+        try {
+            dropSuperseded();
+        } catch (...) {  // NOLINT(bugprone-empty-catch): a destructor has no one to report to.
+        }
+    }
     // A run whose reply will now never be read is no longer pending.
     if (int const running = _inFlight.peek(); running > 0) {
         _core->addPending(-running);
     }
+}
+
+Value MutationRuntime::declaredBody(Bindings const& bindings) const {
+    return _decl->body ? evalIn(*_scope, &bindings, _decl->body) : Value{ValueRecord{}};
 }
 
 // NOLINTBEGIN(misc-no-recursion): a mutation's commands can run another mutation, and a serial queue sends its next
@@ -2706,27 +2790,33 @@ void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, 
 void MutationRuntime::send(std::shared_ptr<Run> const& run) {
     run->id = ++_runs;
     _latest = run->id;
+    _sent.push_back(run);
     run->sessionRun = _core->session.nextRunId();
     for (RunObserver* const observer : _core->session.runObservers()) {
         observer->started(RunStarted{.run = run->sessionRun, .action = _decl->action, .body = run->body});
     }
     applyOptimistic(*run);
+    run->token = _core->runtime().untracked([&] { return _alias->token->get(); });
     std::shared_ptr<ModelChannel> const channel = channelOf(*_alias, _scope->core);
     if (channel == nullptr) {
         settle(run, std::nullopt, std::make_exception_ptr(std::runtime_error{"the model alias has no instance"}));
         return;
     }
     std::weak_ptr<bool> const alive = _alive;
+    // Once the mutation is gone a reply still settles the run's layers. The session outlives every screen, and the
+    // layers are only reached through entries it still holds.
+    Session* const session = &_core->session;
     try {
         auto completion = channel->execute(_decl->action, canonicalJson(run->body),
                                            CallOptions{.queueOffline = _decl->offlineQueue});
         completion
-            .then([this, alive, run](std::string const& reply) {
-                if (alive.expired()) {
-                    return;
-                }
+            .then([this, alive, session, run](std::string const& reply) {
                 auto json = parseJson(reply);
                 auto value = json ? valueFromJson(*json) : std::unexpected(json.error());
+                if (alive.expired()) {
+                    settleLayers(*session, *run, value.has_value());
+                    return;
+                }
                 if (!value) {
                     settle(run, std::nullopt,
                            std::make_exception_ptr(
@@ -2735,10 +2825,12 @@ void MutationRuntime::send(std::shared_ptr<Run> const& run) {
                 }
                 settle(run, std::move(*value), nullptr);
             })
-            .onError([this, alive, run](std::exception_ptr const& error) {
-                if (!alive.expired()) {
-                    settle(run, std::nullopt, error);
+            .onError([this, alive, session, run](std::exception_ptr const& error) {
+                if (alive.expired()) {
+                    settleLayers(*session, *run, false);
+                    return;
                 }
+                settle(run, std::nullopt, error);
             });
     } catch (...) {
         settle(run, std::nullopt, std::current_exception());
@@ -2768,18 +2860,44 @@ void MutationRuntime::applyOptimistic(Run& run) {
         _scope->core.report(pointerAppend(_decl->path, "optimistic"),
                             patchMissReason(_decl->optimistic->query, _decl->optimistic->at));
     }
-    entry->layers.push_back(
-        OptimisticLayer{.run = run.id, .at = _decl->optimistic->at, .key = std::move(key), .with = std::move(with)});
+    entry->layers.push_back(OptimisticLayer{
+        .run = run.sessionRun, .at = _decl->optimistic->at, .key = std::move(key), .with = std::move(with)});
     _scope->core.session.showLayers(*entry);
-    run.layered.push_back(std::move(entry));
+    run.layered.push_back(entry);
 }
 
-void MutationRuntime::dropLayers(Run& run) {
-    for (auto const& entry : run.layered) {
-        std::erase_if(entry->layers, [&](OptimisticLayer const& layer) { return layer.run == run.id; });
-        _scope->core.session.showLayers(*entry);
+void MutationRuntime::settleLayers(Session& session, Run& run, bool confirmed) {
+    for (std::weak_ptr<CacheEntry> const& held : run.layered) {
+        std::shared_ptr<CacheEntry> const entry = held.lock();
+        if (!entry) {
+            continue;
+        }
+        auto const own = [&](OptimisticLayer const& layer) { return layer.run == run.sessionRun; };
+        if (confirmed) {
+            Value value = entry->confirmed;
+            for (OptimisticLayer const& layer : entry->layers) {
+                if (own(layer)) {
+                    if (auto patched = patchRows(value, layer.at, layer.key, layer.with)) {
+                        value = std::move(*patched);
+                    }
+                }
+            }
+            std::erase_if(entry->layers, own);
+            session.confirm(*entry, value);
+        } else {
+            std::erase_if(entry->layers, own);
+            session.showLayers(*entry);
+        }
     }
     run.layered.clear();
+}
+
+void MutationRuntime::dropSuperseded() {
+    for (std::shared_ptr<Run> const& run : _sent) {
+        if (run->id != _latest) {
+            settleLayers(_core->session, *run, false);
+        }
+    }
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per outcome a reply can have.
@@ -2800,25 +2918,18 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
     Value delivered;
     bool succeeded = false;
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per outcome a reply can have.
+    std::erase(_sent, run);
     core.runtime().batch([&] {
         _inFlight.set(_inFlight.peek() - 1);
         _core->addPending(-1);
+        // A reply that is applied confirms the run's optimistic writes; one a newer run superseded confirms nothing.
+        // Once a latest mutation's newest run settles, no older reply will be applied, so their writes go too.
+        settleLayers(session, *run, reply && applied);
+        if (applied && _decl->concurrency == Concurrency::Latest) {
+            dropSuperseded();
+        }
         if (reply) {
             succeeded = true;
-            // The run's optimistic writes are confirmed by the reply: they become part of the confirmed rows.
-            for (auto const& entry : run->layered) {
-                Value confirmed = entry->confirmed;
-                for (OptimisticLayer const& layer : entry->layers) {
-                    if (layer.run == run->id) {
-                        if (auto patched = patchRows(confirmed, layer.at, layer.key, layer.with)) {
-                            confirmed = std::move(*patched);
-                        }
-                    }
-                }
-                std::erase_if(entry->layers, [&](OptimisticLayer const& layer) { return layer.run == run->id; });
-                session.confirm(*entry, confirmed);
-            }
-            run->layered.clear();
             std::vector<std::string> secret;
             if (session.options().catalog.action) {
                 if (auto const info = session.options().catalog.action(_decl->action)) {
@@ -2826,24 +2937,21 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
                 }
             }
             delivered = withoutFields(*reply, secret);
-            std::string const token =
-                _alias == nullptr ? std::string{} : core.runtime().untracked([&] { return _alias->token->get(); });
             if (!applied) {
-                session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Discarded, token);
+                session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Discarded, run->token);
                 return;
             }
             _result.set(*reply);
             _error.set(Value{});
             _errorKind.set(Value{});
             _refusal.set(Value{});
-            session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Applied, token);
+            session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Applied, run->token);
             core.runList(_decl->onSuccess, commandCtx(*run->bindings), {});
             if (!secret.empty()) {
                 _result.set(delivered);
             }
             return;
         }
-        dropLayers(*run);
         std::string const kind = session.classify(error);
         if (applied) {
             _error.set(Value{failureText(error)});

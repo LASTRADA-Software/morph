@@ -276,7 +276,7 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
             // The mutation's body cannot name the reference (a body is checked where the mutation is declared),
             // so the reference is added to it under `as`, `file` by default.
             MutationRuntime& mutation = *found->mutation;
-            Value const base = evalIn(*held, kept.bindings.get(), mutation.decl().body);
+            Value const base = mutation.declaredBody(*kept.bindings);
             ValueRecord fields = base.asRecord() == nullptr ? ValueRecord{} : *base.asRecord();
             for (auto& [member, value] : *reply) {
                 fields.insert_or_assign(member, std::move(value));
@@ -688,6 +688,17 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
         }
     }
     return out;
+}
+
+[[nodiscard]] Value optionValue(Value const& options, Key const& key) {
+    if (ValueList const* const items = options.asList()) {
+        for (Value const& option : *items) {
+            if (Value value = optionKey(option); keyOf(value) == key) {
+                return value;
+            }
+        }
+    }
+    return valueOfKey(key);
 }
 
 [[nodiscard]] LayoutHints layoutHintsOf(Node const& node) {
