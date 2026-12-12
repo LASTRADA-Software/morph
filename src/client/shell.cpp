@@ -648,7 +648,12 @@ private:
                 }
             });
         };
-        frame.onSignOut = [this] { signOut(); };
+        // The same sign-out as a document's `signOut`: the session's cache goes, and the host releases the browser's
+        // files before it calls the shell's own sign-out.
+        frame.onSignOut = [this] {
+            _session->clear();
+            _application->signOut();
+        };
         _frame = std::make_unique<ui::ShellFrame>(*_backend, nullptr, std::move(frame));
         _frame->setCompact(compactFrame(_backend->widthClass()));
         // Re-wired on every rebuild, since _frame is replaced here but _application is not: the sink must

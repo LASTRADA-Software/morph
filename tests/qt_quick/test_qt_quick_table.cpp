@@ -8,6 +8,7 @@
 #include <QColor>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QKeyCombination>
 #include <QList>
 #include <QObject>
 #include <QPointF>
@@ -29,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <morph/forms/engine/form_session.hpp>
@@ -51,6 +53,7 @@
 #include <vector>
 
 #include "grid_test_support.hpp"
+#include "qt_quick/keys.hpp"
 #include "qt_quick/kinds.hpp"
 #include "qt_quick_harness.hpp"
 #include "ui_fake_rows.hpp"
@@ -2090,6 +2093,128 @@ TEST_CASE("qt_quick table: rows that arrive after the mount fill the viewport wi
     CHECK(tableItem.property("realizedCount").toInt() >= rowsToFill(tableItem, *flick));
 }
 
+// Mutation: drop MorphTable.qml's report on a change of totalRows (a table virtualized already keeps the window it
+// had, part of its unchanged viewport blank).
+TEST_CASE("qt_quick table: a virtualized table whose rows grow under an unchanged viewport fills it", "[qt_quick]") {
+    struct Growth {
+        std::int64_t from;
+        std::int64_t to;
+        std::size_t threshold;
+    };
+    // Below the threshold to above it, virtualized already, and from empty at a threshold of 0.
+    Growth const growth =
+        GENERATE(Growth{.from = 3, .to = 500, .threshold = 5}, Growth{.from = 6, .to = 500, .threshold = 5},
+                 Growth{.from = 0, .to = 1, .threshold = 0}, Growth{.from = 0, .to = 500, .threshold = 0});
+    CAPTURE(growth.from, growth.to, growth.threshold);
+    Scene scene;
+    auto const make = [](std::int64_t count) {
+        std::vector<VirtualRow> rows;
+        rows.reserve(static_cast<std::size_t>(count));
+        for (std::int64_t i = 0; i < count; ++i) {
+            rows.push_back(VirtualRow{.id = i, .name = "row-" + std::to_string(i)});
+        }
+        return rows;
+    };
+    morph::reactive::Signal<std::vector<VirtualRow>> rows{scene.runtime(), make(growth.from)};
+    ui::Mounted const mounted{scene.runtime(), scene.backend(),
+                              ui::table<VirtualRow>(
+                                  {{.label = "Name"}}, [&rows] { return rows.get(); },
+                                  [](VirtualRow const& row) { return ui::Key{row.id}; }, virtualRowCell,
+                                  {.virtualize = {.threshold = growth.threshold, .overscan = 1},
+                                   .common = {.layout = {.height = ui::Sizing::fixed(20)}}})};
+    scene.settle();
+    QQuickItem const& tableItem = Scene::itemOf(mounted.root());
+    auto* const flick = tableItem.findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    double const height = flick->height();
+
+    rows.set(make(growth.to));
+    scene.settle();
+    CHECK(tableItem.property("totalRows").toInt() == growth.to);
+    INFO("flick height " << flick->height() << ", realized " << tableItem.property("realizedCount").toInt());
+    CHECK(flick->height() > 0);
+    if (std::cmp_greater_equal(growth.from, growth.threshold)) {
+        CHECK(flick->height() == height);  // virtualized already: no resize reports the new rows
+    }
+    CHECK(tableItem.property("realizedCount").toInt() >=
+          std::min<int>(static_cast<int>(growth.to), rowsToFill(tableItem, *flick)));
+}
+
+namespace {
+
+// The row holding the focus, by its key's encoding, and whether it shows whole in the table's viewport.
+struct FocusedRow {
+    QString key;
+    bool inView = false;
+};
+
+FocusedRow focusedRow(Scene& scene, QQuickItem const& flick) {
+    QQuickItem const* const focused = scene.window().activeFocusItem();
+    if (focused == nullptr || !focused->property("rowKey").isValid()) {
+        return {};
+    }
+    QPointF const top = focused->mapToItem(&flick, QPointF{0, 0});
+    return {.key = focused->property("rowKey").toString(),
+            .inView = top.y() >= -0.5 && top.y() + focused->height() <= flick.height() + 0.5};
+}
+
+}  // namespace
+
+// Mutation: drop the scroll in MorphTable.qml's focusRow (focus walks onto a clipped row and stops at the last
+// realized one), or Home and End's scroll to the table's ends (they stop at the realized window's ends).
+TEST_CASE("qt_quick table: the keys walk a virtualized table past its viewport, and the focused row stays in view",
+          "[qt_quick]") {
+    Scene scene;
+    std::vector<VirtualRow> many;
+    many.reserve(500);
+    for (std::int64_t index = 0; index < 500; ++index) {
+        many.push_back(VirtualRow{.id = index, .name = "row-" + std::to_string(index)});
+    }
+    ui::Mounted const mounted{
+        scene.runtime(), scene.backend(),
+        ui::table<VirtualRow>(
+            {{.label = "Name"}}, [&many] -> std::vector<VirtualRow> const& { return many; },
+            [](VirtualRow const& row) { return ui::Key{row.id}; }, virtualRowCell,
+            {.virtualize = {.threshold = 5, .overscan = 1}, .common = {.layout = {.height = ui::Sizing::fixed(20)}}})};
+    scene.settle();
+    QQuickItem const& tableItem = Scene::itemOf(mounted.root());
+    auto* const flick = tableItem.findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    int const fits = rowsToFill(tableItem, *flick);
+    REQUIRE(fits < 36);
+    auto const keyOf = [](int row) { return detail::encodeKey(ui::Key{std::int64_t{row}}); };
+
+    scene.key(Qt::Key_Tab);
+    REQUIRE(focusedRow(scene, *flick).key == keyOf(0));
+    for (int press = 1; press <= 36; ++press) {
+        scene.key(Qt::Key_Down);
+        FocusedRow const at = focusedRow(scene, *flick);
+        INFO("Down " << press << ": focus on " << at.key.toStdString());
+        REQUIRE(at.key == keyOf(press));
+        REQUIRE(at.inView);
+    }
+    for (int press = 1; press <= 36; ++press) {
+        scene.key(Qt::Key_Up);
+        FocusedRow const at = focusedRow(scene, *flick);
+        INFO("Up " << press << ": focus on " << at.key.toStdString());
+        REQUIRE(at.key == keyOf(36 - press));
+        REQUIRE(at.inView);
+    }
+    scene.key(Qt::Key_PageDown);
+    scene.key(Qt::Key_PageDown);
+    scene.key(Qt::Key_PageDown);
+    FocusedRow const paged = focusedRow(scene, *flick);
+    INFO("PageDown x3: focus on " << paged.key.toStdString());
+    CHECK(detail::decodeKey(paged.key).value_or(ui::Key{std::int64_t{0}}) > ui::Key{std::int64_t{fits}});
+    CHECK(paged.inView);
+    scene.key(Qt::Key_End);
+    CHECK(focusedRow(scene, *flick).key == keyOf(499));
+    CHECK(focusedRow(scene, *flick).inView);
+    scene.key(Qt::Key_Home);
+    CHECK(focusedRow(scene, *flick).key == keyOf(0));
+    CHECK(focusedRow(scene, *flick).inView);
+}
+
 namespace {
 
 // A row 3 in 4 of whose names run to five lines, so the rows' heights differ.
@@ -2545,6 +2670,22 @@ TEST_CASE("qt_quick table window: hiding and moving a column create no cell item
     f.settle();
     CHECK(f.stats().cellsCreated == created);
     CHECK(f.cellItems() == items);
+}
+
+// Mutation: drop MorphTable.qml's report on a change of totalRows (the source is told the window of the old total).
+TEST_CASE("qt_quick table window: a source whose total grows is told the whole viewport", "[qt_quick]") {
+    std::int64_t const fills = [] {
+        QuickWindowFixture const whole{500, 4};
+        return whole.rows->lastVisible.count;
+    }();
+    REQUIRE(fills > 3);
+    std::int64_t const from = GENERATE(std::int64_t{0}, std::int64_t{3});
+    CAPTURE(from);
+    QuickWindowFixture f{from, 4};
+    f.rows->setTotal(500, morph::table::TotalKind::Exact);
+    f.settle();
+    CHECK(f.rows->lastVisible.first == 0);
+    CHECK(f.rows->lastVisible.count >= fills);
 }
 
 // Mutation: MorphTable ignoring setStatus (statusText is empty).
@@ -3081,6 +3222,48 @@ TEST_CASE("qt_quick grid: typing on a focused cell opens its editor, Tab walks a
     QQuickItem const* const focused = g.scene.window().activeFocusItem();
     REQUIRE(focused != nullptr);
     CHECK(focused->objectName() == QStringLiteral("after"));
+}
+
+// Mutation: refuse a one-character key name other than a letter or a digit (the row chords match nothing), or take
+// only `=` for the insert chord (the `+` a US layout reports for Shift+= inserts nothing).
+TEST_CASE("qt_quick grid: Ctrl+- deletes the focused row and Ctrl+Shift+= inserts one, as the keyboard reports them",
+          "[qt_quick][grid]") {
+    QuickGrid g;
+    g.grid.grid->focusCell(morph::test::grid::at(1, "label"));
+    g.scene.settle();
+    g.named(QStringLiteral("grid")).forceActiveFocus();
+    g.scene.key(Qt::Key_Minus, Qt::ControlModifier);
+    CHECK(g.form->field("specimens").rows().size() == 1);
+    g.scene.key(Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier);
+    CHECK(g.form->field("specimens").rows().size() == 2);
+    g.scene.key(Qt::Key_Equal, Qt::ControlModifier | Qt::ShiftModifier);
+    CHECK(g.form->field("specimens").rows().size() == 3);
+}
+
+// Mutation: drop a key name the grid declares from the renderer's parser (that chord no longer parses).
+TEST_CASE("qt_quick grid: every chord the grid declares parses, with and without an editor open", "[qt_quick][grid]") {
+    QuickGrid const g;
+    g.grid.grid->focusCell(morph::test::grid::at(1, "mass"));
+    std::vector<std::string> chords = g.grid.grid->keyChords();
+    g.grid.grid->activate(morph::test::grid::at(1, "mass"));
+    REQUIRE(g.grid.grid->editing().has_value());
+    std::ranges::copy(g.grid.grid->keyChords(), std::back_inserter(chords));
+    for (std::string const& chord : chords) {
+        CAPTURE(chord);
+        std::optional<QKeyCombination> const key = detail::chordKey(chord);
+        REQUIRE(key.has_value());
+        CHECK(detail::chordMatches(chord, key->key(), key->keyboardModifiers()));
+    }
+}
+
+// Mutation: compare a Backtab press against Tab as it comes (Shift+Tab leaves the grid instead of walking back).
+TEST_CASE("qt_quick grid: Shift+Tab, delivered as Backtab, walks back a cell", "[qt_quick][grid]") {
+    QuickGrid g;
+    g.grid.grid->focusCell(morph::test::grid::at(1, "volume"));
+    g.scene.settle();
+    g.named(QStringLiteral("grid")).forceActiveFocus();
+    g.scene.key(Qt::Key_Backtab, Qt::ShiftModifier);
+    CHECK(g.grid.grid->focus() == morph::test::grid::at(1, "mass"));
 }
 
 // Mutation: the QML cell sending a double click as two single clicks (no editor opens).

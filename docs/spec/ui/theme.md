@@ -123,13 +123,17 @@ The report is not a refusal: the application still starts. `UiRegistry::build` l
 so nothing draws it`, or `… is of type <t>, which ui-theme/1 does not read`), and `applyBundleTheme` returns them among
 its problems, which the Qt Quick frontend logs. `themeProblems` gives both channels the same sentences.
 
-A theme whose text cannot be read on its fills is reported the same way. `themeContrastProblems(values)` checks
-`color.text` at 4.5:1 and `color.muted` at 3:1 on `color.hover`, `color.selection`, `color.track` and
-`color.controlSurface`, each composited
-over `color.surface` when it is translucent (for example `color.hover: color.text is 1.50:1 on it, below 4.5:1`), and
-`themeProblems` runs it for the base and for each surface's resolved values. Muted gets 3:1 because the framework's
-own defaults hold that (4.04:1 on `#e5e5ea`) and not 4.5:1; the check exists to catch a fill that makes text
-disappear, not to restyle the defaults. The theme is still applied.
+A theme whose text cannot be read on its fills is reported the same way. `themeContrastProblems(values)` checks the
+WCAG 2.1 AA ratios: `color.text` and `color.muted` at 4.5:1 on `color.hover`, `color.selection`, `color.track` and
+`color.controlSurface` (muted is body and caption text, so it gets what text gets); each tone (`ok`, `warn`, `err`,
+`info`, `neutral`) at 4.5:1 on its own `.bg`, the pair a banner's message and a badge draw; and `color.controlBorder`
+at 3:1 on `color.controlSurface`, the fill it encloses (a component boundary). The outline is not checked against
+`color.surface`: on a tinted surface the control's own fill sets it apart, and by default the two fills are one. Each
+fill is composited over `color.surface` when it is translucent (for example `color.hover: color.text is 1.50:1 on it,
+below 4.5:1`), and `themeProblems` runs it for the base and for each surface's resolved values. A tone is not checked
+on `color.surface`: a surface that restates only its own roles inherits the base's tones, and a dark one that shows no
+toned text would be reported for all five. The defaults hold every pair; the closest are muted on the selection
+(4.59:1), the neutral tone on its fill (4.88:1) and the control outline (3.26:1). The theme is still applied.
 
 ## Surfaces
 
@@ -145,7 +149,7 @@ replaces one, and declares any other:
 | `toolbar` | `color.surface`, with a border `#e3e5ea` | the theme's |
 | `bar` | `color.surface`, with no border, radius or shadow; the bars `pinned` writes | the theme's |
 | `toolbarJoined` | the `bar`'s: `color.surface`, no border | the `bar`'s, through its own scheme whose every role is bound to `bar`'s, so a theme that restyles `bar` restyles it too and one that declares `toolbarJoined` replaces these roles alone; the shell draws its top bar on it while the page continues the head's block |
-| `paper` | `#ffffff`, with a `#d2d7de` hairline border and `elevation.card` | text `#1c1e21`, muted `#4d5461`, accent and focus `#17784a`, selection `#e2f4e8`, selection text `#1c1e21`, border and track `#d2d7de`, divider `#e6e9ed`, control fill `#ffffff`, control outline `#c3c9d2`, hover `#1d1d1f14`, the neutral tone `#4d5461` and the four tones `ok` `#17602f`, `warn` `#7a4a00`, `err` `#9b1c1c` and `info` `#1f3fa8` (each tone's fill that colour at 15 %), the table header rule `#dde1e6`; every role a literal, so none comes from a dark theme, because it is the sheet of a document page ([`document_page.md`](document_page.md#the-page)). A theme may replace it by name. `themeContrastProblems` checks it: a test reads the roles from `paperScheme` in `Theme.qml` itself and runs the check on them. The terminal draws no surface for it |
+| `paper` | `#ffffff`, with a `#d2d7de` hairline border and `elevation.card` | text `#1c1e21`, muted `#4d5461`, accent and focus `#17784a`, selection `#e2f4e8`, selection text `#1c1e21`, border and track `#d2d7de`, divider `#e6e9ed`, control fill `#ffffff`, control outline `#868e9a`, hover `#1d1d1f14`, the neutral tone `#4d5461` and the four tones `ok` `#17602f`, `warn` `#7a4a00`, `err` `#9b1c1c` and `info` `#1f3fa8` (each tone's fill that colour at 15 %), the table header rule `#dde1e6`; every role a literal, so none comes from a dark theme, because it is the sheet of a document page ([`document_page.md`](document_page.md#the-page)). A theme may replace it by name. `themeContrastProblems` checks it: a test reads the roles from `paperScheme` in `Theme.qml` itself and runs the check on them. The terminal draws no surface for it |
 
 A surface's `border.style` and `list.selection` are read like any token of it. While it is `dashed`, the outline of a button, a badge and an input on the surface is stroked in dashes (a `MorphDashedOutline`) in place of the solid border; the surface's own background has no border to dash, except a card's and a toolbar's, which stay solid. A round button or badge (`shape: round`) draws the surface's background with its own corners, half its height, so no square shows behind it. While a surface's `list.selection` is `fill`, a selected list item on it is marked by the selection colour alone, and its label and content draw in the surface's selection text, which is its text colour while it sets no `color.selectionText`.
 
@@ -174,10 +178,10 @@ built in nor in the theme draws nothing and changes no colour.
 | Paths | Kind |
 |---|---|
 | `color.surface`, `color.text`, `color.muted`, `color.accent`, `color.focus`, `color.border`, `color.selection` | colour |
-| `color.ok`, `color.warn`, `color.err`, `color.info`, `color.neutral`, each with `.bg`, `.border` and `.dot`; `color.neutral` and its parts default to `#6e6e73`, `#6e6e7326`, `#6e6e73`, `#6e6e73`, so the neutral tone is drawn like the others rather than following `color.muted` | colour |
+| `color.ok`, `color.warn`, `color.err`, `color.info`, `color.neutral`, each with `.bg`, `.border` and `.dot`; `color.neutral` and its parts default to `#636366`, `#63636626`, `#636366`, `#636366`, so the neutral tone is drawn like the others rather than following `color.muted` | colour |
 | `color.hover` (`#1d1d1f14`): the fill under a hovered or pressed list item, ghost button, segmented option and menu entry; translucent, so it darkens whatever light surface it lies on by one step and keeps its text readable | colour |
 | `color.controlSurface` (`#ffffff`): the fill of a text input, a text area, a select's field, a date input, a check box's box and a normal or danger-outline button; a scheme role, so a surface that sets only `color.surface` leaves its controls on it. A read-only input keeps its own fill | colour |
-| `color.controlBorder` (`#c7c7cc`): the outline of those controls at rest; a theme that sets `color.border` alone no longer moves them. A focused control's outline stays `color.focus`, a toned one's its tone's border | colour |
+| `color.controlBorder` (`#8e8e93`, 3.26:1 on white): the outline of those controls at rest; a theme that sets `color.border` alone no longer moves them. A focused control's outline stays `color.focus`, a toned one's its tone's border | colour |
 | `color.divider` (`#dcdce0`): a table's row rules and the rules of a divided list; `color.border` stays the outline of a card, a panel, a popup and a table | colour |
 | `color.dialogRule`: the rules inside a dialog and a drawer (under the head, above the footer). No default: while a theme does not set it they draw the card surface's `color.divider`. Read from the theme only, not per surface | colour |
 | `color.placeholder`: the text an input shows while it is empty (a text input, a text area, a date input, a file picker's path), read per surface. No default: where neither the surface nor the theme sets it, a placeholder draws that surface's `color.muted`. The built-in sidebar takes it only from a declared `sidebar` surface, since its text colours are its own palette. The terminal keeps drawing a placeholder dim | colour |

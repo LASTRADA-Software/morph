@@ -6,6 +6,9 @@
 #include <core/tui/InputEvent.hpp>
 #include <core/tui/KeyCode.hpp>
 #include <core/tui/Modifier.hpp>
+#include <morph/ui/document.hpp>
+#include <string>
+#include <vector>
 
 #include "tui/chord.hpp"
 
@@ -95,4 +98,33 @@ TEST_CASE("tui chord: the key event a chord sends is the one it matches", "[tui]
     auto const tab = chordKey("Shift+Tab");
     REQUIRE(tab.has_value());
     CHECK(tab->codepoint == 0);
+}
+
+// Mutation: end the key table at F12 (a document binding F13 to F24 loads, and its binding never fires here).
+TEST_CASE("tui chord: every chord the document loader accepts names a key the terminal binds", "[tui][chord]") {
+    std::vector<std::string> keys = {"Enter",  "Esc", "Tab", "Up", "Down", "Left", "Right", "Space",
+                                     "Delete", "A",   "z",   "0",  "9",    "F25",  "Home"};
+    for (int number = 1; number <= 24; ++number) {
+        keys.push_back("F" + std::to_string(number));
+    }
+    std::size_t accepted = 0;
+    for (std::string const& key : keys) {
+        for (std::string const& modifiers : {std::string{}, std::string{"Ctrl+"}, std::string{"Alt+Shift+"}}) {
+            std::string const chord = modifiers + key;
+            std::string const document =
+                R"({"vocab": "ui/1", "id": "chords", "view": {"kind": "text", "text": "x"}, "keys": {")" + chord +
+                R"(": []}})";
+            if (!morph::ui::loadDocumentText(document).has_value()) {
+                continue;
+            }
+            ++accepted;
+            INFO(chord);
+            auto const event = chordKey(chord);
+            REQUIRE(event.has_value());
+            CHECK(matchesChord(chord, *event));
+        }
+    }
+    // The loader's own vocabulary was crossed: every name above but F25 and Home, under each set of modifiers, less
+    // Ctrl+Tab, which is the workspace shell's.
+    CHECK(accepted == ((keys.size() - 2) * 3) - 1);
 }

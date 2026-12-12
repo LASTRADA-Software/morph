@@ -556,6 +556,8 @@ void Source::close() {
     if (_alive) {
         *_alive = false;
     }
+    // A reply to a poll in flight is dropped with the session, so the next poll must not wait for it.
+    _polling = false;
     _timeout = {};
     // The dispatcher and the bridge before what the concrete source made: the bridge's backend may run on it.
     _replay.reset();

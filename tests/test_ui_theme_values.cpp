@@ -106,14 +106,14 @@ ui::ThemeValues valuesOf(std::string_view text) {
 TEST_CASE("ui theme values: the neutral tone has its parts, and the hover fill and the track are their own tokens",
           "[ui][theme]") {
     ui::ThemeValues const defaults = ui::themeValues();
-    CHECK(defaults.colors.at("color.neutral").hex() == "#6e6e73");
-    CHECK(defaults.colors.at("color.neutral.bg").hex() == "#6e6e7326");
-    CHECK(defaults.colors.at("color.neutral.border").hex() == "#6e6e73");
-    CHECK(defaults.colors.at("color.neutral.dot").hex() == "#6e6e73");
+    CHECK(defaults.colors.at("color.neutral").hex() == "#636366");
+    CHECK(defaults.colors.at("color.neutral.bg").hex() == "#63636626");
+    CHECK(defaults.colors.at("color.neutral.border").hex() == "#636366");
+    CHECK(defaults.colors.at("color.neutral.dot").hex() == "#636366");
     CHECK(defaults.colors.at("color.hover").hex() == "#1d1d1f14");
     CHECK(defaults.colors.at("color.track").hex() == "#e5e5ea");
     CHECK(defaults.colors.at("color.controlSurface").hex() == "#ffffff");
-    CHECK(defaults.colors.at("color.controlBorder").hex() == "#c7c7cc");
+    CHECK(defaults.colors.at("color.controlBorder").hex() == "#8e8e93");
     CHECK(defaults.colors.at("color.divider").hex() == "#dcdce0");
     ui::ThemeShadow const& popup = defaults.shadows.at("elevation.popup");
     CHECK(popup.color.hex() == "#00000024");
@@ -248,14 +248,42 @@ TEST_CASE("ui theme values: text that cannot be read on a fill is reported", "[u
     CHECK(std::ranges::any_of(
         pale, [](std::string const& line) { return line.starts_with("color.controlSurface: color.text is 1.6"); }));
 
-    // Muted holds 3:1, not 4.5:1: the default muted on the default track is 4.04:1 and passes.
+    // Muted is body and caption text, so it holds 4.5:1 as text does.
     CHECK(ui::themeContrastProblems(valuesOf(R"({"color": {"$type": "color", "track": {"$value": "#e5e5ea"}}})"))
               .empty());
     auto const faint = ui::themeContrastProblems(valuesOf(R"({"color": {"$type": "color",
         "muted": {"$value": "#9a9aa0"}, "track": {"$value": "#e5e5ea"}}})"));
     CHECK(std::ranges::any_of(faint, [](std::string const& line) {
-        return line.starts_with("color.track: color.muted is ") && line.ends_with(":1 on it, below 3:1");
+        return line.starts_with("color.track: color.muted is ") && line.ends_with(":1 on it, below 4.5:1");
     }));
+}
+
+// Mutation: put back any one default below (each is then reported), check muted at 3:1 again, or drop the tone or the
+// control-outline rule.
+TEST_CASE("ui theme values: the default theme holds WCAG AA: muted and tone text 4.5:1, a control's outline 3:1",
+          "[ui][theme]") {
+    CHECK(ui::themeContrastProblems(ui::themeValues()).empty());
+    struct Former {
+        std::string_view tokens;
+        std::string_view reported;
+    };
+    // The defaults before, each measured where it fell short: muted on the track, the warning and the neutral tone on
+    // their own fills, and the input's outline on its own fill.
+    for (Former const& former : {
+             Former{.tokens = R"({"color": {"$type": "color", "muted": {"$value": "#6e6e73"}}})",
+                    .reported = "color.track: color.muted is 4.04:1 on it, below 4.5:1"},
+             Former{.tokens = R"({"color": {"$type": "color", "warn": {"$value": "#b26a00"}}})",
+                    .reported = "color.warn.bg: color.warn is 3.90:1 on it, below 4.5:1"},
+             Former{.tokens = R"({"color": {"$type": "color", "neutral": {"$value": "#6e6e73"}}})",
+                    .reported = "color.neutral.bg: color.neutral is 4.14:1 on it, below 4.5:1"},
+             Former{.tokens = R"({"color": {"$type": "color", "controlBorder": {"$value": "#c7c7cc"}}})",
+                    .reported = "color.controlSurface: color.controlBorder is 1.68:1 on it, below 3:1"},
+         }) {
+        CAPTURE(former.tokens);
+        auto const problems = ui::themeContrastProblems(valuesOf(former.tokens));
+        CAPTURE(problems);
+        CHECK(std::ranges::contains(problems, std::string{former.reported}));
+    }
 }
 
 TEST_CASE("ui theme values: the type steps and the strong weight have defaults, and a weight name reads as its number",

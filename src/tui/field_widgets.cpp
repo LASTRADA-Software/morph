@@ -752,8 +752,10 @@ void ColorInputImpl::commitTyped() {
     refresh();
 }
 
-// The change handler may destroy this widget, so the commit handler is copied before either runs.
-void ColorInputImpl::commit(std::string const& colour) {
+// The change handler may destroy this widget or re-apply its swatches, so the handlers and the colour are copies:
+// nothing either handler reads belongs to the widget.
+// NOLINTNEXTLINE(performance-unnecessary-value-param): the copy is the point, see above.
+void ColorInputImpl::commit(std::string colour) {
     _field->setText(colour);
     _committed = colour;
     _refused.clear();

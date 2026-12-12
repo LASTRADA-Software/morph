@@ -7,6 +7,7 @@
 #include <core/tui/InputEvent.hpp>
 #include <core/tui/KeyCode.hpp>
 #include <core/tui/Modifier.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <morph/ui/view.hpp>
@@ -1226,6 +1227,33 @@ TEST_CASE("tui fields: Up and Down step through the swatches and name the one th
     CHECK(committed.back() == "#ff0000");
     static_cast<void>(harness.key(KeyCode::Up));
     CHECK(committed.back() == "#00ff00");
+}
+
+// Mutation: pass the commit handler a reference into the swatch list (a change handler that re-applies the swatches,
+// as a controlled mount's does, then has the commit report another swatch's colour, or read freed memory).
+TEST_CASE("tui fields: a swatch step reports the colour stepped to, though the change handler re-applies the swatches",
+          "[tui][fields][color]") {
+    // The same number of swatches, overwritten in place; and more, which moves the list.
+    std::size_t const extra = GENERATE(std::size_t{0}, std::size_t{64});
+    CAPTURE(extra);
+    Harness harness{30, 1};
+    auto const field = harness.make<ColorInputImpl>(nullptr);
+    std::vector<std::string> changed;
+    std::vector<std::string> committed;
+    field->setOnChange([&](std::string colour) {
+        changed.push_back(std::move(colour));
+        std::vector<ui::ColorSwatch> replaced{{.color = "#0000ff", .label = "Blue"},
+                                              {.color = "#ffff00", .label = ""}};
+        replaced.resize(2 + extra, ui::ColorSwatch{.color = "#123456", .label = ""});
+        field->setSwatches(replaced);
+    });
+    field->setOnCommit([&](std::string colour) { committed.push_back(std::move(colour)); });
+    field->setSwatches({{.color = "#ff0000", .label = "Red"}, {.color = "#00ff00", .label = ""}});
+    field->setValue("#ff0000");
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::Down));
+    CHECK(changed == std::vector<std::string>{"#00ff00"});
+    CHECK(committed == std::vector<std::string>{"#00ff00"});
 }
 
 TEST_CASE("tui fields: an image draws its text alternative, then its regions once the picture is ready",

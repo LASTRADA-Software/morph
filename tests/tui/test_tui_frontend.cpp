@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <core/platform/SystemPipe.hpp>
 #include <core/platform/Types.hpp>
@@ -201,6 +202,43 @@ TEST_CASE("tui::Frontend: Ctrl+C quits with the interrupt exit code 130", "[tui]
     });
     CHECK(exitCode == morph::tui::kInterruptExitCode);
     CHECK(morph::tui::kInterruptExitCode == 130);
+}
+
+// Mutation: quit on Ctrl+C before the focused widget sees it (the table's copy key never runs, and the run ends 130).
+TEST_CASE("tui::Frontend: Ctrl+C copies on a focused table that copies, and quits wherever nothing takes it",
+          "[tui][frontend]") {
+    enum class Focus : std::uint8_t { Table, Button, TextInput };
+    Focus const focus = GENERATE(Focus::Table, Focus::Button, Focus::TextInput);
+    CAPTURE(static_cast<int>(focus));
+    Rig rig{{.width = 30, .height = 8}};
+    rig.source.pushEvents({special(KeyCode::Tab), key('c', core::tui::Modifier::Ctrl)});
+    int copies = 0;
+    auto const exitCode = rig.run([&](ui::AppContext& ctx) -> std::unique_ptr<TestApp> {
+        auto app = std::make_unique<TestApp>(ctx.runtime());
+        app->build = [&copies, focus]() -> ui::Node {
+            if (focus == Focus::Button) {
+                return ui::button({.label = "A"});
+            }
+            if (focus == Focus::TextInput) {
+                return ui::textInput({});
+            }
+            return ui::table<std::int64_t>(
+                {{.label = "Name"}}, [] { return std::vector<std::int64_t>{1, 2}; },
+                [](std::int64_t const& row) { return ui::Key{row}; },
+                [](morph::reactive::Signal<std::int64_t> const& row) {
+                    return std::vector<ui::Node>{ui::text({.text = [&row] { return std::to_string(row.get()); }})};
+                },
+                {.onCopy = [&copies] { ++copies; }});
+        };
+        app->timer = ctx.scheduler().after(1000ms, [context = &ctx] { context->quit(99); });
+        return app;
+    });
+    if (focus == Focus::Table) {
+        CHECK(copies == 1);
+        CHECK(exitCode == 99);
+    } else {
+        CHECK(exitCode == morph::tui::kInterruptExitCode);
+    }
 }
 
 TEST_CASE("tui::Frontend: Tab moves the focus through the tree", "[tui][frontend]") {

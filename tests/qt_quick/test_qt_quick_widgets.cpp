@@ -673,6 +673,36 @@ TEST_CASE("qt_quick widgets: a radio select reports a click on an option", "[qt_
     CHECK(chosen == std::vector<ui::Key>{ui::Key{std::int64_t{2}}});
 }
 
+// Mutation: compare the modifiers to none as they come (an arrow carrying the keypad flag, as every arrow does on
+// macOS, chooses nothing).
+TEST_CASE("qt_quick widgets: arrows carrying the keypad flag move a segmented select and a slider", "[qt_quick]") {
+    Scene scene;
+    auto const column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto const select = scene.backend().createSelect(column.get(), ui::SelectStyle::Segmented);
+    std::vector<ui::Key> chosen;
+    select->setOnSelect([&chosen](ui::Key key) { chosen.push_back(std::move(key)); });
+    select->setOptions({{.key = std::int64_t{1}, .label = "One"},
+                        {.key = std::int64_t{2}, .label = "Two"},
+                        {.key = std::int64_t{3}, .label = "Three"}});
+    select->setSelected(std::int64_t{2});
+    auto const slider = scene.backend().createSlider(column.get());
+    std::vector<std::int64_t> values;
+    slider->setOnChange([&values](std::int64_t value) { values.push_back(value); });
+    slider->setRange(0, 10, 1);
+    slider->setValue(4);
+    scene.settle();
+    select->focus();
+    scene.key(Qt::Key_Right, Qt::KeypadModifier);
+    scene.key(Qt::Key_Left, Qt::KeypadModifier);
+    CHECK(chosen == std::vector<ui::Key>{ui::Key{std::int64_t{3}}, ui::Key{std::int64_t{2}}});
+    // A real modifier is still not a plain arrow.
+    scene.key(Qt::Key_Right, Qt::KeypadModifier | Qt::ControlModifier);
+    CHECK(chosen.size() == 2);
+    slider->focus();
+    scene.key(Qt::Key_Right, Qt::KeypadModifier);
+    CHECK(values == std::vector<std::int64_t>{5});
+}
+
 TEST_CASE("qt_quick widgets: a slider moves by keys and reports the value; a read-only one refuses", "[qt_quick]") {
     Scene scene;
     auto slider = scene.backend().createSlider(nullptr);
@@ -1410,16 +1440,45 @@ TEST_CASE("qt_quick widgets: a file picker tells the client when the value it sh
         CHECK(released.empty());
         picker->setPath("browser-file:2");
         CHECK(released == std::vector<std::string>{"browser-file:1"});
+        // A pick is only asked for: the value it would replace stays until the application answers.
         base(*picker).call("pick", QStringLiteral("browser-file:3"));
-        CHECK(released == std::vector<std::string>{"browser-file:1", "browser-file:2"});
+        CHECK(released == std::vector<std::string>{"browser-file:1"});
         picker->setPath("");
-        CHECK(released.back() == "browser-file:3");
+        CHECK(released == std::vector<std::string>{"browser-file:1", "browser-file:2", "browser-file:3"});
         picker->setPath("browser-file:4");
         CHECK(released.size() == 3);  // nothing was shown before it, so nothing went
     }
     // The picker goes with its screen, and takes the value it showed with it.
     CHECK(released.size() == 4);
     CHECK(released.back() == "browser-file:4");
+}
+
+// Mutation: release the shown value at the pick (the refusal then shows a released token), or keep the value before a
+// pick past the next pick (an accepted pick's predecessor is never released).
+TEST_CASE("qt_quick widgets: a file picker keeps the value it showed until the application answers a pick",
+          "[qt_quick][browser-files]") {
+    Scene scene;
+    std::vector<std::string> released;
+    scene.backend().setBrowserFileReleaser([&released](std::string const& shown) { released.push_back(shown); });
+    {
+        auto picker = scene.backend().createFilePicker(nullptr, ui::FilePickerMode::Open);
+        picker->setOnPicked([](std::string const&) {});
+        picker->setPath("browser-file:2");
+        // Refused: the application re-asserts the value it holds, and the refused pick is what went.
+        base(*picker).call("pick", QStringLiteral("browser-file:3"));
+        CHECK(released.empty());
+        picker->setPath("browser-file:2");
+        CHECK(released == std::vector<std::string>{"browser-file:3"});
+        CHECK(dynamic_cast<detail::FilePickerImpl&>(*picker).shownText() == "browser-file:2");
+        // Kept: an accepted pick is not sent back, so its predecessor goes at the next pick.
+        base(*picker).call("pick", QStringLiteral("browser-file:4"));
+        CHECK(released.size() == 1);
+        base(*picker).call("pick", QStringLiteral("browser-file:5"));
+        CHECK(released == std::vector<std::string>{"browser-file:3", "browser-file:2"});
+        // A pick in flight when the screen closes: both the pick and the value it would replace go.
+    }
+    CHECK(released ==
+          std::vector<std::string>{"browser-file:3", "browser-file:2", "browser-file:4", "browser-file:5"});
 }
 
 TEST_CASE("qt_quick widgets: a file picker asks the browser's chooser, and reports the token it answers",
@@ -1917,8 +1976,36 @@ TEST_CASE("qt_quick widgets: chords match exactly the modifiers pressed", "[qt_q
     CHECK_FALSE(detail::chordKey("F25").has_value());
     CHECK_FALSE(detail::chordKey("F0").has_value());
     CHECK_FALSE(detail::chordKey("Ctrl+").has_value());
-    CHECK_FALSE(detail::chordKey("Ctrl+?").has_value());
+    CHECK_FALSE(detail::chordKey("Ctrl+\x7f").has_value());
+    CHECK_FALSE(detail::chordKey("Ctrl+ ").has_value());
     CHECK_FALSE(detail::chordMatches("Hyper+S", Qt::Key_S, {}));
+}
+
+// Mutation: refuse a one-character key name other than a letter or a digit (the grid's insert and delete chords match
+// nothing), or take `=` alone for Ctrl+Shift+= (a US layout reports `+`).
+TEST_CASE("qt_quick widgets: a chord may name a punctuation key, and Shift+= also matches the + it reports",
+          "[qt_quick]") {
+    CHECK(detail::chordMatches("Ctrl+-", Qt::Key_Minus, Qt::ControlModifier));
+    CHECK_FALSE(detail::chordMatches("Ctrl+-", Qt::Key_Minus, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK(detail::chordMatches("Ctrl+Shift+=", Qt::Key_Equal, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK(detail::chordMatches("Ctrl+Shift+=", Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK_FALSE(detail::chordMatches("Ctrl+Shift+=", Qt::Key_Plus, Qt::ControlModifier));
+    CHECK_FALSE(detail::chordMatches("Ctrl+=", Qt::Key_Plus, Qt::ControlModifier));
+    CHECK(detail::chordMatches("Ctrl+?", Qt::Key_Question, Qt::ControlModifier));
+    CHECK(detail::chordKey("Ctrl+-") == QKeyCombination{Qt::ControlModifier, Qt::Key_Minus});
+}
+
+// Mutation: compare a Backtab press against Tab as it comes (no Shift+Tab chord fires), or let a plain Tab chord take
+// Backtab.
+TEST_CASE("qt_quick widgets: Shift+Tab chords match the Backtab key Qt delivers for them", "[qt_quick]") {
+    CHECK(detail::chordMatches("Shift+Tab", Qt::Key_Backtab, Qt::ShiftModifier));
+    CHECK(detail::chordMatches("Ctrl+Shift+Tab", Qt::Key_Backtab, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK(detail::chordMatches("Shift+Tab", Qt::Key_Tab, Qt::ShiftModifier));
+    CHECK_FALSE(detail::chordMatches("Tab", Qt::Key_Backtab, Qt::ShiftModifier));
+    CHECK_FALSE(detail::chordMatches("Ctrl+Shift+Tab", Qt::Key_Backtab, Qt::ShiftModifier));
+    // What pressing the chord sends is what the platform sends, so a harness pressing it exercises the same path.
+    CHECK(detail::chordKey("Shift+Tab") == QKeyCombination{Qt::ShiftModifier, Qt::Key_Backtab});
+    CHECK(detail::chordKey("Tab") == QKeyCombination{Qt::Key_Tab});
 }
 
 // Mutation: class the host by its width in pixels (800 px is then `medium`, and the resizes below report other

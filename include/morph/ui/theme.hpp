@@ -361,15 +361,15 @@ struct ThemeTokenSpec {
 inline constexpr auto kThemeTokens = std::to_array<ThemeTokenSpec>({
     {.path = "color.surface", .kind = ThemeTokenKind::Color, .color = "#ffffff", .number = 0.0},
     {.path = "color.text", .kind = ThemeTokenKind::Color, .color = "#1d1d1f", .number = 0.0},
-    {.path = "color.muted", .kind = ThemeTokenKind::Color, .color = "#6e6e73", .number = 0.0},
+    {.path = "color.muted", .kind = ThemeTokenKind::Color, .color = "#636366", .number = 0.0},
     {.path = "color.accent", .kind = ThemeTokenKind::Color, .color = "#1565c0", .number = 0.0},
     {.path = "color.focus", .kind = ThemeTokenKind::Color, .color = "#1565c0", .number = 0.0},
     {.path = "color.border", .kind = ThemeTokenKind::Color, .color = "#c7c7cc", .number = 0.0},
     // The neutral tone: its text colour and its fill, outline and marker, as the other four tones have.
-    {.path = "color.neutral", .kind = ThemeTokenKind::Color, .color = "#6e6e73", .number = 0.0},
-    {.path = "color.neutral.bg", .kind = ThemeTokenKind::Color, .color = "#6e6e7326", .number = 0.0},
-    {.path = "color.neutral.border", .kind = ThemeTokenKind::Color, .color = "#6e6e73", .number = 0.0},
-    {.path = "color.neutral.dot", .kind = ThemeTokenKind::Color, .color = "#6e6e73", .number = 0.0},
+    {.path = "color.neutral", .kind = ThemeTokenKind::Color, .color = "#636366", .number = 0.0},
+    {.path = "color.neutral.bg", .kind = ThemeTokenKind::Color, .color = "#63636626", .number = 0.0},
+    {.path = "color.neutral.border", .kind = ThemeTokenKind::Color, .color = "#636366", .number = 0.0},
+    {.path = "color.neutral.dot", .kind = ThemeTokenKind::Color, .color = "#636366", .number = 0.0},
     // The fill under a hovered or pressed item: translucent, so it darkens any light surface by one step and keeps
     // the text on it readable.
     {.path = "color.hover", .kind = ThemeTokenKind::Color, .color = "#1d1d1f14", .number = 0.0},
@@ -378,7 +378,7 @@ inline constexpr auto kThemeTokens = std::to_array<ThemeTokenSpec>({
     // A text input's, a select's, a date input's, a check box's and a normal button's fill and outline, apart from
     // the card's `color.surface` and `color.border`; and the rule between the rows of a table or a divided list.
     {.path = "color.controlSurface", .kind = ThemeTokenKind::Color, .color = "#ffffff", .number = 0.0},
-    {.path = "color.controlBorder", .kind = ThemeTokenKind::Color, .color = "#c7c7cc", .number = 0.0},
+    {.path = "color.controlBorder", .kind = ThemeTokenKind::Color, .color = "#8e8e93", .number = 0.0},
     {.path = "color.divider", .kind = ThemeTokenKind::Color, .color = "#dcdce0", .number = 0.0},
     // The rules inside a dialog and a drawer: under the head, above the footer. Empty: while a theme does not set it,
     // they draw `color.divider` of the card surface, and the token is absent from `ThemeValues`.
@@ -402,10 +402,10 @@ inline constexpr auto kThemeTokens = std::to_array<ThemeTokenSpec>({
     {.path = "color.ok.bg", .kind = ThemeTokenKind::Color, .color = "#e8f5e9", .number = 0.0},
     {.path = "color.ok.border", .kind = ThemeTokenKind::Color, .color = "#a5d6a7", .number = 0.0},
     {.path = "color.ok.dot", .kind = ThemeTokenKind::Color, .color = "#2e7d32", .number = 0.0},
-    {.path = "color.warn", .kind = ThemeTokenKind::Color, .color = "#b26a00", .number = 0.0},
+    {.path = "color.warn", .kind = ThemeTokenKind::Color, .color = "#995a00", .number = 0.0},
     {.path = "color.warn.bg", .kind = ThemeTokenKind::Color, .color = "#fff4e5", .number = 0.0},
     {.path = "color.warn.border", .kind = ThemeTokenKind::Color, .color = "#ffcc80", .number = 0.0},
-    {.path = "color.warn.dot", .kind = ThemeTokenKind::Color, .color = "#b26a00", .number = 0.0},
+    {.path = "color.warn.dot", .kind = ThemeTokenKind::Color, .color = "#995a00", .number = 0.0},
     {.path = "color.err", .kind = ThemeTokenKind::Color, .color = "#c62828", .number = 0.0},
     {.path = "color.err.bg", .kind = ThemeTokenKind::Color, .color = "#fdecea", .number = 0.0},
     {.path = "color.err.border", .kind = ThemeTokenKind::Color, .color = "#ef9a9a", .number = 0.0},
@@ -689,10 +689,12 @@ namespace detail {
 
 /// @brief The fills text lies on, and the text colours that must stay readable on them.
 ///
-/// `color.text` must hold 4.5:1 and `color.muted` 3:1 on `color.hover`, `color.selection`, `color.track` and
-/// `color.controlSurface`. A theme that sets `color.selectionText` must hold it 4.5:1 on `color.selection`. Muted gets
-/// 3:1 because the framework's own defaults hold that and not 4.5:1; the check catches a fill that makes text
-/// disappear, not one that merely restyles it. A translucent fill is composited over `color.surface` first.
+/// `color.text` and `color.muted` must hold 4.5:1 (WCAG 2.1 AA for text) on `color.hover`, `color.selection`,
+/// `color.track` and `color.controlSurface`. A theme that sets `color.selectionText` must hold it 4.5:1 on
+/// `color.selection`. Each tone (`color.ok`, `color.warn`, `color.err`, `color.info`, `color.neutral`) must hold 4.5:1
+/// on its own `.bg`, which a banner and a badge draw it on. `color.controlBorder` must hold 3:1 (a component boundary)
+/// on `color.controlSurface`, the fill it encloses, which by default is the surface's colour. A translucent fill is
+/// composited over `color.surface` first.
 /// @param values The theme's values.
 /// @return One sentence per text colour and fill that fall short, such as `color.hover: color.text is 1.50:1 on it,
 ///         below 4.5:1`; empty when every pair holds.

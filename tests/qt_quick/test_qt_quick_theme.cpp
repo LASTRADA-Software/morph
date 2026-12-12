@@ -166,7 +166,7 @@ TEST_CASE("qt_quick theme: a tab's label takes the scheme colour under every sty
     QQuickItem const& item = Scene::itemOf(mounted.root());
     // The chosen tab reads in the text colour, over an accent underline; the others are muted.
     CHECK(labelColor(item, QStringLiteral("First")) == QColor{"#336699"});
-    CHECK(labelColor(item, QStringLiteral("Second")) == QColor{"#6e6e73"});
+    CHECK(labelColor(item, QStringLiteral("Second")) == QColor{"#636366"});
 }
 
 TEST_CASE("qt_quick theme: a host component reads the same tokens; a missing token takes the default", "[qt_quick]") {
@@ -189,7 +189,7 @@ TEST_CASE("qt_quick theme: a host component reads the same tokens; a missing tok
     CHECK(item.property("accent").value<QColor>() == QColor{"#aa0055"});
     CHECK(item.property("stale").toDouble() == 0.3);
     // The theme sets no muted colour: the MorphUi default stands.
-    CHECK(item.property("muted").value<QColor>() == QColor{"#6e6e73"});
+    CHECK(item.property("muted").value<QColor>() == QColor{"#636366"});
 }
 
 // Mutation: `Theme.tableLocked` written in the token's byte order (#RRGGBBAA, which QML reads as #AARRGGBB: an
@@ -430,14 +430,14 @@ TEST_CASE("qt_quick theme: a bundle's theme index applies its base and its surfa
         {"theme/index.json",
          R"({"vocab": "ui-theme/1", "base": "theme/base.json", "surfaces": {"sidebar": "theme/sidebar.json"}})"},
         {"theme/base.json", R"({"color": {"$type": "color", "accent": {"$value": "#aa0055"}}})"},
-        {"theme/sidebar.json", R"({"color": {"$type": "color", "surface": {"$value": "#e0e8f0"}}})"}};
+        {"theme/sidebar.json", R"({"color": {"$type": "color", "surface": {"$value": "#f4f7fa"}}})"}};
     CHECK(morph::qt_quick::applyBundleTheme(scene.engine(), themes).empty());
     auto* const theme = scene.engine().singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
     REQUIRE(theme != nullptr);
     CHECK(theme->property("accent").value<QColor>() == QColor{"#aa0055"});
     auto* const sidebar = theme->property("sidebarScheme").value<QObject*>();
     REQUIRE(sidebar != nullptr);
-    CHECK(sidebar->property("surface").value<QColor>() == QColor{"#e0e8f0"});
+    CHECK(sidebar->property("surface").value<QColor>() == QColor{"#f4f7fa"});
     // A role the surface does not set is the theme's: the base's accent.
     CHECK(sidebar->property("accent").value<QColor>() == QColor{"#aa0055"});
 
@@ -1177,7 +1177,7 @@ TEST_CASE("qt_quick theme: the neutral tone, the hover fill and the track are se
     CHECK(theme->property("neutral").value<QColor>() == QColor{"#363C46"});
     CHECK(theme->property("hover").value<QColor>() == QColor{0x1d, 0x1d, 0x1f, 0x14});
     CHECK(theme->property("track").value<QColor>() == QColor{"#e5e5ea"});
-    CHECK(theme->property("neutralBg").value<QColor>() == QColor{0x6e, 0x6e, 0x73, 0x26});
+    CHECK(theme->property("neutralBg").value<QColor>() == QColor{0x63, 0x63, 0x66, 0x26});
 
     auto const column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
     auto item = scene.backend().createButton(column.get());
@@ -1201,7 +1201,7 @@ TEST_CASE("qt_quick theme: the neutral tone, the hover fill and the track are se
     scene.settle();
     auto const* const fill = Scene::itemOf(*badge).findChild<QQuickItem*>(QStringLiteral("fill"));
     REQUIRE(fill != nullptr);
-    CHECK(fill->property("color").value<QColor>() == QColor{0x6e, 0x6e, 0x73, 0x26});
+    CHECK(fill->property("color").value<QColor>() == QColor{0x63, 0x63, 0x66, 0x26});
 }
 
 // Mutations: revert the ghost label to `scheme.text`; revert a selected item's fill to the accent tint; fill a
@@ -2022,20 +2022,20 @@ TEST_CASE("qt_quick theme: the joined top bar's scheme is its own and follows th
             {"theme/index.json",
              R"({"vocab": "ui-theme/1", "base": "theme/base.json", "surfaces": {"toolbarJoined": "theme/joined.json"}})"},
             {"theme/base.json", R"({"color": {"$type": "color", "accent": {"$value": "#aa0055"}}})"},
-            {"theme/joined.json", R"({"color": {"$type": "color", "surface": {"$value": "#EEEEEE"}}})"}};
+            {"theme/joined.json", R"({"color": {"$type": "color", "surface": {"$value": "#F7F7F7"}}})"}};
         REQUIRE(morph::qt_quick::applyBundleTheme(scene.engine(), themes).empty());
-        CHECK(schemeOf("toolbarJoined")->property("surface").value<QColor>() == QColor{"#EEEEEE"});
-        CHECK(schemeOf("bar")->property("surface").value<QColor>() != QColor{"#EEEEEE"});
+        CHECK(schemeOf("toolbarJoined")->property("surface").value<QColor>() == QColor{"#F7F7F7"});
+        CHECK(schemeOf("bar")->property("surface").value<QColor>() != QColor{"#F7F7F7"});
     }
     {
         std::map<std::string, std::string, std::less<>> const themes{
             {"theme/index.json",
              R"({"vocab": "ui-theme/1", "base": "theme/base.json", "surfaces": {"bar": "theme/bar.json"}})"},
             {"theme/base.json", R"({"color": {"$type": "color", "accent": {"$value": "#aa0055"}}})"},
-            {"theme/bar.json", R"({"color": {"$type": "color", "surface": {"$value": "#DDDDDD"}}})"}};
+            {"theme/bar.json", R"({"color": {"$type": "color", "surface": {"$value": "#F8F8F8"}}})"}};
         REQUIRE(morph::qt_quick::applyBundleTheme(scene.engine(), themes).empty());
-        CHECK(schemeOf("bar")->property("surface").value<QColor>() == QColor{"#DDDDDD"});
-        CHECK(schemeOf("toolbarJoined")->property("surface").value<QColor>() == QColor{"#DDDDDD"});
+        CHECK(schemeOf("bar")->property("surface").value<QColor>() == QColor{"#F8F8F8"});
+        CHECK(schemeOf("toolbarJoined")->property("surface").value<QColor>() == QColor{"#F8F8F8"});
     }
 }
 

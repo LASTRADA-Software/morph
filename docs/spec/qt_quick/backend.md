@@ -577,6 +577,14 @@ Two consequences follow directly from only some rows ever being realized:
   key still exists. A virtualized table additionally tracks every key the mount reports as existing in
   the data at all (`TableWidget::setExistingKeys`), realized or not, and a requested key already in
   that set is never dropped from the reported selection just because it has no realized row right now.
+- **The keys walk the whole table, not the realized window.** A row the keys focus is scrolled into the table's own
+  viewport (`revealRow`), and the scroll realizes the rows past it, so the next arrow or PageDown has somewhere to go.
+  What the scroll realizes can move that row again (rows measured for the first time, the viewport's height
+  settling), so the row is revealed again after each realization, remeasure or height change until a pass finds it
+  whole; a scroll the table did not make for a key (the wheel, the bar, a drag) ends that.
+  Home and End first scroll to the table's top or bottom, which realizes its first or last rows.
+- **The range is reported on every change that can uncover rows**: a scroll, a change of the viewport's height, and a
+  change of `totalRows`, since a total that grows under an unchanged viewport leaves part of it blank otherwise.
 
 ## Keys
 
@@ -586,9 +594,12 @@ option's index and label; the keys stay in C++).
 
 **Chords** are matched in C++: QML hands the key and the modifiers of a key press to the widget's relay, and the
 first declared chord they press runs. A chord is modifiers (`Ctrl`, `Shift`, `Alt`, `Meta`) joined to a key name by
-`+`: a letter or a digit, `F1` to `F24`, or `Enter` (either Return key), `Esc` or `Escape`, `Tab`, `Up`, `Down`,
-`Left`, `Right`, `Space`, `Delete`. Letters match without regard to case; the modifiers must be exactly those
-pressed. A key press propagates from the focused item outwards, so the innermost widget declaring the chord takes
+`+`: a letter, a digit or another printable ASCII character (the grid's own `Ctrl+-` and `Ctrl+Shift+=`; a document's
+chords are only letters, digits and the named keys), `F1` to `F24`, or `Enter` (either Return key), `Esc` or
+`Escape`, `Tab`, `Up`, `Down`, `Left`, `Right`, `Space`, `Delete`. Letters match without regard to case; the
+modifiers must be exactly those pressed, the keypad flag not counting as one. A chord with Shift on `=` also takes the
+`+` that Shift+= reports on a layout with `+` on that key, and a Shift+Tab chord the Backtab key Qt delivers for
+Shift+Tab. A key press propagates from the focused item outwards, so the innermost widget declaring the chord takes
 it; a widget out of reach takes none.
 
 ## The spotlight

@@ -155,13 +155,13 @@ constexpr char const* kDarkHeadSurface = R"({
 // accent bar, as the design draws it.
 constexpr char const* kSidebarSurface = R"({
   "color": { "$type": "color", "surface": { "$value": "#1F2430" }, "text": { "$value": "#C9CCD6" },
-             "muted": { "$value": "#7D8396" }, "accent": { "$value": "#4C8DFF" },
+             "muted": { "$value": "#A0A6B7" }, "accent": { "$value": "#4C8DFF" },
              "selection": { "$value": "#2B3038" }, "selectionText": { "$value": "#FFFFFF" },
              "border": { "$value": "#2F3646" },
-             "neutral": { "$root": { "$value": "#7D8396" }, "bg": { "$value": "#7D839626" },
-                          "border": { "$value": "#7D8396" }, "dot": { "$value": "#7D8396" } },
+             "neutral": { "$root": { "$value": "#A0A6B7" }, "bg": { "$value": "#A0A6B726" },
+                          "border": { "$value": "#A0A6B7" }, "dot": { "$value": "#A0A6B7" } },
              "hover": { "$value": "#FFFFFF14" }, "track": { "$value": "#2F3646" },
-             "controlSurface": { "$value": "#2A3040" }, "controlBorder": { "$value": "#3A4152" },
+             "controlSurface": { "$value": "#2A3040" }, "controlBorder": { "$value": "#767E92" },
              "divider": { "$value": "#2F3646" } },
   "list": { "selection": { "$type": "keyword", "$value": "fill" } }
 })";

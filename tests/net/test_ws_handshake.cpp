@@ -5,6 +5,7 @@
 #include <morph/net/detail/ws_handshake.hpp>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 // ── parseWsUrl ────────────────────────────────────────────────────────────
 
@@ -162,9 +163,9 @@ TEST_CASE(
                         Catch::Matchers::ContainsSubstring("Sec-WebSocket-Key"));
 }
 
-// ── ws_handshake_impl::trimLeadingSpace — empty/all-space input ─────────────
+// ── ws_handshake_impl::trimOptionalWhitespace — empty/all-space input ──────
 
-// trimLeadingSpace, ws_handshake.hpp:158 — the loop's natural false-exit,
+// trimOptionalWhitespace — the loops' natural false-exit,
 // hit both immediately (an empty header value) and after consuming every
 // character (a header value that is entirely spaces).
 TEST_CASE("parseClientHandshakeRequest accepts header lines with an empty or all-space value",
@@ -255,4 +256,47 @@ TEST_CASE(
     // Must not throw: the colon-less line is skipped, and the accept key
     // still matches.
     morph::net::detail::verifyServerHandshakeResponse(headerBlock, key);
+}
+
+// ── Header values: optional whitespace, and the Upgrade token ───────────────
+
+// Mutation: trim only leading spaces (a tab before, or whitespace after, the key is hashed into the accept key).
+TEST_CASE("parseClientHandshakeRequest and verifyServerHandshakeResponse drop the optional whitespace around a value",
+          "[net][handshake][trim]") {
+    std::string const key = "dGhlIHNhbXBsZSBub25jZQ==";
+    std::string const accept = morph::net::detail::computeAcceptKey(key);
+    // RFC 7230 §3.2: spaces and tabs, on either side of the value, and none at all.
+    for (std::string const& padded : {key, " " + key, "\t" + key, key + "  ", key + "\t", " \t" + key + "\t "}) {
+        CAPTURE(padded);
+        auto const parsed = morph::net::detail::parseClientHandshakeRequest(
+            "GET / HTTP/1.1\r\nUpgrade: websocket\r\nSec-WebSocket-Key:" + padded);
+        CHECK(parsed.key == key);
+    }
+    for (std::string const& padded : {accept, "\t" + accept, accept + " ", " " + accept + "\t"}) {
+        CAPTURE(padded);
+        CHECK_NOTHROW(morph::net::detail::verifyServerHandshakeResponse(
+            "HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept:" + padded, key));
+    }
+    // A key that is only whitespace is no key.
+    CHECK_THROWS_WITH(morph::net::detail::parseClientHandshakeRequest(
+                          "GET / HTTP/1.1\r\nUpgrade: websocket\r\nSec-WebSocket-Key: \t "),
+                      Catch::Matchers::ContainsSubstring("missing Sec-WebSocket-Key"));
+}
+
+// Mutation: take any Upgrade header (an `h2c` upgrade is answered with a WebSocket 101).
+TEST_CASE("parseClientHandshakeRequest takes an Upgrade that names websocket, in any case or among other protocols",
+          "[net][handshake][roundtrip]") {
+    for (std::string_view const upgrade :
+         {"websocket", "WebSocket", " websocket\t", "h2c, websocket", "websocket, h2c"}) {
+        CAPTURE(upgrade);
+        auto const parsed = morph::net::detail::parseClientHandshakeRequest(
+            "GET / HTTP/1.1\r\nSec-WebSocket-Key: abc\r\nUpgrade:" + std::string{upgrade});
+        CHECK(parsed.key == "abc");
+    }
+    for (std::string_view const upgrade : {"h2c", "", "websockets", "notwebsocket"}) {
+        CAPTURE(upgrade);
+        CHECK_THROWS_WITH(morph::net::detail::parseClientHandshakeRequest(
+                              "GET / HTTP/1.1\r\nSec-WebSocket-Key: abc\r\nUpgrade: " + std::string{upgrade}),
+                          Catch::Matchers::ContainsSubstring("Upgrade"));
+    }
 }

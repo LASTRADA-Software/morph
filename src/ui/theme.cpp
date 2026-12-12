@@ -1232,7 +1232,7 @@ std::vector<std::string> themeContrastProblems(ThemeValues const& values) {
         std::string_view label;
     };
     static constexpr std::array<TextRule, 2> kTexts = {{{.path = "color.text", .minimum = 4.5, .label = "4.5"},
-                                                        {.path = "color.muted", .minimum = 3.0, .label = "3"}}};
+                                                        {.path = "color.muted", .minimum = 4.5, .label = "4.5"}}};
     static constexpr std::array<std::string_view, 4> kFills = {"color.hover", "color.selection", "color.track",
                                                                "color.controlSurface"};
     std::vector<std::string> problems;
@@ -1260,6 +1260,14 @@ std::vector<std::string> themeContrastProblems(ThemeValues const& values) {
         }
     }
     check("color.selection", {.path = "color.selectionText", .minimum = 4.5, .label = "4.5"});
+    // A tone's text on its own tint: a banner's message, a badge. Not on the surface: a surface that restates only
+    // its own roles inherits the base's tones, so a dark one showing no toned text would be reported for every tone.
+    for (std::string_view const tone : {"color.ok", "color.warn", "color.err", "color.info", "color.neutral"}) {
+        check(std::string{tone} + ".bg", {.path = tone, .minimum = 4.5, .label = "4.5"});
+    }
+    // A control's outline against the fill it encloses: a component boundary, 3:1. Not against the surface: on a
+    // tinted surface the control's own fill already sets it apart, and the default fill is the surface's colour.
+    check("color.controlSurface", {.path = "color.controlBorder", .minimum = 3.0, .label = "3"});
     return problems;
 }
 
