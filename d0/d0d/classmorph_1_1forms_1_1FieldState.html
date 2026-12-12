@@ -175,6 +175,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a9631da126e1ad7681839e7e459a0e468"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the field must be filled: <span class="tt"><a class="el" href="#a9631da126e1ad7681839e7e459a0e468" title="Whether the field must be filled: required, or a requiredWhen naming it that is True.">required</a></span>, or a <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#a47ff330bcc91279ef1943b194d1ca643" title="Builds a RequiredWhen&lt;V, A, Cond&gt; rule: field becomes required exactly when when holds.">requiredWhen</a></span> naming it that is True.  <br /></td></tr>
 <tr class="memitem:a917e492d410dcca26ecfd16246f4b56b" id="r_a917e492d410dcca26ecfd16246f4b56b"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a917e492d410dcca26ecfd16246f4b56b">blank</a> () const</td></tr>
 <tr class="memdesc:a917e492d410dcca26ecfd16246f4b56b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether nothing is entered: a blank draft, an Object whose members are all blank, a collection with no rows that was never engaged. Tracked.  <br /></td></tr>
+<tr class="memitem:a499463af96ab28f089a8a11668389857" id="r_a499463af96ab28f089a8a11668389857"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a499463af96ab28f089a8a11668389857">sendsEmpty</a> () const</td></tr>
+<tr class="memdesc:a499463af96ab28f089a8a11668389857"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the field, while blank, is sent as <span class="tt">""</span> rather than left out: an optional <span class="tt">x-blankAs: empty</span> string that was filled once. The same at the top level, in an object and in a collection row. Tracked.  <br /></td></tr>
 <tr class="memitem:a051db3d93842ecd9dc38c06747f929fe" id="r_a051db3d93842ecd9dc38c06747f929fe"><td class="memItemLeft"><a class="el" href="../../d4/d24/structmorph_1_1forms_1_1RuleOperand.html">RuleOperand</a>&#160;</td><td class="memItemRight"><a class="el" href="#a051db3d93842ecd9dc38c06747f929fe">ruleOperand</a> () const</td></tr>
 <tr class="memdesc:a051db3d93842ecd9dc38c06747f929fe"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a rule sees of this field. Tracked.  <br /></td></tr>
 <tr class="memitem:a286720a0eeb4ca7ee5f9bd37bdae4eaf" id="r_a286720a0eeb4ca7ee5f9bd37bdae4eaf"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d5/de9/structmorph_1_1forms_1_1ChoiceOption.html">ChoiceOption</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a286720a0eeb4ca7ee5f9bd37bdae4eaf">options</a> () const</td></tr>
@@ -212,7 +214,7 @@ void&#160;</td><td class="memItemRight"><b>retryOptions</b> ()</td></tr>
 <tr class="memitem:a6afea3f8a2b3d67adae3ce5461f20d63" id="r_a6afea3f8a2b3d67adae3ce5461f20d63"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a6afea3f8a2b3d67adae3ce5461f20d63">snapshot</a> () const</td></tr>
 <tr class="memdesc:a6afea3f8a2b3d67adae3ce5461f20d63"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the field holds, as one string: two snapshots are equal exactly when the field holds the same entry (draft, unit and engagement, and every member's and row's). A computed or derived member, which only a round of derived values writes, is no entry and is left out, so a round never makes a field look edited or unsaved. Untracked.  <br /></td></tr>
 <tr class="memitem:a6ebe793d7ce68ee492bfda712681698a" id="r_a6ebe793d7ce68ee492bfda712681698a"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a6ebe793d7ce68ee492bfda712681698a">encodesLike</a> (detail::engine::Json const *value) const</td></tr>
-<tr class="memdesc:a6ebe793d7ce68ee492bfda712681698a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether loading <code class="param">value</code> would leave what the field encodes unchanged: a scalar whose draft decodes from the wire value to the same body entry as the current draft, such as <span class="tt">1</span> and the record's <span class="tt">1.000</span>. An Object, a collection and a truncated field never match (their rows and members would be rebuilt rather than compared). Untracked.  <br /></td></tr>
+<tr class="memdesc:a6ebe793d7ce68ee492bfda712681698a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether loading <code class="param">value</code> would leave what the field encodes unchanged: a scalar whose draft decodes from the wire value, in the unit the draft is in, to the same body entry as the current draft, such as <span class="tt">1</span> and the record's <span class="tt">1.000</span>, or <span class="tt">1500</span> grams and the record's <span class="tt">1.5</span> kilograms. An Object, a collection and a truncated field never match (their rows and members would be rebuilt rather than compared). Untracked.  <br /></td></tr>
 <tr class="memitem:a1f68cd19e65acef2f9753761c79c83b1" id="r_a1f68cd19e65acef2f9753761c79c83b1"><td class="memItemLeft">std::expected&lt; void, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1f68cd19e65acef2f9753761c79c83b1">edit</a> (detail::engine::Json const &amp;value)</td></tr>
 <tr class="memdesc:a1f68cd19e65acef2f9753761c79c83b1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces the draft with a wire value as the user's own edit, in one batch: a <span class="tt"><a class="el" href="#a4106fb400b0a55f2238086fdb4f5202b" title="Replaces the draft with the decoded wire value; null or absent is blank. Does not mark the change pro...">load</a></span> the session does not mark programmatic, so the field counts as changed and is validated as an edit is.  <br /></td></tr>
 <tr class="memitem:a4106fb400b0a55f2238086fdb4f5202b" id="r_a4106fb400b0a55f2238086fdb4f5202b"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a4106fb400b0a55f2238086fdb4f5202b">load</a> (detail::engine::Json const *value)</td></tr>
@@ -227,7 +229,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The reactive state of one field: its draft and everything derived from it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00236">236</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00247">247</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="adac99be138c5fe6062eb791b83d6398d" name="adac99be138c5fe6062eb791b83d6398d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#adac99be138c5fe6062eb791b83d6398d">&#9670;&#160;</a></span>FieldState()</h2>
@@ -302,7 +304,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The field's spec. </p>
 <dl class="section return"><dt>Returns</dt><dd>The spec. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00255">255</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00266">266</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -332,7 +334,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The instance path. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">name</span>, <span class="tt">parent.member</span>, or <span class="tt"><a class="el" href="#a3758a55db261e057199c56a8439b65bc" title="A collection&#39;s rows, in order. Tracked.">rows</a>#key.member</span> inside a collection row. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00259">259</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -418,7 +420,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the field has a help text now, read without tracking: what a view decides, when it is built, whether to give the help a line of its own. The line's text is <span class="tt"><a class="el" href="#afd4a49561c68f023b36697148009fe58" title="The help text, resolved like the label. Tracked.">help()</a></span>, which follows the translations. </p>
 <dl class="section return"><dt>Returns</dt><dd>Whether <span class="tt"><a class="el" href="#afd4a49561c68f023b36697148009fe58" title="The help text, resolved like the label. Tracked.">help()</a></span> is not empty. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00273">273</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00284">284</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -476,7 +478,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The draft: what the control holds. Setting it is a user edit. </p>
 <dl class="section return"><dt>Returns</dt><dd>The draft signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00284">284</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00295">295</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -506,7 +508,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The draft, read-only. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>What the control holds. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00288">288</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00299">299</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -536,7 +538,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>A Decimal's or Quantity's entry unit, an index into <span class="tt"><a class="el" href="#ab6cb38a69c81ae3ef952ed81d6449175" title="The field&#39;s spec.">spec()</a>.units</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The unit signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00292">292</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00303">303</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -566,7 +568,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>A Decimal's or Quantity's entry unit, read-only. </p>
 <dl class="section return"><dt>Returns</dt><dd>The unit signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00296">296</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00307">307</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -596,7 +598,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The field's places as a record gives them after the form was built, with the meaning of <span class="tt">x-decimalPlaces</span>: the canonical unit's entry places and the wire <span class="tt">dp</span>. Another unit of a Quantity keeps its own. Unset keeps the schema's. A change checks the draft again and leaves its text as typed. </p>
 <dl class="section return"><dt>Returns</dt><dd>The places signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00302">302</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00313">313</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -626,7 +628,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether a blank-capable field was filled once (an <span class="tt">x-blankAs: empty</span> text, or a collection that had rows). </p>
 <dl class="section return"><dt>Returns</dt><dd>The engagement signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00307">307</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00318">318</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -656,7 +658,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the control was engaged, read-only. </p>
 <dl class="section return"><dt>Returns</dt><dd>The engaged signal. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00311">311</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00322">322</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -686,7 +688,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The draft's encoding. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The encoding computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00315">315</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00326">326</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -716,7 +718,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Why the draft does not encode, if it does not. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The error computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00319">319</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00330">330</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -746,7 +748,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the field is shown: not <span class="tt">x-hidden</span>, and no <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#a70452f0c1618273f2b12f28b77387052" title="Builds a VisibleWhen&lt;V, A, Cond&gt; presentation rule: field is shown only while when holds.">visibleWhen</a></span> naming it is False. </p>
 <dl class="section return"><dt>Returns</dt><dd>The visibility computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00323">323</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00334">334</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -776,7 +778,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the field is frozen: <span class="tt">x-readonly</span>, <span class="tt">x-computed</span>, <span class="tt">x-derived</span>, a frozen parent, or a <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#ae4b80c0eb9efb8f3ffeb75c8a0e48f98" title="Builds a ReadonlyWhen&lt;V, A, Cond&gt; presentation rule: field is editable only while when does not hold.">readonlyWhen</a></span> naming it that is True. </p>
 <dl class="section return"><dt>Returns</dt><dd>The read-only computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00329">329</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00340">340</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -806,7 +808,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether the field must be filled: <span class="tt"><a class="el" href="#a9631da126e1ad7681839e7e459a0e468" title="Whether the field must be filled: required, or a requiredWhen naming it that is True.">required</a></span>, or a <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#a47ff330bcc91279ef1943b194d1ca643" title="Builds a RequiredWhen&lt;V, A, Cond&gt; rule: field becomes required exactly when when holds.">requiredWhen</a></span> naming it that is True. </p>
 <dl class="section return"><dt>Returns</dt><dd>The required computed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00333">333</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00344">344</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -835,6 +837,34 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 
 <p>Whether nothing is entered: a blank draft, an Object whose members are all blank, a collection with no rows that was never engaged. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when blank. </dd></dl>
+
+</div>
+</div>
+<a id="a499463af96ab28f089a8a11668389857" name="a499463af96ab28f089a8a11668389857"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a499463af96ab28f089a8a11668389857">&#9670;&#160;</a></span>sendsEmpty()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::forms::FieldState::sendsEmpty </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the field, while blank, is sent as <span class="tt">""</span> rather than left out: an optional <span class="tt">x-blankAs: empty</span> string that was filled once. The same at the top level, in an object and in a collection row. Tracked. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when a blank draft is sent as <span class="tt">""</span>. </dd></dl>
 
 </div>
 </div>
@@ -892,7 +922,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The selectable options: an Enum's from the schema, a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s as last fetched for its current parents, less those <span class="tt"><a class="el" href="#a312becd4376af5c5e455009fc3e0f1f5" title="Narrows the options options() offers to those whose value is listed: a grid column&#39;s options overlay ...">narrowOptions</a></span> leaves out. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The options; empty for every other kind, and for a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> with nothing fetched. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00348">348</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00364">364</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -952,7 +982,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00357">357</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00373">373</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -982,7 +1012,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options request is in flight. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while fetching. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00371">371</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00387">387</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1037,7 +1067,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>An Object's members, in <span class="tt">x-order</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The members; empty for every other kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00380">380</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00396">396</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1101,7 +1131,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>A collection's rows, in order. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The rows; empty for every other kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00389">389</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00405">405</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1182,7 +1212,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00403">403</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00419">419</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1288,7 +1318,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Whether loading <code class="param">value</code> would leave what the field encodes unchanged: a scalar whose draft decodes from the wire value to the same body entry as the current draft, such as <span class="tt">1</span> and the record's <span class="tt">1.000</span>. An Object, a collection and a truncated field never match (their rows and members would be rebuilt rather than compared). Untracked. </p>
+<p>Whether loading <code class="param">value</code> would leave what the field encodes unchanged: a scalar whose draft decodes from the wire value, in the unit the draft is in, to the same body entry as the current draft, such as <span class="tt">1</span> and the record's <span class="tt">1.000</span>, or <span class="tt">1500</span> grams and the record's <span class="tt">1.5</span> kilograms. An Object, a collection and a truncated field never match (their rows and members would be rebuilt rather than compared). Untracked. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">value</td><td>The wire value, or null for blank. </td></tr>

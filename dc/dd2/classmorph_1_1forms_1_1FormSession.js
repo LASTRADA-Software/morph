@@ -25,6 +25,7 @@ var classmorph_1_1forms_1_1FormSession =
     [ "loadGeneration", "dc/dd2/classmorph_1_1forms_1_1FormSession.html#aeefa35a1ceaf47ddeb503c9a63e4c640", null ],
     [ "rowModified", "dc/dd2/classmorph_1_1forms_1_1FormSession.html#ad27e67351acc8705c9276547e526f01e", null ],
     [ "refusal", "dc/dd2/classmorph_1_1forms_1_1FormSession.html#a728295623ff0080417650f87353a7db3", null ],
+    [ "saves", "dc/dd2/classmorph_1_1forms_1_1FormSession.html#aeb01c04cd09be266cfbafca0c9380139", null ],
     [ "revert", "dc/dd2/classmorph_1_1forms_1_1FormSession.html#a990432f37c85bbc2b79402f15f0d7fb2", null ],
     [ "deriveWith", "dc/dd2/classmorph_1_1forms_1_1FormSession.html#ade7c36aceb55ba8af0e6529ad7536cce", null ],
     [ "noteCommit", "dc/dd2/classmorph_1_1forms_1_1FormSession.html#a8d16af5d4e5a98999c7b7ab5e7bce554", null ],

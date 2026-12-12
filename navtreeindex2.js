@@ -1,5 +1,6 @@
 var NAVTREEINDEX2 =
 {
+"d0/dab/bundle_8hpp.html#a6d7521f837bdcd48dccbf5cbdfa267aa":[1,0,0,1,672],
 "d0/dab/bundle_8hpp.html#a6dd37a08e909f1be16dc50c78f77cfce":[1,0,0,1,971],
 "d0/dab/bundle_8hpp.html#a6ee99c2d7378ecff58bf4154d7b824cd":[1,0,0,1,0,85],
 "d0/dab/bundle_8hpp.html#a70e6fa71b261ab540b0e16ab1dbb73c2":[1,0,0,1,0,91],
@@ -241,13 +242,12 @@ var NAVTREEINDEX2 =
 "d0/dcd/dev__reload_8hpp.html#ab92fa2e82e296e42a71b9ff4c711a3a2":[1,0,0,1,724],
 "d0/dcd/dev__reload_8hpp.html#ac9901f64f51660281f9351fd06edf49d":[1,0,0,1,540],
 "d0/dcd/dev__reload_8hpp_source.html":[4,0,0,15,24],
-"d0/dd4/subscription__registry_8hpp.html":[4,0,0,1,0,9],
-"d0/dd4/subscription__registry_8hpp_source.html":[4,0,0,1,0,9],
+"d0/dd4/subscription__registry_8hpp.html":[4,0,0,1,0,10],
+"d0/dd4/subscription__registry_8hpp_source.html":[4,0,0,1,0,10],
 "d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html":[1,0,0,0,0,0],
 "d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a19e04598dcab6de766250d222b64538c":[1,0,0,0,0,0,4],
 "d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a38f2012abb892d04a4775a7325861d1a":[1,0,0,0,0,0,8],
 "d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083":[1,0,0,0,0,0,0],
 "d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3fcf02c050c5d62effec2726b9e51700":[1,0,0,0,0,0,2],
-"d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a567fdd83de93be3dd62cf06843758a31":[1,0,0,0,0,0,6],
-"d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a6d69e0cdc67903719d1a2ae93f850c2e":[1,0,0,0,0,0,9]
+"d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a567fdd83de93be3dd62cf06843758a31":[1,0,0,0,0,0,6]
 };

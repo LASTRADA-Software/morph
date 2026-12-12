@@ -484,139 +484,143 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/d67/flows_8
 <div class="line"><a id="l00339" name="l00339"></a><span class="lineno">  339</span> </div>
 <div class="line"><a id="l00340" name="l00340"></a><span class="lineno">  340</span><span class="keyword">private</span>:</div>
 <div class="line"><a id="l00341" name="l00341"></a><span class="lineno">  341</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> A&gt;</div>
-<div class="line"><a id="l00342" name="l00342"></a><span class="lineno">  342</span>    <span class="keywordtype">void</span> captureResult(const ::morph::model::ActionTraits&lt;A&gt;::Result&amp; result, std::size_t stepIndex) {</div>
-<div class="line"><a id="l00343" name="l00343"></a><span class="lineno">  343</span>        note(<span class="stringliteral">&quot;FlowSession::captureResult&quot;</span>);</div>
-<div class="line"><a id="l00344" name="l00344"></a><span class="lineno">  344</span>        <span class="keywordflow">if</span> (stepIndex != _activeStep) {</div>
-<div class="line"><a id="l00345" name="l00345"></a><span class="lineno">  345</span>            <span class="comment">// A reply for a step the flow has already left. A dispatch in</span></div>
-<div class="line"><a id="l00346" name="l00346"></a><span class="lineno">  346</span>            <span class="comment">// flight cannot be recalled -- its `.then` continuation is already</span></div>
-<div class="line"><a id="l00347" name="l00347"></a><span class="lineno">  347</span>            <span class="comment">// owned by the completion (see ~FlowSession) -- so a step re-fired</span></div>
-<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span>            <span class="comment">// just before advance() can still land here afterwards. Applying it</span></div>
-<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span>            <span class="comment">// would do real damage twice over: `_resolvedValues` would be</span></div>
-<div class="line"><a id="l00350" name="l00350"></a><span class="lineno">  350</span>            <span class="comment">// overwritten with a superseded reply that advance() never saw, and</span></div>
-<div class="line"><a id="l00351" name="l00351"></a><span class="lineno">  351</span>            <span class="comment">// `_currentReady = true` below is not step-keyed, so it would mark</span></div>
-<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>            <span class="comment">// the *new* step ready before anything was entered into it --</span></div>
-<div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span>            <span class="comment">// letting the next advance() skip a step outright.</span></div>
-<div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span>        }</div>
-<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>        <span class="keyword">auto</span> <span class="keyword">const</span> typeId = <a class="code hl_struct" href="../../d5/d09/structmorph_1_1model_1_1ActionTraits.html">::morph::model::ActionTraits&lt;A&gt;::typeId</a>();</div>
-<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>        <span class="keyword">auto</span> record = [&amp;](<span class="keyword">const</span> <span class="keyword">auto</span>&amp; value) {</div>
-<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>            ::morph::forms::detail::forEachNamedMember(</div>
-<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>                value, [&amp;]&lt;std::size_t I&gt;(std::string_view name, <span class="keyword">const</span> <span class="keyword">auto</span>&amp; member) {</div>
-<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>                    <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(I);</div>
-<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>                    std::string json;</div>
-<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>                    <span class="comment">// The `!write_json(...)` guard&#39;s false arm (write failure)</span></div>
-<div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>                    <span class="comment">// is not exercised by this file&#39;s own test suite: every</span></div>
-<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>                    <span class="comment">// step action&#39;s fields are plain, well-formed data glaze&#39;s</span></div>
-<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>                    <span class="comment">// JSON writer cannot fail on, matching the same</span></div>
-<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>                    <span class="comment">// &quot;untestable line&quot; already accepted for forms.hpp&#39;s own</span></div>
-<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>                    <span class="comment">// `write_json(dom)` call in `schemaJson`.</span></div>
-<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>                    <span class="keywordflow">if</span> (!glz::write_json(member, json)) {</div>
-<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>                        _resolvedValues[std::string{typeId} + <span class="stringliteral">&quot;.&quot;</span> + std::string{name}] = std::move(json);</div>
-<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>                    }</div>
-<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>                });</div>
-<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>        };</div>
-<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>        record(std::get&lt;A&gt;(_drafts));  <span class="comment">// submitted draft fields first...</span></div>
-<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>        record(result);                <span class="comment">// ...result fields win on name collision</span></div>
-<div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span>        _currentReady = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span>    }</div>
-<div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span><span class="comment"></span> </div>
-<div class="line"><a id="l00378" name="l00378"></a><span class="lineno">  378</span><span class="comment">    /// @brief Dispatches step @p A&#39;s completed draft and routes its outcome.</span></div>
-<div class="line"><a id="l00379" name="l00379"></a><span class="lineno">  379</span><span class="comment">    ///</span></div>
-<div class="line"><a id="l00380" name="l00380"></a><span class="lineno">  380</span><span class="comment">    /// Both closures run on the handler&#39;s `guiExec`, which must be its owner,</span></div>
-<div class="line"><a id="l00381" name="l00381"></a><span class="lineno">  381</span><span class="comment">    /// and are gated on `_callbacks`, so neither touches anything on `this`</span></div>
-<div class="line"><a id="l00382" name="l00382"></a><span class="lineno">  382</span><span class="comment">    /// once the flow has been stopped or destroyed — a completion can still</span></div>
-<div class="line"><a id="l00383" name="l00383"></a><span class="lineno">  383</span><span class="comment">    /// resolve after the flow is gone.</span></div>
-<div class="line"><a id="l00384" name="l00384"></a><span class="lineno">  384</span><span class="comment">    /// @tparam A Step action type.</span></div>
-<div class="line"><a id="l00385" name="l00385"></a><span class="lineno">  385</span><span class="comment">    /// @param draft     The completed action to execute.</span></div>
-<div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span><span class="comment">    /// @param stepIndex Index of the step this dispatch belongs to.</span></div>
-<div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> A&gt;</div>
-<div class="line"><a id="l00388" name="l00388"></a><span class="lineno">  388</span>    <span class="keywordtype">void</span> fireStep(A draft, std::size_t stepIndex) {</div>
-<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span>        _handler.execute(std::move(draft))</div>
-<div class="line"><a id="l00390" name="l00390"></a><span class="lineno">  390</span>            .then(_callbacks,</div>
-<div class="line"><a id="l00391" name="l00391"></a><span class="lineno">  391</span>                  [<span class="keyword">this</span>, stepIndex](::morph::model::ActionTraits&lt;A&gt;::Result result) {</div>
-<div class="line"><a id="l00392" name="l00392"></a><span class="lineno">  392</span>                      this-&gt;<span class="keyword">template</span> captureResult&lt;A&gt;(result, stepIndex);</div>
-<div class="line"><a id="l00393" name="l00393"></a><span class="lineno">  393</span>                  })</div>
-<div class="line"><a id="l00394" name="l00394"></a><span class="lineno">  394</span>            .onError(_callbacks, [<span class="keyword">this</span>, stepIndex](<span class="keyword">const</span> std::exception_ptr&amp; err) {</div>
-<div class="line"><a id="l00395" name="l00395"></a><span class="lineno">  395</span>                note(<span class="stringliteral">&quot;FlowSession::fireStep&quot;</span>);</div>
-<div class="line"><a id="l00396" name="l00396"></a><span class="lineno">  396</span>                <span class="comment">// Only clear readiness while this really is the current step: a</span></div>
-<div class="line"><a id="l00397" name="l00397"></a><span class="lineno">  397</span>                <span class="comment">// late failure from a step already left behind must not</span></div>
-<div class="line"><a id="l00398" name="l00398"></a><span class="lineno">  398</span>                <span class="comment">// un-ready the step the flow moved on to. The error is still</span></div>
-<div class="line"><a id="l00399" name="l00399"></a><span class="lineno">  399</span>                <span class="comment">// reported below either way: the action did fail, and the host</span></div>
-<div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span>                <span class="comment">// wants to know.</span></div>
-<div class="line"><a id="l00401" name="l00401"></a><span class="lineno">  401</span>                <span class="keywordflow">if</span> (stepIndex == _activeStep) {</div>
-<div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span>                    _currentReady = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l00403" name="l00403"></a><span class="lineno">  403</span>                }</div>
-<div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>                <span class="keywordflow">if</span> (_onError) {</div>
-<div class="line"><a id="l00405" name="l00405"></a><span class="lineno">  405</span>                    _onError(err);</div>
-<div class="line"><a id="l00406" name="l00406"></a><span class="lineno">  406</span>                } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span>                    logUnhandledError(::morph::model::ActionTraits&lt;A&gt;::typeId(), err);</div>
-<div class="line"><a id="l00408" name="l00408"></a><span class="lineno">  408</span>                }</div>
-<div class="line"><a id="l00409" name="l00409"></a><span class="lineno">  409</span>            });</div>
-<div class="line"><a id="l00410" name="l00410"></a><span class="lineno">  410</span>    }</div>
-<div class="line"><a id="l00411" name="l00411"></a><span class="lineno">  411</span> </div>
-<div class="line"><a id="l00412" name="l00412"></a><span class="lineno">  412</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> logUnhandledError(std::string_view typeId, <span class="keyword">const</span> std::exception_ptr&amp; err) {</div>
-<div class="line"><a id="l00413" name="l00413"></a><span class="lineno">  413</span>        <span class="keywordflow">try</span> {</div>
-<div class="line"><a id="l00414" name="l00414"></a><span class="lineno">  414</span>            std::rethrow_exception(err);</div>
-<div class="line"><a id="l00415" name="l00415"></a><span class="lineno">  415</span>        } <span class="keywordflow">catch</span> (<span class="keyword">const</span> std::exception&amp; exc) {</div>
-<div class="line"><a id="l00416" name="l00416"></a><span class="lineno">  416</span>            ::morph::log::logError(std::string{<span class="stringliteral">&quot;[flow:&quot;</span>} + std::string{typeId} +</div>
-<div class="line"><a id="l00417" name="l00417"></a><span class="lineno">  417</span>                                   <span class="stringliteral">&quot;] unhandled exception: &quot;</span> + exc.what());</div>
-<div class="line"><a id="l00418" name="l00418"></a><span class="lineno">  418</span>        } <span class="keywordflow">catch</span> (...) {</div>
-<div class="line"><a id="l00419" name="l00419"></a><span class="lineno">  419</span>            ::morph::log::logError(std::string{<span class="stringliteral">&quot;[flow:&quot;</span>} + std::string{typeId} + <span class="stringliteral">&quot;] unhandled unknown exception&quot;</span>);</div>
-<div class="line"><a id="l00420" name="l00420"></a><span class="lineno">  420</span>        }</div>
-<div class="line"><a id="l00421" name="l00421"></a><span class="lineno">  421</span>    }</div>
-<div class="line"><a id="l00422" name="l00422"></a><span class="lineno">  422</span><span class="comment"></span> </div>
-<div class="line"><a id="l00423" name="l00423"></a><span class="lineno">  423</span><span class="comment">    /// @brief Publishes which step is now current.</span></div>
-<div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span><span class="comment">    ///</span></div>
-<div class="line"><a id="l00425" name="l00425"></a><span class="lineno">  425</span><span class="comment">    /// Read back by every dispatch callback, so one that resolves after the</span></div>
-<div class="line"><a id="l00426" name="l00426"></a><span class="lineno">  426</span><span class="comment">    /// flow has moved on recognises itself as stale.</span></div>
-<div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span>    <span class="keywordtype">void</span> beginStep() { _activeStep = _index; }</div>
-<div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span><span class="comment"></span> </div>
-<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span><span class="comment">    /// @brief Checks, in a debug build, that @p site runs on the handler&#39;s owner.</span></div>
-<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span><span class="comment">    /// @param site Name of the calling body.</span></div>
-<div class="line"><a id="l00431" name="l00431"></a><span class="lineno">  431</span>    <span class="keywordtype">void</span> note(<span class="keywordtype">char</span> <span class="keyword">const</span>* site) <span class="keyword">const</span> <span class="keyword">noexcept</span> {</div>
-<div class="line"><a id="l00432" name="l00432"></a><span class="lineno">  432</span>        ::morph::exec::detail::noteOwner(site, _handler.owner().coreExecutor(), _handler.onOwner());</div>
-<div class="line"><a id="l00433" name="l00433"></a><span class="lineno">  433</span>    }</div>
-<div class="line"><a id="l00434" name="l00434"></a><span class="lineno">  434</span> </div>
-<div class="line"><a id="l00435" name="l00435"></a><span class="lineno">  435</span>    ::morph::bridge::BridgeHandler&lt;Model&gt;&amp; _handler;</div>
-<div class="line"><a id="l00436" name="l00436"></a><span class="lineno">  436</span>    std::function&lt;void(std::exception_ptr)&gt; _onError;</div>
-<div class="line"><a id="l00437" name="l00437"></a><span class="lineno">  437</span>    <span class="comment">// Everything below is touched only on the handler&#39;s owner: by the verbs,</span></div>
-<div class="line"><a id="l00438" name="l00438"></a><span class="lineno">  438</span>    <span class="comment">// and by a step&#39;s continuations, delivered on the handler&#39;s `guiExec` —</span></div>
-<div class="line"><a id="l00439" name="l00439"></a><span class="lineno">  439</span>    <span class="comment">// the owner.</span></div>
-<div class="line"><a id="l00440" name="l00440"></a><span class="lineno">  440</span>    std::size_t _index{0};</div>
-<div class="line"><a id="l00441" name="l00441"></a><span class="lineno">  441</span>    std::tuple&lt;Steps...&gt; _drafts{};</div>
-<div class="line"><a id="l00442" name="l00442"></a><span class="lineno">  442</span>    <span class="comment">// The step whose continuations are the ones the flow still recognises, so</span></div>
-<div class="line"><a id="l00443" name="l00443"></a><span class="lineno">  443</span>    <span class="comment">// a reply for a step already left behind can tell it is stale.</span></div>
-<div class="line"><a id="l00444" name="l00444"></a><span class="lineno">  444</span>    std::size_t _activeStep{0};</div>
-<div class="line"><a id="l00445" name="l00445"></a><span class="lineno">  445</span>    <span class="keywordtype">bool</span> _currentReady{<span class="keyword">false</span>};</div>
-<div class="line"><a id="l00446" name="l00446"></a><span class="lineno">  446</span>    std::unordered_map&lt;std::string, std::string&gt; _resolvedValues;</div>
-<div class="line"><a id="l00447" name="l00447"></a><span class="lineno">  447</span>    <span class="comment">// Declared last, so it is the first member destroyed: every gated callback</span></div>
-<div class="line"><a id="l00448" name="l00448"></a><span class="lineno">  448</span>    <span class="comment">// is refused before the fields it would have touched are torn down. See</span></div>
-<div class="line"><a id="l00449" name="l00449"></a><span class="lineno">  449</span>    <span class="comment">// docs/spec/core/callback_scope.md.</span></div>
-<div class="line"><a id="l00450" name="l00450"></a><span class="lineno">  450</span>    ::morph::async::CallbackScope _callbacks;</div>
-<div class="line"><a id="l00451" name="l00451"></a><span class="lineno">  451</span>};</div>
+<div class="line"><a id="l00342" name="l00342"></a><span class="lineno">  342</span>    <span class="keywordtype">void</span> captureResult(A <span class="keyword">const</span>&amp; submitted, const ::morph::model::ActionTraits&lt;A&gt;::Result&amp; result,</div>
+<div class="line"><a id="l00343" name="l00343"></a><span class="lineno">  343</span>                       std::size_t stepIndex) {</div>
+<div class="line"><a id="l00344" name="l00344"></a><span class="lineno">  344</span>        note(<span class="stringliteral">&quot;FlowSession::captureResult&quot;</span>);</div>
+<div class="line"><a id="l00345" name="l00345"></a><span class="lineno">  345</span>        <span class="keywordflow">if</span> (stepIndex != _activeStep) {</div>
+<div class="line"><a id="l00346" name="l00346"></a><span class="lineno">  346</span>            <span class="comment">// A reply for a step the flow has already left. A dispatch in</span></div>
+<div class="line"><a id="l00347" name="l00347"></a><span class="lineno">  347</span>            <span class="comment">// flight cannot be recalled -- its `.then` continuation is already</span></div>
+<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span>            <span class="comment">// owned by the completion (see ~FlowSession) -- so a step re-fired</span></div>
+<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span>            <span class="comment">// just before advance() can still land here afterwards. Applying it</span></div>
+<div class="line"><a id="l00350" name="l00350"></a><span class="lineno">  350</span>            <span class="comment">// would do real damage twice over: `_resolvedValues` would be</span></div>
+<div class="line"><a id="l00351" name="l00351"></a><span class="lineno">  351</span>            <span class="comment">// overwritten with a superseded reply that advance() never saw, and</span></div>
+<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>            <span class="comment">// `_currentReady = true` below is not step-keyed, so it would mark</span></div>
+<div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span>            <span class="comment">// the *new* step ready before anything was entered into it --</span></div>
+<div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span>            <span class="comment">// letting the next advance() skip a step outright.</span></div>
+<div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>        }</div>
+<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>        <span class="keyword">auto</span> <span class="keyword">const</span> typeId = <a class="code hl_struct" href="../../d5/d09/structmorph_1_1model_1_1ActionTraits.html">::morph::model::ActionTraits&lt;A&gt;::typeId</a>();</div>
+<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>        <span class="keyword">auto</span> record = [&amp;](<span class="keyword">const</span> <span class="keyword">auto</span>&amp; value) {</div>
+<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>            ::morph::forms::detail::forEachNamedMember(</div>
+<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>                value, [&amp;]&lt;std::size_t I&gt;(std::string_view name, <span class="keyword">const</span> <span class="keyword">auto</span>&amp; member) {</div>
+<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>                    <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(I);</div>
+<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>                    std::string json;</div>
+<div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>                    <span class="comment">// The `!write_json(...)` guard&#39;s false arm (write failure)</span></div>
+<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>                    <span class="comment">// is not exercised by this file&#39;s own test suite: every</span></div>
+<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>                    <span class="comment">// step action&#39;s fields are plain, well-formed data glaze&#39;s</span></div>
+<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>                    <span class="comment">// JSON writer cannot fail on, matching the same</span></div>
+<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>                    <span class="comment">// &quot;untestable line&quot; already accepted for forms.hpp&#39;s own</span></div>
+<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>                    <span class="comment">// `write_json(dom)` call in `schemaJson`.</span></div>
+<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>                    <span class="keywordflow">if</span> (!glz::write_json(member, json)) {</div>
+<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>                        _resolvedValues[std::string{typeId} + <span class="stringliteral">&quot;.&quot;</span> + std::string{name}] = std::move(json);</div>
+<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>                    }</div>
+<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>                });</div>
+<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>        };</div>
+<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>        <span class="comment">// The draft as it was dispatched, not as it is now: an edit made while the step was in flight never reached</span></div>
+<div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span>        <span class="comment">// the server, and a later step prefilled from it would build on a value nothing saved.</span></div>
+<div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span>        record(submitted);  <span class="comment">// submitted draft fields first...</span></div>
+<div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span>        record(result);     <span class="comment">// ...result fields win on name collision</span></div>
+<div class="line"><a id="l00378" name="l00378"></a><span class="lineno">  378</span>        _currentReady = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00379" name="l00379"></a><span class="lineno">  379</span>    }</div>
+<div class="line"><a id="l00380" name="l00380"></a><span class="lineno">  380</span><span class="comment"></span> </div>
+<div class="line"><a id="l00381" name="l00381"></a><span class="lineno">  381</span><span class="comment">    /// @brief Dispatches step @p A&#39;s completed draft and routes its outcome.</span></div>
+<div class="line"><a id="l00382" name="l00382"></a><span class="lineno">  382</span><span class="comment">    ///</span></div>
+<div class="line"><a id="l00383" name="l00383"></a><span class="lineno">  383</span><span class="comment">    /// Both closures run on the handler&#39;s `guiExec`, which must be its owner,</span></div>
+<div class="line"><a id="l00384" name="l00384"></a><span class="lineno">  384</span><span class="comment">    /// and are gated on `_callbacks`, so neither touches anything on `this`</span></div>
+<div class="line"><a id="l00385" name="l00385"></a><span class="lineno">  385</span><span class="comment">    /// once the flow has been stopped or destroyed — a completion can still</span></div>
+<div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span><span class="comment">    /// resolve after the flow is gone.</span></div>
+<div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span><span class="comment">    /// @tparam A Step action type.</span></div>
+<div class="line"><a id="l00388" name="l00388"></a><span class="lineno">  388</span><span class="comment">    /// @param draft     The completed action to execute.</span></div>
+<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span><span class="comment">    /// @param stepIndex Index of the step this dispatch belongs to.</span></div>
+<div class="line"><a id="l00390" name="l00390"></a><span class="lineno">  390</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> A&gt;</div>
+<div class="line"><a id="l00391" name="l00391"></a><span class="lineno">  391</span>    <span class="keywordtype">void</span> fireStep(A draft, std::size_t stepIndex) {</div>
+<div class="line"><a id="l00392" name="l00392"></a><span class="lineno">  392</span>        A submitted = draft;</div>
+<div class="line"><a id="l00393" name="l00393"></a><span class="lineno">  393</span>        _handler.execute(std::move(draft))</div>
+<div class="line"><a id="l00394" name="l00394"></a><span class="lineno">  394</span>            .then(_callbacks,</div>
+<div class="line"><a id="l00395" name="l00395"></a><span class="lineno">  395</span>                  [<span class="keyword">this</span>, stepIndex, submitted = std::move(submitted)](::morph::model::ActionTraits&lt;A&gt;::Result result) {</div>
+<div class="line"><a id="l00396" name="l00396"></a><span class="lineno">  396</span>                      this-&gt;<span class="keyword">template</span> captureResult&lt;A&gt;(submitted, result, stepIndex);</div>
+<div class="line"><a id="l00397" name="l00397"></a><span class="lineno">  397</span>                  })</div>
+<div class="line"><a id="l00398" name="l00398"></a><span class="lineno">  398</span>            .onError(_callbacks, [<span class="keyword">this</span>, stepIndex](<span class="keyword">const</span> std::exception_ptr&amp; err) {</div>
+<div class="line"><a id="l00399" name="l00399"></a><span class="lineno">  399</span>                note(<span class="stringliteral">&quot;FlowSession::fireStep&quot;</span>);</div>
+<div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span>                <span class="comment">// Only clear readiness while this really is the current step: a</span></div>
+<div class="line"><a id="l00401" name="l00401"></a><span class="lineno">  401</span>                <span class="comment">// late failure from a step already left behind must not</span></div>
+<div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span>                <span class="comment">// un-ready the step the flow moved on to. The error is still</span></div>
+<div class="line"><a id="l00403" name="l00403"></a><span class="lineno">  403</span>                <span class="comment">// reported below either way: the action did fail, and the host</span></div>
+<div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>                <span class="comment">// wants to know.</span></div>
+<div class="line"><a id="l00405" name="l00405"></a><span class="lineno">  405</span>                <span class="keywordflow">if</span> (stepIndex == _activeStep) {</div>
+<div class="line"><a id="l00406" name="l00406"></a><span class="lineno">  406</span>                    _currentReady = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span>                }</div>
+<div class="line"><a id="l00408" name="l00408"></a><span class="lineno">  408</span>                <span class="keywordflow">if</span> (_onError) {</div>
+<div class="line"><a id="l00409" name="l00409"></a><span class="lineno">  409</span>                    _onError(err);</div>
+<div class="line"><a id="l00410" name="l00410"></a><span class="lineno">  410</span>                } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00411" name="l00411"></a><span class="lineno">  411</span>                    logUnhandledError(::morph::model::ActionTraits&lt;A&gt;::typeId(), err);</div>
+<div class="line"><a id="l00412" name="l00412"></a><span class="lineno">  412</span>                }</div>
+<div class="line"><a id="l00413" name="l00413"></a><span class="lineno">  413</span>            });</div>
+<div class="line"><a id="l00414" name="l00414"></a><span class="lineno">  414</span>    }</div>
+<div class="line"><a id="l00415" name="l00415"></a><span class="lineno">  415</span> </div>
+<div class="line"><a id="l00416" name="l00416"></a><span class="lineno">  416</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> logUnhandledError(std::string_view typeId, <span class="keyword">const</span> std::exception_ptr&amp; err) {</div>
+<div class="line"><a id="l00417" name="l00417"></a><span class="lineno">  417</span>        <span class="keywordflow">try</span> {</div>
+<div class="line"><a id="l00418" name="l00418"></a><span class="lineno">  418</span>            std::rethrow_exception(err);</div>
+<div class="line"><a id="l00419" name="l00419"></a><span class="lineno">  419</span>        } <span class="keywordflow">catch</span> (<span class="keyword">const</span> std::exception&amp; exc) {</div>
+<div class="line"><a id="l00420" name="l00420"></a><span class="lineno">  420</span>            ::morph::log::logError(std::string{<span class="stringliteral">&quot;[flow:&quot;</span>} + std::string{typeId} +</div>
+<div class="line"><a id="l00421" name="l00421"></a><span class="lineno">  421</span>                                   <span class="stringliteral">&quot;] unhandled exception: &quot;</span> + exc.what());</div>
+<div class="line"><a id="l00422" name="l00422"></a><span class="lineno">  422</span>        } <span class="keywordflow">catch</span> (...) {</div>
+<div class="line"><a id="l00423" name="l00423"></a><span class="lineno">  423</span>            ::morph::log::logError(std::string{<span class="stringliteral">&quot;[flow:&quot;</span>} + std::string{typeId} + <span class="stringliteral">&quot;] unhandled unknown exception&quot;</span>);</div>
+<div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span>        }</div>
+<div class="line"><a id="l00425" name="l00425"></a><span class="lineno">  425</span>    }</div>
+<div class="line"><a id="l00426" name="l00426"></a><span class="lineno">  426</span><span class="comment"></span> </div>
+<div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span><span class="comment">    /// @brief Publishes which step is now current.</span></div>
+<div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span><span class="comment">    ///</span></div>
+<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span><span class="comment">    /// Read back by every dispatch callback, so one that resolves after the</span></div>
+<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span><span class="comment">    /// flow has moved on recognises itself as stale.</span></div>
+<div class="line"><a id="l00431" name="l00431"></a><span class="lineno">  431</span>    <span class="keywordtype">void</span> beginStep() { _activeStep = _index; }</div>
+<div class="line"><a id="l00432" name="l00432"></a><span class="lineno">  432</span><span class="comment"></span> </div>
+<div class="line"><a id="l00433" name="l00433"></a><span class="lineno">  433</span><span class="comment">    /// @brief Checks, in a debug build, that @p site runs on the handler&#39;s owner.</span></div>
+<div class="line"><a id="l00434" name="l00434"></a><span class="lineno">  434</span><span class="comment">    /// @param site Name of the calling body.</span></div>
+<div class="line"><a id="l00435" name="l00435"></a><span class="lineno">  435</span>    <span class="keywordtype">void</span> note(<span class="keywordtype">char</span> <span class="keyword">const</span>* site) <span class="keyword">const</span> <span class="keyword">noexcept</span> {</div>
+<div class="line"><a id="l00436" name="l00436"></a><span class="lineno">  436</span>        ::morph::exec::detail::noteOwner(site, _handler.owner().coreExecutor(), _handler.onOwner());</div>
+<div class="line"><a id="l00437" name="l00437"></a><span class="lineno">  437</span>    }</div>
+<div class="line"><a id="l00438" name="l00438"></a><span class="lineno">  438</span> </div>
+<div class="line"><a id="l00439" name="l00439"></a><span class="lineno">  439</span>    ::morph::bridge::BridgeHandler&lt;Model&gt;&amp; _handler;</div>
+<div class="line"><a id="l00440" name="l00440"></a><span class="lineno">  440</span>    std::function&lt;void(std::exception_ptr)&gt; _onError;</div>
+<div class="line"><a id="l00441" name="l00441"></a><span class="lineno">  441</span>    <span class="comment">// Everything below is touched only on the handler&#39;s owner: by the verbs,</span></div>
+<div class="line"><a id="l00442" name="l00442"></a><span class="lineno">  442</span>    <span class="comment">// and by a step&#39;s continuations, delivered on the handler&#39;s `guiExec` —</span></div>
+<div class="line"><a id="l00443" name="l00443"></a><span class="lineno">  443</span>    <span class="comment">// the owner.</span></div>
+<div class="line"><a id="l00444" name="l00444"></a><span class="lineno">  444</span>    std::size_t _index{0};</div>
+<div class="line"><a id="l00445" name="l00445"></a><span class="lineno">  445</span>    std::tuple&lt;Steps...&gt; _drafts{};</div>
+<div class="line"><a id="l00446" name="l00446"></a><span class="lineno">  446</span>    <span class="comment">// The step whose continuations are the ones the flow still recognises, so</span></div>
+<div class="line"><a id="l00447" name="l00447"></a><span class="lineno">  447</span>    <span class="comment">// a reply for a step already left behind can tell it is stale.</span></div>
+<div class="line"><a id="l00448" name="l00448"></a><span class="lineno">  448</span>    std::size_t _activeStep{0};</div>
+<div class="line"><a id="l00449" name="l00449"></a><span class="lineno">  449</span>    <span class="keywordtype">bool</span> _currentReady{<span class="keyword">false</span>};</div>
+<div class="line"><a id="l00450" name="l00450"></a><span class="lineno">  450</span>    std::unordered_map&lt;std::string, std::string&gt; _resolvedValues;</div>
+<div class="line"><a id="l00451" name="l00451"></a><span class="lineno">  451</span>    <span class="comment">// Declared last, so it is the first member destroyed: every gated callback</span></div>
+<div class="line"><a id="l00452" name="l00452"></a><span class="lineno">  452</span>    <span class="comment">// is refused before the fields it would have touched are torn down. See</span></div>
+<div class="line"><a id="l00453" name="l00453"></a><span class="lineno">  453</span>    <span class="comment">// docs/spec/core/callback_scope.md.</span></div>
+<div class="line"><a id="l00454" name="l00454"></a><span class="lineno">  454</span>    ::morph::async::CallbackScope _callbacks;</div>
+<div class="line"><a id="l00455" name="l00455"></a><span class="lineno">  455</span>};</div>
 </div>
-<div class="line"><a id="l00452" name="l00452"></a><span class="lineno">  452</span> </div>
-<div class="line"><a id="l00453" name="l00453"></a><span class="lineno">  453</span>}  <span class="comment">// namespace morph::flows</span></div>
-<div class="line"><a id="l00454" name="l00454"></a><span class="lineno">  454</span><span class="comment"></span> </div>
-<div class="line"><a id="l00455" name="l00455"></a><span class="lineno">  455</span><span class="comment">/// @brief Specialises `morph::flows::WizardTraits&lt;W&gt;` with the string type-id @p NAME.</span></div>
-<div class="line"><a id="l00456" name="l00456"></a><span class="lineno">  456</span><span class="comment">///</span></div>
-<div class="line"><a id="l00457" name="l00457"></a><span class="lineno">  457</span><span class="comment">/// Metadata only: unlike `BRIDGE_REGISTER_ACTION`, this performs no</span></div>
-<div class="line"><a id="l00458" name="l00458"></a><span class="lineno">  458</span><span class="comment">/// static-init registration into any dispatch registry — a wizard is never</span></div>
-<div class="line"><a id="l00459" name="l00459"></a><span class="lineno">  459</span><span class="comment">/// itself executed, only its steps&#39; already-registered actions are (see</span></div>
-<div class="line"><a id="l00460" name="l00460"></a><span class="lineno">  460</span><span class="comment">/// docs/spec/forms/workflows_navigation.md).</span></div>
-<div class="line"><a id="l00461" name="l00461"></a><span class="lineno">  461</span><span class="comment">/// @param W    Concrete `morph::flows::Wizard&lt;...&gt;` type.</span></div>
-<div class="line"><a id="l00462" name="l00462"></a><span class="lineno">  462</span><span class="comment">/// @param NAME String literal used as the wizard&#39;s type-id.</span></div>
-<div class="line"><a id="l00463" name="l00463"></a><span class="lineno">  463</span><span class="comment">// clang-format off -- public macro surface; see CONTRIBUTING.md, &quot;Formatting/linting&quot;.</span></div>
-<div class="foldopen" id="foldopen00464" data-start="" data-end="">
-<div class="line"><a id="l00464" name="l00464"></a><span class="lineno"><a class="line" href="../../d0/d67/flows_8hpp.html#accf4b366d4b02baaa3c465c499700c1d">  464</a></span><span class="preprocessor">#define BRIDGE_REGISTER_WIZARD(W, NAME)                                      \</span></div>
-<div class="line"><a id="l00465" name="l00465"></a><span class="lineno">  465</span><span class="preprocessor">    template &lt;&gt;                                                              \</span></div>
-<div class="line"><a id="l00466" name="l00466"></a><span class="lineno">  466</span><span class="preprocessor">    struct morph::flows::WizardTraits&lt;W&gt; {                                   \</span></div>
-<div class="line"><a id="l00467" name="l00467"></a><span class="lineno">  467</span><span class="preprocessor">        static constexpr std::string_view typeId() noexcept { return NAME; } \</span></div>
-<div class="line"><a id="l00468" name="l00468"></a><span class="lineno">  468</span><span class="preprocessor">    };</span></div>
+<div class="line"><a id="l00456" name="l00456"></a><span class="lineno">  456</span> </div>
+<div class="line"><a id="l00457" name="l00457"></a><span class="lineno">  457</span>}  <span class="comment">// namespace morph::flows</span></div>
+<div class="line"><a id="l00458" name="l00458"></a><span class="lineno">  458</span><span class="comment"></span> </div>
+<div class="line"><a id="l00459" name="l00459"></a><span class="lineno">  459</span><span class="comment">/// @brief Specialises `morph::flows::WizardTraits&lt;W&gt;` with the string type-id @p NAME.</span></div>
+<div class="line"><a id="l00460" name="l00460"></a><span class="lineno">  460</span><span class="comment">///</span></div>
+<div class="line"><a id="l00461" name="l00461"></a><span class="lineno">  461</span><span class="comment">/// Metadata only: unlike `BRIDGE_REGISTER_ACTION`, this performs no</span></div>
+<div class="line"><a id="l00462" name="l00462"></a><span class="lineno">  462</span><span class="comment">/// static-init registration into any dispatch registry — a wizard is never</span></div>
+<div class="line"><a id="l00463" name="l00463"></a><span class="lineno">  463</span><span class="comment">/// itself executed, only its steps&#39; already-registered actions are (see</span></div>
+<div class="line"><a id="l00464" name="l00464"></a><span class="lineno">  464</span><span class="comment">/// docs/spec/forms/workflows_navigation.md).</span></div>
+<div class="line"><a id="l00465" name="l00465"></a><span class="lineno">  465</span><span class="comment">/// @param W    Concrete `morph::flows::Wizard&lt;...&gt;` type.</span></div>
+<div class="line"><a id="l00466" name="l00466"></a><span class="lineno">  466</span><span class="comment">/// @param NAME String literal used as the wizard&#39;s type-id.</span></div>
+<div class="line"><a id="l00467" name="l00467"></a><span class="lineno">  467</span><span class="comment">// clang-format off -- public macro surface; see CONTRIBUTING.md, &quot;Formatting/linting&quot;.</span></div>
+<div class="foldopen" id="foldopen00468" data-start="" data-end="">
+<div class="line"><a id="l00468" name="l00468"></a><span class="lineno"><a class="line" href="../../d0/d67/flows_8hpp.html#accf4b366d4b02baaa3c465c499700c1d">  468</a></span><span class="preprocessor">#define BRIDGE_REGISTER_WIZARD(W, NAME)                                      \</span></div>
+<div class="line"><a id="l00469" name="l00469"></a><span class="lineno">  469</span><span class="preprocessor">    template &lt;&gt;                                                              \</span></div>
+<div class="line"><a id="l00470" name="l00470"></a><span class="lineno">  470</span><span class="preprocessor">    struct morph::flows::WizardTraits&lt;W&gt; {                                   \</span></div>
+<div class="line"><a id="l00471" name="l00471"></a><span class="lineno">  471</span><span class="preprocessor">        static constexpr std::string_view typeId() noexcept { return NAME; } \</span></div>
+<div class="line"><a id="l00472" name="l00472"></a><span class="lineno">  472</span><span class="preprocessor">    };</span></div>
 </div>
-<div class="line"><a id="l00469" name="l00469"></a><span class="lineno">  469</span><span class="comment">// clang-format on</span></div>
+<div class="line"><a id="l00473" name="l00473"></a><span class="lineno">  473</span><span class="comment">// clang-format on</span></div>
 <div class="ttc" id="achoice_8hpp_html_ab910f400a845e37456104830038b5c88"><div class="ttname"><a href="../../d1/d8b/choice_8hpp.html#ab910f400a845e37456104830038b5c88">morph::forms::FixedString</a></div><div class="ttdeci">::morph::detail::FixedString&lt; N &gt; FixedString</div><div class="ttdoc">A structural, NTTP-capable compile-time string (for naming the options action and its value/label res...</div><div class="ttdef"><b>Definition</b> <a href="../../d1/d8b/choice_8hpp_source.html#l00065">choice.hpp:65</a></div></div>
-<div class="ttc" id="aclassmorph_1_1bridge_1_1BridgeHandler_html"><div class="ttname"><a href="../../d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html">morph::bridge::BridgeHandler</a></div><div class="ttdoc">RAII wrapper that binds a single model type to a Bridge.</div><div class="ttdef"><b>Definition</b> <a href="../../d6/d1e/bridge_8hpp_source.html#l02662">bridge.hpp:2662</a></div></div>
+<div class="ttc" id="aclassmorph_1_1bridge_1_1BridgeHandler_html"><div class="ttname"><a href="../../d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html">morph::bridge::BridgeHandler</a></div><div class="ttdoc">RAII wrapper that binds a single model type to a Bridge.</div><div class="ttdef"><b>Definition</b> <a href="../../d6/d1e/bridge_8hpp_source.html#l02665">bridge.hpp:2665</a></div></div>
 <div class="ttc" id="aclassmorph_1_1flows_1_1FlowSession_html"><div class="ttname"><a href="../../d1/d5c/classmorph_1_1flows_1_1FlowSession.html">morph::flows::FlowSession</a></div><div class="ttdoc">Sequences an ordered list of registered actions (Steps...) as one multi-step flow sharing captured va...</div><div class="ttdef"><b>Definition</b> <a href="#l00153">flows.hpp:153</a></div></div>
 <div class="ttc" id="aclassmorph_1_1flows_1_1FlowSession_html_a15245d500bf9ac9c384f7e849cdf0366"><div class="ttname"><a href="../../d1/d5c/classmorph_1_1flows_1_1FlowSession.html#a15245d500bf9ac9c384f7e849cdf0366">morph::flows::FlowSession::~FlowSession</a></div><div class="ttdeci">~FlowSession()</div><div class="ttdoc">Stops every callback this session installed from being delivered.</div><div class="ttdef"><b>Definition</b> <a href="#l00204">flows.hpp:204</a></div></div>
 <div class="ttc" id="aclassmorph_1_1flows_1_1FlowSession_html_a29dd07a64f9bdb1ad3e537db4e1d30f7"><div class="ttname"><a href="../../d1/d5c/classmorph_1_1flows_1_1FlowSession.html#a29dd07a64f9bdb1ad3e537db4e1d30f7">morph::flows::FlowSession::back</a></div><div class="ttdeci">bool back()</div><div class="ttdoc">Returns to the previous step. Its draft — this session&#39;s own std::get&lt;A&gt;(_drafts) slot,...</div><div class="ttdef"><b>Definition</b> <a href="#l00285">flows.hpp:285</a></div></div>
@@ -642,8 +646,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/d67/flows_8
 <div class="ttc" id="astructmorph_1_1flows_1_1Wizard_html_a0934ffb865cabd73e624f3b77e3a902f"><div class="ttname"><a href="../../d6/d94/structmorph_1_1flows_1_1Wizard.html#a0934ffb865cabd73e624f3b77e3a902f">morph::flows::Wizard::steps</a></div><div class="ttdeci">std::tuple&lt; Steps... &gt; steps</div><div class="ttdoc">Tuple of this wizard&#39;s ordered WizardStep&lt;...&gt; types.</div><div class="ttdef"><b>Definition</b> <a href="#l00082">flows.hpp:82</a></div></div>
 <div class="ttc" id="astructmorph_1_1flows_1_1Wizard_html_a5bd5e3a256370005d744004ac8a7c054"><div class="ttname"><a href="../../d6/d94/structmorph_1_1flows_1_1Wizard.html#a5bd5e3a256370005d744004ac8a7c054">morph::flows::Wizard::title</a></div><div class="ttdeci">static constexpr std::string_view title() noexcept</div><div class="ttdoc">The wizard&#39;s display title.</div><div class="ttdef"><b>Definition</b> <a href="#l00086">flows.hpp:86</a></div></div>
 <div class="ttc" id="astructmorph_1_1forms_1_1Bind_html"><div class="ttname"><a href="../../d6/dd1/structmorph_1_1forms_1_1Bind.html">morph::forms::Bind</a></div><div class="ttdoc">One field -&gt; &quot;&lt;ActionTypeId&gt;.&lt;field&gt;&quot; prefill binding declared on a wizard step or an unordered secti...</div><div class="ttdef"><b>Definition</b> <a href="../../d3/d3d/session__common_8hpp_source.html#l00036">session_common.hpp:36</a></div></div>
-<div class="ttc" id="astructmorph_1_1model_1_1ActionTraits_html"><div class="ttname"><a href="../../d5/d09/structmorph_1_1model_1_1ActionTraits.html">morph::model::ActionTraits</a></div><div class="ttdoc">Traits specialisation that maps an action type to its id, JSON codec, and result type.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/da2/registry_8hpp_source.html#l00051">registry.hpp:51</a></div></div>
-<div class="ttc" id="astructmorph_1_1model_1_1ActionValidator_html_a3741692227c70903fcc7fa93011f636d"><div class="ttname"><a href="../../d5/d92/structmorph_1_1model_1_1ActionValidator.html#a3741692227c70903fcc7fa93011f636d">morph::model::ActionValidator::ready</a></div><div class="ttdeci">static constexpr bool ready(const Action &amp;action)</div><div class="ttdoc">Returns true if the action is in a state that should be executed.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/da2/registry_8hpp_source.html#l00269">registry.hpp:269</a></div></div>
+<div class="ttc" id="astructmorph_1_1model_1_1ActionTraits_html"><div class="ttname"><a href="../../d5/d09/structmorph_1_1model_1_1ActionTraits.html">morph::model::ActionTraits</a></div><div class="ttdoc">Traits specialisation that maps an action type to its id, JSON codec, and result type.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/da2/registry_8hpp_source.html#l00052">registry.hpp:52</a></div></div>
+<div class="ttc" id="astructmorph_1_1model_1_1ActionValidator_html_a3741692227c70903fcc7fa93011f636d"><div class="ttname"><a href="../../d5/d92/structmorph_1_1model_1_1ActionValidator.html#a3741692227c70903fcc7fa93011f636d">morph::model::ActionValidator::ready</a></div><div class="ttdeci">static constexpr bool ready(const Action &amp;action)</div><div class="ttdoc">Returns true if the action is in a state that should be executed.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/da2/registry_8hpp_source.html#l00270">registry.hpp:270</a></div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->

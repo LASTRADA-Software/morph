@@ -1,5 +1,9 @@
 var NAVTREEINDEX39 =
 {
+"d9/d26/structmorph_1_1ui_1_1TourStep.html#a96de05ff4dedccfdcfd8556b4d082e6c":[3,0,0,28,489,3],
+"d9/d26/structmorph_1_1ui_1_1TourStep.html#a98f5ed6cbefec143f76bc13a12b92aed":[1,0,0,1,488,6],
+"d9/d26/structmorph_1_1ui_1_1TourStep.html#a98f5ed6cbefec143f76bc13a12b92aed":[3,0,0,28,489,6],
+"d9/d26/structmorph_1_1ui_1_1TourStep.html#aaa0dc35d943e12f635ffb749c59c4a60":[1,0,0,1,488,5],
 "d9/d26/structmorph_1_1ui_1_1TourStep.html#aaa0dc35d943e12f635ffb749c59c4a60":[3,0,0,28,489,5],
 "d9/d26/structmorph_1_1ui_1_1TourStep.html#aee3e576c1b24a601fd8d7f60d9b6518f":[1,0,0,1,488,2],
 "d9/d26/structmorph_1_1ui_1_1TourStep.html#aee3e576c1b24a601fd8d7f60d9b6518f":[3,0,0,28,489,2],
@@ -36,8 +40,8 @@ var NAVTREEINDEX39 =
 "d9/d37/structmorph_1_1client_1_1SignedIn.html":[3,0,0,4,11],
 "d9/d37/structmorph_1_1client_1_1SignedIn.html#a72a970f564bcaa8de94f94f8941e2c42":[3,0,0,4,11,1],
 "d9/d37/structmorph_1_1client_1_1SignedIn.html#a94a787b48a8bfac8581d486b6d696c98":[3,0,0,4,11,0],
-"d9/d37/task__handler_8hpp.html":[4,0,0,1,0,10],
-"d9/d37/task__handler_8hpp_source.html":[4,0,0,1,0,10],
+"d9/d37/task__handler_8hpp.html":[4,0,0,1,0,11],
+"d9/d37/task__handler_8hpp_source.html":[4,0,0,1,0,11],
 "d9/d38/classmorph_1_1ui_1_1CustomScreens.html":[1,0,0,1,104],
 "d9/d38/classmorph_1_1ui_1_1CustomScreens.html":[3,0,0,28,105],
 "d9/d38/classmorph_1_1ui_1_1CustomScreens.html#a27218e378aca9384f7f41026c861fbf2":[1,0,0,1,104,1],
@@ -245,9 +249,5 @@ var NAVTREEINDEX39 =
 "d9/d67/structmorph_1_1journal_1_1OutboxRelay.html#a1248cb453951d71a0c28c7b3e5babf9c":[3,0,0,11,6,0],
 "d9/d67/structmorph_1_1journal_1_1OutboxRelay.html#a46bff3ee88485624fe3b6c9184ad0906":[3,0,0,11,6,1],
 "d9/d67/structmorph_1_1journal_1_1OutboxRelay.html#aa4f2dfc347046bc44cf96ef998242c18":[3,0,0,11,6,2],
-"d9/d67/structmorph_1_1journal_1_1OutboxRelay.html#ae687340d723cfe17f30f8443ce5b2570":[3,0,0,11,6,3],
-"d9/d6d/control__shape_8hpp.html":[4,0,0,15,17],
-"d9/d6d/control__shape_8hpp.html#a089a8995877925916f7383f8b51199db":[1,0,0,1,998],
-"d9/d6d/control__shape_8hpp.html#a1ab05ac223439db56fb691d1e198cf3f":[1,0,0,1,999],
-"d9/d6d/control__shape_8hpp.html#a2d01876965c239acf2cfcf37fe4c7319":[1,0,0,1,704]
+"d9/d67/structmorph_1_1journal_1_1OutboxRelay.html#ae687340d723cfe17f30f8443ce5b2570":[3,0,0,11,6,3]
 };

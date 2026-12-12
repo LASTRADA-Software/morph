@@ -16,6 +16,7 @@ var classmorph_1_1reactive_1_1detail_1_1RuntimeCore =
     [ "lastFlushEffects", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#ae8e166a60e2e816bec99baaf09be5c39", null ],
     [ "maxFlushEffects", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#a48b6da0df0a946711d947432c8f1840e", null ],
     [ "endBatch", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#a07e2c63092fab12323b6bf4ec5db5829", null ],
+    [ "noteSourceWrite", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#a6e0eaa82c02dec08a91a7d64800e26e9", null ],
     [ "enqueue", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#a4a6c24f3c92f5bc7a63d72df366b09e3", null ],
     [ "requestFlush", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#a85ee7940f50d83a86f74f1323ad9f5ff", null ],
     [ "flush", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#ad54b4904e33087b18fdd54a58f3cfffa", null ],

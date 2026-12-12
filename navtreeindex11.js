@@ -1,5 +1,7 @@
 var NAVTREEINDEX11 =
 {
+"d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html#a5c0cbb5b3137f303c340afe130bd5d42":[3,0,0,28,85,1],
+"d2/df5/qt__quick_2inspector_8hpp.html":[4,0,0,8,5],
 "d2/df5/qt__quick_2inspector_8hpp_source.html":[4,0,0,8,5],
 "d2/df5/structmorph_1_1ui_1_1detail_1_1IsSlotBinding_3_01SlotBinding_3_01F_01_4_01_4.html":[1,0,0,1,0,24],
 "d2/df5/structmorph_1_1ui_1_1detail_1_1IsSlotBinding_3_01SlotBinding_3_01F_01_4_01_4.html":[3,0,0,28,2,26],
@@ -247,7 +249,5 @@ var NAVTREEINDEX11 =
 "d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ab7671a2522e1733d817ef44a4bda45c1":[3,0,0,28,253,1],
 "d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ae6d4626954cc74042bf0b9b4f57a376d":[1,0,0,1,252,0],
 "d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ae6d4626954cc74042bf0b9b4f57a376d":[3,0,0,28,253,0],
-"d3/d4e/structmorph_1_1ui_1_1chat_1_1ChatOptions.html":[3,0,0,28,1,5],
-"d3/d4e/structmorph_1_1ui_1_1chat_1_1ChatOptions.html#a029210c3527b886212dd1aa90ab2e63e":[3,0,0,28,1,5,11],
-"d3/d4e/structmorph_1_1ui_1_1chat_1_1ChatOptions.html#a0523aeb9740cf7e7fbb2944ce968ce14":[3,0,0,28,1,5,4]
+"d3/d4e/structmorph_1_1ui_1_1chat_1_1ChatOptions.html":[3,0,0,28,1,5]
 };

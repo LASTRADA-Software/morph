@@ -1,5 +1,6 @@
 var NAVTREEINDEX1 =
 {
+"d0/d4d/author__forms_8hpp.html":[4,0,0,15,5],
 "d0/d4d/author__forms_8hpp_source.html":[4,0,0,15,5],
 "d0/d4d/structmorph_1_1ui_1_1InboxEntry.html":[1,0,0,1,215],
 "d0/d4d/structmorph_1_1ui_1_1InboxEntry.html":[3,0,0,28,216],
@@ -248,6 +249,5 @@ var NAVTREEINDEX1 =
 "d0/dab/bundle_8hpp.html#a6509c9f7d0ea4af3ac00bde1e8dce023":[1,0,0,1,972],
 "d0/dab/bundle_8hpp.html#a6842a1284dce80c3bd277be9baec8d06":[1,0,0,1,0,90],
 "d0/dab/bundle_8hpp.html#a6ba3f22aefba7ea3a281df53069e09ad":[1,0,0,1,667],
-"d0/dab/bundle_8hpp.html#a6c8d5a7df6ac8480f75e31066d609856":[1,0,0,1,0,92],
-"d0/dab/bundle_8hpp.html#a6d7521f837bdcd48dccbf5cbdfa267aa":[1,0,0,1,672]
+"d0/dab/bundle_8hpp.html#a6c8d5a7df6ac8480f75e31066d609856":[1,0,0,1,0,92]
 };

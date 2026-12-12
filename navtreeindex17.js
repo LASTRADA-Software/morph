@@ -1,5 +1,7 @@
 var NAVTREEINDEX17 =
 {
+"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a7e3e607a55aea8a1a4fcaf3b225dbf51":[1,0,0,1,401,2],
+"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a7e3e607a55aea8a1a4fcaf3b225dbf51":[3,0,0,28,402,2],
 "d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#abcf2b4223c5b8af6644055652bbeaa10":[1,0,0,1,401,0],
 "d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#abcf2b4223c5b8af6644055652bbeaa10":[3,0,0,28,402,0],
 "d4/d7e/structmorph_1_1forms_1_1FieldSpan.html":[3,0,0,10,31],
@@ -247,7 +249,5 @@ var NAVTREEINDEX17 =
 "d4/db8/structmorph_1_1ui_1_1GridOptions.html#ad4744282e4e1a77047c3d4d1f8e6089e":[3,0,0,28,186,4],
 "d4/db9/structmorph_1_1table_1_1ColumnLevel.html":[3,0,0,24,20],
 "d4/db9/structmorph_1_1table_1_1ColumnLevel.html#a3e413b82fead03385fb07df125f46285":[3,0,0,24,20,0],
-"d4/db9/structmorph_1_1table_1_1ColumnLevel.html#a89e2c32ab262d7b493a053a524f998e5":[3,0,0,24,20,1],
-"d4/dbd/classmorph_1_1ui_1_1SummaryRows.html":[1,0,0,1,421],
-"d4/dbd/classmorph_1_1ui_1_1SummaryRows.html":[3,0,0,28,422]
+"d4/db9/structmorph_1_1table_1_1ColumnLevel.html#a89e2c32ab262d7b493a053a524f998e5":[3,0,0,24,20,1]
 };

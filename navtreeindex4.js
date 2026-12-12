@@ -1,5 +1,6 @@
 var NAVTREEINDEX4 =
 {
+"d1/d0f/structmorph_1_1ui_1_1author_1_1CollapsibleOptions.html#ae11da89a129689583af1a87ff6f50e25":[3,0,0,28,0,80,1],
 "d1/d10/structmorph_1_1ui_1_1ColorInput.html":[1,0,0,1,67],
 "d1/d10/structmorph_1_1ui_1_1ColorInput.html":[3,0,0,28,68],
 "d1/d10/structmorph_1_1ui_1_1ColorInput.html#a1e628bcef014bd0cc3ff3e801b3490cb":[1,0,0,1,67,6],
@@ -248,6 +249,5 @@ var NAVTREEINDEX4 =
 "d1/d44/structmorph_1_1table_1_1FitReport.html#a8d47fde4c9f19f016bda5d6863f40a60":[3,0,0,24,44,0],
 "d1/d49/structmorph_1_1ui_1_1RowRecord.html":[1,0,0,1,346],
 "d1/d49/structmorph_1_1ui_1_1RowRecord.html":[3,0,0,28,347],
-"d1/d49/structmorph_1_1ui_1_1RowRecord.html#a0053b4d040061ef34017af7906ffd2a1":[1,0,0,1,346,0],
-"d1/d49/structmorph_1_1ui_1_1RowRecord.html#a0053b4d040061ef34017af7906ffd2a1":[3,0,0,28,347,0]
+"d1/d49/structmorph_1_1ui_1_1RowRecord.html#a0053b4d040061ef34017af7906ffd2a1":[1,0,0,1,346,0]
 };

@@ -1,5 +1,6 @@
 var NAVTREEINDEX10 =
 {
+"d2/d9f/structmorph_1_1ui_1_1GridFocus.html#ae8f867d133bc5bc54b0d62058d0376f2":[3,0,0,28,185,3],
 "d2/da3/table__state_8hpp.html":[4,0,0,15,66],
 "d2/da3/table__state_8hpp.html#a0bd815a0b3119b0fff71a9a4b3f096b0":[1,0,0,1,630],
 "d2/da3/table__state_8hpp.html#a0bd815a0b3119b0fff71a9a4b3f096b0a4351cfebe4b61d8aa5efa1d020710005":[1,0,0,1,630,4],
@@ -42,6 +43,7 @@ var NAVTREEINDEX10 =
 "d2/db7/classmorph_1_1table_1_1detail_1_1ScopedSnapshot.html#aa800922db44608f5c428b9de78334f68":[3,0,0,24,0,27,1],
 "d2/db7/classmorph_1_1table_1_1detail_1_1ScopedSnapshot.html#ac04349d62d01ea518da5f34fd29705c7":[3,0,0,24,0,27,0],
 "d2/dbf/structmorph_1_1ui_1_1author_1_1detail_1_1IsHandle.html":[3,0,0,28,0,0,6],
+"d2/dc0/saturating__deadline_8hpp_source.html":[4,0,0,1,0,9],
 "d2/dc0/structmorph_1_1ui_1_1Dialog.html":[1,0,0,1,123],
 "d2/dc0/structmorph_1_1ui_1_1Dialog.html":[3,0,0,28,124],
 "d2/dc0/structmorph_1_1ui_1_1Dialog.html#a1e9a48cad6e318f8c03409c5a7b43b50":[1,0,0,1,123,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX10 =
 "d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html":[3,0,0,28,85],
 "d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html#a1f8e2244e387b77cf6136a080ef636f2":[1,0,0,1,84,0],
 "d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html#a1f8e2244e387b77cf6136a080ef636f2":[3,0,0,28,85,0],
-"d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html#a5c0cbb5b3137f303c340afe130bd5d42":[1,0,0,1,84,1],
-"d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html#a5c0cbb5b3137f303c340afe130bd5d42":[3,0,0,28,85,1],
-"d2/df5/qt__quick_2inspector_8hpp.html":[4,0,0,8,5]
+"d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html#a5c0cbb5b3137f303c340afe130bd5d42":[1,0,0,1,84,1]
 };

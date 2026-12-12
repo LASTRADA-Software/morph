@@ -20,6 +20,7 @@ var classmorph_1_1forms_1_1FieldState =
     [ "readonly", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a965dc3c2928e06602b1b85f43fb1f348", null ],
     [ "required", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a9631da126e1ad7681839e7e459a0e468", null ],
     [ "blank", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a917e492d410dcca26ecfd16246f4b56b", null ],
+    [ "sendsEmpty", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a499463af96ab28f089a8a11668389857", null ],
     [ "ruleOperand", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a051db3d93842ecd9dc38c06747f929fe", null ],
     [ "options", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a286720a0eeb4ca7ee5f9bd37bdae4eaf", null ],
     [ "narrowOptions", "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a312becd4376af5c5e455009fc3e0f1f5", null ],
