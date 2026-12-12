@@ -603,3 +603,22 @@ TEST_CASE("values: a property's bound beside a $ref to a wide integer is the one
     CHECK(error(morph::forms::encodeScalar(wide, "9007199254740992", 0, plainContext())) == "below-minimum");
     CHECK(json(morph::forms::encodeScalar(wide, "9007199254740993", 0, plainContext())) == "9007199254740993");
 }
+
+// The conversion into a unit is exact or nothing: a value it would carry past the exact range decodes blank rather
+// than wrapping, and so does a unit with no factor.
+TEST_CASE("values: a Quantity decoded into another unit converts its exact value, or is blank beyond the exact range",
+          "[forms-engine][values][units]") {
+    FieldSpec mass = field(kMass, kMassDefs);
+    auto const decode = [&](std::string_view wire, std::size_t unit) {
+        auto const dom = engine::parseJson(wire);
+        REQUIRE(dom.has_value());
+        return morph::forms::decodeScalar(mass, *dom, plainContext(), std::nullopt, unit);
+    };
+    CHECK(decode(R"({"num":26505002,"den":10000,"dp":3})", 1) == "2650500.2");  // grams, at their one place
+    CHECK(decode(R"({"num":26505002,"den":10000,"dp":3})", 2) == "2.6505");     // tonnes, at their four
+    CHECK(decode(R"({"num":26505002,"den":10000,"dp":3})", 0) == "2650.500");   // the canonical unit, at its three
+    CHECK(decode(R"({"num":26505002,"den":10000,"dp":3})", 9) == "2650.500");   // no such unit: the canonical one
+    CHECK(decode(R"({"num":9223372036854775807,"den":1,"dp":3})", 1).empty());
+    mass.units.at(1).num = 0;
+    CHECK(decode(R"({"num":1,"den":1,"dp":3})", 1).empty());
+}

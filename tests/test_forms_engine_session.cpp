@@ -1228,3 +1228,22 @@ TEST_CASE("FormSession: a prefilled string array is submitted unchanged when ano
     REQUIRE(form->body().has_value());
     CHECK(*form->body() == R"({"tags":["Smith, John",""," padded ","\"quoted\""],"n":2})");
 }
+
+// The record's value is read in the unit the draft is in, from its exact value: rounding it to the canonical unit's
+// places first would lose the digits the entry unit shows, and the saved field would take the rounded value.
+TEST_CASE("FormSession: an automatic form's saved field in a finer unit keeps its text when the record echoes it",
+          "[forms-engine][session][units]") {
+    Harness harness;
+    auto const form = harness.session("Probe", kProbe);
+    harness.type(*form, "slot", "4");
+    harness.type(*form, "when", "2026-07-05T14:30");
+    form->field("mass").switchUnit(1);
+    harness.settle();
+    harness.type(*form, "mass", "2650500.2");  // grams, one place: finer than the kilograms' three
+    REQUIRE(form->successCount() == 1);
+    CHECK(form->body() == R"({"slot":4,"mass":{"num":26505002,"den":10000,"dp":3},"when":"2026-07-05T14:30:00Z"})");
+    form->refill(R"({"slot":4,"mass":{"num":26505002,"den":10000,"dp":3},"when":"2026-07-05T14:30:00Z"})");
+    harness.settle();
+    CHECK(form->field("mass").text().peek() == "2650500.2");
+    CHECK(form->field("mass").unit().peek() == 1);
+}

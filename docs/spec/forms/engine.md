@@ -181,8 +181,11 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
 display zone. An `Array` shows `number` items in the locale and joins items with the separator it reads, and quotes exactly the
 text items that need it (an empty item, one holding the separator, one
 starting with a quote, one with leading or trailing spaces), so every array of the item type decodes to a draft that
-encodes back to the same array. `convertDraft` converts a draft between units exactly, rounding half away from zero to the target's
-decimals. `parseOptions` reads option rows: the reply if it is an array, else its first array member; values keep
+encodes back to the same array. A Quantity decodes into a unit (`decodeScalar`'s `unit`): the exact wire value is converted to it and
+rounded once, half away from zero, to the unit's own places, never first rounded to the canonical unit's. A load
+into a non-canonical entry unit, and the comparison of a saved field with the record's value (below), read it that
+way, so a value typed in a finer unit than the canonical one loads, and saves, unchanged. `convertDraft` converts a
+draft between units exactly, rounding half away from zero to the target's decimals. `parseOptions` reads option rows: the reply if it is an array, else its first array member; values keep
 every digit.
 
 ## FormSession
