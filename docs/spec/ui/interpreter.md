@@ -916,7 +916,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   the table: its commit sends through the model alias's calls, never as a run of the session, so the table's own
   edits make no row busy, one call per `CellEdit` cell and one per `RowEdit` action with every cell of the request
   it edits; a reply's `errors` member, a `FailedRow` of the row or a failure's sentence refuses the cells it names,
-  and a success whose `ChangedRows` does not name the row counts the row as fetched at once. A changed row's `from`
+  and of a commit sent as several calls an error that names none of a call's cells refuses each of that call's cells
+  by name, never a cell another call saved. A success whose `ChangedRows` does not name the row counts the row as fetched at once. A changed row's `from`
   moves the rows' and the drafts' keys, as a mutation's does, and a keyed refetch that finds a row gone drops its
   drafts (`WindowRows::onRowsAbsent`). `editMode` (`cell`, the default, or `row`) chooses when a row's edits are sent;
   `enterMoves` and `walk` give the walk, which follows the layout's visible columns. The grid's refusals reach the

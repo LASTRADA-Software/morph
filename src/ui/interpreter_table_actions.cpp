@@ -791,17 +791,19 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
     };
     std::string const record = model.modelType + "." + model.id;
     for (Call const& call : calls) {
-        // A refusal that names no cell is this call's cells': a request of several calls settles as one, and another
-        // call's cells may have been saved.
-        auto const unnamed = [settling, names = calls.size() > 1 ? call.names : std::vector<std::string>{}](
-                                 std::string const& message) {
-            if (names.empty()) {
-                settling->errors.push_back(table::FieldError{.column = {}, .message = message});
-            }
-            for (std::string const& name : names) {
-                settling->errors.push_back(table::FieldError{.column = name, .message = message});
-            }
-        };
+        // A refusal is this call's cells': a request of several calls settles as one, and another call's cells may
+        // have been saved, so a refusal that names none of this call's cells (a field error of another name, a failed
+        // row, a failure's sentence) is put on each of them by name rather than reaching every cell of the row.
+        auto const unnamed =
+            [settling, names = calls.size() > 1 ? call.names : std::vector<std::string>{}](table::FieldError error) {
+                if (names.empty() || std::ranges::contains(names, error.column)) {
+                    settling->errors.push_back(std::move(error));
+                    return;
+                }
+                for (std::string const& name : names) {
+                    settling->errors.push_back(table::FieldError{.column = name, .message = error.message});
+                }
+            };
         model.calls(call.action, call.body)
             .then(model.scope,
                   [&core, &model, settling, finish, unnamed, record, action = call.action](std::string const& text) {
@@ -809,7 +811,9 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
                       Value const reply = json ? valueFromJson(*json).value_or(Value{}) : Value{};
                       std::vector<table::FieldError> errors = editErrorsOf(reply);
                       if (!errors.empty()) {
-                          std::ranges::move(errors, std::back_inserter(settling->errors));
+                          for (table::FieldError& error : errors) {
+                              unnamed(std::move(error));
+                          }
                           finish();
                           return;
                       }
@@ -819,7 +823,7 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
                           ChangedRowsValue const changed = changedRowsOf(reply, *info, record);
                           for (table::FailedRow const& failed : changed.failed) {
                               if (failed.key == settling->row) {
-                                  unnamed(failed.message);
+                                  unnamed(table::FieldError{.column = {}, .message = failed.message});
                               }
                           }
                           std::vector<std::pair<Key, Key>> moves;
@@ -842,7 +846,7 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
                       finish();
                   })
             .onError(model.scope, [finish, unnamed](std::exception_ptr const& error) {
-                unnamed(editFailureOf(error));
+                unnamed(table::FieldError{.column = {}, .message = editFailureOf(error)});
                 finish();
             });
     }
