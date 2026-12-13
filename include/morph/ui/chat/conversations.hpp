@@ -47,6 +47,10 @@ struct ChatLimits {
     std::size_t maxMessagesPerConversation = 200;
     /// @brief The longest text one turn may carry.
     std::size_t maxTextBytes = std::size_t{64} * 1024;
+    /// @brief The most a turn may say about where the person is: its screen id, identity, title and params, and each
+    ///        model's path, alias, type and primary key with 8 bytes for its instance id, together. All of it goes
+    ///        into the system text on every round, so it is bounded like the text.
+    std::size_t maxContextBytes = std::size_t{32} * 1024;
     /// @brief The most of one tool's result the model is given; past it the result is cut, and the model told.
     std::size_t maxToolResultBytes = std::size_t{64} * 1024;
     /// @brief The most one conversation holds; past it the oldest messages are dropped. Without it, one large result
@@ -167,8 +171,10 @@ private:
         return bytes;
     }
 
-    // Past a bound the oldest go, then whatever would leave the history starting with anything but something a person
-    // said: a provider refuses a history that opens with a reply, or with a result whose call is gone.
+    // Past a bound the oldest go. Then, on every append, whatever would leave the history starting with anything but
+    // something a person said goes too: a provider refuses a history that opens with a reply, or with a result whose
+    // call is gone. Every append and not only one that crossed a bound, because a turn whose own messages pass the
+    // byte bound loses its first message part way, and the rest of it is appended after that trim.
     void trim(std::vector<Message>& messages) const {
         std::size_t bytes = 0;
         for (Message const& message : messages) {
@@ -180,12 +186,12 @@ private:
             bytes -= bytesOf(messages.at(drop));
             ++drop;
         }
-        if (drop == 0) {
-            return;
-        }
         messages.erase(messages.begin(), messages.begin() + static_cast<std::ptrdiff_t>(drop));
         auto const start = std::ranges::find_if(
             messages, [](Message const& message) { return message.role == "user" && message.results.empty(); });
+        if (drop == 0 && start == messages.begin()) {
+            return;
+        }
         messages.erase(messages.begin(), start);
         // A provider's opaque parts are valid only in the conversation that produced them, and this edited it.
         for (Message& message : messages) {

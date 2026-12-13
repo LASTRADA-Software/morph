@@ -193,10 +193,12 @@ TEST_CASE("BackendRig::Socket threads a custom QtWebSocketServerConfig through t
 
     REQUIRE(morph::ladder::testkit::awaitQt(handler.execute(RigBlobAction{std::string(16, 'x')})) == 16);
 
-    // If the config were silently dropped (the pre-extension behavior), this
-    // 64 KiB frame would sail through the default 8 MiB cap and resolve with
-    // its own size instead of rejecting.
-    REQUIRE_THROWS_WITH(morph::ladder::testkit::awaitQt(handler.execute(RigBlobAction{std::string(64 * 1024, 'x')})),
+    // If the config were silently dropped, this frame would sail through the
+    // default 8 MiB cap and resolve with its own size instead of rejecting.
+    // It is over the cap and under twice it: the server answers a frame in
+    // that band with an err reply naming the cap, while a larger one closes
+    // the connection before it arrives whole.
+    REQUIRE_THROWS_WITH(morph::ladder::testkit::awaitQt(handler.execute(RigBlobAction{std::string(1200, 'x')})),
                         Catch::Matchers::ContainsSubstring("maxMessageBytes"));
 }
 

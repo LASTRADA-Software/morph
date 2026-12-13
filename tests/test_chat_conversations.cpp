@@ -191,3 +191,78 @@ TEST_CASE("what_only_a_provider_reads_counts_towards_the_bound", "[chat][convers
     REQUIRE_FALSE(history.empty());
     CHECK(history.front().text == "two");
 }
+
+namespace {
+
+// Each message's role, and whether it carries results or calls, in order.
+std::string shapeOf(std::vector<chat::Message> const& history) {
+    std::string out;
+    for (chat::Message const& one : history) {
+        out += one.role + (one.results.empty() ? "" : "+results") + (one.calls.empty() ? "" : "+calls") + " ";
+    }
+    return out;
+}
+
+}  // namespace
+
+// One turn's own messages can pass the byte bound. The trim that drops what the person said must not leave the rest of
+// that turn - a call, its results, the reply - opening the history, whichever of them is the one that crossed it, and
+// however many are appended after the crossing.
+TEST_CASE("a_turn_larger_than_the_byte_bound_never_leaves_the_history_opening_with_a_reply_or_a_result",
+          "[chat][conversation]") {
+    auto const now = Clock::now();
+    chat::ConversationKey const key{.principal = "alice", .screenId = "s", .identity = "1"};
+    // 60 bytes said, a 7-byte call, a 3-byte result and a 10-byte reply: 80 bytes.
+    auto const turn = [&](chat::ConversationStore& store) {
+        store.append(key, said(std::string(60, 'a')), now);
+        store.append(key, calling(), now);
+        store.append(key, results(), now);
+        store.append(key, replied("done"), now);
+    };
+    SECTION("a turn at the bound is kept whole") {
+        auto configured = limits();
+        configured.maxConversationBytes = 80;
+        chat::ConversationStore store{configured};
+        turn(store);
+        CHECK(shapeOf(store.history(key, now)) == "user assistant+calls user+results assistant ");
+    }
+    SECTION("a turn one byte past the bound is dropped whole") {
+        auto configured = limits();
+        configured.maxConversationBytes = 79;
+        chat::ConversationStore store{configured};
+        turn(store);
+        CHECK(shapeOf(store.history(key, now)).empty());
+    }
+    SECTION("the round's results pass the bound") {
+        auto configured = limits();
+        configured.maxConversationBytes = 100;
+        chat::ConversationStore store{configured};
+        store.append(key, said(std::string(60, 'a')), now);
+        store.append(key, calling(), now);
+        auto big = results();
+        big.results.front().text = std::string(60, 'r');
+        store.append(key, std::move(big), now);
+        store.append(key, replied("done"), now);
+        CHECK(shapeOf(store.history(key, now)).empty());
+    }
+    SECTION("the call itself passes the bound") {
+        auto configured = limits();
+        configured.maxConversationBytes = 100;
+        chat::ConversationStore store{configured};
+        store.append(key, said(std::string(60, 'a')), now);
+        auto call = calling();
+        call.calls.front().argumentsJson = R"({"text":")" + std::string(40, 'x') + R"("})";
+        store.append(key, std::move(call), now);
+        store.append(key, results(), now);
+        CHECK(shapeOf(store.history(key, now)).empty());
+    }
+    SECTION("the next turn starts the history again") {
+        auto configured = limits();
+        configured.maxConversationBytes = 79;
+        chat::ConversationStore store{configured};
+        turn(store);
+        store.append(key, said("again"), now);
+        store.append(key, replied("yes"), now);
+        CHECK(shapeOf(store.history(key, now)) == "user assistant ");
+    }
+}

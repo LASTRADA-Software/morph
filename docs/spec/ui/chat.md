@@ -39,7 +39,11 @@ event with turn id 0 and drops it. Like a turn's events it is a hint: the client
 A `TurnRequest` describes where the person is, and is a hint about what they mean. It grants nothing, because every
 action it leads to is checked under the envelope's session. Its `title` is the screen's title as the person sees it
 (`DocumentScreenHost::chatContext` reads it from the screen's head), and the system text tells the model that the person
-knows the record by that name, so it speaks of "Sample 16/1" and not of a key or an internal number.
+knows the record by that name, so it speaks of "Sample 16/1" and not of a key or an internal number. The screen id,
+identity, title, params and models all go into the system text on every round, so the server refuses a turn whose context
+is over `ChatLimits::maxContextBytes` (32 KiB), counted as the bytes of those strings and of each model's path, alias, type
+and primary key, with 8 bytes per model for its instance id. That also bounds the schema reads a turn makes, one per
+distinct model type.
 
 **What a turn reports.** A tool call carries the call's arguments (JSON text, cut like a result's short form) and
 whether it ran, in `ToolStep` and in its `tool` event. A round's text is not glued to the last one's: `TurnState::text`
@@ -137,7 +141,9 @@ outside an implementation names a provider. `testing::FakeChatProvider` is a scr
 one name is `anthropic`, over `QNetworkAccessManager` on `owner`'s thread, and `stream` may be called from any thread.
 
 - `model` and `apiKey` have no default. Which model a deployment pays for is the deployer's choice, and the key appears in
-  no log and no chat message.
+  no log and no chat message: a failure's reason, which can carry the provider's own error text from an HTTP error body
+  or a streamed `error` event, has every occurrence of the key replaced with `[redacted]` before it is relayed, as the
+  transcriber does.
 - Requests stream. At the provider's public address they ask for `fallbacks: "default"`, so a request a safety classifier
   declines is rerun on a model suited to that category. At any other `baseUrl` they do not, since a service speaking the
   same format, such as OpenRouter at `https://openrouter.ai/api`, can refuse the whole request for that field. A refusal
@@ -242,13 +248,20 @@ screen with no record has one conversation per principal.
 least recently used goes past `maxConversationsPerPrincipal`. Past `maxMessagesPerConversation` or `maxConversationBytes`
 the oldest messages go,
 along with whatever would leave the history starting with anything but something a person said, since a provider refuses
-a history that opens with a reply or with a result whose call is gone. Nothing survives a restart, and the journal keeps
-what actually changed.
+a history that opens with a reply or with a result whose call is gone. That second step runs on every append, not only
+on one that crossed a bound: a turn whose own messages pass `maxConversationBytes` loses what the person said part way,
+and the call, results and reply it appends after that are dropped as they come, so such a turn leaves nothing. Nothing
+survives a restart, and the journal keeps what actually changed.
 
-A turn adds whole rounds only, a call together with its results, so one stopped part way leaves nothing a provider would
-refuse. What the person said goes in with the first round, so a turn stopped before the model answered leaves no trace: the
-next turn must not read a stopped request as still wanted, since a change applies at once. A turn stopped later keeps what
-it did, because those changes happened.
+A turn adds whole rounds only, a call message together with a result for each of its calls, so nothing is left that a
+provider would refuse. What the person said goes in with the first round, so a turn stopped before the model answered
+leaves no trace: the next turn must not read a stopped request as still wanted, since a change applies at once. A turn
+stopped later keeps what it did, because those changes happened. That includes a turn stopped part way through a round -
+at the call limit, by a tool's `stop`, by a cancel or by its connection closing - once a call of that round started: the
+round is kept with the results that arrived, and each call the turn never heard back from is answered as an error, "the
+turn stopped before this call ran" or, for one that had started, "the turn stopped before this call's result arrived, so
+it may have run". A round none of whose calls started is not kept. `ui-chat-end` drops whatever was kept with the
+conversations.
 
 A tool's result is cut at `maxToolResultBytes`, with a note saying so, so one large list cannot make every later request
 on that record too large. A turn's state shows a short form of each result, so it always fits one envelope.
