@@ -216,7 +216,7 @@ class morph::table::detail::WindowCore&lt; Content &gt;</div><p>The bookkeeping 
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01645">1645</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01647">1647</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a40dc68baa6c92924fd3548aa5dedf213" name="a40dc68baa6c92924fd3548aa5dedf213"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a40dc68baa6c92924fd3548aa5dedf213">&#9670;&#160;</a></span>WindowCore()</h2>
@@ -274,7 +274,7 @@ template&lt;typename Content&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01904">1904</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01906">1906</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -325,7 +325,7 @@ template&lt;typename Content&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The fetches to send. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01661">1661</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01663">1663</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -357,7 +357,7 @@ template&lt;typename Content&gt; </div>
 <p>The fetches in flight for pages outside the range the latest <span class="tt">visible</span> call covered. </p>
 <p>The client cancels them through their stop tokens and tells the window with <span class="tt"><a class="el" href="#a9b3aed50764480ead20e218383a284e9" title="Forgets a fetch the client cancelled; its reply, should one arrive, is ignored.">cancelled</a></span>. </p><dl class="section return"><dt>Returns</dt><dd>The fetches, by page. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01720">1720</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01722">1722</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -394,7 +394,7 @@ template&lt;typename Content&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01732">1732</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01734">1734</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -432,7 +432,7 @@ template&lt;typename Content&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The plan. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01747">1747</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01749">1749</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -464,7 +464,7 @@ template&lt;typename Content&gt; </div>
 <p>Plans the keyed fetch for the events that arrived while a page fetch was in flight. </p>
 <p>The client calls it after each <span class="tt">accept</span>: an event can precede the reply whose rows it concerns. The recorded keys are dropped when no page fetch is in flight, and whenever the plan is <span class="tt">Pages</span>: the invalidation leaves every reply still in flight older than the window, so the refetch that follows covers every recorded key. </p><dl class="section return"><dt>Returns</dt><dd>The plan, by the rules of <span class="tt"><a class="el" href="#a3c63772dd6b1407a2dff20d8e4e3356f" title="Plans the answer to a keyed change of the table&#39;s record.">refresh</a></span>; <span class="tt">Nothing</span> when no key is recorded. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01761">1761</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01763">1763</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -495,7 +495,7 @@ template&lt;typename Content&gt; </div>
 
 <p>Takes a new revision and marks every held page stale. Rows stay shown and fetches stay in flight. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01775">1775</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01777">1777</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -538,7 +538,7 @@ template&lt;typename Content&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when the failure was ignored: its fetch belongs to an earlier query. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01786">1786</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01788">1788</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -569,7 +569,7 @@ template&lt;typename Content&gt; </div>
 
 <p>Drops every page, request, recorded key and error and starts a new query: the sort or filter changed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01797">1797</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01799">1799</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -601,7 +601,7 @@ template&lt;typename Content&gt; </div>
 <p>The current query, which <span class="tt"><a class="el" href="#ae7e52863cda315e8437527ced6690086" title="Drops every page, request, recorded key and error and starts a new query: the sort or filter changed.">reset</a></span> advances. </p>
 <dl class="section return"><dt>Returns</dt><dd>The query's number. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01814">1814</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01816">1816</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -633,7 +633,7 @@ template&lt;typename Content&gt; </div>
 <p>The current revision, which <span class="tt"><a class="el" href="#a63569d60a8b1ef2c581aca7a7fdfe102" title="Takes a new revision and marks every held page stale. Rows stay shown and fetches stay in flight.">invalidate</a></span> advances. </p>
 <dl class="section return"><dt>Returns</dt><dd>The revision's number. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01818">1818</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01820">1820</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -671,7 +671,7 @@ template&lt;typename Content&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Views into the window, valid until it next changes; empty when the row is not held. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01823">1823</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01825">1825</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -703,7 +703,7 @@ template&lt;typename Content&gt; </div>
 <p>The view's total rows, when a page reply of this query reported it. </p>
 <dl class="section return"><dt>Returns</dt><dd>The total. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01834">1834</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01836">1836</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -735,7 +735,7 @@ template&lt;typename Content&gt; </div>
 <p>Whether <span class="tt"><a class="el" href="#a9ec3c825d978813e11b714d8cab0277d" title="The view&#39;s total rows, when a page reply of this query reported it.">total()</a></span> is the count of the view or a lower bound, as the latest page reply that carried a total said. </p>
 <dl class="section return"><dt>Returns</dt><dd>The kind; <span class="tt">Exact</span> while no total is known. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01839">1839</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01841">1841</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -767,7 +767,7 @@ template&lt;typename Content&gt; </div>
 <p>Rows the filter can neither admit nor reject yet, as the latest page reply said. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01843">1843</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01845">1845</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -799,7 +799,7 @@ template&lt;typename Content&gt; </div>
 <p>The order levels with a load wanted or in flight, as the latest page reply said. </p>
 <dl class="section return"><dt>Returns</dt><dd>The levels. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01847">1847</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01849">1849</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -831,7 +831,7 @@ template&lt;typename Content&gt; </div>
 <p>The order levels whose load failed, as the latest page reply said. </p>
 <dl class="section return"><dt>Returns</dt><dd>The levels. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01851">1851</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01853">1853</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -863,7 +863,7 @@ template&lt;typename Content&gt; </div>
 <p>The last error, until a reply clears it. </p>
 <dl class="section return"><dt>Returns</dt><dd>The error, or nothing. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01855">1855</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01857">1857</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -895,7 +895,7 @@ template&lt;typename Content&gt; </div>
 <p>Pages held, complete or in part. </p>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="../../dc/d0f/structmorph_1_1table_1_1Page.html" title="One page of a list action&#39;s reply.">Page</a> count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01859">1859</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01861">1861</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -927,7 +927,7 @@ template&lt;typename Content&gt; </div>
 <p>Whether any page fetch is in flight. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while a page is awaited. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01863">1863</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01865">1865</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -959,7 +959,7 @@ template&lt;typename Content&gt; </div>
 <p>How many held keys the window remembers a keyed fetch for; never more than the rows it holds once a reply has been accepted, whatever the number of events. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01868">1868</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01870">1870</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1016,7 +1016,7 @@ template&lt;typename Fill&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> when the reply was ignored. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01925">1925</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l01927">1927</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1073,7 +1073,7 @@ template&lt;typename Replace&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The view rows replaced, ascending. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02005">2005</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02007">2007</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1111,7 +1111,7 @@ template&lt;typename Content&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The page, or null. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02079">2079</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02081">2081</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1149,7 +1149,7 @@ template&lt;typename Content&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when it is among the columns shown now. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02093">2093</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02095">2095</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1187,7 +1187,7 @@ template&lt;typename Content&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The call's stamp; 0 when no call named it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02100">2100</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02102">2102</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1219,7 +1219,7 @@ template&lt;typename Content&gt; </div>
 <p>Rows per page. </p>
 <dl class="section return"><dt>Returns</dt><dd>The page size. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02107">2107</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02109">2109</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -1251,7 +1251,7 @@ template&lt;typename Content&gt; </div>
 <p>Columns a page holds at most. </p>
 <dl class="section return"><dt>Returns</dt><dd>The bound. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02111">2111</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l02113">2113</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

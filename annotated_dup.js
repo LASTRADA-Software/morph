@@ -196,6 +196,9 @@ var annotated_dup =
         [ "SerializationError", "d6/d23/structmorph_1_1journal_1_1SerializationError.html", null ],
         [ "SessionLog", "da/d23/classmorph_1_1journal_1_1SessionLog.html", "da/d23/classmorph_1_1journal_1_1SessionLog" ]
       ] ],
+      [ "json", null, [
+        [ "EscapingWriteOpts", "dc/dac/structmorph_1_1json_1_1EscapingWriteOpts.html", "dc/dac/structmorph_1_1json_1_1EscapingWriteOpts" ]
+      ] ],
       [ "log", null, [
         [ "ScopedLoggerOverride", "d2/da9/classmorph_1_1log_1_1ScopedLoggerOverride.html", "d2/da9/classmorph_1_1log_1_1ScopedLoggerOverride" ]
       ] ],

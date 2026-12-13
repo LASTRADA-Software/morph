@@ -174,6 +174,7 @@ var hierarchy =
     [ "morph::journal::OutboxRelayResult", "d8/da5/structmorph_1_1journal_1_1OutboxRelayResult.html", null ],
     [ "morph::journal::PayloadMigrationRegistry", "dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html", null ],
     [ "morph::journal::ScopedActionLog", "de/d66/classmorph_1_1journal_1_1ScopedActionLog.html", null ],
+    [ "morph::json::EscapingWriteOpts", "dc/dac/structmorph_1_1json_1_1EscapingWriteOpts.html", null ],
     [ "morph::log::ScopedLoggerOverride", "d2/da9/classmorph_1_1log_1_1ScopedLoggerOverride.html", null ],
     [ "morph::math::DecimalPlaces", "da/d03/structmorph_1_1math_1_1DecimalPlaces.html", null ],
     [ "morph::math::Denominator", "de/d17/structmorph_1_1math_1_1Denominator.html", null ],
