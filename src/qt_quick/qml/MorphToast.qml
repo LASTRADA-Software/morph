@@ -6,23 +6,40 @@ import QtQuick.Layouts
 
 // A passive, transient message near a corner of the window: never modal, never dims, never takes focus, and
 // dismisses only on its own timer. `show` always restarts the timer and updates the message, whether or not the
-// toast is already on-screen.
+// toast is already on-screen, and announces the message to assistive technology: politely, or assertively for an
+// error, so a listener hears it without the focus moving. The timer stands still while the pointer is over the
+// toast and starts again in full when it leaves, so a message being read is not taken away.
 MorphWidget {
     id: root
 
     implicitWidth: 0
     implicitHeight: 0
 
+    // How long the toast stays up once nothing holds it, in ms.
+    property int dismissInterval: 4000
+
     function show(text: string, tone: int): void {
         popup.text = text
         popup.tone = tone
         popup.open()
-        dismissTimer.restart()
+        if (!hover.hovered)
+            dismissTimer.restart()
+        root.announce()
+    }
+
+    // The message, as a live region announces it: assertive for an error (tone 4, `Tone::Err`), polite otherwise.
+    function announce(): void {
+        // `announce` is Qt 6.8's; before it the lookup is undefined and nothing is called.
+        // qmllint disable missing-property
+        if (popup.text === "" || typeof message.Accessible.announce !== "function")
+            return
+        message.Accessible.announce(popup.text, popup.tone === 4 ? Accessible.Assertive : Accessible.Polite)
+        // qmllint enable missing-property
     }
 
     Timer {
         id: dismissTimer
-        interval: 4000
+        interval: root.dismissInterval
         onTriggered: popup.close()
     }
 
@@ -42,6 +59,18 @@ MorphWidget {
             color: Qt.tint(root.scheme.surface, root.toneBgOf(popup.tone))
             border.color: root.toneBorderOf(popup.tone)
             radius: Theme.radiusCard
+
+            // The pointer over the toast holds it: the timer stops, and starts again in full when the pointer leaves.
+            HoverHandler {
+                id: hover
+                objectName: "toastHover"
+                onHoveredChanged: {
+                    if (hover.hovered)
+                        dismissTimer.stop()
+                    else if (popup.opened)
+                        dismissTimer.restart()
+                }
+            }
         }
 
         contentItem: RowLayout {
@@ -58,6 +87,10 @@ MorphWidget {
             }
 
             Label {
+                id: message
+                objectName: "toastMessage"
+                Accessible.role: Accessible.StaticText
+                Accessible.name: popup.text
                 textFormat: Text.PlainText
                 font: Theme.bodyFont
                 text: popup.text

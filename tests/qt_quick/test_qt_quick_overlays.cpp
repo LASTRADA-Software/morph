@@ -3,11 +3,14 @@
 // Dialogs and drawers on the real Qt Quick engine: opened and closed by code without a dismissal, dismissed by
 // Escape or a click outside with one, and holding their content out of reach while closed.
 
+#include <QAccessible>
 #include <QColor>
 #include <QFont>
 #include <QMetaObject>
+#include <QPoint>
 #include <QPointF>
 #include <QQuickItem>
+#include <QString>
 #include <QTest>
 #include <QVariant>
 #include <QVariantList>
@@ -22,6 +25,7 @@
 #include <morph/ui/view.hpp>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "qt_quick/kinds.hpp"
@@ -30,6 +34,7 @@
 namespace ui = morph::ui;
 namespace detail = morph::qt_quick::detail;
 using morph::qt_quick::testing::Scene;
+using namespace Qt::StringLiterals;
 
 TEMPLATE_TEST_CASE("qt_quick overlays: opened and closed by code without a dismissal, dismissed by the user with one",
                    "[qt_quick]", ui::DialogWidget, ui::DrawerWidget) {
@@ -1360,4 +1365,125 @@ TEST_CASE("qt_quick dialog: a body taller than the window keeps its vertical bar
     auto const bars = bodyBarsOf(Scene::itemOf(static_cast<ui::Widget&>(*dialog)));
     REQUIRE(bars.contains(Qt::Vertical));
     CHECK(bars.at(Qt::Vertical)->property("policy").toInt() == Qt::ScrollBarAsNeeded);
+}
+
+namespace {
+
+/// The announcements assistive technology was sent while it is installed: each message with its politeness.
+class Announcements {
+public:
+    // NOLINTBEGIN(cppcoreguidelines-prefer-member-initializer): the handler goes in only once accessibility is on and
+    // there is a list to record into.
+    Announcements() : _was{QAccessible::isActive()} {
+        QAccessible::setActive(true);
+        recording = &_seen;
+        _previous = QAccessible::installUpdateHandler(&Announcements::record);
+    }
+    // NOLINTEND(cppcoreguidelines-prefer-member-initializer)
+    ~Announcements() {
+        QAccessible::installUpdateHandler(_previous);
+        recording = nullptr;
+        QAccessible::setActive(_was);
+    }
+    Announcements(Announcements const&) = delete;
+    Announcements& operator=(Announcements const&) = delete;
+    Announcements(Announcements&&) = delete;
+    Announcements& operator=(Announcements&&) = delete;
+
+    struct Heard {
+        QString message;
+        QAccessible::AnnouncementPoliteness politeness = QAccessible::AnnouncementPoliteness::Polite;
+    };
+
+    [[nodiscard]] std::vector<Heard> const& heard() const noexcept { return _seen; }
+
+private:
+    static void record(QAccessibleEvent* event) {
+        auto const* const announcement = dynamic_cast<QAccessibleAnnouncementEvent const*>(event);
+        if (recording != nullptr && announcement != nullptr) {
+            recording->push_back(Heard{.message = announcement->message(), .politeness = announcement->politeness()});
+        }
+    }
+
+    static inline std::vector<Heard>* recording = nullptr;
+    std::vector<Heard> _seen;
+    QAccessible::UpdateHandler _previous = nullptr;
+    bool _was;
+};
+
+/// The toast's popup: a QObject among the MorphToast item's children.
+QObject& toastPopupOf(ui::ToastWidget const& toast) {
+    QObject* const popup = popupOf(Scene::itemOf(toast));
+    REQUIRE(popup != nullptr);
+    return *popup;
+}
+
+}  // namespace
+
+// Mutation: drop the `announce` call from MorphToast.show (nothing is heard), or announce every tone politely (the
+// error is not assertive).
+TEST_CASE("qt_quick toast: each message is announced to assistive technology, an error assertively", "[qt_quick]") {
+    Announcements const announcements;
+    Scene scene;
+    auto toast = scene.backend().createToast(nullptr);
+    scene.settle();
+
+    // Every tone, and a second message while the first is still up: each `show` is heard once, with its own text.
+    toast->show("Sample saved", ui::Tone::Ok);
+    scene.settle();
+    toast->show("Plain note", ui::Tone::Neutral);
+    toast->show("Check the sample", ui::Tone::Warn);
+    toast->show("For your information", ui::Tone::Info);
+    toast->show("The sample was not saved", ui::Tone::Err);
+    scene.settle();
+    CHECK(toastPopupOf(*toast).property("visible").toBool());
+
+    using Politeness = QAccessible::AnnouncementPoliteness;
+    std::vector<std::pair<QString, Politeness>> heard;
+    for (Announcements::Heard const& one : announcements.heard()) {
+        heard.emplace_back(one.message, one.politeness);
+    }
+    CHECK(heard ==
+          std::vector<std::pair<QString, Politeness>>{{u"Sample saved"_s, Politeness::Polite},
+                                                      {u"Plain note"_s, Politeness::Polite},
+                                                      {u"Check the sample"_s, Politeness::Polite},
+                                                      {u"For your information"_s, Politeness::Polite},
+                                                      {u"The sample was not saved"_s, Politeness::Assertive}});
+}
+
+// Mutation: leave the HoverHandler out of the toast's background (the toast closes under the pointer), or do not
+// restart the timer when the pointer leaves (it never closes).
+TEST_CASE("qt_quick toast: the pointer over the toast holds it open, and it closes once the pointer leaves",
+          "[qt_quick]") {
+    Scene scene;
+    auto toast = scene.backend().createToast(nullptr);
+    QQuickItem& toastItem = Scene::itemOf(*toast);
+    constexpr int kInterval = 150;
+    toastItem.setProperty("dismissInterval", kInterval);
+    scene.settle();
+    QObject& popup = toastPopupOf(*toast);
+
+    // Unheld, it closes on its timer.
+    toast->show("Sample saved", ui::Tone::Ok);
+    scene.settle();
+    REQUIRE(popup.property("visible").toBool());
+    CHECK(QTest::qWaitFor([&popup] { return !popup.property("visible").toBool(); }, 20 * kInterval));
+
+    // Held by the pointer, it stays up for many intervals, also when a new message comes while it is held.
+    toast->show("Sample saved", ui::Tone::Ok);
+    scene.settle();
+    auto* const background = popup.property("background").value<QQuickItem*>();
+    REQUIRE(background != nullptr);
+    QPoint const over = background->mapToScene(QPointF{background->width() / 2, background->height() / 2}).toPoint();
+    QTest::mouseMove(&scene.window(), over);
+    scene.settle();
+    QTest::qWait(4 * kInterval);
+    CHECK(popup.property("visible").toBool());
+    toast->show("Second sample saved", ui::Tone::Ok);
+    QTest::qWait(4 * kInterval);
+    CHECK(popup.property("visible").toBool());
+
+    // Let go, it closes again.
+    QTest::mouseMove(&scene.window(), QPoint{2, 2});
+    CHECK(QTest::qWaitFor([&popup] { return !popup.property("visible").toBool(); }, 20 * kInterval));
 }
