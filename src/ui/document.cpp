@@ -2277,8 +2277,11 @@ struct NameEntry {
     Type type;
     /// @brief The model of a `Model` entry.
     ModelDecl const* model = nullptr;
-    /// @brief The expression a state or `let` type is derived from; `nullptr` when the type is declared.
+    /// @brief The expression a state's or a `let`'s value is computed from: a `let`'s value, a state's `init`. Each
+    ///        is part of the graph that must be acyclic, whether or not the type is declared.
     ExprPtr derivedFrom;
+    /// @brief Whether a state declares its type, which its `init` then does not decide.
+    bool typeDeclared = false;
     /// @brief The query of a `Query` entry.
     QueryDecl const* query = nullptr;
     /// @brief The mutation of a `Mutation` entry.
@@ -2560,6 +2563,8 @@ public:
         }
         checkCustomizePoints();
         checkWatchGraph();
+        checkElementValueGraph();
+        checkComponentFallbacks();
         checkEffects();
     }
 
@@ -2623,8 +2628,10 @@ public:
         Type type = checkExpr(*entry.derivedFrom, context);
         _deriving.pop_back();
         entry.visit = 2;
-        entry.type = type;
-        return type;
+        if (!entry.typeDeclared) {
+            entry.type = type;
+        }
+        return entry.type;
     }
 
     /// @brief The document.
@@ -2697,7 +2704,8 @@ private:
             entry.category = NameCategory::State;
             entry.path = state.path;
             entry.type = state.type;
-            entry.derivedFrom = state.typeDeclared ? nullptr : state.init;
+            entry.derivedFrom = state.init;
+            entry.typeDeclared = state.typeDeclared;
             add(scope, state.name, std::move(entry));
         }
         for (LetDecl const& let : decl.lets) {
@@ -5863,7 +5871,7 @@ private:
         auto const type = derivedType(entry, head);
         // A state with a declared type takes only values of it; one without is compared by kind with the type its
         // init gives.
-        bool const declared = entry.derivedFrom == nullptr;
+        bool const declared = entry.derivedFrom == nullptr || entry.typeDeclared;
         // A path writes into a record, so it goes below state that holds one or whose type is not known.
         if (type && declared && segments->size() > 1 && !type->isAny() && type->kind != TypeKind::Record) {
             refuse(cmd.path, "`" + head + "` is " + type->name() + "; a `set` with a path writes into a record");
@@ -5915,6 +5923,242 @@ private:
             }
             writes(cmd.commands, scope, out);
             writes(cmd.alternative, scope, out);
+        }
+    }
+
+    // The element values an element's own properties decide. Reading one evaluates those properties, so a property
+    // that reads, directly or through other elements and `let`s, the value it decides never ends.
+    enum class ValueSource : std::uint8_t { Visible, Enabled, Bound, Open, Errors };
+
+    // The source a member of an element decides, for the members its own properties decide.
+    [[nodiscard]] static std::optional<ValueSource> valueSourceOf(std::string_view member) {
+        if (member == "visible") {
+            return ValueSource::Visible;
+        }
+        if (member == "enabled") {
+            return ValueSource::Enabled;
+        }
+        if (member == "value" || member == "checked" || member == "selected" || member == "dirty") {
+            return ValueSource::Bound;
+        }
+        if (member == "open") {
+            return ValueSource::Open;
+        }
+        if (member == "errors" || member == "valid" || member == "shownErrors") {
+            return ValueSource::Errors;
+        }
+        return std::nullopt;
+    }
+
+    // The properties evaluated to read @p source. An element's errors also read its own bound value.
+    [[nodiscard]] static std::span<std::string_view const> sourceProps(ValueSource source) {
+        static constexpr std::array<std::string_view, 1> kVisible{"visible"};
+        static constexpr std::array<std::string_view, 1> kEnabled{"enabled"};
+        static constexpr std::array<std::string_view, 3> kBound{"value", "checked", "selected"};
+        static constexpr std::array<std::string_view, 1> kOpen{"open"};
+        static constexpr std::array<std::string_view, 2> kErrors{"errors", "required"};
+        switch (source) {
+            case ValueSource::Visible:
+                return kVisible;
+            case ValueSource::Enabled:
+                return kEnabled;
+            case ValueSource::Bound:
+                return kBound;
+            case ValueSource::Open:
+                return kOpen;
+            case ValueSource::Errors:
+            default:  // -Wswitch-default; -Wswitch-enum still requires a case for every source.
+                return kErrors;
+        }
+    }
+
+    [[nodiscard]] static std::string_view sourceName(ValueSource source) {
+        switch (source) {
+            case ValueSource::Visible:
+                return "visible";
+            case ValueSource::Enabled:
+                return "enabled";
+            case ValueSource::Bound:
+                return "value";
+            case ValueSource::Open:
+                return "open";
+            case ValueSource::Errors:
+            default:  // -Wswitch-default; -Wswitch-enum still requires a case for every source.
+                return "errors";
+        }
+    }
+
+    /// One element value an expression reads: the element's node and the source of the member read.
+    using ValueRead = std::pair<DocNode const*, ValueSource>;
+
+    // NOLINTBEGIN(misc-no-recursion): an expression is a tree, and a `let` is followed once per walk.
+    /// The element values @p expr reads, through the `let` entries it reads.
+    static void valueReads(Expr const& expr, ScopeInfo* scope, std::vector<std::string>& locals,
+                           std::set<NameEntry const*>& seenLets, std::vector<ValueRead>& out) {
+        if (expr.kind == ExprKind::Ref && std::ranges::find(locals, expr.name) == locals.end()) {
+            NameEntry const* const entry = lookup(scope, expr.name);
+            if (entry != nullptr && entry->category == NameCategory::Element && !expr.fieldPath.empty()) {
+                if (std::optional<ValueSource> const source = valueSourceOf(expr.fieldPath.front())) {
+                    out.emplace_back(entry->element, *source);
+                }
+            } else if (entry != nullptr && entry->category == NameCategory::Let && entry->derivedFrom &&
+                       seenLets.insert(entry).second) {
+                std::vector<std::string> inner;
+                valueReads(*entry->derivedFrom, entry->scope, inner, seenLets, out);
+            }
+        }
+        bool const binds = bindsElement(expr.kind);
+        for (std::size_t index = 0; index < expr.args.size(); ++index) {
+            if (binds && index == 1) {
+                locals.push_back(expr.name);
+            }
+            valueReads(*expr.args.at(index), scope, locals, seenLets, out);
+            if (binds && index == 1) {
+                locals.pop_back();
+            }
+        }
+        for (auto const& [name, field] : expr.fields) {
+            static_cast<void>(name);
+            valueReads(*field, scope, locals, seenLets, out);
+        }
+    }
+    // NOLINTEND(misc-no-recursion)
+
+    // The element values the properties deciding @p from read, each with the pointer of the property that reads it;
+    // an element's errors also read its own bound value.
+    [[nodiscard]] static std::vector<std::pair<ValueRead, std::string>> valueEdges(ValueRead const& from,
+                                                                                   ScopeInfo* scope) {
+        std::vector<std::pair<ValueRead, std::string>> edges;
+        for (std::string_view const key : sourceProps(from.second)) {
+            ExprPtr const expr = from.first->prop(key);
+            if (expr == nullptr) {
+                continue;
+            }
+            std::vector<std::string> locals;
+            std::set<NameEntry const*> seenLets;
+            std::vector<ValueRead> reads;
+            valueReads(*expr, scope, locals, seenLets, reads);
+            for (ValueRead const& read : reads) {
+                edges.emplace_back(read, expr->path);
+            }
+        }
+        if (from.second == ValueSource::Errors) {
+            edges.emplace_back(ValueRead{from.first, ValueSource::Bound}, from.first->path);
+        }
+        return edges;
+    }
+
+    // The element values are acyclic, as the `let` graph is: an element value whose properties read it back is
+    // refused ("the element values form a cycle: x.visible → x.visible").
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one depth-first walk, its cycle report kept beside the step that finds it
+    void checkElementValueGraph() {
+        // Each element with an id: the scope its properties are read in, and its name.
+        std::map<DocNode const*, std::pair<ScopeInfo*, std::string>> elements;
+        for (ScopeInfo& scope : _scopes) {
+            for (auto const& [name, entry] : scope.names) {
+                if (entry.category == NameCategory::Element && entry.element != nullptr) {
+                    elements.emplace(entry.element, std::pair{&scope, name});
+                }
+            }
+        }
+        // 0 unvisited, 1 on the current path, 2 finished.
+        std::map<ValueRead, int> state;
+        std::vector<ValueRead> trail;
+        auto const label = [&](ValueRead const& read) {
+            return elements.at(read.first).second + "." + std::string{sourceName(read.second)};
+        };
+        std::function<void(ValueRead const&)> visit = [&](ValueRead const& from) {
+            state[from] = 1;
+            trail.push_back(from);
+            for (auto const& [target, where] : valueEdges(from, elements.at(from.first).first)) {
+                if (!elements.contains(target.first)) {
+                    continue;
+                }
+                if (state[target] == 1) {
+                    std::string cycle;
+                    for (auto step = std::ranges::find(trail, target); step != trail.end(); ++step) {
+                        cycle += label(*step);
+                        cycle += " → ";
+                    }
+                    refuse(where, "the element values form a cycle: " + cycle + label(target));
+                }
+                if (state[target] == 0) {
+                    visit(target);
+                }
+            }
+            trail.pop_back();
+            state[from] = 2;
+        };
+        for (auto const& [node, named] : elements) {
+            static_cast<void>(named);
+            for (ValueSource const source : {ValueSource::Visible, ValueSource::Enabled, ValueSource::Bound,
+                                             ValueSource::Open, ValueSource::Errors}) {
+                if (state[ValueRead{node, source}] == 0) {
+                    visit(ValueRead{node, source});
+                }
+            }
+        }
+    }
+
+    // NOLINTBEGIN(misc-no-recursion): a document is a tree of nodes and parts.
+    /// The `custom` nodes inside @p node, itself included: the component each names, and where.
+    static void customUses(DocNode const& node, std::vector<std::pair<std::string, std::string>>& out) {
+        if (node.kind == "custom") {
+            out.emplace_back(node.name("name"), node.path);
+        }
+        for (auto const& [key, nodes] : node.children) {
+            static_cast<void>(key);
+            for (DocNodePtr const& child : nodes) {
+                customUses(*child, out);
+            }
+        }
+        for (auto const& [key, parts] : node.parts) {
+            static_cast<void>(key);
+            for (DocNodePtr const& part : parts) {
+                customUses(*part, out);
+            }
+        }
+    }
+    // NOLINTEND(misc-no-recursion)
+
+    // A component's fallback is lowered wherever the component is used, so one that uses its own component, directly
+    // or through another's fallback, never ends; it is refused ("the component fallbacks form a cycle: C → C").
+    void checkComponentFallbacks() {
+        std::map<std::string, std::vector<std::pair<std::string, std::string>>, std::less<>> uses;
+        for (auto const& [name, component] : _doc->components) {
+            customUses(*component.fallback, uses[name]);
+        }
+        // 0 unvisited, 1 on the current path, 2 finished.
+        std::map<std::string, int, std::less<>> state;
+        std::vector<std::string> trail;
+        std::function<void(std::string const&)> visit = [&](std::string const& from) {
+            state[from] = 1;
+            trail.push_back(from);
+            for (auto const& [target, where] : uses.at(from)) {
+                if (!uses.contains(target)) {
+                    continue;
+                }
+                if (state[target] == 1) {
+                    std::string cycle = "the component fallbacks form a cycle: ";
+                    for (auto step = std::ranges::find(trail, target); step != trail.end(); ++step) {
+                        cycle += *step;
+                        cycle += " → ";
+                    }
+                    cycle += target;
+                    refuse(where, cycle);
+                }
+                if (state[target] == 0) {
+                    visit(target);
+                }
+            }
+            trail.pop_back();
+            state[from] = 2;
+        };
+        for (auto const& [name, used] : uses) {
+            static_cast<void>(used);
+            if (state[name] == 0) {
+                visit(name);
+            }
         }
     }
 

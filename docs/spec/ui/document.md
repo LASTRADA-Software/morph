@@ -561,9 +561,17 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   serves both: the expression's kind fits the type, and a literal is itself a value of it (`null` only for an
   optional type, a list literal only with elements the element type holds). A `set` with a path writes into a
   record, so it names state typed `record` (or with no type) and never an input, whose draft is written whole.
-- **Cycles.** The `let` graph, the state inits and the watch graph are acyclic. A watch's edges run
+- **Cycles.** The `let` graph, the state inits, the watch graph, the element values and the component fallbacks
+  are acyclic. A state's `init` is in the graph whether or not the state declares its `type`. A watch's edges run
   from what it writes (`set`, `reset`) to the watches that read it in `on`, directly or through
-  `let`; a watch that writes what it reads is a cycle of one. The refusal names the cycle in order.
+  `let`; a watch that writes what it reads is a cycle of one. An element value's edges run from the value to the
+  element values its own properties read, directly or through `let`: `visible` and `enabled` read those keys, the
+  bound value (`value`, `checked`, `selected`, `dirty`) reads `value`, `checked` or `selected`, a dialog's `open`
+  reads `open`, and `errors`, `valid` and `shownErrors` read `errors`, `required` and the element's own bound value;
+  an input whose `value` reads its own `value`, or a `required` that reads its own `valid`, is a cycle of one
+  ("the element values form a cycle: x.value → x.value"). A component's edges run to the components its fallback
+  uses, since a fallback is lowered wherever its component is used ("the component fallbacks form a cycle:
+  C → D → C"). The refusal names the cycle in order.
 - **Targets.** `set` names state, an input (`textInput`, `checkbox`, `select`, `dateTimeInput`,
   `slider`) or `app.name`, never a table: a table's selection changes through state its `selection` binds, and the
   refusal says so; `reset` state or a dialog; `run`, `signIn` and `upload` a mutation;
