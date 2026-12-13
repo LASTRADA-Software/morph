@@ -365,3 +365,56 @@ TEST_CASE("a_patch_cannot_nest_the_document_past_kMaxJsonDepth", "[ui][json_patc
     CHECK(doubled.error().starts_with("op 0 (copy /d/0/"));
     CHECK(doubled.error().ends_with("): the document would nest deeper than 64 levels"));
 }
+
+// RFC 6902 4.6: a `test` compares numbers by value, whatever kind the reader gave each, both ways and inside arrays
+// and objects; an integer and a double are compared exactly, so neighbours past 2^53 and a double past the integer
+// range differ. RFC 6902 4.4: a `move` onto its own location changes nothing once it exists.
+// Mutation: compare numbers by the kind they were read as -> `test 1 vs 1.0` is refused.
+TEST_CASE("test_compares_numbers_by_value_and_a_move_onto_itself_is_a_no_op", "[ui][json_patch]") {
+    struct Case {
+        std::string_view held;
+        std::string_view expected;
+        bool equal = false;
+    };
+    for (Case const& item : std::vector<Case>{
+             {.held = "1", .expected = "1.0", .equal = true},
+             {.held = "1.0", .expected = "1", .equal = true},
+             {.held = "10", .expected = "1e1", .equal = true},
+             {.held = "0", .expected = "-0", .equal = true},
+             {.held = "-0.0", .expected = "0", .equal = true},
+             {.held = "-1", .expected = "-1.0", .equal = true},
+             {.held = "[1,{\"a\":2}]", .expected = "[1.0,{\"a\":2.0}]", .equal = true},
+             {.held = "1.5", .expected = "1.5", .equal = true},
+             {.held = "null", .expected = "null", .equal = true},
+             {.held = "1", .expected = "1.5", .equal = false},
+             {.held = "1", .expected = "\"1\"", .equal = false},
+             {.held = "1", .expected = "true", .equal = false},
+             {.held = "[1]", .expected = "[1,1]", .equal = false},
+             {.held = "9007199254740993", .expected = "9007199254740992.0", .equal = false},
+             {.held = "18446744073709551615", .expected = "18446744073709551616.0", .equal = false},
+             {.held = "-9223372036854775808", .expected = "-9223372036854775808.0", .equal = true},
+         }) {
+        INFO(item.held << " vs " << item.expected);
+        Json const document = json(R"({"a":)" + std::string{item.held} + "}");
+        Json const expected = json(item.expected);
+        auto const tested = morph::ui::applyJsonPatch(document, oneOperation("test", "/a", &expected));
+        CHECK(tested.has_value() == item.equal);
+        if (!item.equal) {
+            CHECK(tested.error() == "op 0 (test /a): the value at the path is not the one the test expects");
+        }
+    }
+    Json const document = json(R"({"a":1,"b":[2]})");
+    for (std::string_view const at : {"/a", "/b", "/b/0", ""}) {
+        INFO(at);
+        auto const moved = morph::ui::applyJsonPatch(document, oneOperation("move", at, nullptr, at));
+        REQUIRE(moved.has_value());
+        CHECK(same(*moved, document));
+    }
+    auto const missing = morph::ui::applyJsonPatch(document, oneOperation("move", "/x", nullptr, "/x"));
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(missing.error() == "op 0 (move /x): the path does not exist in the document");
+    CHECK_FALSE(morph::ui::applyJsonPatch(document, oneOperation("move", "/a/b", nullptr, "/a")).has_value());
+    auto const sibling = morph::ui::applyJsonPatch(document, oneOperation("move", "/ab", nullptr, "/a"));
+    REQUIRE(sibling.has_value());
+    CHECK(same(*sibling, json(R"({"ab":1,"b":[2]})")));
+}
