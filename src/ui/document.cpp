@@ -3401,6 +3401,7 @@ private:
             }
         }
         checkPlacements(node);
+        checkRowKeys(node, spec, inner.scope);
         checkTabBleed(node);
         if (part) {
             checkPartNode(node, outer.gridColumns);
@@ -3413,6 +3414,65 @@ private:
             checkFieldComponents(node);
         }
     }
+
+    // What a row-scoped node reads per row to key, sort, group or nest its rows is read before the row's scope is
+    // made: it reads `row` and the enclosing names, and never a name the node's own scope declares.
+    static void checkRowKeys(DocNode const& node, KindSpec const* spec, ScopeInfo* own) {
+        if (spec == nullptr || (spec->flags & kRowScope) == 0 || own == nullptr) {
+            return;
+        }
+        auto const check = [&](ExprPtr const& expr, std::string_view key) {
+            if (expr == nullptr) {
+                return;
+            }
+            std::vector<std::string> locals;
+            if (Expr const* const read = readOfOwn(*expr, own, locals)) {
+                refuse(read->path, "`" + std::string{key} +
+                                       "` is read before its row's scope exists, so it cannot read `" + read->name +
+                                       "`, which that scope declares");
+            }
+        };
+        check(node.prop("key"), "key");
+        check(node.prop("nested"), "nested");
+        for (DocNodePtr const& column : node.partList("columns")) {
+            check(column->prop("sortBy"), "sortBy");
+        }
+        for (DocNodePtr const& group : node.partList("group")) {
+            check(group->prop("by"), "by");
+        }
+    }
+
+    // NOLINTBEGIN(misc-no-recursion): an expression is a tree, bounded by the parser's node limit.
+    // The first `ref` in @p expr that names what @p own declares, skipping the names a comprehension binds.
+    [[nodiscard]] static Expr const* readOfOwn(Expr const& expr, ScopeInfo* own, std::vector<std::string>& locals) {
+        if (expr.kind == ExprKind::Ref && std::ranges::find(locals, expr.name) == locals.end()) {
+            NameEntry const* const entry = lookup(own, expr.name);
+            if (entry != nullptr && entry->scope == own) {
+                return &expr;
+            }
+        }
+        bool const binds = bindsElement(expr.kind);
+        for (std::size_t index = 0; index < expr.args.size(); ++index) {
+            if (binds && index == 1) {
+                locals.push_back(expr.name);
+            }
+            Expr const* const found = readOfOwn(*expr.args.at(index), own, locals);
+            if (binds && index == 1) {
+                locals.pop_back();
+            }
+            if (found != nullptr) {
+                return found;
+            }
+        }
+        for (auto const& [name, field] : expr.fields) {
+            static_cast<void>(name);
+            if (Expr const* const found = readOfOwn(*field, own, locals)) {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+    // NOLINTEND(misc-no-recursion)
 
     static void checkPartNode(DocNode const& node, bool gridColumn) {
         if (node.kind == "column" || node.kind == "track") {

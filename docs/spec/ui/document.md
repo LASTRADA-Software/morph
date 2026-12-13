@@ -494,6 +494,11 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   list, `boundary.error` and `retry` inside a boundary's `error`, `row` inside a row scope and any
   scope nested in one, `cancelClose` inside `onClose`. `app.name` reads the app document and is not
   checked against it.
+- **Read before the row's scope.** A `forEach`'s, a table's and a tree's `key`, a tree's `nested`, a table column's
+  `sortBy` and a table group's `by` are read per row before that row's scope is made, to key, order, group or nest
+  the rows. They read `row` and the enclosing names, and one that reads a name the node's own `scope` declares, or an
+  element inside the row, is refused ("`key` is read before its row's scope exists, so it cannot read `id`, which
+  that scope declares"), an outer name it shadows included.
 - **What a reference reads.** A param or state reads its type; a `let` the type of its expression;
   a query its value (`any`); an element one of its values, which the reference must name; a transfer
   `progress`, `pending` or `error`. A mutation is read through `result`, `pending`, `error` and `refusal`, a

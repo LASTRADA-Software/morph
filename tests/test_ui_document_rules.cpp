@@ -420,3 +420,47 @@ TEST_CASE(
     CHECK(refusal(document(R"({"kind": "collapsible", "gap": 0, "children": []})")) == "loads");
     CHECK(refusal(document(R"({"kind": "dialog", "gap": 4, "children": []})")) == "loads");
 }
+
+// What a row-scoped node reads per row before the row's scope exists: a `forEach`'s, a table's and a tree's `key`, a
+// tree's `nested`, a table column's `sortBy` and a table group's `by`. Each reads `row` and the enclosing names, and
+// one that reads a name the node's own `scope` declares is refused, an outer name it shadows included, rather than
+// read as null for every row. The same expressions over `row` or an outer name load.
+// Mutation: check a row key in the row's scope -> a key reading the row's `let` loads.
+TEST_CASE("ui document rules: a row key reads no name its own row scope declares", "[ui][document]") {
+    std::string_view const scope = R"("scope": {"let": {"id": {"row": "code"}}})";
+    std::string const top = R"("state": {"outer": {"init": "x"}, "id": {"init": "shadowed"}},)";
+    auto const forEach = [&](std::string_view key) {
+        return document(R"({"kind": "forEach", "rows": {"lit": []}, )" + std::string{scope} + R"(, "key": )" +
+                            std::string{key} + R"(, "children": [{"kind": "text", "text": {"ref": "id"}}]})",
+                        top);
+    };
+    auto const table = [&](std::string_view extra) {
+        return document(R"({"kind": "table", "rows": {"lit": []}, )" + std::string{scope} +
+                            R"(, "columns": [{"id": "a", "label": "A", "sortable": true)" + std::string{extra} + "}",
+                        top);
+    };
+    auto const tree = [&](std::string_view extra) {
+        return document(R"({"kind": "tree", "rows": {"lit": []}, "label": "Parts", )" + std::string{scope} +
+                            std::string{extra} + R"(, "children": [{"kind": "text", "text": {"ref": "id"}}]})",
+                        top);
+    };
+    std::string_view const reason = "is read before its row's scope exists";
+    for (std::string_view const read : {R"({"ref": "id"})", R"({"fn": "concat", "args": [{"ref": "id"}, "-"]})"}) {
+        CAPTURE(read);
+        CHECK(refusal(forEach(read)).contains(reason));
+        CHECK(refusal(table(R"(}], "key": )" + std::string{read} + "")).contains(reason));
+        CHECK(refusal(table(R"(, "sortBy": )" + std::string{read} + "}]")).contains(reason));
+        CHECK(refusal(table(R"(}], "group": {"by": )" + std::string{read} +
+                            R"(, "heading": {"kind": "text", "text": "g"}})"))
+                  .contains(reason));
+        CHECK(refusal(tree(R"(, "key": )" + std::string{read})).contains(reason));
+        CHECK(refusal(tree(R"(, "nested": )" + std::string{read})).contains(reason));
+    }
+    for (std::string_view const read : {R"({"row": "code"})", R"({"ref": "outer"})"}) {
+        CAPTURE(read);
+        CHECK(refusal(forEach(read)) == "loads");
+        CHECK(refusal(table(R"(}], "key": )" + std::string{read} + "")) == "loads");
+        CHECK(refusal(table(R"(, "sortBy": )" + std::string{read} + "}]")) == "loads");
+        CHECK(refusal(tree(R"(, "key": )" + std::string{read})) == "loads");
+    }
+}
