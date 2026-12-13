@@ -2044,11 +2044,12 @@ private:
                 made.parts["cells"].push_back(std::move(cellNode));
             }
         }
+        // A form's `fields` and a fixed grid's cells map names to parts, so a member named `since` is one of them.
         if (made.kind == "fields") {
             for (auto const& [field, overlay] : object) {
                 made.parts["fields"].push_back(fieldOverlay(field, overlay, pointerAppend(path, field)));
             }
-        } else if (Json const* const since = member(object, "since")) {
+        } else if (Json const* const since = made.kind == "layoutCells" ? nullptr : member(object, "since")) {
             made.since = sinceOf(*since, made.id, pointerAppend(path, "since"));
         }
     }

@@ -376,7 +376,8 @@ An element (a node or a part with an `id`) may carry `since`, the version it fir
 such as `"6.11.0"`, ordered as a field's `FieldMeta::since` is ([`../forms/forms.md`](../forms/forms.md#field-versions--since)),
 and kept as `DocNode::since`. An element without one belongs to the first version. The loader refuses, at the
 `since`'s pointer, a `since` that is not a string, one that is not a version (with the version's own reason), and one
-on an object with no `id`. A form's `fields` record is a map of field names, so a field named `since` is a field there.
+on an object with no `id`. A form's `fields` record is a map of field names and a fixed grid row's `cells` a map of
+column ids, so a field or a column named `since` is a field or a cell there, never a version.
 
 **Element ids are permanent**, as wire field names are: an element is removed and a new one added with a new id, never
 renamed, and a removed id is not used again. A person's copy of a screen finds the base's elements by their ids, so a

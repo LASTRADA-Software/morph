@@ -284,3 +284,25 @@ TEST_CASE("covg document loader: a literal that is the wrong shape is refused wh
     CAPTURE(c.name);
     CHECK(refusal(c.text) == c.expected);
 }
+
+// A record that maps names to parts takes `since` as one of its names, not as a version gate: a fixed grid's
+// `cells`, keyed by column id, and a form's `fields`, keyed by field name, both. An element's own `since` is still
+// read as its version.
+// Mutation: read `since` as the version of every record but a form's `fields` -> a column named `since` is refused.
+TEST_CASE("a record of names takes since as a name, a fixed grid's cells as a form's fields", "[ui][document][cov]") {
+    auto const grid = [](std::string const& column) {
+        return document(R"({"kind":"table","id":"grid","columns":[{"id":"a","label":"A"},{"id":")" + column +
+                        R"(","label":"B"}],"layoutRows":[{"key":"first","cells":{"a":{"text":"one"},")" + column +
+                        R"(":{"text":"2019"}}}]})");
+    };
+    auto const form = [](std::string const& field) {
+        return document(R"({"kind":"form","model":"m","action":"A","fields":{")" + field + R"(":{"hidden":true}}})",
+                        R"("models": {"m": {"type": "T"}},)");
+    };
+    for (std::string const name : {"c", "since"}) {
+        CAPTURE(name);
+        CHECK(refusal(grid(name)) == "loads");
+        CHECK(refusal(form(name)) == "loads");
+    }
+    CHECK(refusal(document(R"({"kind":"text","id":"t","text":"x","since":"later"})")).starts_with("/view/since: "));
+}
