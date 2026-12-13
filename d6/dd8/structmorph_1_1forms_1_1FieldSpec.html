@@ -194,12 +194,12 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a04da04cdf7432fe382cacef42f202827"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">x-colspan</span>: grid columns the field spans (at least 1).  <br /></td></tr>
 <tr class="memitem:a0b326df325fdf7004d5142213f7d00cd" id="r_a0b326df325fdf7004d5142213f7d00cd"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a0b326df325fdf7004d5142213f7d00cd">widget</a></td></tr>
 <tr class="memdesc:a0b326df325fdf7004d5142213f7d00cd"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">x-widget</span>, empty when none.  <br /></td></tr>
-<tr class="memitem:a4a68ebe816c2f1f640f55720ae75635a" id="r_a4a68ebe816c2f1f640f55720ae75635a"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a4a68ebe816c2f1f640f55720ae75635a">sliderMin</a> = 0</td></tr>
-<tr class="memdesc:a4a68ebe816c2f1f640f55720ae75635a"><td class="mdescLeft">&#160;</td><td class="mdescRight">A Slider's track minimum (<span class="tt">x-min</span>).  <br /></td></tr>
-<tr class="memitem:a681c825987795330a69c4c560ec860df" id="r_a681c825987795330a69c4c560ec860df"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#a681c825987795330a69c4c560ec860df">sliderMax</a> = 100</td></tr>
-<tr class="memdesc:a681c825987795330a69c4c560ec860df"><td class="mdescLeft">&#160;</td><td class="mdescRight">A Slider's track maximum (<span class="tt">x-max</span>).  <br /></td></tr>
-<tr class="memitem:aeaa2777366b4d79a116a5edaf78be57c" id="r_aeaa2777366b4d79a116a5edaf78be57c"><td class="memItemLeft">std::int64_t&#160;</td><td class="memItemRight"><a class="el" href="#aeaa2777366b4d79a116a5edaf78be57c">sliderStep</a> = 1</td></tr>
-<tr class="memdesc:aeaa2777366b4d79a116a5edaf78be57c"><td class="mdescLeft">&#160;</td><td class="mdescRight">A Slider's increment (<span class="tt">x-step</span>, at least 1).  <br /></td></tr>
+<tr class="memitem:aaba95f6a454f8c78695f02367bca6f34" id="r_aaba95f6a454f8c78695f02367bca6f34"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#aaba95f6a454f8c78695f02367bca6f34">sliderMin</a> = &quot;0&quot;</td></tr>
+<tr class="memdesc:aaba95f6a454f8c78695f02367bca6f34"><td class="mdescLeft">&#160;</td><td class="mdescRight">A Slider's track minimum (<span class="tt">x-min</span>), as canonical decimal text.  <br /></td></tr>
+<tr class="memitem:ab54f87ae35622d20a3e7603fc2f24b31" id="r_ab54f87ae35622d20a3e7603fc2f24b31"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ab54f87ae35622d20a3e7603fc2f24b31">sliderMax</a> = &quot;100&quot;</td></tr>
+<tr class="memdesc:ab54f87ae35622d20a3e7603fc2f24b31"><td class="mdescLeft">&#160;</td><td class="mdescRight">A Slider's track maximum (<span class="tt">x-max</span>), as canonical decimal text.  <br /></td></tr>
+<tr class="memitem:a34adefc64f0b511ec39fa52520e053e6" id="r_a34adefc64f0b511ec39fa52520e053e6"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a34adefc64f0b511ec39fa52520e053e6">sliderStep</a> = &quot;1&quot;</td></tr>
+<tr class="memdesc:a34adefc64f0b511ec39fa52520e053e6"><td class="mdescLeft">&#160;</td><td class="mdescRight">A Slider's increment (<span class="tt">x-step</span>), as canonical decimal text; <span class="tt">1</span> when the schema gives none or one that is not positive.  <br /></td></tr>
 <tr class="memitem:a3a964fa707f7629b8904946e1b672f09" id="r_a3a964fa707f7629b8904946e1b672f09"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a3a964fa707f7629b8904946e1b672f09">itemType</a></td></tr>
 <tr class="memdesc:a3a964fa707f7629b8904946e1b672f09"><td class="mdescLeft">&#160;</td><td class="mdescRight">An Array's item JSON type (<span class="tt">"string"</span> when undeclared).  <br /></td></tr>
 <tr class="memitem:af29ca246713c8f714dbd603d3d7329eb" id="r_af29ca246713c8f714dbd603d3d7329eb"><td class="memItemLeft">std::optional&lt; std::size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af29ca246713c8f714dbd603d3d7329eb">minItems</a></td></tr>
@@ -812,57 +812,57 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="a4a68ebe816c2f1f640f55720ae75635a" name="a4a68ebe816c2f1f640f55720ae75635a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a4a68ebe816c2f1f640f55720ae75635a">&#9670;&#160;</a></span>sliderMin</h2>
+<a id="aaba95f6a454f8c78695f02367bca6f34" name="aaba95f6a454f8c78695f02367bca6f34"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaba95f6a454f8c78695f02367bca6f34">&#9670;&#160;</a></span>sliderMin</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::int64_t morph::forms::FieldSpec::sliderMin = 0</td>
+          <td class="memname">std::string morph::forms::FieldSpec::sliderMin = &quot;0&quot;</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>A Slider's track minimum (<span class="tt">x-min</span>). </p>
+<p>A Slider's track minimum (<span class="tt">x-min</span>), as canonical decimal text. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a681c825987795330a69c4c560ec860df" name="a681c825987795330a69c4c560ec860df"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a681c825987795330a69c4c560ec860df">&#9670;&#160;</a></span>sliderMax</h2>
+<a id="ab54f87ae35622d20a3e7603fc2f24b31" name="ab54f87ae35622d20a3e7603fc2f24b31"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab54f87ae35622d20a3e7603fc2f24b31">&#9670;&#160;</a></span>sliderMax</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::int64_t morph::forms::FieldSpec::sliderMax = 100</td>
+          <td class="memname">std::string morph::forms::FieldSpec::sliderMax = &quot;100&quot;</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>A Slider's track maximum (<span class="tt">x-max</span>). </p>
+<p>A Slider's track maximum (<span class="tt">x-max</span>), as canonical decimal text. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00232">232</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
-<a id="aeaa2777366b4d79a116a5edaf78be57c" name="aeaa2777366b4d79a116a5edaf78be57c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aeaa2777366b4d79a116a5edaf78be57c">&#9670;&#160;</a></span>sliderStep</h2>
+<a id="a34adefc64f0b511ec39fa52520e053e6" name="a34adefc64f0b511ec39fa52520e053e6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a34adefc64f0b511ec39fa52520e053e6">&#9670;&#160;</a></span>sliderStep</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::int64_t morph::forms::FieldSpec::sliderStep = 1</td>
+          <td class="memname">std::string morph::forms::FieldSpec::sliderStep = &quot;1&quot;</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>A Slider's increment (<span class="tt">x-step</span>, at least 1). </p>
+<p>A Slider's increment (<span class="tt">x-step</span>), as canonical decimal text; <span class="tt">1</span> when the schema gives none or one that is not positive. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00234">234</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00235">235</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -880,7 +880,7 @@ Public Attributes</h2></td></tr>
 
 <p>An Array's item JSON type (<span class="tt">"string"</span> when undeclared). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00236">236</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00237">237</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -898,7 +898,7 @@ Public Attributes</h2></td></tr>
 
 <p>An Array's or ObjectArray's <span class="tt"><a class="el" href="#af29ca246713c8f714dbd603d3d7329eb" title="An Array&#39;s or ObjectArray&#39;s minItems: the fewest rows it holds, which a grid&#39;s row deletion keeps.">minItems</a></span>: the fewest rows it holds, which a grid's row deletion keeps. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00238">238</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00239">239</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -916,7 +916,7 @@ Public Attributes</h2></td></tr>
 
 <p>An Array's or ObjectArray's <span class="tt"><a class="el" href="#ab98273a856649f98deee570ace230fa1" title="An Array&#39;s or ObjectArray&#39;s maxItems: the most rows it holds, which a grid&#39;s row insertion keeps.">maxItems</a></span>: the most rows it holds, which a grid's row insertion keeps. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00240">240</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00241">241</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -934,7 +934,7 @@ Public Attributes</h2></td></tr>
 
 <p>An Object's members, or an ObjectArray's element members, in <span class="tt">x-order</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00242">242</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00243">243</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -952,7 +952,7 @@ Public Attributes</h2></td></tr>
 
 <p>An Object or ObjectArray whose members are not described: its <span class="tt">$ref</span> is already on the path, it is deeper than <span class="tt"><a class="el" href="../../d5/dc9/field__model_8hpp.html#a6ea53cf90753d42a7875aeaf7ceced77" title="How many object levels below the action a schema is described; a deeper member is FieldSpec::truncate...">kMaxNestingDepth</a></span>, or its schema states no members. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00245">245</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00246">246</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
@@ -970,7 +970,7 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt">string</span> member whose schema says <span class="tt">contentEncoding: base64</span>: its wire value is a file's bytes, which a document moves inline only under the session's inline cap. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00248">248</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/dc9/field__model_8hpp_source.html#l00249">249</a> of file <a class="el" href="../../d5/dc9/field__model_8hpp_source.html">field_model.hpp</a>.</p>
 
 </div>
 </div>
