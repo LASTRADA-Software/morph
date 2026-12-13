@@ -19,6 +19,7 @@
 #include <morph/table/filter.hpp>
 #include <morph/table/sort.hpp>
 #include <morph/table/state_store.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -511,7 +512,7 @@ std::string writeState(StateDocument const& document) {
         filters.groups.insert(filters.groups.end(), carried.groupFilters.begin(), carried.groupFilters.end());
         out.filters = std::move(filters);
     }
-    return glz::write_json(out).value_or(std::string{});
+    return morph::json::write(out).value_or(std::string{});
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one sequential pass whose steps share its running state; splitting it would thread that state through parameters.

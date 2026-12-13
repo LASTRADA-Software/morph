@@ -42,6 +42,7 @@
 #include <morph/ui/table_rows.hpp>
 #include <morph/ui/value.hpp>
 #include <morph/util/datetime.hpp>
+#include <morph/util/json_write.hpp>
 #include <morph/util/rational.hpp>
 #include <optional>
 #include <set>
@@ -171,7 +172,7 @@ table::Cell typedCell(glz::generic_u64 const& member, table::ColumnKind kind, ta
             return table::Cell{table::Measure{.amount = decimal->amount, .unit = unit.value_or(table::kUnknownUnit)}};
         }
     }
-    return table::Cell{glz::write_json(member).value_or(std::string{})};
+    return table::Cell{morph::json::write(member).value_or(std::string{})};
 }
 
 std::optional<table::RowId> typedKey(glz::generic_u64 const& member) {
@@ -1301,7 +1302,7 @@ std::expected<Value, table::TableError> WindowRows::bodyOf(table::TableQuery con
         return std::unexpected(table::TableError{
             .code = table::TableErrorCode::InvalidValue, .column = {}, .message = std::move(message)});
     };
-    auto const text = glz::write_json(query);
+    auto const text = morph::json::write(query);
     if (!text) {
         return invalid("the query does not write");
     }

@@ -21,6 +21,7 @@
 #include <morph/core/owner_strand.hpp>
 #include <morph/export.hpp>
 #include <morph/table/description.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -239,13 +240,13 @@ inline constexpr glz::opts kViewsRead{.error_on_unknown_keys = false};
 /// @return The error.
 [[nodiscard]] MORPH_API std::unexpected<TableError> viewsError(std::string message);
 
-/// @brief @p value as JSON text.
+/// @brief @p value as JSON text, a control byte in a view's name or filter escaped.
 /// @tparam T The value's type.
 /// @param value The value.
 /// @return Its JSON.
 template <typename T>
 [[nodiscard]] std::string viewsJson(T const& value) {
-    return glz::write_json(value).value_or(std::string{});
+    return morph::json::write(value).value_or(std::string{});
 }
 
 /// @brief Reads @p text as a @p T.

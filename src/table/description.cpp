@@ -39,6 +39,7 @@
 #include <morph/table/row_selection.hpp>
 #include <morph/table/runtime.hpp>
 #include <morph/table/view_cache.hpp>
+#include <morph/util/json_write.hpp>
 #include <morph/util/rational.hpp>
 #include <mutex>
 #include <optional>
@@ -60,7 +61,7 @@ namespace morph::table {
 
 TableDescription describe(TableDescription description) {
     description.revision.clear();
-    auto const json = glz::write_json(description).value_or(std::string{});
+    auto const json = morph::json::write(description).value_or(std::string{});
     description.revision = model::detail::hex64(model::detail::fnv1a64(json));
     return description;
 }
@@ -254,7 +255,7 @@ void appendDouble(std::string& out, double value) {
         out += value > 0 ? "\"inf\"" : "\"-inf\"";
         return;
     }
-    auto const text = glz::write_json(value).value_or(std::string{"null"});
+    auto const text = morph::json::write(value).value_or(std::string{"null"});
     out += text;
     if (text.find_first_of(".eE") == std::string::npos) {
         out += ".0";
@@ -872,8 +873,8 @@ std::shared_ptr<RowSnapshot const> ScopedSource::snapshot() const {
 }
 
 std::optional<std::string> viewQueryOf(TableQuery const& validated) {
-    auto sort = glz::write_json(validated.sort);
-    auto filters = glz::write_json(validated.filters);
+    auto sort = morph::json::write(validated.sort);
+    auto filters = morph::json::write(validated.filters);
     if (!sort || !filters) {
         return std::nullopt;
     }
@@ -1230,7 +1231,7 @@ std::expected<GenericPage, TableError> answerQuery(ServedTable const& served, Ta
 }
 
 std::string errorCodeName(TableErrorCode code) {
-    auto text = glz::write_json(code).value_or(std::string{});
+    auto text = morph::json::write(code).value_or(std::string{});
     if (text.size() >= 2 && text.front() == '"' && text.back() == '"') {
         text = text.substr(1, text.size() - 2);
     }

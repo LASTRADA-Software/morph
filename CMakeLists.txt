@@ -826,6 +826,7 @@ target_sources(morph
         include/morph/offline/reconnect_coordinator.hpp
         include/morph/session/session_auth.hpp
         include/morph/util/tagged.hpp
+        include/morph/util/json_write.hpp
         include/morph/forms/instance_constraints.hpp
         include/morph/forms/engine/field_model.hpp
         include/morph/forms/engine/rules.hpp

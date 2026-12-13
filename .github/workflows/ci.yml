@@ -1800,6 +1800,12 @@ jobs:
       - name: Assert the Catch2 this job analyses against
         run: bash scripts/check_catch2_pin.sh . --strict
 
+      # Every glaze write in include/morph and src goes through morph::json::write, which escapes control bytes, or
+      # stays on scripts/json_writer_allowlist.json, whose counts may only fall. The self-test breaks each rule in a
+      # scratch tree and requires the check to fail for it, then runs the check over this repository.
+      - name: Check the library's JSON writers escape control bytes
+        run: python3 scripts/test_check_json_writers.py
+
       # Catches a bug class this file's own layout invites: tests/.clang-tidy's
       # thirteen suppressions are argued as Catch2 and raw-syscall idiom, which
       # is true of test sources and says nothing about include/morph/** -- yet

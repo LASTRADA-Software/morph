@@ -27,6 +27,7 @@
 #include <morph/table/query.hpp>
 #include <morph/table/sort.hpp>
 #include <morph/util/datetime.hpp>
+#include <morph/util/json_write.hpp>
 #include <morph/util/quantity.hpp>
 #include <optional>
 #include <set>
@@ -1141,7 +1142,7 @@ std::vector<glz::raw_json> changeKeys(std::span<RowId const> keys) {
         if (auto const* const integer = std::get_if<std::int64_t>(&key)) {
             out.emplace_back(std::to_string(*integer));
         } else {
-            out.emplace_back(glz::write_json(std::get<std::string>(key)).value_or(std::string{"\"\""}));
+            out.emplace_back(morph::json::write(std::get<std::string>(key)).value_or(std::string{"\"\""}));
         }
     }
     return out;
