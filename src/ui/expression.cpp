@@ -356,7 +356,8 @@ private:
         }
         for (auto const& [key, value] : object) {
             static_cast<void>(value);
-            if (key != chosen->key && !std::ranges::contains(chosen->companions, key)) {
+            // A form with fewer than three companions leaves empty slots, so the empty key is never a companion.
+            if (key != chosen->key && (key.empty() || !std::ranges::contains(chosen->companions, key))) {
                 return refuse(pointerAppend(path, key),
                               "`" + key + "` does not belong to the `" + std::string{chosen->key} + "` form")
                     .error();
