@@ -1,5 +1,7 @@
 var NAVTREEINDEX67 =
 {
+"df/df0/conceptmorph_1_1ui_1_1author_1_1WizardDescriptor.html":[2,0,4,0,4],
+"df/df5/classmorph_1_1ui_1_1DropZoneWidget.html":[1,0,0,1,136],
 "df/df5/classmorph_1_1ui_1_1DropZoneWidget.html":[3,0,0,28,137],
 "df/df5/classmorph_1_1ui_1_1DropZoneWidget.html#a80c778bf4680cc79e7dba30a405a47fd":[1,0,0,1,136,2],
 "df/df5/classmorph_1_1ui_1_1DropZoneWidget.html#a80c778bf4680cc79e7dba30a405a47fd":[3,0,0,28,137,2],

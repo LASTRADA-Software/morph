@@ -361,7 +361,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ae630eff3e853c5aca435dbcd74d1256b" id="r_ae630eff3e853c5aca435dbcd74d1256b"><td class="memItemLeft">MORPH_API std::vector&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const * &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae630eff3e853c5aca435dbcd74d1256b">morph::ui::detail::keyedRowsOf</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value, std::vector&lt; std::string &gt; const &amp;paths, std::string_view keyField)</td></tr>
 <tr class="memdesc:ae630eff3e853c5aca435dbcd74d1256b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows of a keyed record a value holds, at each of the record's paths.  <br /></td></tr>
 <tr class="memitem:a39f918f9d50341009b56df078ae9b8fc" id="r_a39f918f9d50341009b56df078ae9b8fc"><td class="memItemLeft">MORPH_API std::optional&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a39f918f9d50341009b56df078ae9b8fc">morph::ui::detail::patchHeldRows</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value, std::vector&lt; std::string &gt; const &amp;paths, std::string_view keyField, <a class="el" href="#afcb4d5d0f21900606ab6bd8ee90a3bc7">RowsByKey</a> const &amp;rows)</td></tr>
-<tr class="memdesc:a39f918f9d50341009b56df078ae9b8fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Merges new rows into a value at each of the record's paths.  <br /></td></tr>
+<tr class="memdesc:a39f918f9d50341009b56df078ae9b8fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces rows of a value by their key, at each of the record's paths: a new row replaces the old one whole.  <br /></td></tr>
 <tr class="memitem:abd64aae62ded3e3369dc290135a82070" id="r_abd64aae62ded3e3369dc290135a82070"><td class="memItemLeft">MORPH_API std::vector&lt; <a class="el" href="../../dc/d2a/structmorph_1_1ui_1_1TableInput.html">TableInput</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#abd64aae62ded3e3369dc290135a82070">morph::ui::tableInputsOf</a> (std::string_view schemaJson)</td></tr>
 <tr class="memdesc:abd64aae62ded3e3369dc290135a82070"><td class="mdescLeft">&#160;</td><td class="mdescRight">The members of an action's input schema that name rows of a table.  <br /></td></tr>
 <tr class="memitem:afdca65a76fc93b47c58820b812dae86c" id="r_afdca65a76fc93b47c58820b812dae86c"><td class="memItemLeft">MORPH_API <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#afdca65a76fc93b47c58820b812dae86c">morph::ui::detail::evalIn</a> (<a class="el" href="../../de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html">RtScope</a> const &amp;scope, <a class="el" href="#ac688fc48fbdd94d382ee3860b43d0907">Bindings</a> const *bindings, <a class="el" href="../../d8/d0e/expression_8hpp.html#afd2a5cd1f335b4767cfc15f779a912d5">ExprPtr</a> const &amp;expr)</td></tr>
@@ -547,7 +547,7 @@ Variables</h2></td></tr>
 
 <p>Called once when a command finishes: whether it succeeded. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02044">2044</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02061">2061</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -565,7 +565,7 @@ Variables</h2></td></tr>
 
 <p>A list of lowered <span class="tt">actionButton</span> parts, in document order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02083">2083</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02100">2100</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -696,7 +696,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02024">2024</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02041">2041</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -730,7 +730,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02811">2811</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02828">2828</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -762,7 +762,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02821">2821</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02838">2838</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1125,7 +1125,7 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Merges new rows into a value at each of the record's paths. </p>
+<p>Replaces rows of a value by their key, at each of the record's paths: a new row replaces the old one whole. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">value</td><td>The value. </td></tr>
@@ -1997,7 +1997,7 @@ Variables</h2></td></tr>
 
 <p>How many command lists the inspector's log keeps. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02141">2141</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02158">2158</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -2023,7 +2023,7 @@ Variables</h2></td></tr>
 
 <p>How often, in lowered nodes, the inspector's node list drops the nodes whose scope is gone. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02144">2144</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02161">2161</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

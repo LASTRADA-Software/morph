@@ -123,11 +123,11 @@ var NAVTREEINDEX =
 "de/d52/structmorph_1_1ui_1_1Refusal.html",
 "de/d9f/structmorph_1_1ui_1_1ServedBundle.html#a39b0ea64df8952a6a7c46d97870769c0",
 "de/de3/structmorph_1_1ui_1_1Table.html#a301d86a88e1b5389b1aa2ce5ebe330a3",
-"df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#acf0c659112a8fea32c8b332b15c7fa22",
-"df/d20/classmorph_1_1ui_1_1Session.html#a8805fa8d2258b4ea0824e8d4fb008191",
-"df/d68/structmorph_1_1ui_1_1ActionRecordInfo.html#ad30c6bfc9dcf40fb207bab5d40c392f2",
-"df/dca/table__rows_8hpp.html#a127cf605e084672ffdd3cce35bf83c0bac26f15e86e3de4c398a8273272aba034",
-"df/df5/classmorph_1_1ui_1_1DropZoneWidget.html"
+"df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#ac0bd97bb3a86586c4f29775c9d8b1e7b",
+"df/d20/classmorph_1_1ui_1_1Session.html#a83ffa8b4a74665f049066d0b81f0e47b",
+"df/d68/structmorph_1_1ui_1_1ActionRecordInfo.html#ac153dfd68e2eefed24a6a823bf12998b",
+"df/dca/table__rows_8hpp.html#a127cf605e084672ffdd3cce35bf83c0baa0faef0851b4294c06f2b94bb1cb2044",
+"df/df0/conceptmorph_1_1ui_1_1author_1_1WizardDescriptor.html"
 ];
 
 const SYNCONMSG = 'click to disable panel synchronization';

@@ -140,7 +140,7 @@ Public Member Functions</h2></td></tr>
 <a class="el" href="#ae7198ee2e86ac6078cd44bee974cb5ad">MutationRuntime</a> &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (<a class="el" href="#ae7198ee2e86ac6078cd44bee974cb5ad">MutationRuntime</a> &amp;&amp;)=delete</td></tr>
 <tr class="memitem:a6ca7f832acb9e820daf56f8f6f395088" id="r_a6ca7f832acb9e820daf56f8f6f395088"><td class="memItemLeft"><a id="a6ca7f832acb9e820daf56f8f6f395088" name="a6ca7f832acb9e820daf56f8f6f395088"></a>
 &#160;</td><td class="memItemRight"><b>~MutationRuntime</b> ()</td></tr>
-<tr class="memdesc:a6ca7f832acb9e820daf56f8f6f395088"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the replies still to come. <br /></td></tr>
+<tr class="memdesc:a6ca7f832acb9e820daf56f8f6f395088"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the replies still to come. Their optimistic writes stay until those replies settle them, except a latest mutation's superseded runs', which go now. <br /></td></tr>
 <tr class="memitem:a21f41b0557c77bf25859e07d77d1ebe5" id="r_a21f41b0557c77bf25859e07d77d1ebe5"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a21f41b0557c77bf25859e07d77d1ebe5">run</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> body, std::shared_ptr&lt; <a class="el" href="../../db/d42/interpreter_8hpp.html#ac688fc48fbdd94d382ee3860b43d0907">Bindings</a> const &gt; bindings, <a class="el" href="../../db/d42/interpreter_8hpp.html#adb1bad3b6835a38393f5c80badce05e4">RunDone</a> done)</td></tr>
 <tr class="memdesc:a21f41b0557c77bf25859e07d77d1ebe5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs it, queues the run or refuses it, as its concurrency says.  <br /></td></tr>
 <tr class="memitem:a4bc359da2307d3953a07d2f43b2af8f8" id="r_a4bc359da2307d3953a07d2f43b2af8f8"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a4bc359da2307d3953a07d2f43b2af8f8">pending</a> () const</td></tr>
@@ -155,6 +155,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a14268975d162bc9d447c35b918dcfafd"><td class="mdescLeft">&#160;</td><td class="mdescRight">The last applied failure's action refusal, or <span class="tt">null</span>. A tracked read.  <br /></td></tr>
 <tr class="memitem:aa76ca3dfa252f2e23bba98d0fdc61c96" id="r_aa76ca3dfa252f2e23bba98d0fdc61c96"><td class="memItemLeft"><a class="el" href="../../d7/d39/structmorph_1_1ui_1_1MutationDecl.html">MutationDecl</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#aa76ca3dfa252f2e23bba98d0fdc61c96">decl</a> () const noexcept</td></tr>
 <tr class="memdesc:aa76ca3dfa252f2e23bba98d0fdc61c96"><td class="mdescLeft">&#160;</td><td class="mdescRight">The declaration.  <br /></td></tr>
+<tr class="memitem:a44eb6348e85d14db617450f91a94389a" id="r_a44eb6348e85d14db617450f91a94389a"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#a44eb6348e85d14db617450f91a94389a">declaredBody</a> (<a class="el" href="../../db/d42/interpreter_8hpp.html#ac688fc48fbdd94d382ee3860b43d0907">Bindings</a> const &amp;bindings) const</td></tr>
+<tr class="memdesc:a44eb6348e85d14db617450f91a94389a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The declared body, evaluated in the scope that declares the mutation, where the loader checked it: a nearer scope that re-declares a name the body reads does not change what it reads.  <br /></td></tr>
 <tr class="memitem:ae15b9cbacae42235c9bb94c8a60a3735" id="r_ae15b9cbacae42235c9bb94c8a60a3735"><td class="memItemLeft">std::string const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ae15b9cbacae42235c9bb94c8a60a3735">typeId</a> () const noexcept</td></tr>
 <tr class="memdesc:ae15b9cbacae42235c9bb94c8a60a3735"><td class="mdescLeft">&#160;</td><td class="mdescRight">The model type.  <br /></td></tr>
 </table>
@@ -262,7 +264,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether a run is in flight or queued. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01951">1951</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01952">1952</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +294,7 @@ Public Member Functions</h2></td></tr>
 <p>The last applied result. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01955">1955</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01956">1956</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -322,7 +324,7 @@ Public Member Functions</h2></td></tr>
 <p>The last applied failure's text, or <span class="tt">null</span>. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01959">1959</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01960">1960</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -352,7 +354,7 @@ Public Member Functions</h2></td></tr>
 <p>The last applied failure's kind, or <span class="tt">null</span>. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01963">1963</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01964">1964</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -382,7 +384,7 @@ Public Member Functions</h2></td></tr>
 <p>The last applied failure's action refusal, or <span class="tt">null</span>. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01967">1967</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01968">1968</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -412,7 +414,41 @@ Public Member Functions</h2></td></tr>
 <p>The declaration. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01971">1971</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01972">1972</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a44eb6348e85d14db617450f91a94389a" name="a44eb6348e85d14db617450f91a94389a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a44eb6348e85d14db617450f91a94389a">&#9670;&#160;</a></span>declaredBody()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> morph::ui::detail::MutationRuntime::declaredBody </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../db/d42/interpreter_8hpp.html#ac688fc48fbdd94d382ee3860b43d0907">Bindings</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>bindings</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The declared body, evaluated in the scope that declares the mutation, where the loader checked it: a nearer scope that re-declares a name the body reads does not change what it reads. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">bindings</td><td>The names bound where the run is started. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The body; an empty record when the declaration gives none. </dd></dl>
 
 </div>
 </div>
@@ -442,7 +478,7 @@ Public Member Functions</h2></td></tr>
 <p>The model type. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01975">1975</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01982">1982</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

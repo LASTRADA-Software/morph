@@ -157,7 +157,7 @@ AppRoot &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (AppRoot &amp;
 <tr class="memitem:a07cd7dc813f6a9298c1936cf0f46a02b" id="r_a07cd7dc813f6a9298c1936cf0f46a02b"><td class="memItemLeft"><a class="el" href="../../d8/d7e/structmorph_1_1ui_1_1AppRoot_1_1QueryRead.html">QueryRead</a>&#160;</td><td class="memItemRight"><a class="el" href="#a07cd7dc813f6a9298c1936cf0f46a02b">query</a> (std::string_view name) const</td></tr>
 <tr class="memdesc:a07cd7dc813f6a9298c1936cf0f46a02b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a query of the app document. A tracked read: an effect that calls it follows the query.  <br /></td></tr>
 <tr class="memitem:ae3b718c3eca8553c0edd40e7dfea4796" id="r_ae3b718c3eca8553c0edd40e7dfea4796"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ae3b718c3eca8553c0edd40e7dfea4796">setState</a> (std::string_view name, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> value)</td></tr>
-<tr class="memdesc:ae3b718c3eca8553c0edd40e7dfea4796"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes a state of the app document, as a <span class="tt">set</span> of <span class="tt">app.name</span> does.  <br /></td></tr>
+<tr class="memdesc:ae3b718c3eca8553c0edd40e7dfea4796"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes a state of the app document, as a <span class="tt">set</span> of <span class="tt">app.name</span> does: a value the state's type does not admit is refused, reported and not written.  <br /></td></tr>
 <tr class="memitem:ab50df74ad542e67df4035863d35cfd8b" id="r_ab50df74ad542e67df4035863d35cfd8b"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ab50df74ad542e67df4035863d35cfd8b">runMutation</a> (std::string_view name, <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> body, std::function&lt; void(bool succeeded)&gt; done={})</td></tr>
 <tr class="memdesc:ab50df74ad542e67df4035863d35cfd8b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Runs a mutation of the app document, as a <span class="tt">run</span> command does.  <br /></td></tr>
 <tr class="memitem:a6585694d62df0fa6caa2605034af6841" id="r_a6585694d62df0fa6caa2605034af6841"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../de/d52/structmorph_1_1ui_1_1Refusal.html">Refusal</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a6585694d62df0fa6caa2605034af6841">diagnostics</a> () const noexcept</td></tr>
@@ -167,7 +167,7 @@ AppRoot &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (AppRoot &amp;
 <div class="textblock"><p>The app document mounted as the root scope every screen of the session shares (spec 6 §5). </p>
 <p>Its state, lets, queries and mutations live once for the session. A screen reads them as <span class="tt">{"ref": "app.name"}</span>, a binding on one updates, and <span class="tt">{"set": "app.name", …}</span> writes the app document's state. A query of the app document runs once however many screens read it. Destroying the root runs its <span class="tt">onUnmount</span>, takes its scope off the session and releases its model instances; a host does that before it clears the session on sign-out. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03233">3233</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03250">3250</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ad23e05084187ca064dbb30469cbf9a8b" name="ad23e05084187ca064dbb30469cbf9a8b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad23e05084187ca064dbb30469cbf9a8b">&#9670;&#160;</a></span>navigationBadges()</h2>
@@ -365,7 +365,7 @@ AppRoot &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (AppRoot &amp;
       </table>
 </div><div class="memdoc">
 
-<p>Writes a state of the app document, as a <span class="tt">set</span> of <span class="tt">app.name</span> does. </p>
+<p>Writes a state of the app document, as a <span class="tt">set</span> of <span class="tt">app.name</span> does: a value the state's type does not admit is refused, reported and not written. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">name</td><td>The state. </td></tr>
@@ -373,7 +373,7 @@ AppRoot &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (AppRoot &amp;
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>Whether the document declares the state. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether the value was written: false when the document declares no such state, or its type does not admit the value. </dd></dl>
 
 </div>
 </div>
@@ -440,7 +440,7 @@ AppRoot &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (AppRoot &amp;
 <p>The diagnostics reported so far. </p>
 <dl class="section return"><dt>Returns</dt><dd>They. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03301">3301</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03320">3320</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
