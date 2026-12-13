@@ -89,6 +89,12 @@ void transfersOf(Commands const& commands, std::vector<std::string>& out) {
     }
 }
 
+/// @brief What an input no expression binds holds before the user acts, and again after `reset`: a checkbox is
+///        unchecked, every other input holds no value.
+/// @param kind The node's kind.
+/// @return The draft.
+[[nodiscard]] Value uncontrolledDraft(std::string_view kind) { return kind == "checkbox" ? Value{false} : Value{}; }
+
 }  // namespace
 
 // NOLINTBEGIN(misc-no-recursion): a document is a tree of nodes and parts, and collecting descends it.
@@ -487,7 +493,7 @@ void ScreenCore::wireElement(ElementState& element) {
                 });
             });
         } else if (kind == "checkbox") {
-            element.draft.set(false);
+            element.draft.set(uncontrolledDraft(kind));
         }
     }
     if (kind == "select") {
@@ -1527,7 +1533,7 @@ void ScreenCore::runReset(Command const& command, CommandCtx const& ctx, Done co
         }
         for (auto const& element : owner.elements) {
             element->draft.set(element->bound != nullptr ? runtime().untracked([&] { return element->bound->get(); })
-                                                         : Value{});
+                                                         : uncontrolledDraft(element->node->kind));
             element->committed.set(Value{});
             element->edited.set(false);
             element->touched.set(false);
