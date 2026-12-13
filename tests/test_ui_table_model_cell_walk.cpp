@@ -152,3 +152,75 @@ TEST_CASE("model table: the mount and the drafts share the rows' one change slot
     CHECK(backend.prop(*again, "marks:2").empty());  // rowFetched ran
     view.reset();
 }
+
+// Escape crossed with each state the cell can be in when its editor opens: untouched, saved (modified until its
+// row's next fetch), and saved then typed into before the Escape. Whatever the state, a cancelled editor leaves no
+// edit: the refetch shows the server's value and the next commit of another cell sends only that cell.
+// Mutation: Escape writing the kept draft back as an edit (the saved cell keeps "9" and is sent again).
+TEST_CASE("model table: Escape leaves no edit behind, whatever the cell held when its editor opened",
+          "[ui][table][edit]") {
+    enum class Held : std::uint8_t { Untouched, Saved, SavedThenTyped };
+    for (Held const held : {Held::Untouched, Held::Saved, Held::SavedThenTyped}) {
+        INFO("held " << static_cast<int>(held));
+        ModelGridFixture f{{1, 2}};
+        if (held != Held::Untouched) {
+            f.grid->focusCell(at(1, "count"));
+            f.grid->type("9");
+            f.grid->press("Enter");
+            REQUIRE(f.commits.sent.size() == 1);
+            f.commits.done.at(0)(committedOk());
+            f.h.settle();
+        }
+        std::size_t const sentBefore = f.commits.sent.size();
+        f.grid->focusCell(at(1, "count"));
+        if (held == Held::SavedThenTyped) {
+            f.grid->type("7");
+        } else {
+            f.grid->press("F2");
+        }
+        f.grid->press("Escape");
+        f.h.settle();
+        CHECK(f.commits.sent.size() == sentBefore);
+        CHECK(f.edits.draft(row(1), "count") ==
+              (held == Held::Untouched ? std::optional<std::string>{} : std::optional<std::string>{"9"}));
+        f.rows->refetch(row(1), specimenRecord(1, 4));
+        f.h.settle();
+        CHECK(f.source->text(key(1), "count") == "4");
+        CHECK_FALSE(f.edits.draft(row(1), "count").has_value());
+        f.grid->focusCell(at(2, "count"));
+        f.grid->type("5");
+        f.grid->press("Enter");
+        REQUIRE(f.commits.sent.size() == sentBefore + 1);
+        CHECK(f.commits.sent.back().row == row(2));
+        CHECK(f.commits.sent.back().cells.size() == 1);
+    }
+}
+
+// A row's key changes while an editor is open on it, crossed with whether the editor was typed into before the change
+// or after it: either way the commit is sent under the new key and no error is left under the old one.
+// Mutation: ModelGridSource::moveKey leaving the open and written cells under the old key (nothing is sent, and a
+// "not loaded" error stays on key 1).
+TEST_CASE("model table: an editor open while its row's key changes commits under the new key", "[ui][table][edit]") {
+    for (bool const typedBefore : {true, false}) {
+        INFO("typed before the key change " << typedBefore);
+        ModelGridFixture f{{1, 2}};
+        f.grid->focusCell(at(1, "label"));
+        if (typedBefore) {
+            f.grid->type("a");
+        } else {
+            f.grid->press("F2");
+        }
+        f.rows->rekey(row(1), row(9));
+        f.source->moveKey(key(1), key(9));
+        if (!typedBefore) {
+            f.grid->type("a");
+        }
+        f.grid->press("Enter");
+        REQUIRE(f.commits.sent.size() == 1);
+        CHECK(f.commits.sent.at(0).row == row(9));
+        REQUIRE(f.commits.sent.at(0).cells.size() == 1);
+        CHECK(f.commits.sent.at(0).cells.at(0).column == "label");
+        CHECK(f.edits.errorCount() == 0);
+        CHECK_FALSE(f.edits.error(row(1), "label").has_value());
+    }
+}

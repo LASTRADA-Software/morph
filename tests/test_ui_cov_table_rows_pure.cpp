@@ -516,6 +516,39 @@ TEST_CASE("cov rows pure: a run's rows are busy until it settles and a moved key
     CHECK(states.failedKeys() == std::vector<table::RowId>{id(6)});
 }
 
+// A key change under view runs, crossed with whether each run holds the old key and the new one: the new key takes the
+// old key's state in every run, and the old key is left out of each.
+TEST_CASE("cov rows pure: a moved key keeps its state in each view run", "[ui][table][cov]") {
+    struct Case {
+        char const* what;
+        std::vector<table::RowId> except;
+        bool busyAfter;
+    };
+    for (Case const& item : std::vector<Case>{
+             {.what = "held, to a held key", .except = {}, .busyAfter = true},
+             {.what = "held, to a left-out key", .except = {id(10)}, .busyAfter = true},
+             {.what = "left out, to a held key", .except = {id(2)}, .busyAfter = false},
+             {.what = "left out, to a left-out key", .except = {id(2), id(10)}, .busyAfter = false},
+         }) {
+        INFO(item.what);
+        ui::RowStates states;
+        states.busyView(1, item.except, 9);
+        states.move(id(2), id(10));
+        CHECK(states.isBusy(id(10)) == item.busyAfter);
+        CHECK_FALSE(states.isBusy(id(2)));
+        CHECK(states.isBusy(id(3)));
+    }
+    // Two runs at once: one leaves the row out, the other holds it; each keeps its own answer for the new key.
+    ui::RowStates states;
+    states.busyView(1, {id(2)}, 9);
+    states.busyView(2, {}, 9);
+    states.move(id(2), id(10));
+    CHECK(states.isBusy(id(10)));
+    states.settle(2);
+    CHECK_FALSE(states.isBusy(id(10)));
+    CHECK(states.isBusy(id(3)));
+}
+
 TEST_CASE("cov rows pure: the select-all refusal and the row count say what is still loading", "[ui][table][cov]") {
     auto const en = ui::FormatContext{};
     CHECK(ui::selectAllRefusalText({.undecided = 1, .levels = {}}, en) ==

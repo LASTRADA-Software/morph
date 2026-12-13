@@ -23,7 +23,9 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -1507,8 +1509,8 @@ std::set<RowId> keySet(std::vector<RowId> const& keys) { return {keys.begin(), k
 
 }  // namespace
 
-// Mutations: the order want leaving out the undecided rows; the wants not passing `retry`; `awaiting` read from the
-// view's rows alone (the unloaded rows are all undecided).
+// Mutations: the order want leaving out the undecided rows; the order want not passing `retry`; `awaiting` read from
+// the view's rows alone (the unloaded rows are all undecided).
 TEST_CASE("table: a query's levels are wanted with the rows it needed", "[table][levels]") {
     auto const level = std::make_shared<ScriptedLevel>();
     TableQuery query;
@@ -1533,7 +1535,8 @@ TEST_CASE("table: a query's levels are wanted with the rows it needed", "[table]
     CHECK(display.use == LevelUse::Display);
     CHECK(display.keys == page->keys);
     CHECK(order.retry);
-    CHECK(display.retry);
+    // The order want retried the page's key with the rest of the view's: the display want does not retry it again.
+    CHECK_FALSE(display.retry);
 }
 
 // Mutation: the order keys built for every view (the base-sorted view holds ten keys besides its rows).
@@ -1654,10 +1657,15 @@ public:
         }
         return {};
     }
-    void unwant(std::span<RowId const> keys) override { unwanted += keys.size(); }
+    void unwant(std::span<RowId const> keys, bool retry) override {
+        unwanted += keys.size();
+        unwantedRetried = retry;
+    }
 
     // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): `unwanted` counts the requests the source should not have seen; the case reads it
     std::size_t unwanted = 0;
+    // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): the `retry` the last take-back named; the case reads it
+    bool unwantedRetried = false;
 
 private:
     std::string _level;
@@ -1707,6 +1715,19 @@ TEST_CASE("table: a refused order use takes back the other levels' leases", "[ta
     REQUIRE_FALSE(refusedDistinct.has_value());
     CHECK(refusedDistinct.error().column == "s");
     CHECK(recipe->unwanted == 8);
+    CHECK_FALSE(recipe->unwantedRetried);
+
+    // A retried query's take-back names its retry, so that a level which leased the keys ends those leases rather
+    // than a set another query holds; both paths.
+    query.retry = true;
+    REQUIRE_FALSE(detail::answerQuery(served, query).has_value());
+    CHECK(recipe->unwanted == 12);
+    CHECK(recipe->unwantedRetried);
+    recipe->unwantedRetried = false;
+    distinct.retry = true;
+    REQUIRE_FALSE(detail::answerQuery(served, distinct).has_value());
+    CHECK(recipe->unwanted == 16);
+    CHECK(recipe->unwantedRetried);
 }
 
 namespace {
@@ -1754,6 +1775,82 @@ struct DistinctLevels {
 };
 
 }  // namespace
+
+namespace {
+
+// Eight rows whose column `r` is served by a level cache that loads in the calling thread and whose loader returns
+// nothing, so every key it is asked for fails at once; `calls` is every key asked for.
+struct FailingLevel {
+    FailingLevel()
+        : recipe{std::make_shared<CellLevelCache>(
+              LevelCacheOptions{.records = {"T.rows"},
+                                .level = "recipe",
+                                .columns = {tabletest::levelCol("r", ColumnKind::Text, "recipe")}},
+              [this](std::span<RowId const> keys) {
+                  asked.insert(asked.end(), keys.begin(), keys.end());
+                  return std::vector<std::pair<RowId, std::vector<Cell>>>{};
+              })} {
+        auto description = describedOf({column("id", ColumnKind::Integer), column("r", ColumnKind::Text)});
+        description.columns[1].info.level = "recipe";
+        description.levels = {"recipe"};
+        std::vector<std::vector<Cell>> rows;
+        for (std::int64_t row = 0; row < 8; ++row) {
+            // NOLINTNEXTLINE(performance-inefficient-vector-operation): `rows` is a fixture list built once; sizing it first would not change what the case checks
+            rows.push_back({Cell{row}});
+        }
+        served = detail::pinned(
+            ServedTable{.description = describe(std::move(description)),
+                        .source = tabletest::makeSource({tabletest::col("id", ColumnKind::Integer)}, std::move(rows)),
+                        .levels = {recipe},
+                        .mayRead = {},
+                        .scope = {},
+                        .services = {},
+                        .limits = {}});
+    }
+
+    std::vector<RowId> asked;
+    std::shared_ptr<CellLevelCache> recipe;
+    ServedTable served;
+};
+
+}  // namespace
+
+// A retried query loads each failed key it needs once, whichever uses of the level it needs: order only, display
+// only, or both, the case where the order want already covers the page's keys.
+TEST_CASE("table: a retried query loads each failed key of a level once", "[table][levels]") {
+    enum class Uses : std::uint8_t { OrderAndDisplay, OrderOnly, DisplayOnly, OrderAndDisplayRetained };
+    auto const uses =
+        GENERATE(Uses::OrderAndDisplay, Uses::OrderOnly, Uses::DisplayOnly, Uses::OrderAndDisplayRetained);
+    CAPTURE(uses);
+    FailingLevel table;
+    TableQuery query;
+    query.page = PageRequest{.offset = 0, .limit = 3};
+    if (uses != Uses::DisplayOnly) {
+        query.sort = {SortKey{.column = "r", .dir = SortDirection::Ascending}};
+    }
+    query.columns = uses == Uses::OrderOnly ? std::vector<std::string>{"id"} : std::vector<std::string>{"id", "r"};
+    if (uses == Uses::OrderAndDisplayRetained) {
+        // Rows 5 to 7 match; row 0 is retained though the filter rejects it, so the view's order keys lack it.
+        query.page.limit = 10;
+        query.filters.columns.emplace(
+            "id", ColumnFilter{.combine = Combine::Any, .include = {FilterEntry{.gt = "4"}}, .exclude = {}});
+        query.retain = {RowId{std::int64_t{0}}};
+    }
+    REQUIRE(detail::answerQuery(table.served, query).has_value());
+    auto loaded = table.asked;
+    std::ranges::sort(loaded);
+    REQUIRE(loaded.size() == (uses == Uses::DisplayOnly ? 3U : uses == Uses::OrderAndDisplayRetained ? 4U : 8U));
+
+    // Inside the retry delay, a plain query loads nothing.
+    REQUIRE(detail::answerQuery(table.served, query).has_value());
+    REQUIRE(table.asked.size() == loaded.size());
+
+    query.retry = true;
+    REQUIRE(detail::answerQuery(table.served, query).has_value());
+    std::vector<RowId> retried(table.asked.begin() + static_cast<std::ptrdiff_t>(loaded.size()), table.asked.end());
+    std::ranges::sort(retried);
+    CHECK(retried == loaded);
+}
 
 // Mutation: the distinct branch building a new key set for every request (each request fits a set of its own).
 TEST_CASE("table: distinct requests over one snapshot hold one set of an order level's keys", "[table][levels]") {

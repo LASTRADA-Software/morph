@@ -9,9 +9,11 @@
 #include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <future>
 #include <latch>
@@ -967,6 +969,42 @@ TEST_CASE("level cache: a repeated order want of an accepted set is not fitted a
     rig.now += 61s;  // the lease has run out: the set is fitted again
     REQUIRE(rig.cache.wantSet(set, LevelUse::Order));
     CHECK(detail::LevelCacheAccess::fits(rig.cache) == fits + 1);
+}
+
+// An accepted set whose lease has run out is ended by whichever order want comes next, before that want is fitted:
+// each kind of order want that does not go through an unretried `wantSet`, with nothing else in between.
+TEST_CASE("level cache: an order want after an accepted set's lease has run out is not refused by that set",
+          "[table][levels]") {
+    enum class Next : std::uint8_t { Plain, Retried, RetriedSet };
+    auto const next = GENERATE(Next::Plain, Next::Retried, Next::RetriedSet);
+    CAPTURE(next);
+    auto const value = smallValueBytes();
+    Rig rig{[value](LevelCacheOptions& options) {
+        options.maxBytes = (150 * value) + setKeyBytes(100);
+        options.expectedBytes = value;
+    }};
+    auto const set = std::make_shared<std::vector<RowId> const>(keys(100));
+    REQUIRE(rig.cache.want(*set, LevelUse::Display));
+    rig.drain();
+    REQUIRE(rig.cache.wantSet(set, LevelUse::Order));
+    auto const others = std::make_shared<std::vector<RowId> const>(keyRange(100, 200));
+    auto const want = [&rig, &others, next] {
+        switch (next) {
+            case Next::Plain:
+                return rig.cache.want(*others, LevelUse::Order);
+            case Next::Retried:
+                return rig.cache.want(*others, LevelUse::Order, true);
+            case Next::RetriedSet:
+                return rig.cache.wantSet(others, LevelUse::Order, true);
+            default:
+                return std::expected<void, TableError>{};
+        }
+    };
+    // While the set's lease runs, it holds its rows and the other want does not fit beside it.
+    REQUIRE_FALSE(want().has_value());
+    rig.now += 61s;
+    CHECK(want().has_value());
+    CHECK(detail::LevelCacheAccess::acceptedSets(rig.cache) == 0);
 }
 
 namespace {

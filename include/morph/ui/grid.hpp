@@ -280,6 +280,15 @@ public:
     /// @param column The column's id.
     virtual void editorOpened(Key const& key, std::string_view column);
 
+    /// @brief A cell's editor closed without a commit (Escape): the cell goes back to what it held when the editor
+    ///        opened. The default writes the draft it had then.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @param kept   The draft the cell had when its editor opened.
+    virtual void editorCancelled(Key const& key, std::string_view column, std::string kept) {
+        write(key, column, std::move(kept));
+    }
+
     /// @brief Whether the derived values are the last ones loaded before a failed round, until a round succeeds: what
     /// the
     ///        status line offers to recalculate. Tracked.
@@ -312,6 +321,14 @@ public:
     /// @param position The view position; `rowCount()` appends.
     /// @return The new row's key; nothing when no row was added.
     virtual std::optional<Key> insertRow(std::size_t position);
+
+    /// @brief Inserts a blank row next to a row of the record: just before it, or just after it. The default
+    ///        inserts by the row's view position, which is its place in the record while the view is neither sorted
+    ///        nor filtered; a source whose view can be ordered apart from its record places the row by the record.
+    /// @param row   The row's key.
+    /// @param below `true` to insert after the row, `false` before it.
+    /// @return The new row's key; nothing when no row was added.
+    virtual std::optional<Key> insertBeside(Key const& row, bool below);
 
     /// @brief Removes rows from the record in one change, kept so `undoRemove` can put them back.
     /// @param keys The rows' keys.

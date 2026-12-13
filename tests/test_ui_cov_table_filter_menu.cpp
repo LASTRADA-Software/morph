@@ -1029,3 +1029,96 @@ TEST_CASE("cov filter menu: a measure condition starts in the first unit and tic
     REQUIRE(blanks.applied.size() == 1);
     CHECK(blanks.applied.back().columns.at("d").include.front().isEmpty == true);
 }
+
+// The stored filter "one of a, b, z" over a column that now lists a, b, c: z is not among the listed values, so
+// a and b ticked of three listed is not "everything", and Apply keeps c out. Crossed with the list holding every
+// value (decided from the list) and a search narrowing it (decided from every value paged).
+TEST_CASE("cov filter menu: Apply counts only the listed values a stored filter ticks",
+          "[ui][table][filter_menu][cov]") {
+    for (bool const searching : {false, true}) {
+        INFO("searching " << searching);
+        Menu m;
+        table::FilterEntry members;
+        members.oneOf = std::vector<std::string>{"a", "b", "z"};
+        m.spec.columns["name"] =
+            table::ColumnFilter{.combine = table::Combine::Any, .include = {members}, .exclude = {}};
+        m.rows.answer = pagesOf(letters(3));
+        m.open("name");
+        REQUIRE(m.state().list.size() == 3);
+        auto const shown = m.menu.rows();
+        CHECK(shown.at(0).checked);
+        CHECK(shown.at(1).checked);
+        CHECK_FALSE(shown.at(2).checked);
+        if (searching) {
+            m.menu.search("a");
+            m.settle();
+            REQUIRE(m.state().list.size() == 1);
+        }
+        REQUIRE(m.menu.canApply());
+        m.menu.apply();
+        m.settle();
+        REQUIRE(m.applied.size() == 1);
+        REQUIRE(m.applied.back().columns.contains("name"));
+        auto const& filter = m.applied.back().columns.at("name");
+        // Two ticked, one not: the smaller side is written, c excluded.
+        REQUIRE(filter.exclude.size() == 1);
+        REQUIRE(filter.exclude.front().oneOf.has_value());
+        CHECK(*filter.exclude.front().oneOf == std::vector<std::string>{"c"});
+        CHECK(filter.include.empty());
+    }
+}
+
+// A search reaches what the rows matched, whatever folding they did: the value under the list's own search shows
+// ticked by "(Select all)", and an earlier search's reach is decided with the default collator's fold, which lowers
+// Latin-1 capitals as the rows' does. Fixed bytes, not the host's locale.
+TEST_CASE("cov filter menu: a value a search reached through a non-ASCII capital shows ticked",
+          "[ui][table][filter_menu][cov]") {
+    std::string const upper =
+        "\xC3\x89"
+        "cole";
+    std::string const lower =
+        "\xC3\xA9"
+        "cole";
+    CHECK(fm::folded(upper) == lower);
+    CHECK(fm::folded("\xC3\x97") == "\xC3\x97");  // the multiplication sign has no lower case
+    for (bool const searchLeft : {false, true}) {
+        INFO("search cleared after the tick " << searchLeft);
+        Menu m;
+        std::vector<table::DistinctValue> const all{valueOf(upper, upper), valueOf("Paris", "Paris")};
+        m.rows.answer = [all](table::DistinctRequest const& request) -> DistinctReply {
+            table::CodePointCollator const collator;
+            table::DistinctValues out;
+            for (auto const& value : all) {
+                if (request.search.empty() || collator.fold(value.text).contains(collator.fold(request.search))) {
+                    out.values.push_back(value);
+                }
+            }
+            out.distinct = static_cast<std::int64_t>(out.values.size());
+            return out;
+        };
+        m.open("city");
+        m.menu.tickAll(false);
+        m.menu.search(lower);
+        m.settle();
+        REQUIRE(m.state().list.size() == 1);
+        m.menu.tickAll(true);
+        if (searchLeft) {
+            m.menu.search("");
+            m.settle();
+            REQUIRE(m.state().list.size() == 2);
+            auto const rows = m.menu.rows();
+            auto const rowOf = [&m, &rows](std::string const& text) {
+                return std::ranges::find_if(rows, [&m, &text](ui::FilterListRow const& row) {
+                    return m.state().list.at(row.index).value.text == text;
+                });
+            };
+            REQUIRE(rowOf(upper) != rows.end());
+            CHECK(rowOf(upper)->checked);
+            REQUIRE(rowOf("Paris") != rows.end());
+            CHECK_FALSE(rowOf("Paris")->checked);
+        } else {
+            CHECK(m.menu.rows().at(0).checked);
+            CHECK(m.menu.allTicked());
+        }
+    }
+}

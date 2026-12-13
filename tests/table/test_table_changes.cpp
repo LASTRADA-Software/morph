@@ -13,7 +13,11 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <morph/core/executor.hpp>
 #include <morph/table/engine.hpp>
 #include <random>
@@ -30,6 +34,7 @@ using tabletest::viewKeys;
 namespace {
 
 constexpr auto kAsc = SortDirection::Ascending;
+constexpr auto kDesc = SortDirection::Descending;
 
 std::vector<RowId> ids(std::initializer_list<std::int64_t> keys) {
     std::vector<RowId> out;
@@ -209,6 +214,82 @@ TEST_CASE("table: a row being edited keeps its place until its edit ends", "[tab
     REQUIRE(model.last().ops.size() == 1);
     CHECK(model.last().ops[0].kind == ViewOp::Kind::Moved);
     CHECK(model.check());
+}
+
+namespace {
+
+// Three rows sorted ascending, under Deferred reorder, with row 2 retained or not: what a later update holds.
+struct DeferredRig {
+    explicit DeferredRig(bool retain)
+        : source{tabletest::column(ColumnKind::Integer, {std::int64_t{10}, std::int64_t{20}, std::int64_t{30}})},
+          engine{source,
+                 EngineOptions{
+                     .owner = &owner, .reorder = ReorderPolicy::Deferred, .scheduleSettle = settle.scheduler()}},
+          model{engine} {
+        REQUIRE(engine.setSort({{"c", kAsc}}).has_value());
+        if (retain) {
+            REQUIRE(engine.retain({RowId{std::int64_t{2}}}).has_value());
+        }
+        owner.drain();
+    }
+
+    morph::exec::MainThreadExecutor owner;
+    ManualSettle settle;
+    std::shared_ptr<VectorSource> source;
+    Engine engine;
+    FollowingModel model;
+};
+
+}  // namespace
+
+// Retained rows make every update a full recompute; that recompute holds what a repair holds.
+TEST_CASE("table: with retained rows a row being edited keeps its place until its edit ends", "[table][changes]") {
+    auto const retain = GENERATE(false, true);
+    CAPTURE(retain);
+    DeferredRig rig{retain};
+    rig.engine.beginEdit(RowId{std::int64_t{0}});
+    rig.source->updateRow(0, {std::int64_t{25}});
+    rig.owner.drain();
+    CHECK(rig.engine.heldRows().size() == 1);
+    rig.settle.fireAll();
+    CHECK(viewKeys(rig.engine) == ids({0, 1, 2}));
+    rig.engine.endEdit(RowId{std::int64_t{0}});
+    CHECK(viewKeys(rig.engine) == ids({1, 0, 2}));
+    CHECK(rig.model.check());
+}
+
+TEST_CASE("table: with retained rows an updated row keeps its place until the settle interval passes",
+          "[table][changes]") {
+    auto const retain = GENERATE(false, true);
+    CAPTURE(retain);
+    DeferredRig rig{retain};
+    rig.source->updateRow(0, {std::int64_t{25}});
+    rig.owner.drain();
+    CHECK(viewKeys(rig.engine) == ids({0, 1, 2}));
+    CHECK(rig.engine.heldRows().size() == 1);
+    rig.settle.fireAll();
+    CHECK(viewKeys(rig.engine) == ids({1, 0, 2}));
+    CHECK(rig.engine.heldRows().empty());
+    CHECK(rig.model.check());
+}
+
+TEST_CASE("table: a change of the retained rows keeps a row being edited in place, and a sort change releases it",
+          "[table][changes]") {
+    auto const retain = GENERATE(false, true);
+    CAPTURE(retain);
+    DeferredRig rig{retain};
+    rig.engine.beginEdit(RowId{std::int64_t{0}});
+    rig.source->updateRow(0, {std::int64_t{25}});
+    rig.owner.drain();
+    REQUIRE(rig.engine.retain({RowId{std::int64_t{1}}}).has_value());
+    rig.owner.drain();
+    CHECK(viewKeys(rig.engine) == ids({0, 1, 2}));
+    CHECK(rig.engine.heldRows().size() == 1);
+    REQUIRE(rig.engine.setSort({{"c", kDesc}}).has_value());
+    rig.owner.drain();
+    CHECK(viewKeys(rig.engine) == ids({2, 0, 1}));
+    CHECK(rig.engine.heldRows().empty());
+    CHECK(rig.model.check());
 }
 
 TEST_CASE("table: immediate reorder moves an updated row at once", "[table][changes]") {

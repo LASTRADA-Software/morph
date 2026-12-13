@@ -442,6 +442,13 @@ public:
     /// @return The new row's key; nothing at `maxItems`.
     std::optional<Key> insertRow(std::size_t position) override;
 
+    /// @brief Inserts a blank row into the collection next to a row, below `maxItems`, by the row's place in the
+    ///        record: sorting or filtering the grid never changes where it lands.
+    /// @param row   The row's key.
+    /// @param below `true` to insert after the row, `false` before it.
+    /// @return The new row's key; nothing at `maxItems`, or for a key the collection does not hold.
+    std::optional<Key> insertBeside(Key const& row, bool below) override;
+
     /// @brief Removes rows from the collection in one change (`forms::FieldState::removeRows`), kept until the next
     ///        removal for `undoRemove`.
     /// @param keys The rows' keys.
@@ -1134,6 +1141,14 @@ public:
     /// @param column The column's id.
     void editorOpened(Key const& key, std::string_view column) override;
 
+    /// @brief A cell's editor closed without a commit: the cell's draft, error and place among the cells written
+    ///        since the last commit are what they were before the editor's first write, so a cancelled editor leaves
+    ///        no edit behind; its field shows @p kept again.
+    /// @param key    The row's key.
+    /// @param column The column's id.
+    /// @param kept   The draft the cell had when its editor opened.
+    void editorCancelled(Key const& key, std::string_view column, std::string kept) override;
+
     /// @brief The cell's marks: read-only, modified from its commit's success until its row's next fetch, refused,
     ///        and stale while its commit is out. Tracked.
     /// @param key    The row's key.
@@ -1318,6 +1333,7 @@ private:
 
     // Holds the field's text as the cell's draft, with the field's error; the row's own value again is no draft.
     void hold(Key const& key, std::string_view column);
+    void noteOpened(CellRef const& cell);
 
     // The cell's draft, held, and its cell of a request when it encodes and the cell takes edits. A cell that became
     // read-only while it was edited is not sent: an edit of a value the user has not seen, or of a row another run is
@@ -1361,6 +1377,13 @@ private:
     std::map<std::string, Session, std::less<>> _sessions;
     // Cells written since the last commit, and the cells each row holds for its request in `EditMode::Row`.
     std::vector<CellRef> _dirty;
+    // The cell an editor was last opened or written on, and what it held before: what a cancel puts back.
+    struct Opened {
+        CellRef cell;
+        bool dirty = false;
+        table::HeldDraft held;
+    };
+    std::optional<Opened> _opened;
     std::map<Key, std::vector<table::EditCell>> _held;
     std::function<void(CellRef const&)> _refocus;
     FocusLink _focus;

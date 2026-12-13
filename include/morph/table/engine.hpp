@@ -1731,6 +1731,10 @@ private:
 
     // Makes a finished job's result the shown view. Calls nothing out.
     [[nodiscard]] Applied install(detail::JobInput const& input, detail::JobResult result, Ticket const& ticket) {
+        // Whether only rows' contents changed since the shown view: a view with retained rows is recomputed whole
+        // even then, and its updated rows are held as a repair's are.
+        bool const contentsOnly = input.sort == _appliedSort && input.filter == _appliedFilter &&
+                                  ticket.epoch == _viewEpoch && ticket.columnsVersion == _viewColumnsVersion;
         _stats.keyBuilds += result.keyBuilds;
         _stats.fullSorts += result.fullSort ? 1 : 0;
         _stats.subsetSorts += result.subsetSort ? 1 : 0;
@@ -1776,7 +1780,7 @@ private:
             // An ended edit's token stands for the notifications up to its own
             // count: one the shown view had already taken in has no use.
             std::erase_if(_releaseOnRepair, [&](auto const& entry) { return entry.second <= _viewChangeSeq; });
-            if (input.repair) {
+            if (input.repair || contentsOnly) {
                 holdUpdatedRows(input);
             } else {
                 // A sort, filter or structural change releases every held row.

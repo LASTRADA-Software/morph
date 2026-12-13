@@ -170,6 +170,22 @@ using RowEditDone = std::function<void(std::expected<void, std::vector<FieldErro
 /// @brief Runs a row commit: the edit action for @p request, calling @p done once with its outcome.
 using RowEditCommit = std::function<void(RowEditRequest const& request, RowEditDone done)>;
 
+/// @brief A cell's draft as `CellEdits` holds it, without its modified mark: what an editor closed without a commit
+///        puts back.
+struct HeldDraft {
+    /// @brief The draft; nothing while none is held.
+    std::optional<std::string> draft;
+    /// @brief Whether the draft is the one a settled commit sent, which the row's next fetch ends.
+    bool settled = false;
+    /// @brief The cell's error; nothing for none.
+    std::optional<std::string> error;
+
+    /// @brief Member-wise equality.
+    /// @param other The held draft to compare with.
+    /// @return `true` when every member matches.
+    [[nodiscard]] bool operator==(HeldDraft const& other) const = default;
+};
+
 /// @brief Commits cell edits row by row, in order.
 ///
 /// Owner-affine. A completion that arrives after the `CellEdits` is destroyed
@@ -231,6 +247,18 @@ public:
     /// @param column The column's id.
     void clearDraft(RowId const& row, std::string_view column);
 
+    /// @brief A cell's draft, whether it is settled, and its error, as `restoreDraft` puts them back.
+    /// @param row    The row's key.
+    /// @param column The column's id.
+    /// @return What is held of the cell; empty members while nothing is.
+    [[nodiscard]] HeldDraft heldDraft(RowId const& row, std::string_view column) const;
+
+    /// @brief Puts back what `heldDraft` read of a cell, settled draft included; the modified mark is left as it is.
+    /// @param row    The row's key.
+    /// @param column The column's id.
+    /// @param held   What to hold.
+    void restoreDraft(RowId const& row, std::string_view column, HeldDraft held);
+
     /// @brief Whether a cell is modified: from its row commit's success until the row is next fetched.
     /// @param row    The row's key.
     /// @param column The column's id.
@@ -260,6 +288,8 @@ public:
     void moveRow(RowId const& from, RowId const& destination);
 
     /// @brief Keeps the drafts, errors and modified marks of these columns only: a new description dropped the others.
+    ///        A commit in flight when a column is dropped settles without leaving an error or a mark on that column:
+    ///        no cell of it is shown or edited, so nothing would clear it.
     /// @param columns The ids of the columns kept.
     void keepColumns(std::span<std::string const> columns);
 
@@ -330,6 +360,9 @@ private:
 
     void eraseError(RowId const& row, std::string_view column);
 
+    // Whether the last `keepColumns` dropped the column: a settling commit leaves it nothing.
+    [[nodiscard]] bool dropped(std::string_view column) const;
+
     // Sends the front of a row's queue unless it is out already. The commit runs last: it may settle, commit again
     // or destroy this object.
     void startRow(RowId const& row);
@@ -352,6 +385,7 @@ private:
     std::unordered_map<RowId, std::deque<RowFlight>> _rowQueues;
     std::unordered_map<RowId, std::map<std::string, CellState, std::less<>>> _cells;
     std::function<void(RowId const&, bool)> _rowSettled;
+    std::optional<std::vector<std::string>> _kept;  // the last `keepColumns`, or every column before one
     std::uint64_t _nextFlight = 0;
     async::CallbackScope _alive;
 };

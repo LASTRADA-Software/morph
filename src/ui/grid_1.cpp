@@ -112,6 +112,14 @@ std::optional<Key> GridSource::insertRow(std::size_t position) {
     return std::nullopt;
 }
 
+std::optional<Key> GridSource::insertBeside(Key const& row, bool below) {
+    std::optional<std::size_t> const position = positionOf(row);
+    if (!position) {
+        return std::nullopt;
+    }
+    return insertRow(below ? *position + 1 : *position);
+}
+
 bool GridSource::removeRows(std::span<Key const> keys) {
     static_cast<void>(keys);
     return false;
@@ -931,6 +939,25 @@ std::optional<Key> FormGridSource::insertRow(std::size_t position) {
             rows, [number](auto const& row) { return number != nullptr && std::cmp_equal(row->key(), *number); });
         place = static_cast<std::size_t>(found - rows.begin());
     }
+    std::uint64_t const key = array.insertRow(place);
+    _rows->sync();
+    return key == 0 ? std::nullopt : std::optional<Key>{Key{static_cast<std::int64_t>(key)}};
+}
+
+std::optional<Key> FormGridSource::insertBeside(Key const& row, bool below) {
+    std::int64_t const* const number = std::get_if<std::int64_t>(&row);
+    if (number == nullptr || atMost()) {
+        return std::nullopt;
+    }
+    forms::FieldState& array = _rowsSource->array();
+    std::vector<std::shared_ptr<forms::RowState>> const& rows =
+        _form->runtime().untracked([&] -> auto const& { return array.rows(); });
+    auto const found =
+        std::ranges::find_if(rows, [number](auto const& one) { return std::cmp_equal(one->key(), *number); });
+    if (found == rows.end()) {
+        return std::nullopt;
+    }
+    std::size_t const place = static_cast<std::size_t>(found - rows.begin()) + (below ? 1U : 0U);
     std::uint64_t const key = array.insertRow(place);
     _rows->sync();
     return key == 0 ? std::nullopt : std::optional<Key>{Key{static_cast<std::int64_t>(key)}};
