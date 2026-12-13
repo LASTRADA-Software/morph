@@ -1679,6 +1679,9 @@ public:
     ScreenCore& core;
     /// @brief The enclosing scope.
     std::shared_ptr<RtScope> parent;
+    /// @brief The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds
+    ///        itself to its parent's list when it is made and takes itself out when it goes.
+    std::vector<RtScope*> children;
     /// @brief The row of a row scope.
     reactive::Signal<Value> const* row = nullptr;
     /// @brief The canonical key of a row scope's row; empty for any other scope.

@@ -2312,6 +2312,9 @@ namespace detail {
 RtScope::RtScope(ScreenCore& screen, std::shared_ptr<RtScope> enclosing, reactive::Signal<Value> const* current,
                  std::size_t depth)
     : core{screen}, parent{std::move(enclosing)}, row{current}, nodes{screen.runtime(), depth} {
+    if (parent != nullptr) {
+        parent->children.push_back(this);
+    }
     if (core.recording) {
         core.scopes.push_back(this);
     }

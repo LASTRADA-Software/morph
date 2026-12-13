@@ -1521,6 +1521,7 @@ void ScreenCore::runSet(Command const& command, CommandCtx const& ctx, Done cons
     done(false);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): resolves the target, then resets its elements and every scope of its content in one pass
 void ScreenCore::runReset(Command const& command, CommandCtx const& ctx, Done const& done) {
     RtScope const& scope = *ctx.scope;
     NameRef const* const found = scope.find(command.target);
@@ -1548,8 +1549,22 @@ void ScreenCore::runReset(Command const& command, CommandCtx const& ctx, Done co
     } else if (found != nullptr && found->category == NameCategory::Element) {
         ElementState& element = *found->element;
         element.submitted.set(false);
-        if (RtScope const* const inner = element.inner.peek()) {
-            resetStates(*inner);
+        if (RtScope* const inner = element.inner.peek()) {
+            // The content is the dialog's scope and every scope nested in it: a switch case, a row, a nested
+            // overlay. They are listed before any is reset, and held weakly, since a reset state can unmount a case.
+            std::vector<std::weak_ptr<RtScope>> content;
+            std::vector<RtScope*> pending{inner};
+            while (!pending.empty()) {
+                RtScope* const next = pending.back();
+                pending.pop_back();
+                content.push_back(next->weak_from_this());
+                pending.insert(pending.end(), next->children.rbegin(), next->children.rend());
+            }
+            for (std::weak_ptr<RtScope> const& held : content) {
+                if (std::shared_ptr<RtScope> const nested = held.lock()) {
+                    resetStates(*nested);
+                }
+            }
         }
     } else {
         report(command.path, "`reset` names no state or dialog here");

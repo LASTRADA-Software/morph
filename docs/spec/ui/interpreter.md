@@ -340,7 +340,9 @@ its target does not resolve, and when the host does not support it.
   steps of the enclosing `seq`.
 - `if` with a condition that is not a `bool` (`null` included) runs neither branch.
 - `open` and `close` set a dialog's own `open`; a dialog whose `open` is an expression is refused and
-  reported. `reset` of a dialog restores its content's state and inputs and clears `submitted`. A bound input
+  reported. `reset` of a dialog restores its content's state and inputs and clears `submitted`. Its content is
+  every scope mounted inside it, not only its own: a `switch` case, a `forEach` or table row and a nested overlay are
+  reset with it, and state a case declares returns to its `init`. A bound input
   follows its binding again, and an unbound one holds what it held when it was mounted, `false` for a checkbox and no
   value for every other input.
 - `close: self` is resolved by scope. The command's scope and its parents are walked to the first one a dialog or

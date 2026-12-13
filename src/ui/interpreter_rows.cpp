@@ -89,6 +89,9 @@ RtScope::~RtScope() {
         element->fieldGrids.clear();
         element->gridTable.reset();
     }
+    if (parent != nullptr) {
+        std::erase(parent->children, this);
+    }
     if (core.recording) {
         std::erase(core.scopes, this);
     }

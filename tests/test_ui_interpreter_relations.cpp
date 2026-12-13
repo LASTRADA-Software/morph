@@ -462,3 +462,43 @@ TEST_CASE("interpreter relations: a select hands back the value of the option pi
         CHECK(h.diagnostics.empty());
     }
 }
+
+// `reset` of a dialog restores its whole content, crossed with where an input or a state sits in it: directly in the
+// content, in a `switch` case, in a `forEach` row, and as state a case declares. Every one returns to its opening
+// value, not only the content's own scope.
+// Mutation: reset only the dialog's own scope -> the input in the case keeps "y".
+TEST_CASE("interpreter relations: reset of a dialog reaches the scopes nested in its content", "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "resetcase",
+      "state": { "mode": { "init": "a" } },
+      "view": { "kind": "column", "children": [
+        { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+        { "kind": "dialog", "id": "dlg", "children": [
+          { "kind": "textInput", "id": "outer", "testId": "outer" },
+          { "kind": "switch", "on": { "ref": "mode" }, "cases": [
+            { "when": "a", "scope": { "state": { "count": { "init": 0 } } }, "children": [
+              { "kind": "textInput", "id": "inner", "testId": "inner" },
+              { "kind": "text", "testId": "count", "text": { "fn": "format", "args": [ "{0}", { "ref": "count" } ] } },
+              { "kind": "button", "testId": "bump", "label": "bump", "onClick": [ { "set": "count", "value": 5 } ] } ] } ] },
+          { "kind": "forEach", "rows": { "lit": [ 1 ] }, "children": [
+            { "kind": "textInput", "id": "rowInput", "testId": "rowInput" } ] },
+          { "kind": "button", "testId": "reset", "label": "reset", "onClick": [ { "reset": "dlg" } ] } ] } ] } })");
+    INFO((h.diagnostics.empty() ? std::string{} : h.diagnostics.front().message()));
+    REQUIRE(screen);
+    h.backend.click(h.byTestId("Button", "open"));
+    h.settle();
+    h.backend.edit(h.byTestId("TextInput", "outer"), "x");
+    h.backend.edit(h.byTestId("TextInput", "inner"), "y");
+    h.backend.edit(h.byTestId("TextInput", "rowInput"), "z");
+    h.backend.click(h.byTestId("Button", "bump"));
+    h.settle();
+    CHECK(h.backend.prop(h.byTestId("TextInput", "inner"), "text") == "y");
+    CHECK(h.text("count") == "5");
+    h.backend.click(h.byTestId("Button", "reset"));
+    h.settle();
+    CHECK(h.backend.prop(h.byTestId("TextInput", "outer"), "text").empty());
+    CHECK(h.backend.prop(h.byTestId("TextInput", "inner"), "text").empty());
+    CHECK(h.backend.prop(h.byTestId("TextInput", "rowInput"), "text").empty());
+    CHECK(h.text("count") == "0");
+}
