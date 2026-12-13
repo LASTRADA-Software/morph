@@ -497,6 +497,141 @@ jobs:
       - name: Report pace-cc effectiveness
         if: always()
         run: ${IN_IMAGE} pace-cc --show-stats || true
+  # ── A fix's tests fail without the fix ────────────────────────────────
+  # For each commit of a pull request whose subject starts with `fix` and that
+  # changes include/morph/ or src/, the Catch2 cases it adds or changes under
+  # tests/ are run against the pull request's tests/ and build files with the
+  # library put back to the merge-base. A case that passes there does not
+  # detect the defect its commit fixes, whatever it asserts; a fix commit with
+  # no case, or whose every case passes without it, fails this job. Line
+  # coverage cannot see this: the faulty lines of most escaped defects were
+  # executed by some test that asserted nothing about them.
+  #
+  # One extra build per pull request, not per commit: the merge-base library is
+  # configured once and only the test binaries that hold the changed cases are
+  # built, in the shared CI image against master's clang seed. The revert is
+  # made in the job's own checkout (--in-place) so every path is the one the
+  # seed was warmed at, and the merge-base's headers are mostly master's, so
+  # most compiles are hits. A pull request with no fix commit, or none with a
+  # test, never starts the image.
+  #
+  # The cases are not run on the head here: every other test leg runs them
+  # there. The rule and the reasoning are in AGENTS.md.
+  fix-tests-fail-without-fix:
+    name: A fix's tests fail without the fix
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    # `packages: read` to pull the shared CI image, as linux-compilers does.
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The head itself, not the merge commit a pull_request checkout
+          # defaults to: the commits judged are the pull request's own, and the
+          # tree that is reverted must be the one they end in.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: List the fix commits and the cases they add or change
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 scripts/check_fix_tests_fail_without_fix.py --plan \
+            --base "$BASE_SHA" --head "$HEAD_SHA" | tee "$RUNNER_TEMP/plan.txt"
+          if grep -q '^build needed: yes$' "$RUNNER_TEMP/plan.txt"; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache CPM sources
+        if: steps.plan.outputs.build == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-${{ runner.os }}-
+
+      # The same image, seed and probe as linux-compilers; see that job.
+      - name: Start the shared CI image and its seeded compile cache
+        if: steps.plan.outputs.build == 'true'
+        env:
+          IMAGE: ghcr.io/lastrada-software/cpp-ci:latest
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if ! docker pull --quiet "$IMAGE"; then
+            echo "::error title=shared CI image::cannot pull ${IMAGE}. It is a private package: its 'Manage Actions access' must list this repository, and a pull request from a fork cannot read it."
+            exit 1
+          fi
+          docker run -d --init --name ci-image \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
+            "$IMAGE" sleep infinity
+          docker exec ci-image bash -euo pipefail -c '
+            mkdir -p "$HOME"
+            if [ -f "$PACE_CACHE_SEED_DIR/morph/clang.cow" ]; then
+              cp "$PACE_CACHE_SEED_DIR/morph/clang.cow" /tmp/seed.cow
+            else
+              echo "::warning title=compile-cache seed::the image has no morph/clang.cow; this job builds cold"
+            fi'
+          docker exec -d ci-image bash -c \
+            'pace-kv --bind=127.0.0.1 --port=6674 --storage=/tmp/seed.cow --storage-shards=1 --max-memory=1g --log-level=warn > /tmp/pace-kv.log 2>&1'
+          docker exec ci-image bash -euo pipefail -c '
+            mkdir -p /tmp/probe && cd /tmp/probe
+            printf "int ciReady() { return 0; }\n" > ready.cpp
+            for attempt in $(seq 24); do
+              if PACE_SOURCE_DIR=/tmp/probe PACE_BINARY_DIR=/tmp/probe PACE_VERBOSE=1 \
+                  PACE_NO_STATS=1 PACE_TIMEOUT=30s timeout 60 \
+                  pace-cc clang++-22 -c ready.cpp -o ready.o 2> err \
+                && grep -qE "pace-cc: (HIT|MISS) key=" err; then
+                echo "pace-kv is serving (attempt $attempt)"; exit 0
+              fi
+              sleep 5
+            done
+            cat err /tmp/pace-kv.log; exit 1'
+
+      # The check's own test: a scratch repository with a one-header library,
+      # and a pull request per verdict, run through the real check. It is what
+      # shows the job can fail -- on a fix with no test and on a fix whose test
+      # passes without it -- rather than reporting green whatever it is given.
+      # Its scratch repository sits in the workspace, the one directory the
+      # image sees at the same path as the host, and under build/, which
+      # .gitignore covers: the --in-place run below refuses a checkout whose
+      # `git status --porcelain` is not empty.
+      - name: Self-test the check
+        if: steps.plan.outputs.build == 'true'
+        run: |
+          python3 scripts/test_check_fix_tests_fail_without_fix.py \
+            --scratch "$GITHUB_WORKSPACE/build/fix-check-selftest" \
+            --wrap "docker exec ci-image" \
+            --cmake-arg=-DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }}
+
+      - name: Run each fix commit's cases against the merge-base library
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 scripts/check_fix_tests_fail_without_fix.py --github --in-place \
+            --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --preset clang-debug \
+            --cmake-arg=-DMORPH_LINK_JOBS=1 \
+            --cmake-arg=-DMORPH_BUILD_OFFLINE_SQLITE=ON \
+            --cmake-arg=-DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
+            --cmake-arg=-DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} \
+            --wrap "docker exec -e MORPH_TEST_LOG_LEVEL ci-image" \
+            --parallel "$(nproc)"
+
+      - name: Report pace-cc effectiveness
+        if: always() && steps.plan.outputs.build == 'true'
+        run: docker exec ci-image pace-cc --show-stats || true
+
   # ── Linux: sanitizers + coverage (all clang) ─────────────────────────
   linux-sanitizers:
     name: Linux / ${{ matrix.preset }}
@@ -1170,13 +1305,39 @@ jobs:
       # platform anyway), but the risk is structurally identical, so it is
       # set defensively rather than left to reappear the next time a rung
       # adds a Qt Quick-linked test binary here.
+      #
+      # Two compiles at a time, not one per CPU: four of this tree's gcc debug
+      # compiles at once need more than the runner's 16 GB, and the swap above
+      # then thrashes until the runner stops answering the server ("lost
+      # communication"), which leaves no log behind. The nightly ladder builds
+      # run at two and swap almost nothing even cold.
+      #
+      # A sampler records the peak of used memory plus used swap while the
+      # build runs and prints it afterwards, so a successful run shows how much
+      # headroom two compiles leave. It cannot report a run the runner did not
+      # survive.
       - name: Build
         id: build
         if: steps.filter.outputs.run == 'true'
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          ${IN_IMAGE} cmake --build --preset gcc-debug --parallel "$(nproc)"
+          set -euo pipefail
+          peak="$RUNNER_TEMP/memory-peak"
+          echo "0 none" > "$peak"
+          (
+            max=0
+            while sleep 10; do
+              read -r used swap < <(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} /^SwapTotal:/{st=$2} /^SwapFree:/{sf=$2} END{print int((t-a)/1024), int((st-sf)/1024)}' /proc/meminfo) || continue
+              if [ $((used + swap)) -gt "$max" ]; then
+                max=$((used + swap))
+                echo "$max used=${used}MB swap=${swap}MB at $(date -u +%H:%M:%S)" > "$peak"
+              fi
+            done
+          ) >/dev/null 2>&1 &
+          sampler=$!
+          trap 'kill "$sampler" 2>/dev/null || true; echo "peak memory+swap during the build (MB): $(cat "$peak")"' EXIT
+          ${IN_IMAGE} cmake --build --preset gcc-debug --parallel 2
           # ladder_bank_server is already in the all-target above whenever the
           # configure got -DMORPH_BUILD_BANK_EXAMPLE=ON, so this second
           # invocation is a no-op then. It is here for when it is not: drop that
@@ -1186,7 +1347,7 @@ jobs:
           # rule to make target" here instead. The pre-flight near the top of
           # this job cannot cover this half -- it reads the source tree, not the
           # configure.
-          ${IN_IMAGE} cmake --build --preset gcc-debug --target ladder_bank_server --parallel "$(nproc)"
+          ${IN_IMAGE} cmake --build --preset gcc-debug --target ladder_bank_server --parallel 2
           free -m
           grep -E '^(pswpin|pswpout) ' /proc/vmstat
 

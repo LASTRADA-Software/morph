@@ -110,6 +110,7 @@
     {
       "name": "windows-everything",
       "displayName": "Every optional feature (clang-cl release, Windows)",
+      "description": "Every optional feature Windows builds, for nightly-slow-checks.yml's windows-all-features leg. Fuzzers are off: apply_fuzzer passes GCC-style -fsanitize=fuzzer,address -fno-omit-frame-pointer, which clang-cl rejects under -Werror (unknown argument), and the fuzz replay runs on Linux. morph::net is POSIX-only; Qt Quick is left to the Linux legs.",
       "inherits": "clangcl-release",
       "binaryDir": "${sourceDir}/build/windows-everything",
       "cacheVariables": {
@@ -122,7 +123,7 @@
         "MORPH_BUILD_TUI": "ON",
         "MORPH_BUILD_LADDER": "ON",
         "MORPH_LADDER_RUNGS": "all",
-        "MORPH_BUILD_FUZZERS": "ON",
+        "MORPH_BUILD_FUZZERS": "OFF",
         "MORPH_BUILD_LOAD_TESTS": "ON",
         "MORPH_BUILD_OFFLINE_SQLITE": "ON"
       }
