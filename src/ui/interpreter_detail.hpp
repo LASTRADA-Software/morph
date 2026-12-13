@@ -163,6 +163,17 @@ void headCommandLists(Document const& doc, std::vector<Commands const*>& lists);
 // NOLINTNEXTLINE(misc-no-recursion): one level per path segment
 [[nodiscard]] Value withPath(Value const& base, std::span<std::string const> path, Value value);
 
+/// @brief The value state holds after a write, when its type admits it: the one check every write to state makes (a
+///        `set`, with or without a path, and `AppRoot::setState`). A path writes into a record, so below state of
+///        another type it gives a value the type does not admit.
+/// @param type    The state's declared type; `any` admits every value.
+/// @param current The state's value now.
+/// @param path    The members below the state written; empty for the state itself.
+/// @param value   The value written.
+/// @return The new value, or nothing when the type does not admit it.
+[[nodiscard]] std::optional<Value> admittedWrite(Type const& type, Value const& current,
+                                                 std::span<std::string const> path, Value value);
+
 /// @brief A row's identity for `patch` and `optimistic`: its `id` field.
 /// @param row The row.
 /// @return The `id` field, or `null`.
@@ -331,6 +342,13 @@ inline constexpr std::string_view kSpanToneReason =
 /// @param format  The formatting facts.
 /// @return The options.
 [[nodiscard]] std::vector<SelectOption> selectOptions(Value const& options, FormatContext const& format);
+
+/// @brief The value of the option a key names: the option's own value, which a key keeps only for an integer or a
+///        string (a boolean or a decimal becomes its JSON text there).
+/// @param options The options, as `selectOptions` reads them.
+/// @param key     The key picked.
+/// @return The first option's value whose key is @p key; the key's own value when no option has it.
+[[nodiscard]] Value optionValue(Value const& options, Key const& key);
 
 /// @brief What a percent sizes, as a refusal or a report says it.
 inline constexpr std::string_view kPercentPlaces =

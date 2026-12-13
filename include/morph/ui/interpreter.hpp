@@ -529,7 +529,7 @@ enum class PatchMiss : std::uint8_t {
 
 /// @brief One optimistic write still waiting for its reply.
 struct OptimisticLayer {
-    /// @brief The run that made it.
+    /// @brief The run that made it, by its session-wide id: two mutations writing to one entry never share one.
     std::uint64_t run = 0;
     /// @brief The record member holding the list; empty when the value is the list.
     std::string at;
@@ -616,7 +616,7 @@ struct MORPH_API CacheEntry {
 /// @brief New rows by the canonical text of their key.
 using RowsByKey = std::map<std::string, Value const*, std::less<>>;
 
-/// @brief Merges new rows into a value at each of the record's paths.
+/// @brief Replaces rows of a value by their key, at each of the record's paths: a new row replaces the old one whole.
 /// @param value    The value.
 /// @param paths    The record's paths.
 /// @param keyField The record's key field.
@@ -1937,7 +1937,8 @@ public:
     MutationRuntime(MutationRuntime&&) = delete;
     MutationRuntime& operator=(MutationRuntime&&) = delete;
 
-    /// @brief Drops the replies still to come.
+    /// @brief Drops the replies still to come. Their optimistic writes stay until those replies settle them, except a
+    ///        latest mutation's superseded runs', which go now.
     ~MutationRuntime();
 
     /// @brief Runs it, queues the run or refuses it, as its concurrency says.
@@ -1970,6 +1971,12 @@ public:
     /// @return It.
     [[nodiscard]] MutationDecl const& decl() const noexcept { return *_decl; }
 
+    /// @brief The declared body, evaluated in the scope that declares the mutation, where the loader checked it: a
+    ///        nearer scope that re-declares a name the body reads does not change what it reads.
+    /// @param bindings The names bound where the run is started.
+    /// @return The body; an empty record when the declaration gives none.
+    [[nodiscard]] Value declaredBody(Bindings const& bindings) const;
+
     /// @brief The model type.
     /// @return It.
     [[nodiscard]] std::string const& typeId() const noexcept { return _typeId; }
@@ -1983,14 +1990,22 @@ private:
         std::shared_ptr<Bindings const> bindings;
         RunDone done;
         std::string serialKey;
-        std::vector<std::shared_ptr<CacheEntry>> layered;
+        /// The alias's instance token when the run was sent: a `changesInstance` reply marks that instance, whatever
+        /// the alias names by the time it arrives.
+        std::string token;
+        /// Held weakly: an entry the session dropped has no layer left to settle.
+        std::vector<std::weak_ptr<CacheEntry>> layered;
     };
 
     void send(std::shared_ptr<Run> const& run);
     void settle(std::shared_ptr<Run> const& run, std::optional<Value> reply, std::exception_ptr const& error);
     void next(std::string const& serialKey);
     void applyOptimistic(Run& run);
-    void dropLayers(Run& run);
+    /// Folds the run's layers into the confirmed values (@p confirmed) or removes them. It needs no mutation, so a
+    /// reply that arrives after its mutation is gone still settles the layers it left on shared entries.
+    static void settleLayers(Session& session, Run& run, bool confirmed);
+    /// A latest mutation's runs other than the newest: their replies are never applied, so their layers go.
+    void dropSuperseded();
 
     MutationDecl const* _decl;
     RtScope* _scope;
@@ -2006,6 +2021,8 @@ private:
     std::uint64_t _latest = 0;
     std::map<std::string, std::deque<std::shared_ptr<Run>>, std::less<>> _queues;
     std::set<std::string, std::less<>> _busy;
+    /// The runs sent and not yet settled, oldest first.
+    std::vector<std::shared_ptr<Run>> _sent;
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
 };
 
@@ -3283,10 +3300,12 @@ public:
     /// @return Its state; `declared` is false for a name the document does not declare as a query.
     [[nodiscard]] QueryRead query(std::string_view name) const;
 
-    /// @brief Writes a state of the app document, as a `set` of `app.name` does.
+    /// @brief Writes a state of the app document, as a `set` of `app.name` does: a value the state's type does not
+    ///        admit is refused, reported and not written.
     /// @param name  The state.
     /// @param value The value.
-    /// @return Whether the document declares the state.
+    /// @return Whether the value was written: false when the document declares no such state, or its type does not
+    ///         admit the value.
     bool setState(std::string_view name, Value value);
 
     /// @brief Runs a mutation of the app document, as a `run` command does.

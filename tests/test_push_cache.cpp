@@ -102,6 +102,37 @@ TEST_CASE("own_updates_reply_patches_by_key_field_without_fetch", "[push][cache]
     CHECK(h.dispatcher.count("Push_ListRows") == 1);
 }
 
+TEST_CASE("own_updates_reply_replaces_the_cached_row_whole", "[push][cache]") {
+    // The reply's row is the record as it is now: a member it lacks was cleared (a result is written without its null
+    // members), a member it adds is new, and a row it does not name keeps every member.
+    Harness h;
+    SECTION("at the top of the list") {
+        auto screen = h.mount(kRows);
+        h.reply(0, R"([{"code":"a","name":"x","note":"kept"},{"code":"b","name":"y","note":"old"}])");
+        edit(h, "z");
+        h.reply(h.dispatcher.last("Push_EditRow"), R"({"code":"b","name":"z","tag":"new"})");
+        CHECK(ui::testing::readJson(*screen, R"({"query": "rows"})") ==
+              R"([{"code":"a","name":"x","note":"kept"},{"code":"b","name":"z","tag":"new"}])");
+        CHECK(h.dispatcher.count("Push_ListRows") == 1);
+    }
+    SECTION("at a nested path of a record") {
+        auto screen = h.mount(R"({
+          "vocab": "ui/1", "id": "header",
+          "models": { "sample": { "type": "Lims_SampleModel" } },
+          "queries": { "head": { "model": "sample", "action": "Push_Header" } },
+          "mutations": { "edit": { "model": "sample", "action": "Push_EditRow" } },
+          "view": { "kind": "textInput", "testId": "edit", "onSubmit": { "run": "edit", "body": { "obj": { "code": "b", "name": { "ref": "event" } } } } } })");
+        h.reply(
+            0,
+            R"({"header":{"title":"t","rows":[{"code":"a","name":"x","note":"kept"},{"code":"b","name":"y","note":"old"}]}})");
+        edit(h, "z");
+        h.reply(h.dispatcher.last("Push_EditRow"), R"({"code":"b","name":"z"})");
+        CHECK(ui::testing::readJson(*screen, R"({"query": "head"})") ==
+              R"({"header":{"rows":[{"code":"a","name":"x","note":"kept"},{"code":"b","name":"z"}],"title":"t"}})");
+        CHECK(h.dispatcher.count("Push_Header") == 1);
+    }
+}
+
 TEST_CASE("reply_patch_at_nested_path", "[push][cache]") {
     Harness h;
     auto screen = h.mount(R"({
@@ -211,6 +242,76 @@ TEST_CASE("changes_instance_refetches_only_that_instance", "[push][cache]") {
     h.reply(reset, "null");
     REQUIRE(h.dispatcher.count("Push_Rows") == 3);
     CHECK(h.dispatcher.calls.at(h.dispatcher.last("Push_Rows")).channel == resetChannel);
+}
+
+namespace {
+
+// `info` reads the instance `key` selects; `reset` (a mutation) and the form both change the instance they run on.
+constexpr char const* kKeyedReset = R"({
+  "vocab": "ui/1", "id": "keyedReset",
+  "state": { "key": { "type": "int?", "init": 1 } },
+  "models": { "sample": { "type": "Lims_SampleModel", "instance": { "ref": "key" } } },
+  "queries": { "info": { "model": "sample", "action": "Lims_Info", "staleTime": 60000 } },
+  "mutations": { "reset": { "model": "sample", "action": "Push_Reset" } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "reset", "label": "reset", "onClick": { "run": "reset" } },
+    { "kind": "form", "model": "sample", "action": "Push_ResetForm", "submit": "explicit" },
+    { "kind": "button", "testId": "one", "label": "1", "onClick": { "set": "key", "value": 1 } },
+    { "kind": "button", "testId": "two", "label": "2", "onClick": { "set": "key", "value": 2 } } ] } })";
+
+}  // namespace
+
+TEST_CASE("changes_instance_marks_the_instance_the_call_went_through", "[push][cache]") {
+    // The alias is re-pointed before the call settles or after it, and the call succeeds or fails, through a mutation
+    // and through a form's submit. Only a success marks, and it marks the instance the call was sent on.
+    for (std::string const via : {"reset", "form_submit"}) {
+        for (bool const repointInFlight : {true, false}) {
+            for (bool const succeeds : {true, false}) {
+                CAPTURE(via, repointInFlight, succeeds);
+                Harness h;
+                auto screen = h.mount(kKeyedReset);
+                REQUIRE(h.dispatcher.count("Lims_Info") == 1);
+                h.reply(0, R"({"name":"one"})");
+                h.backend.click(h.byTestId("Button", via));
+                h.settle();
+                std::string const action = via == "reset" ? "Push_Reset" : "Push_ResetForm";
+                REQUIRE(h.dispatcher.count(action) == 1);
+                std::size_t const call = h.dispatcher.last(action);
+                CHECK(h.dispatcher.calls.at(call).instanceKey == "1");
+                auto const settleCall = [&] {
+                    if (succeeds) {
+                        h.reply(call, "null");
+                    } else {
+                        h.fail(call);
+                    }
+                };
+                if (!repointInFlight) {
+                    settleCall();
+                    // Instance 1 is mounted: a mark refetches it at once.
+                    CHECK(h.dispatcher.count("Lims_Info") == (succeeds ? 2 : 1));
+                    if (succeeds) {
+                        h.reply(h.dispatcher.last("Lims_Info"), R"({"name":"one, reset"})");
+                    }
+                }
+                std::size_t const beforeTwo = h.dispatcher.count("Lims_Info");
+                h.backend.click(h.byTestId("Button", "two"));
+                h.settle();
+                REQUIRE(h.dispatcher.count("Lims_Info") == beforeTwo + 1);
+                h.reply(h.dispatcher.last("Lims_Info"), R"({"name":"two"})");
+                if (repointInFlight) {
+                    settleCall();
+                }
+                // Instance 2 was not reset: it is not fetched again.
+                CHECK(h.dispatcher.count("Lims_Info") == beforeTwo + 1);
+                // Back on instance 1, which is young: it is fetched again only when a reset left it marked.
+                std::size_t const beforeOne = h.dispatcher.count("Lims_Info");
+                h.backend.click(h.byTestId("Button", "one"));
+                h.settle();
+                bool const marked = repointInFlight && succeeds;
+                CHECK(h.dispatcher.count("Lims_Info") == beforeOne + (marked ? 1 : 0));
+            }
+        }
+    }
 }
 
 namespace {

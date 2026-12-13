@@ -90,6 +90,66 @@ TEST_CASE("interpreter control: a failure for a new key clears the old value; a 
     CHECK(readJson(*screen, R"({"errorKind": "q"})") == R"("error")");
 }
 
+TEST_CASE("interpreter control: a key change carries the shown value, and a failure for a key clears what it carries",
+          "[ui][interpreter]") {
+    // The state the query is in when the key changes, crossed with what the next key shows while it loads.
+    Harness h;
+    std::string doc = keyed();
+    doc.replace(doc.find(R"({ "kind": "text", "testId": "out")"), 0,
+                R"({ "kind": "button", "testId": "refetch", "label": "r", "onClick": { "refetch": "q" } },)");
+    auto screen = h.mount(doc);
+    h.reply(0, R"({"name":"one"})");
+    int const input = h.byTestId("TextInput", "in");
+    auto const key = [&](std::string const& text) {
+        h.backend.edit(input, text);
+        h.settle();
+    };
+
+    SECTION("from a key with a value: the value is shown while the next key loads") {
+        key("2");
+        CHECK(h.text("out") == "one");
+        CHECK(h.text("pending") == "true");
+    }
+    SECTION("from a key still loading: the value it carried is shown") {
+        key("2");
+        key("3");
+        CHECK(h.text("out") == "one");
+        h.reply(2, R"({"name":"three"})");
+        CHECK(h.text("out") == "three");
+    }
+    SECTION("from a key that failed: nothing is shown and no error, until the next key answers") {
+        key("2");
+        h.fail(1);
+        CHECK(h.text("out").empty());
+        CHECK(h.text("error") == "it failed");
+        key("3");
+        REQUIRE(h.dispatcher.calls.size() == 3);
+        CHECK(h.text("pending") == "true");
+        CHECK(h.text("out").empty());
+        CHECK(h.text("error").empty());
+        key("4");
+        CHECK(h.text("out").empty());
+        h.reply(3, R"({"name":"four"})");
+        CHECK(h.text("out") == "four");
+    }
+    SECTION("from a key that failed, back to a key whose value is cached: that value is shown") {
+        key("2");
+        h.reply(1, R"({"name":"two"})");
+        key("3");
+        h.fail(2);
+        key("2");
+        CHECK(h.text("out") == "two");
+    }
+    SECTION("from a key whose refetch failed: it keeps its value, and carries it to the next key") {
+        h.backend.click(h.byTestId("Button", "refetch"));
+        h.settle();
+        h.fail(1);
+        CHECK(h.text("out") == "one");
+        key("2");
+        CHECK(h.text("out") == "one");
+    }
+}
+
 TEST_CASE("interpreter control: debounce sends only the last key of a burst", "[ui][interpreter]") {
     Harness h;
     auto screen = h.mount(keyed(300));
@@ -379,6 +439,225 @@ TEST_CASE("interpreter control: an optimistic write shows before the reply and r
         h.reply(second - 1, "{}");
         h.fail(second);
         CHECK(rowTexts(h) == std::vector<std::string>{"1:10", "2:30"});
+    }
+}
+
+TEST_CASE("interpreter control: a latest mutation keeps only the newest run's optimistic write, in any settle order",
+          "[ui][interpreter]") {
+    // The older run's reply is never applied, so its write is never confirmed: it goes when it settles, or when the
+    // newest run settles first. The newest run's success keeps its write and its failure rolls back to the server's.
+    std::string doc{kRows};
+    doc.replace(doc.find("\"parallel\""), 10, "\"latest\"");
+    for (bool const newestFirst : {true, false}) {
+        for (bool const olderSucceeds : {true, false}) {
+            for (bool const newestSucceeds : {true, false}) {
+                CAPTURE(newestFirst, olderSucceeds, newestSucceeds);
+                Harness h;
+                auto const screen = h.mount(doc);
+                h.reply(0, R"([{"id":1,"mass":10},{"id":2,"mass":20}])");
+                int const guess = h.byTestId("TextInput", "guess");
+                h.backend.submit(guess, "30");
+                h.settle();
+                h.backend.submit(guess, "40");
+                h.settle();
+                CHECK(rowTexts(h) == std::vector<std::string>{"1:10", "2:40"});
+                std::size_t const newest = h.dispatcher.last("Lims_Save");
+                auto const settleOne = [&](std::size_t call, bool succeeds) {
+                    if (succeeds) {
+                        h.reply(call, "{}");
+                    } else {
+                        h.fail(call);
+                    }
+                };
+                std::string const last = newestSucceeds ? "2:40" : "2:20";
+                if (newestFirst) {
+                    settleOne(newest, newestSucceeds);
+                    CHECK(rowTexts(h) == std::vector<std::string>{"1:10", last});
+                    settleOne(newest - 1, olderSucceeds);
+                } else {
+                    settleOne(newest - 1, olderSucceeds);
+                    CHECK(rowTexts(h) == std::vector<std::string>{"1:10", "2:40"});
+                    settleOne(newest, newestSucceeds);
+                }
+                CHECK(rowTexts(h) == std::vector<std::string>{"1:10", last});
+            }
+        }
+    }
+}
+
+namespace {
+
+// Two mutations write optimistically to different rows of one query: `weigh` row 2, `pin` row 1.
+constexpr char const* kTwoWriters = R"({
+  "vocab": "ui/1", "id": "twowriters",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "queries": { "results": { "model": "sample", "action": "Lims_ListResults" } },
+  "mutations": {
+    "weigh": { "model": "sample", "action": "Lims_Save", "concurrency": "parallel",
+               "optimistic": { "query": "results", "key": 2, "with": { "obj": { "mass": 30 } } } },
+    "pin":   { "model": "sample", "action": "Lims_Save", "concurrency": "parallel",
+               "optimistic": { "query": "results", "key": 1, "with": { "obj": { "mass": 99 } } } } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "weigh", "label": "weigh", "onClick": { "run": "weigh" } },
+    { "kind": "button", "testId": "pin", "label": "pin", "onClick": { "run": "pin" } } ] } })";
+
+// The rows of `results` as JSON, row 1's mass then row 2's.
+std::string massRows(int one, int two) {
+    return R"([{"id":1,"mass":)" + std::to_string(one) + R"(},{"id":2,"mass":)" + std::to_string(two) + "}]";
+}
+
+}  // namespace
+
+TEST_CASE("interpreter control: two mutations' optimistic writes on one query each settle only their own write",
+          "[ui][interpreter]") {
+    // Every order the two runs can settle in, with every outcome of each: a run's success keeps its own row and its
+    // failure rolls back its own row, whatever the other run did or has yet to do.
+    for (bool const weighFirst : {true, false}) {
+        for (bool const weighSucceeds : {true, false}) {
+            for (bool const pinSucceeds : {true, false}) {
+                CAPTURE(weighFirst, weighSucceeds, pinSucceeds);
+                Harness h;
+                auto const screen = h.mount(kTwoWriters);
+                h.reply(0, massRows(10, 20));
+                h.backend.click(h.byTestId("Button", "weigh"));
+                h.settle();
+                h.backend.click(h.byTestId("Button", "pin"));
+                h.settle();
+                REQUIRE(h.dispatcher.count("Lims_Save") == 2);
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(99, 30));
+                std::size_t const pin = h.dispatcher.last("Lims_Save");
+                std::size_t const weigh = pin - 1;
+                auto const settleOne = [&](std::size_t call, bool succeeds) {
+                    if (succeeds) {
+                        h.reply(call, "{}");
+                    } else {
+                        h.fail(call);
+                    }
+                };
+                int const one = pinSucceeds ? 99 : 10;
+                int const two = weighSucceeds ? 30 : 20;
+                if (weighFirst) {
+                    settleOne(weigh, weighSucceeds);
+                    CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(99, two));
+                    settleOne(pin, pinSucceeds);
+                } else {
+                    settleOne(pin, pinSucceeds);
+                    CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(one, 30));
+                    settleOne(weigh, weighSucceeds);
+                }
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(one, two));
+            }
+        }
+    }
+}
+
+namespace {
+
+// A dialog declares the mutation; its save runs it (CONCURRENCY) with one or two writes to row 2 of the screen's
+// query and closes the dialog, which destroys the mutation while the runs are in flight.
+constexpr char const* kDialogWriter = R"({
+  "vocab": "ui/1", "id": "dialogsave",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "queries": { "results": { "model": "sample", "action": "Lims_ListResults" } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+    { "kind": "button", "testId": "refetch", "label": "refetch", "onClick": { "refetch": "results" } },
+    { "kind": "dialog", "id": "dlg",
+      "scope": { "mutations": { "guess": { "model": "sample", "action": "Lims_Save", "concurrency": "CONCURRENCY",
+                   "optimistic": { "query": "results", "key": { "ref": "body.id" },
+                                   "with": { "obj": { "mass": { "ref": "body.mass" } } } } } } },
+      "actions": [ { "id": "save", "label": "Save", "onClick": RUNS } ] } ] } })";
+
+std::string dialogWriter(std::string_view concurrency, std::string_view runs) {
+    std::string text = kDialogWriter;
+    text.replace(text.find("CONCURRENCY"), 11, concurrency);
+    text.replace(text.find("RUNS"), 4, runs);
+    return text;
+}
+
+}  // namespace
+
+TEST_CASE(
+    "interpreter control: an optimistic write outlives the mutation whose scope closed, until its reply settles it",
+    "[ui][interpreter]") {
+    // One run, closed while it is in flight; its reply succeeds or fails, with or without a refetch of the entry
+    // landing in between. Afterwards a refetch must show the server's rows as they are: no layer is left over them.
+    for (bool const succeeds : {true, false}) {
+        for (bool const refetchInFlight : {false, true}) {
+            CAPTURE(succeeds, refetchInFlight);
+            Harness h;
+            auto const screen = h.mount(dialogWriter(
+                "parallel",
+                R"([ { "run": "guess", "body": { "obj": { "id": 2, "mass": 30 } } }, { "close": "self" } ])"));
+            h.reply(0, massRows(10, 20));
+            h.backend.click(h.byTestId("Button", "open"));
+            h.settle();
+            h.backend.click(h.byTestId("Button", "action_save"));
+            h.settle();
+            REQUIRE(h.dispatcher.count("Lims_Save") == 1);
+            REQUIRE(readJson(*screen, R"({"ref": "dlg.open"})") == "false");
+            CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(10, 30));
+            if (refetchInFlight) {
+                h.backend.click(h.byTestId("Button", "refetch"));
+                h.settle();
+                h.reply(h.dispatcher.last("Lims_ListResults"), massRows(11, 20));
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(11, 30));
+            }
+            int const one = refetchInFlight ? 11 : 10;
+            std::size_t const save = h.dispatcher.last("Lims_Save");
+            if (succeeds) {
+                h.reply(save, "{}");
+            } else {
+                h.fail(save);
+            }
+            CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(one, succeeds ? 30 : 20));
+            h.backend.click(h.byTestId("Button", "refetch"));
+            h.settle();
+            h.reply(h.dispatcher.last("Lims_ListResults"), massRows(12, 25));
+            CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(12, 25));
+        }
+    }
+    // A latest mutation with two runs in flight when it is destroyed: only the newest run's success is kept, in
+    // whichever order the replies arrive.
+    for (bool const newestFirst : {true, false}) {
+        for (bool const olderSucceeds : {true, false}) {
+            for (bool const newestSucceeds : {true, false}) {
+                CAPTURE(newestFirst, olderSucceeds, newestSucceeds);
+                Harness h;
+                auto const screen = h.mount(dialogWriter("latest", R"([
+                    { "run": "guess", "body": { "obj": { "id": 2, "mass": 30 } } },
+                    { "run": "guess", "body": { "obj": { "id": 2, "mass": 40 } } },
+                    { "close": "self" } ])"));
+                h.reply(0, massRows(10, 20));
+                h.backend.click(h.byTestId("Button", "open"));
+                h.settle();
+                h.backend.click(h.byTestId("Button", "action_save"));
+                h.settle();
+                REQUIRE(h.dispatcher.count("Lims_Save") == 2);
+                REQUIRE(readJson(*screen, R"({"ref": "dlg.open"})") == "false");
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(10, 40));
+                std::size_t const newest = h.dispatcher.last("Lims_Save");
+                auto const settleOne = [&](std::size_t call, bool succeeds) {
+                    if (succeeds) {
+                        h.reply(call, "{}");
+                    } else {
+                        h.fail(call);
+                    }
+                };
+                if (newestFirst) {
+                    settleOne(newest, newestSucceeds);
+                    settleOne(newest - 1, olderSucceeds);
+                } else {
+                    settleOne(newest - 1, olderSucceeds);
+                    settleOne(newest, newestSucceeds);
+                }
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(10, newestSucceeds ? 40 : 20));
+                h.backend.click(h.byTestId("Button", "refetch"));
+                h.settle();
+                h.reply(h.dispatcher.last("Lims_ListResults"), massRows(12, 25));
+                CHECK(readJson(*screen, R"({"ref": "results"})") == massRows(12, 25));
+            }
+        }
     }
 }
 
