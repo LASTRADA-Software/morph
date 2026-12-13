@@ -8,6 +8,7 @@ var edits_8hpp =
     [ "morph::table::RowEdit&lt; Function, Values &gt;::glaze", "d4/d04/structmorph_1_1table_1_1RowEdit_1_1glaze.html", null ],
     [ "morph::table::EditCell", "d4/d38/structmorph_1_1table_1_1EditCell.html", "d4/d38/structmorph_1_1table_1_1EditCell" ],
     [ "morph::table::RowEditRequest", "d7/d9d/structmorph_1_1table_1_1RowEditRequest.html", "d7/d9d/structmorph_1_1table_1_1RowEditRequest" ],
+    [ "morph::table::HeldDraft", "d7/dc1/structmorph_1_1table_1_1HeldDraft.html", "d7/dc1/structmorph_1_1table_1_1HeldDraft" ],
     [ "morph::table::CellEdits", "d3/d63/classmorph_1_1table_1_1CellEdits.html", "d3/d63/classmorph_1_1table_1_1CellEdits" ],
     [ "morph::table::EditDone", "dc/d42/edits_8hpp.html#add604e5b05905b01b75b6e94ee006718", null ],
     [ "morph::table::EditCommit", "dc/d42/edits_8hpp.html#aec4bca828b2a3c0e31d6eeb56c713309", null ],

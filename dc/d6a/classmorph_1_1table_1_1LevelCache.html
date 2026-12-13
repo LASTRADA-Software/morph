@@ -161,8 +161,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a143e1c35694b615f20d39c8636e80e21"><td class="mdescLeft">&#160;</td><td class="mdescRight">Says the keys are needed, and starts a load for those neither held, in flight, queued, nor failed inside their retry delay.  <br /></td></tr>
 <tr class="memitem:ac1f1aa9a39d0fdd7f9e0290bf5b6c7ff" id="r_ac1f1aa9a39d0fdd7f9e0290bf5b6c7ff"><td class="memItemLeft">std::expected&lt; void, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">TableError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac1f1aa9a39d0fdd7f9e0290bf5b6c7ff">wantSet</a> (std::shared_ptr&lt; std::vector&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> &gt; const &gt; const &amp;keys, <a class="el" href="../../d4/d65/level__cache_8hpp.html#ae0a806f94e074041fdf4f7f00b8da26f">LevelUse</a> use, bool retry=false) override</td></tr>
 <tr class="memdesc:ac1f1aa9a39d0fdd7f9e0290bf5b6c7ff"><td class="mdescLeft">&#160;</td><td class="mdescRight">Says a kept set of keys is needed. An order use of a set, unretried, is held by the set: the first is fitted and protects every key of the set from eviction in one pass; a repeat while the set's lease runs is one more holder of the set and extends its lease, without touching a key, unless a protected key was removed or a protected failure's delay has passed, when it also queues what the set misses. An order use of a set whose fitting <span class="tt"><a class="el" href="#a143e1c35694b615f20d39c8636e80e21" title="Says the keys are needed, and starts a load for those neither held, in flight, queued,...">want</a></span> another call is running waits for that call first. Anything else is <span class="tt"><a class="el" href="#a143e1c35694b615f20d39c8636e80e21" title="Says the keys are needed, and starts a load for those neither held, in flight, queued,...">want</a></span>.  <br /></td></tr>
-<tr class="memitem:a2e94e18c964730176227fc70039827be" id="r_a2e94e18c964730176227fc70039827be"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2e94e18c964730176227fc70039827be">unwant</a> (std::span&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &gt; keys) override</td></tr>
-<tr class="memdesc:a2e94e18c964730176227fc70039827be"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes back an order use's want of <code class="param">keys</code>. Of a kept set, it is one holder fewer, and the set's protection of its keys ends with its last holder; of other keys, it ends one holder's lease of each, and a lease ends with its last holder.  <br /></td></tr>
+<tr class="memitem:a2d70718146770a591ae05821968b8fd8" id="r_a2d70718146770a591ae05821968b8fd8"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a2d70718146770a591ae05821968b8fd8">unwant</a> (std::span&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &gt; keys, bool retry=false) override</td></tr>
+<tr class="memdesc:a2d70718146770a591ae05821968b8fd8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes back an order use's want of <code class="param">keys</code>. Of a kept set wanted unretried, it is one holder fewer, and the set's protection of its keys ends with its last holder; of other keys, or of a set wanted with <span class="tt">retry</span>, it ends one holder's lease of each, and a lease ends with its last holder.  <br /></td></tr>
 <tr class="memitem:acc3b959fd00a1c19122d8d7fba68d33a" id="r_acc3b959fd00a1c19122d8d7fba68d33a"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#acc3b959fd00a1c19122d8d7fba68d33a">changed</a> (<a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html">effects::Changes</a> const &amp;changes) override</td></tr>
 <tr class="memdesc:acc3b959fd00a1c19122d8d7fba68d33a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops what <code class="param">changes</code> made wrong. On the server strand; removes only.  <br /></td></tr>
 <tr class="memitem:a06534f3bdec6907f18dd884704543f72" id="r_a06534f3bdec6907f18dd884704543f72"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a06534f3bdec6907f18dd884704543f72">bind</a> (<a class="el" href="../../d3/da0/change__types_8hpp.html#acb2191107f179829566c1e05fedb460b">effects::AnnounceSink</a> sink) override</td></tr>
@@ -188,7 +188,7 @@ class morph::table::LevelCache&lt; Value &gt;</div><p>The server's cache of one 
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00358">358</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00362">362</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="a3888bbda8c323e8f28a79e894e54ebd2" name="a3888bbda8c323e8f28a79e894e54ebd2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3888bbda8c323e8f28a79e894e54ebd2">&#9670;&#160;</a></span>Loader</h2>
@@ -206,7 +206,7 @@ template&lt;typename Value&gt; </div>
 
 <p>Reads the level for <span class="tt">keys</span>. Called on <span class="tt">options.loads</span>; may block. It returns a value for every key it read, including a row that has nothing at this level, whose value is then empty. A key it returns no value for failed; throwing fails every key of the call. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00363">363</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00367">367</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -226,7 +226,7 @@ template&lt;typename Value&gt; </div>
 
 <p>A value's deep bytes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00365">365</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00369">369</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -246,7 +246,7 @@ template&lt;typename Value&gt; </div>
 
 <p>Writes a value's cells, in <span class="tt"><a class="el" href="../../d4/d6e/structmorph_1_1table_1_1LevelCacheOptions.html#a1d2faae7f52f0321921976aea9dbb970" title="The level&#39;s columns, for every caller, in a fixed order.">LevelCacheOptions::columns</a></span> order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00367">367</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00371">371</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -301,7 +301,7 @@ template&lt;typename Value&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00374">374</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00378">378</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -343,7 +343,7 @@ template&lt;typename Value&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00380">380</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00384">384</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -378,7 +378,7 @@ template&lt;typename Value&gt; </div>
 
 <p>Implements <a class="el" href="../../d2/deb/classmorph_1_1table_1_1LevelSource.html#abe8aa0e3de94f9afd2fe190ef0ce2d21">morph::table::LevelSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00392">392</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00396">396</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -412,7 +412,7 @@ template&lt;typename Value&gt; </div>
 
 <p>Implements <a class="el" href="../../d2/deb/classmorph_1_1table_1_1LevelSource.html#a5126d85a40eb13e716f24c00b57bb771">morph::table::LevelSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00396">396</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00400">400</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -446,7 +446,7 @@ template&lt;typename Value&gt; </div>
 
 <p>Implements <a class="el" href="../../d2/deb/classmorph_1_1table_1_1LevelSource.html#a6ba4eab40bcd090469bf5f948cefc529">morph::table::LevelSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00404">404</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00408">408</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -497,7 +497,7 @@ template&lt;typename Value&gt; </div>
 
 <p>Implements <a class="el" href="../../d2/deb/classmorph_1_1table_1_1LevelSource.html#afa75172f5a0fec97f05604a08e39936c">morph::table::LevelSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00421">421</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00425">425</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -548,12 +548,12 @@ template&lt;typename Value&gt; </div>
 
 <p>Reimplemented from <a class="el" href="../../d2/deb/classmorph_1_1table_1_1LevelSource.html#a1f3c6bca191f6efc4903d04ad2f953df">morph::table::LevelSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00436">436</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00440">440</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a2e94e18c964730176227fc70039827be" name="a2e94e18c964730176227fc70039827be"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2e94e18c964730176227fc70039827be">&#9670;&#160;</a></span>unwant()</h2>
+<a id="a2d70718146770a591ae05821968b8fd8" name="a2d70718146770a591ae05821968b8fd8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2d70718146770a591ae05821968b8fd8">&#9670;&#160;</a></span>unwant()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -566,8 +566,12 @@ template&lt;typename Value&gt; </div>
         <tr>
           <td class="memname">void <a class="el" href="../../dc/d6a/classmorph_1_1table_1_1LevelCache.html">morph::table::LevelCache</a>&lt; Value &gt;::unwant </td>
           <td>(</td>
-          <td class="paramtype">std::span&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>keys</em></span></td><td>)</td>
+          <td class="paramtype">std::span&lt; <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &gt;</td>          <td class="paramname"><span class="paramname"><em>keys</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>retry</em></span><span class="paramdefsep"> = </span><span class="paramdefval">false</span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -577,17 +581,18 @@ template&lt;typename Value&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Takes back an order use's want of <code class="param">keys</code>. Of a kept set, it is one holder fewer, and the set's protection of its keys ends with its last holder; of other keys, it ends one holder's lease of each, and a lease ends with its last holder. </p>
+<p>Takes back an order use's want of <code class="param">keys</code>. Of a kept set wanted unretried, it is one holder fewer, and the set's protection of its keys ends with its last holder; of other keys, or of a set wanted with <span class="tt">retry</span>, it ends one holder's lease of each, and a lease ends with its last holder. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">keys</td><td>The keys. </td></tr>
+    <tr><td class="paramname">retry</td><td>The <span class="tt">retry</span> the want was made with. A retried want of a set leased its keys and holds no set, so it never takes a holder off a set another query accepted for the same keys. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p>Reimplemented from <a class="el" href="../../d2/deb/classmorph_1_1table_1_1LevelSource.html#af555264862d1be147af7bca2e766b966">morph::table::LevelSource</a>.</p>
+<p>Reimplemented from <a class="el" href="../../d2/deb/classmorph_1_1table_1_1LevelSource.html#a00ad926dc5d10fa118f55f7d6efc70c2">morph::table::LevelSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00446">446</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00452">452</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -626,7 +631,7 @@ template&lt;typename Value&gt; </div>
 
 <p>Implements <a class="el" href="../../d6/d7f/classmorph_1_1effects_1_1IChangeObserver.html#a4612df8f146f8056c0df74823b6360c1">morph::effects::IChangeObserver</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00454">454</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00460">460</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -665,7 +670,7 @@ template&lt;typename Value&gt; </div>
 
 <p>Implements <a class="el" href="../../d6/d7f/classmorph_1_1effects_1_1IChangeObserver.html#a7b724b30d056e1a29a67972e536bcb5c">morph::effects::IChangeObserver</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00458">458</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00464">464</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -702,7 +707,7 @@ template&lt;typename Value&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00465">465</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00471">471</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -733,7 +738,7 @@ template&lt;typename Value&gt; </div>
 
 <p>Removes every value and failure; no load in flight lands. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00468">468</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00474">474</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -770,7 +775,7 @@ template&lt;typename Value&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00472">472</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00478">478</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>
@@ -802,7 +807,7 @@ template&lt;typename Value&gt; </div>
 <p>The counters. </p>
 <dl class="section return"><dt>Returns</dt><dd>What the cache has done, and the bytes it holds. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00479">479</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d65/level__cache_8hpp_source.html#l00485">485</a> of file <a class="el" href="../../d4/d65/level__cache_8hpp_source.html">level_cache.hpp</a>.</p>
 
 </div>
 </div>

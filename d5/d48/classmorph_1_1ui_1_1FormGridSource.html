@@ -206,6 +206,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ae6a59d604a1c7514b34b80cce6741fe5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Appends a blank row to the collection (<span class="tt"><a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html#adeab8ebef6641d2635c3e0b78d3af43d" title="Appends a blank row to a collection and engages it. A user action.">forms::FieldState::addRow</a></span>), below <span class="tt">maxItems</span>.  <br /></td></tr>
 <tr class="memitem:aae16d6129d3510504ab082aa5b05c4d4" id="r_aae16d6129d3510504ab082aa5b05c4d4"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aae16d6129d3510504ab082aa5b05c4d4">insertRow</a> (std::size_t position) override</td></tr>
 <tr class="memdesc:aae16d6129d3510504ab082aa5b05c4d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Inserts a blank row into the collection before the row at a view position, below <span class="tt">maxItems</span>: at that row's place in the record, which the view shows there while it is neither sorted nor filtered.  <br /></td></tr>
+<tr class="memitem:a1ac5a1b2c6d6b711b8cb3c127ae97f0e" id="r_a1ac5a1b2c6d6b711b8cb3c127ae97f0e"><td class="memItemLeft">std::optional&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1ac5a1b2c6d6b711b8cb3c127ae97f0e">insertBeside</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;row, bool below) override</td></tr>
+<tr class="memdesc:a1ac5a1b2c6d6b711b8cb3c127ae97f0e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Inserts a blank row into the collection next to a row, below <span class="tt">maxItems</span>, by the row's place in the record: sorting or filtering the grid never changes where it lands.  <br /></td></tr>
 <tr class="memitem:a26f7191e1be0d5285a3f119af8084707" id="r_a26f7191e1be0d5285a3f119af8084707"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a26f7191e1be0d5285a3f119af8084707">removeRows</a> (std::span&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &gt; keys) override</td></tr>
 <tr class="memdesc:a26f7191e1be0d5285a3f119af8084707"><td class="mdescLeft">&#160;</td><td class="mdescRight">Removes rows from the collection in one change (<span class="tt"><a class="el" href="../../d0/d0d/classmorph_1_1forms_1_1FieldState.html#aa910915998689b661ac6714958c95dcc" title="Removes collection rows by key, in one change. A user action.">forms::FieldState::removeRows</a></span>), kept until the next removal for <span class="tt"><a class="el" href="#a27f8e3e7775ea358a257c32040d50cb2" title="Puts the rows the last removeRows took back where they stood (forms::FieldState::restoreRows),...">undoRemove</a></span>.  <br /></td></tr>
 <tr class="memitem:a27f8e3e7775ea358a257c32040d50cb2" id="r_a27f8e3e7775ea358a257c32040d50cb2"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a27f8e3e7775ea358a257c32040d50cb2">undoRemove</a> () override</td></tr>
@@ -247,6 +249,8 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 <tr class="memdesc:a90f77803f893a9e4e309769c8153746d pub_methods_classmorph_1_1ui_1_1GridSource"><td class="mdescLeft">&#160;</td><td class="mdescRight">A data row's cell content as a grid draws it, before its marks: its text, and its error as an accent.  <br /></td></tr>
 <tr class="memitem:a86ac1220c653647bbe5b3d7b9b4cd7bd pub_methods_classmorph_1_1ui_1_1GridSource" id="r_a86ac1220c653647bbe5b3d7b9b4cd7bd"><td class="memItemLeft"><a class="el" href="../../d8/d11/view_8hpp.html#abe522dc03ec89569730174a647f1da39">Node</a>&#160;</td><td class="memItemRight"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a86ac1220c653647bbe5b3d7b9b4cd7bd">cellView</a> (std::string const &amp;column, <a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; const &amp;row)</td></tr>
 <tr class="memdesc:a86ac1220c653647bbe5b3d7b9b4cd7bd pub_methods_classmorph_1_1ui_1_1GridSource"><td class="mdescLeft">&#160;</td><td class="mdescRight">A data row's cell as a grid draws it: <span class="tt"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a90f77803f893a9e4e309769c8153746d" title="A data row&#39;s cell content as a grid draws it, before its marks: its text, and its error as an accent.">cellContent</a></span> with the cell's marks.  <br /></td></tr>
+<tr class="memitem:a3e2cddba9cbb101459aca5c35b8128c3 pub_methods_classmorph_1_1ui_1_1GridSource" id="r_a3e2cddba9cbb101459aca5c35b8128c3"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a3e2cddba9cbb101459aca5c35b8128c3">editorCancelled</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column, std::string kept)</td></tr>
+<tr class="memdesc:a3e2cddba9cbb101459aca5c35b8128c3 pub_methods_classmorph_1_1ui_1_1GridSource"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's editor closed without a commit (Escape): the cell goes back to what it held when the editor opened. The default writes the draft it had then.  <br /></td></tr>
 <tr class="memitem:abd689ce79a5c2ced3e10a7022885cf87 pub_methods_classmorph_1_1ui_1_1GridSource" id="r_abd689ce79a5c2ced3e10a7022885cf87"><td class="memItemLeft">virtual std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#abd689ce79a5c2ced3e10a7022885cf87">refusal</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const</td></tr>
 <tr class="memdesc:abd689ce79a5c2ced3e10a7022885cf87 pub_methods_classmorph_1_1ui_1_1GridSource"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why typing on a read-only cell is refused, where the source can say more than that it is read-only.  <br /></td></tr>
 <tr class="memitem:ad3213de40deace3c61eb4899610881d1 pub_methods_classmorph_1_1ui_1_1GridSource" id="r_ad3213de40deace3c61eb4899610881d1"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#ad3213de40deace3c61eb4899610881d1">focusRow</a> (std::optional&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt; const &amp;key)</td></tr>
@@ -1295,6 +1299,47 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 </div>
 </div>
+<a id="a1ac5a1b2c6d6b711b8cb3c127ae97f0e" name="a1ac5a1b2c6d6b711b8cb3c127ae97f0e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1ac5a1b2c6d6b711b8cb3c127ae97f0e">&#9670;&#160;</a></span>insertBeside()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt; morph::ui::FormGridSource::insertBeside </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>below</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Inserts a blank row into the collection next to a row, below <span class="tt">maxItems</span>, by the row's place in the record: sorting or filtering the grid never changes where it lands. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">row</td><td>The row's key. </td></tr>
+    <tr><td class="paramname">below</td><td><span class="tt">true</span> to insert after the row, <span class="tt">false</span> before it. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The new row's key; nothing at <span class="tt">maxItems</span>, or for a key the collection does not hold. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a2b401eb4da83c64707ac15dc246aea22">morph::ui::GridSource</a>.</p>
+
+</div>
+</div>
 <a id="a26f7191e1be0d5285a3f119af8084707" name="a26f7191e1be0d5285a3f119af8084707"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a26f7191e1be0d5285a3f119af8084707">&#9670;&#160;</a></span>removeRows()</h2>
 
@@ -1391,7 +1436,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00457">457</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00464">464</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1536,7 +1581,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a7080400d60aa9a5328e3bb45eaf6b34d">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00478">478</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00485">485</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1573,7 +1618,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a410dbf5436cdb89aae1024abd8ed1403">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00482">482</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00489">489</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1703,7 +1748,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 <p>How many cells of the grid's columns are modified. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00500">500</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00507">507</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1789,7 +1834,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 <p>The grid's columns. </p>
 <dl class="section return"><dt>Returns</dt><dd>They, as given. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00514">514</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00521">521</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>

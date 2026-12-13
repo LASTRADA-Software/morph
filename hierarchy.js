@@ -478,6 +478,7 @@ var hierarchy =
     [ "morph::table::FitReport", "d1/d44/structmorph_1_1table_1_1FitReport.html", null ],
     [ "morph::table::GenericPage", "dd/d51/structmorph_1_1table_1_1GenericPage.html", null ],
     [ "morph::table::GroupFilter", "d0/d05/structmorph_1_1table_1_1GroupFilter.html", null ],
+    [ "morph::table::HeldDraft", "d7/dc1/structmorph_1_1table_1_1HeldDraft.html", null ],
     [ "morph::table::ITableStateStore", "df/d0b/classmorph_1_1table_1_1ITableStateStore.html", [
       [ "morph::table::MemoryTableStateStore", "d1/db0/classmorph_1_1table_1_1MemoryTableStateStore.html", null ],
       [ "morph::ui::PreferencesTableStateStore", "d0/db9/classmorph_1_1ui_1_1PreferencesTableStateStore.html", null ]

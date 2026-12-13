@@ -1,5 +1,7 @@
 var NAVTREEINDEX13 =
 {
+"d3/d86/structmorph_1_1ui_1_1HeadAction.html#a85fb7c4c41c67ffb83dd48994d3e938a":[3,0,0,28,192,4],
+"d3/d86/structmorph_1_1ui_1_1HeadAction.html#aad2e03fd84d27a82f90666b8affbc977":[1,0,0,1,191,1],
 "d3/d86/structmorph_1_1ui_1_1HeadAction.html#aad2e03fd84d27a82f90666b8affbc977":[3,0,0,28,192,1],
 "d3/d86/structmorph_1_1ui_1_1HeadAction.html#ad75967beeebff321d40ac6c8e04246fe":[1,0,0,1,191,2],
 "d3/d86/structmorph_1_1ui_1_1HeadAction.html#ad75967beeebff321d40ac6c8e04246fe":[3,0,0,28,192,2],
@@ -31,11 +33,11 @@ var NAVTREEINDEX13 =
 "d3/d8d/classmorph_1_1ui_1_1ICustomScreenStore.html#adaa77163a1e630955bf69ffcbabfcd0a":[3,0,0,28,209,0],
 "d3/d8d/classmorph_1_1ui_1_1ICustomScreenStore.html#adab15de85c3406dc6573ad70d6cd1316":[1,0,0,1,208,1],
 "d3/d8d/classmorph_1_1ui_1_1ICustomScreenStore.html#adab15de85c3406dc6573ad70d6cd1316":[3,0,0,28,209,1],
-"d3/d8f/structmorph_1_1table_1_1ViewComputation.html":[3,0,0,24,131],
-"d3/d8f/structmorph_1_1table_1_1ViewComputation.html#a1625950cf6ba258337169365e3dbb436":[3,0,0,24,131,2],
-"d3/d8f/structmorph_1_1table_1_1ViewComputation.html#a32a3810ce81d3016de4aac1288d22f06":[3,0,0,24,131,1],
-"d3/d8f/structmorph_1_1table_1_1ViewComputation.html#a61e0a9f48a341b5991aabd6980019e64":[3,0,0,24,131,0],
-"d3/d8f/structmorph_1_1table_1_1ViewComputation.html#adf623476cf390f7d3533b2a6dd6f6916":[3,0,0,24,131,3],
+"d3/d8f/structmorph_1_1table_1_1ViewComputation.html":[3,0,0,24,132],
+"d3/d8f/structmorph_1_1table_1_1ViewComputation.html#a1625950cf6ba258337169365e3dbb436":[3,0,0,24,132,2],
+"d3/d8f/structmorph_1_1table_1_1ViewComputation.html#a32a3810ce81d3016de4aac1288d22f06":[3,0,0,24,132,1],
+"d3/d8f/structmorph_1_1table_1_1ViewComputation.html#a61e0a9f48a341b5991aabd6980019e64":[3,0,0,24,132,0],
+"d3/d8f/structmorph_1_1table_1_1ViewComputation.html#adf623476cf390f7d3533b2a6dd6f6916":[3,0,0,24,132,3],
 "d3/d93/structmorph_1_1ui_1_1author_1_1DateTimeInputOptions.html":[3,0,0,28,0,64],
 "d3/d93/structmorph_1_1ui_1_1author_1_1DateTimeInputOptions.html#a3626971bb2e12f8fddcf3cc2e2c24bbf":[3,0,0,28,0,64,0],
 "d3/d93/structmorph_1_1ui_1_1author_1_1DateTimeInputOptions.html#abe6e724642247c85b3ef9819189b26c7":[3,0,0,28,0,64,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX13 =
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#ab2f83b47fee4bb0cd8aed0fe5bedc2ea":[3,0,0,28,33,4],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#ac9d9bd83f40d5386d25828130abcd476":[1,0,0,1,32,3],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#ac9d9bd83f40d5386d25828130abcd476":[3,0,0,28,33,3],
-"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#adb29f86dae28c307bf4a14e3052cfaee":[1,0,0,1,32,1],
-"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#adb29f86dae28c307bf4a14e3052cfaee":[3,0,0,28,33,1],
-"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#aee0ddcd32882f96894ee5cc575a3f44a":[1,0,0,1,32,6]
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#adb29f86dae28c307bf4a14e3052cfaee":[1,0,0,1,32,1]
 };

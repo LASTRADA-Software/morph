@@ -1,5 +1,12 @@
 var NAVTREEINDEX30 =
 {
+"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a87bed2dad0643f3aae17dcb57377e509":[3,0,0,28,285,8],
+"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#ab2424148775af8875c5c4723771b01d5":[1,0,0,1,284,10],
+"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#ab2424148775af8875c5c4723771b01d5":[3,0,0,28,285,10],
+"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#ac533f087b8c91cfdb5047e95aefd64ef":[1,0,0,1,284,0],
+"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#ac533f087b8c91cfdb5047e95aefd64ef":[3,0,0,28,285,0],
+"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#ae792f556f12c51d57f4a6e02e38a3a4d":[1,0,0,1,284,1],
+"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#ae792f556f12c51d57f4a6e02e38a3a4d":[3,0,0,28,285,1],
 "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html":[1,0,0,0,0,10],
 "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html":[3,0,0,20,0,9],
 "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#a07e2c63092fab12323b6bf4ec5db5829":[1,0,0,0,0,10,15],
@@ -242,12 +249,5 @@ var NAVTREEINDEX30 =
 "d7/d6b/classmorph_1_1session_1_1detail_1_1ScopedOrigin.html":[3,0,0,23,0,2],
 "d7/d6b/classmorph_1_1session_1_1detail_1_1ScopedOrigin.html#a0db1a775a5d56f8fba3986538d6a55b3":[3,0,0,23,0,2,0],
 "d7/d6b/classmorph_1_1session_1_1detail_1_1ScopedOrigin.html#aea6f301cf2e55f0256fba2ea348555d4":[3,0,0,23,0,2,1],
-"d7/d6b/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1time_1_1DateTime_01_4.html":[3,0,0,14,14],
-"d7/d6b/structmorph_1_1tui_1_1FrontendConfig.html":[3,0,0,27,2],
-"d7/d6b/structmorph_1_1tui_1_1FrontendConfig.html#a82bb350d36691a45ee47a6b57f242a58":[3,0,0,27,2,1],
-"d7/d6b/structmorph_1_1tui_1_1FrontendConfig.html#a95fd38c9fffc5367bb0534fe2f64814e":[3,0,0,27,2,0],
-"d7/d6b/structmorph_1_1tui_1_1FrontendConfig.html#accb15841cad287fb45fa324e27fa0485":[3,0,0,27,2,2],
-"d7/d6b/structmorph_1_1tui_1_1FrontendConfig.html#af937b0640b87b72aa0733b46c5f0b73a":[3,0,0,27,2,3],
-"d7/d6d/structmorph_1_1forms_1_1Ranged.html":[3,0,0,10,56],
-"d7/d6d/structmorph_1_1forms_1_1Ranged.html#a607e1d136db6d51bc20fd60259179ada":[3,0,0,10,56,4]
+"d7/d6b/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1time_1_1DateTime_01_4.html":[3,0,0,14,14]
 };

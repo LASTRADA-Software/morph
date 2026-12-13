@@ -8,6 +8,8 @@ var classmorph_1_1table_1_1CellEdits =
     [ "setDraft", "d3/d63/classmorph_1_1table_1_1CellEdits.html#ab48aacba3898f22f693abf1ecc45b65d", null ],
     [ "draft", "d3/d63/classmorph_1_1table_1_1CellEdits.html#abd6f4fa63047f05d44b65e5fb1a91207", null ],
     [ "clearDraft", "d3/d63/classmorph_1_1table_1_1CellEdits.html#ae5246eb8ae9180381d5717693ddfe6d8", null ],
+    [ "heldDraft", "d3/d63/classmorph_1_1table_1_1CellEdits.html#aa227ac405a03b20b83a7ee8094782b22", null ],
+    [ "restoreDraft", "d3/d63/classmorph_1_1table_1_1CellEdits.html#ad9ba56a59eba175e27fc3dbfa0dae2a7", null ],
     [ "modified", "d3/d63/classmorph_1_1table_1_1CellEdits.html#a364fdbc5ccc8c57ba034fb606d95686e", null ],
     [ "rowEdited", "d3/d63/classmorph_1_1table_1_1CellEdits.html#aec578b0c58ff0d2feadce9fcc44f6a59", null ],
     [ "rowFetched", "d3/d63/classmorph_1_1table_1_1CellEdits.html#af07b8b4746bca26e20d639e2eca47edf", null ],

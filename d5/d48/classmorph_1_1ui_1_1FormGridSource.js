@@ -30,6 +30,7 @@ var classmorph_1_1ui_1_1FormGridSource =
     [ "bounds", "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a4ffd09655a30da3862f891616345f610", null ],
     [ "appendRow", "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#ae6a59d604a1c7514b34b80cce6741fe5", null ],
     [ "insertRow", "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#aae16d6129d3510504ab082aa5b05c4d4", null ],
+    [ "insertBeside", "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a1ac5a1b2c6d6b711b8cb3c127ae97f0e", null ],
     [ "removeRows", "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a26f7191e1be0d5285a3f119af8084707", null ],
     [ "undoRemove", "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a27f8e3e7775ea358a257c32040d50cb2", null ],
     [ "onCommitted", "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a40f83bc40601c925746f1520c5b6a836", null ],

@@ -6,6 +6,7 @@ var structmorph_1_1ui_1_1chat_1_1ChatLimits =
     [ "maxConversationsPerPrincipal", "d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html#aa59f02efdf6776c3333d8764ccecb7af", null ],
     [ "maxMessagesPerConversation", "d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html#a01c94127b55e55f3ad76550e812a0c1a", null ],
     [ "maxTextBytes", "d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html#a832a15ac8541ef164aa0f2e0af11093c", null ],
+    [ "maxContextBytes", "d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html#ae600a623a643e1bb8984908495ee8000", null ],
     [ "maxToolResultBytes", "d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html#a22e87614933657442ae2d2cd10bcd201", null ],
     [ "maxConversationBytes", "d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html#ad82cd2c549927ce74835da0a8c75d07e", null ],
     [ "maxProposalBytes", "d4/d9d/structmorph_1_1ui_1_1chat_1_1ChatLimits.html#a4ff5cb7f95113d323d16a26e006f1bbf", null ],

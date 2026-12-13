@@ -24,6 +24,7 @@ var classmorph_1_1ui_1_1ModelGridSource =
     [ "write", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a7e80026de30a294e7f1ee1d95ffd36aa", null ],
     [ "committed", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#ae7ffc95f75aa72563691983d85cf3a27", null ],
     [ "editorOpened", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#ad87d9ae10001a43fedf25b9cf0dd749f", null ],
+    [ "editorCancelled", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a02659699a7e36fab9204b3f63fb92747", null ],
     [ "marks", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a446f1c6fe007113130108e343c8ff864", null ],
     [ "keyOf", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#a6f1602b91e67de987ed10f4991c5950c", null ],
     [ "rowModified", "d5/d59/classmorph_1_1ui_1_1ModelGridSource.html#acd9d53d45c514f919b760a2be13d2da0", null ],

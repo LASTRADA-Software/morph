@@ -153,6 +153,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:abd6f4fa63047f05d44b65e5fb1a91207"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's draft.  <br /></td></tr>
 <tr class="memitem:ae5246eb8ae9180381d5717693ddfe6d8" id="r_ae5246eb8ae9180381d5717693ddfe6d8"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae5246eb8ae9180381d5717693ddfe6d8">clearDraft</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column)</td></tr>
 <tr class="memdesc:ae5246eb8ae9180381d5717693ddfe6d8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops a cell's draft and its error.  <br /></td></tr>
+<tr class="memitem:aa227ac405a03b20b83a7ee8094782b22" id="r_aa227ac405a03b20b83a7ee8094782b22"><td class="memItemLeft"><a class="el" href="../../d7/dc1/structmorph_1_1table_1_1HeldDraft.html">HeldDraft</a>&#160;</td><td class="memItemRight"><a class="el" href="#aa227ac405a03b20b83a7ee8094782b22">heldDraft</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column) const</td></tr>
+<tr class="memdesc:aa227ac405a03b20b83a7ee8094782b22"><td class="mdescLeft">&#160;</td><td class="mdescRight">A cell's draft, whether it is settled, and its error, as <span class="tt"><a class="el" href="#ad9ba56a59eba175e27fc3dbfa0dae2a7" title="Puts back what heldDraft read of a cell, settled draft included; the modified mark is left as it is.">restoreDraft</a></span> puts them back.  <br /></td></tr>
+<tr class="memitem:ad9ba56a59eba175e27fc3dbfa0dae2a7" id="r_ad9ba56a59eba175e27fc3dbfa0dae2a7"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad9ba56a59eba175e27fc3dbfa0dae2a7">restoreDraft</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column, <a class="el" href="../../d7/dc1/structmorph_1_1table_1_1HeldDraft.html">HeldDraft</a> held)</td></tr>
+<tr class="memdesc:ad9ba56a59eba175e27fc3dbfa0dae2a7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts back what <span class="tt"><a class="el" href="#aa227ac405a03b20b83a7ee8094782b22" title="A cell&#39;s draft, whether it is settled, and its error, as restoreDraft puts them back.">heldDraft</a></span> read of a cell, settled draft included; the modified mark is left as it is.  <br /></td></tr>
 <tr class="memitem:a364fdbc5ccc8c57ba034fb606d95686e" id="r_a364fdbc5ccc8c57ba034fb606d95686e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a364fdbc5ccc8c57ba034fb606d95686e">modified</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row, std::string_view column) const</td></tr>
 <tr class="memdesc:a364fdbc5ccc8c57ba034fb606d95686e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a cell is modified: from its row commit's success until the row is next fetched.  <br /></td></tr>
 <tr class="memitem:aec578b0c58ff0d2feadce9fcc44f6a59" id="r_aec578b0c58ff0d2feadce9fcc44f6a59"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aec578b0c58ff0d2feadce9fcc44f6a59">rowEdited</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;row) const</td></tr>
@@ -164,7 +168,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ad9ba48871786f72c498b990a443fa803" id="r_ad9ba48871786f72c498b990a443fa803"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad9ba48871786f72c498b990a443fa803">moveRow</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;from, <a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;destination)</td></tr>
 <tr class="memdesc:ad9ba48871786f72c498b990a443fa803"><td class="mdescLeft">&#160;</td><td class="mdescRight">A row's key changed: its drafts, errors, modified marks and row commits move to the new key. Where the new key holds a cell of its own, the new key's is kept.  <br /></td></tr>
 <tr class="memitem:aad884cd686890576af2d1f738cfb7b3f" id="r_aad884cd686890576af2d1f738cfb7b3f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aad884cd686890576af2d1f738cfb7b3f">keepColumns</a> (std::span&lt; std::string const &gt; columns)</td></tr>
-<tr class="memdesc:aad884cd686890576af2d1f738cfb7b3f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keeps the drafts, errors and modified marks of these columns only: a new description dropped the others.  <br /></td></tr>
+<tr class="memdesc:aad884cd686890576af2d1f738cfb7b3f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Keeps the drafts, errors and modified marks of these columns only: a new description dropped the others. A commit in flight when a column is dropped settles without leaving an error or a mark on that column: no cell of it is shown or edited, so nothing would clear it.  <br /></td></tr>
 <tr class="memitem:ab257031d3feafa7562bc3a3089861729" id="r_ab257031d3feafa7562bc3a3089861729"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ab257031d3feafa7562bc3a3089861729">errorCount</a> () const</td></tr>
 <tr class="memdesc:ab257031d3feafa7562bc3a3089861729"><td class="mdescLeft">&#160;</td><td class="mdescRight">Cells that show an error, wherever their row is.  <br /></td></tr>
 <tr class="memitem:aa7faa0bac15af8d2e3595b4b3fa6bbb1" id="r_aa7faa0bac15af8d2e3595b4b3fa6bbb1"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aa7faa0bac15af8d2e3595b4b3fa6bbb1">modifiedCount</a> () const</td></tr>
@@ -182,7 +186,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>Commits cell edits row by row, in order. </p>
 <p>Owner-affine. A completion that arrives after the <span class="tt"><a class="el" href="../../d3/d63/classmorph_1_1table_1_1CellEdits.html" title="Commits cell edits row by row, in order.">CellEdits</a></span> is destroyed is ignored, and destroying it ends the engine edit of every row it still has in flight. The commit function, the patcher and the engine's handlers may commit again, or destroy this object, from inside a call it makes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00179">179</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a6f05b5eddd82bc8990f52bf5842da451" name="a6f05b5eddd82bc8990f52bf5842da451"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6f05b5eddd82bc8990f52bf5842da451">&#9670;&#160;</a></span>CellEdits() <span class="overload">[1/2]</span></h2>
@@ -226,7 +230,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00186">186</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00202">202</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>
@@ -261,7 +265,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00192">192</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00208">208</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>
@@ -421,6 +425,81 @@ Public Member Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">row</td><td>The row's key. </td></tr>
     <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="aa227ac405a03b20b83a7ee8094782b22" name="aa227ac405a03b20b83a7ee8094782b22"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa227ac405a03b20b83a7ee8094782b22">&#9670;&#160;</a></span>heldDraft()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d7/dc1/structmorph_1_1table_1_1HeldDraft.html">HeldDraft</a> morph::table::CellEdits::heldDraft </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>column</em></span>&#160;) const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A cell's draft, whether it is settled, and its error, as <span class="tt"><a class="el" href="#ad9ba56a59eba175e27fc3dbfa0dae2a7" title="Puts back what heldDraft read of a cell, settled draft included; the modified mark is left as it is.">restoreDraft</a></span> puts them back. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">row</td><td>The row's key. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>What is held of the cell; empty members while nothing is. </dd></dl>
+
+</div>
+</div>
+<a id="ad9ba56a59eba175e27fc3dbfa0dae2a7" name="ad9ba56a59eba175e27fc3dbfa0dae2a7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad9ba56a59eba175e27fc3dbfa0dae2a7">&#9670;&#160;</a></span>restoreDraft()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::table::CellEdits::restoreDraft </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">RowId</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>row</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>column</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d7/dc1/structmorph_1_1table_1_1HeldDraft.html">HeldDraft</a></td>          <td class="paramname"><span class="paramname"><em>held</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Puts back what <span class="tt"><a class="el" href="#aa227ac405a03b20b83a7ee8094782b22" title="A cell&#39;s draft, whether it is settled, and its error, as restoreDraft puts them back.">heldDraft</a></span> read of a cell, settled draft included; the modified mark is left as it is. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">row</td><td>The row's key. </td></tr>
+    <tr><td class="paramname">column</td><td>The column's id. </td></tr>
+    <tr><td class="paramname">held</td><td>What to hold. </td></tr>
   </table>
   </dd>
 </dl>
@@ -595,7 +674,7 @@ Public Member Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Keeps the drafts, errors and modified marks of these columns only: a new description dropped the others. </p>
+<p>Keeps the drafts, errors and modified marks of these columns only: a new description dropped the others. A commit in flight when a column is dropped settles without leaving an error or a mark on that column: no cell of it is shown or edited, so nothing would clear it. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">columns</td><td>The ids of the columns kept. </td></tr>
@@ -692,7 +771,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00278">278</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/d42/edits_8hpp_source.html#l00308">308</a> of file <a class="el" href="../../dc/d42/edits_8hpp_source.html">edits.hpp</a>.</p>
 
 </div>
 </div>

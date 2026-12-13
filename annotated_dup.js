@@ -454,6 +454,7 @@ var annotated_dup =
         [ "FitReport", "d1/d44/structmorph_1_1table_1_1FitReport.html", "d1/d44/structmorph_1_1table_1_1FitReport" ],
         [ "GenericPage", "dd/d51/structmorph_1_1table_1_1GenericPage.html", "dd/d51/structmorph_1_1table_1_1GenericPage" ],
         [ "GroupFilter", "d0/d05/structmorph_1_1table_1_1GroupFilter.html", "d0/d05/structmorph_1_1table_1_1GroupFilter" ],
+        [ "HeldDraft", "d7/dc1/structmorph_1_1table_1_1HeldDraft.html", "d7/dc1/structmorph_1_1table_1_1HeldDraft" ],
         [ "IsoDateParser", "d8/dcc/classmorph_1_1table_1_1IsoDateParser.html", "d8/dcc/classmorph_1_1table_1_1IsoDateParser" ],
         [ "ITableStateStore", "df/d0b/classmorph_1_1table_1_1ITableStateStore.html", "df/d0b/classmorph_1_1table_1_1ITableStateStore" ],
         [ "KeyColumn", "d2/d92/structmorph_1_1table_1_1KeyColumn.html", "d2/d92/structmorph_1_1table_1_1KeyColumn" ],

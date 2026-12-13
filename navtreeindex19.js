@@ -1,5 +1,8 @@
 var NAVTREEINDEX19 =
 {
+"d4/dfc/classmorph_1_1ui_1_1MenuWidget.html#a82f8351540ba2f12a77e8fda25b5d1fe":[3,0,0,28,262,0],
+"d4/dfc/classmorph_1_1ui_1_1MenuWidget.html#ac14a09b9c4e2deffaa9098846e5576df":[1,0,0,1,261,2],
+"d4/dfc/classmorph_1_1ui_1_1MenuWidget.html#ac14a09b9c4e2deffaa9098846e5576df":[3,0,0,28,262,2],
 "d4/dfe/classmorph_1_1ui_1_1detail_1_1FormRowsSnapshot.html":[1,0,0,1,0,18],
 "d4/dfe/classmorph_1_1ui_1_1detail_1_1FormRowsSnapshot.html":[3,0,0,28,2,20],
 "d4/dfe/classmorph_1_1ui_1_1detail_1_1FormRowsSnapshot.html#a0401b2d0d4325b2d2d120c00f7ab007e":[1,0,0,1,0,18,1],
@@ -223,10 +226,10 @@ var NAVTREEINDEX19 =
 "d5/d33/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeEmptyState.html#a8ed7a762831730774e0e7da5a83fa6d4":[3,0,0,28,3,0,17,4],
 "d5/d33/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeEmptyState.html#ab53ff1b171e010478611008ab06cffb2":[3,0,0,28,3,0,17,0],
 "d5/d33/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeEmptyState.html#abe0436b2380b0b8b92b433179b37c2ba":[3,0,0,28,3,0,17,1],
-"d5/d33/structmorph_1_1table_1_1QuantityCell.html":[3,0,0,24,69],
-"d5/d33/structmorph_1_1table_1_1QuantityCell.html#a055c2c1bdf777e331832a7c15907813c":[3,0,0,24,69,1],
-"d5/d33/structmorph_1_1table_1_1QuantityCell.html#a2aab6f48ebe46d684298d2efb4a5f90d":[3,0,0,24,69,2],
-"d5/d33/structmorph_1_1table_1_1QuantityCell.html#aaeaf2b68abe5f21b881ade3d02a42ae0":[3,0,0,24,69,0],
+"d5/d33/structmorph_1_1table_1_1QuantityCell.html":[3,0,0,24,70],
+"d5/d33/structmorph_1_1table_1_1QuantityCell.html#a055c2c1bdf777e331832a7c15907813c":[3,0,0,24,70,1],
+"d5/d33/structmorph_1_1table_1_1QuantityCell.html#a2aab6f48ebe46d684298d2efb4a5f90d":[3,0,0,24,70,2],
+"d5/d33/structmorph_1_1table_1_1QuantityCell.html#aaeaf2b68abe5f21b881ade3d02a42ae0":[3,0,0,24,70,0],
 "d5/d34/structmorph_1_1ui_1_1MarkedCell.html":[1,0,0,1,247],
 "d5/d34/structmorph_1_1ui_1_1MarkedCell.html":[3,0,0,28,248],
 "d5/d34/structmorph_1_1ui_1_1MarkedCell.html#a09771365073fe94964f8f150fcf25ae6":[1,0,0,1,247,0],
@@ -246,8 +249,5 @@ var NAVTREEINDEX19 =
 "d5/d36/state__store_8hpp.html#ac1409b02b4ba9eb6efef169fb61e986faa6156ea9d66fef24e87e841fbabf7cca":[4,0,0,12,13,27,1],
 "d5/d36/state__store_8hpp_source.html":[4,0,0,12,13],
 "d5/d3c/classmorph_1_1ui_1_1FixedGridSource.html":[1,0,0,1,165],
-"d5/d3c/classmorph_1_1ui_1_1FixedGridSource.html":[3,0,0,28,166],
-"d5/d3c/classmorph_1_1ui_1_1FixedGridSource.html#a0df218bc85e937fe03ba968a20d86997":[1,0,0,1,165,29],
-"d5/d3c/classmorph_1_1ui_1_1FixedGridSource.html#a0df218bc85e937fe03ba968a20d86997":[3,0,0,28,166,29],
-"d5/d3c/classmorph_1_1ui_1_1FixedGridSource.html#a0f3c2d4d17be856b4d9188f372745aaa":[1,0,0,1,165,30]
+"d5/d3c/classmorph_1_1ui_1_1FixedGridSource.html":[3,0,0,28,166]
 };

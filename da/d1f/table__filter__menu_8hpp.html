@@ -169,7 +169,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a6fdf41530dd2f4ef01be556e58a5d354" id="r_a6fdf41530dd2f4ef01be556e58a5d354"><td class="memItemLeft">MORPH_API std::optional&lt; std::size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6fdf41530dd2f4ef01be556e58a5d354">morph::ui::groupFilterIndex</a> (<a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">table::FilterSpec</a> const &amp;filters, <a class="el" href="../../d2/dde/structmorph_1_1ui_1_1FilterTarget.html">FilterTarget</a> const &amp;target)</td></tr>
 <tr class="memdesc:a6fdf41530dd2f4ef01be556e58a5d354"><td class="mdescLeft">&#160;</td><td class="mdescRight">A group's filter in a table's filters, as the menu finds it.  <br /></td></tr>
 <tr class="memitem:ace4335cc99c97fe95ba088ef6d8cd179" id="r_ace4335cc99c97fe95ba088ef6d8cd179"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#ace4335cc99c97fe95ba088ef6d8cd179">morph::ui::detail::filtermenu::folded</a> (std::string_view text)</td></tr>
-<tr class="memdesc:ace4335cc99c97fe95ba088ef6d8cd179"><td class="mdescLeft">&#160;</td><td class="mdescRight">Folds ASCII letters to lower case, as a search's text is compared locally.  <br /></td></tr>
+<tr class="memdesc:ace4335cc99c97fe95ba088ef6d8cd179"><td class="mdescLeft">&#160;</td><td class="mdescRight">Folds a text as the default collator does (<span class="tt"><a class="el" href="../../d3/da8/classmorph_1_1table_1_1CodePointCollator.html" title="The default collator: code-point order, with ASCII and Latin-1 letters case-folded....">table::CodePointCollator</a></span>: ASCII and Latin-1 capitals lowered), as a search's text is compared locally with the values the rows listed under it.  <br /></td></tr>
 <tr class="memitem:ace7831124c90886751846e271c03185c" id="r_ace7831124c90886751846e271c03185c"><td class="memTemplParams" colspan="2">template&lt;typename <a class="el" href="../../dc/d71/structmorph_1_1ui_1_1detail_1_1Number.html">Number</a>&gt; </td></tr>
 <tr class="memitem:ace7831124c90886751846e271c03185c template"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ace7831124c90886751846e271c03185c">morph::ui::detail::filtermenu::readNumber</a> (std::string_view text, std::size_t from, std::size_t count, <a class="el" href="../../dc/d71/structmorph_1_1ui_1_1detail_1_1Number.html">Number</a> &amp;out)</td></tr>
 <tr class="memdesc:ace7831124c90886751846e271c03185c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a number from a slice of a text.  <br /></td></tr>
@@ -274,7 +274,7 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Folds ASCII letters to lower case, as a search's text is compared locally. </p>
+<p>Folds a text as the default collator does (<span class="tt">table::CodePointCollator</span>: ASCII and Latin-1 capitals lowered), as a search's text is compared locally with the values the rows listed under it. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">text</td><td>The text. </td></tr>
@@ -342,7 +342,7 @@ template&lt;typename Number&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether the slice starts with a number. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html#l00173">173</a> of file <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html">table_filter_menu.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html">table_filter_menu.hpp</a>.</p>
 
 </div>
 </div>
@@ -530,7 +530,7 @@ template&lt;typename Number&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">false</span> for <span class="tt">is empty</span> and <span class="tt">is not empty</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html#l00204">204</a> of file <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html">table_filter_menu.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html#l00205">205</a> of file <a class="el" href="../../da/d1f/table__filter__menu_8hpp_source.html">table_filter_menu.hpp</a>.</p>
 
 </div>
 </div>

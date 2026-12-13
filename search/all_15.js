@@ -86,7 +86,7 @@ var searchData=
   ['untracked_83',['untracked',['../d5/dc1/classmorph_1_1reactive_1_1Runtime.html#ab885f39c3928d3bf72081f601806f612',1,'morph::reactive::Runtime']]],
   ['unuse_84',['unuse',['../dc/dec/classmorph_1_1ui_1_1ValueRowsSource.html#abc6a091967258120903898523f80631c',1,'morph::ui::ValueRowsSource']]],
   ['unverified_85',['Unverified',['../d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a047e4d4e99ceb30a5bc29dfa9a0b4174ad5ca088299d5908ca359f17692071761',1,'morph::ui::ConnectError']]],
-  ['unwant_86',['unwant',['../d2/deb/classmorph_1_1table_1_1LevelSource.html#af555264862d1be147af7bca2e766b966',1,'morph::table::LevelSource::unwant()'],['../dc/d6a/classmorph_1_1table_1_1LevelCache.html#a2e94e18c964730176227fc70039827be',1,'morph::table::LevelCache::unwant()']]],
+  ['unwant_86',['unwant',['../d2/deb/classmorph_1_1table_1_1LevelSource.html#a00ad926dc5d10fa118f55f7d6efc70c2',1,'morph::table::LevelSource::unwant()'],['../dc/d6a/classmorph_1_1table_1_1LevelCache.html#a2d70718146770a591ae05821968b8fd8',1,'morph::table::LevelCache::unwant()']]],
   ['unwrapped_87',['Unwrapped',['../d3/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped.html',1,'morph::ui::author::detail']]],
   ['unwrapped_3c_20std_3a_3aoptional_3c_20t_20_3e_20_3e_88',['Unwrapped&lt; std::optional&lt; T &gt; &gt;',['../d5/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped_3_01std_1_1optional_3_01T_01_4_01_4.html',1,'morph::ui::author::detail']]],
   ['unwrappedt_89',['UnwrappedT',['../d1/dc0/author_8hpp.html#a3d4d06c4dcb6ca186128ca6f3a026ef8',1,'morph::ui::author::detail']]],
