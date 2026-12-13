@@ -296,3 +296,31 @@ TEST_CASE("interpreter permissions: env, session and host values follow the sess
     h.reply(0, R"([{"token":"a","user":"x"},{"token":"b","user":"y"}])");
     CHECK(readJson(*screen, R"({"query": "tokens"})") == R"([{"user":"x"},{"user":"y"}])");
 }
+
+// An arranged container is drawn as a list, and keeps what a list draws: a row's `wrap` and a column's `divided`,
+// as the same containers do when no point arranges them. What a list cannot draw, `padding` and `selected`, is
+// refused at load (the invalid corpus), as `align` and `justify` are, rather than dropped.
+// Mutation: build the arranged list without the stack's flags -> the arranged row does not wrap.
+TEST_CASE("interpreter permissions: an arranged container keeps its wrap and divided", "[ui][interpreter]") {
+    for (bool const arranged : {true, false}) {
+        CAPTURE(arranged);
+        Harness h;
+        std::string const customize = arranged ? R"("customize": { "tiles": { "kind": "arrange", "of": "board" },
+                                         "tools": { "kind": "arrange", "of": "strip" } },)"
+                                               : "";
+        auto screen = h.mount(R"({ "vocab": "ui/1", "id": "overview", )" + customize + R"(
+          "view": { "kind": "column", "id": "page", "children": [
+            { "kind": "column", "id": "board", "testId": "board", "divided": true, "children": [
+              { "kind": "text", "id": "sales", "text": "sales" },
+              { "kind": "text", "id": "stock", "text": "stock" } ] },
+            { "kind": "row", "id": "strip", "testId": "strip", "wrap": true, "children": [
+              { "kind": "text", "id": "cut", "text": "cut" },
+              { "kind": "text", "id": "copy", "text": "copy" } ] } ] } })");
+        INFO((h.diagnostics.empty() ? std::string{} : h.diagnostics.front().message()));
+        REQUIRE(screen);
+        CHECK(h.backend.prop(h.byTestId("Row", "strip"), "wrap") == "true");
+        CHECK(h.backend.prop(h.byTestId("Column", "board"), "divided") == "true");
+        CHECK(arrangement(h, "Row", "strip") == "cut copy");
+        CHECK(h.diagnostics.empty());
+    }
+}

@@ -809,7 +809,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   Storing the choices, and loading them back on mount, is `PreferenceSync`'s
   ([`preferences.md`](preferences.md)).
 - **An arranged `column` or `row`**, one an `arrange` point names, lowers to a keyed `ForEach` over its children's
-  ids instead of a stack, so a new choice moves the shown widgets, keeping their state and focus. The choice is a
+  ids instead of a stack, so a new choice moves the shown widgets, keeping their state and focus. The list keeps the
+  stack's `gap`, a row's `wrap` and a column's `divided`; the loader refuses the keys a list cannot draw. The choice is a
   list of `{"id": child, "hidden": bool}`: the named children come first in its order, a hidden one is not mounted,
   and a child it does not name keeps its declared place after them. An entry naming no child, naming one twice, or
   not of that shape is skipped, and a choice that is not a list leaves the declared order.

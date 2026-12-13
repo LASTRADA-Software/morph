@@ -865,6 +865,9 @@ Node ScreenCore::lowerArranged(DocNode const& node, LowerCtx const& ctx, Element
         .model = std::make_shared<TypedForEach<Value> const>(std::move(order), std::move(key), std::move(view)),
         .axis = axis,
         .gap = gap,
+        .common = {},  // NOLINT(readability-trailing-comma): the comma ends the designator, not the empty braces.
+        .wrap = axis == Axis::Horizontal && node.flag("wrap"),
+        .divided = axis == Axis::Vertical && node.flag("divided"),
     };
     commonOf(node, ctx, element, spec.common);
     return makeNode(std::move(spec));

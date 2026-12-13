@@ -540,8 +540,8 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   are sized by their count or tracks; there is no spare length to justify), and `columns` or `tracks`, not both, with
   at least one track; a track's `align` is `start`, `center` or `end`; `alignSelf` is given only on a child of a `row`, `column`,
   `grid` or `forEach`, not on the view root, a component's fallback root or the content of another kind (a `panel`,
-  a `dialog`); and the `column` or `row` an `arrange` point orders takes no `align` or `justify`, since it is drawn as
-  a list. An `actionButton` has an `id` and a `label`, and its
+  a `dialog`); and the `column` or `row` an `arrange` point orders takes no `align`, `justify`, `padding` or
+  `selected`, since it is drawn as a list, which keeps a row's `wrap` and a column's `divided` but has none of those. An `actionButton` has an `id` and a `label`, and its
   id is used once in its list (a screen's `actions`, a dialog's or drawer's); `subtitle`, `status` and `actions` are
   refused on the app document. A tab's `id` is used once among its node's tabs; every tab has one when the node
   gives `selected` or `onChoose`; and a literal `selected` names one of them.

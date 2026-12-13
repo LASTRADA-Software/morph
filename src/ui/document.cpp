@@ -3202,11 +3202,12 @@ private:
                            "` has none");
             }
         }
-        // An arranged container is drawn as a keyed list, which places its children as a list does.
-        std::string const asList =
-            "an arranged `" + found->second->kind + "` is drawn as a list, which takes no `align` or `justify`";
-        for (std::string_view const key : {"align", "justify"}) {
-            if (!found->second->name(key).empty()) {
+        // An arranged container is drawn as a keyed list, which places its children as a list does and draws a row's
+        // `wrap` and a column's `divided`, but has no padding of its own and is never selected.
+        std::string const asList = "an arranged `" + found->second->kind +
+                                   "` is drawn as a list, which takes no `align`, `justify`, `padding` or `selected`";
+        for (std::string_view const key : {"align", "justify", "padding", "selected"}) {
+            if (!found->second->name(key).empty() || found->second->prop(key) != nullptr) {
                 refuse(pointerAppend(found->second->path, key), asList);
             }
         }
