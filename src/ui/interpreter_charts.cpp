@@ -97,7 +97,7 @@ ChartRange ScreenCore::chartFixedRange(DocNode const& node, RtScope const& scope
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per way a series can be drawn or clipped.
-void ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const& scope, Bindings const* bindings,
+bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const& scope, Bindings const* bindings,
                              std::vector<std::vector<detail::ChartRawPoint>>& series, bool positioned,
                              ChartRange const& range) {
     auto const positionOf = [positioned](detail::ChartRawPoint const& point) {
@@ -140,15 +140,18 @@ void ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
         auto const [lowest, highest] = std::ranges::minmax(positions);
         auto const below = math::checkedSub(lowest, half);
         auto const above = math::checkedAdd(highest, half);
-        if (below && above) {
-            positions.push_back(*below);
-            positions.push_back(*above);
+        if (!below || !above) {
+            return false;
         }
+        positions.push_back(*below);
+        positions.push_back(*above);
     }
-    if (std::optional<ChartRange> const across = chartRange(positions, 0)) {
-        data.xMin = realOf(across->low);
-        data.xMax = realOf(across->high);
+    std::optional<ChartRange> const across = chartRange(positions, 0);
+    if (!across) {
+        return false;
     }
+    data.xMin = realOf(across->low);
+    data.xMax = realOf(across->high);
     std::size_t index = 0;
     for (DocNodePtr const& part : node.partList("series")) {
         ChartSeries drawn;
@@ -178,6 +181,7 @@ void ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
         data.series.push_back(std::move(drawn));
         ++index;
     }
+    return true;
 }
 
 ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindings const* bindings) {
@@ -261,7 +265,13 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
         report(pointerAppend(node.path, "series"),
                "a chart's `x` values are all numbers or all dates and instants; the points are spaced by index");
     }
-    chartSeries(data, node, scope, bindings, series, kinds.numbers != kinds.instants, range);
+    if (!chartSeries(data, node, scope, bindings, series, kinds.numbers != kinds.instants, range)) {
+        report(node.path, "the chart's positions overflow its arithmetic; it draws nothing");
+        ChartData summaryAlone;
+        summaryAlone.summary = std::move(data.summary);
+        summaryAlone.yLabel = std::move(data.yLabel);
+        return summaryAlone;
+    }
     return data;
 }
 

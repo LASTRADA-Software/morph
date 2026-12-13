@@ -1027,6 +1027,8 @@ position.
   baseline outside the axis, and the frontend clamps it to the nearer end. Dates and instants give `barSlot` in
   milliseconds.
 - **Overflow.** A range the checked arithmetic cannot hold is reported once, and the chart draws its summary alone.
+  The rule holds on both axes: the value axis, and the horizontal axis over the points' positions, a bar's half slot
+  beyond the outermost position included.
 
 ### Trees
 

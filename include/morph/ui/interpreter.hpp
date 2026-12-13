@@ -2653,10 +2653,12 @@ private:
     /// @p range is kept.
     ChartRange chartFixedRange(DocNode const& node, RtScope const& scope, Bindings const* bindings,
                                std::optional<std::string>& unit, ChartRange const& range);
-    /// The drawn series: each point at its own `x` when @p positioned, else at its index, clipped to @p range.
-    static void chartSeries(ChartData& data, DocNode const& node, RtScope const& scope, Bindings const* bindings,
-                            std::vector<std::vector<detail::ChartRawPoint>>& series, bool positioned,
-                            ChartRange const& range);
+    /// The drawn series: each point at its own `x` when @p positioned, else at its index, clipped to @p range. False,
+    /// with nothing drawn, when the positions' range, a bar's half slot beyond the outermost included, overflows.
+    [[nodiscard]] static bool chartSeries(ChartData& data, DocNode const& node, RtScope const& scope,
+                                          Bindings const* bindings,
+                                          std::vector<std::vector<detail::ChartRawPoint>>& series, bool positioned,
+                                          ChartRange const& range);
     /// A form field's control drawn by the host component its overlay names, with the built-in control as the
     /// fallback.
     Node fieldComponent(forms::FieldView const& view, DocNode const& overlay, LowerCtx const& ctx);

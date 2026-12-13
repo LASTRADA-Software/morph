@@ -399,3 +399,41 @@ TEST_CASE("chart: a quantity after a plain first value is left out", "[ui][inter
     CHECK(chartProp(h, "series") == "[;true;[@0,1;;|@2,3;;]]");
     CHECK(reported(h, "does not convert to the unit of the chart's first value") == 1);
 }
+
+// The overflow rule holds on both axes: positions whose range, or whose bars' half slot beyond the outermost
+// position, the checked arithmetic cannot hold draw the summary alone and are reported once; positions one step
+// inside what it holds draw.
+// Mutation: keep the default `[0,0]` when the positions' range overflows (the series is then drawn, unreported).
+TEST_CASE("chart: x positions whose range overflows draw nothing, with a report", "[ui][interpreter][chart]") {
+    struct Case {
+        std::string_view name;
+        std::string doc;
+        bool overflows = false;
+    };
+    std::string const bars = std::format(R"({{
+      "vocab": "ui/1", "id": "bars",
+      "view": {{ "kind": "chart", "testId": "chart", "summary": "s",
+                 "series": [ {{ "style": "bars", "points": {}, "x": {{ "row": "x" }}, "y": {{ "row": "v" }} }} ] }} }})",
+                                         R"({ "lit": [ { "x": 9223372036854775806, "v": 1 },
+                                                       { "x": 9223372036854775807, "v": 2 } ] })");
+    for (Case const& item : std::vector<Case>{
+             {.name = "a span past int64",
+              .doc = positionedChart(
+                  R"({ "lit": [ { "x": 9223372036854775807, "v": 1 }, { "x": -9223372036854775807, "v": 2 } ] })"),
+              .overflows = true},
+             {.name = "bars whose half slot passes int64", .doc = bars, .overflows = true},
+             {.name = "positions the arithmetic holds",
+              .doc = positionedChart(R"({ "lit": [ { "x": 1, "v": 1 }, { "x": 4, "v": 2 } ] })"),
+              .overflows = false},
+             {.name = "a wide span the arithmetic still holds",
+              .doc = positionedChart(R"({ "lit": [ { "x": 0, "v": 1 }, { "x": 1000000000000000, "v": 2 } ] })"),
+              .overflows = false},
+         }) {
+        Harness h;
+        auto const screen = h.mount(item.doc);
+        INFO(item.name << ": series " << chartProp(h, "series") << " xRange " << chartProp(h, "xRange"));
+        CHECK(chartProp(h, "summary").contains('s'));
+        CHECK((chartProp(h, "series") == "[]") == item.overflows);
+        CHECK(reported(h, "overflow its arithmetic") == (item.overflows ? 1 : 0));
+    }
+}
