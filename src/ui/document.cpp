@@ -2090,6 +2090,7 @@ private:
     // `props`, and a grid widget's `grid` part.
     [[nodiscard]] DocNodePtr fieldOverlay(std::string const& field, Json const& overlay, std::string const& where) {
         auto const& settings = objectOf(overlay, where, "a field overlay is an object");
+        refuseMustUnderstand(settings, where);
         auto part = std::make_shared<DocNode>();
         part->kind = "field";
         part->id = field;
@@ -2107,7 +2108,9 @@ private:
                 auto record = std::make_shared<DocNode>();
                 record->kind = "props";
                 record->path = keyPath;
-                for (auto const& [prop, propValue] : objectOf(value, keyPath, "`props` is a record of expressions")) {
+                auto const& props = objectOf(value, keyPath, "`props` is a record of expressions");
+                refuseMustUnderstand(props, keyPath);
+                for (auto const& [prop, propValue] : props) {
                     record->props.emplace(prop, expr(propValue, pointerAppend(keyPath, prop)));
                 }
                 part->parts["props"].push_back(std::move(record));

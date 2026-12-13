@@ -2,8 +2,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <initializer_list>
 #include <morph/ui/document.hpp>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "ui_corpus.hpp"
@@ -723,4 +726,32 @@ TEST_CASE("ui document: a set with a path writes below state that is a record or
     CHECK(reason(R"("loose": {"init": 1})", "loose.x") == "<loaded>");
     CHECK(reason(R"("count": {"type": "int", "init": 1})", "note.anything") ==
           "`set` writes an input's draft whole; `note` takes no path");
+}
+
+// A must-understand key refuses the document wherever it appears, a form's field overlay included: as a field
+// name, as a key of the overlay, and as a key of the overlay's `props` and `grid` records. The same overlays with
+// ordinary keys load.
+// Mutation: read a field overlay without the must-understand check -> `!mustHave` in an overlay loads.
+TEST_CASE("ui document: a must-understand key inside a form's field overlay is refused", "[ui][document]") {
+    auto const outcome = [](std::string_view fields) {
+        auto const loaded = loadDocumentText(R"({"vocab": "ui/1", "id": "f", "models": {"m": {"type": "T"}},
+            "components": {"Picker": {"host": "Picker", "version": 1,
+                "props": {"value": "json", "label": "string", "required": "bool", "errors": "json", "size": "int"},
+                "events": {"change": "any"}, "fallback": {"kind": "text", "text": "p"}}},
+            "view": {"kind": "form", "model": "m", "action": "A", "fields": )" +
+                                             std::string{fields} + "}}");
+        return loaded.has_value() ? std::string{"<loaded>"} : loaded.error().path + ": " + loaded.error().reason;
+    };
+    CHECK(outcome(R"({"items": {"hidden": true}})") == "<loaded>");
+    CHECK(outcome(R"({"items": {"component": "Picker", "props": {"size": 2}}})") == "<loaded>");
+    for (auto const& [fields, at] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
+             {R"({"!items": {"hidden": true}})", "/view/fields/!items"},
+             {R"({"items": {"!mustHave": true}})", "/view/fields/items/!mustHave"},
+             {R"({"items": {"component": "Picker", "props": {"!size": 2}}})", "/view/fields/items/props/!size"},
+             {R"({"items": {"grid": {"!mustHave": true}}})", "/view/fields/items/grid/!mustHave"},
+         }) {
+        CAPTURE(fields);
+        CHECK(outcome(fields) == std::string{at} + ": the must-understand key `" +
+                                     std::string{at.substr(at.rfind('/') + 1)} + "` is not part of ui/1");
+    }
 }

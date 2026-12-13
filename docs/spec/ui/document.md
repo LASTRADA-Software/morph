@@ -83,7 +83,8 @@ refused: a lab writes dates one way everywhere, so the pattern is the applicatio
 
 A key a client does not know is ignored, so additions within a vocabulary are compatible; a key whose
 name begins with `!` is must-understand, and an unknown one refuses the document wherever it
-appears (spec 5 §12).
+appears (spec 5 §12): at the top, in a node or a part, in a scope's declarations, and in a form's field overlay,
+its `props` and its `grid`, as a field name or as a key.
 
 **No refresh keys.** A document declares no `invalidates` or `patch` on a mutation and no `refreshOn` on a query. An
 action declares what it changes in its effects, and every query holding a changed record refreshes, on every client,
