@@ -25,6 +25,7 @@
 #include <atomic>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -821,6 +822,117 @@ TEST_CASE("qt_quick containers: a splitter places a percent pane by the share, k
     splitter->setLayout({.width = ui::Sizing::fixed(60), .height = ui::Sizing::fixed(10)});
     scene.settle();
     CHECK(queueItem.width() == Catch::Approx(dragged).margin(1.0));
+}
+
+namespace {
+
+/// Whether @p node is in the accessibility tree under @p from.
+// NOLINTNEXTLINE(misc-no-recursion): an accessibility tree, walked down.
+bool inAccessibleTree(QAccessibleInterface* from, QAccessibleInterface const* node) {
+    if (from == nullptr) {
+        return false;
+    }
+    if (from == node) {
+        return true;
+    }
+    for (int index = 0; index < from->childCount(); ++index) {
+        if (inAccessibleTree(from->child(index), node)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+// Mutation: drop the handle's keyboard stop from MorphSplitter.dressHandles (Tab never reaches a separator), its
+// `Keys.onPressed` (the arrows move nothing), or the `fire("resize", ...)` in MorphSplitter.moveHandle (the panes move
+// and the application is not told).
+TEST_CASE("qt_quick containers: a splitter's handle is a separator the keyboard reaches and moves", "[qt_quick]") {
+    auto const axis = GENERATE(ui::Axis::Horizontal, ui::Axis::Vertical);
+    bool const horizontal = axis == ui::Axis::Horizontal;
+    INFO((horizontal ? "horizontal" : "vertical"));
+    bool const wasActive = QAccessible::isActive();
+    QAccessible::setActive(true);
+    {
+        Scene scene;
+        auto splitter = scene.backend().createSplitter(nullptr, axis);
+        splitter->setLayout({.width = ui::Sizing::fixed(60), .height = ui::Sizing::fixed(20)});
+        auto first = scene.backend().createButton(splitter.get());
+        auto second = scene.backend().createButton(splitter.get());
+        first->setLabel("First");
+        second->setLabel("Second");
+        std::vector<std::vector<int>> resized;
+        splitter->setOnResize([&resized](std::vector<int> sizes) { resized.push_back(std::move(sizes)); });
+        splitter->setSizes({8, 8});
+        scene.settle();
+        auto* const theme =
+            scene.engine().singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+        REQUIRE(theme != nullptr);
+        qreal const unit = theme->property(horizontal ? "unitWidth" : "unitHeight").toReal();
+        QQuickItem const& firstItem = Scene::itemOf(*first);
+        QQuickItem const& secondItem = Scene::itemOf(*second);
+        auto const extentOf = [horizontal](QQuickItem const& item) {
+            return horizontal ? item.width() : item.height();
+        };
+
+        // Tab from the first pane's button reaches the handle: a focus stop with the separator role.
+        auto* const firstButton = firstItem.property("focusTarget").value<QQuickItem*>();
+        REQUIRE(firstButton != nullptr);
+        firstButton->forceActiveFocus(Qt::TabFocusReason);
+        REQUIRE(scene.window().activeFocusItem() == firstButton);
+        QAccessibleInterface* handle = nullptr;
+        for (int tabs = 0; tabs < 4 && handle == nullptr; ++tabs) {
+            scene.key(Qt::Key_Tab);
+            QQuickItem* const focused = scene.window().activeFocusItem();
+            QAccessibleInterface* const node =
+                focused != nullptr ? QAccessible::queryAccessibleInterface(focused) : nullptr;
+            if (node != nullptr && node->role() == QAccessible::Separator) {
+                handle = node;
+            }
+        }
+        REQUIRE(handle != nullptr);
+        CHECK(handle->state().focusable);
+        CHECK(handle->state().focused);
+        CHECK(handle->text(QAccessible::Name) == QStringLiteral("Resize panes"));
+        CHECK(inAccessibleTree(QAccessible::queryAccessibleInterface(&scene.window()), handle));
+
+        qreal const firstAt = extentOf(firstItem);
+        qreal const both = firstAt + extentOf(secondItem);
+        Qt::Key const grow = horizontal ? Qt::Key_Right : Qt::Key_Down;
+        Qt::Key const shrink = horizontal ? Qt::Key_Left : Qt::Key_Up;
+        Qt::Key const across = horizontal ? Qt::Key_Down : Qt::Key_Right;
+
+        // An arrow along the axis moves the handle by one unit, and reports every pane's size as a drag does.
+        scene.key(grow);
+        scene.settle();
+        CHECK(extentOf(firstItem) == Catch::Approx(firstAt + unit).margin(1.0));
+        CHECK(extentOf(firstItem) + extentOf(secondItem) == Catch::Approx(both).margin(1.0));
+        REQUIRE(resized.size() == 1);
+        CHECK(resized.back() == std::vector<int>{9, static_cast<int>(std::lround((both - firstAt - unit) / unit))});
+        scene.key(shrink);
+        scene.settle();
+        CHECK(extentOf(firstItem) == Catch::Approx(firstAt).margin(1.0));
+        CHECK(resized.size() == 2);
+
+        // An arrow across the axis is not the handle's: nothing moves and nothing is reported.
+        scene.key(across);
+        scene.settle();
+        CHECK(extentOf(firstItem) == Catch::Approx(firstAt).margin(1.0));
+        CHECK(resized.size() == 2);
+
+        // Home gives the first pane all it can lose, End all the second can; the share follows.
+        scene.key(Qt::Key_Home);
+        scene.settle();
+        CHECK(extentOf(firstItem) == Catch::Approx(0.0).margin(1.0));
+        CHECK(handle->text(QAccessible::Description) == QStringLiteral("0%"));
+        scene.key(Qt::Key_End);
+        scene.settle();
+        CHECK(extentOf(secondItem) == Catch::Approx(0.0).margin(1.0));
+        CHECK(handle->text(QAccessible::Description) == QStringLiteral("100%"));
+        CHECK(resized.size() == 4);
+    }
+    QAccessible::setActive(wasActive);
 }
 
 // A pane whose implicit width follows the width it is given (a table in a panel, a wrapping row) must not make the

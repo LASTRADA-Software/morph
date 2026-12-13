@@ -50,6 +50,11 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
   `autofocus` widget in document order once a mount completes ([view tree](view_tree.md#focus)), and on the next or
   the previous control of the focus chain when a table's key handler says focus leaves it (`KeyOutcome::FocusNext`,
   `FocusPrevious`; [view tree](view_tree.md#the-focus-chain)).
+- **Reached from the keyboard.** Every control a pointer can operate can also be reached with Tab and operated
+  from the keyboard. A backend that draws a control the pointer alone moves gives it a focus stop and keys that make
+  the same report: a splitter's handle is a focus stop whose arrow keys along the axis move it one unit and whose
+  Home and End move it as far as it goes, each move reported through `onResize` as a drag is. The terminal draws no
+  handle a pointer moves, so this asks nothing of it there.
 - **Status messages are announced.** On a backend with an accessibility tree (Qt Quick), a toast's `show` is
   announced to assistive technology as it appears, with its text, without moving the focus: politely, and
   assertively for `Tone::Err`. The dismiss interval stands still while the pointer is over the toast and starts
@@ -452,7 +457,7 @@ The backend never reorders rows for a sort: it shows `setSort`, and what a click
 | `EmptyStateWidget` | `setTitle`, `setText`, `setIcon` (once), `setActionLabel` | `setOnAction` |
 | `ChartWidget` | `setData(ChartData)`, at mount and on every change (`view_tree.md`, Chart data); it takes no focus. A `Bars` series is drawn as `view_tree.md`, Bars, lays out (the terminal's cell rules are in `tui/frontend.md`, Qt Quick's in `qt_quick/backend.md`), on the baseline that `ChartData` implies: 0 clamped into `yMin`..`yMax` | — |
 | `DrawerWidget` | `setOpen`, `setTitle`, `setDescription` (as a dialog's), `footer()` | `setOnDismiss` (Esc on the TUI), for an open drawer |
-| `SplitterWidget` | `setSizes(vector<int>)` | `setOnResize(sizes)` |
+| `SplitterWidget` | `setSizes(vector<int>)` | `setOnResize(sizes)` (at the end of a drag, and after each key that moves a handle) |
 | `CollapsibleWidget` | `setTitle`, `setHeader(child)` (at most once), `setOpen` | `setOnToggle(open)`, with the state the user asked for |
 | `DropZoneWidget` | `setAccept(extensions)`, `setMultiple` (both once) | `setOnDrop(paths)` |
 | `CustomWidget` | `setTextProp(name, text)`, `setBoolProp(name, bool)`, `setNumberProp(name, double)` | `setOnEvent(event, payload)` |
