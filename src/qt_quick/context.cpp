@@ -22,6 +22,7 @@
 
 #include "qt_quick/keys.hpp"
 #include "qt_quick/relay.hpp"
+#include "qt_quick/table_accessible.hpp"
 #include "qt_quick/text_measure.hpp"
 #include "qt_quick/widget.hpp"
 
@@ -130,6 +131,8 @@ void WidgetIndex::changed() {
 
 Context::Context(QQmlEngine& engine, QQuickItem& host, BackendOptions options)
     : _engine{&engine}, _options{std::move(options)} {
+    // Before any item exists: Qt keeps the first interface made for an object, and a table's must be the factory's.
+    installTableAccessibility();
     QQmlComponent& roots = component(QStringLiteral("MorphRoots"));
     auto relay = std::make_unique<Relay>();
     std::unique_ptr<QObject> made{

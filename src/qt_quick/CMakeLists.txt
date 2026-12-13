@@ -123,6 +123,8 @@ add_library(morph_qt_quick STATIC
     scheduler.cpp
     spotlight.cpp
     table.cpp
+    table_accessible.cpp
+    table_accessible.hpp
     text_measure.cpp
     text_measure.hpp
     theme.cpp

@@ -353,8 +353,26 @@ its spanning cells beside its own rectangle: the row's `HoverHandler` is then ho
 the covered row under the pointer is not, as the origin row is raised above it. A covered cell is hidden by `ItemBase::cover`, a flag kept apart from the
 cell's own visibility (`ownVisible() && !covered`, so uncovering restores what the mount set and never shows a cell the
 document hid): it takes no focus and no tap, has no accessible node, and is left out of `widestCell` and the column
-caches as a hidden cell is. `Accessible` has no cell extent, so assistive technology reads the cell in its origin
-row.
+caches as a hidden cell is. The spanning cell's table cell node (below) gives the span's extent, `rowExtent` the
+rows it covers and `columnExtent` its columns, so assistive technology reads it once, in its origin row.
+
+**The table node.** QML's `Accessible` has no table or cell interface, so the table's node is made in C++
+(`table_accessible.cpp`): `installTableAccessibility`, which the context calls before it makes any item, installs a
+`QAccessible` factory that answers for an item declaring `accessibleTable` (only `MorphTable` does) with a node in
+role `Table`. It is the node Qt Quick would make otherwise: the `Accessible` name, description and id, focusable
+while the table is a Tab stop, its children the nearest items under it that have `Accessible` properties and are
+not ignored (its rows, headers and controls stay where they were). It adds `QAccessibleTableInterface`: the rows are
+the table's shown rows (heading and summary rows included), numbered in order, or over a source by view row, so a
+row not realized has a number and no cell; `rowCount` is their count, over a source at least `totalRows` and
+`accessibleRowCount`; `columnCount` is the columns `setColumns` gave, or `accessibleColumnCount` while there are
+none; `columnDescription` is the header's accessible name and `rowDescription` the row's. `cellAt(row, column)`
+gives a `Cell` node with `QAccessibleTableCellInterface`, or null past the last row or column or for a row not
+realized. A cell node has no object of its own: it reads the cell the row places in that column (`measuredIndex`; a
+heading row's one cell at column 0), its name and value being that cell's node's name or, while it has none, its
+nodes' names joined; its selection is its row's `selected`; its column header the `header<column>` item's node; its
+parent the table. The table keeps the cell nodes it made, one per row and column, and makes a new one once the row
+or the cell item at that place changes, so a screen reader that returns to a cell finds the same node; they go
+with the table's node. Selection is read, never set, through the interface: `selectRow` and the like return false.
 
 **A table over a `TableSource`** draws what the mount realizes ([table.md, The renderer](../table/table.md#the-renderer)).
 The mount gives it a horizontal-range handler before any row, and `TableImpl::setOnHorizontalRange` sets
@@ -399,8 +417,8 @@ fire it over every row of the view, as `Extend`, unless the table has a `setOnSe
 refuses one past `maxRangeRows`; each is `multiple` only. `setSelectionView(except)` marks every row but those keys until the
 next `setSelection`; in that state a Ctrl-tap reports `Extend` with the keys now marked among the rows the table
 holds, the tapped one toggled. `setCounts` writes
-`accessibleRowCount` (-1 for a lower bound) and `accessibleColumnCount`; `Accessible` has no row or column count to
-put them in, so they are properties only. **Load states.** `setCellLoad` writes the row's `cellLoads`; a cell not
+`accessibleRowCount` (-1 for a lower bound) and `accessibleColumnCount`, which the table node's `rowCount` and
+`columnCount` read (**The table node**, above). **Load states.** `setCellLoad` writes the row's `cellLoads`; a cell not
 loaded keeps its content bound at opacity 0 under a mark (`loadMarks`): a rounded bar 3 em wide for `Unloaded`, a
 `!` of the same width for `Failed`, whose tooltip and accessible name say "Could not be loaded", each in the
 column's alignment and neither measured into its width. **Cell accents.** `setCellAccent` writes the row's

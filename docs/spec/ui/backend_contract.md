@@ -59,6 +59,10 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
   announced to assistive technology as it appears, with its text, without moving the focus: politely, and
   assertively for `Tone::Err`. The dismiss interval stands still while the pointer is over the toast and starts
   again in full when it leaves, so a message being read is not taken away.
+- **A table is a table.** On a backend with an accessibility tree, a table's node presents its rows and columns as a
+  table: its row and column counts, and a cell at a row and a column whose text is what the cell shows, whose place
+  and extent are its row's and column's (a span's extent), whose selection is its row's, and whose column header is
+  the header's node. The nodes the table holds besides (its rows, headers and controls) stay in the tree.
 - **Hover.** `setOnHover(onHover)` calls `onHover` each time the pointer comes to rest over the widget. The
   default does nothing, so a backend without a pointer conforms. Hovering is a hint, such as a prefetch, never
   something a widget relies on. Qt Quick reports it through `MorphWidget`'s `HoverHandler` when a handler is set.
