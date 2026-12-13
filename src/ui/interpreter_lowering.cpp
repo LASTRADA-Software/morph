@@ -261,6 +261,7 @@ void ScreenCore::layoutOf(DocNode const& node, LowerCtx const& ctx, LayoutHints&
              std::pair{"minHeight", &LayoutHints::minHeight},
              std::pair{"maxHeight", &LayoutHints::maxHeight},
          }) {
+        // The loader holds each bound to 0 .. INT_MAX, so the narrowing keeps its value.
         if (ExprPtr const expr = node.prop(key); expr != nullptr && expr->literal.asInt() != nullptr) {
             layout.*bound = static_cast<int>(*expr->literal.asInt());
         }
@@ -1431,6 +1432,7 @@ Node ScreenCore::lowerPanel(DocNode const& node, LowerCtx const& ctx, ElementSta
     return ui::panel(std::move(spec));
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): lowers the panes, then checks their widths against the orientation and `sizes` it now knows
 Node ScreenCore::lowerSplitter(DocNode const& node, LowerCtx const& ctx, ElementState* element) {
     KindKit const kit{*this, node, ctx, element};
     ExprPtr const orientation = node.prop("orientation");
@@ -1439,6 +1441,16 @@ Node ScreenCore::lowerSplitter(DocNode const& node, LowerCtx const& ctx, Element
         .orientation =
             orientation && axisOf(once(ctx, orientation)) == Axis::Vertical ? Axis::Vertical : Axis::Horizontal,
     };
+    // The loader refuses a literal percent pane of a literal vertical splitter; a computed orientation is known only
+    // here, so a percent pane it makes vertical is reported and takes its content size.
+    if (spec.orientation == Axis::Vertical) {
+        for (auto&& [pane, written] : std::views::zip(spec.children, node.nodes("children"))) {
+            if (layoutHintsOf(pane).width.kind == Sizing::Kind::Percent) {
+                report(pointerAppend(written->path, "sizing"), kPercentPlaces);
+                pane = withWidth(pane, Sizing::content());
+            }
+        }
+    }
     // No `onResize`: a user's drag stays the splitter's own, and the document's sizes are where it starts.
     if (ExprPtr const sizes = node.prop("sizes")) {
         spec.sizes = bindProp<std::vector<int>>(

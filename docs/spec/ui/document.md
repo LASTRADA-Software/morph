@@ -159,7 +159,7 @@ the screen is mounted in the shell's widgets.
 | `options`, `selected` | select | expressions | as a `select`'s; `options` is required |
 | `style` | select | text | `dropdown`, the default and the only one |
 | `onChoose` | select | commands | after the user chooses; `event` is the chosen key |
-| `width` | both | literal integer, 1 or more | in units; default 30 for a search, the content's for a select |
+| `width` | both | literal integer, 1 to 2147483647 | in units; default 30 for a search, the content's for a select |
 | `visible`, `enabled` | both | conditions | default `true` |
 
 A tool is controlled: it shows `value` or `selected` and reports the user's edit through its commands, as a bound
@@ -323,7 +323,7 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `keyValue` | `items` (a list of `{label, value, spans, tone}` records: `spans` as on `text`, shown in place of `value` by a client that knows them; `tone` (`ok`, `warn`, `err`, `info`; `neutral` or `null` for none) draws the value in the tone's colour and strong weight, and a name that is none of them is reported once and drawn as none), `fieldLayout` (`inline`, the default: each caption beside its value; `stacked`: each caption above it, as a `form`'s), `captionWidth` (the width of the caption column in units, a literal integer from 1 to 64, refused with `stacked`: absent, the column is as wide as the widest caption; a longer caption wraps on Qt Quick and is cut with an ellipsis in the terminal) | |
 | `emptyState` | `title`, `text`, `icon`, `action` | |
 | `chart` | `summary` (required: the text alternative), `series` (required, 1 to 4 parts `{points, y ⓘ, x ⓘ, xLabel ⓘ, tone ⓘ, note ⓘ, label, joined}`), `lines` (0 to 16 parts `{value, label, tone, style}`), `yMin`, `yMax`, `yPlaces` (a literal integer, 0 to 18), `yLabel`; see [Charts](#charts) | |
-| `splitter` | `orientation`, `sizes` (a list of integers in units, one per pane; a list of another length places each pane of a horizontal splitter by its own `sizing` and a vertical splitter's equally), `children` (a pane's `minWidth`/`maxWidth` bound it; a pane is usually `percent(n)` with a `maxWidth`; a literal `sizes` that matches the panes places them, and a pane sized `fixed` or `percent` is then reported once as not used) | |
+| `splitter` | `orientation` (`horizontal`, the default, or `vertical`: a literal of any other value is refused, and a computed one that is not `horizontal` is vertical, a percent pane of it reported once and sized to content), `sizes` (a list of integers in units, one per pane; a list of another length places each pane of a horizontal splitter by its own `sizing` and a vertical splitter's equally), `children` (a pane's `minWidth`/`maxWidth` bound it; a pane is usually `percent(n)` with a `maxWidth`; a literal `sizes` that matches the panes places them, and a pane sized `fixed` or `percent` is then reported once as not used) | |
 | `collapsible` | `title`, `gap` (as a panel's, default 2), `open`, `header`, `children`, `onToggle` | |
 | `dropZone` | `accept`, `multiple`, `children`, `onDrop` | |
 | `actionBar` | `children`, `align`, `justify` (as a `row`'s). An action bar holds the actions of what holds it: the footer of the dialog or drawer it is inside, at any depth, else the place it is written, as a row. The buttons are the theme's `actions.gap` apart (spacing step 2 while the theme sets none), so it takes no `gap`, which the loader refuses; `wrap` (a literal flag, as a `row`'s) lets actions that do not fit continue on the next line, and is refused at mount in an overlay's footer. A horizontal `forEach` that is a direct child of the bar is part of its row of actions and takes the theme's gap too, so a `gap` on it is refused at `/…/gap`: at load when its `axis` is the literal `"horizontal"`, at lowering when a computed `axis` evaluates to horizontal. A vertical `forEach`, or one inside a `row` in the bar, is unchanged | |
@@ -525,15 +525,18 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   `emphasis` and `style`) take one of their values; chords are
   modifiers (`Ctrl`, `Shift`, `Alt`, `Meta`, once each) and a key name, and are not the workspace
   shell's (`Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+W`, `Ctrl+K`). A flag (`showLabel`) is a literal
-  `true` or `false`, and `showLabel` needs a `label` to show. A size bound is a literal integer of 0 or more, a
+  `true` or `false`, and `showLabel` needs a `label` to show. A size bound is a literal integer from 0 to 2147483647 (the largest the mount holds; one past it is refused
+  rather than wrapped), a
   minimum is no more than its maximum, and no bound is given on a `dialog` or `drawer` (an overlay is sized by the
   frontend, not by its container; a sheet is the window's size). On Qt Quick, that sizing caps the overlay at the window less a margin on each
   axis, and scrolls whatever content does not fit between the title and the footer, which both stay reachable.
   There is also no bound on a `custom` node (which carries no common properties). A `percent` sizes a width along a row that does not wrap
   or a horizontal splitter's pane only: the loader refuses a literal one as a height, on a node whose parent is a column, a grid, a wrapping
   row, a panel, a scroll, a tab page or a vertical splitter, on the root, on a `dialog` or `drawer`, as a table column's or a grid track's `width`,
-  and with an amount outside 1 to 100 or not a whole number. A computed one that yields such an amount or a height is reported once and lowers
-  to content. A lone node in a row's holder (a `forEach` body) takes its share for the holder and fills it; a percent inside a `switch` case or an
+  and with an amount outside 1 to 100 or not a whole number. A computed one that yields such an amount or a height, or that sizes the root or a pane of a splitter
+  whose computed orientation is vertical, is reported once and lowers to content. **What the loader accepts, the
+  mount mounts:** the loader owns these rules, and every document the corpus lists as valid is mounted by a test that
+  fails on an exception out of `mount` or out of an Effect it creates. A lone node in a row's holder (a `forEach` body) takes its share for the holder and fills it; a percent inside a `switch` case, a `switch`'s `default` or an
   overlay's content is reported ("size the `switch` or the overlay itself") and fills, and a percent among several nodes of one holder is reported
   and takes its content size. A literal `sizing` is
   one of its forms, and a literal fixed amount lies inside its dimension's bounds (a fixed size has no room to

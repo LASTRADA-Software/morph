@@ -968,8 +968,12 @@ Node ScreenCore::lowerSwitch(DocNode const& node, LowerCtx const& ctx) {
             }
             return Key{std::int64_t{-1}};
         });
-    auto const fallback = node.nodes("default");
-    spec.fallback = fallback.empty() ? Node{} : lowerAll(fallback, ctx, ctx.listGap);
+    // The default is mounted into a holder as a case's content is, so a lone percent in it is reported and fills.
+    if (auto const fallback = node.nodes("default"); !fallback.empty()) {
+        std::vector<Node> held{lowerAll(fallback, ctx, ctx.listGap)};
+        fillHolder(held, pointerAppend(node.path, "default"));
+        spec.fallback = std::move(held.front());
+    }
     commonOf(node, ctx, nullptr, spec.common);
     return ui::switchOf(std::move(spec));
 }

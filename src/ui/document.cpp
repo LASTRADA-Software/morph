@@ -2435,6 +2435,7 @@ public:
         }
     }
 
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): the loader's passes in their order, each a few lines, read top to bottom
     void run() {
         ScopeInfo& screen = newScope(nullptr, false);
         screen.screen = true;
@@ -2539,6 +2540,10 @@ public:
         checkPrefetch();
         if (_doc->view) {
             checkNode(*_doc->view, root);
+            // The root has no parent to take a share, so no literal percent sizes it.
+            if (hasPercentWidth(*_doc->view)) {
+                refuse(pointerAppend(_doc->view->path, "sizing"), std::string{kPercentPlaces});
+            }
         }
         std::size_t index = 0;
         for (auto const& [name, component] : _doc->components) {
@@ -3257,12 +3262,11 @@ private:
             return !parent.flag("wrap");
         }
         if (parent.kind == "splitter") {
+            // A literal orientation is one of the two names (checkKindRules); a computed one is read at mount, which
+            // reports a percent pane of a splitter it turns out vertical.
             ExprPtr const orientation = parent.prop("orientation");
-            if (orientation != nullptr && orientation->kind == ExprKind::Literal) {
-                std::string const* const named = orientation->literal.asString();
-                return named == nullptr || *named != "vertical";
-            }
-            return true;
+            return orientation == nullptr || orientation->kind != ExprKind::Literal ||
+                   orientation->literal != Value{std::string{"vertical"}};
         }
         if (parent.kind == "forEach") {
             ExprPtr const axis = parent.prop("axis");
@@ -3586,6 +3590,20 @@ private:
     }
 
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one rule per element kind, each reading the same node and reporting to the shared check context in document order
+    // A literal `orientation` is one of the two names; the mount reads anything else as vertical, so a near miss
+    // such as "Horizontal" would silently change the axis and the panes a percent may size.
+    static void checkSplitterOrientation(DocNode const& node) {
+        ExprPtr const orientation = node.prop("orientation");
+        if (orientation == nullptr || orientation->kind != ExprKind::Literal) {
+            return;
+        }
+        if (orientation->literal != Value{std::string{"horizontal"}} &&
+            orientation->literal != Value{std::string{"vertical"}}) {
+            refuse(orientation->path, R"(`orientation` is "horizontal" or "vertical")");
+        }
+    }
+
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): a dispatch over node kinds, one branch per kind with rules of its own
     void checkKindRules(DocNode const& node, CheckContext const& context) {
         if (node.kind == "custom") {
             checkCustomProps(node);
@@ -3598,6 +3616,8 @@ private:
             checkPage(node);
         } else if (node.kind == "localeScope") {
             checkLocaleScope(node);
+        } else if (node.kind == "splitter") {
+            checkSplitterOrientation(node);
         } else if (node.kind == "customize" && !_doc->customize.contains(node.name("point"))) {
             refuse(pointerAppend(node.path, "point"),
                    "`" + std::string{node.name("point")} + "` is not a customization point of this document");
@@ -4781,6 +4801,10 @@ private:
         if (width && (units == nullptr || *units < 1)) {
             refuse(pointerAppend(tool.path, "width"), "`width` is a literal whole number of units, 1 or more");
         }
+        if (units != nullptr && *units > std::numeric_limits<std::int32_t>::max()) {
+            refuse(pointerAppend(tool.path, "width"),
+                   "`width` is at most 2147483647 units, the largest the mount holds");
+        }
     }
 
     // The head menu's entries, at every level: an entry that is chosen has an id, unique across the whole menu, since
@@ -4910,6 +4934,11 @@ private:
                 bound->kind == ExprKind::Literal ? bound->literal.asInt() : static_cast<std::int64_t const*>(nullptr);
             if (units == nullptr || *units < 0) {
                 refuse(bound->path, "`" + std::string{key} + "` is a literal integer of 0 or more, in backend units");
+            }
+            // The mount holds a bound in an `int`, so the largest is INT_MAX rather than anything that wraps.
+            if (*units > std::numeric_limits<std::int32_t>::max()) {
+                refuse(bound->path,
+                       "`" + std::string{key} + "` is at most 2147483647 units, the largest the mount holds");
             }
             bounds.at(index) = *units;
         }
