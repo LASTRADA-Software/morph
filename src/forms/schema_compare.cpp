@@ -336,10 +336,18 @@ void takeNullType(Resolved& resolved) {
 // The most `$ref` and `anyOf` layers one node is unwrapped through.
 constexpr int kMaxUnwrap = 64;
 
+// What `resolve` does at a reference the path is already inside.
+enum class Repeat : std::uint8_t {
+    // Stop there and mark the node cyclic.
+    Stop,
+    // Read the definition once more without recording it, so its shape can be compared with the other side's.
+    Unroll,
+};
+
 // Follows `$ref`s and takes off the null alternative (`anyOf` with `{"type": "null"}`, or `"null"` among the `type`
 // names), merging a reference's siblings over its target.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the node, then the document it belongs to.
-Resolved resolve(Dom const& start, Dom const& root, Refs followed) {
+Resolved resolve(Dom const& start, Dom const& root, Refs followed, Repeat repeat = Repeat::Stop) {
     Resolved out{.node = start, .nullable = false, .cyclic = false, .followed = std::move(followed)};
     for (int step = 0; step < kMaxUnwrap && isObject(out.node); ++step) {
         if (auto inner = withoutNullAlternative(out.node)) {
@@ -353,10 +361,13 @@ Resolved resolve(Dom const& start, Dom const& root, Refs followed) {
             break;
         }
         if (std::ranges::find(out.followed, *ref) != out.followed.end()) {
-            out.cyclic = true;
-            break;
+            if (repeat == Repeat::Stop) {
+                out.cyclic = true;
+                break;
+            }
+        } else {
+            out.followed.push_back(*ref);
         }
-        out.followed.push_back(*ref);
         out.node = overlaid(*target, out.node);
     }
     takeNullType(out);
@@ -489,10 +500,20 @@ private:
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the references followed on the old side, then the new.
     void walk(Dom const& before, Dom const& after, std::string const& pointer, Refs const& oldRefs,
               Refs const& newRefs) {
-        Resolved const left = resolve(before, *_old, oldRefs);
-        Resolved const right = resolve(after, *_new, newRefs);
-        if (left.cyclic || right.cyclic) {
+        Resolved left = resolve(before, *_old, oldRefs);
+        Resolved right = resolve(after, *_new, newRefs);
+        if (left.cyclic && right.cyclic) {
             return;
+        }
+        // Only one side is back at a type it is inside: that side is read through its definition once more, so a
+        // plain type against a recursive one is compared by shape. Its references stay recorded, so below this point
+        // it unrolls again wherever it repeats, while the other side only ever gets deeper until it repeats too.
+        bool const unrolled = left.cyclic || right.cyclic;
+        if (left.cyclic) {
+            left = resolve(before, *_old, oldRefs, Repeat::Unroll);
+        }
+        if (right.cyclic) {
+            right = resolve(after, *_new, newRefs, Repeat::Unroll);
         }
         if (right.nullable && !left.nullable) {
             report(SchemaChangeKind::Widened, pointer, "now accepts null");
@@ -502,7 +523,10 @@ private:
         // A definition reached by more than one path is compared once, and its changes are reported under the first
         // path that reached it: a chain of definitions that each use the next twice has exponentially many paths and
         // as many pairs as it has definitions. Nodes written inline are not shared, so each path reports its own.
-        bool const shared = left.followed.size() > oldRefs.size() || right.followed.size() > newRefs.size();
+        // An unrolled pair is compared once as well: two sides that repeat at alternating depths would otherwise
+        // unroll each other forever.
+        bool const shared =
+            unrolled || left.followed.size() > oldRefs.size() || right.followed.size() > newRefs.size();
         if (shared && !_compared.emplace(identity(left.node), identity(right.node)).second) {
             return;
         }

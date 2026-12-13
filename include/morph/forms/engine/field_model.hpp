@@ -226,12 +226,13 @@ struct FieldSpec {
     int colspan = 1;
     /// @brief `x-widget`, empty when none.
     std::string widget;
-    /// @brief A Slider's track minimum (`x-min`).
-    std::int64_t sliderMin = 0;
-    /// @brief A Slider's track maximum (`x-max`).
-    std::int64_t sliderMax = 100;
-    /// @brief A Slider's increment (`x-step`, at least 1).
-    std::int64_t sliderStep = 1;
+    /// @brief A Slider's track minimum (`x-min`), as canonical decimal text.
+    std::string sliderMin = "0";
+    /// @brief A Slider's track maximum (`x-max`), as canonical decimal text.
+    std::string sliderMax = "100";
+    /// @brief A Slider's increment (`x-step`), as canonical decimal text; `1` when the schema gives none or one that
+    ///        is not positive.
+    std::string sliderStep = "1";
     /// @brief An Array's item JSON type (`"string"` when undeclared).
     std::string itemType;
     /// @brief An Array's or ObjectArray's `minItems`: the fewest rows it holds, which a grid's row deletion keeps.
@@ -317,7 +318,27 @@ public:
     /// @param root The whole schema document. Borrowed: it must outlive the reader.
     explicit SchemaReader(Json const& root) : _defs{member(root, "$defs")} {}
 
-    /// @brief Follows a `$ref` into `$defs`; the property's own keys win over the definition's.
+    /// @brief Whether a lower layer's @p key gives way to @p upper: @p upper has the key itself, or the key is an
+    ///        exact bound and @p upper states that bound, since a layer's `minimum` replaces the whole lower bound
+    ///        beneath it, exact digits included (likewise `maximum`).
+    /// @param upper The layer laid over.
+    /// @param key   A key of the layer beneath.
+    /// @return `true` when the key is not taken from the layer beneath.
+    [[nodiscard]] static bool shadowed(Json const& upper, std::string_view key) {
+        if (member(upper, key) != nullptr) {
+            return true;
+        }
+        if (key == "x-exactMinimum") {
+            return member(upper, "minimum") != nullptr;
+        }
+        if (key == "x-exactMaximum") {
+            return member(upper, "maximum") != nullptr;
+        }
+        return false;
+    }
+
+    /// @brief Follows a `$ref` into `$defs`; the property's own keys win over the definition's, and a property's
+    ///        `minimum` or `maximum` replaces the definition's exact bound on that side too.
     /// @param prop A property schema.
     /// @return The merged object (`{}` for a non-object).
     [[nodiscard]] Json resolveRef(Json const& prop) const {
@@ -333,7 +354,11 @@ public:
         Json merged = emptyObject();
         if (Json const* const def = _defs == nullptr ? nullptr : member(*_defs, name);
             def != nullptr && def->is_object()) {
-            merged = *def;
+            for (auto const& [key, value] : def->get_object()) {
+                if (!shadowed(prop, key)) {
+                    merged.get_object().insert_or_assign(key, value);
+                }
+            }
         }
         for (auto const& [key, value] : prop.get_object()) {
             merged.get_object().insert_or_assign(key, value);
@@ -342,7 +367,8 @@ public:
     }
 
     /// @brief Resolves `$ref`, then collapses a nullable `anyOf`/`oneOf` onto its first non-null
-    ///        branch; the outer keys win, and the branches' `anyOf`/`oneOf`/`const` are dropped.
+    ///        branch; the outer keys win (an outer bound over the branch's exact bound too, as in `resolveRef`), and
+    ///        the branches' `anyOf`/`oneOf`/`const` are dropped.
     /// @param prop A property schema.
     /// @return The resolved property.
     [[nodiscard]] Json resolveProp(Json const& prop) const {
@@ -362,7 +388,7 @@ public:
             }
             Json merged = emptyObject();
             for (auto const& [key, value] : branch.get_object()) {
-                if (member(resolved, key) == nullptr && !dropped(key)) {
+                if (!shadowed(resolved, key) && !dropped(key)) {
                     merged.get_object().insert_or_assign(key, value);
                 }
             }
@@ -658,8 +684,12 @@ private:
         }();
         std::vector<ChoiceOption> enumRows = optionsAction != nullptr ? std::vector<ChoiceOption>{} : enumChoices(raw);
         auto const format = textOf(prop, prop, "format");
-        auto const sliderMin = signedOf(either(raw, prop, "x-min"));
-        auto const sliderMax = signedOf(either(raw, prop, "x-max"));
+        auto const trackText = [&](std::string_view key) -> std::optional<std::string> {
+            Json const* const node = either(raw, prop, key);
+            return node == nullptr ? std::nullopt : numberText(*node);
+        };
+        auto const sliderMin = trackText("x-min");
+        auto const sliderMax = trackText("x-max");
         std::string const refName = refNameOf(raw);
         bool const describesNested = depth < kMaxNestingDepth && (refName.empty() || !contains(refChain, refName));
         std::vector<std::string> nestedChain = refChain;
@@ -751,7 +781,9 @@ private:
             spec.kind = FieldKind::Slider;
             spec.sliderMin = *sliderMin;
             spec.sliderMax = *sliderMax;
-            spec.sliderStep = std::max<std::int64_t>(1, signedOf(either(raw, prop, "x-step")).value_or(1));
+            if (auto step = trackText("x-step"); step && compareDecimal(*step, "0") == std::strong_ordering::greater) {
+                spec.sliderStep = *std::move(step);
+            }
         } else if (hasType("integer") && spec.widget == "epochSeconds") {
             spec.kind = FieldKind::EpochDateTime;
         } else if (hasType("integer") && spec.widget == "epochDays") {

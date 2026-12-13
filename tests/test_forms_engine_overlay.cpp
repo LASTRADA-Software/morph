@@ -143,3 +143,32 @@ TEST_CASE("FieldOverlay: an overlay on a schema without the field is refused; od
     REQUIRE(withRequired->find("d") != nullptr);
     CHECK(withRequired->find("d")->blankAs == morph::forms::BlankAs::Omit);
 }
+
+// A load converts the exact wire value to the entry unit once, rounding to the entry unit's places; rounding to the
+// canonical unit's places first would round twice, and the next save would write the twice-rounded value.
+TEST_CASE(
+    "FieldOverlay: a load in a non-canonical entry unit converts the exact value, so load then save is unchanged",
+    "[forms-engine][overlay]") {
+    Harness harness;
+    auto model = FormModel::fromSchema("Lims_Capture", kSchema, sampleOverlays());
+    REQUIRE(model.has_value());
+    morph::forms::FormSession form{harness.rt, *std::move(model), harness.server.submitter(),
+                                   harness.server.fetcher()};
+    harness.type(form, "analystId", "7");
+    harness.type(form, "mass", "2650500.2");
+    REQUIRE(form.body().has_value());
+    std::string const body = *form.body();
+    CHECK(body == R"({"analystId":7,"mass":{"num":26505002,"den":10000,"dp":2}})");
+    form.prefill(body);
+    harness.settle();
+    CHECK(form.field("mass").text().peek() == "2650500.2");
+    REQUIRE(form.body().has_value());
+    CHECK(*form.body() == body);
+    // Finer than the entry unit (2650.55 g): rounded once, half away from zero, to the gram's one place.
+    form.prefill(R"({"analystId":7,"mass":{"num":265055,"den":100000,"dp":2}})");
+    harness.settle();
+    CHECK(form.field("mass").text().peek() == "2650.6");
+    form.prefill(R"({"analystId":7,"mass":{"num":-265055,"den":100000,"dp":2}})");
+    harness.settle();
+    CHECK(form.field("mass").text().peek() == "-2650.6");
+}
