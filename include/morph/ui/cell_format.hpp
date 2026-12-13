@@ -173,7 +173,9 @@ struct Digits {
 /// @param cell   The cell.
 /// @param column Its column.
 /// @param units  What a `Measure` cell's unit is named through.
-/// @return An integer's digits, a `Rational` at its own places, a `double`'s shortest round-trip text, `"true"` or
+/// @return An integer's digits, a date's ISO date (`2024-01-01`), a date-time's ISO instant in UTC
+///         (`2024-01-01T08:00:00Z`), a `Rational` at its own places, a `double`'s shortest round-trip text, `"true"`
+///         or
 ///         `"false"`, text as it is, a quantity's canonical amount, a measure's amount, a space and its unit's id;
 ///         nothing for an empty, an unloaded or an invalid cell.
 [[nodiscard]] MORPH_API std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn const& column,

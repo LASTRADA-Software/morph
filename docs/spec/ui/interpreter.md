@@ -869,7 +869,10 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   shows "Copy", "Copy with headers", "Filter by this value" and "Exclude this value", then the grid's "Revert cell" and
   "Revert row", then, unless `rowsFixed`, a separator and "Insert row above", "Insert row below" and "Delete row" (or
   "Delete rows"), then a separator and the document's `cellMenu` entries, read in a row scope with `row`, `column` and
-  `value` bound as a table over `rows` reads them. A copy with no row selected copies the focused cell. The scope's
+  `value` bound as a table over `rows` reads them. A copy with no row selected copies the focused cell. The operand
+  "Filter by this value" and "Exclude this value" put in the filter is the text the column's filter parses
+  (`ui::operandOf`): a `Date` cell's is its ISO date (`2024-01-01`) and a `DateTime` cell's its ISO instant in
+  UTC (`2024-01-01T08:00:00Z`), never the day or second count the cell holds. The scope's
   formatting is followed (`FormGridSource::setFormat`). The grid's notices are posted through `tableMessage`, held as
   a table's messages are, a repeated one posted again, and what stands while its cause lasts is the status line's
   `standing`. A grid the form cannot make (a column naming no member) is reported and drawn as muted text. The form's

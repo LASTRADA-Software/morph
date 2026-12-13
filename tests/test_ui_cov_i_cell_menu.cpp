@@ -379,3 +379,68 @@ TEST_CASE("covi cell menu: a field the rows still lack after it was asked for is
     CHECK(std::ranges::count(named, std::string{"companyA"}) == 1);
     CHECK(h.dispatcher.count("Table.samples") <= asked + 1);
 }
+
+// "Filter by this value" and "Exclude this value" on a date cell, crossed with Date and DateTime: the entry is the
+// cell's ISO text, which the filter parses, not the day or second count the cell holds.
+TEST_CASE("cov cell menu: filtering by a date cell's value filters by its date", "[ui][table][cov]") {
+    struct Case {
+        table::ColumnKind kind;
+        std::int64_t held;
+        std::string operand;
+    };
+    for (Case const& item : std::vector<Case>{
+             {.kind = table::ColumnKind::Date, .held = 19'723, .operand = "2024-01-01"},
+             {.kind = table::ColumnKind::DateTime, .held = 1'704'096'000, .operand = "2024-01-01T08:00:00Z"}}) {
+        for (bool const exclude : {false, true}) {
+            INFO("operand " << item.operand << ", exclude " << exclude);
+            table::TableDescription d;
+            d.id = "samples";
+            d.label = "Samples";
+            d.key = "id";
+            d.columns = {table::TableColumn{.info = {.id = "id", .kind = table::ColumnKind::Integer}, .label = "Id"},
+                         table::TableColumn{.info = {.id = "made", .kind = item.kind}, .label = "Made"}};
+            d = table::describe(std::move(d));
+            auto const pageOf = [&d, &item](std::vector<std::string> columns) {
+                table::GenericPage page;
+                page.revision = d.revision;
+                page.columns = std::move(columns);
+                page.total = 1;
+                page.totalKind = table::TotalKind::Exact;
+                page.offset = 0;
+                page.keys.emplace_back(std::int64_t{1});
+                table::GenericRow cells;
+                for (auto const& c : page.columns) {
+                    if (c == "id") {
+                        cells.emplace_back(std::int64_t{1});
+                    } else if (c == "made") {
+                        cells.emplace_back(item.held);
+                    } else {
+                        cells.emplace_back();
+                    }
+                }
+                page.rows.push_back(std::move(cells));
+                return glz::write_json(page).value_or("");
+            };
+            TableHarness h;
+            auto screen = h.mount(cellDoc(""));
+            replyDescribe(h, describeJson(d));
+            replyPage(h, pageOf(lastQuery(h).columns.value_or(std::vector<std::string>{})));
+            int const t = h.byTestId("Table", "t");
+            std::size_t const made = columnIndex(h, "made");
+            std::string const choice = exclude ? "Exclude this value" : "Filter by this value";
+            CHECK(entryOf(h.backend.rightClickCell(t, keyOf(1), made), choice).enabled);
+            h.backend.chooseCellMenu(t, keyOf(1), made, {choice});
+            for (int round = 0; round < 16 && openCalls(h, "Table.samples") > 0; ++round) {
+                std::size_t const index = oldestOpen(h, "Table.samples");
+                h.reply(index, pageOf(queryOf(h, index).columns.value_or(std::vector<std::string>{})));
+            }
+            table::FilterSpec const filters = filtersOf(*screen);
+            REQUIRE(filters.columns.contains("made"));
+            auto const& entries = exclude ? filters.columns.at("made").exclude : filters.columns.at("made").include;
+            REQUIRE(entries.size() == 1);
+            REQUIRE(entries.front().oneOf.has_value());
+            CHECK(*entries.front().oneOf == std::vector<std::string>{item.operand});
+            CHECK(h.diagnostics.empty());
+        }
+    }
+}
