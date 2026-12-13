@@ -687,7 +687,11 @@ document loaded without it has none.
   operation that would take the running estimate past the budget is refused as `op N (name path): the document would be
   longer than B bytes`. The whole document is written once, at the start, rather than after every operation, which
   would cost its length each time. `propose_screen` applies the assistant's patch through it with `maxDraftBytes` as
-  the budget; the server's own patches from `diffJson` apply without one.
+  the budget; the server's own patches from `diffJson` apply without one. Whatever the budget, the document never
+  nests deeper than `kMaxJsonDepth`, which every recursive pass over it relies on: before an `add`, a `replace`, a
+  `copy` or a `move` runs, the depth of the value it puts (measured without recursion) plus the tokens of its `path`
+  is checked, and an operation past the bound is refused as `op N (name path): the document would nest deeper than
+  64 levels`. A patch that doubles a value into itself is refused at the copy that would pass the bound, not after.
 - **`diffJson(before, after)`** answers the patch that turns `before` into `after`; it cannot fail. Objects are compared
   member by member and arrays element by element, so a change is one operation at its own pointer: a member only in
   `before` is a `remove`, one only in `after` an `add`, and a value that differs and is not a container on both sides a

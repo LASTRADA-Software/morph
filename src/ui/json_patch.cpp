@@ -227,6 +227,47 @@ struct Place {
     }
 }
 
+// How deep @p value nests, counting each object and array as one level, as `kMaxJsonDepth` does; a scalar is 0. It
+// is walked with a stack of its own rather than by recursion, since it is measured to keep recursion bounded.
+[[nodiscard]] std::size_t depthOf(Json const& value) {
+    std::size_t deepest = 0;
+    std::vector<std::pair<Json const*, std::size_t>> pending{{&value, 0}};
+    while (!pending.empty()) {
+        auto const [node, enclosing] = pending.back();
+        pending.pop_back();
+        if (auto const* const object = std::get_if<Object>(&node->data)) {
+            deepest = std::max(deepest, enclosing + 1);
+            for (auto const& [key, child] : *object) {
+                static_cast<void>(key);
+                pending.emplace_back(&child, enclosing + 1);
+            }
+        } else if (auto const* const array = std::get_if<Array>(&node->data)) {
+            deepest = std::max(deepest, enclosing + 1);
+            for (Json const& child : *array) {
+                pending.emplace_back(&child, enclosing + 1);
+            }
+        }
+    }
+    return deepest;
+}
+
+// The value @p op puts into the document: an `add`'s or a `replace`'s `value`, the value a `copy` or a `move` takes
+// from `from`; null for an operation that puts none, or whose `from` does not exist, which the operation then refuses.
+[[nodiscard]] Json const* putValue(Json const& document, Operation const& op) {
+    switch (op.op) {
+        case glz::patch_op_type::add:
+        case glz::patch_op_type::replace:
+            return op.value ? &*op.value : nullptr;
+        case glz::patch_op_type::move:
+        case glz::patch_op_type::copy:
+            return op.from ? glz::navigate_to(&document, *op.from) : nullptr;
+        case glz::patch_op_type::remove:
+        case glz::patch_op_type::test:
+        default:  // -Wswitch-default; -Wswitch-enum still requires a case for every operation.
+            return nullptr;
+    }
+}
+
 // A reference token as it is written in a JSON Pointer: `~` first, so the `~` of `~1` is not escaped again.
 [[nodiscard]] std::string escapedToken(std::string_view token) {
     std::string out;
@@ -346,7 +387,9 @@ void diffInto(Array& out, std::string const& path, Json const& before, Json cons
 
 }  // namespace
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a document and a patch are told apart by what they are named.
+// A document and a patch are told apart by what they are named; the body is one loop over the operations, each read,
+// bounded and applied in order.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters,readability-function-cognitive-complexity)
 std::expected<Json, std::string> applyJsonPatch(Json document, Json const& patch,
                                                 std::optional<std::size_t> maxBytes) {
     auto const* const entries = std::get_if<Array>(&patch.data);
@@ -377,6 +420,16 @@ std::expected<Json, std::string> applyJsonPatch(Json document, Json const& patch
                                            op.path + "): the document would be longer than " +
                                            std::to_string(*maxBytes) + " bytes");
                 }
+            }
+        }
+        // A value is put below as many containers as its path has tokens, so the document stays within
+        // `kMaxJsonDepth`, which every recursive pass over it, glaze's copy included, relies on.
+        if (Json const* const put = putValue(document, op); put != nullptr) {
+            auto const tokens = static_cast<std::size_t>(std::ranges::count(op.path, '/'));
+            if (tokens + depthOf(*put) > kMaxJsonDepth) {
+                return std::unexpected("op " + std::to_string(index) + " (" + std::string{nameOf(op.op)} + " " +
+                                       op.path + "): the document would nest deeper than " +
+                                       std::to_string(kMaxJsonDepth) + " levels");
             }
         }
         glz::error_ctx const error = glz::patch(document, std::vector<Operation>{op},
