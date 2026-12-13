@@ -34,6 +34,7 @@
 #include <morph/detail/reflected_member.hpp>
 #include <morph/export.hpp>
 #include <morph/table/engine.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <set>
 #include <span>
@@ -1099,10 +1100,11 @@ template <typename T>
 /// @return The cell.
 template <typename T>
 [[nodiscard]] Cell writtenCell(T const& value) {
-    std::string text;
-    if (glz::write_json(value, text) || text == "null") {
+    auto const written = morph::json::write(value);
+    if (!written || *written == "null") {
         return Cell{};
     }
+    std::string const& text = *written;
     if (text.size() >= 2 && text.front() == '"' && text.back() == '"') {
         std::string decoded;
         if (!glz::read_json(decoded, text)) {

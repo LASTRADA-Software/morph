@@ -216,6 +216,10 @@ window a client runs in
 unrelated protocol scalars sharing one underlying type from being
 interchangeable
 
+**JSON text**
+[`util/json_write.md`](util/json_write.md) — the one escaping writer every
+glaze write of a value that can hold text goes through
+
 **Process**
 [`VERSIONING.md`](VERSIONING.md) ·
 [`testing_strategy.md`](testing_strategy.md)

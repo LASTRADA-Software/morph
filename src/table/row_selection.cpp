@@ -22,6 +22,7 @@
 #include <morph/table/row_selection.hpp>
 #include <morph/table/runtime.hpp>
 #include <morph/table/view_cache.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <span>
 #include <string>
@@ -35,9 +36,12 @@
 namespace morph::table::detail {
 
 std::string compactFilterJson(FilterSpec const& filters) {
-    glz::generic_u64 json;
-    if (glz::read_json(json, glz::write_json(filters).value_or("{}"))) {
-        return "{}";
+    // A filter that does not write is `null`, which a selection reader refuses; one that does not read back is sent
+    // whole. Never `{}`: that reads as no filter, and a selection of the view would be every row of the table.
+    std::string written = morph::json::write(filters).value_or("null");
+    glz::generic_u64 dom;
+    if (glz::read_json(dom, written)) {
+        return written;
     }
     std::function<void(glz::generic_u64&)> prune = [&prune](glz::generic_u64& node) {
         if (node.is_array()) {
@@ -60,20 +64,20 @@ std::string compactFilterJson(FilterSpec const& filters) {
             at = empty && at->first != "columns" ? members.erase(at) : std::next(at);
         }
     };
-    prune(json);
-    return glz::write_json(json).value_or("{}");
+    prune(dom);
+    return morph::json::write(dom).value_or(written);
 }
 
 std::string selectionJson(std::span<RowId const> keys, FilterSpec const* filters, std::span<RowId const> retained,
                           std::string_view revision, std::span<RowId const> except) {
     auto const list = [](std::span<RowId const> items) {
-        return glz::write_json(std::vector<RowId>(items.begin(), items.end())).value_or("[]");
+        return morph::json::write(std::vector<RowId>(items.begin(), items.end())).value_or("[]");
     };
     if (filters == nullptr) {
         return R"({"keys":)" + list(keys) + "}";
     }
     return R"({"view":{"filters":)" + compactFilterJson(*filters) + R"(,"retained":)" + list(retained) +
-           R"(,"revision":)" + glz::write_json(revision).value_or(R"("")") + R"(},"except":)" + list(except) + "}";
+           R"(,"revision":)" + morph::json::write(revision).value_or(R"("")") + R"(},"except":)" + list(except) + "}";
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one sequential pass whose steps share its running state; splitting it would thread that state through parameters.

@@ -6,6 +6,11 @@ import QtQuick.Controls
 // Panes side by side, or one above the other, with handles between them. Sizes are in units along the axis; an
 // empty list, or one whose length is not the pane count, shares the space equally. A drag reports every pane's
 // size once the user lets go.
+//
+// Each handle is also a Tab stop, a `Separator` node named "Resize panes" whose description is the share of its two
+// panes the first one has. The arrow keys along the axis move it by a unit, Home and End as far as it goes toward
+// the start and the end, and each move reports every pane's size as a drag does. The stop is the splitter's, laid
+// over the handle, so a restyled handle keeps it.
 MorphWidget {
     id: root
 
@@ -117,10 +122,131 @@ MorphWidget {
                 continue
             child.axis = root.axis
             child.scheme = Qt.binding(() => root.scheme)
+            if (!root.hasKeyStop(child))
+                keyStop.createObject(child)
             if (first === null)
                 first = child
         }
         root.handleItem = first
+    }
+
+    function hasKeyStop(handle: Item): bool {
+        for (const child of handle.children) {
+            if (child.objectName === "splitterKeys")
+                return true
+        }
+        return false
+    }
+
+    // A pane's extent along the axis, and its position in the split view.
+    function extentOf(pane: Item): real {
+        return root.axis === 0 ? pane.height : pane.width
+    }
+    function startOf(pane: Item): real {
+        const at = pane.mapToItem(split, 0, 0)
+        return root.axis === 0 ? at.y : at.x
+    }
+
+    // The gap @p handle sits in: the index of the pane before it, or -1. Found by position, since the split view
+    // makes and orders its handles as panes come and go.
+    function gapOf(handle: Item): int {
+        const panes = split.contentChildren
+        const at = root.axis === 0 ? handle.y + handle.height / 2 : handle.x + handle.width / 2
+        let best = -1
+        let bestDistance = Infinity
+        for (let i = 0; i + 1 < panes.length; ++i) {
+            const middle = (root.startOf(panes[i]) + root.extentOf(panes[i]) + root.startOf(panes[i + 1])) / 2
+            const distance = Math.abs(middle - at)
+            if (distance < bestDistance) {
+                best = i
+                bestDistance = distance
+            }
+        }
+        return best
+    }
+
+    // The share of its two panes that the one before @p handle has, as a whole percentage, for its description.
+    function shareOf(handle: Item): string {
+        const gap = root.gapOf(handle)
+        if (gap < 0)
+            return ""
+        const panes = split.contentChildren
+        const both = root.extentOf(panes[gap]) + root.extentOf(panes[gap + 1])
+        return both > 0 ? Math.round(100 * root.extentOf(panes[gap]) / both) + "%" : ""
+    }
+
+    // Moves @p handle for @p key: an arrow along the axis by a unit, Home and End as far as the panes' least sizes
+    // let it. The two panes beside it trade the room; every pane's size is reported, as at the end of a drag.
+    function moveHandle(handle: Item, key: int): bool {
+        const gap = root.gapOf(handle)
+        if (gap < 0)
+            return false
+        const panes = split.contentChildren
+        const before = panes[gap]
+        const after = panes[gap + 1]
+        const both = root.extentOf(before) + root.extentOf(after)
+        const least = pane => root.axis === 0 ? (pane.SplitView.minimumHeight ?? 0) : (pane.SplitView.minimumWidth ?? 0)
+        const lowest = least(before)
+        const highest = Math.max(lowest, both - least(after))
+        const back = root.axis === 0 ? Qt.Key_Up : Qt.Key_Left
+        const forth = root.axis === 0 ? Qt.Key_Down : Qt.Key_Right
+        let target
+        if (key === back)
+            target = root.extentOf(before) - root.unit
+        else if (key === forth)
+            target = root.extentOf(before) + root.unit
+        else if (key === Qt.Key_Home)
+            target = lowest
+        else if (key === Qt.Key_End)
+            target = highest
+        else
+            return false
+        target = Math.max(lowest, Math.min(highest, target))
+        if (root.axis === 0) {
+            before.SplitView.preferredHeight = target
+            after.SplitView.preferredHeight = both - target
+        } else {
+            before.SplitView.preferredWidth = target
+            after.SplitView.preferredWidth = both - target
+        }
+        const sizes = root.currentSizes()
+        sizes[gap] = Math.round(target / root.unit)
+        sizes[gap + 1] = Math.round((both - target) / root.unit)
+        root.userSized = true
+        root.fire("resize", sizes)
+        return true
+    }
+
+    // One handle's keyboard stop, made as a child of the handle and laid over it.
+    Component {
+        id: keyStop
+
+        Item {
+            id: stop
+            objectName: "splitterKeys"
+            anchors.fill: parent
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Separator
+            Accessible.name: "Resize panes"
+            Accessible.description: stop.parent ? root.shareOf(stop.parent) : ""
+            Accessible.focusable: true
+            Keys.onPressed: event => {
+                if (stop.parent && root.moveHandle(stop.parent, event.key))
+                    event.accepted = true
+            }
+
+            // The focus ring, around the handle, while the stop has the keyboard focus.
+            Rectangle {
+                objectName: "splitterFocus"
+                visible: stop.activeFocus
+                anchors.fill: parent
+                anchors.margins: -2
+                color: "transparent"
+                border.width: 2
+                border.color: root.scheme.focus
+                radius: 2
+            }
+        }
     }
 
     // What a pane adds to the splitter's natural length when `sizes` does not place it. A horizontal splitter that is

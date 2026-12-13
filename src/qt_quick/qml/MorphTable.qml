@@ -40,6 +40,10 @@ import QtQuick.Layouts
 MorphWidget {
     id: root
 
+    // Marks the item as a table to the accessibility factory (table_accessible.cpp), which makes its node a table of
+    // cells: QML's `Accessible` has no table or cell interface.
+    readonly property bool accessibleTable: true
+
     // The columns: [{label, kind (0 content, 1 fixed, 2 stretch), amount, align, valign, sortable}], the places an
     // `Align`: 0 stretch, 1 start, 2 center, 3 end.
     property var columns: []

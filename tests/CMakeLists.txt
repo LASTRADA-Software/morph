@@ -71,6 +71,7 @@ set(MORPH_TABLE_TEST_SOURCES
     table/test_table_cov_f_selection.cpp
     table/test_table_cov_f_description.cpp
     table/test_table_state.cpp
+    table/test_table_json_control_bytes.cpp
     table/test_table_measure.cpp
     table/test_wide_table.cpp
     table/test_table_level_cache_cost.cpp

@@ -2294,6 +2294,10 @@ empty `expected` cannot say that, because it means "replace whatever is stored".
   published for everyone ([Saved views](#saved-views)).
 - `view` names the saved view the arrangement was taken from, or is absent. The menu shows the name, and shows
   it as modified when the arrangement differs from that view; nothing more is stored for it.
+- **Control bytes.** Every document the table writes (a state, a views document, a view operation) is written with
+  `morph::json::write` ([util/json_write.md](../util/json_write.md)): a filter operand, a view name or a key holding
+  a byte from U+0000 to U+001F reads back unchanged, so a value pasted with a line break never makes the whole
+  document unreadable.
 - **Versions.** A document of an older version is brought forward by the framework, one version at a time, when
   it is read. One of a version the framework does not know is not used and is reported; the table starts from
   its defaults, and writes its own version when the user next changes something.
@@ -2511,6 +2515,12 @@ struct ResolveRequest {
     SelectionPolicy policy = SelectionPolicy::Exact;
 };
 ```
+
+A selection's JSON, its view's filter, retained keys and revision included, is written with `morph::json::write`, so
+a control byte in a filter operand or a text key reaches the server unchanged. The view's filter is written compact
+(members at their defaults left out); a filter that cannot be written is `null`, which the server's reader refuses,
+and one whose compact form cannot be made is sent whole. It is never `{}`: that is no filter, and the server would
+take the selection as every row of the table.
 
 `RowSelection` is the value an action receives; `table::Selection`, the set of selected keys
 ([`engine.md`](engine.md)), is what a client-mode table holds while the user selects.

@@ -9,8 +9,12 @@
 #include <QAccessible>
 #include <QAccessibleActionInterface>
 #include <QAccessibleInterface>
+#include <QAccessibleTableCellInterface>
+#include <QAccessibleTableInterface>
 #include <QAccessibleValueInterface>
+#include <QList>
 #include <QObject>
+#include <QQuickItem>
 #include <QString>
 #include <QtGlobal>
 #include <algorithm>
@@ -308,4 +312,109 @@ TEST_CASE("qt_quick automation: a radio select's options are radio buttons named
     QAccessibleActionInterface const* const actions = option.front().node->actionInterface();
     REQUIRE(actions != nullptr);
     CHECK(actions->actionNames().contains(QAccessibleActionInterface::pressAction()));
+}
+
+namespace {
+
+// Two rows of two columns, one of them selectable at a time.
+constexpr char const* kTable = R"({
+  "vocab": "ui/1", "id": "accessibleTable",
+  "state": { "rows": { "init": { "lit": [ { "id": 1, "name": "Alpha", "mass": "12.5" },
+                                          { "id": 2, "name": "Beta", "mass": "7" } ] } } },
+  "view": { "kind": "table", "testId": "grid", "a11y": { "name": "Samples" }, "rows": { "ref": "rows" },
+            "key": { "row": "id" }, "selectionMode": "single",
+            "columns": [ { "id": "name", "label": "Name" }, { "id": "mass", "label": "Mass" } ] } })";
+
+/// The nodes in role @p role.
+std::vector<Seen> byRole(std::vector<Seen> const& tree, QAccessible::Role role) {
+    std::vector<Seen> found;
+    std::ranges::copy_if(tree, std::back_inserter(found), [&](Seen const& seen) { return seen.role == role; });
+    return found;
+}
+
+/// A cell as assistive technology should read it: its place, its text and its column's header.
+struct ExpectedCell {
+    int row = 0;
+    int column = 0;
+    QString text;
+    QString header;
+};
+
+}  // namespace
+
+// Mutation: leave the table factory uninstalled (the table is a plain node with no table interface), return no column
+// header from a cell, or read a cell's selection from the table's current row rather than the row's own.
+TEST_CASE("qt_quick automation: a table is a table of cells, each with its place and its column's header",
+          "[qt_quick][automation]") {
+    Mounted m{kTable};
+    std::vector<Seen> const tree = m.tree();
+    std::vector<Seen> const tables = byNameAndRole(tree, u"Samples"_s, QAccessible::Table);
+    REQUIRE(tables.size() == 1);
+    QAccessibleInterface* const tableNode = tables.front().node;
+    QAccessibleTableInterface const* const table = tableNode->tableInterface();
+    REQUIRE(table != nullptr);
+    CHECK(table->rowCount() == 2);
+    CHECK(table->columnCount() == 2);
+    CHECK(table->columnDescription(0) == u"Name"_s);
+    CHECK(table->columnDescription(1) == u"Mass"_s);
+
+    for (ExpectedCell const& expected : {ExpectedCell{.row = 0, .column = 0, .text = u"Alpha"_s, .header = u"Name"_s},
+                                         ExpectedCell{.row = 0, .column = 1, .text = u"12.5"_s, .header = u"Mass"_s},
+                                         ExpectedCell{.row = 1, .column = 0, .text = u"Beta"_s, .header = u"Name"_s},
+                                         ExpectedCell{.row = 1, .column = 1, .text = u"7"_s, .header = u"Mass"_s}}) {
+        INFO("cell " << expected.row << "," << expected.column);
+        QAccessibleInterface* const cell = table->cellAt(expected.row, expected.column);
+        REQUIRE(cell != nullptr);
+        CHECK(cell->isValid());
+        CHECK(cell->role() == QAccessible::Cell);
+        CHECK(cell->text(QAccessible::Name) == expected.text);
+        CHECK(cell->text(QAccessible::Value) == expected.text);
+        CHECK(cell->parent() == tableNode);
+        CHECK_FALSE(cell->rect().isEmpty());
+        // The same cell is the same node, so a screen reader that comes back to it finds what it left.
+        CHECK(table->cellAt(expected.row, expected.column) == cell);
+        QAccessibleTableCellInterface const* const place = cell->tableCellInterface();
+        REQUIRE(place != nullptr);
+        CHECK(place->rowIndex() == expected.row);
+        CHECK(place->columnIndex() == expected.column);
+        CHECK(place->rowExtent() == 1);
+        CHECK(place->columnExtent() == 1);
+        CHECK(place->table() == tableNode);
+        CHECK_FALSE(place->isSelected());
+        QList<QAccessibleInterface*> const headers = place->columnHeaderCells();
+        REQUIRE(headers.size() == 1);
+        CHECK(headers.front()->role() == QAccessible::ColumnHeader);
+        CHECK(headers.front()->text(QAccessible::Name) == expected.header);
+        CHECK(place->rowHeaderCells().isEmpty());
+    }
+    // Past the last row or column, and before the first, there is no cell.
+    CHECK(table->cellAt(2, 0) == nullptr);
+    CHECK(table->cellAt(0, 2) == nullptr);
+    CHECK(table->cellAt(-1, 0) == nullptr);
+    CHECK(table->cellAt(0, -1) == nullptr);
+
+    // The table keeps the nodes it had: its rows and its headers are still in the tree, under it.
+    std::vector<Seen> const rows = byRole(tree, QAccessible::Row);
+    REQUIRE(rows.size() == 2);
+    for (Seen const& row : rows) {
+        CHECK(row.node->parent() == tableNode);
+    }
+    CHECK(byNameAndRole(tree, u"Name"_s, QAccessible::ColumnHeader).size() == 1);
+    CHECK(byNameAndRole(tree, u"Alpha"_s, QAccessible::StaticText).size() == 1);
+
+    // Selecting the second row selects it, and its cells, through the table interface.
+    CHECK(table->selectedRowCount() == 0);
+    auto* const second = qobject_cast<QQuickItem*>(rows.back().node->object());
+    REQUIRE(second != nullptr);
+    m.scene.click(*second);
+    m.scene.settle();
+    CHECK(table->isRowSelected(1));
+    CHECK_FALSE(table->isRowSelected(0));
+    CHECK(table->selectedRows() == QList<int>{1});
+    CHECK(table->selectedRowCount() == 1);
+    CHECK(table->selectedCellCount() == 2);
+    REQUIRE(table->cellAt(1, 0) != nullptr);
+    CHECK(table->cellAt(1, 0)->tableCellInterface()->isSelected());
+    CHECK(table->cellAt(1, 0)->state().selected);
+    CHECK_FALSE(table->cellAt(0, 0)->state().selected);
 }
