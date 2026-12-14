@@ -2347,9 +2347,14 @@ debounce.
 - `views` is a list, and losing a view another window saved is losing work. A change to it is one operation
   (add, replace, rename or remove one view, or set the default). The table saves with the revision it loaded,
   or with `kNoDocument` when it loaded nothing; on `Conflict` it loads again, applies its one operation to what
-  is stored now, and saves once more, with the revision it read. When that reload finds nothing stored, the one
-  retry saves with an empty `expected`: a store that does not honour `kNoDocument` answers `Conflict` over
-  nothing, and one that does cannot, unless the document was removed in between.
+  is stored now, and saves once more, with the revision it read, or with `kNoDocument` when that reload finds
+  nothing stored. The retry **never** sends an empty `expected` first, so a third writer that stores between the
+  reload and the retry is not overwritten. A second `Conflict` on a retry sent with a revision fails the change
+  ("another window changed them at the same time"). A second `Conflict` on a retry sent with `kNoDocument` is
+  either such a third writer or a store that does not honour `kNoDocument`, which answers `Conflict` over
+  nothing; the table then loads once more and saves with the revision it read, or, when that load too finds
+  nothing, with an empty `expected`, so the save lands on either kind of store. A `Conflict` on that last save
+  fails the change. A change therefore sends at most three saves and two loads.
 - A mounted table does not follow saves made elsewhere; it reads its state when it mounts.
 
 #### The framework's stores
@@ -3332,7 +3337,7 @@ Each case names the mutation it was seen to fail on, as the module's other tests
 | Copy | Selected rows copy as tab-separated display text in layout order, in the chosen display units; rows not held are fetched; unloaded cells are empty and counted in the message; over `maxCopyRows` is refused. | `tests/test_ui_table_model_*.cpp` |
 | The status line | Counts for exact, lower-bound and undecided totals; a failed level with "Retry", which sends `retry`; a refusal shown once; `status: false` sends the message to the session's notifications. Mutation: a refusal with no message. | `tests/test_ui_table_model_*.cpp` |
 | State of any size | A state with a 20,000-value filter saves through `PreferencesTableStateStore` and reads back equal, as segments each within `segmentBytes`; a save stopped after its segments leaves the previous state readable; a missing segment is a failed load. Mutation: no segments, the whole document in its head. | `tests/test_ui_table_state.cpp` |
-| Views are not lost between windows | Two windows each add a view from the same loaded revision: the second save answers `Conflict`, reloads, and both views are stored. A table that loaded no views saves with `kNoDocument`; over a store that does not honour it, the retry after a `Conflict` whose reload finds nothing saves with an empty `expected`. A `state` save overwrites. | `tests/test_ui_table_state.cpp` |
+| Views are not lost between windows | Two windows each add a view from the same loaded revision: the second save answers `Conflict`, reloads, and both views are stored. A table that loaded no views saves with `kNoDocument`, and the retry after a `Conflict` whose reload finds nothing saves with `kNoDocument` again; a third writer between that reload and the retry is not overwritten. Over a store that does not honour `kNoDocument`, the second `Conflict` is followed by one more load and a save with an empty `expected`, which lands. A `state` save overwrites. | `tests/test_ui_table_state.cpp`, `tests/test_ui_cov_i_views.cpp` |
 | Unit numbers across registries | A successor registry keeps every number and tombstones a removed unit; a level cache keeps its values under a successor and invalidates under another lineage; a unit id with a space is refused. | `tests/table/test_table_measure.cpp` |
 | A column's display | 0.125 at two places shows "0.12" under `HalfEven` and "0.13" under `HalfUp`; `eq 0.13` matches neither; an empty cell shows `empty`, an unloaded one its placeholder; a `Bool` with labels orders false first; `decimals` on a `Measure` column is `SourceContract`; copy writes the formatted text. Mutation: a sort over the formatted text, which orders "10.00" before "9.00". | `tests/test_ui_cell_format.cpp`; `test_table_description.cpp` |
 | Companion columns travel with their column | A page naming a column names its `tone` and `tooltip` companions and the `rowTone` one; a column out of the window fetches neither; a document `tone` expression stops the companion being fetched. Mutation: companions fetched for every column. | `test_table_description.cpp`; `tests/test_ui_table_model_*.cpp` |

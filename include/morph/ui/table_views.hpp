@@ -148,6 +148,10 @@ private:
         table::ViewOperation operation;
         async::Completion<Result>::Promise promise;
         bool retried = false;
+        /// Whether the retry after a second Conflict over a `kNoDocument` save has been spent.
+        bool fellBack = false;
+        /// The `expected` the last attempt sent.
+        std::string sentExpected;
         /// A view added or replaced, decided at each attempt against the document it is applied to.
         std::optional<table::SavedView> upsert;
     };

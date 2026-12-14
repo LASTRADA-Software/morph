@@ -47,7 +47,10 @@ public:
         auto [completion, promise] =
             morph::async::Completion<std::optional<table::StoredTableState>>::makeSettleable(_executor);
         ++loads;
-        if (auto const failing = loadFailures.find(key.part); failing != loadFailures.end()) {
+        if (!loadReplies.empty()) {
+            promise.resolve(std::move(loadReplies.front()));
+            loadReplies.pop_front();
+        } else if (auto const failing = loadFailures.find(key.part); failing != loadFailures.end()) {
             promise.reject(failing->second);
         } else if (auto const found = stored.find(key.part); found != stored.end()) {
             promise.resolve(found->second);
@@ -85,6 +88,8 @@ public:
     std::map<std::string, std::optional<table::StoredTableState>> stored;
     std::map<std::string, std::exception_ptr> loadFailures;
     std::deque<Reply> replies;
+    /// What the next loads answer, before `stored` is consulted.
+    std::deque<std::optional<table::StoredTableState>> loadReplies;
     std::vector<std::string> savedExpected;
     int loads = 0;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
@@ -249,32 +254,88 @@ TEST_CASE("covi views: a save that fails with an exception says why", "[covi][ui
     CHECK(errorOf(w.settle(w.views.change(table::AddView{viewNamed("A")}))) == "Views could not be saved");
 }
 
+namespace {
+
+Reply conflictReply() {
+    return Reply{.result = {.outcome = table::SaveOutcome::Conflict, .revision = "9", .reason = {}}, .failure = {}};
+}
+
+}  // namespace
+
+// Spec rule: on Conflict the table reloads and retries with the revision it read, or with kNoDocument when the reload
+// finds nothing; only a second Conflict on a kNoDocument retry falls back to an empty `expected`, after one more
+// reload. Crossed here with what each reload finds and with both parts.
 TEST_CASE("covi views: a second conflict gives up, a conflict then a save succeeds after one reload",
           "[covi][ui][table][state]") {
-    SECTION("two conflicts in a row") {
-        Window w{true};
+    SECTION("two conflicts in a row over a stored document") {
+        for (bool const shared : {false, true}) {
+            INFO(shared);
+            Window w{true};
+            w.store->stored.insert_or_assign(
+                shared ? "shared" : "views",
+                table::StoredTableState{.json = R"({"version":1,"views":[]})", .revision = "7"});
+            REQUIRE(w.settle(w.views.load()).has_value());
+            w.store->replies.push_back(conflictReply());
+            w.store->replies.push_back(conflictReply());
+            auto const result = shared ? w.settle(w.views.publish(table::AddView{viewNamed("A")}))
+                                       : w.settle(w.views.change(table::AddView{viewNamed("A")}));
+            CHECK(errorOf(result) == (shared ? "This view could not be published: another window changed them at "
+                                               "the same time"
+                                             : "Views could not be saved: another window changed them at the same "
+                                               "time"));
+            CHECK(w.store->savedExpected == std::vector<std::string>{"7", "7"});
+        }
+    }
+    SECTION("three conflicts in a row over nothing") {
+        Window w{false};
         REQUIRE(w.settle(w.views.load()).has_value());
-        for (int round = 0; round < 2; ++round) {
-            w.store->replies.push_back(Reply{
-                .result = {.outcome = table::SaveOutcome::Conflict, .revision = "9", .reason = {}}, .failure = {}});
+        for (int round = 0; round < 3; ++round) {
+            w.store->replies.push_back(conflictReply());
         }
         CHECK(errorOf(w.settle(w.views.change(table::AddView{viewNamed("A")}))) ==
               "Views could not be saved: another window changed them at the same time");
-        w.store->replies.push_back(
-            Reply{.result = {.outcome = table::SaveOutcome::Conflict, .revision = "9", .reason = {}}, .failure = {}});
-        w.store->replies.push_back(
-            Reply{.result = {.outcome = table::SaveOutcome::Conflict, .revision = "9", .reason = {}}, .failure = {}});
-        CHECK(errorOf(w.settle(w.views.publish(table::AddView{viewNamed("A")}))) ==
-              "This view could not be published: another window changed them at the same time");
+        CHECK(w.store->savedExpected == std::vector<std::string>{std::string{table::kNoDocument},
+                                                                 std::string{table::kNoDocument}, std::string{}});
     }
     SECTION("one conflict") {
         Window w{false};
         REQUIRE(w.settle(w.views.load()).has_value());
-        w.store->replies.push_back(
-            Reply{.result = {.outcome = table::SaveOutcome::Conflict, .revision = "9", .reason = {}}, .failure = {}});
+        w.store->replies.push_back(conflictReply());
         CHECK(w.settle(w.views.change(table::AddView{viewNamed("A")})).has_value());
         CHECK(w.views.own().views.size() == 1);
     }
+}
+
+TEST_CASE("covi views: a third writer between the reload and the retry is not overwritten",
+          "[covi][ui][table][state]") {
+    Window w{false};
+    REQUIRE(w.settle(w.views.load()).has_value());
+    // The first save conflicts; its reload finds nothing; a third writer then stores, so the retry conflicts too.
+    w.store->replies.push_back(conflictReply());
+    w.store->replies.push_back(conflictReply());
+    w.store->loadReplies.emplace_back(std::nullopt);
+    w.store->loadReplies.emplace_back(
+        table::StoredTableState{.json = R"({"version":1,"views":[{"name":"Third"}]})", .revision = "12"});
+    CHECK(w.settle(w.views.change(table::AddView{viewNamed("A")})).has_value());
+    // The first retry carries kNoDocument, not an empty `expected`; the one after the second reload names what the
+    // third writer stored, so its view is kept.
+    CHECK(w.store->savedExpected ==
+          std::vector<std::string>{std::string{table::kNoDocument}, std::string{table::kNoDocument}, "12"});
+    REQUIRE(w.views.own().views.size() == 2);
+    CHECK(w.views.own().views.at(0).name == "Third");
+    CHECK(w.views.own().views.at(1).name == "A");
+}
+
+TEST_CASE("covi views: a store that answers Conflict over nothing twice still lands the save",
+          "[covi][ui][table][state]") {
+    Window w{false};
+    REQUIRE(w.settle(w.views.load()).has_value());
+    w.store->replies.push_back(conflictReply());
+    w.store->replies.push_back(conflictReply());
+    CHECK(w.settle(w.views.change(table::AddView{viewNamed("A")})).has_value());
+    CHECK(w.store->savedExpected ==
+          std::vector<std::string>{std::string{table::kNoDocument}, std::string{table::kNoDocument}, std::string{}});
+    CHECK(w.views.own().views.size() == 1);
 }
 
 TEST_CASE("covi views: a reload after a conflict that finds the stored views unreadable fails the change",

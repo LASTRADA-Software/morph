@@ -85,6 +85,11 @@ struct SaveResult {
 /// A table whose `views` part was empty when it loaded saves its first view with it, so two windows that both start
 /// from no views cannot overwrite each other's first view. An empty `expected` cannot say that: it means "replace
 /// whatever is stored".
+///
+/// `TableViews` sends an empty `expected` itself in one case, so a store that does not honour this value still
+/// stores a first view. On `Conflict` it loads again and retries with the revision it read, or with `kNoDocument`
+/// when it read nothing; only when that retry, sent with `kNoDocument`, answers `Conflict` again does it load once
+/// more and save with the revision it read, or with an empty `expected` when that load too finds nothing.
 inline constexpr std::string_view kNoDocument = "-";
 
 /// @brief The version of the views document this framework writes.
@@ -329,7 +334,9 @@ public:
     ///        when nothing is stored; otherwise it stores only when the stored document has that revision.
     /// @param key      Which table's state, and which part.
     /// @param json     The document.
-    /// @param expected The revision the caller loaded, `kNoDocument` when it loaded nothing, or empty.
+    /// @param expected The revision the caller loaded, `kNoDocument` when it loaded nothing, or empty. `TableViews`
+    ///                 sends empty only after its retry, sent with `kNoDocument`, answered `Conflict` and the load
+    ///                 after it found nothing (see `kNoDocument`).
     /// @return `Saved` with the new revision; `Conflict` with the current revision when @p expected does not hold.
     [[nodiscard]] virtual async::Completion<SaveResult> save(TableStateKey const& key, std::string json,
                                                              std::string expected = {}) = 0;
