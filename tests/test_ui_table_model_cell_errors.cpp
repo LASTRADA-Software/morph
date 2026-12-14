@@ -371,3 +371,67 @@ TEST_CASE("model table: a field error of one call of a row commit lands on that 
         CHECK(!cellMarks(h, 1, item.clean).contains('e'));
     }
 }
+
+// A row commit of two `CellEdit` calls, whose cells both carry the member name `value`, crossed with which call is
+// refused: the refusal marks that call's cell and never the other's.
+// Mutation: match an error to the first cell whose member name it gives (the second call's `value` marks `count`).
+TEST_CASE("model table: a value error of one of two CellEdit calls of a row commit lands on that call's cell",
+          "[ui][table][edit][interpreter]") {
+    using namespace morph::ui::testing;
+    for (std::string_view const refused : {"count", "count2"}) {
+        CAPTURE(refused);
+        TableHarness h;
+        addEditActions(h);
+        table::TableDescription d = editDescription();
+        d.columns.push_back(table::TableColumn{.info = {.id = "count2", .kind = table::ColumnKind::Integer},
+                                               .label = "Count 2",
+                                               .edit = table::EditInfo{.action = "Lims_EditSpecimenCount"}});
+        table::TableDescription const described = table::describe(std::move(d));
+        auto const screen =
+            h.mount(doc(R"({"kind":"table","id":"t","testId":"t","model":"sample","table":"samples",)"
+                        R"("editMode":"row","columns":[{"id":"id"},{"id":"count"},{"id":"count2"}]})"));
+        replyDescribe(h, describeJson(described));
+        table::GenericPage page;
+        page.revision = described.revision;
+        page.columns = lastQuery(h).columns.value_or(std::vector<std::string>{});
+        page.total = 3;
+        page.totalKind = table::TotalKind::Exact;
+        for (std::int64_t key = 1; key <= 3; ++key) {
+            CompanionRow row = editRow(key);
+            row.insert_or_assign("count2", table::Cell{key});
+            page.keys.emplace_back(key);
+            table::GenericRow cells;
+            for (std::string const& column : page.columns) {
+                auto const found = row.find(column);
+                cells.push_back(found == row.end() ? table::Cell{} : found->second);
+            }
+            page.rows.push_back(std::move(cells));
+        }
+        replyPage(h, glz::write_json(page).value_or(""));
+        typeCell(h, 0, "count", "4");
+        typeCell(h, 0, "count2", "5");
+        h.backend.clickCell(h.byTestId("Table", "t"), 1, columnIndex(h, "count"));
+        h.settle();
+        REQUIRE(h.dispatcher.count("Lims_EditSpecimenCount") == 2);
+        std::string const refusedBody = refused == "count" ? R"({"key":1,"value":4})" : R"({"key":1,"value":5})";
+        std::string bodies;
+        std::vector<std::pair<std::size_t, bool>> edits;  // each edit call, and whether it is the refused one
+        for (std::size_t at = 0; at < h.dispatcher.calls.size(); ++at) {
+            auto const& call = h.dispatcher.calls[at];
+            if (call.action == "Lims_EditSpecimenCount") {
+                bodies += call.body + " ";
+                edits.emplace_back(at, call.body == refusedBody);
+            }
+        }
+        INFO("bodies " << bodies);
+        REQUIRE(std::ranges::count(edits, true, &std::pair<std::size_t, bool>::second) == 1);
+        for (auto const& [at, refusing] : edits) {
+            h.reply(at, refusing ? std::string{R"({"errors":{"value":["too big"]}})"}
+                                 : std::string{R"({"rows":{"rows":[{"key":1}]}})"});
+        }
+        std::string_view const saved = refused == "count" ? "count2" : "count";
+        INFO("refused marks '" << cellMarks(h, 1, refused) << "' saved marks '" << cellMarks(h, 1, saved) << "'");
+        CHECK(cellMarks(h, 1, refused).contains('e'));
+        CHECK(!cellMarks(h, 1, saved).contains('e'));
+    }
+}

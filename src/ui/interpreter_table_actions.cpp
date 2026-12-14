@@ -721,11 +721,13 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
         std::string action;
         std::string body;
         std::vector<std::string> names;
+        std::vector<std::string> columns;  // the column of each of `names`
     };
     std::vector<Call> calls;
     std::vector<table::FieldError> refused;
     std::map<std::string, std::string, std::less<>> rowEdits;
     std::map<std::string, std::vector<std::string>, std::less<>> rowNames;
+    std::map<std::string, std::vector<std::string>, std::less<>> rowColumns;
     for (table::EditCell const& cell : request.cells) {
         table::EditInfo const* edit = nullptr;
         if (description != nullptr) {
@@ -739,9 +741,11 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
         } else if (edit->member.empty()) {
             calls.push_back(Call{.action = edit->action,
                                  .body = R"({"key":)" + key + R"(,"value":)" + cell.json + "}",
-                                 .names = {cell.member.empty() ? cell.column : cell.member}});
+                                 .names = {cell.member.empty() ? cell.column : cell.member},
+                                 .columns = {cell.column}});
         } else {
             rowNames[edit->action].push_back(cell.member.empty() ? cell.column : cell.member);
+            rowColumns[edit->action].push_back(cell.column);
             std::string& values = rowEdits[edit->action];
             values += (values.empty() ? "" : ",") + glz::write_json(edit->member).value_or("\"\"") + ":" + cell.json;
         }
@@ -751,7 +755,8 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
             .action = action,
             // NOLINTNEXTLINE(performance-inefficient-string-concatenation): builds one request body from four pieces, once per call, on a path that waits on the network
             .body = R"({"key":)" + key + R"(,"values":{)" + values + "}}",
-            .names = rowNames[action]});
+            .names = rowNames[action],
+            .columns = rowColumns[action]});
     }
     if (!calls.empty() && !model.calls) {
         refused.push_back(table::FieldError{.column = {}, .message = "This table cannot save edits"});
@@ -794,16 +799,28 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
         // A refusal is this call's cells': a request of several calls settles as one, and another call's cells may
         // have been saved, so a refusal that names none of this call's cells (a field error of another name, a failed
         // row, a failure's sentence) is put on each of them by name rather than reaching every cell of the row.
-        auto const unnamed =
-            [settling, names = calls.size() > 1 ? call.names : std::vector<std::string>{}](table::FieldError error) {
-                if (names.empty() || std::ranges::contains(names, error.column)) {
-                    settling->errors.push_back(std::move(error));
+        // An error naming one of this call's cells is put on that cell by its column, since two calls' cells may
+        // answer to one name (`value`).
+        auto const unnamed = [settling, names = calls.size() > 1 ? call.names : std::vector<std::string>{},
+                              columns = call.columns](table::FieldError error) {
+            if (names.empty()) {
+                settling->errors.push_back(std::move(error));
+                return;
+            }
+            // `columns` holds the column of each of `names`, in the same order.
+            auto cell = columns.begin();
+            for (std::string const& name : names) {
+                if (name == error.column) {
+                    settling->errors.push_back(
+                        table::FieldError{.column = *cell, .message = std::move(error.message)});
                     return;
                 }
-                for (std::string const& name : names) {
-                    settling->errors.push_back(table::FieldError{.column = name, .message = error.message});
-                }
-            };
+                ++cell;
+            }
+            for (std::string const& column : columns) {
+                settling->errors.push_back(table::FieldError{.column = column, .message = error.message});
+            }
+        };
         model.calls(call.action, call.body)
             .then(model.scope,
                   [&core, &model, settling, finish, unnamed, record, action = call.action](std::string const& text) {

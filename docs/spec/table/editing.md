@@ -231,11 +231,13 @@ struct TableColumn {
 - **The action is the application's.** It declares `updatesTable` and returns the `ChangedRows` of the row, as
   any action that changes a table does ([`table.md`](table.md#a-models-tables)). A `FailedRow` for the row, or a
   `FieldError` naming `value`, settles the cell with that message. A row's commit may carry several cells: a
-  `FieldError` naming a cell's member (`value` for a `CellEdit`, the `EditInfo::member` for a `RowEdit`) is that
-  cell's; one that names no cell of the commit, a `FailedRow` included, is the error of every cell of the commit
+  `FieldError` naming a cell's column id, or else a cell's member (`value` for a `CellEdit`, the `EditInfo::member`
+  for a `RowEdit`), is that cell's; one that names no cell of the commit, a `FailedRow` included, is the error of every cell of the commit
   that no named error reached; and a cell no error reached keeps its draft and takes no error. A commit that one
   call cannot carry (a `CellEdit` cell beside `RowEdit` cells in `row` mode) is one call per action, and an error one
-  of them gives that names no cell is that call's cells'.
+  of them gives that names no cell is that call's cells'. An error naming one of a call's cells is put on that cell
+  by its column id before the calls' errors meet, so a `value` error of one of two `CellEdit` calls is that call's
+  cell's, never the other's.
 - **Committing** is `CellEdits`: edits to one row run one at a time, in order. A cell is stale from its commit
   until the action replies. Then it shows the committed value (a column's own `cell` template shows the row's
   value, which it reads from the record), marked modified, until the window next fetches

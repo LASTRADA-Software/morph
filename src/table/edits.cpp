@@ -477,9 +477,15 @@ void CellEdits::landErrors(RowEditRequest const& request, std::vector<FieldError
     std::map<std::string, std::string, std::less<>> landed;
     std::optional<std::string> general;
     for (FieldError const& error : errors) {
-        auto const named = std::ranges::find_if(request.cells, [&](EditCell const& cell) {
-            return !error.column.empty() && nameOf(cell) == error.column;
-        });
+        // A cell's column id first: two `CellEdit` cells both answer to `value`, so a sender that knows which call an
+        // error came from names the cell by its column.
+        auto named = std::ranges::find_if(
+            request.cells, [&](EditCell const& cell) { return !error.column.empty() && cell.column == error.column; });
+        if (named == request.cells.end()) {
+            named = std::ranges::find_if(request.cells, [&](EditCell const& cell) {
+                return !error.column.empty() && nameOf(cell) == error.column;
+            });
+        }
         if (named != request.cells.end()) {
             landed.insert_or_assign(named->column, error.message);
         } else if (!general) {
