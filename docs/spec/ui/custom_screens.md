@@ -252,7 +252,10 @@ action the base only runs on a press. The triggers are:
 - the lifecycle keys `onMount`, `onUnmount`, `onBackendChange`, `onClose` and `onSave`;
 - watches;
 - a form whose `submit` is not `"explicit"`;
-- a delivered or host component's `on` events, whose own code decides when they fire.
+- a delivered or host component's `on` events, whose own code decides when they fire;
+- a fixed grid's (a `table` with `layoutRows`) `onSelectionChange`, which runs after every change of its selection,
+  a `set` of the bound `selection` the document makes itself included. A table over rows or a model's table runs it on
+  a person's gesture only, a press.
 
 What runs a command-list key is a table in `custom_screen_checks.cpp` (`detail::eventKeys`) that lists every such key
 of every node and part kind of the element table: a press, a chosen file (`filePicker`'s `onPick`, `dropZone`'s

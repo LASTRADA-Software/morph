@@ -502,3 +502,47 @@ TEST_CASE("base rule: a host command is compared and quoted with its control byt
         CHECK_FALSE(between(base, withArgs("custom:mine", lead + R"(\u000bb)")));
     }
 }
+
+namespace {
+
+// The base screen @p id with one more table after the heading: a fixed grid whose bound selection the document sets on
+// mount, or a table over rows; its `onSelectionChange` is @p onSelectionChange.
+std::string withSelectionTable(std::string_view id, bool fixedGrid, std::string_view onSelectionChange) {
+    std::string const table =
+        fixedGrid ? R"({"kind":"table","id":"grid","selectionMode":"cells","selection":{"ref":"picked"},)"
+                    R"("onSelectionChange":)" +
+                        std::string{onSelectionChange} +
+                        R"(,"columns":[{"id":"a","label":"A"}],)"
+                        R"("layoutRows":[{"key":"first","label":"First","cells":{"a":{"text":"one"}}}]},)"
+                  : R"({"kind":"table","id":"grid","selectionMode":"single","rows":{"lit":[]},"onSelectionChange":)" +
+                        std::string{onSelectionChange} + R"(,"columns":[{"id":"a","label":"A","value":{"lit":1}}]},)";
+    std::string const text = replaced(baseScreen(id), R"({"kind":"text","text":"Results"},)",
+                                      R"({"kind":"text","text":"Results"},)" + table);
+    return replaced(text, R"("onMount":[{"run":"save"}],)",
+                    R"("state":{"picked":{"init":null}},"onMount":[{"run":"save"},)"
+                    R"({"set":"picked","value":{"lit":{"anchor":{"key":"first","column":"a"},)"
+                    R"("focus":{"key":"first","column":"a"}}}}],)");
+}
+
+std::optional<morph::ui::Refusal> ruleOver(std::string const& base, std::string const& custom) {
+    return morph::ui::checkBaseRule(load(base), base, load(custom), custom);
+}
+
+}  // namespace
+
+// Mutation: class a fixed grid's onSelectionChange as a press (the grid runs `verify` on mount, which the base runs
+// only from a button, and the rule allows it).
+TEST_CASE("base rule: a fixed grid's selection change runs unattended, a row table's on a press",
+          "[ui][custom-screens][base-rule]") {
+    std::string const base = baseScreen("lims.base");
+    std::string const verify = R"([{"run":"verify"}])";
+    std::string const harmless = R"([{"set":"picked","value":{"ref":"event"}}])";
+    CHECK_FALSE(ruleOver(base, withSelectionTable("custom:mine", true, harmless)));
+    auto const refusal = ruleOver(base, withSelectionTable("custom:mine", true, verify));
+    REQUIRE(refusal.has_value());
+    CHECK(refusal->reason.contains("selection: run Lims_Sample/Lims_Verify"));
+    // A base that runs it from the same grid's selection allows the same; a row table's handler runs on a press.
+    CHECK_FALSE(
+        ruleOver(withSelectionTable("lims.base", true, verify), withSelectionTable("custom:mine", true, verify)));
+    CHECK_FALSE(ruleOver(base, withSelectionTable("custom:mine", false, verify)));
+}

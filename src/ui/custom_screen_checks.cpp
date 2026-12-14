@@ -178,6 +178,31 @@ private:
             enter(*view.scope);
         }
         Table const& table = *_open.back();
+        events(view, table);
+        for (auto const& [chord, commands] : view.keys) {
+            static_cast<void>(chord);
+            walk(commands, {}, table);
+        }
+        for (auto const& [key, children] : view.children) {
+            static_cast<void>(key);
+            for (DocNodePtr const& child : children) {
+                node(*child);
+            }
+        }
+        for (auto const& [key, parts] : view.parts) {
+            static_cast<void>(key);
+            for (DocNodePtr const& part : parts) {
+                node(*part);
+            }
+        }
+        if (view.scope) {
+            leave(*view.scope);
+        }
+    }
+
+    /// @brief Notes the commands of each of @p view's event keys under what runs them. @p table is the names open
+    ///        at @p view.
+    void events(DocNode const& view, Table const& table) {
         // A form that submits itself runs its submit commands and chains without a press.
         // Its submit mode, when it names none, is the action schema's, which is automatic unless the schema says
         // otherwise, and no catalog is at hand here.
@@ -186,10 +211,16 @@ private:
         if (autoForm) {
             autoTrigger = "form-auto:" + _aliases.resolve(view.name("model")) + "/" + std::string{view.name("action")};
         }
+        // A fixed grid calls `onSelectionChange` after every change of its selection, a `set` of the bound state the
+        // document makes on its own included, so its commands run without a press; a table over rows calls it on a
+        // person's gesture only.
+        bool const fixedGrid = view.kind == "table" && !view.partList("layoutRows").empty();
         for (auto const& [key, commands] : view.events) {
             std::string trigger;
             bool picked = false;
-            if (std::optional<EventClass> const eventClass = classifyEvent(view.kind, key)) {
+            if (fixedGrid && key == "onSelectionChange") {
+                trigger = "selection";
+            } else if (std::optional<EventClass> const eventClass = classifyEvent(view.kind, key)) {
                 switch (*eventClass) {
                     case EventClass::ChosenFile:
                         picked = view.kind != "filePicker" || opensFiles(view.path);
@@ -211,25 +242,6 @@ private:
                 trigger = "event:" + view.kind + "." + key;
             }
             walk(commands, trigger, table, picked);
-        }
-        for (auto const& [chord, commands] : view.keys) {
-            static_cast<void>(chord);
-            walk(commands, {}, table);
-        }
-        for (auto const& [key, children] : view.children) {
-            static_cast<void>(key);
-            for (DocNodePtr const& child : children) {
-                node(*child);
-            }
-        }
-        for (auto const& [key, parts] : view.parts) {
-            static_cast<void>(key);
-            for (DocNodePtr const& part : parts) {
-                node(*part);
-            }
-        }
-        if (view.scope) {
-            leave(*view.scope);
         }
     }
 
