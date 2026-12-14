@@ -4,6 +4,7 @@
 // and a mount over it is refused rather than guessed at.
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -13,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "ui_interpreter_support.hpp"
 
@@ -262,4 +264,39 @@ TEST_CASE(
     CHECK(head->pageEdge()->get());
     REQUIRE(head->menuLabel() != nullptr);
     CHECK(head->menuLabel()->get() == "More instrument actions");
+}
+
+namespace {
+
+constexpr std::string_view kOptionalIdentity = R"({"vocab":"ui/1","id":"optid",
+  "params":{"kind":"string","noteId":"int?"},
+  "identity":{"obj":{"kind":{"ref":"kind"},"note":{"fn":"coalesce","args":[{"ref":"noteId"},0]}}},
+  "view":{"kind":"text","text":"x"}})";
+
+}  // namespace
+
+// Mutation: read an absent declared optional param as unknown in identityOf (it answers no identity, though the
+// mounted screen, which binds the param as null, has one).
+TEST_CASE("host: identityOf agrees with the mounted identity whether an optional param is given, null or absent",
+          "[ui][host]") {
+    Harness h;
+    Host host{h, loadOrFail(kOptionalIdentity)};
+    std::vector<morph::ui::ParamMap> const cases{
+        morph::ui::ParamMap{{"kind", Value{std::string{"a"}}}, {"noteId", Value{std::int64_t{7}}}},
+        morph::ui::ParamMap{{"kind", Value{std::string{"a"}}}, {"noteId", Value{}}},
+        morph::ui::ParamMap{{"kind", Value{std::string{"a"}}}},
+    };
+    for (std::size_t index = 0; index < cases.size(); ++index) {
+        CAPTURE(index);
+        auto mounted = host.mount("optid", cases[index]);
+        REQUIRE(mounted.has_value());
+        h.settle();
+        auto const key = morph::ui::identityKey((*mounted)->identity().get());
+        REQUIRE(key.has_value());
+        CHECK(host.identityOf("optid", cases[index]) == key);
+        (*mounted)->forceClose();
+        h.settle();
+    }
+    // A required param that is absent cannot be known before mounting: the mount itself refuses it.
+    CHECK_FALSE(host.identityOf("optid", morph::ui::ParamMap{{"noteId", Value{std::int64_t{7}}}}).has_value());
 }

@@ -38,10 +38,19 @@ public:
     /// @param params The params; borrowed for the environment's lifetime.
     explicit ParamsEnv(ParamMap const& params) : _params{&params} {}
 
+    /// @brief An environment over @p params that reads a declared optional param they lack as null, as a mount binds
+    ///        it.
+    /// @param params   The params; borrowed for the environment's lifetime.
+    /// @param declared The screen's declared params; borrowed for the environment's lifetime.
+    ParamsEnv(ParamMap const& params, std::vector<std::pair<std::string, Type>> const& declared)
+        : _params{&params}, _declared{&declared} {}
+
     [[nodiscard]] Value ref(std::string_view head, std::span<std::string const> path) const override {
         auto const found = _params->find(head);
         if (found == _params->end()) {
-            _unknown = true;
+            if (!absentOptional(head)) {
+                _unknown = true;
+            }
             return Value{};
         }
         Value value = found->second;
@@ -96,7 +105,16 @@ private:
         return Value{};
     }
 
+    [[nodiscard]] bool absentOptional(std::string_view name) const {
+        if (_declared == nullptr) {
+            return false;
+        }
+        auto const declared = std::ranges::find(*_declared, name, &std::pair<std::string, Type>::first);
+        return declared != _declared->end() && declared->second.optional;
+    }
+
     ParamMap const* _params;
+    std::vector<std::pair<std::string, Type>> const* _declared = nullptr;
     FormatContext _formatting;
     mutable bool _unknown = false;
 };
@@ -183,7 +201,9 @@ std::optional<std::string> DocumentScreenHost::identityOf(std::string_view scree
     if (!document || !document->identity) {
         return std::nullopt;
     }
-    ParamsEnv const env{params};
+    // A mount binds an absent optional param as null, so the identity reads it as null too; a prefetch, which warms
+    // a cache entry the screen may never read, still treats it as unknown.
+    ParamsEnv const env{params, document->params};
     Value const identity = evaluate(*document->identity, env);
     if (env.unknown()) {
         return std::nullopt;

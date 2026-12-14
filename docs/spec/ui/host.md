@@ -107,7 +107,9 @@ It is built over the interpreter's `Session` and `Dispatcher`, and `DocumentScre
 - **`identityOf`** evaluates the document's `identity` over the params alone, without mounting, and answers its
   canonical JSON text. A screen with no `identity`, one whose `identity` reads anything but params (state, a query,
   the session), and one whose identity is `null` answer `std::nullopt`: their identity is known only once mounted,
-  through the handle.
+  through the handle. A declared optional param the params lack reads as `null`, as the mount binds it, so the
+  answer agrees with the mounted screen's whether that param is given, `null` or absent; a required param they lack
+  makes the identity unknown (`std::nullopt`). A `prefetch` reads an absent param as unknown either way.
 - **`identityKey(identity)`** is that canonical text for a value (`std::nullopt` for `null`), so
   `identityOf(id, params) == identityKey(handle.identity().peek())` is how a shell of its own decides whether a
   mounted screen is the one those params would open. `sameIdentity(a, b)` compares two identities by their keys;
