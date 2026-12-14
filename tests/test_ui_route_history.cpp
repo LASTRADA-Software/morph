@@ -4,10 +4,12 @@
 // back and forward.
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <morph/ui/route_history.hpp>
 #include <morph/ui/testing/memory_history.hpp>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using morph::ui::fragmentOf;
@@ -112,7 +114,7 @@ TEST_CASE("A route history stops following its history when destroyed", "[ui][ro
     CHECK(memory.current() == "start");
 }
 
-// Mutation: restore the flag through `this` after open (a use after free under ASan).
+// Mutation: touch the route history through `this` after open (a use after free under ASan).
 TEST_CASE("An open that destroys its route history is safe", "[ui][route-history]") {
     MemoryHistory memory;
     std::optional<RouteHistory> history;
@@ -136,6 +138,101 @@ TEST_CASE("A screen shown after the first in one move back adds an entry, as a r
     REQUIRE(memory.back());
     CHECK(memory.entries() == Entries{"start", "redirected"});
     CHECK(memory.index() == 1);
+}
+
+namespace {
+
+/// One screen a shell's `open` shows for a move back or forward: its route, empty for a screen with none, and
+/// whether it shows before `open` returns or later, as a shell that fetches the screen first does.
+struct Show {
+    std::string route;
+    bool later = false;
+};
+
+/// A shell whose `open` shows the screens of `shows`, the later ones once `settle` runs.
+struct DeferringShell {
+    DeferringShell(MemoryHistory& memory, std::vector<Show> screens)
+        : history{memory, [this](std::string const&) { open(); }}, shows{std::move(screens)} {}
+
+    void open() {
+        for (Show const& show : shows) {
+            if (show.later) {
+                queued.push_back(show.route);
+            } else {
+                history.shown(show.route);
+            }
+        }
+    }
+
+    void settle() {
+        for (std::string const& route : std::exchange(queued, {})) {
+            history.shown(route);
+        }
+    }
+
+    RouteHistory history;
+    std::vector<Show> shows;
+    Entries queued;
+};
+
+}  // namespace
+
+// Mutation: stop replacing once `open` returns (a screen shown later, or after a route-less one, adds an entry).
+TEST_CASE("After a move, the first routed screen replaces the moved-to entry, whenever and after whatever it shows",
+          "[ui][route-history]") {
+    std::vector<std::vector<Show>> const cases{
+        {{.route = "a2", .later = false}},
+        {{.route = "a2", .later = true}},
+        {{.route = "", .later = false}, {.route = "a2", .later = false}},
+        {{.route = "", .later = false}, {.route = "a2", .later = true}},
+        {{.route = "", .later = true}, {.route = "a2", .later = true}},
+    };
+    for (std::size_t index = 0; index < cases.size(); ++index) {
+        CAPTURE(index);
+        MemoryHistory memory;
+        DeferringShell shell{memory, cases[index]};
+        shell.history.shown("start");
+        shell.history.shown("a");
+        shell.history.shown("b");
+        REQUIRE(memory.back());
+        shell.settle();
+        CHECK(memory.entries() == Entries{"start", "a2", "b"});
+        CHECK(memory.index() == 1);
+        shell.history.shown("c");  // a screen the user opens afterwards adds an entry
+        CHECK(memory.entries() == Entries{"start", "a2", "c"});
+        CHECK(memory.index() == 2);
+    }
+}
+
+// Mutation: replace on every shown after a move (the redirect overwrites the entry it was redirected from).
+TEST_CASE("After a move, a second routed screen adds an entry, before or after open returns", "[ui][route-history]") {
+    for (bool const later : {false, true}) {
+        CAPTURE(later);
+        MemoryHistory memory;
+        DeferringShell shell{memory, {{.route = "a", .later = later}, {.route = "redirected", .later = later}}};
+        shell.history.shown("start");
+        shell.history.shown("a");
+        REQUIRE(memory.back());
+        shell.settle();
+        CHECK(memory.entries() == Entries{"a", "redirected"});
+        CHECK(memory.index() == 1);
+    }
+}
+
+// Mutation: stop replacing once `open` returns (the refused route stays in the history).
+TEST_CASE("A refused route is replaced by the screen shown instead, before or after open returns",
+          "[ui][route-history]") {
+    for (bool const later : {false, true}) {
+        CAPTURE(later);
+        MemoryHistory memory;
+        DeferringShell shell{memory, {{.route = "start", .later = later}}};
+        shell.history.shown("start");
+        shell.history.shown("a");
+        memory.follow("refused");
+        shell.settle();
+        CHECK(memory.entries() == Entries{"start", "a", "start"});
+        CHECK(memory.index() == 2);
+    }
 }
 
 // Mutation: move past either end of the history, or report a followed address that is already current.

@@ -266,9 +266,10 @@ the browser's on WebAssembly, where the route is the page's fragment, `#/<route>
   started on, so the first screen adds no step back to an empty page. A later one adds an entry, unless the route is
   the current entry's. A screen with no route (a param with no route form) leaves the history as it is.
 - **A move back or forward** calls `open(route)`, which shows the route's screen, or the start screen for a route the
-  session cannot open, before it returns. The first screen it shows replaces the moved-to entry, so a refused route
-  does not stay in the history. A screen shown after that, such as a redirect, adds an entry. `open` may destroy the
-  `RouteHistory`.
+  session cannot open, before it returns or later, once what the screen needs (a fetched custom screen) has arrived.
+  The first screen with a route shown after the move, inside `open` or after it returns, replaces the moved-to entry,
+  so a refused route does not stay in the history. A screen shown after that, such as a redirect, adds an entry.
+  `open` may destroy the `RouteHistory`.
 - **A screen with no route** (`shown("")`) leaves the history as it is. After a move back or forward, the next screen
   with a route then replaces the moved-to entry.
 - **Destroying a `RouteHistory`** leaves its callback in the history, where it does nothing. It does not clear it,
