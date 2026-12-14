@@ -333,7 +333,7 @@ A name with no factory refuses the mount with `no host screen `<name>` is regist
     so `menuEntries()` follows. The client calls it on a locale
     change and after a reload that changed a catalogue.
   - Without it, the title is `catalogTitles(entry, nullptr)`: the entry's string, or a message reference's
-    `fallback`, else the entry's id.
+    `fallback` formatted as `catalogTitle` formats it, else the entry's id.
   - `focusSearch()` is what the navigator's shortcut calls.
 - **Pins** are the person's ordered shortcuts, the buttons `pin_<id>` in `navigator_pins`.
   - The stored list is read once, dropping unknown and repeated ids and those past `maxPins`.

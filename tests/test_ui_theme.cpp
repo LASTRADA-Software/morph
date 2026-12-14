@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <cstddef>
 #include <initializer_list>
 #include <map>
 #include <morph/ui/service.hpp>
@@ -609,4 +610,31 @@ TEST_CASE("theme: the tokens nothing reads are reported, an aliased palette toke
     CHECK(unread.at(0).message().contains("is not a ui-theme/1 token"));
     CHECK(unread.at(1).message().contains("of type gradient, which ui-theme/1 does not read"));
     CHECK(morph::ui::themeProblems(index, lookup).size() == 4);
+}
+
+// Mutation: bound the recursion depth instead of the aliases (64 aliases head-first are refused, 65 tail-first pass).
+TEST_CASE("theme: an alias chain of 64 aliases resolves and one of 65 is refused, in either order of the paths",
+          "[ui][theme]") {
+    auto const name = [](char prefix, std::size_t index) {
+        std::string digits = std::to_string(index);
+        digits.insert(0, 3 - digits.size(), '0');
+        return std::string(1, prefix) + digits;
+    };
+    // `aliases` aliases ending in one number token; with `headFirst` the first alias's path sorts first, so it is
+    // resolved first, and otherwise the number's path does.
+    auto const chain = [&name](std::size_t aliases, bool headFirst) {
+        char const prefix = headFirst ? 'a' : 't';
+        auto const at = [&](std::size_t step) { return name(prefix, headFirst ? step : aliases - step); };
+        std::string text = "{";
+        for (std::size_t step = 0; step < aliases; ++step) {
+            text += R"(")" + at(step) + R"(": {"$value": "{)" + at(step + 1) + R"(}"}, )";
+        }
+        text += R"(")" + at(aliases) + R"(": {"$type": "number", "$value": 1}})";
+        return text;
+    };
+    for (bool const headFirst : {true, false}) {
+        CAPTURE(headFirst);
+        CHECK(refusal({chain(morph::ui::kMaxAliasChain, headFirst)}).empty());
+        CHECK(refusal({chain(morph::ui::kMaxAliasChain + 1, headFirst)}).contains("an alias chain longer than 64"));
+    }
 }

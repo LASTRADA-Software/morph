@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cstddef>
+#include <expected>
 #include <morph/ui/file_store.hpp>
 #include <set>
 #include <string>
@@ -110,4 +112,35 @@ TEST_CASE("file store: issuing a file over the per-file cap is too large, and ev
     CHECK(fileErrorText(FileError::BadOffset) == "bad offset");
     CHECK(fileErrorText(FileError::Incomplete) == "incomplete");
     CHECK(fileErrorText(static_cast<FileError>(200)) == "incomplete");
+}
+
+// Mutation: leave a file's name and type out of the bounds, or count only its bytes (zero-byte files with long names
+// are kept without limit).
+TEST_CASE("MemoryFileStore bounds a file's name and type, and how many files and uploads a principal holds",
+          "[ui][files]") {
+    // The defaults: a name and type of at most 1024 bytes together, and at most 4096 files and uploads a principal.
+    MemoryFileStore store;
+    auto const described = [](std::size_t nameBytes, std::size_t typeBytes) {
+        return FileInfo{.name = std::string(nameBytes, 'n'), .type = std::string(typeBytes, 't'), .size = 0};
+    };
+    CHECK(store.begin("ann", described(1000, 25)) == std::unexpected(FileError::TooLarge));
+    CHECK(store.issue("ann", described(1025, 0), {}) == std::unexpected(FileError::TooLarge));
+    auto const upload = store.begin("ann", described(1000, 24));
+    REQUIRE(upload.has_value());
+    CHECK(store.finish("ann", *upload).has_value());
+    CHECK(store.issue("ann", described(0, 1024), {}).has_value());
+
+    // Zero-byte files count: with one upload in progress, the principal's files fill its 4096.
+    auto const open = store.begin("ann", described(1, 1));
+    REQUIRE(open.has_value());
+    for (std::size_t filed = 2; filed < 4095; ++filed) {
+        REQUIRE(store.issue("ann", described(1, 1), {}).has_value());
+    }
+    CHECK(store.begin("ann", described(1, 1)) == std::unexpected(FileError::OverQuota));
+    CHECK(store.issue("ann", described(1, 1), {}) == std::unexpected(FileError::OverQuota));
+    CHECK(store.begin("bob", described(1, 1)).has_value());  // another principal's count
+
+    // A refused call keeps nothing: the upload in progress still files, and the count stays full.
+    CHECK(store.finish("ann", *open).has_value());
+    CHECK(store.issue("ann", described(1, 1), {}) == std::unexpected(FileError::OverQuota));
 }

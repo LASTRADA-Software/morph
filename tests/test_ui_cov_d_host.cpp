@@ -4,6 +4,7 @@
 // and a mount over it is refused rather than guessed at.
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -13,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "ui_interpreter_support.hpp"
 
@@ -211,4 +213,90 @@ TEST_CASE("covd host: a draft keeps its screen's id, and a draft of a screen can
     auto const discarded = host.discardDraft(handle);
     REQUIRE(discarded.has_value());
     CHECK_FALSE(DocumentScreenHost::draftedNow(handle));
+}
+
+namespace {
+
+constexpr std::string_view kHeaded = R"({"vocab":"ui/1","id":"headed","title":"Instrument",
+  "identity":"bench-4","titleSpans":{"lit":[{"text":"Instrument"}]},"eyebrow":"Lab",
+  "eyebrowSpans":{"lit":[{"text":"Lab"}]},
+  "subtitle":"Bench 4","subtitleSpans":{"lit":[{"text":"Bench 4"}]},"leadPlacement":"end","titleRole":"headline",
+  "headSurface":"darkHead","pageSurface":"darkPage","menuLabel":"More instrument actions",
+  "menu":[{"id":"calibrate","label":"Calibrate","onClick":[]}],
+  "view":{"kind":"column","pageEdge":true,"children":[]}})";
+
+}  // namespace
+
+// Mutation: drop any one of the values the close remembers (its first read after the close gives the default).
+TEST_CASE(
+    "host: every head value a closed screen remembers is the document's, though nothing read it before the close",
+    "[ui][host]") {
+    Harness h;
+    Host host{h, loadOrFail(kHeaded)};
+    auto mounted = host.mount("headed", {});
+    REQUIRE(mounted.has_value());
+    ScreenHandle& handle = **mounted;
+    h.settle();
+    handle.forceClose();
+    h.settle();
+    morph::ui::ScreenHead const* const head = handle.head();
+    REQUIRE(head != nullptr);
+    CHECK(handle.title().get() == "Instrument");
+    CHECK(morph::ui::identityKey(handle.identity().get()) == std::optional<std::string>{R"("bench-4")"});
+    REQUIRE(head->titleSpans() != nullptr);
+    CHECK(head->titleSpans()->get().size() == 1U);
+    REQUIRE(head->eyebrow() != nullptr);
+    CHECK(head->eyebrow()->get() == "Lab");
+    REQUIRE(head->eyebrowSpans() != nullptr);
+    CHECK(head->eyebrowSpans()->get().size() == 1U);
+    CHECK(head->subtitle().get() == "Bench 4");
+    REQUIRE(head->subtitleSpans() != nullptr);
+    CHECK(head->subtitleSpans()->get().size() == 1U);
+    REQUIRE(head->leadPlacement() != nullptr);
+    CHECK(head->leadPlacement()->get() == morph::ui::LeadPlacement::End);
+    REQUIRE(head->titleRole() != nullptr);
+    CHECK(head->titleRole()->get() == morph::ui::TextRole::Headline);
+    REQUIRE(head->headSurface() != nullptr);
+    CHECK(head->headSurface()->get() == "darkHead");
+    REQUIRE(head->pageSurface() != nullptr);
+    CHECK(head->pageSurface()->get() == "darkPage");
+    REQUIRE(head->pageEdge() != nullptr);
+    CHECK(head->pageEdge()->get());
+    REQUIRE(head->menuLabel() != nullptr);
+    CHECK(head->menuLabel()->get() == "More instrument actions");
+}
+
+namespace {
+
+constexpr std::string_view kOptionalIdentity = R"({"vocab":"ui/1","id":"optid",
+  "params":{"kind":"string","noteId":"int?"},
+  "identity":{"obj":{"kind":{"ref":"kind"},"note":{"fn":"coalesce","args":[{"ref":"noteId"},0]}}},
+  "view":{"kind":"text","text":"x"}})";
+
+}  // namespace
+
+// Mutation: read an absent declared optional param as unknown in identityOf (it answers no identity, though the
+// mounted screen, which binds the param as null, has one).
+TEST_CASE("host: identityOf agrees with the mounted identity whether an optional param is given, null or absent",
+          "[ui][host]") {
+    Harness h;
+    Host host{h, loadOrFail(kOptionalIdentity)};
+    std::vector<morph::ui::ParamMap> const cases{
+        morph::ui::ParamMap{{"kind", Value{std::string{"a"}}}, {"noteId", Value{std::int64_t{7}}}},
+        morph::ui::ParamMap{{"kind", Value{std::string{"a"}}}, {"noteId", Value{}}},
+        morph::ui::ParamMap{{"kind", Value{std::string{"a"}}}},
+    };
+    for (std::size_t index = 0; index < cases.size(); ++index) {
+        CAPTURE(index);
+        auto mounted = host.mount("optid", cases[index]);
+        REQUIRE(mounted.has_value());
+        h.settle();
+        auto const key = morph::ui::identityKey((*mounted)->identity().get());
+        REQUIRE(key.has_value());
+        CHECK(host.identityOf("optid", cases[index]) == key);
+        (*mounted)->forceClose();
+        h.settle();
+    }
+    // A required param that is absent cannot be known before mounting: the mount itself refuses it.
+    CHECK_FALSE(host.identityOf("optid", morph::ui::ParamMap{{"noteId", Value{std::int64_t{7}}}}).has_value());
 }

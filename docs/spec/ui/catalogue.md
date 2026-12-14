@@ -127,8 +127,11 @@ of its own a title in one locale and in every locale:
   `catalogues` (the exact locale's catalogue, then its language's), else its fallback; else the entry's id.
 - `catalogTitles(entry, catalogues)`: the title in every locale the catalogues hold (`textInEveryLocale` of the key
   and the fallback, the id standing in for a missing fallback), for a search. With `catalogues` null it is one title:
-  a string title as is, else a reference's fallback, else the entry's id — what the navigator shows without
-  `NavigatorOptions::titles`.
+  a string title as is, else a reference's fallback formatted in `en` as a message (so `\{` escapes read as braces),
+  else the entry's id — what the navigator shows without `NavigatorOptions::titles`.
+- The two agree: with no catalogues, or with one locale's, `catalogTitles(entry, catalogues).front()` is
+  `catalogTitle(entry, catalogues, locale)` for every title shape, so a tab and the navigator show one title the same
+  way.
 
 Two functions give the navigator what it shows:
 

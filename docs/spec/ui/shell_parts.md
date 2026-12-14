@@ -181,9 +181,10 @@ Whether a name is real is the server's check at load; whether it is visible is t
 A string field of a reply is drawn as it is, unless it is a typed value: a label, detail, title or role field may carry a
 money, number, date or quantity value, which the client writes in the session's locale exactly as a table cell does
 (`textOf(value, session.formatting())`), and a message reference (`{"t": key, "args": {…}}`), which resolves through the
-catalogue with its arguments formatted the same way (the pattern names an argument `{$name}`, as in a screen's
-message). Every part's body reads `{"env": "locale"}` where it names a
-`localeField`; so a part reads again when the session's locale changes and the server may localise its own strings, and
+catalogue with its arguments formatted the same way: the catalogue's pattern, else the fallback, is read as a ui/1
+message and formatted with the arguments exactly as a screen's message is (`{$name}`, `{$n :number}`, `\{` escapes,
+`.match`). A pattern outside the subset gives way to the fallback, and is shown as written when neither is in it.
+Every part's body reads `{"env": "locale"}` where it names a `localeField`; so a part reads again when the session's locale changes and the server may localise its own strings, and
 a typed value is re-written on a locale change with no new request. A count above `kCountCap` (99) is drawn `99+`, so
 a badge never needs a digit group.
 
@@ -340,11 +341,13 @@ every source is unanswered draws no badge.
 | a module row | "<label>, <n>, collapsed" or "<label>, expanded" (a button has no expanded state, so the name says it) | `morph.shell.moduleClosed`, `morph.shell.moduleOpen` |
 | `shell_help` | "Help" | `morph.shell.help` |
 | the foot | "Connected", "Reconnecting…", "Offline" | `morph.shell.connected`, `.reconnecting`, `.offline` |
-| the dirty-switch dialog | "Switching scope discards unsaved changes in <n> tabs" | `morph.shell.contextDirty`, `morph.shell.contextDiscard`, `morph.shell.contextCancel` |
+| the dirty-switch dialog | "Switching scope discards unsaved changes in <n> tabs" (`{$n}`) | `morph.shell.contextDirty`, `morph.shell.contextDiscard`, `morph.shell.contextCancel` |
 | headings of the principal menu | "Your roles", "Language", "Number and date format" | `morph.shell.roles`, `morph.shell.language`, `morph.shell.formats` |
 
 Every key has a fallback in the client; English and German catalogues ship the same keys and an application's own
-catalogues may override them. A heading in a menu is an entry with `MenuEntry::heading`: a label that is not a command,
+catalogues may override them. Every built-in text is a ui/1 message, and a text with an argument names it `{$n}` or
+`{$title}` and is formatted as a screen's message is (`shellMessage`), so an override written in the catalogue's
+subset keeps the argument. A heading in a menu is an entry with `MenuEntry::heading`: a label that is not a command,
 which a renderer draws as muted text and exposes as static text, not as a disabled command.
 
 ## Failure and refusal

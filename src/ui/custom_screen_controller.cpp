@@ -583,10 +583,16 @@ void CustomScreenController::discard(WorkspaceTabId tab) {
     if (!screenId || !DocumentScreenHost::drafted(*handle)) {
         return;
     }
-    auto const remount = [this, tab] {
+    std::shared_ptr<TabState> const asked = stateOf(tab);
+    if (asked == nullptr) {
+        return;
+    }
+    // The draft shown now: a proposal or preview mounted before the remount runs is another draft, and stays.
+    std::uint64_t const generation = asked->generation;
+    auto const remount = [this, tab, generation] {
         ScreenHandle* const shown = handleOf(tab);
         std::shared_ptr<TabState> const state = stateOf(tab);
-        if (shown == nullptr || state == nullptr) {
+        if (shown == nullptr || state == nullptr || state->generation != generation) {
             return;
         }
         if (auto discarded = _options.host->discardDraft(*shown); !discarded) {

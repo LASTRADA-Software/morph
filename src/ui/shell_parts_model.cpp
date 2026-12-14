@@ -9,6 +9,7 @@
 #include <morph/core/wire.hpp>
 #include <morph/reactive/signal.hpp>
 #include <morph/ui/interpreter.hpp>
+#include <morph/ui/message.hpp>
 #include <morph/ui/shell_parts.hpp>
 #include <morph/ui/shell_parts_model.hpp>
 #include <morph/ui/shell_parts_view.hpp>
@@ -50,8 +51,8 @@ std::string builtinShellText(std::string_view key, std::string_view locale) {
         {"morph.shell.close", "Close", "Schließen"},
         {"morph.shell.moduleClosed", "collapsed", "eingeklappt"},
         {"morph.shell.moduleOpen", "expanded", "ausgeklappt"},
-        {"morph.shell.contextDirty", "Switching scope discards unsaved changes in {n} tabs",
-         "Der Wechsel des Bereichs verwirft ungespeicherte Änderungen in {n} Tabs"},
+        {"morph.shell.contextDirty", "Switching scope discards unsaved changes in {$n} tabs",
+         "Der Wechsel des Bereichs verwirft ungespeicherte Änderungen in {$n} Tabs"},
         {"morph.shell.contextDiscard", "Discard and switch", "Verwerfen und wechseln"},
         {"morph.shell.contextCancel", "Cancel", "Abbrechen"},
         {"morph.shell.locale.en", "English", "Englisch"},
@@ -62,10 +63,10 @@ std::string builtinShellText(std::string_view key, std::string_view locale) {
         {"morph.shell.tours", "Tours", "Touren"},
         {"morph.shell.toursName", "Guided tours", "Geführte Touren"},
         {"morph.shell.toursGeneral", "General", "Allgemein"},
-        {"morph.shell.tourChanged", "The tour {title} changed, so it ended",
-         "Die Tour {title} wurde geändert und deshalb beendet"},
-        {"morph.shell.tourScreenFailed", "The tour stopped: {title} could not be opened",
-         "Die Tour wurde beendet: {title} konnte nicht geöffnet werden"},
+        {"morph.shell.tourChanged", "The tour {$title} changed, so it ended",
+         "Die Tour {$title} wurde geändert und deshalb beendet"},
+        {"morph.shell.tourScreenFailed", "The tour stopped: {$title} could not be opened",
+         "Die Tour wurde beendet: {$title} konnte nicht geöffnet werden"},
         {"morph.shell.loading", "Loading…", "Lädt…"},
         {"morph.shell.connected", "Connected", "Verbunden"},
         {"morph.shell.reconnecting", "Reconnecting…", "Verbindung wird wiederhergestellt…"},
@@ -93,6 +94,15 @@ std::string shellText(std::string_view key, FormatContext const& format) {
         }
     }
     return builtinShellText(key, format.locale);
+}
+
+std::string shellMessage(std::string_view key, FormatContext const& format, ValueRecord const& args) {
+    std::string pattern = shellText(key, format);
+    auto parsed = parseMessage(pattern);
+    if (!parsed) {
+        return pattern;
+    }
+    return formatMessage(*parsed, args, MessageLocale{.locale = format.locale, .numeric = format.numeric}).text;
 }
 
 ShellLabels shellLabels(FormatContext const& format) {
@@ -291,40 +301,36 @@ void ShellPartsModel::problem(std::string const& text) const {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per value shape.
 std::string ShellPartsModel::describe(Value const& value, FormatContext const& format) {
-    if (ValueRecord const* const record = value.asRecord()) {
-        auto const key = record->find("t");
-        if (key != record->end() && key->second.asString() != nullptr) {
-            std::string pattern = *key->second.asString();
-            bool translated = false;
-            if (format.translations) {
-                if (auto const text = format.translations(pattern, format.locale)) {
-                    pattern = *text;
-                    translated = true;
-                }
-            }
-            if (auto const fallback = record->find("fallback");
-                !translated && fallback != record->end() && fallback->second.asString() != nullptr) {
-                pattern = *fallback->second.asString();
-            }
-            if (auto const args = record->find("args"); args != record->end()) {
-                if (ValueRecord const* const named = args->second.asRecord()) {
-                    for (auto const& [name, argument] : *named) {
-                        std::string const token = "{$" + name + "}";
-                        for (std::size_t at = pattern.find(token); at != std::string::npos;
-                             at = pattern.find(token, at)) {
-                            std::string const shown = detail::textOf(argument, format);
-                            pattern.replace(at, token.size(), shown);
-                            at += shown.size();
-                        }
-                    }
-                }
-            }
-            return pattern;
+    ValueRecord const* const record = value.asRecord();
+    auto const key = record != nullptr ? record->find("t") : ValueRecord::const_iterator{};
+    if (record == nullptr || key == record->end() || key->second.asString() == nullptr) {
+        return detail::textOf(value, format);
+    }
+    std::string const& name = *key->second.asString();
+    std::optional<std::string> const translated =
+        format.translations ? format.translations(name, format.locale) : std::nullopt;
+    auto const fallback = record->find("fallback");
+    std::optional<std::string> const written = fallback != record->end() && fallback->second.asString() != nullptr
+                                                   ? std::optional<std::string>{*fallback->second.asString()}
+                                                   : std::nullopt;
+    ValueRecord const none;
+    auto const args = record->find("args");
+    ValueRecord const* const named =
+        args != record->end() && args->second.asRecord() != nullptr ? args->second.asRecord() : &none;
+    // As a screen's message: the catalogue's pattern, else the fallback, each read as a ui/1 message and formatted
+    // with the arguments; a pattern outside the subset gives way to the next, and is shown as written when none is in
+    // it.
+    for (std::optional<std::string> const* const pattern : {&translated, &written}) {
+        if (!pattern->has_value()) {
+            continue;
+        }
+        if (auto parsed = parseMessage(**pattern)) {
+            return formatMessage(*parsed, *named, MessageLocale{.locale = format.locale, .numeric = format.numeric})
+                .text;
         }
     }
-    return detail::textOf(value, format);
+    return translated.value_or(written.value_or(name));
 }
 
 std::string ShellPartsModel::translate(std::string const& textOrKey, FormatContext const& format) {

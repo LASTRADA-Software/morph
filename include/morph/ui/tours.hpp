@@ -87,7 +87,8 @@ public:
 
     /// @brief One of the shell's own texts in the person's language: the controller's toasts come from here.
     /// @param key A `morph.shell.*` message key.
-    /// @return The pattern, with `{title}` where a tour's or screen's title goes; the key when it names none.
+    /// @return The pattern, a ui/1 message with `{$title}` where a tour's or screen's title goes; the key when it
+    ///         names none.
     [[nodiscard]] virtual std::string text(std::string_view key) const = 0;
 };
 

@@ -391,7 +391,8 @@ public:
     [[nodiscard]] std::expected<std::unique_ptr<AppRoot>, MountError> mountApp(
         std::shared_ptr<Document const> document);
 
-    /// @brief The identity a document screen would have with @p params: its `identity` evaluated over the params.
+    /// @brief The identity a document screen would have with @p params: its `identity` evaluated over the params,
+    ///        a declared optional param they lack read as `null`, as a mount binds it.
     /// @param screenId The screen id.
     /// @param params   The params.
     /// @return Its canonical text, or `std::nullopt` for an unknown screen, one without `identity`, or one whose

@@ -4,12 +4,14 @@
 // version a copy knows, and the update that takes the person's choices over.
 
 #include <catch2/catch_test_macros.hpp>
+#include <exception>
 #include <map>
 #include <morph/ui/custom_screen_versions.hpp>
 #include <morph/ui/document.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -523,4 +525,103 @@ TEST_CASE("custom screen versions: withKnownVersion sets the member", "[ui][cust
     CHECK(morph::ui::parseJson(*escaped).has_value());
     CHECK_FALSE(morph::ui::withKnownVersion("[]", version("1")).has_value());
     CHECK_FALSE(morph::ui::withKnownVersion("{", version("1")).has_value());
+}
+
+namespace {
+
+/// What `applyLayoutChoices` does with @p choices: the updated text, or `refused: <reason>`, or `threw: <what>`.
+std::string outcomeOf(std::string_view base, std::string_view layout, morph::ui::LayoutChoices const& choices) {
+    try {
+        auto const updated = morph::ui::applyLayoutChoices(base, saveSchemas(), layout, choices);
+        return updated ? *updated : "refused: " + updated.error().message();
+    } catch (std::exception const& error) {
+        return std::string{"threw: "} + error.what();
+    }
+}
+
+/// Whether the form at @p pointer of @p text gives an overlay for @p field.
+bool overlays(std::string const& text, std::string_view pointer, std::string const& field) {
+    morph::ui::Json const json = parsed(text);
+    morph::ui::Json const* form = &json;
+    std::string_view rest = pointer;
+    while (!rest.empty()) {
+        rest.remove_prefix(1);
+        auto const slash = rest.find('/');
+        std::string const token{rest.substr(0, slash)};
+        rest = slash == std::string_view::npos ? std::string_view{} : rest.substr(slash);
+        form = form->is_array() ? &form->get_array().at(std::stoul(token)) : &form->get_object().at(token);
+    }
+    auto const& object = form->get_object();
+    auto const* const fields = object.find("fields");
+    return fields != object.end() && fields->second.get_object().contains(field);
+}
+
+}  // namespace
+
+// Mutation: remove the path of an id's first element once per element (the second dialog keeps `hint`, and the first
+// loses the element that slid into its place).
+TEST_CASE("custom screen versions: an id two dialogs use is one removal, and Drop removes it from each",
+          "[ui][custom-screens][versions]") {
+    std::string const base = R"({"vocab":"ui/1","id":"b","view":{"kind":"column","id":"main","children":[]}})";
+    auto const layout = [](bool secondSince) {
+        return std::string{
+                   R"({"vocab":"ui/1","id":"custom:x","knownVersion":"1.0","view":{"kind":"column","id":"main",)"
+                   R"("children":[{"kind":"dialog","id":"d1","children":[)"
+                   R"({"kind":"text","id":"hint","since":"1.0","text":"a"},)"
+                   R"({"kind":"text","id":"keep1","text":"b"}]},)"
+                   R"({"kind":"dialog","id":"d2","children":[{"kind":"text","id":"hint",)"} +
+               (secondSince ? R"("since":"1.0",)" : "") +
+               R"("text":"c"},{"kind":"text","id":"keep2","text":"d"}]}]}})";
+    };
+    auto const changes = changesOf(base, layout(true));
+    REQUIRE(changes.removed.size() == 1);
+    CHECK(changes.removed.front().key == "hint");
+
+    morph::ui::LayoutChoices drop;
+    drop.removed.emplace("hint", RemovedChoice::Drop);
+    std::string const dropped = applied(base, layout(true), drop);
+    CHECK(childIds(dropped, "/view/children/0") == std::vector<std::string>{"keep1"});
+    CHECK(childIds(dropped, "/view/children/1") == std::vector<std::string>{"keep2"});
+
+    // Only an element with a `since` is the base's: a person's own element of the same id in another scope stays.
+    std::string const own = applied(base, layout(false), drop);
+    CHECK(childIds(own, "/view/children/0") == std::vector<std::string>{"keep1"});
+    CHECK(childIds(own, "/view/children/1") == std::vector<std::string>{"hint", "keep2"});
+
+    std::string const kept = applied(base, layout(true), {});
+    CHECK(childIds(kept, "/view/children/0") == std::vector<std::string>{"hint", "keep1"});
+    CHECK(childIds(kept, "/view/children/1") == std::vector<std::string>{"hint", "keep2"});
+}
+
+// Mutation: find a dropped overlay through the first form of its action (the second form's overlay throws
+// std::out_of_range out of a function that answers std::expected).
+TEST_CASE("custom screen versions: a dropped overlay of id-less forms of one action leaves each form that had it",
+          "[ui][custom-screens][versions]") {
+    std::string const base = R"({"vocab":"ui/1","id":"b","view":{"kind":"text","id":"t","text":"x"}})";
+    auto const layout = [](bool first, bool second) {
+        auto const form = [](bool overlaid) {
+            return std::string{R"({"kind":"form","model":"sample","action":"Save")"} +
+                   (overlaid ? R"(,"fields":{"oldField":{"hidden":true}}})" : "}");
+        };
+        return std::string{R"({"vocab":"ui/1","id":"custom:x","models":{"sample":{"type":"S"}},)"
+                           R"("view":{"kind":"column","id":"main","children":[)"} +
+               form(first) + "," + form(second) + "]}}";
+    };
+    for (auto const& [first, second] : {std::pair{false, true}, std::pair{true, false}, std::pair{true, true}}) {
+        CAPTURE(first, second);
+        auto const changes = changesOf(base, layout(first, second));
+        REQUIRE(changes.removed.size() == 1);
+        CHECK(changes.removed.front().key == "Save/oldField");
+        morph::ui::LayoutChoices drop;
+        drop.removed.emplace("Save/oldField", RemovedChoice::Drop);
+        std::string const dropped = outcomeOf(base, layout(first, second), drop);
+        REQUIRE_FALSE(dropped.starts_with("threw: "));
+        REQUIRE_FALSE(dropped.starts_with("refused: "));
+        CHECK_FALSE(overlays(dropped, "/view/children/0", "oldField"));
+        CHECK_FALSE(overlays(dropped, "/view/children/1", "oldField"));
+        std::string const kept = outcomeOf(base, layout(first, second), {});
+        REQUIRE_FALSE(kept.starts_with("threw: "));
+        CHECK(overlays(kept, "/view/children/0", "oldField") == first);
+        CHECK(overlays(kept, "/view/children/1", "oldField") == second);
+    }
 }

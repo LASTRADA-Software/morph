@@ -107,7 +107,9 @@ It is built over the interpreter's `Session` and `Dispatcher`, and `DocumentScre
 - **`identityOf`** evaluates the document's `identity` over the params alone, without mounting, and answers its
   canonical JSON text. A screen with no `identity`, one whose `identity` reads anything but params (state, a query,
   the session), and one whose identity is `null` answer `std::nullopt`: their identity is known only once mounted,
-  through the handle.
+  through the handle. A declared optional param the params lack reads as `null`, as the mount binds it, so the
+  answer agrees with the mounted screen's whether that param is given, `null` or absent; a required param they lack
+  makes the identity unknown (`std::nullopt`). A `prefetch` reads an absent param as unknown either way.
 - **`identityKey(identity)`** is that canonical text for a value (`std::nullopt` for `null`), so
   `identityOf(id, params) == identityKey(handle.identity().peek())` is how a shell of its own decides whether a
   mounted screen is the one those params would open. `sameIdentity(a, b)` compares two identities by their keys;
@@ -235,7 +237,7 @@ declaration order.
 |---|---|
 | `int` | decimal |
 | `bool` | `true` / `false` |
-| `decimal` | `num/den@dp`: the canonical fraction and the places |
+| `decimal` | `num/den@dp`: the canonical fraction and the places; an `int`, which the type admits, as `n/1@0` |
 | `key` | `i:<int64>` or `s:<text>` |
 | `string` | percent-encoded: every byte but RFC 3986's unreserved characters |
 
@@ -246,7 +248,9 @@ declaration order.
   `route <text>: <reason>`: an unknown screen, a param the screen does not declare or gives twice, a value that does
   not parse as its type (including a truncated or non-hexadecimal escape, a zero denominator, places past
   `kMaxDecimalPlaces`), and a missing required param.
-- `parseRoute(routeOf(id, p)) == p` for every representable instance.
+- Every value a param's declared type admits has a route; only a type with no route form refuses one.
+- `parseRoute(routeOf(id, p)) == p` for every representable instance, except that an `int` in a `decimal` param reads
+  back as the `decimal` that holds it exactly. `routeOf` of what `parseRoute` read is always the route it read.
 
 ## Route history
 
@@ -262,9 +266,10 @@ the browser's on WebAssembly, where the route is the page's fragment, `#/<route>
   started on, so the first screen adds no step back to an empty page. A later one adds an entry, unless the route is
   the current entry's. A screen with no route (a param with no route form) leaves the history as it is.
 - **A move back or forward** calls `open(route)`, which shows the route's screen, or the start screen for a route the
-  session cannot open, before it returns. The first screen it shows replaces the moved-to entry, so a refused route
-  does not stay in the history. A screen shown after that, such as a redirect, adds an entry. `open` may destroy the
-  `RouteHistory`.
+  session cannot open, before it returns or later, once what the screen needs (a fetched custom screen) has arrived.
+  The first screen with a route shown after the move, inside `open` or after it returns, replaces the moved-to entry,
+  so a refused route does not stay in the history. A screen shown after that, such as a redirect, adds an entry.
+  `open` may destroy the `RouteHistory`.
 - **A screen with no route** (`shown("")`) leaves the history as it is. After a move back or forward, the next screen
   with a route then replaces the moved-to entry.
 - **Destroying a `RouteHistory`** leaves its callback in the history, where it does nothing. It does not clear it,

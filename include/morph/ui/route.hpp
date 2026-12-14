@@ -152,6 +152,10 @@ namespace detail::route {
                 return std::to_string(number->value.numerator) + "/" + std::to_string(number->value.denominator) +
                        "@" + std::to_string(number->value.decimalPlaces.value);
             }
+            // An int is a decimal the param admits: its text is the decimal that holds it exactly, no places.
+            if (std::int64_t const* const number = value.asInt()) {
+                return std::to_string(*number) + "/1@0";
+            }
             return std::nullopt;
         case TypeKind::Key:
             if (std::int64_t const* const number = value.asInt()) {
@@ -237,9 +241,10 @@ namespace detail::route {
 ///        in declaration order, as `name=value` joined by `&` after a `?`.
 ///
 /// A param's value is the canonical text of its declared type: an `int` in decimal, a `bool` as `true` or `false`, a
-/// `decimal` as `num/den@dp` (the canonical fraction and the places), a `key` as `i:<int64>` or `s:<text>`, and a
-/// `string` percent-encoded (every byte but RFC 3986's unreserved characters). A null or absent optional is left
-/// out. `quantity`, `timestamp`, list and record params have no route form.
+/// `decimal` as `num/den@dp` (the canonical fraction and the places; an `int` in a `decimal` param as `n/1@0`), a
+/// `key` as `i:<int64>` or `s:<text>`, and a `string` percent-encoded (every byte but RFC 3986's unreserved
+/// characters). A null or absent optional is left out. `quantity`, `timestamp`, list and record params have no route
+/// form.
 /// @param screen   The screen id.
 /// @param declared The screen's declared params (`Document::params`), in order.
 /// @param params   The params of this instance.

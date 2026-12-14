@@ -309,3 +309,37 @@ TEST_CASE("cov h navigator: a module and group with no name list their entries w
     CHECK(h.navigator->choose({1}));
     CHECK(h.opened == std::vector<std::string>{"x.two"});
 }
+
+// Mutation: rename only the entries that show a badge when relabelling (a cleared one keeps the old title).
+TEST_CASE("navigator: relabel renames an entry whose badge was never set, is shown, or was cleared",
+          "[ui][navigator]") {
+    RecordingBackend backend;
+    bool german = false;
+    NavigatorOptions options;
+    options.entries = {entry("a.never", "A", "First"), entry("a.shown", "A", "First"),
+                       entry("a.cleared", "A", "First")};
+    options.titles = [&german](CatalogEntry const& listed) {
+        return std::vector<std::string>{(german ? "Neu " : "New ") + listed.id};
+    };
+    Navigator navigator{backend, nullptr, std::move(options)};
+    auto const button = [&backend](std::string const& id) {
+        auto const found = backend.find("Button", "testId", "nav_" + id);
+        REQUIRE(found.has_value());
+        return *found;
+    };
+    CHECK(navigator.setBadge("a.shown", NavigatorBadge{.text = "4", .tone = morph::ui::Tone::Warn}));
+    CHECK(navigator.setBadge("a.cleared", NavigatorBadge{.text = "2", .tone = morph::ui::Tone::Info}));
+    CHECK(navigator.setBadge("a.cleared", std::nullopt));
+    CHECK(backend.prop(button("a.cleared"), "a11yName") == "New a.cleared");
+
+    german = true;
+    navigator.relabel();
+    for (std::string const id : {"a.never", "a.shown", "a.cleared"}) {
+        CAPTURE(id);
+        CHECK(backend.prop(button(id), "label") == "Neu " + id);
+    }
+    std::string const never = backend.prop(button("a.never"), "a11yName");
+    CHECK((never.empty() || never == "Neu a.never"));
+    CHECK(backend.prop(button("a.shown"), "a11yName") == "Neu a.shown, 4");
+    CHECK(backend.prop(button("a.cleared"), "a11yName") == "Neu a.cleared");
+}

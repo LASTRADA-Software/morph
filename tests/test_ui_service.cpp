@@ -15,6 +15,7 @@
 #include <morph/ui/bundle.hpp>
 #include <morph/ui/chat/panel.hpp>
 #include <morph/ui/service.hpp>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -651,4 +652,42 @@ TEST_CASE("ServedBundle keeps the catalog its documents were loaded with", "[ui-
     CHECK(info->modelType == "Lims_Sample");
     REQUIRE(bundle->catalog.model);
     CHECK(bundle->catalog.model("Lims_Sample").has_value());
+}
+
+// Mutation: record a model table as its model with the node's (absent) action (the bundle names an empty action and
+// lacks Table.<id>, so the screen does not load with the served facts).
+TEST_CASE("ui service: a model table's two actions are served, and the screen loads with the served facts",
+          "[ui][service]") {
+    morph::ui::Catalog catalog = uiservice::facts();
+    catalog.action = [inner = catalog.action](std::string_view id) -> std::optional<morph::ui::ActionInfo> {
+        if (id == "Table.samples" || id == "Table.samples.describe") {
+            morph::ui::ActionInfo info;
+            info.modelType = "Lims_Sample";
+            return info;
+        }
+        return inner(id);
+    };
+    UiRegistry registry = uiservice::registry(catalog);
+    std::string const screen = R"({"vocab":"ui/1","id":"lims.grid","models":{"sample":{"type":"Lims_Sample"}},)"
+                               R"("view":{"kind":"table","id":"grid","model":"sample","table":"samples"}})";
+    REQUIRE(refused(registry.addScreen(entry("lims.grid"), screen)) == "<accepted>");
+    auto const built = registry.build();
+    REQUIRE(built);
+    auto const served = std::ranges::find((*built)->screens, std::string{"lims.grid"},
+                                          [](morph::ui::ServedScreen const& one) { return one.entry.id; });
+    REQUIRE(served != (*built)->screens.end());
+    std::string named;
+    for (auto const& ref : served->actions) {
+        named += "{" + ref.modelType + "," + ref.action + "}";
+    }
+    CHECK(named == "{Lims_Sample,Table.samples}{Lims_Sample,Table.samples.describe}");
+    REQUIRE((*built)->actions.has_value());
+    CHECK((*built)->actions->contains("Table.samples"));
+    CHECK((*built)->actions->contains("Table.samples.describe"));
+    CHECK_FALSE((*built)->actions->contains(""));
+    morph::ui::CatalogReply reply;
+    reply.models = (*built)->models;
+    reply.actions = (*built)->actions;
+    auto const onClient = morph::ui::loadDocumentText(screen, morph::ui::LoadOptions{.catalog = reply.facts()});
+    CHECK((onClient.has_value() ? std::string{"<loaded>"} : onClient.error().reason) == "<loaded>");
 }

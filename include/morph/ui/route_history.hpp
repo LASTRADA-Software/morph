@@ -60,34 +60,26 @@ public:
 /// The shell opens `initial()` first, when it can, and calls `shown` after it mounts each screen. The first `shown`
 /// replaces the entry the history started on, so opening the first screen does not add a step back to an empty page;
 /// each later call adds an entry, unless the route is already the current entry's. Moving back or forward calls
-/// `open`, which shows the route's screen, or the start screen when the route cannot be opened, before it returns.
-/// The first screen it shows replaces the entry instead of adding one, so a refused route is not left in the history;
-/// a screen shown after that, such as a redirect, adds an entry as it would anywhere else.
+/// `open`, which shows the route's screen, or the start screen when the route cannot be opened, before it returns or
+/// later, once what the screen needs has arrived. The first screen with a route shown after the move, inside `open`
+/// or after it, replaces the entry instead of adding one, so a refused route is not left in the history; a screen
+/// shown after that, such as a redirect, adds an entry as it would anywhere else.
 class RouteHistory {
 public:
     /// @brief A history over @p history, which it keeps and follows from now on.
     /// @param history The history. Borrowed: it outlives this.
-    /// @param open    Shows the screen of a route the user moved to, calling `shown` before it returns. It may destroy
-    ///                this.
+    /// @param open    Shows the screen of a route the user moved to, calling `shown` for it before it returns or
+    ///                later. It may destroy this.
     RouteHistory(IHistory& history, std::function<void(std::string const& route)> open)
         : _history{&history}, _open{std::move(open)}, _initial{history.current()} {
         _history->onPop([this, alive = std::weak_ptr<bool const>{_alive}](std::string const& route) {
             if (alive.expired()) {
                 return;
             }
-            bool const outer = std::exchange(_replaceNext, true);
-            auto const restore = [&] {
-                if (!alive.expired()) {
-                    _replaceNext = outer;
-                }
-            };
-            try {
-                _open(route);
-            } catch (...) {
-                restore();
-                throw;
-            }
-            restore();
+            // Left set until a screen with a route consumes it, not only while `open` runs: a shell may show the
+            // screen once a fetch answers, or show a screen with no route first.
+            _replaceNext = true;
+            _open(route);
         });
     }
 

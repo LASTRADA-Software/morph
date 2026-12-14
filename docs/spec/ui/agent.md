@@ -29,7 +29,10 @@ to them, and every GUI watching what they change is told. The design is spec 8 Â
 | `serveStdio(adapter, owner, in, out)` | MCP's stdio transport over newline-delimited streams |
 | `serveStdioOnOwner(adapter, owner, in, out)` | The same, for an owner another thread runs |
 
-`handle` answers `initialize`, `ping`, `tools/list` and `tools/call`. Any other request is refused with error
+`handle` answers `initialize`, `ping`, `tools/list` and `tools/call`. `initialize` negotiates MCP's protocol
+revision: it answers the `protocolVersion` the client asked for when the adapter speaks it
+(`kMcpProtocolVersions`: `2025-06-18`), and its newest otherwise, an absent or non-string version included, so a
+client is never told it got a revision the adapter does not speak. Any other request is refused with error
 `-32601` (`kMcpMethodNotFound`). A message that is not JSON is `-32700`; one with no `method` is `-32600`; a
 `tools/call` the adapter cannot use (no tool name, arguments that are not an object, a tool the catalog does not
 know, a keyed tool without its instance) is `-32602`. A notification, which carries no `id`, gets no reply,

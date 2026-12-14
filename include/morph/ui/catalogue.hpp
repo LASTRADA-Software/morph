@@ -379,7 +379,8 @@ struct TitleParts {
 ///        against.
 ///
 /// With @p catalogues, a message reference is `textInEveryLocale` of its key and fallback (the entry's id when it
-/// has none). Without, the one title is a string title as is, else a reference's fallback, else the entry's id.
+/// has none). Without, the one title is a string title as is, else a reference's fallback formatted in `en` as
+/// `catalogTitle` formats it, else the entry's id.
 /// @param entry      The entry.
 /// @param catalogues The message catalogues, or null for none.
 /// @return The titles; never empty.
@@ -392,7 +393,10 @@ struct TitleParts {
     if (parts.key && catalogues != nullptr) {
         return textInEveryLocale(*catalogues, *parts.key, parts.fallback.value_or(entry.id));
     }
-    return {parts.fallback.value_or(entry.id)};
+    if (parts.fallback) {
+        return {detail::catalogue::formatPattern(*parts.fallback, "en").value_or(*parts.fallback)};
+    }
+    return {entry.id};
 }
 
 /// @brief A catalog entry's titles with the one in @p locale first: what a navigator shows and searches.

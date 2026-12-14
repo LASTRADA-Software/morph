@@ -252,7 +252,10 @@ action the base only runs on a press. The triggers are:
 - the lifecycle keys `onMount`, `onUnmount`, `onBackendChange`, `onClose` and `onSave`;
 - watches;
 - a form whose `submit` is not `"explicit"`;
-- a delivered or host component's `on` events, whose own code decides when they fire.
+- a delivered or host component's `on` events, whose own code decides when they fire;
+- a fixed grid's (a `table` with `layoutRows`) `onSelectionChange`, which runs after every change of its selection,
+  a `set` of the bound `selection` the document makes itself included. A table over rows or a model's table runs it on
+  a person's gesture only, a press.
 
 What runs a command-list key is a table in `custom_screen_checks.cpp` (`detail::eventKeys`) that lists every such key
 of every node and part kind of the element table: a press, a chosen file (`filePicker`'s `onPick`, `dropZone`'s
@@ -349,9 +352,12 @@ version is below the base's) and `needsAttention()` (something is removed).
   field. A field with an overlay was decided already; a form the copy dropped shows nothing to decide.
 - **Removed elements:** each element of the copy that carries a `since` and whose id the base no longer has. An element
   a person adds carries none, so it is never taken for one the base removed; an element of the base that may be
-  removed in a later release is given a `since`.
+  removed in a later release is given a `since`. An id is unique per scope, so elements in several scopes (two
+  dialogs) may share it: they are one removal, listed once, and stand for every element of that id that carries a
+  `since`.
 - **Removed fields:** each field overlay of a copy's form that names a field its action's schema no longer has. A
-  form whose action the lookup does not know is not compared.
+  form whose action the lookup does not know is not compared. Forms without ids of one action share a key: their
+  overlays of one field are one removal, listed once, that stands for the overlay of each form that has it.
 - **Keys.** Each item has a `key` a choice names it by: an element's id, or `<form>/<field>`, where `<form>` is the
   form's id, or its action for a form without one.
 
@@ -361,8 +367,9 @@ loader's refusal.
 **The update.** `applyLayoutChoices(base, baseSchemas, layout, choices)` takes the person's choice per item
 (`LayoutChoices`, by key) and answers the updated copy:
 
-1. Each removal chosen `Drop` is removed: an element from wherever it sits, a field's overlay from its form's `fields`.
-   A removal with no choice is kept.
+1. Each removal chosen `Drop` is removed at every place it stands for, each found by the walk that listed it: an
+   element from wherever it sits, a field's overlay from its form's `fields`. Nothing else is removed, and no choice
+   makes the update throw: every failure is a `Refusal`. A removal with no choice is kept.
 2. Each field addition not chosen `TakeOver` gets `"omit": true` in its form's `fields` (created when the form has
    none). An addition with no choice is left out, so the copy changes only where the person said. A field taken over
    needs nothing: the form shows every field its schema has.
@@ -515,6 +522,8 @@ reactive, so a view's bindings follow `drafted`, `saving`, `message`, `offered` 
   holds the draft of the generation it was asked under, and tells how it ended otherwise. A check's answer is
   `Dropped`, and mounts nothing, when the tab's draft changed meanwhile (an assistant's proposal, a discard) or the
   view dropped its answers with `dropSourceAnswers`, as the chrome does when its source view closes or is replaced.
+  A discard that first fetches the stored document, or waits for its posted remount, discards only the draft it was
+  asked about: a proposal or preview mounted meanwhile stays.
   Answers asked under a workspace that `attach` has since replaced, or after the controller is gone, do nothing.
 
 **`CustomScreenChrome`** is the window chrome a shell mounts at the top of each document screen's page

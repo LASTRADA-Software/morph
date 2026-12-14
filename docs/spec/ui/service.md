@@ -127,7 +127,9 @@ For each registered entry, in registration order:
    `available: false, reason: "denied"` when it is `disable`.
 
 - `permitted` is every action any served document names — a query, a mutation or a model-bound node such as a
-  `form`, at any scope, and the app document's — that the principal may run. `{"can": …}` reads it.
+  `form`, at any scope, and the app document's — that the principal may run. A model's table (`model` and `table`)
+  names its two actions, `Table.<table>` and `Table.<table>.describe`, so a screen with one loads with the served
+  facts; no node names an empty action. `{"can": …}` reads it.
 - `models` and `actions` carry the `ui::Catalog` facts (`ModelInfo`, `ActionInfo`) the registry's catalog gave,
   for the documents the principal may fetch: the app document, and every listed screen that is available or
   public. They are absent when the registry had no lookup, which leaves the client's lookup empty and skips its
@@ -356,9 +358,13 @@ an `IFileStore` (`ui/file_store.hpp`); without one, `ui-file` is an unknown kind
   issues a new one for each render gives a client nothing to reuse; only one that reuses a reference for unchanged
   bytes saves the transfer. A store also never frees a file it issued, and the interpreter's `InterpreterHost::fetchFile`
   reads it by reference through `FileTransfer::download`.
-- **`MemoryFileStore`** bounds a file (`maxFileBytes`) and a principal (`maxBytesPerPrincipal`, counting the sizes of
-  its uploads in progress), and drops an upload that goes `uploadTtl` without a chunk. It is thread-safe: the service
-  calls it on the server strand while an application issues references from its models' strands.
+- **`MemoryFileStore`** bounds a file (`maxFileBytes`, and `maxDescriptionBytes`, 1024 by default, for its name and
+  type together) and a principal (`maxBytesPerPrincipal`, counting the sizes of its uploads in progress, and
+  `maxFilesPerPrincipal`, 4096 by default, its files and uploads in progress, so zero-byte files count too), and drops
+  an upload that goes `uploadTtl` without a chunk. Each bound is inclusive and checked before anything is stored: a
+  description past it is `TooLarge`, a file past either principal bound `OverQuota`, and a refused call keeps
+  nothing. It is thread-safe: the service calls it on the server strand while an application issues references from
+  its models' strands.
 - **The client.** `FileTransfer(exchange, session)` uploads bytes (`upload(info, bytes, model, action, progress,
   done)`) and downloads a reference (`download(ref, progress, done)`), one chunk in flight, with progress after each.
   Reading the file the user picked is the platform's: a host's `InterpreterHost::uploadFor` reads it, then hands the
