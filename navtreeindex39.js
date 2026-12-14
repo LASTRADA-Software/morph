@@ -1,5 +1,10 @@
 var NAVTREEINDEX39 =
 {
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#affc48c89c1ec32cf437d7bbcb72a747d":[3,0,0,29,384,15],
+"d9/d1e/structmorph_1_1ui_1_1chat_1_1TranscriptionInput.html":[3,0,0,29,1,40],
+"d9/d1e/structmorph_1_1ui_1_1chat_1_1TranscriptionInput.html#a2ae2612a13323e93f38971395f8aeb8e":[3,0,0,29,1,40,0],
+"d9/d1e/structmorph_1_1ui_1_1chat_1_1TranscriptionInput.html#a4a7a6efa8ee026503fa9e027cd02b23b":[3,0,0,29,1,40,2],
+"d9/d1e/structmorph_1_1ui_1_1chat_1_1TranscriptionInput.html#a8022f347aba98cf6615b9d6684f0ace4":[3,0,0,29,1,40,1],
 "d9/d20/structmorph_1_1ui_1_1detail_1_1StoredStateUsage.html":[1,0,0,1,0,56],
 "d9/d20/structmorph_1_1ui_1_1detail_1_1StoredStateUsage.html":[3,0,0,29,2,58],
 "d9/d20/structmorph_1_1ui_1_1detail_1_1StoredStateUsage.html#ad61950a49d29f2ec7f4cbdcb7a3d67a3":[1,0,0,1,0,56,0],
@@ -244,10 +249,5 @@ var NAVTREEINDEX39 =
 "d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a99a24cd1273712ddf83444e19f9b9713":[1,0,0,1,190,3],
 "d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a99a24cd1273712ddf83444e19f9b9713":[3,0,0,29,191,3],
 "d9/d65/structmorph_1_1ui_1_1GroupDraft.html#abf8974005a02ba71c3f97805c152abe9":[1,0,0,1,190,1],
-"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#abf8974005a02ba71c3f97805c152abe9":[3,0,0,29,191,1],
-"d9/d66/classmorph_1_1ui_1_1TreeWidget.html":[1,0,0,1,497],
-"d9/d66/classmorph_1_1ui_1_1TreeWidget.html":[3,0,0,29,498],
-"d9/d66/classmorph_1_1ui_1_1TreeWidget.html#a017720767a198fdddea5d970903ab4f1":[1,0,0,1,497,0],
-"d9/d66/classmorph_1_1ui_1_1TreeWidget.html#a017720767a198fdddea5d970903ab4f1":[3,0,0,29,498,0],
-"d9/d66/classmorph_1_1ui_1_1TreeWidget.html#a17d8ce8950de7f01f45b40afcb8f5a7f":[1,0,0,1,497,1]
+"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#abf8974005a02ba71c3f97805c152abe9":[3,0,0,29,191,1]
 };

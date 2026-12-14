@@ -1,5 +1,10 @@
 var NAVTREEINDEX48 =
 {
+"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ab3282191657184a1b0020b2a7ad5e941":[3,0,0,29,292,5],
+"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ad5e1201d2c10117ca204eafd13d8a5e0":[1,0,0,1,291,2],
+"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ad5e1201d2c10117ca204eafd13d8a5e0":[3,0,0,29,292,2],
+"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ae15b702c7ba9dde8cd0d9b5e3d98cf96":[1,0,0,1,291,10],
+"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ae15b702c7ba9dde8cd0d9b5e3d98cf96":[3,0,0,29,292,10],
 "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#af3b37ac9af77e89c711116c71d4dedef":[1,0,0,1,291,3],
 "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#af3b37ac9af77e89c711116c71d4dedef":[3,0,0,29,292,3],
 "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#af8190d8b1df4a5623eb379e0b09595ec":[1,0,0,1,291,11],
@@ -244,10 +249,5 @@ var NAVTREEINDEX48 =
 "db/de4/structmorph_1_1ui_1_1AccentedCell.html#a9bd137a8ef47c6d1891a05be077bba52":[3,0,0,29,4,1],
 "db/de6/json__write_8hpp.html":[4,0,0,16,1],
 "db/de6/json__write_8hpp_source.html":[4,0,0,16,1],
-"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html":[1,0,0,1,391],
-"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html":[3,0,0,29,392],
-"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a04b0e75f4213b11cb5a7ac0e0e7518c5":[1,0,0,1,391,7],
-"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a04b0e75f4213b11cb5a7ac0e0e7518c5":[3,0,0,29,392,7],
-"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a0acc78313d31019428d7defc0f55de6f":[1,0,0,1,391,4],
-"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a0acc78313d31019428d7defc0f55de6f":[3,0,0,29,392,4]
+"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html":[1,0,0,1,391]
 };

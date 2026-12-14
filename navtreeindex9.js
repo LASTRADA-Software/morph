@@ -1,5 +1,6 @@
 var NAVTREEINDEX9 =
 {
+"d2/d6f/structmorph_1_1ui_1_1CellAccent.html#a0c5147e84f562a7d7ea223c16e4fe34a":[1,0,0,1,38,1],
 "d2/d6f/structmorph_1_1ui_1_1CellAccent.html#a0c5147e84f562a7d7ea223c16e4fe34a":[3,0,0,29,39,1],
 "d2/d6f/structmorph_1_1ui_1_1CellAccent.html#a8de876bb35e7a57c73a44673365b1673":[1,0,0,1,38,0],
 "d2/d6f/structmorph_1_1ui_1_1CellAccent.html#a8de876bb35e7a57c73a44673365b1673":[3,0,0,29,39,0],
@@ -47,12 +48,12 @@ var NAVTREEINDEX9 =
 "d2/d76/structmorph_1_1ui_1_1ShellModelOptions.html#ae7efbd21db3c90003f0ee3accb648c79":[1,0,0,1,384,8],
 "d2/d76/structmorph_1_1ui_1_1ShellModelOptions.html#ae7efbd21db3c90003f0ee3accb648c79":[3,0,0,29,385,8],
 "d2/d7a/tour__registry_8hpp.html":[4,0,0,15,73],
-"d2/d7a/tour__registry_8hpp.html#a14ff169fac333455e2a3679b12c6c82c":[1,0,0,1,1063],
-"d2/d7a/tour__registry_8hpp.html#a625645acc45979d4d7692c7de3467c18":[1,0,0,1,882],
-"d2/d7a/tour__registry_8hpp.html#a72f632542c9479002412075b64d61ca0":[1,0,0,1,1064],
-"d2/d7a/tour__registry_8hpp.html#aa2a5502679a51f8152d3e1007e734330":[1,0,0,1,881],
-"d2/d7a/tour__registry_8hpp.html#abe38d01cb3b9f46abb501a27c8b215de":[1,0,0,1,883],
-"d2/d7a/tour__registry_8hpp.html#afe07ed8bb0add400e124b01d1a8cc2e5":[1,0,0,1,1065],
+"d2/d7a/tour__registry_8hpp.html#a14ff169fac333455e2a3679b12c6c82c":[1,0,0,1,1065],
+"d2/d7a/tour__registry_8hpp.html#a625645acc45979d4d7692c7de3467c18":[1,0,0,1,883],
+"d2/d7a/tour__registry_8hpp.html#a72f632542c9479002412075b64d61ca0":[1,0,0,1,1066],
+"d2/d7a/tour__registry_8hpp.html#aa2a5502679a51f8152d3e1007e734330":[1,0,0,1,882],
+"d2/d7a/tour__registry_8hpp.html#abe38d01cb3b9f46abb501a27c8b215de":[1,0,0,1,884],
+"d2/d7a/tour__registry_8hpp.html#afe07ed8bb0add400e124b01d1a8cc2e5":[1,0,0,1,1067],
 "d2/d7a/tour__registry_8hpp_source.html":[4,0,0,15,73],
 "d2/d7e/structmorph_1_1ui_1_1FileInfo.html":[1,0,0,1,150],
 "d2/d7e/structmorph_1_1ui_1_1FileInfo.html":[3,0,0,29,151],
@@ -248,6 +249,5 @@ var NAVTREEINDEX9 =
 "d2/d9f/structmorph_1_1ui_1_1GridFocus.html#a12407b5313f674d02c64f3fe2c3f8635":[1,0,0,1,184,2],
 "d2/d9f/structmorph_1_1ui_1_1GridFocus.html#a12407b5313f674d02c64f3fe2c3f8635":[3,0,0,29,185,2],
 "d2/d9f/structmorph_1_1ui_1_1GridFocus.html#a8aae3c5d34a3e9296d58479cb63ab3a4":[1,0,0,1,184,1],
-"d2/d9f/structmorph_1_1ui_1_1GridFocus.html#a8aae3c5d34a3e9296d58479cb63ab3a4":[3,0,0,29,185,1],
-"d2/d9f/structmorph_1_1ui_1_1GridFocus.html#ae8f867d133bc5bc54b0d62058d0376f2":[1,0,0,1,184,3]
+"d2/d9f/structmorph_1_1ui_1_1GridFocus.html#a8aae3c5d34a3e9296d58479cb63ab3a4":[3,0,0,29,185,1]
 };

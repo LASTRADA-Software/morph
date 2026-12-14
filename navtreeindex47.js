@@ -1,5 +1,10 @@
 var NAVTREEINDEX47 =
 {
+"db/d4c/structmorph_1_1ui_1_1FormatContext.html":[3,0,0,29,172],
+"db/d4c/structmorph_1_1ui_1_1FormatContext.html#a1f53181cc9f4e3d350ac475fd489dba3":[1,0,0,1,171,7],
+"db/d4c/structmorph_1_1ui_1_1FormatContext.html#a1f53181cc9f4e3d350ac475fd489dba3":[3,0,0,29,172,7],
+"db/d4c/structmorph_1_1ui_1_1FormatContext.html#a80461eca883dc3f4cb8cb808c24e8368":[1,0,0,1,171,5],
+"db/d4c/structmorph_1_1ui_1_1FormatContext.html#a80461eca883dc3f4cb8cb808c24e8368":[3,0,0,29,172,5],
 "db/d4c/structmorph_1_1ui_1_1FormatContext.html#a8543ebe7f842ee3648a1550ef01b50a2":[1,0,0,1,171,1],
 "db/d4c/structmorph_1_1ui_1_1FormatContext.html#a8543ebe7f842ee3648a1550ef01b50a2":[3,0,0,29,172,1],
 "db/d4c/structmorph_1_1ui_1_1FormatContext.html#a9c93ea5a4e6080bb01c61c2e8e03ebe9":[1,0,0,1,171,2],
@@ -29,8 +34,8 @@ var NAVTREEINDEX47 =
 "db/d4f/classmorph_1_1views_1_1ViewRegistry.html#a1f9bd5ae1bf3f03177b847f9a17273ee":[3,0,0,32,6,2],
 "db/d4f/classmorph_1_1views_1_1ViewRegistry.html#a7672b4ae83c805a6c5523326feedfb28":[3,0,0,32,6,1],
 "db/d4f/shell__frame_8hpp.html":[4,0,0,15,56],
-"db/d4f/shell__frame_8hpp.html#a35000947d720281d2f0dc83b0bc30c32":[1,0,0,1,1040],
-"db/d4f/shell__frame_8hpp.html#a56394a50f4de1265e6b77d37e276e9d7":[1,0,0,1,1039],
+"db/d4f/shell__frame_8hpp.html#a35000947d720281d2f0dc83b0bc30c32":[1,0,0,1,1042],
+"db/d4f/shell__frame_8hpp.html#a56394a50f4de1265e6b77d37e276e9d7":[1,0,0,1,1041],
 "db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79":[1,0,0,1,619],
 "db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79a6adf97f83acf6453d4a6a4b1070f3754":[1,0,0,1,619,0],
 "db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79a6adf97f83acf6453d4a6a4b1070f3754":[4,0,0,15,56,2,0],
@@ -38,7 +43,7 @@ var NAVTREEINDEX47 =
 "db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79a6b73ad372508225645eb96a2e505a602":[4,0,0,15,56,2,2],
 "db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79a83f14e7c6d49f6bdb20203464d5a8f47":[1,0,0,1,619,1],
 "db/d4f/shell__frame_8hpp.html#aa1bb3f4b9e6e3e5569701df3b781ac79a83f14e7c6d49f6bdb20203464d5a8f47":[4,0,0,15,56,2,1],
-"db/d4f/shell__frame_8hpp.html#af30fd407fc56d3ebb11309ba2e1c7cd5":[1,0,0,1,1038],
+"db/d4f/shell__frame_8hpp.html#af30fd407fc56d3ebb11309ba2e1c7cd5":[1,0,0,1,1040],
 "db/d4f/shell__frame_8hpp_source.html":[4,0,0,15,56],
 "db/d4f/structmorph_1_1ui_1_1LoadedBundle.html":[1,0,0,1,240],
 "db/d4f/structmorph_1_1ui_1_1LoadedBundle.html":[3,0,0,29,241],
@@ -244,10 +249,5 @@ var NAVTREEINDEX47 =
 "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#aa0673636bbf44799195501cdef59ad81":[3,0,0,29,292,7],
 "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#aa0a2057b11c31fd806429782daf50d92":[1,0,0,1,291,9],
 "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#aa0a2057b11c31fd806429782daf50d92":[3,0,0,29,292,9],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ab3282191657184a1b0020b2a7ad5e941":[1,0,0,1,291,5],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ab3282191657184a1b0020b2a7ad5e941":[3,0,0,29,292,5],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ad5e1201d2c10117ca204eafd13d8a5e0":[1,0,0,1,291,2],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ad5e1201d2c10117ca204eafd13d8a5e0":[3,0,0,29,292,2],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ae15b702c7ba9dde8cd0d9b5e3d98cf96":[1,0,0,1,291,10],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ae15b702c7ba9dde8cd0d9b5e3d98cf96":[3,0,0,29,292,10]
+"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ab3282191657184a1b0020b2a7ad5e941":[1,0,0,1,291,5]
 };

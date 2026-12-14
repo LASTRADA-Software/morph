@@ -1,5 +1,10 @@
 var NAVTREEINDEX36 =
 {
+"d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a22e0f465b41eda4e8577156dba5c4e29":[3,0,0,29,0,11,9],
+"d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a322efa3139d79df5c256c37902bcf819":[3,0,0,29,0,11,3],
+"d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a39fcbeb0acaa77a9cdf718318cfbc0c4":[3,0,0,29,0,11,0],
+"d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a4c44773005e7ae9c54a1ceef2b8752bd":[3,0,0,29,0,11,5],
+"d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a5d9befff757d8a0df83cd4ab5e078912":[3,0,0,29,0,11,2],
 "d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a90df482d9b09be6232bb65a321eaccb4":[3,0,0,29,0,11,4],
 "d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#aa01493688c60ad009d3a95bde27a4d7c":[3,0,0,29,0,11,7],
 "d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#ad4048c012626415256a62ddcb2722589":[3,0,0,29,0,11,6],
@@ -244,10 +249,5 @@ var NAVTREEINDEX36 =
 "d8/d9a/conceptmorph_1_1units_1_1HasUnitBounds.html":[2,0,5,2],
 "d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html":[3,0,0,29,0,73],
 "d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#a22f2c9af0e5ae69b3e160a3d96ae03fd":[3,0,0,29,0,73,9],
-"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#a2c2f04f797ed8de798e7fa1a510f649c":[3,0,0,29,0,73,6],
-"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#a3ac53b05c296aefb35f1e669b7bc0b28":[3,0,0,29,0,73,2],
-"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#aa9e4887dd092e941272e1690cf612e52":[3,0,0,29,0,73,3],
-"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#aab23014e3e87f9e4dfb137e0126b5c99":[3,0,0,29,0,73,5],
-"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#aaff05fec4e99a1ecfcb8c75662d4ff81":[3,0,0,29,0,73,1],
-"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#ad9a03f9d405cce201468299fb3bc99d3":[3,0,0,29,0,73,4]
+"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#a2c2f04f797ed8de798e7fa1a510f649c":[3,0,0,29,0,73,6]
 };

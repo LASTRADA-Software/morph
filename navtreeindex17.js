@@ -1,5 +1,10 @@
 var NAVTREEINDEX17 =
 {
+"d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#aec8bdef725857e4a58d733ce13ea9028":[3,0,0,3,4,17],
+"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html":[1,0,0,1,401],
+"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html":[3,0,0,29,402],
+"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a044859ca2b4076c75ddb899bf9b74361":[1,0,0,1,401,3],
+"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a044859ca2b4076c75ddb899bf9b74361":[3,0,0,29,402,3],
 "d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a3a15bebba06789559a0033ce0755d7c7":[1,0,0,1,401,1],
 "d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a3a15bebba06789559a0033ce0755d7c7":[3,0,0,29,402,1],
 "d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a7e3e607a55aea8a1a4fcaf3b225dbf51":[1,0,0,1,401,2],
@@ -61,7 +66,7 @@ var NAVTREEINDEX17 =
 "d4/d90/structmorph_1_1ui_1_1PrefLoad.html#a89f347dc14ac19eaba5a1b619663e291":[1,0,0,1,316,1],
 "d4/d90/structmorph_1_1ui_1_1PrefLoad.html#a89f347dc14ac19eaba5a1b619663e291":[3,0,0,29,317,1],
 "d4/d95/stretch__columns_8hpp.html":[4,0,0,15,61],
-"d4/d95/stretch__columns_8hpp.html#a57b8510f922c5a45dafba5faa57455b6":[1,0,0,1,816],
+"d4/d95/stretch__columns_8hpp.html#a57b8510f922c5a45dafba5faa57455b6":[1,0,0,1,817],
 "d4/d95/stretch__columns_8hpp_source.html":[4,0,0,15,61],
 "d4/d9b/structmorph_1_1ui_1_1detail_1_1MissingSegment.html":[1,0,0,1,0,35],
 "d4/d9b/structmorph_1_1ui_1_1detail_1_1MissingSegment.html":[3,0,0,29,2,37],
@@ -244,10 +249,5 @@ var NAVTREEINDEX17 =
 "d4/db8/structmorph_1_1ui_1_1GridOptions.html#a887943f07000f23b5f383e7c5dfc8d45":[3,0,0,29,186,8],
 "d4/db8/structmorph_1_1ui_1_1GridOptions.html#a8c829064c88a93c91a9b08f0b463203d":[1,0,0,1,185,6],
 "d4/db8/structmorph_1_1ui_1_1GridOptions.html#a8c829064c88a93c91a9b08f0b463203d":[3,0,0,29,186,6],
-"d4/db8/structmorph_1_1ui_1_1GridOptions.html#a970cec703e2d965a37cacd24f3327499":[1,0,0,1,185,7],
-"d4/db8/structmorph_1_1ui_1_1GridOptions.html#a970cec703e2d965a37cacd24f3327499":[3,0,0,29,186,7],
-"d4/db8/structmorph_1_1ui_1_1GridOptions.html#aa56067660a368f01af6921e97f3788a4":[1,0,0,1,185,5],
-"d4/db8/structmorph_1_1ui_1_1GridOptions.html#aa56067660a368f01af6921e97f3788a4":[3,0,0,29,186,5],
-"d4/db8/structmorph_1_1ui_1_1GridOptions.html#ad4744282e4e1a77047c3d4d1f8e6089e":[1,0,0,1,185,4],
-"d4/db8/structmorph_1_1ui_1_1GridOptions.html#ad4744282e4e1a77047c3d4d1f8e6089e":[3,0,0,29,186,4]
+"d4/db8/structmorph_1_1ui_1_1GridOptions.html#a970cec703e2d965a37cacd24f3327499":[1,0,0,1,185,7]
 };

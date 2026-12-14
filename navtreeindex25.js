@@ -1,7 +1,12 @@
 var NAVTREEINDEX25 =
 {
+"d6/d25/custom__screen__versions_8hpp.html#a376a0f4b335ad2ba3128c23b5d562c2e":[1,0,0,1,713],
+"d6/d25/custom__screen__versions_8hpp.html#a4a3c9022230962e185771a653c17db68":[1,0,0,1,593],
+"d6/d25/custom__screen__versions_8hpp.html#a4a3c9022230962e185771a653c17db68a02bce93bff905887ad2233110bf9c49e":[1,0,0,1,593,1],
+"d6/d25/custom__screen__versions_8hpp.html#a4a3c9022230962e185771a653c17db68a02bce93bff905887ad2233110bf9c49e":[4,0,0,15,21,8,1],
+"d6/d25/custom__screen__versions_8hpp.html#a4a3c9022230962e185771a653c17db68a3e679cff5b3a6f6f8f32aead541a0a12":[1,0,0,1,593,0],
 "d6/d25/custom__screen__versions_8hpp.html#a4a3c9022230962e185771a653c17db68a3e679cff5b3a6f6f8f32aead541a0a12":[4,0,0,15,21,8,0],
-"d6/d25/custom__screen__versions_8hpp.html#a57785a791bbe03308241f0fd35699e68":[1,0,0,1,1001],
+"d6/d25/custom__screen__versions_8hpp.html#a57785a791bbe03308241f0fd35699e68":[1,0,0,1,1003],
 "d6/d25/custom__screen__versions_8hpp.html#a58df7ebdf4f2aef5aa23e4c10889b69e":[1,0,0,1,712],
 "d6/d25/custom__screen__versions_8hpp.html#a773f2e658147cf474c120ccf3d10e2f4":[1,0,0,1,710],
 "d6/d25/custom__screen__versions_8hpp.html#aad8269df39de974c05616a2c9ba161e2":[1,0,0,1,711],
@@ -244,10 +249,5 @@ var NAVTREEINDEX25 =
 "d6/d55/classmorph_1_1ui_1_1IHistory.html#a61cf097b2f74e2d178a45e43ae058d87":[3,0,0,29,211,2],
 "d6/d55/classmorph_1_1ui_1_1IHistory.html#a6a8ee86b592a49896a11c7cc058f0a65":[1,0,0,1,210,0],
 "d6/d55/classmorph_1_1ui_1_1IHistory.html#a6a8ee86b592a49896a11c7cc058f0a65":[3,0,0,29,211,0],
-"d6/d55/structmorph_1_1journal_1_1NullSinkError.html":[3,0,0,11,5],
-"d6/d56/structmorph_1_1ui_1_1chat_1_1TranscriberSink.html":[3,0,0,29,1,37],
-"d6/d56/structmorph_1_1ui_1_1chat_1_1TranscriberSink.html#ade4e3c2d3d7b646c21dd30398f5c7a8e":[3,0,0,29,1,37,0],
-"d6/d59/view__change_8hpp.html":[4,0,0,12,15],
-"d6/d59/view__change_8hpp_source.html":[4,0,0,12,15],
-"d6/d5e/classmorph_1_1offline_1_1InMemoryOfflineQueue.html":[3,0,0,18,3]
+"d6/d55/structmorph_1_1journal_1_1NullSinkError.html":[3,0,0,11,5]
 };

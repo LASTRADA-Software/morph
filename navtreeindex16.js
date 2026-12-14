@@ -1,5 +1,6 @@
 var NAVTREEINDEX16 =
 {
+"d4/d3e/structmorph_1_1table_1_1DistinctValues.html#a63df1c409a401bc4b840fe617c67f3cf":[3,0,0,25,30,1],
 "d4/d3e/structmorph_1_1table_1_1DistinctValues.html#a90778713e1f42cd611621ce54fa3f881":[3,0,0,25,30,4],
 "d4/d3e/structmorph_1_1table_1_1DistinctValues.html#aa79cf105d44a2a1e88f843eed50e3603":[3,0,0,25,30,2],
 "d4/d3e/structmorph_1_1table_1_1DistinctValues.html#ac3eb13ab31f348b93f9d418cb70eb4d2":[3,0,0,25,30,6],
@@ -185,12 +186,16 @@ var NAVTREEINDEX16 =
 "d4/d73/structmorph_1_1ui_1_1KeyValueItem.html#af6b450e2bce8a6720aa8ca0e390b0446":[3,0,0,29,229,2],
 "d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html":[1,0,0,1,253],
 "d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html":[3,0,0,29,254],
-"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a1a85b8cd1c00b44e5a041c12c0b6aa49":[1,0,0,1,253,2],
-"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a1a85b8cd1c00b44e5a041c12c0b6aa49":[3,0,0,29,254,2],
+"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a1a85b8cd1c00b44e5a041c12c0b6aa49":[1,0,0,1,253,4],
+"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a1a85b8cd1c00b44e5a041c12c0b6aa49":[3,0,0,29,254,4],
 "d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a2b20f42680b2fc860fb0991eb8397d09":[1,0,0,1,253,0],
 "d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a2b20f42680b2fc860fb0991eb8397d09":[3,0,0,29,254,0],
-"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a42958fc971045b79ae63343fe0065df8":[1,0,0,1,253,3],
-"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a42958fc971045b79ae63343fe0065df8":[3,0,0,29,254,3],
+"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a42958fc971045b79ae63343fe0065df8":[1,0,0,1,253,5],
+"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a42958fc971045b79ae63343fe0065df8":[3,0,0,29,254,5],
+"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a8a748a629a68004133fb4f635c76fe16":[1,0,0,1,253,3],
+"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#a8a748a629a68004133fb4f635c76fe16":[3,0,0,29,254,3],
+"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#acc142b78022e2d820814deb982222a9a":[1,0,0,1,253,2],
+"d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#acc142b78022e2d820814deb982222a9a":[3,0,0,29,254,2],
 "d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#af21c184062fb1ce8f98c5e32d2c3d52f":[1,0,0,1,253,1],
 "d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#af21c184062fb1ce8f98c5e32d2c3d52f":[3,0,0,29,254,1],
 "d4/d77/classmorph_1_1client_1_1ApplicationHost.html":[3,0,0,4,0],
@@ -244,10 +249,5 @@ var NAVTREEINDEX16 =
 "d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#ac2ad5f0697f10ec9320058718e30768f":[3,0,0,3,4,0],
 "d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#ac5cef1ee0699d0fe7fddede90b0e9738":[3,0,0,3,4,15],
 "d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#aca408e945bce108025ed9a93f87944be":[3,0,0,3,4,2],
-"d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#ad6b1039524998f20d3b2cfd17d9eee12":[3,0,0,3,4,1],
-"d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#aec8bdef725857e4a58d733ce13ea9028":[3,0,0,3,4,17],
-"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html":[1,0,0,1,401],
-"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html":[3,0,0,29,402],
-"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a044859ca2b4076c75ddb899bf9b74361":[1,0,0,1,401,3],
-"d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a044859ca2b4076c75ddb899bf9b74361":[3,0,0,29,402,3]
+"d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#ad6b1039524998f20d3b2cfd17d9eee12":[3,0,0,3,4,1]
 };

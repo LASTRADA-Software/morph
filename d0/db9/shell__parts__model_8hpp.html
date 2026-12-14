@@ -158,6 +158,8 @@ Classes</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:ad18b4f22945082014de9fcdc823d1cad" id="r_ad18b4f22945082014de9fcdc823d1cad"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#ad18b4f22945082014de9fcdc823d1cad">morph::ui::shellText</a> (std::string_view key, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format)</td></tr>
 <tr class="memdesc:ad18b4f22945082014de9fcdc823d1cad"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">morph.shell.*</span> text: the bundle's catalogue wins, then the built-in English or German.  <br /></td></tr>
+<tr class="memitem:af32cd0bf4ff49af39f0bb51a78a00410" id="r_af32cd0bf4ff49af39f0bb51a78a00410"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#af32cd0bf4ff49af39f0bb51a78a00410">morph::ui::shellMessage</a> (std::string_view key, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format, <a class="el" href="../../d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767">ValueRecord</a> const &amp;args)</td></tr>
+<tr class="memdesc:af32cd0bf4ff49af39f0bb51a78a00410"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">morph.shell.*</span> text with arguments: <span class="tt"><a class="el" href="#ad18b4f22945082014de9fcdc823d1cad" title="A morph.shell.* text: the bundle&#39;s catalogue wins, then the built-in English or German.">shellText</a></span>'s pattern read as a ui/1 message and formatted with <code class="param">args</code>, as a screen's message is; a pattern outside the subset is shown as written.  <br /></td></tr>
 <tr class="memitem:a056eb0ab534ab88f36f3846048988310" id="r_a056eb0ab534ab88f36f3846048988310"><td class="memItemLeft">MORPH_API <a class="el" href="../../d9/d1c/structmorph_1_1ui_1_1ShellLabels.html">ShellLabels</a>&#160;</td><td class="memItemRight"><a class="el" href="#a056eb0ab534ab88f36f3846048988310">morph::ui::shellLabels</a> (<a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format)</td></tr>
 <tr class="memdesc:a056eb0ab534ab88f36f3846048988310"><td class="mdescLeft">&#160;</td><td class="mdescRight">The frame's texts in the session's locale.  <br /></td></tr>
 </table>
@@ -199,6 +201,51 @@ Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">key</td><td>The key. </td></tr>
     <tr><td class="paramname">format</td><td>The session's formatting facts. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The text. </dd></dl>
+
+</div>
+</div>
+<a id="af32cd0bf4ff49af39f0bb51a78a00410" name="af32cd0bf4ff49af39f0bb51a78a00410"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af32cd0bf4ff49af39f0bb51a78a00410">&#9670;&#160;</a></span>shellMessage()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::string morph::ui::shellMessage </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>format</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="../../d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767">ValueRecord</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>args</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A <span class="tt">morph.shell.*</span> text with arguments: <span class="tt">shellText</span>'s pattern read as a ui/1 message and formatted with <code class="param">args</code>, as a screen's message is; a pattern outside the subset is shown as written. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">key</td><td>The key. </td></tr>
+    <tr><td class="paramname">format</td><td>The session's formatting facts. </td></tr>
+    <tr><td class="paramname">args</td><td>The arguments the pattern names, <span class="tt">{$name}</span>. </td></tr>
   </table>
   </dd>
 </dl>

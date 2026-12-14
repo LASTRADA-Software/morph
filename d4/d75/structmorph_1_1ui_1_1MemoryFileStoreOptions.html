@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d4/d75/structm
 </div><!--header-->
 <div class="contents">
 
-<p>How much a <span class="tt"><a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html" title="An IFileStore in memory: bounded per file and per principal; an upload that stalls expires.">MemoryFileStore</a></span> keeps.  
+<p>How much a <span class="tt"><a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html" title="An IFileStore in memory: bounded per file (its bytes, and its name and type) and per principal (its b...">MemoryFileStore</a></span> keeps.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>&gt;</code></p>
@@ -132,13 +132,17 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a2b20f42680b2fc860fb0991eb8397d09"><td class="mdescLeft">&#160;</td><td class="mdescRight">The largest file it accepts.  <br /></td></tr>
 <tr class="memitem:af21c184062fb1ce8f98c5e32d2c3d52f" id="r_af21c184062fb1ce8f98c5e32d2c3d52f"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#af21c184062fb1ce8f98c5e32d2c3d52f">maxBytesPerPrincipal</a> = std::size_t{256} * 1024 * 1024</td></tr>
 <tr class="memdesc:af21c184062fb1ce8f98c5e32d2c3d52f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most bytes it keeps for one principal, uploads in progress included.  <br /></td></tr>
+<tr class="memitem:acc142b78022e2d820814deb982222a9a" id="r_acc142b78022e2d820814deb982222a9a"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#acc142b78022e2d820814deb982222a9a">maxDescriptionBytes</a> = 1024</td></tr>
+<tr class="memdesc:acc142b78022e2d820814deb982222a9a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest name and media type of a file, in bytes together: a longer description is <span class="tt">TooLarge</span>.  <br /></td></tr>
+<tr class="memitem:a8a748a629a68004133fb4f635c76fe16" id="r_a8a748a629a68004133fb4f635c76fe16"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a8a748a629a68004133fb4f635c76fe16">maxFilesPerPrincipal</a> = 4096</td></tr>
+<tr class="memdesc:a8a748a629a68004133fb4f635c76fe16"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most files it keeps for one principal, uploads in progress included: a zero-byte file adds no bytes, so without this count nothing would bound how many there are.  <br /></td></tr>
 <tr class="memitem:a1a85b8cd1c00b44e5a041c12c0b6aa49" id="r_a1a85b8cd1c00b44e5a041c12c0b6aa49"><td class="memItemLeft">std::chrono::seconds&#160;</td><td class="memItemRight"><a class="el" href="#a1a85b8cd1c00b44e5a041c12c0b6aa49">uploadTtl</a> {3600}</td></tr>
 <tr class="memdesc:a1a85b8cd1c00b44e5a041c12c0b6aa49"><td class="mdescLeft">&#160;</td><td class="mdescRight">How long an upload may go without a chunk before it is dropped.  <br /></td></tr>
 <tr class="memitem:a42958fc971045b79ae63343fe0065df8" id="r_a42958fc971045b79ae63343fe0065df8"><td class="memItemLeft">std::function&lt; std::chrono::steady_clock::time_point()&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a42958fc971045b79ae63343fe0065df8">clock</a></td></tr>
 <tr class="memdesc:a42958fc971045b79ae63343fe0065df8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The clock expiry reads; the steady clock when empty.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>How much a <span class="tt"><a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html" title="An IFileStore in memory: bounded per file and per principal; an upload that stalls expires.">MemoryFileStore</a></span> keeps. </p>
+<div class="textblock"><p>How much a <span class="tt"><a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html" title="An IFileStore in memory: bounded per file (its bytes, and its name and type) and per principal (its b...">MemoryFileStore</a></span> keeps. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
@@ -178,6 +182,42 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="acc142b78022e2d820814deb982222a9a" name="acc142b78022e2d820814deb982222a9a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acc142b78022e2d820814deb982222a9a">&#9670;&#160;</a></span>maxDescriptionBytes</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::MemoryFileStoreOptions::maxDescriptionBytes = 1024</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The longest name and media type of a file, in bytes together: a longer description is <span class="tt">TooLarge</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00156">156</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8a748a629a68004133fb4f635c76fe16" name="a8a748a629a68004133fb4f635c76fe16"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8a748a629a68004133fb4f635c76fe16">&#9670;&#160;</a></span>maxFilesPerPrincipal</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::MemoryFileStoreOptions::maxFilesPerPrincipal = 4096</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The most files it keeps for one principal, uploads in progress included: a zero-byte file adds no bytes, so without this count nothing would bound how many there are. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00159">159</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a1a85b8cd1c00b44e5a041c12c0b6aa49" name="a1a85b8cd1c00b44e5a041c12c0b6aa49"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1a85b8cd1c00b44e5a041c12c0b6aa49">&#9670;&#160;</a></span>uploadTtl</h2>
 
@@ -192,7 +232,7 @@ Public Attributes</h2></td></tr>
 
 <p>How long an upload may go without a chunk before it is dropped. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00156">156</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00161">161</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -210,7 +250,7 @@ Public Attributes</h2></td></tr>
 
 <p>The clock expiry reads; the steady clock when empty. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00158">158</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00163">163</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>

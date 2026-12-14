@@ -1,5 +1,10 @@
 var NAVTREEINDEX49 =
 {
+"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html":[3,0,0,29,392],
+"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a04b0e75f4213b11cb5a7ac0e0e7518c5":[1,0,0,1,391,7],
+"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a04b0e75f4213b11cb5a7ac0e0e7518c5":[3,0,0,29,392,7],
+"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a0acc78313d31019428d7defc0f55de6f":[1,0,0,1,391,4],
+"db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a0acc78313d31019428d7defc0f55de6f":[3,0,0,29,392,4],
 "db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a6ae9812caa1be7a986004aa19d6a1bf9":[1,0,0,1,391,10],
 "db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a6ae9812caa1be7a986004aa19d6a1bf9":[3,0,0,29,392,10],
 "db/de7/structmorph_1_1ui_1_1ShellPrincipalView.html#a6ce45829375510b44b23f280ea431e1c":[1,0,0,1,391,9],
@@ -244,10 +249,5 @@ var NAVTREEINDEX49 =
 "dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#a0a94b4328ba768e302abb33deb3be3d6":[3,0,0,29,3,0,43,3],
 "dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#a40787c85bc06c2123aa76e65234d02b0":[3,0,0,29,3,0,43,4],
 "dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#a7921008d631d8c2e382db1a8a83ee6bd":[3,0,0,29,3,0,43,6],
-"dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#a7af801ac808d95a3a5eec72fcea6943a":[3,0,0,29,3,0,43,2],
-"dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#a86c13a7fc1dffb4fe603017874b78c1a":[3,0,0,29,3,0,43,5],
-"dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#aa379c538d3d46a491c2bab7709c109c3":[3,0,0,29,3,0,43,8],
-"dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#aa3be3f9a35635d628ded59e7776ad0b5":[3,0,0,29,3,0,43,10],
-"dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#aadc4722805412142568e5c58390e31b2":[3,0,0,29,3,0,43,7],
-"dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#aaef03046ca60d2c1eadcb6b6b4561463":[3,0,0,29,3,0,43,1]
+"dc/d31/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTree.html#a7af801ac808d95a3a5eec72fcea6943a":[3,0,0,29,3,0,43,2]
 };

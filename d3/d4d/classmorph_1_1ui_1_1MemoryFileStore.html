@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d3/d4d/classmo
 </div><!--header-->
 <div class="contents">
 
-<p>An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file and per principal; an upload that stalls expires.  
+<p>An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes and its number of files); an upload that stalls expires.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>&gt;</code></p>
@@ -160,10 +160,10 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore &amp;&amp;)=delete</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file and per principal; an upload that stalls expires. </p>
+<div class="textblock"><p>An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes and its number of files); an upload that stalls expires. </p>
 <p>Thread-safe: the UI service calls it on the server strand while an application issues references from its models'. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00164">164</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ae6d4626954cc74042bf0b9b4f57a376d" name="ae6d4626954cc74042bf0b9b4f57a376d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae6d4626954cc74042bf0b9b4f57a376d">&#9670;&#160;</a></span>MemoryFileStore()</h2>
@@ -196,7 +196,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00168">168</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,11 +236,11 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The upload id, or <span class="tt">TooLarge</span> or <span class="tt">OverQuota</span>. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The upload id, or <span class="tt">TooLarge</span> (its size, or its name and type) or <span class="tt">OverQuota</span> (the principal's bytes, or its number of files). </dd></dl>
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#ab31e00612f644cb40dd394dac6644cc0">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00181">181</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -295,7 +295,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#aa6328732b784e865650f6b1be39478cd">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00202">202</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -338,7 +338,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#ac94c91e367ad2587fa776754aaf8ac99">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00219">219</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00226">226</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -383,11 +383,11 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>The reference, or <span class="tt">TooLarge</span> or <span class="tt">OverQuota</span>. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>The reference, or <span class="tt">TooLarge</span> (its size, or its name and type) or <span class="tt">OverQuota</span> (the principal's bytes, or its number of files). </dd></dl>
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#a78c16a42cb0445c29ef7c1925952a576">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00244">244</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00252">252</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -442,7 +442,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#a0fb4e0e1562821a8a2e1b4a1dcdc0958">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00266">266</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00274">274</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>

@@ -1,5 +1,6 @@
 var NAVTREEINDEX15 =
 {
+"d4/d07/classmorph_1_1ui_1_1StackWidget.html#adcfeff7a2042c634ddb1c929d77e5e12":[3,0,0,29,414,0],
 "d4/d07/structmorph_1_1forms_1_1Derived_1_1Value.html":[3,0,0,10,15,0],
 "d4/d07/structmorph_1_1forms_1_1Derived_1_1Value.html#ab3ee6231f2951f977b9ffff376f8b005":[3,0,0,10,15,0,0],
 "d4/d07/structmorph_1_1forms_1_1Derived_1_1Value.html#af67849f3cc63fc54c8e2f016a06b2971":[3,0,0,10,15,0,1],
@@ -248,6 +249,5 @@ var NAVTREEINDEX15 =
 "d4/d3a/structmorph_1_1table_1_1PageRequest.html#ac54c5e40f024e7dfd1c10c3762063f49":[3,0,0,25,65,0],
 "d4/d3a/structmorph_1_1table_1_1PageRequest.html#ad87ce1a83836fb5fa4d8a99bba7d5575":[3,0,0,25,65,1],
 "d4/d3e/structmorph_1_1table_1_1DistinctValues.html":[3,0,0,25,30],
-"d4/d3e/structmorph_1_1table_1_1DistinctValues.html#a4a08ea8aeabaa230da2137aface73a53":[3,0,0,25,30,3],
-"d4/d3e/structmorph_1_1table_1_1DistinctValues.html#a63df1c409a401bc4b840fe617c67f3cf":[3,0,0,25,30,1]
+"d4/d3e/structmorph_1_1table_1_1DistinctValues.html#a4a08ea8aeabaa230da2137aface73a53":[3,0,0,25,30,3]
 };

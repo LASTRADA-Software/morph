@@ -147,7 +147,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a3f1e8b8a674da660fb6e6b6ef77fdeba" id="r_a3f1e8b8a674da660fb6e6b6ef77fdeba"><td class="memItemLeft">std::expected&lt; std::unique_ptr&lt; <a class="el" href="../../dd/d83/classmorph_1_1ui_1_1AppRoot.html">AppRoot</a> &gt;, <a class="el" href="../../d6/dc8/structmorph_1_1ui_1_1MountError.html">MountError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3f1e8b8a674da660fb6e6b6ef77fdeba">mountApp</a> (std::shared_ptr&lt; <a class="el" href="../../d4/d02/structmorph_1_1ui_1_1Document.html">Document</a> const &gt; document)</td></tr>
 <tr class="memdesc:a3f1e8b8a674da660fb6e6b6ef77fdeba"><td class="mdescLeft">&#160;</td><td class="mdescRight">Mounts the app document as the session's root scope (spec 6 §5) through this host's own interpreter, so its commands reach the same hosts as the screens' commands do (its <span class="tt"><a class="el" href="../../dd/ddb/classmorph_1_1ui_1_1InterpreterHost.html#a6b76ddb0f199f53e12cf5d785e89862d" title="Opens another screen.">navigate</a></span> is this host's) and its diagnostics reach the same <span class="tt">diagnostics</span> callback.  <br /></td></tr>
 <tr class="memitem:a84f98bff016d156a4ae2c320b6a30ab2" id="r_a84f98bff016d156a4ae2c320b6a30ab2"><td class="memItemLeft">std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a84f98bff016d156a4ae2c320b6a30ab2">identityOf</a> (std::string_view screenId, <a class="el" href="../../dd/d78/host_8hpp.html#a5b073a0b5244977f291a4f30780868df">ParamMap</a> const &amp;params) override</td></tr>
-<tr class="memdesc:a84f98bff016d156a4ae2c320b6a30ab2"><td class="mdescLeft">&#160;</td><td class="mdescRight">The identity a document screen would have with <code class="param">params:</code> its <span class="tt">identity</span> evaluated over the params.  <br /></td></tr>
+<tr class="memdesc:a84f98bff016d156a4ae2c320b6a30ab2"><td class="mdescLeft">&#160;</td><td class="mdescRight">The identity a document screen would have with <code class="param">params:</code> its <span class="tt">identity</span> evaluated over the params, a declared optional param they lack read as <span class="tt">null</span>, as a mount binds it.  <br /></td></tr>
 <tr class="memitem:a5b9fa9ca84e0fc088ed7fe99bf792836" id="r_a5b9fa9ca84e0fc088ed7fe99bf792836"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5b9fa9ca84e0fc088ed7fe99bf792836">prefetch</a> (std::string_view screenId, <a class="el" href="../../dd/d78/host_8hpp.html#a5b073a0b5244977f291a4f30780868df">ParamMap</a> const &amp;params)</td></tr>
 <tr class="memdesc:a5b9fa9ca84e0fc088ed7fe99bf792836"><td class="mdescLeft">&#160;</td><td class="mdescRight">Starts the requests of a screen's <span class="tt"><a class="el" href="#a5b9fa9ca84e0fc088ed7fe99bf792836" title="Starts the requests of a screen&#39;s prefetch queries before it mounts (spec 5 §5), so the screen mounts...">prefetch</a></span> queries before it mounts (spec 5 §5), so the screen mounts on a warm cache: what a shell does when the pointer rests on an entry for a screen that is not open.  <br /></td></tr>
 <tr class="memitem:a578c399157e6f611ef66dff9e7b9823f" id="r_a578c399157e6f611ef66dff9e7b9823f"><td class="memItemLeft">std::expected&lt; std::string, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a578c399157e6f611ef66dff9e7b9823f">routeOf</a> (std::string_view screenId, <a class="el" href="../../dd/d78/host_8hpp.html#a5b073a0b5244977f291a4f30780868df">ParamMap</a> const &amp;params) const</td></tr>
@@ -405,7 +405,7 @@ Protected Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>The identity a document screen would have with <code class="param">params:</code> its <span class="tt">identity</span> evaluated over the params. </p>
+<p>The identity a document screen would have with <code class="param">params:</code> its <span class="tt">identity</span> evaluated over the params, a declared optional param they lack read as <span class="tt">null</span>, as a mount binds it. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">screenId</td><td>The screen id. </td></tr>
@@ -520,7 +520,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The screen and its params, or why the route is refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d78/host_8hpp_source.html#l00423">423</a> of file <a class="el" href="../../dd/d78/host_8hpp_source.html">host.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d78/host_8hpp_source.html#l00424">424</a> of file <a class="el" href="../../dd/d78/host_8hpp_source.html">host.hpp</a>.</p>
 
 </div>
 </div>
@@ -588,7 +588,7 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d78/host_8hpp_source.html#l00437">437</a> of file <a class="el" href="../../dd/d78/host_8hpp_source.html">host.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d78/host_8hpp_source.html#l00438">438</a> of file <a class="el" href="../../dd/d78/host_8hpp_source.html">host.hpp</a>.</p>
 
 </div>
 </div>

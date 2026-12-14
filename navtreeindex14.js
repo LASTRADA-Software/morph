@@ -1,5 +1,6 @@
 var NAVTREEINDEX14 =
 {
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#adb29f86dae28c307bf4a14e3052cfaee":[1,0,0,1,32,1],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#adb29f86dae28c307bf4a14e3052cfaee":[3,0,0,29,33,1],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#aee0ddcd32882f96894ee5cc575a3f44a":[1,0,0,1,32,6],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#aee0ddcd32882f96894ee5cc575a3f44a":[3,0,0,29,33,6],
@@ -248,6 +249,5 @@ var NAVTREEINDEX14 =
 "d4/d07/classmorph_1_1ui_1_1StackWidget.html#ab7b03201b46ff0bd0ecc72535f1ae1e0":[3,0,0,29,414,9],
 "d4/d07/classmorph_1_1ui_1_1StackWidget.html#ad90466322d76119cabb8eb77f0a538a2":[1,0,0,1,413,7],
 "d4/d07/classmorph_1_1ui_1_1StackWidget.html#ad90466322d76119cabb8eb77f0a538a2":[3,0,0,29,414,7],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#adcfeff7a2042c634ddb1c929d77e5e12":[1,0,0,1,413,0],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#adcfeff7a2042c634ddb1c929d77e5e12":[3,0,0,29,414,0]
+"d4/d07/classmorph_1_1ui_1_1StackWidget.html#adcfeff7a2042c634ddb1c929d77e5e12":[1,0,0,1,413,0]
 };

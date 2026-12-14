@@ -435,7 +435,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value; nothing when the text does not parse as the type. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d2f/route_8hpp_source.html#l00178">178</a> of file <a class="el" href="../../d4/d2f/route_8hpp_source.html">route.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d2f/route_8hpp_source.html#l00182">182</a> of file <a class="el" href="../../d4/d2f/route_8hpp_source.html">route.hpp</a>.</p>
 
 </div>
 </div>
@@ -472,7 +472,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Writes the route of a screen instance: its id, then each param the screen declares that <code class="param">params</code> gives, in declaration order, as <span class="tt">name=value</span> joined by <span class="tt">&amp;</span> after a <span class="tt">?</span>. </p>
-<p>A param's value is the canonical text of its declared type: an <span class="tt">int</span> in decimal, a <span class="tt">bool</span> as <span class="tt">true</span> or <span class="tt">false</span>, a <span class="tt">decimal</span> as <span class="tt">num/den@dp</span> (the canonical fraction and the places), a <span class="tt">key</span> as <span class="tt">i:&lt;int64&gt;</span> or <span class="tt">s:&lt;text&gt;</span>, and a <span class="tt">string</span> percent-encoded (every byte but RFC 3986's unreserved characters). A null or absent optional is left out. <span class="tt">quantity</span>, <span class="tt">timestamp</span>, list and record params have no route form. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>A param's value is the canonical text of its declared type: an <span class="tt">int</span> in decimal, a <span class="tt">bool</span> as <span class="tt">true</span> or <span class="tt">false</span>, a <span class="tt">decimal</span> as <span class="tt">num/den@dp</span> (the canonical fraction and the places; an <span class="tt">int</span> in a <span class="tt">decimal</span> param as <span class="tt">n/1@0</span>), a <span class="tt">key</span> as <span class="tt">i:&lt;int64&gt;</span> or <span class="tt">s:&lt;text&gt;</span>, and a <span class="tt">string</span> percent-encoded (every byte but RFC 3986's unreserved characters). A null or absent optional is left out. <span class="tt">quantity</span>, <span class="tt">timestamp</span>, list and record params have no route form. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">screen</td><td>The screen id. </td></tr>
     <tr><td class="paramname">declared</td><td>The screen's declared params (<span class="tt">Document::params</span>), in order. </td></tr>
@@ -482,7 +482,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The route, or why the instance has none: a param of a type with no route form, a required param that is missing or null, or a value that does not have its declared type. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d2f/route_8hpp_source.html#l00248">248</a> of file <a class="el" href="../../d4/d2f/route_8hpp_source.html">route.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d2f/route_8hpp_source.html#l00253">253</a> of file <a class="el" href="../../d4/d2f/route_8hpp_source.html">route.hpp</a>.</p>
 
 </div>
 </div>
@@ -523,7 +523,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The route, or why it has none. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d2f/route_8hpp_source.html#l00277">277</a> of file <a class="el" href="../../d4/d2f/route_8hpp_source.html">route.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d2f/route_8hpp_source.html#l00282">282</a> of file <a class="el" href="../../d4/d2f/route_8hpp_source.html">route.hpp</a>.</p>
 
 </div>
 </div>
@@ -564,7 +564,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The screen and its params, or why the route is refused. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d2f/route_8hpp_source.html#l00289">289</a> of file <a class="el" href="../../d4/d2f/route_8hpp_source.html">route.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d2f/route_8hpp_source.html#l00294">294</a> of file <a class="el" href="../../d4/d2f/route_8hpp_source.html">route.hpp</a>.</p>
 
 </div>
 </div>

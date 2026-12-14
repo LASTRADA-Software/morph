@@ -1,5 +1,11 @@
 var NAVTREEINDEX57 =
 {
+"dd/db3/classmorph_1_1ui_1_1author_1_1Nodes.html":[3,0,0,29,0,25],
+"dd/db3/classmorph_1_1ui_1_1author_1_1Nodes.html#a2e4f001bf1c60f3a51ab1d6f47d5db8b":[3,0,0,29,0,25,2],
+"dd/db3/classmorph_1_1ui_1_1author_1_1Nodes.html#a311c90a0ea7771ccdbc7aeef0a675aca":[3,0,0,29,0,25,1],
+"dd/db3/classmorph_1_1ui_1_1author_1_1Nodes.html#a7e25342118f4e8c82a1d99ba54da94f5":[3,0,0,29,0,25,0],
+"dd/db3/classmorph_1_1ui_1_1author_1_1Nodes.html#ad5923bd6e43bfdf153bf39fedd9b643b":[3,0,0,29,0,25,3],
+"dd/db3/classmorph_1_1ui_1_1author_1_1Nodes.html#ad648efedacb80cd54f467962a55d0eb8":[3,0,0,29,0,25,5],
 "dd/db3/classmorph_1_1ui_1_1author_1_1Nodes.html#aeed753622a4c87ce9638b62e730490fe":[3,0,0,29,0,25,6],
 "dd/db3/classmorph_1_1ui_1_1author_1_1Nodes.html#afd96236bea946b8a928fbddd0f0a6323":[3,0,0,29,0,25,4],
 "dd/db4/classmorph_1_1ui_1_1testing_1_1RecordingBackend.html":[3,0,0,29,3,4],
@@ -243,11 +249,5 @@ var NAVTREEINDEX57 =
 "dd/dcc/structmorph_1_1ui_1_1ChartData.html#a76fcbe15cfbf1ffa0fb0dcdb445534c8":[3,0,0,29,50,0],
 "dd/dcc/structmorph_1_1ui_1_1ChartData.html#aa418053fe7b4f1f615adbf00e22547e8":[1,0,0,1,49,9],
 "dd/dcc/structmorph_1_1ui_1_1ChartData.html#aa418053fe7b4f1f615adbf00e22547e8":[3,0,0,29,50,9],
-"dd/dcc/structmorph_1_1ui_1_1ChartData.html#ac61003643653e60a90a9988ce4de85c7":[1,0,0,1,49,1],
-"dd/dcc/structmorph_1_1ui_1_1ChartData.html#ac61003643653e60a90a9988ce4de85c7":[3,0,0,29,50,1],
-"dd/dcc/structmorph_1_1ui_1_1ChartData.html#ae183c9a85a5b5e8d7c5e49c67f02f79d":[1,0,0,1,49,6],
-"dd/dcc/structmorph_1_1ui_1_1ChartData.html#ae183c9a85a5b5e8d7c5e49c67f02f79d":[3,0,0,29,50,6],
-"dd/dcc/structmorph_1_1ui_1_1ChartData.html#ae2c7dbfce0c35694d5e6b74ed3e51d8e":[1,0,0,1,49,7],
-"dd/dcc/structmorph_1_1ui_1_1ChartData.html#ae2c7dbfce0c35694d5e6b74ed3e51d8e":[3,0,0,29,50,7],
-"dd/dcc/structmorph_1_1ui_1_1ChartData.html#af9b817507b332d91ceb3bfb174620ca4":[1,0,0,1,49,2]
+"dd/dcc/structmorph_1_1ui_1_1ChartData.html#ac61003643653e60a90a9988ce4de85c7":[1,0,0,1,49,1]
 };
