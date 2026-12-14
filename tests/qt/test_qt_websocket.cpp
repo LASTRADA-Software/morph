@@ -26,6 +26,7 @@
 #include <core/async/Cancellation.hpp>
 #include <core/async/Task.hpp>
 #include <core/async/ThreadPoolExecutor.hpp>
+#include <cstdint>
 #include <memory>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
@@ -2210,6 +2211,48 @@ TEST_CASE("morph::qt::QtWebSocketServer: idleTimeout closes a connection that go
     // Go silent past idleTimeout plus the ~1s housekeeping sweep granularity.
     pumpUntil([&] { return sock.state() == QAbstractSocket::UnconnectedState; }, 250);
     REQUIRE(sock.state() == QAbstractSocket::UnconnectedState);
+}
+
+// Mutation: refresh the connection's activity only on a text message (a peer sending binary frames is closed as
+// idle).
+TEST_CASE("morph::qt::QtWebSocketServer: idleTimeout counts every data frame from the peer and not a ping",
+          "[qt][ws][limits]") {
+    enum class Frame : std::uint8_t { Text, Binary, Ping };
+    Frame const frame = GENERATE(Frame::Text, Frame::Binary, Frame::Ping);
+    CAPTURE(static_cast<int>(frame));
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::qt::QtWebSocketServerConfig cfg;
+    cfg.idleTimeout = std::chrono::milliseconds{150};
+    morph::qt::QtWebSocketServer wsServer{*server, 0, std::nullopt, cfg};
+    REQUIRE(wsServer.listen());
+
+    QUrl const url{QString("ws://127.0.0.1:%1").arg(wsServer.port())};
+    QWebSocket sock;
+    sock.open(url);
+    pumpUntil([&] { return sock.state() == QAbstractSocket::ConnectedState; }, 100);
+    REQUIRE(sock.state() == QAbstractSocket::ConnectedState);
+    QString const schemas = QString::fromStdString(morph::wire::encode(morph::wire::makeSchemas("WsEchoModel")));
+
+    // A frame every ~50 ms for 2.5 s: well inside idleTimeout each time, and past two of the ~1 s housekeeping sweeps.
+    auto const until = std::chrono::steady_clock::now() + std::chrono::milliseconds{2500};
+    while (std::chrono::steady_clock::now() < until && sock.state() == QAbstractSocket::ConnectedState) {
+        if (frame == Frame::Text) {
+            sock.sendTextMessage(schemas);
+        } else if (frame == Frame::Binary) {
+            sock.sendBinaryMessage(QByteArray{"keepalive"});
+        } else {
+            sock.ping();
+        }
+        pumpUntil([] { return false; }, 5);
+    }
+    // A peer's ping is answered inside QWebSocket and never reaches the server, so it is not activity.
+    bool const counts = frame != Frame::Ping;
+    CHECK((sock.state() == QAbstractSocket::ConnectedState) == counts);
+
+    sock.close();
+    pumpUntil([&] { return sock.state() == QAbstractSocket::UnconnectedState; }, 50);
 }
 
 TEST_CASE(
