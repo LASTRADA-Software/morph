@@ -337,6 +337,48 @@ So `struct { std::string state; std::int32_t count; }` renders as
 `(count:i4,state:s)`, and renaming `state` to `stateCode` renders as
 `(count:i4,stateCode:s)` — a different digest.
 
+### Platform-width scalars are refused
+
+A tag built from `sizeof` is portable only for a type whose width is the same
+everywhere. Four scalar types are not, so a payload **never** holds them:
+
+| Type | Why | Refused | Use instead |
+|---|---|---|---|
+| `wchar_t` | 2 bytes and unsigned on Windows, 4 bytes and signed elsewhere | always | `char16_t`, `char32_t`, or a UTF-8 `std::string` |
+| `long double` | 8, 10 or 16 bytes | always | `double` |
+| `long` | 4 bytes on Windows and 32-bit targets, 8 elsewhere | where it is not 8 bytes | `std::int32_t` or `std::int64_t` |
+| `unsigned long` | as `long` | where it is not 8 bytes | `std::uint32_t` or `std::uint64_t` |
+
+- **The rule.** A payload whose rendering would reach one of these, as a
+  member, at any depth (inside an optional, a range, a map key or value, a
+  nested struct, a `PayloadShapeTag`'s inner shape), or as an enumeration's
+  underlying type, **must not** compile. `payloadShape` refuses it with a
+  `static_assert`, one per type, whose message names the type and the
+  fixed-width type to use; the instantiation trace names the payload and the
+  members that lead to it. Every registered action is fingerprinted, so the
+  refusal fires at `BRIDGE_REGISTER_ACTION`.
+- **Why `long` is refused only where it is not 8 bytes.** On LP64 Linux `long`
+  *is* `std::int64_t` (one type, two spellings), so no compile-time check
+  could refuse one and accept the other. Where `long` is 8 bytes it renders
+  `i8`, exactly as `std::int64_t` does everywhere; where it is not, the build
+  fails. A payload with a `long` member therefore renders `i8` on every build
+  that accepts it, and the Windows build is the one that rejects it. The same
+  holds for `unsigned long` and `u8`.
+- **What is not covered.** A type rendered as the opaque `x` is not
+  decomposed, so a platform-width scalar inside it (a `std::variant<long, …>`,
+  a custom codec with no declared inner shape) is neither rendered nor
+  refused. `std::size_t` is `unsigned long long` on Windows and
+  `unsigned long` (8 bytes) on 64-bit Linux and macOS: accepted on every
+  64-bit target, rendering `u8`.
+- **Tests.** `tests/compile_checks/payload_platform_width_refused.cpp` is
+  compiled at configure time once per type, each nested a different way, and
+  its outcome (refused with that type's diagnostic, accepted as 64 bits wide,
+  compiled, or failed otherwise) is recorded for
+  `tests/test_journal_payload_evolution.cpp`, which requires the refusal for
+  each type and checks in the rendering and fingerprint of a struct of the
+  fixed-width alternatives. Configure records rather than enforces, so the
+  tests also configure against a library without the refusal and fail there.
+
 ### Custom-codec types name themselves
 
 A type carrying its own `glz::meta` has no reflected members to decompose, so

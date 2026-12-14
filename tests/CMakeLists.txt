@@ -922,6 +922,57 @@ if(NOT MORPH_ACTION_GUARD_DEFINED_COMPILES)
         "${MORPH_ACTION_GUARD_DEFINED_OUTPUT}")
 endif()
 
+# ── Payload shape refuses platform-width scalars ─────────────────────────────
+# A payload holding `long`, `unsigned long`, `wchar_t` or `long double`, nested inside an optional, a vector, a map,
+# a member struct or as an enumeration's underlying type, must not compile -- see docs/spec/journal/journal.md,
+# "Platform-width scalars are refused". One compile per type, because MSVC reports only the first failed assertion of
+# a unit. Each outcome is recorded, not enforced here, and test_journal_payload_evolution.cpp asserts it: configure
+# has to succeed against a library without the refusal too, so that its test can be seen failing there.
+#   refused       -- failed with the diagnostic naming that type
+#   64-bit here   -- `long`/`unsigned long` only: the type is 64 bits wide on this platform, where it is accepted
+#                    (it renders as `std::int64_t` does)
+#   compiled      -- the refusal is missing
+#   other failure -- failed with neither diagnostic; the compiler output is printed as a warning
+set(_morph_refused_1 "holds `long`")
+set(_morph_refused_2 "holds `unsigned long`")
+set(_morph_refused_3 "holds `wchar_t`")
+set(_morph_refused_4 "holds `long double`")
+set(_morph_wide_1 "probe: long is 64 bits here")
+set(_morph_wide_2 "probe: unsigned long is 64 bits here")
+foreach(_morph_probe RANGE 1 4)
+    unset(MORPH_PAYLOAD_PLATFORM_WIDTH_COMPILES CACHE)
+    try_compile(MORPH_PAYLOAD_PLATFORM_WIDTH_COMPILES
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/payload_platform_width_refused.cpp"
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_VETTED_HMAC_GUARD_INCLUDE_DIRS}"
+        COMPILE_DEFINITIONS "-DMORPH_PROBE=${_morph_probe}"
+        CXX_STANDARD 23
+        OUTPUT_VARIABLE MORPH_PAYLOAD_PLATFORM_WIDTH_OUTPUT
+    )
+    if(MORPH_PAYLOAD_PLATFORM_WIDTH_COMPILES)
+        set(_morph_outcome "compiled")
+    elseif(MORPH_PAYLOAD_PLATFORM_WIDTH_OUTPUT MATCHES "${_morph_refused_${_morph_probe}}")
+        set(_morph_outcome "refused")
+    elseif(DEFINED _morph_wide_${_morph_probe}
+           AND MORPH_PAYLOAD_PLATFORM_WIDTH_OUTPUT MATCHES "${_morph_wide_${_morph_probe}}")
+        set(_morph_outcome "64-bit here")
+    else()
+        set(_morph_outcome "other failure")
+        message(WARNING
+            "payload shape probe: compile_checks/payload_platform_width_refused.cpp (MORPH_PROBE=${_morph_probe}) "
+            "failed without the diagnostic `${_morph_refused_${_morph_probe}}`. Compiler output:\n"
+            "${MORPH_PAYLOAD_PLATFORM_WIDTH_OUTPUT}")
+    endif()
+    message(STATUS "morph: payload shape probe ${_morph_probe}: ${_morph_outcome}")
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/test_journal_payload_evolution.cpp" APPEND PROPERTY
+        COMPILE_DEFINITIONS "MORPH_PAYLOAD_WIDTH_PROBE_${_morph_probe}=\"${_morph_outcome}\"")
+endforeach()
+foreach(_morph_probe RANGE 1 4)
+    unset(_morph_refused_${_morph_probe})
+    unset(_morph_wide_${_morph_probe})
+endforeach()
+unset(_morph_probe)
+unset(_morph_outcome)
+
 set(CMAKE_TRY_COMPILE_TARGET_TYPE "${_morph_guard_try_target_type}")
 unset(_morph_guard_try_target_type)
 
