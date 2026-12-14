@@ -564,8 +564,11 @@ namespace {
 
 /// @brief The rows of a keyed record that a value holds at a path.
 ///
-/// A list on the way is looked through, as the result walker looks through a `std::vector`. At the path's end a
-/// record with the key field is a row, and a record without it is a map whose values are the rows.
+/// A list on the way is looked through, as the result walker looks through a `std::vector`. A map adds no member to
+/// the path, and its keys can spell the next member, so a record on the way is followed through the member when it has
+/// one and through each of its values with the member still to follow. A struct searched that way only finds more rows
+/// to patch by key. At the path's end a record with the key field is a row, and a record without it is a map whose
+/// values are the rows.
 /// @param value    The value.
 /// @param path     The members still to follow.
 /// @param keyField The record's key field.
@@ -586,10 +589,7 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
     if (!path.empty()) {
         if (auto const found = record->find(path.front()); found != record->end()) {
             keyedRowsAt(found->second, path.subspan(1), keyField, out);
-            return;
         }
-        // A map adds no member to a record's path: without the member, the record is a map, and each of its values
-        // is followed with the same path.
         for (auto const& [name, item] : *record) {
             static_cast<void>(name);
             keyedRowsAt(item, path, keyField, out);
@@ -688,19 +688,18 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         return std::nullopt;
     }
     if (!path.empty()) {
-        auto const found = record->find(path.front());
-        if (found == record->end()) {
-            // Without the member the record is a map, which adds no member to the path: each value follows the same
-            // path.
-            return patchKeyedMembers(*record, path, keyField, rows);
+        // The member when there is one, and each value with the member still to follow, as `keyedRowsAt` finds them.
+        std::optional<ValueRecord> patched;
+        if (auto const found = record->find(path.front()); found != record->end()) {
+            if (auto member = patchKeyedRows(found->second, path.subspan(1), keyField, rows)) {
+                patched = *record;
+                patched->insert_or_assign(path.front(), std::move(*member));
+            }
         }
-        auto patched = patchKeyedRows(found->second, path.subspan(1), keyField, rows);
-        if (!patched) {
-            return std::nullopt;
+        if (auto values = patchKeyedMembers(patched ? *patched : *record, path, keyField, rows)) {
+            return values;
         }
-        ValueRecord out = *record;
-        out.insert_or_assign(path.front(), std::move(*patched));
-        return Value{std::move(out)};
+        return patched ? std::optional<Value>{Value{std::move(*patched)}} : std::nullopt;
     }
     if (auto const key = record->find(keyField); key != record->end()) {
         auto const row = rows.find(canonicalJson(key->second));
@@ -764,6 +763,9 @@ void keyedRowsAt(Value const& value, std::span<std::string const> path, std::str
         std::vector<std::string> const members = pathMembers(path);
         keyedRowsAt(value, members, keyField, rows);
     }
+    // A row reached both through a member and through a map value that spells it is one row.
+    std::unordered_set<Value const*> seen;
+    std::erase_if(rows, [&](Value const* row) { return !seen.insert(row).second; });
     return rows;
 }
 

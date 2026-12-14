@@ -155,10 +155,13 @@ canonical body is the body's JSON with record fields in name order.
   `evaluate` entry holds none.
     - `updates R` puts the reply's rows of `R` into every entry holding `R`. Rows are matched by
       the record's key field, at each path the catalog gives (`header.rows` follows members; a list
-      on the way is looked through, and so is a map, which adds no member to the path: a record without
-      the next member has each of its values followed; at the end of the path a map's values are rows
-      or lists of rows), and a reply row replaces the cached row whole: a result is written
-      without its null members, so a member the reply lacks was cleared. There is no fetch. An entry whose fetch is in flight is also
+      on the way is looked through, and so is a map, which adds no member to the path: a record on the
+      way has its next member followed when it has one, and always each of its values with that member
+      still to follow, because a map's key can spell the member; at the end of the path a map's values
+      are rows or lists of rows), and a reply row replaces the cached row whole: a result is written
+      without its null members, so a member the reply lacks was cleared. This walk must agree with the
+      one core uses to report the changed keys (`effects::detail::collectKeysAtPath`), which owns the
+      rule: fed the same result, both reach the same keys. There is no fetch. An entry whose fetch is in flight is also
       marked, because that fetch may have read before the write and would settle over the patch.
     - `changes R` marks every entry holding `R` stale, and `changesInstance` every entry read through
       the same instance token. A marked entry refetches through a mounted query that uses it.
