@@ -81,7 +81,9 @@ file replacing a token of the same path, then resolves every alias against the l
 
 - an alias cycle, including one that only the layering closes;
 - an alias to a token no layer has;
-- a chain of more than 64 aliases, so resolution is bounded whatever the input;
+- a chain of more than 64 aliases (`kMaxAliasChain`): 64 aliases from a token to a value that is no alias resolve,
+  65 are refused, whatever order the token paths sort and resolve in; an alias inside a composite value counts as
+  one. Resolution is bounded whatever the input;
 - a typed alias to a token of another type;
 - a resolved value that does not have its type's shape.
 

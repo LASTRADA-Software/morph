@@ -574,8 +574,10 @@ private:
             }
             return "an alias cycle: " + cycle + path;
         }
-        if (_chain.size() >= kMaxAliasChain) {
-            return "an alias chain longer than " + std::to_string(kMaxAliasChain) + " at `" + path + "`";
+        // Every token on the chain refers to the next, so a chain of more than kMaxAliasChain tokens is more than
+        // kMaxAliasChain aliases; checked before descending, so the recursion is bounded whatever the input.
+        if (_chain.size() > kMaxAliasChain) {
+            return tooLong(path);
         }
         auto const found = _merged->find(path);
         if (found == _merged->end()) {
@@ -584,12 +586,16 @@ private:
         }
         _chain.push_back(path);
         Token token = found->second;
+        // The aliases from this token to a value that is no alias, through its longest reference: what bounds a
+        // chain, whichever of its tokens resolved first.
+        std::size_t hops = 0;
         if (auto const* const text = std::get_if<std::string>(&token.value.data)) {
             if (auto const target = aliasOf(*text)) {
                 std::string const targetPath{*target};
                 if (auto reason = resolve(targetPath)) {
                     return reason;
                 }
+                hops = 1 + _hops.at(targetPath);
                 Token const& resolved = _done.at(targetPath);
                 if (!token.type.empty() && token.type != resolved.type) {
                     return "the " + token.type + " token `" + path + "` aliases the " + resolved.type + " token `" +
@@ -597,40 +603,50 @@ private:
                 }
                 token = Token{.type = resolved.type, .value = resolved.value};
             }
-        } else if (auto reason = replaceAliases(token.value)) {
+        } else if (auto reason = replaceAliases(token.value, hops)) {
             return reason;
+        }
+        if (hops > kMaxAliasChain) {
+            return tooLong(path);
         }
         if (auto reason = checkTokenValue(token.type, token.value)) {
             return "the token `" + path + "`: " + *reason;
         }
         _chain.pop_back();
+        _hops.insert_or_assign(path, hops);
         _done.insert_or_assign(path, std::move(token));
         return std::nullopt;
     }
 
-    /// Replaces each alias inside a composite value with its target's resolved value.
+    [[nodiscard]] static std::string tooLong(std::string const& path) {
+        return "an alias chain longer than " + std::to_string(kMaxAliasChain) + " at `" + path + "`";
+    }
+
+    /// Replaces each alias inside a composite value with its target's resolved value; @p hops becomes the most
+    /// aliases any of them leads through.
     // NOLINTNEXTLINE(misc-no-recursion): a composite value is walked member by member, bounded by kMaxJsonDepth.
-    [[nodiscard]] std::optional<std::string> replaceAliases(Json& value) {
+    [[nodiscard]] std::optional<std::string> replaceAliases(Json& value, std::size_t& hops) {
         if (auto const* const text = std::get_if<std::string>(&value.data)) {
             if (auto const target = aliasOf(*text)) {
                 std::string const targetPath{*target};
                 if (auto reason = resolve(targetPath)) {
                     return reason;
                 }
+                hops = std::max(hops, 1 + _hops.at(targetPath));
                 value = _done.at(targetPath).value;
             }
             return std::nullopt;
         }
         if (auto* const array = std::get_if<Json::array_t>(&value.data)) {
             for (Json& item : *array) {
-                if (auto reason = replaceAliases(item)) {
+                if (auto reason = replaceAliases(item, hops)) {
                     return reason;
                 }
             }
         } else if (auto* const object = std::get_if<Json::object_t>(&value.data)) {
             for (auto& [name, member] : *object) {
                 static_cast<void>(name);
-                if (auto reason = replaceAliases(member)) {
+                if (auto reason = replaceAliases(member, hops)) {
                     return reason;
                 }
             }
@@ -640,6 +656,7 @@ private:
 
     TokenSet const* _merged;
     TokenSet _done;
+    std::map<std::string, std::size_t, std::less<>> _hops;
     std::vector<std::string> _chain;
 };
 
