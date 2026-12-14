@@ -233,3 +233,41 @@ TEST_CASE("catalogTitle formats a title in a locale, and catalogTitles in every 
     CHECK(morph::ui::catalogTitles(entry(R"("Samples")"), &catalogues) == std::vector<std::string>{"Samples"});
     CHECK(morph::ui::catalogTitles(entry(""), nullptr) == std::vector<std::string>{"lims.sample"});
 }
+
+// Mutation: return a reference's fallback as written from catalogTitles (an escape shows its backslash).
+TEST_CASE("catalogTitle and catalogTitles agree on every title shape, with and without catalogues",
+          "[ui][catalogue]") {
+    MessageCatalogues one;
+    auto en = morph::ui::parseCatalogue(R"({"orders": "Orders \\{all\\}"})");
+    REQUIRE(en.has_value());
+    one.add("en", std::move(*en));
+    auto const entry = [](std::string_view title) {
+        morph::ui::CatalogEntry made;
+        made.id = "lims.orders";
+        if (!title.empty()) {
+            auto parsed = glz::read_json<morph::ui::Json>(title);
+            REQUIRE(parsed.has_value());
+            made.title = std::move(*parsed);
+        }
+        return made;
+    };
+    std::vector<std::string_view> const titles{
+        R"("Orders {open}")",
+        R"({"t": "orders", "fallback": "Orders \\{open\\}"})",
+        R"({"t": "missing", "fallback": "Orders \\{open\\}"})",
+        R"({"t": "missing"})",
+        "",
+    };
+    std::vector<MessageCatalogues const*> const sets{nullptr, &one};
+    for (MessageCatalogues const* const catalogues : sets) {
+        for (std::string_view const title : titles) {
+            CAPTURE(catalogues != nullptr, title);
+            auto const made = entry(title);
+            std::vector<std::string> const all = morph::ui::catalogTitles(made, catalogues);
+            REQUIRE(all.size() == 1U);
+            CHECK(all.front() == morph::ui::catalogTitle(made, catalogues, "en"));
+        }
+    }
+    CHECK(morph::ui::catalogTitles(entry(R"({"t": "missing", "fallback": "Orders \\{open\\}"})"), nullptr) ==
+          std::vector<std::string>{"Orders {open}"});
+}
