@@ -174,8 +174,16 @@ private:
             if (view.kind == "form") {
                 position = formPosition(view.name("submit"));
             }
-            name(ActionRef{.modelType = resolve(model), .action = std::string{view.name("action")}}, position,
-                 view.path);
+            if (std::string_view const table = view.kind == "table" ? view.name("table") : std::string_view{};
+                !table.empty()) {
+                // A model's table names no `action`: it reads through the table's two actions.
+                std::string const query = "Table." + std::string{table};
+                name(ActionRef{.modelType = resolve(model), .action = query}, position, view.path);
+                name(ActionRef{.modelType = resolve(model), .action = query + ".describe"}, position, view.path);
+            } else {
+                name(ActionRef{.modelType = resolve(model), .action = std::string{view.name("action")}}, position,
+                     view.path);
+            }
         }
         for (auto const& [key, children] : view.children) {
             static_cast<void>(key);

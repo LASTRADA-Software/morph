@@ -127,7 +127,9 @@ For each registered entry, in registration order:
    `available: false, reason: "denied"` when it is `disable`.
 
 - `permitted` is every action any served document names — a query, a mutation or a model-bound node such as a
-  `form`, at any scope, and the app document's — that the principal may run. `{"can": …}` reads it.
+  `form`, at any scope, and the app document's — that the principal may run. A model's table (`model` and `table`)
+  names its two actions, `Table.<table>` and `Table.<table>.describe`, so a screen with one loads with the served
+  facts; no node names an empty action. `{"can": …}` reads it.
 - `models` and `actions` carry the `ui::Catalog` facts (`ModelInfo`, `ActionInfo`) the registry's catalog gave,
   for the documents the principal may fetch: the app document, and every listed screen that is available or
   public. They are absent when the registry had no lookup, which leaves the client's lookup empty and skips its
