@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -62,6 +64,10 @@ struct McpOptions {
     ///        since a `RemoteServer` always replies. A negative value is refused by the transport constructor.
     std::chrono::milliseconds callTimeout = std::chrono::seconds{30};
 };
+
+/// @brief The MCP protocol revisions the adapter speaks, newest first. `initialize` answers the revision a client asks
+///        for when it is listed, and the first, the newest, otherwise.
+inline constexpr std::array<std::string_view, 1> kMcpProtocolVersions{"2025-06-18"};
 
 /// @brief The JSON-RPC error code of a method the adapter does not answer.
 inline constexpr std::int64_t kMcpMethodNotFound = -32601;
@@ -389,8 +395,9 @@ private:
 
         static Json initialize(Shared const& self, Json const& params) {
             std::string const* const asked = textMember(params, "protocolVersion");
+            bool const supported = asked != nullptr && std::ranges::contains(kMcpProtocolVersions, *asked);
             return Json::object_t{
-                {"protocolVersion", asked != nullptr ? *asked : std::string{"2025-06-18"}},
+                {"protocolVersion", supported ? *asked : std::string{kMcpProtocolVersions.front()}},
                 {"capabilities", Json::object_t{{"tools", Json::object_t{{"listChanged", false}}}}},
                 {"serverInfo",
                  Json::object_t{{"name", self.options.serverName}, {"version", self.options.serverVersion}}},

@@ -262,6 +262,25 @@ TEST_CASE("initialize_answers_capabilities", "[push][agent]") {
     CHECK(std::get<std::string>(reply["result"]["serverInfo"]["name"].data) == "morph");
 }
 
+// Mutation: send the asked protocolVersion back whatever it is (an unsupported revision is claimed as supported).
+TEST_CASE("initialize answers a protocol version it supports: the one asked when listed, else its newest",
+          "[push][agent]") {
+    Rig rig;
+    auto adapter = rig.adapter();
+    auto const answered = [&](std::string const& params) {
+        auto const reply =
+            json(ask(rig, *adapter, R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":)" + params + "}"));
+        return std::get<std::string>(reply["result"]["protocolVersion"].data);
+    };
+    CHECK(answered(R"({"protocolVersion":"2025-06-18","capabilities":{}})") == "2025-06-18");
+    for (std::string const params : {R"({"protocolVersion":"1999-01-01"})", R"({"protocolVersion":"2099-12-31"})",
+                                     R"({"protocolVersion":"not-a-version"})", R"({"protocolVersion":""})",
+                                     R"({"protocolVersion":20250618})", R"({})"}) {
+        CAPTURE(params);
+        CHECK(answered(params) == "2025-06-18");
+    }
+}
+
 // Mutation: list every action of the catalog, not only the permitted ones (Ag_Wipe appears).
 TEST_CASE("tools_list_is_permitted_plus_evaluate", "[push][agent]") {
     Rig rig;
