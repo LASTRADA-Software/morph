@@ -181,9 +181,10 @@ Whether a name is real is the server's check at load; whether it is visible is t
 A string field of a reply is drawn as it is, unless it is a typed value: a label, detail, title or role field may carry a
 money, number, date or quantity value, which the client writes in the session's locale exactly as a table cell does
 (`textOf(value, session.formatting())`), and a message reference (`{"t": key, "args": {…}}`), which resolves through the
-catalogue with its arguments formatted the same way (the pattern names an argument `{$name}`, as in a screen's
-message). Every part's body reads `{"env": "locale"}` where it names a
-`localeField`; so a part reads again when the session's locale changes and the server may localise its own strings, and
+catalogue with its arguments formatted the same way: the catalogue's pattern, else the fallback, is read as a ui/1
+message and formatted with the arguments exactly as a screen's message is (`{$name}`, `{$n :number}`, `\{` escapes,
+`.match`). A pattern outside the subset gives way to the fallback, and is shown as written when neither is in it.
+Every part's body reads `{"env": "locale"}` where it names a `localeField`; so a part reads again when the session's locale changes and the server may localise its own strings, and
 a typed value is re-written on a locale change with no new request. A count above `kCountCap` (99) is drawn `99+`, so
 a badge never needs a digit group.
 

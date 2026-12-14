@@ -666,3 +666,35 @@ TEST_CASE("covd shell parts: a shell that declares only some parts draws only th
     CHECK(model.allHits().empty());
     CHECK_FALSE(model.hit(0, 0).has_value());
 }
+
+// Mutation: fill a part's message by replacing each `{$name}` as text (`:number`, an escape and a `.match` reach the
+// menu as written).
+TEST_CASE("shell parts: a part's message reference is formatted as a screen's message is", "[ui][shell][parts]") {
+    Rig r{fullParts()};
+    r.h.session.setTranslations([](std::string_view key, std::string_view) -> std::optional<std::string> {
+        if (key == "scope.number") {
+            return std::string{"{$n :number} of {$name}"};
+        }
+        if (key == "scope.escaped") {
+            return std::string{"Lab \\{intern\\}"};
+        }
+        if (key == "scope.plural") {
+            return std::string{".input {$n :number} .match $n one {{one lab}} * {{{$n} labs}}"};
+        }
+        return std::nullopt;
+    });
+    r.reply("Lims_ClientScopes",
+            R"({"options":[{"label":{"t":"scope.number","args":{"n":3,"name":"lab"}},"value":"a"},)"
+            R"({"label":{"t":"scope.escaped"},"value":"b"},)"
+            R"({"label":{"t":"scope.plural","args":{"n":1}},"value":"c"},)"
+            R"({"label":{"t":"scope.plural","args":{"n":4}},"value":"d"},)"
+            R"({"label":{"t":"scope.none","fallback":"Fall \\{back\\} {$n}","args":{"n":2}},"value":"e"}]})");
+    r.h.settle();
+    std::string const items = menuItems(r);
+    INFO("menu: " << items);
+    CHECK(items.contains("3 of lab;"));
+    CHECK(items.contains("Lab {intern};"));
+    CHECK(items.contains("one lab;"));
+    CHECK(items.contains("4 labs;"));
+    CHECK(items.contains("Fall {back} 2;"));
+}

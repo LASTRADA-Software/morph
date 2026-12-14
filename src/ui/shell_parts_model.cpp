@@ -9,6 +9,7 @@
 #include <morph/core/wire.hpp>
 #include <morph/reactive/signal.hpp>
 #include <morph/ui/interpreter.hpp>
+#include <morph/ui/message.hpp>
 #include <morph/ui/shell_parts.hpp>
 #include <morph/ui/shell_parts_model.hpp>
 #include <morph/ui/shell_parts_view.hpp>
@@ -291,40 +292,36 @@ void ShellPartsModel::problem(std::string const& text) const {
     }
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per value shape.
 std::string ShellPartsModel::describe(Value const& value, FormatContext const& format) {
-    if (ValueRecord const* const record = value.asRecord()) {
-        auto const key = record->find("t");
-        if (key != record->end() && key->second.asString() != nullptr) {
-            std::string pattern = *key->second.asString();
-            bool translated = false;
-            if (format.translations) {
-                if (auto const text = format.translations(pattern, format.locale)) {
-                    pattern = *text;
-                    translated = true;
-                }
-            }
-            if (auto const fallback = record->find("fallback");
-                !translated && fallback != record->end() && fallback->second.asString() != nullptr) {
-                pattern = *fallback->second.asString();
-            }
-            if (auto const args = record->find("args"); args != record->end()) {
-                if (ValueRecord const* const named = args->second.asRecord()) {
-                    for (auto const& [name, argument] : *named) {
-                        std::string const token = "{$" + name + "}";
-                        for (std::size_t at = pattern.find(token); at != std::string::npos;
-                             at = pattern.find(token, at)) {
-                            std::string const shown = detail::textOf(argument, format);
-                            pattern.replace(at, token.size(), shown);
-                            at += shown.size();
-                        }
-                    }
-                }
-            }
-            return pattern;
+    ValueRecord const* const record = value.asRecord();
+    auto const key = record != nullptr ? record->find("t") : ValueRecord::const_iterator{};
+    if (record == nullptr || key == record->end() || key->second.asString() == nullptr) {
+        return detail::textOf(value, format);
+    }
+    std::string const& name = *key->second.asString();
+    std::optional<std::string> const translated =
+        format.translations ? format.translations(name, format.locale) : std::nullopt;
+    auto const fallback = record->find("fallback");
+    std::optional<std::string> const written = fallback != record->end() && fallback->second.asString() != nullptr
+                                                   ? std::optional<std::string>{*fallback->second.asString()}
+                                                   : std::nullopt;
+    ValueRecord const none;
+    auto const args = record->find("args");
+    ValueRecord const* const named =
+        args != record->end() && args->second.asRecord() != nullptr ? args->second.asRecord() : &none;
+    // As a screen's message: the catalogue's pattern, else the fallback, each read as a ui/1 message and formatted
+    // with the arguments; a pattern outside the subset gives way to the next, and is shown as written when none is in
+    // it.
+    for (std::optional<std::string> const* const pattern : {&translated, &written}) {
+        if (!pattern->has_value()) {
+            continue;
+        }
+        if (auto parsed = parseMessage(**pattern)) {
+            return formatMessage(*parsed, *named, MessageLocale{.locale = format.locale, .numeric = format.numeric})
+                .text;
         }
     }
-    return detail::textOf(value, format);
+    return translated.value_or(written.value_or(name));
 }
 
 std::string ShellPartsModel::translate(std::string const& textOrKey, FormatContext const& format) {
