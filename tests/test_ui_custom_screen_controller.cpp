@@ -538,3 +538,40 @@ TEST_CASE("custom screen controller: an update that cannot be made is refused as
     REQUIRE(rig.pump([&missing] { return missing.has_value(); }));
     CHECK_FALSE(missing->has_value());
 }
+
+// Mutation: drop the generation check from the discard's remount (the proposal mounted while the discard waited is
+// thrown away).
+TEST_CASE("custom screen controller: a discard that completes after a proposal leaves the proposal, fetched or not",
+          "[ui][custom-screens][controller]") {
+    for (bool const fetched : {true, false}) {
+        CAPTURE(fetched);
+        ControllerRig rig;
+        std::string screenId = "notes.edit";
+        if (fetched) {
+            screenId = rig.saveOnServer("Mine", "notes.edit", std::string{kEdit});
+        }
+        WorkspaceTabId const tab = rig.open(screenId, note(1));
+        auto const headed = [&screenId](std::string const& heading) {
+            return screens_test::replaced(ControllerRig::headed(heading), "\"notes.edit\"", "\"" + screenId + "\"");
+        };
+        REQUIRE(rig.preview(tab, headed("First")).status == CustomScreenCheckStatus::Done);
+        if (fetched) {
+            rig.sync->documents().forget(screenId);  // the discard has to fetch the stored document first
+        }
+        rig.controller->discard(tab);
+        std::string const proposed = headed("Proposed");
+        REQUIRE(rig.controller->proposeDraft(tab, screenId, proposed));
+        REQUIRE(rig.harness.text("heading") == "Proposed");
+        if (fetched) {
+            REQUIRE(rig.pump([&rig, &screenId] { return rig.sync->documents().find(screenId) != nullptr; }));
+        }
+        rig.harness.settle();
+        CHECK(rig.controller->draftOf(tab) == std::optional<std::string>{proposed});
+        CHECK(rig.harness.text("heading") == "Proposed");
+
+        // A discard asked after the proposal discards it.
+        rig.controller->discard(tab);
+        REQUIRE(rig.pump([&rig] { return rig.harness.text("heading") == "Edit note"; }));
+        CHECK_FALSE(rig.controller->draftOf(tab).has_value());
+    }
+}

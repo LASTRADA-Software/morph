@@ -518,6 +518,8 @@ reactive, so a view's bindings follow `drafted`, `saving`, `message`, `offered` 
   holds the draft of the generation it was asked under, and tells how it ended otherwise. A check's answer is
   `Dropped`, and mounts nothing, when the tab's draft changed meanwhile (an assistant's proposal, a discard) or the
   view dropped its answers with `dropSourceAnswers`, as the chrome does when its source view closes or is replaced.
+  A discard that first fetches the stored document, or waits for its posted remount, discards only the draft it was
+  asked about: a proposal or preview mounted meanwhile stays.
   Answers asked under a workspace that `attach` has since replaced, or after the controller is gone, do nothing.
 
 **`CustomScreenChrome`** is the window chrome a shell mounts at the top of each document screen's page
