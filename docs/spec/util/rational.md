@@ -74,7 +74,7 @@ floating-point input, overflow during decimal scaling) return
 | Whole integer | `Rational(int64_t, DecimalPlaces) noexcept` | Stores `whole/1` at the given precision; clamped. |
 | Full | `Rational(Numerator, Denominator, DecimalPlaces) noexcept` | Canonicalises: flips sign, reduces by gcd, clamps zero denominator to 1. |
 | `from` | `static expected<Rational, RationalError> from(Numerator, Denominator, DecimalPlaces) noexcept` | Validating factory — rejects `denominator == 0` with `DivisionByZero` instead of clamping. |
-| `fromFloat` | `static expected<Rational, RationalError> fromFloat(double/float/long double, DecimalPlaces) noexcept` | Lifts a floating-point value to a rational scaled to the requested precision. Returns `NotFinite` for NaN/Inf, `Overflow` when scaled magnitude exceeds `int64_t`. Not `constexpr`. All three overloads forward to one `fromFloatImpl` template that scales in `long double`, guards the range, then `llround`s. The result denominator is `10^dp` before canonicalisation. |
+| `fromFloat` | `static expected<Rational, RationalError> fromFloat(double/float/long double, DecimalPlaces) noexcept` | Lifts a floating-point value to a rational scaled to the requested precision: the input's **exact binary value**, rounded to `dp` places half away from zero (see [`fromFloat` rounds the exact value](#fromfloat-rounds-the-exact-value)). Returns `NotFinite` for NaN/Inf, `Overflow` when the rounded scaled magnitude exceeds `int64_t`. Not `constexpr`. All three overloads forward to one `fromFloatImpl` template. The result denominator is `10^dp` before canonicalisation. |
 | `zero(p)` | `static constexpr Rational zero(DecimalPlaces) noexcept` | `0/1` at the given precision. |
 | `one(p)` | `static constexpr Rational one(DecimalPlaces) noexcept` | `1/1` at the given precision. |
 
@@ -166,18 +166,51 @@ but the arithmetic operators downstream do **not** re-check it: an intermediate
 result that leaves the envelope saturates (and logs), regardless of the entry
 guard.
 
-The `fromFloat` guard is **asymmetric** and half-ulp aware. After scaling in
-`long double` it rejects with `Overflow` when `scaled >= 2^63 - 0.5` or
-`scaled < -2^63` (exactly). The upper bound subtracts half an ulp because
-`llround` rounds `[2^63 - 0.5, 2^63)` *up* to `2^63`, which overflows `int64`;
-comparing against `INT64_MAX` would not help because on platforms where
-`long double == double` that constant itself rounds up to `2^63`. The lower
-bound is a strict `<` against `-2^63` because `INT64_MIN == -2^63` is a valid
-result and `llround` maps `(-2^63 - 0.5, -2^63]` onto it. On x86's 80-bit
-`long double`, `922337203685477580.75` scaled at `dp = 1` lands on exactly
-`2^63 - 0.5` and is rejected by this window (it would otherwise `llround` up to
-a poisoned `INT64_MIN` numerator); where `long double == double` the same
-literal rounds past the bound and is rejected by the plain `2^63` check.
+The `fromFloat` guard is **exact**. The rounded scaled magnitude `m` is
+computed in integer arithmetic (below), and the result is `Overflow` when `m`
+exceeds `INT64_MAX` for a positive input, or `2^63` for a negative one.
+`-2^63` is accepted because it is `INT64_MIN`; the canonicalising constructor
+then clamps that numerator to `-INT64_MAX` with an `error` log, as it does
+everywhere. The bound is checked after rounding, so a value whose scaled
+magnitude is `2^63 - 0.5` (`922337203685477580.75` at `dp = 1` on x86's 80-bit
+`long double`) rounds up to `2^63` and is `Overflow`, not a poisoned numerator.
+
+<a id="fromfloat-rounds-the-exact-value"></a>
+**`fromFloat` rounds the exact value.** A finite `float`, `double` or
+`long double` is exactly `s * 2^e` for an integer significand `s`. `fromFloat`
+**must** return the multiple of `10^-dp` nearest that exact value, a tie
+rounded half away from zero, and the result **must** be the same on every
+platform for the same input type. It computes `s * 5^dp * 2^(e + dp)` in
+192-bit integer arithmetic and rounds at the binary point: the bit just below
+it decides, because half away from zero rounds up exactly when the discarded
+part is at least one half. No intermediate is a floating-point number, so the
+width of `long double` on the platform does not enter. Consequences, each
+checked in with its expected value. The rows at 5 and 18 places are wrong if the
+product with `10^dp` is rounded to a floating-point type first, a 64-bit
+significand as much as a 53-bit one:
+
+| Input | `dp` | Exact binary value | Result |
+|---|---|---|---|
+| `0.695` | 2 | `0.69499999999999995115…` | `69/100` |
+| `0.015` | 2 | `0.01499999999999999944…` | `1/100` |
+| `1.115` | 2 | `1.11499999999999999112…` | `111/100` |
+| `0.285` | 2 | `0.28499999999999997558…` | `7/25` |
+| `1.005` | 2 | `1.00499999999999989342…` | `1` |
+| `0.049685` | 5 | `0.04968499999999999999777…` | `621/12500` |
+| `434.535145` | 5 | `434.53514499999999998181…` | `21726757/50000` |
+| `8.736997504447686` | 18 | `8.73699750444768596935…` | `8736997504447685969/10^18` |
+| `9.22337203685477` | 18 | `9.22337203685476936243…` | `9223372036854769362/10^18` |
+| `0.125` | 2 | `0.125` (a true tie) | `13/100` |
+| `2.5` | 0 | `2.5` (a true tie) | `3` |
+| `0.695F` | 2 | `0.69499999284744262695…` | `69/100` |
+
+`fromFloat(x, dp)` and `roundToDecimalPlaces(r, dp, HalfAwayFromZero)` **agree**
+whenever `r` is exactly `x`'s value: `0.695` is `6260003482044989 / 2^53`, and
+both give `69/100`. The same rule is `toDouble(n)`'s in the other direction.
+The decimal a user typed is not what is rounded: `0.695` typed is `0.70` to
+two places, but the `double` it became is below the tie. A caller that wants
+the typed decimal keeps it as text or as a `Rational` instead of going through
+a `double`.
 
 **`INT64_MIN` negation hazards.** `INT64_MIN` (`-2^63`) has no positive
 counterpart in `int64`, so every place that negates a component is a latent UB
