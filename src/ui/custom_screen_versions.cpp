@@ -303,8 +303,8 @@ void addElements(Walked const& base, Json& baseJson, Walked const& layout, Field
 /// @brief The changes, with the walks they were found by, for `applyLayoutChoices` to act on.
 struct Compared {
     LayoutChanges changes;
-    /// Every element of the copy each element removal's key stands for: an id one element holds in each of several
-    /// scopes is one removal at several places.
+    /// Every place in the copy each removal's key stands for: an id one element holds in each of several scopes, and
+    /// a field two forms of one action without ids both overlay, are one removal at several places.
     std::map<std::string, std::vector<std::string>, std::less<>> removedPaths;
     Loaded base;
     Loaded layout;
@@ -371,11 +371,12 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
             bool const known = std::ranges::any_of(
                 properties, [&field](SchemaField const& candidate) { return candidate.name == field; });
             if (!known) {
-                changes.removed.push_back(LayoutRemoval{.kind = LayoutItemKind::Field,
-                                                        .key = form.key() + "/" + field,
-                                                        .id = field,
-                                                        .form = form.id,
-                                                        .action = form.action});
+                note(LayoutRemoval{.kind = LayoutItemKind::Field,
+                                   .key = form.key() + "/" + field,
+                                   .id = field,
+                                   .form = form.id,
+                                   .action = form.action},
+                     overlay);
             }
         }
     }
@@ -503,16 +504,11 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
         if (choice == choices.removed.end() || choice->second != RemovedChoice::Drop) {
             continue;
         }
-        if (removal.kind == LayoutItemKind::Element) {
-            // Every element of the id, from the walk that found it: a lookup by id would find only the first.
-            auto const places = compared.removedPaths.find(removal.key);
-            if (places != compared.removedPaths.end()) {
-                removals.insert(removals.end(), places->second.begin(), places->second.end());
-            }
-        } else {
-            Form const* const form = counterpart(
-                compared.layoutWalk, Form{.id = removal.form, .action = removal.action, .path = {}, .overlays = {}});
-            removals.push_back(form->overlays.at(removal.id));
+        // Every place the key stands for, from the walk that found it: a lookup by id or by form would find only
+        // the first.
+        auto const places = compared.removedPaths.find(removal.key);
+        if (places != compared.removedPaths.end()) {
+            removals.insert(removals.end(), places->second.begin(), places->second.end());
         }
     }
     std::ranges::sort(removals, removedBefore);

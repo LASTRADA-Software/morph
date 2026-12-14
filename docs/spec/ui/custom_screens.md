@@ -356,7 +356,8 @@ version is below the base's) and `needsAttention()` (something is removed).
   dialogs) may share it: they are one removal, listed once, and stand for every element of that id that carries a
   `since`.
 - **Removed fields:** each field overlay of a copy's form that names a field its action's schema no longer has. A
-  form whose action the lookup does not know is not compared.
+  form whose action the lookup does not know is not compared. Forms without ids of one action share a key: their
+  overlays of one field are one removal, listed once, that stands for the overlay of each form that has it.
 - **Keys.** Each item has a `key` a choice names it by: an element's id, or `<form>/<field>`, where `<form>` is the
   form's id, or its action for a form without one.
 
