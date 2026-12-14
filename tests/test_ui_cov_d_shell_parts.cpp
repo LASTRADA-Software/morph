@@ -13,8 +13,10 @@
 #include <memory>
 #include <morph/core/wire.hpp>
 #include <morph/ui/bundle.hpp>
+#include <morph/ui/catalogue.hpp>
 #include <morph/ui/document.hpp>
 #include <morph/ui/interpreter.hpp>
+#include <morph/ui/message.hpp>
 #include <morph/ui/navigator.hpp>
 #include <morph/ui/service.hpp>
 #include <morph/ui/shell_frame.hpp>
@@ -697,4 +699,63 @@ TEST_CASE("shell parts: a part's message reference is formatted as a screen's me
     CHECK(items.contains("one lab;"));
     CHECK(items.contains("4 labs;"));
     CHECK(items.contains("Fall {back} 2;"));
+}
+
+// Mutation: fill the built-in texts' arguments by searching for `{n}` (a catalogue's `{$n}` is shown as written).
+TEST_CASE("shell parts: the dirty-switch text keeps its count, built in or overridden by a catalogue",
+          "[ui][shell][parts]") {
+    auto const catalogue = ui::parseCatalogue(R"({"morph.shell.contextDirty":"In {$n} Tabs"})");
+    REQUIRE(catalogue.has_value());
+    CHECK(catalogue->messages.size() == 1);
+    CHECK(catalogue->dropped.empty());
+    for (bool const overridden : {false, true}) {
+        CAPTURE(overridden);
+        Rig r{fullParts()};
+        if (overridden) {
+            r.h.session.setTranslations([](std::string_view key, std::string_view) -> std::optional<std::string> {
+                if (key == "morph.shell.contextDirty") {
+                    return std::string{"In {$n} Tabs"};
+                }
+                return std::nullopt;
+            });
+        }
+        auto const screen = r.h.mount(kScopeScreen);
+        r.reply("Lims_ClientScopes", kScopes);
+        r.dirty = 2;
+        r.h.backend.chooseMenuEntry(r.id("Menu", "shell_context"), {3});
+        r.h.settle();
+        REQUIRE(r.prop("Dialog", "shell_confirm", "open") == "true");
+        CHECK(r.prop("Dialog", "shell_confirm", "title") ==
+              (overridden ? "In 2 Tabs" : "Switching scope discards unsaved changes in 2 tabs"));
+    }
+}
+
+// Mutation: write a built-in text outside the ui/1 message subset (`{n}`): an application could not override it with
+// its argument kept, since a catalogue drops such a pattern.
+TEST_CASE("shell parts: every built-in shell text, English and German, is a ui/1 message", "[ui][shell][parts]") {
+    for (std::string_view const key : {"morph.shell.context",        "morph.shell.search",
+                                       "morph.shell.searchResults",  "morph.shell.searchEmpty",
+                                       "morph.shell.searchFailed",   "morph.shell.searching",
+                                       "morph.shell.inbox",          "morph.shell.principal",
+                                       "morph.shell.roles",          "morph.shell.language",
+                                       "morph.shell.formats",        "morph.shell.countFailed",
+                                       "morph.shell.close",          "morph.shell.moduleClosed",
+                                       "morph.shell.moduleOpen",     "morph.shell.contextDirty",
+                                       "morph.shell.contextDiscard", "morph.shell.contextCancel",
+                                       "morph.shell.locale.en",      "morph.shell.locale.de",
+                                       "morph.shell.navigation",     "morph.shell.signOut",
+                                       "morph.shell.help",           "morph.shell.tours",
+                                       "morph.shell.toursName",      "morph.shell.toursGeneral",
+                                       "morph.shell.tourChanged",    "morph.shell.tourScreenFailed",
+                                       "morph.shell.loading",        "morph.shell.connected",
+                                       "morph.shell.reconnecting",   "morph.shell.offline"}) {
+        for (std::string_view const locale : {"en", "de"}) {
+            CAPTURE(key, locale);
+            ui::FormatContext format;
+            format.locale = std::string{locale};
+            std::string const text = ui::shellText(key, format);
+            CHECK(text != key);
+            CHECK(ui::parseMessage(text).has_value());
+        }
+    }
 }

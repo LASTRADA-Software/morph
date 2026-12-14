@@ -1013,3 +1013,29 @@ TEST_CASE("tours edges: a tour id may hold digits, and a step's param must be a 
     INFO((fraction ? std::string{"loaded"} : fraction.error().reason));
     CHECK(fraction.has_value() == false);
 }
+
+// Mutation: fill a toast's title by searching for `{title}` (an application's `{$title}`, the only placeholder its
+// catalogue may hold, is shown as written).
+TEST_CASE("tours edges: a toast text overridden with a {$title} placeholder shows the title", "[ui][tours]") {
+    SECTION("the tour changed") {
+        Rig r;
+        r.shell.texts["morph.shell.tourChanged"] = "Tour {$title} geaendert";
+        r.root->setRuntimeTours({runtimeTour("whats-new", 1)});
+        r.h.settle();
+        REQUIRE(r.controller->start("whats-new").has_value());
+        r.root->setRuntimeTours({runtimeTour("whats-new", 2)});
+        r.h.settle();
+        REQUIRE(r.shell.notices.size() == 1);
+        CHECK_FALSE(r.shell.notices.front().first.contains("{$title}"));
+        CHECK(r.shell.notices.front().first.starts_with("Tour "));
+        CHECK(r.shell.notices.front().first.ends_with(" geaendert"));
+    }
+    SECTION("the tour's screen could not be opened") {
+        Rig r;
+        r.shell.texts["morph.shell.tourScreenFailed"] = "Gestoppt: {$title} \\{nicht offen\\}";
+        r.shell.refused.insert("samples");
+        CHECK(r.controller->start("on-samples").has_value());
+        REQUIRE(r.shell.notices.size() == 1);
+        CHECK(r.shell.notices.front().first == "Gestoppt: Title of samples {nicht offen}");
+    }
+}

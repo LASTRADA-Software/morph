@@ -91,7 +91,7 @@ sign-in or a sign-out, which rebuild the frame, end a running tour; a reconnect 
 reaches the shell through `TourShell`: open a screen (`openScreen`, as a navigator click does, focusing a tab that
 already shows it), whether the active tab shows a screen with given params (`shows`, by identity; a custom screen counts as the screen it is based on, so a step naming that screen leaves the person on their own custom screen), the active screen
 (`activeScreen`, a custom screen named by the screen it is based on), a screen's title, whether the frame is compact,
-`revealNavEntry`, the spotlight, a toast, and the shell's own texts (`text`): the two toasts below are the built-in `morph.shell.tourChanged` and `morph.shell.tourScreenFailed` messages, English and German, which an application's translations may override like every `morph.shell.*` key; `{title}` in them is the tour's or screen's title.
+`revealNavEntry`, the spotlight, a toast, and the shell's own texts (`text`): the two toasts below are the built-in `morph.shell.tourChanged` and `morph.shell.tourScreenFailed` messages, English and German, which an application's translations may override like every `morph.shell.*` key; each is a ui/1 message whose `{$title}` is the tour's or screen's title, formatted as a screen's message is, so an override keeps the title.
 
 | Event | What happens |
 |---|---|

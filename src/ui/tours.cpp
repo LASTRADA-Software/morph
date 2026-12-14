@@ -11,6 +11,7 @@
 #include <morph/ui/backend.hpp>
 #include <morph/ui/host.hpp>
 #include <morph/ui/interpreter.hpp>
+#include <morph/ui/message.hpp>
 #include <morph/ui/tours.hpp>
 #include <optional>
 #include <string>
@@ -21,12 +22,13 @@
 namespace morph::ui {
 namespace {
 
-// @p pattern with its `{title}` replaced by @p title.
+// @p pattern read as a ui/1 message and formatted with @p title as `{$title}`; shown as written when it is not one.
 std::string withTitle(std::string pattern, std::string_view title) {
-    if (auto const where = pattern.find("{title}"); where != std::string::npos) {
-        pattern.replace(where, 7, title);
+    auto parsed = parseMessage(pattern);
+    if (!parsed) {
+        return pattern;
     }
-    return pattern;
+    return formatMessage(*parsed, ValueRecord{{"title", Value{std::string{title}}}}, MessageLocale{}).text;
 }
 
 }  // namespace

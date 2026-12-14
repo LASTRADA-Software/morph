@@ -51,8 +51,8 @@ std::string builtinShellText(std::string_view key, std::string_view locale) {
         {"morph.shell.close", "Close", "Schließen"},
         {"morph.shell.moduleClosed", "collapsed", "eingeklappt"},
         {"morph.shell.moduleOpen", "expanded", "ausgeklappt"},
-        {"morph.shell.contextDirty", "Switching scope discards unsaved changes in {n} tabs",
-         "Der Wechsel des Bereichs verwirft ungespeicherte Änderungen in {n} Tabs"},
+        {"morph.shell.contextDirty", "Switching scope discards unsaved changes in {$n} tabs",
+         "Der Wechsel des Bereichs verwirft ungespeicherte Änderungen in {$n} Tabs"},
         {"morph.shell.contextDiscard", "Discard and switch", "Verwerfen und wechseln"},
         {"morph.shell.contextCancel", "Cancel", "Abbrechen"},
         {"morph.shell.locale.en", "English", "Englisch"},
@@ -63,10 +63,10 @@ std::string builtinShellText(std::string_view key, std::string_view locale) {
         {"morph.shell.tours", "Tours", "Touren"},
         {"morph.shell.toursName", "Guided tours", "Geführte Touren"},
         {"morph.shell.toursGeneral", "General", "Allgemein"},
-        {"morph.shell.tourChanged", "The tour {title} changed, so it ended",
-         "Die Tour {title} wurde geändert und deshalb beendet"},
-        {"morph.shell.tourScreenFailed", "The tour stopped: {title} could not be opened",
-         "Die Tour wurde beendet: {title} konnte nicht geöffnet werden"},
+        {"morph.shell.tourChanged", "The tour {$title} changed, so it ended",
+         "Die Tour {$title} wurde geändert und deshalb beendet"},
+        {"morph.shell.tourScreenFailed", "The tour stopped: {$title} could not be opened",
+         "Die Tour wurde beendet: {$title} konnte nicht geöffnet werden"},
         {"morph.shell.loading", "Loading…", "Lädt…"},
         {"morph.shell.connected", "Connected", "Verbunden"},
         {"morph.shell.reconnecting", "Reconnecting…", "Verbindung wird wiederhergestellt…"},
@@ -94,6 +94,15 @@ std::string shellText(std::string_view key, FormatContext const& format) {
         }
     }
     return builtinShellText(key, format.locale);
+}
+
+std::string shellMessage(std::string_view key, FormatContext const& format, ValueRecord const& args) {
+    std::string pattern = shellText(key, format);
+    auto parsed = parseMessage(pattern);
+    if (!parsed) {
+        return pattern;
+    }
+    return formatMessage(*parsed, args, MessageLocale{.locale = format.locale, .numeric = format.numeric}).text;
 }
 
 ShellLabels shellLabels(FormatContext const& format) {

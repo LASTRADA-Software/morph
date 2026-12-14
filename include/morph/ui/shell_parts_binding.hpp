@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -160,10 +161,8 @@ private:
     // Asks once whether to discard the unsaved work of @p tabs tabs.
     void ask(std::size_t tabs, std::function<void(bool)> done) {
         FormatContext const& format = _session->formattingNow();
-        std::string message = shellText("morph.shell.contextDirty", format);
-        if (auto const at = message.find("{n}"); at != std::string::npos) {
-            message.replace(at, 3, std::to_string(tabs));
-        }
+        std::string const message = shellMessage("morph.shell.contextDirty", format,
+                                                 ValueRecord{{"n", Value{static_cast<std::int64_t>(tabs)}}});
         _frame->confirm(message, shellText("morph.shell.contextDiscard", format),
                         shellText("morph.shell.contextCancel", format), std::move(done));
     }

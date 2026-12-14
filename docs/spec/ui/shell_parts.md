@@ -341,11 +341,13 @@ every source is unanswered draws no badge.
 | a module row | "<label>, <n>, collapsed" or "<label>, expanded" (a button has no expanded state, so the name says it) | `morph.shell.moduleClosed`, `morph.shell.moduleOpen` |
 | `shell_help` | "Help" | `morph.shell.help` |
 | the foot | "Connected", "Reconnecting…", "Offline" | `morph.shell.connected`, `.reconnecting`, `.offline` |
-| the dirty-switch dialog | "Switching scope discards unsaved changes in <n> tabs" | `morph.shell.contextDirty`, `morph.shell.contextDiscard`, `morph.shell.contextCancel` |
+| the dirty-switch dialog | "Switching scope discards unsaved changes in <n> tabs" (`{$n}`) | `morph.shell.contextDirty`, `morph.shell.contextDiscard`, `morph.shell.contextCancel` |
 | headings of the principal menu | "Your roles", "Language", "Number and date format" | `morph.shell.roles`, `morph.shell.language`, `morph.shell.formats` |
 
 Every key has a fallback in the client; English and German catalogues ship the same keys and an application's own
-catalogues may override them. A heading in a menu is an entry with `MenuEntry::heading`: a label that is not a command,
+catalogues may override them. Every built-in text is a ui/1 message, and a text with an argument names it `{$n}` or
+`{$title}` and is formatted as a screen's message is (`shellMessage`), so an override written in the catalogue's
+subset keeps the argument. A heading in a menu is an entry with `MenuEntry::heading`: a label that is not a command,
 which a renderer draws as muted text and exposes as static text, not as a disabled command.
 
 ## Failure and refusal

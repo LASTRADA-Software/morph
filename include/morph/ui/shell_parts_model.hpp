@@ -34,6 +34,15 @@ namespace morph::ui {
 /// @return The text.
 [[nodiscard]] MORPH_API std::string shellText(std::string_view key, FormatContext const& format);
 
+/// @brief A `morph.shell.*` text with arguments: `shellText`'s pattern read as a ui/1 message and formatted with
+///        @p args, as a screen's message is; a pattern outside the subset is shown as written.
+/// @param key    The key.
+/// @param format The session's formatting facts.
+/// @param args   The arguments the pattern names, `{$name}`.
+/// @return The text.
+[[nodiscard]] MORPH_API std::string shellMessage(std::string_view key, FormatContext const& format,
+                                                 ValueRecord const& args);
+
 /// @brief The frame's texts in the session's locale.
 /// @param format The session's formatting facts.
 /// @return The labels.
