@@ -524,3 +524,38 @@ TEST_CASE("custom screen versions: withKnownVersion sets the member", "[ui][cust
     CHECK_FALSE(morph::ui::withKnownVersion("[]", version("1")).has_value());
     CHECK_FALSE(morph::ui::withKnownVersion("{", version("1")).has_value());
 }
+
+// Mutation: remove the path of an id's first element once per element (the second dialog keeps `hint`, and the first
+// loses the element that slid into its place).
+TEST_CASE("custom screen versions: an id two dialogs use is one removal, and Drop removes it from each",
+          "[ui][custom-screens][versions]") {
+    std::string const base = R"({"vocab":"ui/1","id":"b","view":{"kind":"column","id":"main","children":[]}})";
+    auto const layout = [](bool secondSince) {
+        return std::string{
+                   R"({"vocab":"ui/1","id":"custom:x","knownVersion":"1.0","view":{"kind":"column","id":"main",)"
+                   R"("children":[{"kind":"dialog","id":"d1","children":[)"
+                   R"({"kind":"text","id":"hint","since":"1.0","text":"a"},)"
+                   R"({"kind":"text","id":"keep1","text":"b"}]},)"
+                   R"({"kind":"dialog","id":"d2","children":[{"kind":"text","id":"hint",)"} +
+               (secondSince ? R"("since":"1.0",)" : "") +
+               R"("text":"c"},{"kind":"text","id":"keep2","text":"d"}]}]}})";
+    };
+    auto const changes = changesOf(base, layout(true));
+    REQUIRE(changes.removed.size() == 1);
+    CHECK(changes.removed.front().key == "hint");
+
+    morph::ui::LayoutChoices drop;
+    drop.removed.emplace("hint", RemovedChoice::Drop);
+    std::string const dropped = applied(base, layout(true), drop);
+    CHECK(childIds(dropped, "/view/children/0") == std::vector<std::string>{"keep1"});
+    CHECK(childIds(dropped, "/view/children/1") == std::vector<std::string>{"keep2"});
+
+    // Only an element with a `since` is the base's: a person's own element of the same id in another scope stays.
+    std::string const own = applied(base, layout(false), drop);
+    CHECK(childIds(own, "/view/children/0") == std::vector<std::string>{"keep1"});
+    CHECK(childIds(own, "/view/children/1") == std::vector<std::string>{"hint", "keep2"});
+
+    std::string const kept = applied(base, layout(true), {});
+    CHECK(childIds(kept, "/view/children/0") == std::vector<std::string>{"hint", "keep1"});
+    CHECK(childIds(kept, "/view/children/1") == std::vector<std::string>{"hint", "keep2"});
+}

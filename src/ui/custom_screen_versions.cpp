@@ -303,6 +303,9 @@ void addElements(Walked const& base, Json& baseJson, Walked const& layout, Field
 /// @brief The changes, with the walks they were found by, for `applyLayoutChoices` to act on.
 struct Compared {
     LayoutChanges changes;
+    /// Every element of the copy each element removal's key stands for: an id one element holds in each of several
+    /// scopes is one removal at several places.
+    std::map<std::string, std::vector<std::string>, std::less<>> removedPaths;
     Loaded base;
     Loaded layout;
     Walked baseWalk;
@@ -337,11 +340,22 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
 ///        overlays of fields its forms' actions no longer have.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the base, then the copy, as everywhere here.
 [[nodiscard]] std::optional<Refusal> addRemovals(Walked const& base, Walked const& layout,
-                                                 ActionSchemaLookup const& schemas, LayoutChanges& changes) {
+                                                 ActionSchemaLookup const& schemas, LayoutChanges& changes,
+                                                 std::map<std::string, std::vector<std::string>, std::less<>>& paths) {
+    // Lists @p removal once per key, and notes @p path under its key.
+    auto const note = [&changes, &paths](LayoutRemoval removal, std::string const& path) {
+        auto [found, fresh] = paths.try_emplace(removal.key);
+        found->second.push_back(path);
+        if (fresh) {
+            changes.removed.push_back(std::move(removal));
+        }
+    };
     for (Element const& element : layout.elements) {
         if (!element.since.empty() && !base.byId.contains(element.id)) {
-            changes.removed.push_back(LayoutRemoval{
-                .kind = LayoutItemKind::Element, .key = element.id, .id = element.id, .form = {}, .action = {}});
+            note(
+                LayoutRemoval{
+                    .kind = LayoutItemKind::Element, .key = element.id, .id = element.id, .form = {}, .action = {}},
+                element.path);
         }
     }
     for (Form const& form : layout.forms) {
@@ -391,7 +405,7 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
     changes.knownVersion = knownVersionOf(compared.layout.json);
     addElements(compared.baseWalk, compared.base.json, compared.layoutWalk, changes.knownVersion, changes.added);
     addFields(compared.baseWalk, compared.layoutWalk, schemas, changes);
-    if (auto refusal = addRemovals(compared.baseWalk, compared.layoutWalk, schemas, changes)) {
+    if (auto refusal = addRemovals(compared.baseWalk, compared.layoutWalk, schemas, changes, compared.removedPaths)) {
         return std::unexpected(std::move(*refusal));
     }
     return compared;
@@ -490,7 +504,11 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
             continue;
         }
         if (removal.kind == LayoutItemKind::Element) {
-            removals.push_back(compared.layoutWalk.elements.at(compared.layoutWalk.byId.at(removal.id)).path);
+            // Every element of the id, from the walk that found it: a lookup by id would find only the first.
+            auto const places = compared.removedPaths.find(removal.key);
+            if (places != compared.removedPaths.end()) {
+                removals.insert(removals.end(), places->second.begin(), places->second.end());
+            }
         } else {
             Form const* const form = counterpart(
                 compared.layoutWalk, Form{.id = removal.form, .action = removal.action, .path = {}, .overlays = {}});
