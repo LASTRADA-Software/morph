@@ -340,7 +340,11 @@ its target does not resolve, and when the host does not support it.
   steps of the enclosing `seq`.
 - `if` with a condition that is not a `bool` (`null` included) runs neither branch.
 - `open` and `close` set a dialog's own `open`; a dialog whose `open` is an expression is refused and
-  reported. `reset` of a dialog restores its content's state and inputs and clears `submitted`.
+  reported. `reset` of a dialog restores its content's state and inputs and clears `submitted`. Its content is
+  every scope mounted inside it, not only its own: a `switch` case, a `forEach` or table row and a nested overlay are
+  reset with it, and state a case declares returns to its `init`. A bound input
+  follows its binding again, and an unbound one holds what it held when it was mounted, `false` for a checkbox and no
+  value for every other input.
 - `close: self` is resolved by scope. The command's scope and its parents are walked to the first one a dialog or
   drawer owns (its content, `default`, `cancel` and actions all run there), and that overlay is closed as
   `close: <id>` closes it. A walk that reaches the screen's root scope asks the host's `closeSelf`, so a screen
@@ -805,7 +809,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   Storing the choices, and loading them back on mount, is `PreferenceSync`'s
   ([`preferences.md`](preferences.md)).
 - **An arranged `column` or `row`**, one an `arrange` point names, lowers to a keyed `ForEach` over its children's
-  ids instead of a stack, so a new choice moves the shown widgets, keeping their state and focus. The choice is a
+  ids instead of a stack, so a new choice moves the shown widgets, keeping their state and focus. The list keeps the
+  stack's `gap`, a row's `wrap` and a column's `divided`; the loader refuses the keys a list cannot draw. The choice is a
   list of `{"id": child, "hidden": bool}`: the named children come first in its order, a hidden one is not mounted,
   and a child it does not name keeps its declared place after them. An entry naming no child, naming one twice, or
   not of that shape is skipped, and a choice that is not a list leaves the declared order.
@@ -864,7 +869,10 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   shows "Copy", "Copy with headers", "Filter by this value" and "Exclude this value", then the grid's "Revert cell" and
   "Revert row", then, unless `rowsFixed`, a separator and "Insert row above", "Insert row below" and "Delete row" (or
   "Delete rows"), then a separator and the document's `cellMenu` entries, read in a row scope with `row`, `column` and
-  `value` bound as a table over `rows` reads them. A copy with no row selected copies the focused cell. The scope's
+  `value` bound as a table over `rows` reads them. A copy with no row selected copies the focused cell. The operand
+  "Filter by this value" and "Exclude this value" put in the filter is the text the column's filter parses
+  (`ui::operandOf`): a `Date` cell's is its ISO date (`2024-01-01`) and a `DateTime` cell's its ISO instant in
+  UTC (`2024-01-01T08:00:00Z`), never the day or second count the cell holds. The scope's
   formatting is followed (`FormGridSource::setFormat`). The grid's notices are posted through `tableMessage`, held as
   a table's messages are, a repeated one posted again, and what stands while its cause lasts is the status line's
   `standing`. A grid the form cannot make (a column naming no member) is reported and drawn as muted text. The form's
@@ -908,7 +916,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   the table: its commit sends through the model alias's calls, never as a run of the session, so the table's own
   edits make no row busy, one call per `CellEdit` cell and one per `RowEdit` action with every cell of the request
   it edits; a reply's `errors` member, a `FailedRow` of the row or a failure's sentence refuses the cells it names,
-  and a success whose `ChangedRows` does not name the row counts the row as fetched at once. A changed row's `from`
+  and of a commit sent as several calls an error that names none of a call's cells refuses each of that call's cells
+  by name, never a cell another call saved. A success whose `ChangedRows` does not name the row counts the row as fetched at once. A changed row's `from`
   moves the rows' and the drafts' keys, as a mutation's does, and a keyed refetch that finds a row gone drops its
   drafts (`WindowRows::onRowsAbsent`). `editMode` (`cell`, the default, or `row`) chooses when a row's edits are sent;
   `enterMoves` and `walk` give the walk, which follows the layout's visible columns. The grid's refusals reach the
@@ -1027,6 +1036,8 @@ position.
   baseline outside the axis, and the frontend clamps it to the nearer end. Dates and instants give `barSlot` in
   milliseconds.
 - **Overflow.** A range the checked arithmetic cannot hold is reported once, and the chart draws its summary alone.
+  The rule holds on both axes: the value axis, and the horizontal axis over the points' positions, a bar's half slot
+  beyond the outermost position included.
 
 ### Trees
 

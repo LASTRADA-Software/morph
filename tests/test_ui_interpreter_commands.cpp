@@ -1492,3 +1492,48 @@ TEST_CASE("interpreter commands: focus inside a component use takes that use's e
     h.settle();
     CHECK(h.backend.focused() == fields.at(1));
 }
+
+// `reset` of a dialog returns each unbound input to what it read when the dialog opened, crossed with every input
+// kind: a checkbox to `false`, so a required one stays valid, and the others to no value.
+// Mutation: reset every unbound draft to null -> the checkbox reads null and its `required` makes it invalid.
+TEST_CASE("interpreter commands: reset of a dialog restores every unbound input to its opening value",
+          "[ui][interpreter]") {
+    Harness h;
+    auto screen = h.mount(R"({
+      "vocab": "ui/1", "id": "resetkinds",
+      "state": { "seen": { "init": null } },
+      "view": { "kind": "column", "children": [
+        { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+        { "kind": "dialog", "id": "dlg", "children": [
+          { "kind": "textInput", "id": "ti", "testId": "ti" },
+          { "kind": "checkbox", "id": "cb", "testId": "cb", "label": "agree", "required": true },
+          { "kind": "select", "id": "sel", "testId": "sel", "options": { "lit": [ "a", "b" ] } },
+          { "kind": "slider", "id": "sl", "testId": "sl", "min": 1, "max": 5, "step": 1 },
+          { "kind": "colorInput", "id": "co", "testId": "co" },
+          { "kind": "dateTimeInput", "id": "dt", "testId": "dt" },
+          { "kind": "button", "testId": "probe", "label": "probe", "onClick": [
+              { "set": "seen", "value": { "list": [
+                  { "ref": "ti.value" }, { "ref": "cb.checked" }, { "ref": "cb.valid" }, { "ref": "sel.selected" },
+                  { "ref": "sl.value" }, { "ref": "co.value" }, { "ref": "dt.value" }, { "ref": "dlg.ready" } ] } } ] },
+          { "kind": "button", "testId": "reset", "label": "reset", "onClick": [ { "reset": "dlg" } ] } ] } ] } })");
+    INFO((h.diagnostics.empty() ? std::string{} : h.diagnostics.front().message()));
+    REQUIRE(screen);
+    h.backend.click(h.byTestId("Button", "open"));
+    h.settle();
+    auto const probe = [&] {
+        h.backend.click(h.byTestId("Button", "probe"));
+        h.settle();
+        return readJson(*screen, R"({"ref": "seen"})");
+    };
+    std::string const opened = probe();
+    CHECK(opened == "[null,false,true,null,null,null,null,true]");
+    h.backend.edit(h.byTestId("TextInput", "ti"), "typed");
+    h.backend.toggle(h.byTestId("Checkbox", "cb"));
+    h.backend.choose(h.byTestId("Select", "sel"), ui::Key{std::string{"b"}});
+    h.backend.slide(h.byTestId("Slider", "sl"), 4);
+    h.settle();
+    CHECK(probe() != opened);
+    h.backend.click(h.byTestId("Button", "reset"));
+    h.settle();
+    CHECK(probe() == opened);
+}

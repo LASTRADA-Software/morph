@@ -2044,11 +2044,12 @@ private:
                 made.parts["cells"].push_back(std::move(cellNode));
             }
         }
+        // A form's `fields` and a fixed grid's cells map names to parts, so a member named `since` is one of them.
         if (made.kind == "fields") {
             for (auto const& [field, overlay] : object) {
                 made.parts["fields"].push_back(fieldOverlay(field, overlay, pointerAppend(path, field)));
             }
-        } else if (Json const* const since = member(object, "since")) {
+        } else if (Json const* const since = made.kind == "layoutCells" ? nullptr : member(object, "since")) {
             made.since = sinceOf(*since, made.id, pointerAppend(path, "since"));
         }
     }
@@ -2090,6 +2091,7 @@ private:
     // `props`, and a grid widget's `grid` part.
     [[nodiscard]] DocNodePtr fieldOverlay(std::string const& field, Json const& overlay, std::string const& where) {
         auto const& settings = objectOf(overlay, where, "a field overlay is an object");
+        refuseMustUnderstand(settings, where);
         auto part = std::make_shared<DocNode>();
         part->kind = "field";
         part->id = field;
@@ -2107,7 +2109,9 @@ private:
                 auto record = std::make_shared<DocNode>();
                 record->kind = "props";
                 record->path = keyPath;
-                for (auto const& [prop, propValue] : objectOf(value, keyPath, "`props` is a record of expressions")) {
+                auto const& props = objectOf(value, keyPath, "`props` is a record of expressions");
+                refuseMustUnderstand(props, keyPath);
+                for (auto const& [prop, propValue] : props) {
                     record->props.emplace(prop, expr(propValue, pointerAppend(keyPath, prop)));
                 }
                 part->parts["props"].push_back(std::move(record));
@@ -2273,8 +2277,11 @@ struct NameEntry {
     Type type;
     /// @brief The model of a `Model` entry.
     ModelDecl const* model = nullptr;
-    /// @brief The expression a state or `let` type is derived from; `nullptr` when the type is declared.
+    /// @brief The expression a state's or a `let`'s value is computed from: a `let`'s value, a state's `init`. Each
+    ///        is part of the graph that must be acyclic, whether or not the type is declared.
     ExprPtr derivedFrom;
+    /// @brief Whether a state declares its type, which its `init` then does not decide.
+    bool typeDeclared = false;
     /// @brief The query of a `Query` entry.
     QueryDecl const* query = nullptr;
     /// @brief The mutation of a `Mutation` entry.
@@ -2431,6 +2438,7 @@ public:
         }
     }
 
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): the loader's passes in their order, each a few lines, read top to bottom
     void run() {
         ScopeInfo& screen = newScope(nullptr, false);
         screen.screen = true;
@@ -2535,6 +2543,10 @@ public:
         checkPrefetch();
         if (_doc->view) {
             checkNode(*_doc->view, root);
+            // The root has no parent to take a share, so no literal percent sizes it.
+            if (hasPercentWidth(*_doc->view)) {
+                refuse(pointerAppend(_doc->view->path, "sizing"), std::string{kPercentPlaces});
+            }
         }
         std::size_t index = 0;
         for (auto const& [name, component] : _doc->components) {
@@ -2551,6 +2563,8 @@ public:
         }
         checkCustomizePoints();
         checkWatchGraph();
+        checkElementValueGraph();
+        checkComponentFallbacks();
         checkEffects();
     }
 
@@ -2614,8 +2628,10 @@ public:
         Type type = checkExpr(*entry.derivedFrom, context);
         _deriving.pop_back();
         entry.visit = 2;
-        entry.type = type;
-        return type;
+        if (!entry.typeDeclared) {
+            entry.type = type;
+        }
+        return entry.type;
     }
 
     /// @brief The document.
@@ -2688,7 +2704,8 @@ private:
             entry.category = NameCategory::State;
             entry.path = state.path;
             entry.type = state.type;
-            entry.derivedFrom = state.typeDeclared ? nullptr : state.init;
+            entry.derivedFrom = state.init;
+            entry.typeDeclared = state.typeDeclared;
             add(scope, state.name, std::move(entry));
         }
         for (LetDecl const& let : decl.lets) {
@@ -3198,11 +3215,12 @@ private:
                            "` has none");
             }
         }
-        // An arranged container is drawn as a keyed list, which places its children as a list does.
-        std::string const asList =
-            "an arranged `" + found->second->kind + "` is drawn as a list, which takes no `align` or `justify`";
-        for (std::string_view const key : {"align", "justify"}) {
-            if (!found->second->name(key).empty()) {
+        // An arranged container is drawn as a keyed list, which places its children as a list does and draws a row's
+        // `wrap` and a column's `divided`, but has no padding of its own and is never selected.
+        std::string const asList = "an arranged `" + found->second->kind +
+                                   "` is drawn as a list, which takes no `align`, `justify`, `padding` or `selected`";
+        for (std::string_view const key : {"align", "justify", "padding", "selected"}) {
+            if (!found->second->name(key).empty() || found->second->prop(key) != nullptr) {
                 refuse(pointerAppend(found->second->path, key), asList);
             }
         }
@@ -3252,12 +3270,11 @@ private:
             return !parent.flag("wrap");
         }
         if (parent.kind == "splitter") {
+            // A literal orientation is one of the two names (checkKindRules); a computed one is read at mount, which
+            // reports a percent pane of a splitter it turns out vertical.
             ExprPtr const orientation = parent.prop("orientation");
-            if (orientation != nullptr && orientation->kind == ExprKind::Literal) {
-                std::string const* const named = orientation->literal.asString();
-                return named == nullptr || *named != "vertical";
-            }
-            return true;
+            return orientation == nullptr || orientation->kind != ExprKind::Literal ||
+                   orientation->literal != Value{std::string{"vertical"}};
         }
         if (parent.kind == "forEach") {
             ExprPtr const axis = parent.prop("axis");
@@ -3396,6 +3413,7 @@ private:
             }
         }
         checkPlacements(node);
+        checkRowKeys(node, spec, inner.scope);
         checkTabBleed(node);
         if (part) {
             checkPartNode(node, outer.gridColumns);
@@ -3408,6 +3426,65 @@ private:
             checkFieldComponents(node);
         }
     }
+
+    // What a row-scoped node reads per row to key, sort, group or nest its rows is read before the row's scope is
+    // made: it reads `row` and the enclosing names, and never a name the node's own scope declares.
+    static void checkRowKeys(DocNode const& node, KindSpec const* spec, ScopeInfo* own) {
+        if (spec == nullptr || (spec->flags & kRowScope) == 0 || own == nullptr) {
+            return;
+        }
+        auto const check = [&](ExprPtr const& expr, std::string_view key) {
+            if (expr == nullptr) {
+                return;
+            }
+            std::vector<std::string> locals;
+            if (Expr const* const read = readOfOwn(*expr, own, locals)) {
+                refuse(read->path, "`" + std::string{key} +
+                                       "` is read before its row's scope exists, so it cannot read `" + read->name +
+                                       "`, which that scope declares");
+            }
+        };
+        check(node.prop("key"), "key");
+        check(node.prop("nested"), "nested");
+        for (DocNodePtr const& column : node.partList("columns")) {
+            check(column->prop("sortBy"), "sortBy");
+        }
+        for (DocNodePtr const& group : node.partList("group")) {
+            check(group->prop("by"), "by");
+        }
+    }
+
+    // NOLINTBEGIN(misc-no-recursion): an expression is a tree, bounded by the parser's node limit.
+    // The first `ref` in @p expr that names what @p own declares, skipping the names a comprehension binds.
+    [[nodiscard]] static Expr const* readOfOwn(Expr const& expr, ScopeInfo* own, std::vector<std::string>& locals) {
+        if (expr.kind == ExprKind::Ref && std::ranges::find(locals, expr.name) == locals.end()) {
+            NameEntry const* const entry = lookup(own, expr.name);
+            if (entry != nullptr && entry->scope == own) {
+                return &expr;
+            }
+        }
+        bool const binds = bindsElement(expr.kind);
+        for (std::size_t index = 0; index < expr.args.size(); ++index) {
+            if (binds && index == 1) {
+                locals.push_back(expr.name);
+            }
+            Expr const* const found = readOfOwn(*expr.args.at(index), own, locals);
+            if (binds && index == 1) {
+                locals.pop_back();
+            }
+            if (found != nullptr) {
+                return found;
+            }
+        }
+        for (auto const& [name, field] : expr.fields) {
+            static_cast<void>(name);
+            if (Expr const* const found = readOfOwn(*field, own, locals)) {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+    // NOLINTEND(misc-no-recursion)
 
     static void checkPartNode(DocNode const& node, bool gridColumn) {
         if (node.kind == "column" || node.kind == "track") {
@@ -3521,6 +3598,20 @@ private:
     }
 
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one rule per element kind, each reading the same node and reporting to the shared check context in document order
+    // A literal `orientation` is one of the two names; the mount reads anything else as vertical, so a near miss
+    // such as "Horizontal" would silently change the axis and the panes a percent may size.
+    static void checkSplitterOrientation(DocNode const& node) {
+        ExprPtr const orientation = node.prop("orientation");
+        if (orientation == nullptr || orientation->kind != ExprKind::Literal) {
+            return;
+        }
+        if (orientation->literal != Value{std::string{"horizontal"}} &&
+            orientation->literal != Value{std::string{"vertical"}}) {
+            refuse(orientation->path, R"(`orientation` is "horizontal" or "vertical")");
+        }
+    }
+
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): a dispatch over node kinds, one branch per kind with rules of its own
     void checkKindRules(DocNode const& node, CheckContext const& context) {
         if (node.kind == "custom") {
             checkCustomProps(node);
@@ -3533,6 +3624,8 @@ private:
             checkPage(node);
         } else if (node.kind == "localeScope") {
             checkLocaleScope(node);
+        } else if (node.kind == "splitter") {
+            checkSplitterOrientation(node);
         } else if (node.kind == "customize" && !_doc->customize.contains(node.name("point"))) {
             refuse(pointerAppend(node.path, "point"),
                    "`" + std::string{node.name("point")} + "` is not a customization point of this document");
@@ -4716,6 +4809,10 @@ private:
         if (width && (units == nullptr || *units < 1)) {
             refuse(pointerAppend(tool.path, "width"), "`width` is a literal whole number of units, 1 or more");
         }
+        if (units != nullptr && *units > std::numeric_limits<std::int32_t>::max()) {
+            refuse(pointerAppend(tool.path, "width"),
+                   "`width` is at most 2147483647 units, the largest the mount holds");
+        }
     }
 
     // The head menu's entries, at every level: an entry that is chosen has an id, unique across the whole menu, since
@@ -4845,6 +4942,11 @@ private:
                 bound->kind == ExprKind::Literal ? bound->literal.asInt() : static_cast<std::int64_t const*>(nullptr);
             if (units == nullptr || *units < 0) {
                 refuse(bound->path, "`" + std::string{key} + "` is a literal integer of 0 or more, in backend units");
+            }
+            // The mount holds a bound in an `int`, so the largest is INT_MAX rather than anything that wraps.
+            if (*units > std::numeric_limits<std::int32_t>::max()) {
+                refuse(bound->path,
+                       "`" + std::string{key} + "` is at most 2147483647 units, the largest the mount holds");
             }
             bounds.at(index) = *units;
         }
@@ -5769,7 +5871,7 @@ private:
         auto const type = derivedType(entry, head);
         // A state with a declared type takes only values of it; one without is compared by kind with the type its
         // init gives.
-        bool const declared = entry.derivedFrom == nullptr;
+        bool const declared = entry.derivedFrom == nullptr || entry.typeDeclared;
         // A path writes into a record, so it goes below state that holds one or whose type is not known.
         if (type && declared && segments->size() > 1 && !type->isAny() && type->kind != TypeKind::Record) {
             refuse(cmd.path, "`" + head + "` is " + type->name() + "; a `set` with a path writes into a record");
@@ -5821,6 +5923,242 @@ private:
             }
             writes(cmd.commands, scope, out);
             writes(cmd.alternative, scope, out);
+        }
+    }
+
+    // The element values an element's own properties decide. Reading one evaluates those properties, so a property
+    // that reads, directly or through other elements and `let`s, the value it decides never ends.
+    enum class ValueSource : std::uint8_t { Visible, Enabled, Bound, Open, Errors };
+
+    // The source a member of an element decides, for the members its own properties decide.
+    [[nodiscard]] static std::optional<ValueSource> valueSourceOf(std::string_view member) {
+        if (member == "visible") {
+            return ValueSource::Visible;
+        }
+        if (member == "enabled") {
+            return ValueSource::Enabled;
+        }
+        if (member == "value" || member == "checked" || member == "selected" || member == "dirty") {
+            return ValueSource::Bound;
+        }
+        if (member == "open") {
+            return ValueSource::Open;
+        }
+        if (member == "errors" || member == "valid" || member == "shownErrors") {
+            return ValueSource::Errors;
+        }
+        return std::nullopt;
+    }
+
+    // The properties evaluated to read @p source. An element's errors also read its own bound value.
+    [[nodiscard]] static std::span<std::string_view const> sourceProps(ValueSource source) {
+        static constexpr std::array<std::string_view, 1> kVisible{"visible"};
+        static constexpr std::array<std::string_view, 1> kEnabled{"enabled"};
+        static constexpr std::array<std::string_view, 3> kBound{"value", "checked", "selected"};
+        static constexpr std::array<std::string_view, 1> kOpen{"open"};
+        static constexpr std::array<std::string_view, 2> kErrors{"errors", "required"};
+        switch (source) {
+            case ValueSource::Visible:
+                return kVisible;
+            case ValueSource::Enabled:
+                return kEnabled;
+            case ValueSource::Bound:
+                return kBound;
+            case ValueSource::Open:
+                return kOpen;
+            case ValueSource::Errors:
+            default:  // -Wswitch-default; -Wswitch-enum still requires a case for every source.
+                return kErrors;
+        }
+    }
+
+    [[nodiscard]] static std::string_view sourceName(ValueSource source) {
+        switch (source) {
+            case ValueSource::Visible:
+                return "visible";
+            case ValueSource::Enabled:
+                return "enabled";
+            case ValueSource::Bound:
+                return "value";
+            case ValueSource::Open:
+                return "open";
+            case ValueSource::Errors:
+            default:  // -Wswitch-default; -Wswitch-enum still requires a case for every source.
+                return "errors";
+        }
+    }
+
+    /// One element value an expression reads: the element's node and the source of the member read.
+    using ValueRead = std::pair<DocNode const*, ValueSource>;
+
+    // NOLINTBEGIN(misc-no-recursion): an expression is a tree, and a `let` is followed once per walk.
+    /// The element values @p expr reads, through the `let` entries it reads.
+    static void valueReads(Expr const& expr, ScopeInfo* scope, std::vector<std::string>& locals,
+                           std::set<NameEntry const*>& seenLets, std::vector<ValueRead>& out) {
+        if (expr.kind == ExprKind::Ref && std::ranges::find(locals, expr.name) == locals.end()) {
+            NameEntry const* const entry = lookup(scope, expr.name);
+            if (entry != nullptr && entry->category == NameCategory::Element && !expr.fieldPath.empty()) {
+                if (std::optional<ValueSource> const source = valueSourceOf(expr.fieldPath.front())) {
+                    out.emplace_back(entry->element, *source);
+                }
+            } else if (entry != nullptr && entry->category == NameCategory::Let && entry->derivedFrom &&
+                       seenLets.insert(entry).second) {
+                std::vector<std::string> inner;
+                valueReads(*entry->derivedFrom, entry->scope, inner, seenLets, out);
+            }
+        }
+        bool const binds = bindsElement(expr.kind);
+        for (std::size_t index = 0; index < expr.args.size(); ++index) {
+            if (binds && index == 1) {
+                locals.push_back(expr.name);
+            }
+            valueReads(*expr.args.at(index), scope, locals, seenLets, out);
+            if (binds && index == 1) {
+                locals.pop_back();
+            }
+        }
+        for (auto const& [name, field] : expr.fields) {
+            static_cast<void>(name);
+            valueReads(*field, scope, locals, seenLets, out);
+        }
+    }
+    // NOLINTEND(misc-no-recursion)
+
+    // The element values the properties deciding @p from read, each with the pointer of the property that reads it;
+    // an element's errors also read its own bound value.
+    [[nodiscard]] static std::vector<std::pair<ValueRead, std::string>> valueEdges(ValueRead const& from,
+                                                                                   ScopeInfo* scope) {
+        std::vector<std::pair<ValueRead, std::string>> edges;
+        for (std::string_view const key : sourceProps(from.second)) {
+            ExprPtr const expr = from.first->prop(key);
+            if (expr == nullptr) {
+                continue;
+            }
+            std::vector<std::string> locals;
+            std::set<NameEntry const*> seenLets;
+            std::vector<ValueRead> reads;
+            valueReads(*expr, scope, locals, seenLets, reads);
+            for (ValueRead const& read : reads) {
+                edges.emplace_back(read, expr->path);
+            }
+        }
+        if (from.second == ValueSource::Errors) {
+            edges.emplace_back(ValueRead{from.first, ValueSource::Bound}, from.first->path);
+        }
+        return edges;
+    }
+
+    // The element values are acyclic, as the `let` graph is: an element value whose properties read it back is
+    // refused ("the element values form a cycle: x.visible → x.visible").
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one depth-first walk, its cycle report kept beside the step that finds it
+    void checkElementValueGraph() {
+        // Each element with an id: the scope its properties are read in, and its name.
+        std::map<DocNode const*, std::pair<ScopeInfo*, std::string>> elements;
+        for (ScopeInfo& scope : _scopes) {
+            for (auto const& [name, entry] : scope.names) {
+                if (entry.category == NameCategory::Element && entry.element != nullptr) {
+                    elements.emplace(entry.element, std::pair{&scope, name});
+                }
+            }
+        }
+        // 0 unvisited, 1 on the current path, 2 finished.
+        std::map<ValueRead, int> state;
+        std::vector<ValueRead> trail;
+        auto const label = [&](ValueRead const& read) {
+            return elements.at(read.first).second + "." + std::string{sourceName(read.second)};
+        };
+        std::function<void(ValueRead const&)> visit = [&](ValueRead const& from) {
+            state[from] = 1;
+            trail.push_back(from);
+            for (auto const& [target, where] : valueEdges(from, elements.at(from.first).first)) {
+                if (!elements.contains(target.first)) {
+                    continue;
+                }
+                if (state[target] == 1) {
+                    std::string cycle;
+                    for (auto step = std::ranges::find(trail, target); step != trail.end(); ++step) {
+                        cycle += label(*step);
+                        cycle += " → ";
+                    }
+                    refuse(where, "the element values form a cycle: " + cycle + label(target));
+                }
+                if (state[target] == 0) {
+                    visit(target);
+                }
+            }
+            trail.pop_back();
+            state[from] = 2;
+        };
+        for (auto const& [node, named] : elements) {
+            static_cast<void>(named);
+            for (ValueSource const source : {ValueSource::Visible, ValueSource::Enabled, ValueSource::Bound,
+                                             ValueSource::Open, ValueSource::Errors}) {
+                if (state[ValueRead{node, source}] == 0) {
+                    visit(ValueRead{node, source});
+                }
+            }
+        }
+    }
+
+    // NOLINTBEGIN(misc-no-recursion): a document is a tree of nodes and parts.
+    /// The `custom` nodes inside @p node, itself included: the component each names, and where.
+    static void customUses(DocNode const& node, std::vector<std::pair<std::string, std::string>>& out) {
+        if (node.kind == "custom") {
+            out.emplace_back(node.name("name"), node.path);
+        }
+        for (auto const& [key, nodes] : node.children) {
+            static_cast<void>(key);
+            for (DocNodePtr const& child : nodes) {
+                customUses(*child, out);
+            }
+        }
+        for (auto const& [key, parts] : node.parts) {
+            static_cast<void>(key);
+            for (DocNodePtr const& part : parts) {
+                customUses(*part, out);
+            }
+        }
+    }
+    // NOLINTEND(misc-no-recursion)
+
+    // A component's fallback is lowered wherever the component is used, so one that uses its own component, directly
+    // or through another's fallback, never ends; it is refused ("the component fallbacks form a cycle: C → C").
+    void checkComponentFallbacks() {
+        std::map<std::string, std::vector<std::pair<std::string, std::string>>, std::less<>> uses;
+        for (auto const& [name, component] : _doc->components) {
+            customUses(*component.fallback, uses[name]);
+        }
+        // 0 unvisited, 1 on the current path, 2 finished.
+        std::map<std::string, int, std::less<>> state;
+        std::vector<std::string> trail;
+        std::function<void(std::string const&)> visit = [&](std::string const& from) {
+            state[from] = 1;
+            trail.push_back(from);
+            for (auto const& [target, where] : uses.at(from)) {
+                if (!uses.contains(target)) {
+                    continue;
+                }
+                if (state[target] == 1) {
+                    std::string cycle = "the component fallbacks form a cycle: ";
+                    for (auto step = std::ranges::find(trail, target); step != trail.end(); ++step) {
+                        cycle += *step;
+                        cycle += " → ";
+                    }
+                    cycle += target;
+                    refuse(where, cycle);
+                }
+                if (state[target] == 0) {
+                    visit(target);
+                }
+            }
+            trail.pop_back();
+            state[from] = 2;
+        };
+        for (auto const& [name, used] : uses) {
+            static_cast<void>(used);
+            if (state[name] == 0) {
+                visit(name);
+            }
         }
     }
 

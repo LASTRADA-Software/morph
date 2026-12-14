@@ -5,10 +5,19 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <memory>
+#include <morph/reactive/detail/graph.hpp>
+#include <morph/testing/owner_probe_recorder.hpp>
+#include <morph/ui/document.hpp>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 
+#include "ui_corpus.hpp"
 #include "ui_interpreter_support.hpp"
 
 namespace ui = morph::ui;
@@ -264,4 +273,179 @@ TEST_CASE("interpreter edges: a virtualized table whose order changes realizes t
     CHECK(sorted.contains("text=b"));
     CHECK_FALSE(sorted.contains("text=j"));
     CHECK_FALSE(sorted.contains("text=i"));
+}
+
+namespace {
+
+// What mounting @p doc does: `refused at load: <reason>`, `refused at mount: <reason>`, `threw: <what>`, or
+// `mounted`; and `, an Effect threw` when an exception escaped an Effect of the mount.
+std::string mountOutcome(ui::Json const& doc, ui::ValueRecord const& params = {}) {
+    Harness h;
+    morph::testing::OwnerProbeRecorder const probe{h.owner.coreExecutor()};
+    auto loaded = ui::loadDocument(doc);
+    if (!loaded) {
+        return "refused at load: " + loaded.error().path + ": " + loaded.error().reason;
+    }
+    std::string outcome;
+    try {
+        auto screen =
+            h.interpreter.mount(std::make_shared<ui::Document const>(std::move(*loaded)), params, h.backend, {});
+        h.settle();
+        outcome = screen ? std::string{"mounted"} : "refused at mount: " + screen.error().reason;
+    } catch (std::exception const& error) {
+        outcome = std::string{"threw: "} + error.what();
+    }
+    if (probe.count(morph::reactive::detail::site::kEffectThrew) != 0) {
+        outcome += ", an Effect threw";
+    }
+    return outcome;
+}
+
+std::string mountText(std::string_view text) {
+    auto const json = ui::parseJson(text);
+    REQUIRE(json.has_value());
+    return mountOutcome(*json);
+}
+
+// A value of each declared param's type, so a corpus document that takes params mounts rather than being refused
+// for want of them.
+ui::ValueRecord paramsFor(ui::Json const& doc) {
+    ui::ValueRecord params;
+    auto loaded = ui::loadDocument(doc);
+    if (!loaded) {
+        return params;
+    }
+    for (auto const& [name, type] : loaded->params) {
+        switch (type.kind) {
+            case ui::TypeKind::Int:
+                params.insert_or_assign(name, ui::Value{std::int64_t{1}});
+                break;
+            case ui::TypeKind::String:
+            case ui::TypeKind::Key:
+                params.insert_or_assign(name, ui::Value{std::string{"p"}});
+                break;
+            case ui::TypeKind::Bool:
+                params.insert_or_assign(name, ui::Value{false});
+                break;
+            case ui::TypeKind::Any:
+            case ui::TypeKind::Decimal:
+            case ui::TypeKind::Quantity:
+            case ui::TypeKind::Timestamp:
+            case ui::TypeKind::Record:
+            case ui::TypeKind::List:
+            default:
+                break;
+        }
+    }
+    return params;
+}
+
+}  // namespace
+
+// The loader and the interpreter each apply the document's rules; the loader is the owner, and what it accepts the
+// interpreter mounts. Every document the corpus lists as valid mounts without an exception out of `mount` or out of
+// an Effect it creates.
+// Mutation: lower a switch's default without its holder's percent rule -> the corpus's percent-in-default document
+// throws inside an Effect.
+TEST_CASE("interpreter edges: every document the valid corpus lists mounts without throwing", "[ui][interpreter]") {
+    ui::Json const corpus = morph::ui::testing::loadCorpus(MORPH_UI_DOCUMENTS_CORPUS);
+    std::size_t mounted = 0;
+    std::size_t refused = 0;
+    for (ui::Json const& entry : std::get<ui::Json::array_t>(ui::testing::member(corpus, "valid").data)) {
+        std::string const name = std::get<std::string>(ui::testing::member(entry, "name").data);
+        CAPTURE(name);
+        ui::Json const& doc = ui::testing::member(entry, "doc");
+        std::string const outcome = mountOutcome(doc, paramsFor(doc));
+        CAPTURE(outcome);
+        CHECK_FALSE(outcome.starts_with("threw"));
+        CHECK_FALSE(outcome.contains("an Effect threw"));
+        CHECK_FALSE(outcome.starts_with("refused at load"));
+        (outcome == "mounted" ? mounted : refused) += 1;
+    }
+    INFO(mounted << " mounted, " << refused << " refused at mount");
+    CHECK(mounted > 60);
+}
+
+// A percent in a switch's `default` is the content of a holder, as a case's is: reported once and filling, and the
+// default shows. As a case's content it does the same.
+// Mutation: lower the default without `fillHolder` -> the percent reaches the mount inside an Effect.
+TEST_CASE("interpreter edges: a percent in a switch default is reported and fills", "[ui][interpreter]") {
+    for (std::string_view const on : {"1", "\"a\""}) {
+        CAPTURE(on);
+        Harness h;
+        morph::testing::OwnerProbeRecorder const probe{h.owner.coreExecutor()};
+        auto const screen = h.mount(std::string{R"({"vocab":"ui/1","id":"t","view":{"kind":"row","children":[
+            {"kind":"switch","on":)"} +
+                                    std::string{on} + R"(,
+             "cases":[{"when":"a","children":[{"kind":"text","text":"b","sizing":{"lit":{"percent":30}}}]}],
+             "default":[{"kind":"text","text":"b","sizing":{"lit":{"percent":30}}}]}]}})");
+        CHECK(probe.count(morph::reactive::detail::site::kEffectThrew) == 0);
+        CHECK(h.backend.find("Text", "text", "b").has_value());
+        CHECK(std::ranges::count_if(h.diagnostics, [](ui::Refusal const& refusal) {
+                  return refusal.path == "/view/children/0/default" &&
+                         refusal.reason.contains("size the `switch` or the overlay itself");
+              }) == 1);
+    }
+}
+
+// A splitter's `orientation` is one of two names, read the same way by the loader and the interpreter: a literal of
+// any other value is refused at load, and a computed one that turns out vertical reports a percent pane and lowers
+// it to content rather than throwing.
+// Mutation: let the loader read anything but "vertical" as horizontal -> "diagonal" loads, then mount throws.
+TEST_CASE("interpreter edges: a splitter's orientation is read one way by the loader and the mount",
+          "[ui][interpreter]") {
+    auto const splitter = [](std::string_view orientation) {
+        return std::string{R"({"vocab":"ui/1","id":"t","state":{"o":{"init":"vertical"}},
+            "view":{"kind":"splitter","orientation":)"} +
+               std::string{orientation} + R"(,"children":[
+              {"kind":"text","text":"c","sizing":{"lit":{"percent":40}}},{"kind":"text","text":"d"}]}})";
+    };
+    for (std::string_view const orientation : {R"("diagonal")", R"("Horizontal")", R"({"lit":1})"}) {
+        CAPTURE(orientation);
+        CHECK(mountText(splitter(orientation))
+                  .starts_with("refused at load: /view/orientation: `orientation` is \"horizontal\" or \"vertical\""));
+    }
+    CHECK(mountText(splitter(R"("horizontal")")) == "mounted");
+    CHECK(mountText(splitter(R"("vertical")")).starts_with("refused at load: /view/children/0/sizing"));
+    for (std::string_view const orientation : {R"({"fn":"concat","args":["verti","cal"]})", R"({"ref":"o"})",
+                                               R"({"fn":"concat","args":["dia","gonal"]})"}) {
+        CAPTURE(orientation);
+        CHECK(mountText(splitter(orientation)) == "mounted");
+    }
+}
+
+// The root view has no parent to take a share: a literal percent on it is refused at load, and a computed one is
+// reported and lowers to content.
+// Mutation: check a node's percent only against its parent -> a percent on the root loads, then mount throws.
+TEST_CASE("interpreter edges: a percent on the root view is refused, or reported when computed", "[ui][interpreter]") {
+    CHECK(
+        mountText(R"({"vocab":"ui/1","id":"t","view":{"kind":"text","text":"c","sizing":{"lit":{"percent":30}}}})") ==
+        "refused at load: /view/sizing: `percent` sizes a width along a row or a horizontal splitter; nothing here "
+        "takes a share");
+    CHECK(mountText(R"({"vocab":"ui/1","id":"t","state":{"p":{"init":30}},
+        "view":{"kind":"text","text":"c","sizing":{"obj":{"percent":{"ref":"p"}}}}})") == "mounted");
+}
+
+// A size bound, and a head tool's width, is a whole number of units the mount holds in an `int`: 2^31 - 1 is the
+// largest, and one past it is refused at load rather than wrapping when the mount narrows it.
+// Mutation: drop the upper bound -> 2147483648 loads and mount throws on a negative bound.
+TEST_CASE("interpreter edges: a size bound above the largest int is refused at load", "[ui][interpreter]") {
+    auto const bounded = [](std::string_view bounds) {
+        return std::string{R"({"vocab":"ui/1","id":"t","view":{"kind":"text","text":"c",)"} + std::string{bounds} +
+               "}}";
+    };
+    CHECK(mountText(bounded(R"("maxWidth":2147483647)")) == "mounted");
+    CHECK(mountText(bounded(R"("minWidth":5,"maxHeight":2147483647)")) == "mounted");
+    for (std::string_view const bounds : {R"("maxWidth":2147483648)", R"("minWidth":5,"maxWidth":4294967296)",
+                                          R"("minHeight":2147483648)", R"("maxHeight":9223372036854775807)"}) {
+        CAPTURE(bounds);
+        CHECK(mountText(bounded(bounds)).contains("is at most 2147483647 units, the largest the mount holds"));
+    }
+    auto const tool = [](std::string_view width) {
+        return std::string{R"({"vocab":"ui/1","id":"t","tools":[{"id":"q","kind":"search","label":"Q","width":)"} +
+               std::string{width} + R"(}],"view":{"kind":"spacer"}})";
+    };
+    CHECK(mountText(tool("2147483647")) == "mounted");
+    CHECK(mountText(tool("2147483648")) ==
+          "refused at load: /tools/0/width: `width` is at most 2147483647 units, the largest the mount holds");
 }

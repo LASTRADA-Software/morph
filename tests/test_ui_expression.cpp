@@ -174,6 +174,26 @@ TEST_CASE("ui expressions: the refusal corpus", "[ui][expr]") {
     }
 }
 
+// The one-form rule names no key as exempt: the empty key is a stray key beside every form, whatever number of
+// companions the form takes, and so is a non-empty one.
+// Mutation: let a form accept a key found among its unused companion slots -> every form but `sort` accepts "".
+TEST_CASE("ui expressions: an empty key beside any form is refused as a stray key", "[ui][expr]") {
+    for (std::string_view const form :
+         {"lit",     "ref",    "row",  "query", "pending", "error",   "result", "errorKind",
+          "refusal", "can",    "pref", "fn",    "t",       "if",      "obj",    "list",
+          "map",     "filter", "sort", "runs",  "env",     "session", "host",   "get"}) {
+        for (std::string_view const stray : {"", "zzz"}) {
+            auto const json = parseJson(std::format(R"({{"{}": null, "{}": 0}})", form, stray));
+            REQUIRE(json.has_value());
+            auto const parsed = parseExpression(*json);
+            CAPTURE(form, stray);
+            REQUIRE_FALSE(parsed.has_value());
+            CHECK(parsed.error().reason.contains("does not belong"));
+            CHECK(parsed.error().path == "/" + std::string{stray});
+        }
+    }
+}
+
 namespace {
 
 // The profile a corpus entry checks under: `full` when it names none.

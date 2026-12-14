@@ -359,6 +359,13 @@ std::optional<std::string> operandOf(table::Cell const& cell, table::TableColumn
             if constexpr (std::is_same_v<T, std::monostate> || std::is_same_v<T, table::Unloaded>) {
                 return std::nullopt;
             } else if constexpr (std::is_same_v<T, std::int64_t>) {
+                // A date's filter entry takes ISO text, not the day or second count the cell holds.
+                if (column.info.kind == table::ColumnKind::Date) {
+                    return table::detail::isoDate(value);
+                }
+                if (column.info.kind == table::ColumnKind::DateTime) {
+                    return table::detail::isoDateTime(value);
+                }
                 return std::to_string(value);
             } else if constexpr (std::is_same_v<T, math::Rational>) {
                 return units::detail::formatRationalDecimal(value);

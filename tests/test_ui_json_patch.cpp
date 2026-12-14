@@ -9,9 +9,11 @@
 #include <glaze/glaze.hpp>
 #include <morph/ui/json_patch.hpp>
 #include <morph/ui/value.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -259,4 +261,160 @@ TEST_CASE("room_a_patch_frees_is_room_it_may_fill_again", "[ui][json_patch]") {
         json(R"([{"op":"remove","path":"/b"},{"op":"add","path":"/c","value":")" + std::string(900, 'z') + R"("}])"),
         budget);
     CHECK(removed.has_value());
+}
+
+namespace {
+
+/// @p depth arrays, each holding the next, around a 0: depth 0 is the bare number. Built as a value, so it may nest
+/// deeper than `parseJson` reads.
+Json nestedArrays(std::size_t depth) {
+    Json value = json("0");
+    for (std::size_t level = 0; level < depth; ++level) {
+        Json::array_t holder;
+        holder.push_back(std::move(value));
+        value = Json(std::move(holder));
+    }
+    return value;
+}
+
+/// How deep @p value nests, each object and array one level; walked without recursion.
+std::size_t depthOf(Json const& value) {
+    std::size_t deepest = 0;
+    std::vector<std::pair<Json const*, std::size_t>> pending{{&value, 0}};
+    while (!pending.empty()) {
+        auto const [at, enclosing] = pending.back();
+        pending.pop_back();
+        if (auto const* const array = std::get_if<Json::array_t>(&at->data)) {
+            deepest = std::max(deepest, enclosing + 1);
+            for (Json const& child : *array) {
+                pending.emplace_back(&child, enclosing + 1);
+            }
+        } else if (auto const* const object = std::get_if<Json::object_t>(&at->data)) {
+            deepest = std::max(deepest, enclosing + 1);
+            for (auto const& [key, child] : *object) {
+                pending.emplace_back(&child, enclosing + 1);
+            }
+        }
+    }
+    return deepest;
+}
+
+/// A patch of one operation: @p op at @p path, with `value` @p value, or with `from` @p from for a copy or a move.
+Json oneOperation(std::string_view op, std::string_view path, Json const* value,
+                  std::optional<std::string_view> from = std::nullopt) {
+    Json::object_t fields{{"op", Json(std::string{op})}, {"path", Json(std::string{path})}};
+    if (value != nullptr) {
+        fields.emplace("value", *value);
+    }
+    if (from) {
+        fields.emplace("from", Json(std::string{*from}));
+    }
+    Json::array_t operations;
+    operations.emplace_back(std::move(fields));
+    Json patch;
+    patch.data = std::move(operations);
+    return patch;
+}
+
+}  // namespace
+
+// The bound is `kMaxJsonDepth` for the patched document, at every operation that puts a value: a value whose depth
+// and path tokens reach 64 is put, one level more is refused before it is applied, for `add`, `replace`, `copy` and
+// `move` alike. A copy of a value into its own innermost array, which doubles its depth, is refused at that copy.
+// Mutation: drop the depth check -> two doubling copies nest the document 241 deep.
+TEST_CASE("a_patch_cannot_nest_the_document_past_kMaxJsonDepth", "[ui][json_patch]") {
+    Json const document = json(R"({"d":1,"o":{}})");
+    for (std::string_view const op : {"add", "replace"}) {
+        INFO(op);
+        Json const atBound = nestedArrays(morph::ui::kMaxJsonDepth - 1);
+        auto const put = morph::ui::applyJsonPatch(document, oneOperation(op, "/d", &atBound));
+        REQUIRE(put.has_value());
+        CHECK(depthOf(*put) == morph::ui::kMaxJsonDepth);
+        Json const past = nestedArrays(morph::ui::kMaxJsonDepth);
+        auto const refused = morph::ui::applyJsonPatch(document, oneOperation(op, "/d", &past));
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error() == "op 0 (" + std::string{op} + " /d): the document would nest deeper than 64 levels");
+    }
+    Json::object_t holding{{"v", nestedArrays(morph::ui::kMaxJsonDepth - 1)}, {"o", json("{}")}};
+    Json const source(std::move(holding));
+    for (std::string_view const op : {"copy", "move"}) {
+        INFO(op);
+        auto const put = morph::ui::applyJsonPatch(source, oneOperation(op, "/w", nullptr, "/v"));
+        REQUIRE(put.has_value());
+        CHECK(depthOf(*put) == morph::ui::kMaxJsonDepth);
+        auto const refused = morph::ui::applyJsonPatch(source, oneOperation(op, "/o/w", nullptr, "/v"));
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error() == "op 0 (" + std::string{op} + " /o/w): the document would nest deeper than 64 levels");
+    }
+    // The doubling: a 60-deep array, then copies of it into its own innermost array.
+    Json::object_t seeded{{"d", nestedArrays(60)}};
+    std::string innermost = "/d";
+    for (std::size_t level = 0; level < 59; ++level) {
+        innermost += "/0";
+    }
+    Json::array_t copies;
+    for (int copy = 0; copy < 2; ++copy) {
+        Json::object_t fields{
+            {"op", Json(std::string{"copy"})}, {"from", Json(std::string{"/d"})}, {"path", Json(innermost + "/-")}};
+        copies.emplace_back(std::move(fields));
+    }
+    auto const doubled = morph::ui::applyJsonPatch(Json(std::move(seeded)), Json(std::move(copies)), 256 * 1024);
+    if (doubled.has_value()) {
+        FAIL("the doubled document is " << depthOf(*doubled) << " deep");
+    }
+    CHECK(doubled.error().starts_with("op 0 (copy /d/0/"));
+    CHECK(doubled.error().ends_with("): the document would nest deeper than 64 levels"));
+}
+
+// RFC 6902 4.6: a `test` compares numbers by value, whatever kind the reader gave each, both ways and inside arrays
+// and objects; an integer and a double are compared exactly, so neighbours past 2^53 and a double past the integer
+// range differ. RFC 6902 4.4: a `move` onto its own location changes nothing once it exists.
+// Mutation: compare numbers by the kind they were read as -> `test 1 vs 1.0` is refused.
+TEST_CASE("test_compares_numbers_by_value_and_a_move_onto_itself_is_a_no_op", "[ui][json_patch]") {
+    struct Case {
+        std::string_view held;
+        std::string_view expected;
+        bool equal = false;
+    };
+    for (Case const& item : std::vector<Case>{
+             {.held = "1", .expected = "1.0", .equal = true},
+             {.held = "1.0", .expected = "1", .equal = true},
+             {.held = "10", .expected = "1e1", .equal = true},
+             {.held = "0", .expected = "-0", .equal = true},
+             {.held = "-0.0", .expected = "0", .equal = true},
+             {.held = "-1", .expected = "-1.0", .equal = true},
+             {.held = "[1,{\"a\":2}]", .expected = "[1.0,{\"a\":2.0}]", .equal = true},
+             {.held = "1.5", .expected = "1.5", .equal = true},
+             {.held = "null", .expected = "null", .equal = true},
+             {.held = "1", .expected = "1.5", .equal = false},
+             {.held = "1", .expected = "\"1\"", .equal = false},
+             {.held = "1", .expected = "true", .equal = false},
+             {.held = "[1]", .expected = "[1,1]", .equal = false},
+             {.held = "9007199254740993", .expected = "9007199254740992.0", .equal = false},
+             {.held = "18446744073709551615", .expected = "18446744073709551616.0", .equal = false},
+             {.held = "-9223372036854775808", .expected = "-9223372036854775808.0", .equal = true},
+         }) {
+        INFO(item.held << " vs " << item.expected);
+        Json const document = json(R"({"a":)" + std::string{item.held} + "}");
+        Json const expected = json(item.expected);
+        auto const tested = morph::ui::applyJsonPatch(document, oneOperation("test", "/a", &expected));
+        CHECK(tested.has_value() == item.equal);
+        if (!item.equal) {
+            CHECK(tested.error() == "op 0 (test /a): the value at the path is not the one the test expects");
+        }
+    }
+    Json const document = json(R"({"a":1,"b":[2]})");
+    for (std::string_view const at : {"/a", "/b", "/b/0", ""}) {
+        INFO(at);
+        auto const moved = morph::ui::applyJsonPatch(document, oneOperation("move", at, nullptr, at));
+        REQUIRE(moved.has_value());
+        CHECK(same(*moved, document));
+    }
+    auto const missing = morph::ui::applyJsonPatch(document, oneOperation("move", "/x", nullptr, "/x"));
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(missing.error() == "op 0 (move /x): the path does not exist in the document");
+    CHECK_FALSE(morph::ui::applyJsonPatch(document, oneOperation("move", "/a/b", nullptr, "/a")).has_value());
+    auto const sibling = morph::ui::applyJsonPatch(document, oneOperation("move", "/ab", nullptr, "/a"));
+    REQUIRE(sibling.has_value());
+    CHECK(same(*sibling, json(R"({"ab":1,"b":[2]})")));
 }

@@ -83,7 +83,8 @@ refused: a lab writes dates one way everywhere, so the pattern is the applicatio
 
 A key a client does not know is ignored, so additions within a vocabulary are compatible; a key whose
 name begins with `!` is must-understand, and an unknown one refuses the document wherever it
-appears (spec 5 §12).
+appears (spec 5 §12): at the top, in a node or a part, in a scope's declarations, and in a form's field overlay,
+its `props` and its `grid`, as a field name or as a key.
 
 **No refresh keys.** A document declares no `invalidates` or `patch` on a mutation and no `refreshOn` on a query. An
 action declares what it changes in its effects, and every query holding a changed record refreshes, on every client,
@@ -158,7 +159,7 @@ the screen is mounted in the shell's widgets.
 | `options`, `selected` | select | expressions | as a `select`'s; `options` is required |
 | `style` | select | text | `dropdown`, the default and the only one |
 | `onChoose` | select | commands | after the user chooses; `event` is the chosen key |
-| `width` | both | literal integer, 1 or more | in units; default 30 for a search, the content's for a select |
+| `width` | both | literal integer, 1 to 2147483647 | in units; default 30 for a search, the content's for a select |
 | `visible`, `enabled` | both | conditions | default `true` |
 
 A tool is controlled: it shows `value` or `selected` and reports the user's edit through its commands, as a bound
@@ -322,7 +323,7 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `keyValue` | `items` (a list of `{label, value, spans, tone}` records: `spans` as on `text`, shown in place of `value` by a client that knows them; `tone` (`ok`, `warn`, `err`, `info`; `neutral` or `null` for none) draws the value in the tone's colour and strong weight, and a name that is none of them is reported once and drawn as none), `fieldLayout` (`inline`, the default: each caption beside its value; `stacked`: each caption above it, as a `form`'s), `captionWidth` (the width of the caption column in units, a literal integer from 1 to 64, refused with `stacked`: absent, the column is as wide as the widest caption; a longer caption wraps on Qt Quick and is cut with an ellipsis in the terminal) | |
 | `emptyState` | `title`, `text`, `icon`, `action` | |
 | `chart` | `summary` (required: the text alternative), `series` (required, 1 to 4 parts `{points, y ⓘ, x ⓘ, xLabel ⓘ, tone ⓘ, note ⓘ, label, joined}`), `lines` (0 to 16 parts `{value, label, tone, style}`), `yMin`, `yMax`, `yPlaces` (a literal integer, 0 to 18), `yLabel`; see [Charts](#charts) | |
-| `splitter` | `orientation`, `sizes` (a list of integers in units, one per pane; a list of another length places each pane of a horizontal splitter by its own `sizing` and a vertical splitter's equally), `children` (a pane's `minWidth`/`maxWidth` bound it; a pane is usually `percent(n)` with a `maxWidth`; a literal `sizes` that matches the panes places them, and a pane sized `fixed` or `percent` is then reported once as not used) | |
+| `splitter` | `orientation` (`horizontal`, the default, or `vertical`: a literal of any other value is refused, and a computed one that is not `horizontal` is vertical, a percent pane of it reported once and sized to content), `sizes` (a list of integers in units, one per pane; a list of another length places each pane of a horizontal splitter by its own `sizing` and a vertical splitter's equally), `children` (a pane's `minWidth`/`maxWidth` bound it; a pane is usually `percent(n)` with a `maxWidth`; a literal `sizes` that matches the panes places them, and a pane sized `fixed` or `percent` is then reported once as not used) | |
 | `collapsible` | `title`, `gap` (as a panel's, default 2), `open`, `header`, `children`, `onToggle` | |
 | `dropZone` | `accept`, `multiple`, `children`, `onDrop` | |
 | `actionBar` | `children`, `align`, `justify` (as a `row`'s). An action bar holds the actions of what holds it: the footer of the dialog or drawer it is inside, at any depth, else the place it is written, as a row. The buttons are the theme's `actions.gap` apart (spacing step 2 while the theme sets none), so it takes no `gap`, which the loader refuses; `wrap` (a literal flag, as a `row`'s) lets actions that do not fit continue on the next line, and is refused at mount in an overlay's footer. A horizontal `forEach` that is a direct child of the bar is part of its row of actions and takes the theme's gap too, so a `gap` on it is refused at `/…/gap`: at load when its `axis` is the literal `"horizontal"`, at lowering when a computed `axis` evaluates to horizontal. A vertical `forEach`, or one inside a `row` in the bar, is unchanged | |
@@ -375,7 +376,8 @@ An element (a node or a part with an `id`) may carry `since`, the version it fir
 such as `"6.11.0"`, ordered as a field's `FieldMeta::since` is ([`../forms/forms.md`](../forms/forms.md#field-versions--since)),
 and kept as `DocNode::since`. An element without one belongs to the first version. The loader refuses, at the
 `since`'s pointer, a `since` that is not a string, one that is not a version (with the version's own reason), and one
-on an object with no `id`. A form's `fields` record is a map of field names, so a field named `since` is a field there.
+on an object with no `id`. A form's `fields` record is a map of field names and a fixed grid row's `cells` a map of
+column ids, so a field or a column named `since` is a field or a cell there, never a version.
 
 **Element ids are permanent**, as wire field names are: an element is removed and a new one added with a new id, never
 renamed, and a removed id is not used again. A person's copy of a screen finds the base's elements by their ids, so a
@@ -492,6 +494,11 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   list, `boundary.error` and `retry` inside a boundary's `error`, `row` inside a row scope and any
   scope nested in one, `cancelClose` inside `onClose`. `app.name` reads the app document and is not
   checked against it.
+- **Read before the row's scope.** A `forEach`'s, a table's and a tree's `key`, a tree's `nested`, a table column's
+  `sortBy` and a table group's `by` are read per row before that row's scope is made, to key, order, group or nest
+  the rows. They read `row` and the enclosing names, and one that reads a name the node's own `scope` declares, or an
+  element inside the row, is refused ("`key` is read before its row's scope exists, so it cannot read `id`, which
+  that scope declares"), an outer name it shadows included.
 - **What a reference reads.** A param or state reads its type; a `let` the type of its expression;
   a query its value (`any`); an element one of its values, which the reference must name; a transfer
   `progress`, `pending` or `error`. A mutation is read through `result`, `pending`, `error` and `refusal`, a
@@ -518,15 +525,18 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   `emphasis` and `style`) take one of their values; chords are
   modifiers (`Ctrl`, `Shift`, `Alt`, `Meta`, once each) and a key name, and are not the workspace
   shell's (`Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+W`, `Ctrl+K`). A flag (`showLabel`) is a literal
-  `true` or `false`, and `showLabel` needs a `label` to show. A size bound is a literal integer of 0 or more, a
+  `true` or `false`, and `showLabel` needs a `label` to show. A size bound is a literal integer from 0 to 2147483647 (the largest the mount holds; one past it is refused
+  rather than wrapped), a
   minimum is no more than its maximum, and no bound is given on a `dialog` or `drawer` (an overlay is sized by the
   frontend, not by its container; a sheet is the window's size). On Qt Quick, that sizing caps the overlay at the window less a margin on each
   axis, and scrolls whatever content does not fit between the title and the footer, which both stay reachable.
   There is also no bound on a `custom` node (which carries no common properties). A `percent` sizes a width along a row that does not wrap
   or a horizontal splitter's pane only: the loader refuses a literal one as a height, on a node whose parent is a column, a grid, a wrapping
   row, a panel, a scroll, a tab page or a vertical splitter, on the root, on a `dialog` or `drawer`, as a table column's or a grid track's `width`,
-  and with an amount outside 1 to 100 or not a whole number. A computed one that yields such an amount or a height is reported once and lowers
-  to content. A lone node in a row's holder (a `forEach` body) takes its share for the holder and fills it; a percent inside a `switch` case or an
+  and with an amount outside 1 to 100 or not a whole number. A computed one that yields such an amount or a height, or that sizes the root or a pane of a splitter
+  whose computed orientation is vertical, is reported once and lowers to content. **What the loader accepts, the
+  mount mounts:** the loader owns these rules, and every document the corpus lists as valid is mounted by a test that
+  fails on an exception out of `mount` or out of an Effect it creates. A lone node in a row's holder (a `forEach` body) takes its share for the holder and fills it; a percent inside a `switch` case, a `switch`'s `default` or an
   overlay's content is reported ("size the `switch` or the overlay itself") and fills, and a percent among several nodes of one holder is reported
   and takes its content size. A literal `sizing` is
   one of its forms, and a literal fixed amount lies inside its dimension's bounds (a fixed size has no room to
@@ -538,8 +548,8 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   are sized by their count or tracks; there is no spare length to justify), and `columns` or `tracks`, not both, with
   at least one track; a track's `align` is `start`, `center` or `end`; `alignSelf` is given only on a child of a `row`, `column`,
   `grid` or `forEach`, not on the view root, a component's fallback root or the content of another kind (a `panel`,
-  a `dialog`); and the `column` or `row` an `arrange` point orders takes no `align` or `justify`, since it is drawn as
-  a list. An `actionButton` has an `id` and a `label`, and its
+  a `dialog`); and the `column` or `row` an `arrange` point orders takes no `align`, `justify`, `padding` or
+  `selected`, since it is drawn as a list, which keeps a row's `wrap` and a column's `divided` but has none of those. An `actionButton` has an `id` and a `label`, and its
   id is used once in its list (a screen's `actions`, a dialog's or drawer's); `subtitle`, `status` and `actions` are
   refused on the app document. A tab's `id` is used once among its node's tabs; every tab has one when the node
   gives `selected` or `onChoose`; and a literal `selected` names one of them.
@@ -551,9 +561,17 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   serves both: the expression's kind fits the type, and a literal is itself a value of it (`null` only for an
   optional type, a list literal only with elements the element type holds). A `set` with a path writes into a
   record, so it names state typed `record` (or with no type) and never an input, whose draft is written whole.
-- **Cycles.** The `let` graph, the state inits and the watch graph are acyclic. A watch's edges run
+- **Cycles.** The `let` graph, the state inits, the watch graph, the element values and the component fallbacks
+  are acyclic. A state's `init` is in the graph whether or not the state declares its `type`. A watch's edges run
   from what it writes (`set`, `reset`) to the watches that read it in `on`, directly or through
-  `let`; a watch that writes what it reads is a cycle of one. The refusal names the cycle in order.
+  `let`; a watch that writes what it reads is a cycle of one. An element value's edges run from the value to the
+  element values its own properties read, directly or through `let`: `visible` and `enabled` read those keys, the
+  bound value (`value`, `checked`, `selected`, `dirty`) reads `value`, `checked` or `selected`, a dialog's `open`
+  reads `open`, and `errors`, `valid` and `shownErrors` read `errors`, `required` and the element's own bound value;
+  an input whose `value` reads its own `value`, or a `required` that reads its own `valid`, is a cycle of one
+  ("the element values form a cycle: x.value → x.value"). A component's edges run to the components its fallback
+  uses, since a fallback is lowered wherever its component is used ("the component fallbacks form a cycle:
+  C → D → C"). The refusal names the cycle in order.
 - **Targets.** `set` names state, an input (`textInput`, `checkbox`, `select`, `dateTimeInput`,
   `slider`) or `app.name`, never a table: a table's selection changes through state its `selection` binds, and the
   refusal says so; `reset` state or a dialog; `run`, `signIn` and `upload` a mutation;
@@ -669,7 +687,15 @@ document loaded without it has none.
   operation that would take the running estimate past the budget is refused as `op N (name path): the document would be
   longer than B bytes`. The whole document is written once, at the start, rather than after every operation, which
   would cost its length each time. `propose_screen` applies the assistant's patch through it with `maxDraftBytes` as
-  the budget; the server's own patches from `diffJson` apply without one.
+  the budget; the server's own patches from `diffJson` apply without one. Whatever the budget, the document never
+  nests deeper than `kMaxJsonDepth`, which every recursive pass over it relies on: before an `add`, a `replace`, a
+  `copy` or a `move` runs, the depth of the value it puts (measured without recursion) plus the tokens of its `path`
+  is checked, and an operation past the bound is refused as `op N (name path): the document would nest deeper than
+  64 levels`. A patch that doubles a value into itself is refused at the copy that would pass the bound, not after.
+  The operations follow RFC 6902 exactly: `test` compares numbers by their value, whatever kind each was read as
+  (`1`, `1.0` and `1e0` are equal, and so are `0` and `-0`; an integer and a double are compared exactly, never
+  through a double), objects by their members in any order and arrays element by element; a `move` whose `from`
+  equals its `path` changes nothing once that location exists, and is refused as a missing path when it does not.
 - **`diffJson(before, after)`** answers the patch that turns `before` into `after`; it cannot fail. Objects are compared
   member by member and arrays element by element, so a change is one operation at its own pointer: a member only in
   `before` is a `remove`, one only in `after` an `add`, and a value that differs and is not a container on both sides a

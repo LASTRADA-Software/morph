@@ -72,7 +72,8 @@ A `Session` that no client drives (a test, or an application's own) reads `null`
 
 An expression object has one form key and only that form's companion keys (`fn` with `args`; `t`
 with `fallback` and `args`; `map` with `as` and `to`; `filter` with `as` and `where`; `sort` with
-`as`, `by` and `order`; `runs` with `as` and `by`; `get` with `path`). An array is not an expression
+`as`, `by` and `order`; `runs` with `as` and `by`; `get` with `path`). Any other key beside the form, the
+empty key `""` included, is refused as "does not belong" at its own pointer. An array is not an expression
 — a list is `{"list": [...]}` or `{"lit": [...]}` — and a number with a fraction is refused: an exact
 value is `{"num", "den", "dp"}`. Every node carries its JSON Pointer, which refusals and diagnostics
 name.

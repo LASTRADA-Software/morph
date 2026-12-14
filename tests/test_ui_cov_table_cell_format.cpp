@@ -5,11 +5,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
 #include <morph/table/data_source.hpp>
 #include <morph/table/description.hpp>
+#include <morph/table/filter.hpp>
 #include <morph/table/query.hpp>
 #include <morph/ui/cell_format.hpp>
 #include <optional>
@@ -284,6 +286,60 @@ TEST_CASE("cov cell format: operandOf writes each cell kind as the text a filter
     CHECK(operandOf(Cell{morph::table::Measure{.amount = dec("2.5"), .unit = units.kg}}, column(ColumnKind::Measure),
                     shown) == "2.5 kg");
     CHECK_FALSE(operandOf(Cell{std::string{"abc"}}, column(ColumnKind::Integer)).has_value());
+}
+
+// Every kind's operand round-trips through the filter: "Filter by this value" makes a `oneOf` of it, so a filter on
+// the column must parse it and select the row it came from. Fixed values, so the expected texts hold on every host.
+TEST_CASE("cov cell format: operandOf's text selects its own row through the column's filter",
+          "[ui][cell_format][cov]") {
+    using morph::ui::operandOf;
+    struct Case {
+        ColumnKind kind;
+        Cell cell;
+        Cell other;
+        std::string operand;
+    };
+    for (Case const& item : std::vector<Case>{
+             {.kind = ColumnKind::Integer,
+              .cell = Cell{std::int64_t{19'723}},
+              .other = Cell{std::int64_t{1}},
+              .operand = "19723"},
+             {.kind = ColumnKind::Date,
+              .cell = Cell{std::int64_t{19'723}},
+              .other = Cell{std::int64_t{19'724}},
+              .operand = "2024-01-01"},
+             {.kind = ColumnKind::Date,
+              .cell = Cell{std::int64_t{-1}},
+              .other = Cell{std::int64_t{0}},
+              .operand = "1969-12-31"},
+             {.kind = ColumnKind::DateTime,
+              .cell = Cell{std::int64_t{1'704'096'000}},
+              .other = Cell{std::int64_t{1'704'096'001}},
+              .operand = "2024-01-01T08:00:00Z"},
+             {.kind = ColumnKind::Decimal, .cell = Cell{dec("1.50")}, .other = Cell{dec("2")}, .operand = "1.5"},
+             {.kind = ColumnKind::Number, .cell = Cell{0.25}, .other = Cell{0.5}, .operand = "0.25"},
+             {.kind = ColumnKind::Bool, .cell = Cell{false}, .other = Cell{true}, .operand = "false"},
+             {.kind = ColumnKind::Text,
+              .cell = Cell{std::string{"abc"}},
+              .other = Cell{std::string{"abd"}},
+              .operand = "abc"},
+         }) {
+        auto const operand = operandOf(item.cell, column(item.kind));
+        REQUIRE(operand.has_value());
+        CAPTURE(*operand);
+        CHECK(*operand == item.operand);
+        morph::table::VectorSource source{{morph::table::ColumnInfo{.id = "c", .kind = item.kind}}};
+        source.setRows({morph::table::RowId{std::int64_t{0}}, morph::table::RowId{std::int64_t{1}}},
+                       {{item.other}, {item.cell}});
+        morph::table::TableQuery query;
+        morph::table::FilterEntry entry;
+        entry.oneOf = std::vector<std::string>{*operand};
+        query.filters.columns["c"] =
+            morph::table::ColumnFilter{.combine = morph::table::Combine::Any, .include = {entry}, .exclude = {}};
+        auto const page = morph::table::apply(source, query);
+        REQUIRE(page.has_value());
+        CHECK(page->rows == std::vector<std::size_t>{1});
+    }
 }
 
 TEST_CASE("cov cell format: cellOfOperand reads an operand by the column's kind and keeps text it cannot read",

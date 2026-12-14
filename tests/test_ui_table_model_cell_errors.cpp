@@ -319,3 +319,55 @@ TEST_CASE("model table: when the focused row leaves the view, focus moves to the
     REQUIRE(h.dispatcher.count("Lims_EditSpecimenCount") == 1);
     CHECK(h.dispatcher.calls.at(h.dispatcher.last("Lims_EditSpecimenCount")).body == R"({"key":10000,"value":3})");
 }
+
+// A row commit of two calls, crossed with the shape of one call's field errors: one naming no cell of its call, one
+// naming its own cell, and a `CellEdit` call's `value`. Each lands on that call's cells, never on the cell the other
+// call saved.
+// Mutation: merge the calls' field errors before matching them -> the row call's `key` error marks `count` too.
+TEST_CASE("model table: a field error of one call of a row commit lands on that call's cells",
+          "[ui][table][edit][interpreter]") {
+    using namespace morph::ui::testing;
+    struct Case {
+        std::string_view name;
+        std::string_view refusing;
+        std::string_view errors;
+        std::string_view marked;
+        std::string_view clean;
+    };
+    for (Case const& item : std::vector<Case>{
+             {.name = "the row call names no cell",
+              .refusing = "Lims_EditSpecimenRow",
+              .errors = R"({"errors":{"key":["Locked by Ann"]}})",
+              .marked = "label",
+              .clean = "count"},
+             {.name = "the row call names its own cell",
+              .refusing = "Lims_EditSpecimenRow",
+              .errors = R"({"errors":{"label":["Too long"]}})",
+              .marked = "label",
+              .clean = "count"},
+             {.name = "the cell call names its value",
+              .refusing = "Lims_EditSpecimenCount",
+              .errors = R"({"errors":{"value":["Too big"]}})",
+              .marked = "count",
+              .clean = "label"},
+         }) {
+        INFO(item.name);
+        TableHarness h;
+        addEditActions(h);
+        auto const screen = mountEdits(h, editDoc(R"(,"editMode":"row")"));
+        typeCell(h, 0, "count", "4");
+        typeCell(h, 0, "label", "a");
+        h.backend.clickCell(h.byTestId("Table", "t"), 1, columnIndex(h, "label"));
+        h.settle();
+        REQUIRE(h.dispatcher.count("Lims_EditSpecimenCount") == 1);
+        REQUIRE(h.dispatcher.count("Lims_EditSpecimenRow") == 1);
+        for (std::string_view const action : {"Lims_EditSpecimenCount", "Lims_EditSpecimenRow"}) {
+            h.reply(h.dispatcher.last(std::string{action}), action == item.refusing
+                                                                ? std::string{item.errors}
+                                                                : std::string{R"({"rows":{"rows":[{"key":1}]}})"});
+        }
+        INFO("marked '" << cellMarks(h, 1, item.marked) << "' clean '" << cellMarks(h, 1, item.clean) << "'");
+        CHECK(cellMarks(h, 1, item.marked).contains('e'));
+        CHECK(!cellMarks(h, 1, item.clean).contains('e'));
+    }
+}

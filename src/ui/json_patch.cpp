@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -227,6 +228,126 @@ struct Place {
     }
 }
 
+// How deep @p value nests, counting each object and array as one level, as `kMaxJsonDepth` does; a scalar is 0. It
+// is walked with a stack of its own rather than by recursion, since it is measured to keep recursion bounded.
+[[nodiscard]] std::size_t depthOf(Json const& value) {
+    std::size_t deepest = 0;
+    std::vector<std::pair<Json const*, std::size_t>> pending{{&value, 0}};
+    while (!pending.empty()) {
+        auto const [node, enclosing] = pending.back();
+        pending.pop_back();
+        if (auto const* const object = std::get_if<Object>(&node->data)) {
+            deepest = std::max(deepest, enclosing + 1);
+            for (auto const& [key, child] : *object) {
+                static_cast<void>(key);
+                pending.emplace_back(&child, enclosing + 1);
+            }
+        } else if (auto const* const array = std::get_if<Array>(&node->data)) {
+            deepest = std::max(deepest, enclosing + 1);
+            for (Json const& child : *array) {
+                pending.emplace_back(&child, enclosing + 1);
+            }
+        }
+    }
+    return deepest;
+}
+
+// The value @p op puts into the document: an `add`'s or a `replace`'s `value`, the value a `copy` or a `move` takes
+// from `from`; null for an operation that puts none, or whose `from` does not exist, which the operation then refuses.
+[[nodiscard]] Json const* putValue(Json const& document, Operation const& op) {
+    switch (op.op) {
+        case glz::patch_op_type::add:
+        case glz::patch_op_type::replace:
+            return op.value ? &*op.value : nullptr;
+        case glz::patch_op_type::move:
+        case glz::patch_op_type::copy:
+            return op.from ? glz::navigate_to(&document, *op.from) : nullptr;
+        case glz::patch_op_type::remove:
+        case glz::patch_op_type::test:
+        default:  // -Wswitch-default; -Wswitch-enum still requires a case for every operation.
+            return nullptr;
+    }
+}
+
+// An integer and a double are the same number when the double is a whole number the integer's type holds, and
+// converts to it exactly; compared without converting the integer to a double, which rounds above 2^53.
+template <class Integer>
+[[nodiscard]] bool sameNumber(Integer whole, double real) {
+    if (!std::isfinite(real) || std::is_neq(std::trunc(real) <=> real)) {
+        return false;
+    }
+    // The bounds are powers of two, which a double holds exactly.
+    constexpr double kBelow = std::is_signed_v<Integer> ? -9223372036854775808.0 : 0.0;
+    constexpr double kAbove = std::is_signed_v<Integer> ? 9223372036854775808.0 : 18446744073709551616.0;
+    if (real < kBelow || real >= kAbove) {
+        return false;
+    }
+    return static_cast<Integer>(real) == whole;
+}
+
+// NOLINTBEGIN(misc-no-recursion): a document is a tree, held to `kMaxJsonDepth` while the patch applies.
+
+// Whether @p left and @p right are equal as RFC 6902's `test` compares them: numbers by their value, whatever kind
+// each was read as (`1`, `1.0` and `1e0` are equal, and so are `0` and `-0`), objects by their members whatever the
+// order, arrays element by element, and every other value by kind and value.
+[[nodiscard]] bool equalForTest(Json const& left, Json const& right) {
+    auto const* const leftObject = std::get_if<Object>(&left.data);
+    auto const* const rightObject = std::get_if<Object>(&right.data);
+    if (leftObject != nullptr || rightObject != nullptr) {
+        return leftObject != nullptr && rightObject != nullptr && leftObject->size() == rightObject->size() &&
+               std::ranges::all_of(*leftObject, [&](auto const& entry) {
+                   Json const* const other = memberOf(*rightObject, entry.first);
+                   return other != nullptr && equalForTest(entry.second, *other);
+               });
+    }
+    auto const* const leftArray = std::get_if<Array>(&left.data);
+    auto const* const rightArray = std::get_if<Array>(&right.data);
+    if (leftArray != nullptr || rightArray != nullptr) {
+        return leftArray != nullptr && rightArray != nullptr &&
+               std::ranges::equal(*leftArray, *rightArray,
+                                  [](Json const& one, Json const& two) { return equalForTest(one, two); });
+    }
+    return std::visit(
+        [](auto const& one, auto const& two) {
+            using One = std::decay_t<decltype(one)>;
+            using Two = std::decay_t<decltype(two)>;
+            constexpr bool oneWhole = std::is_same_v<One, std::uint64_t> || std::is_same_v<One, std::int64_t>;
+            constexpr bool twoWhole = std::is_same_v<Two, std::uint64_t> || std::is_same_v<Two, std::int64_t>;
+            if constexpr (oneWhole && twoWhole) {
+                return std::cmp_equal(one, two);
+            } else if constexpr (oneWhole && std::is_same_v<Two, double>) {
+                return sameNumber(one, two);
+            } else if constexpr (std::is_same_v<One, double> && twoWhole) {
+                return sameNumber(two, one);
+            } else if constexpr (!std::is_same_v<One, Two> || std::is_same_v<One, Object> ||
+                                 std::is_same_v<One, Array>) {
+                return false;
+            } else if constexpr (std::is_null_pointer_v<One>) {
+                return true;
+            } else {
+                // Ordered rather than tested with `==`, which keeps a double out of an equality test.
+                return std::is_eq(one <=> two);
+            }
+        },
+        left.data, right.data);
+}
+
+// NOLINTEND(misc-no-recursion)
+
+// RFC 6902's `test`: the value at @p path, which must exist, equals @p expected as `equalForTest` compares them.
+[[nodiscard]] glz::error_ctx testValue(Json const& document, std::string_view path, Json const& expected) {
+    Json const* const target = glz::navigate_to(&document, path);
+    if (target == nullptr) {
+        return glz::error_ctx{.count = 0,
+                              .ec = path.empty() || path.front() == '/' ? glz::error_code::nonexistent_json_ptr
+                                                                        : glz::error_code::invalid_json_pointer};
+    }
+    if (!equalForTest(*target, expected)) {
+        return glz::error_ctx{.count = 0, .ec = glz::error_code::patch_test_failed};
+    }
+    return {};
+}
+
 // A reference token as it is written in a JSON Pointer: `~` first, so the `~` of `~1` is not escaped again.
 [[nodiscard]] std::string escapedToken(std::string_view token) {
     std::string out;
@@ -346,7 +467,9 @@ void diffInto(Array& out, std::string const& path, Json const& before, Json cons
 
 }  // namespace
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a document and a patch are told apart by what they are named.
+// A document and a patch are told apart by what they are named; the body is one loop over the operations, each read,
+// bounded and applied in order.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters,readability-function-cognitive-complexity)
 std::expected<Json, std::string> applyJsonPatch(Json document, Json const& patch,
                                                 std::optional<std::size_t> maxBytes) {
     auto const* const entries = std::get_if<Array>(&patch.data);
@@ -379,8 +502,29 @@ std::expected<Json, std::string> applyJsonPatch(Json document, Json const& patch
                 }
             }
         }
-        glz::error_ctx const error = glz::patch(document, std::vector<Operation>{op},
-                                                glz::patch_opts{.create_intermediate = false, .atomic = false});
+        // A value is put below as many containers as its path has tokens, so the document stays within
+        // `kMaxJsonDepth`, which every recursive pass over it, glaze's copy included, relies on.
+        if (Json const* const put = putValue(document, op); put != nullptr) {
+            auto const tokens = static_cast<std::size_t>(std::ranges::count(op.path, '/'));
+            if (tokens + depthOf(*put) > kMaxJsonDepth) {
+                return std::unexpected("op " + std::to_string(index) + " (" + std::string{nameOf(op.op)} + " " +
+                                       op.path + "): the document would nest deeper than " +
+                                       std::to_string(kMaxJsonDepth) + " levels");
+            }
+        }
+        glz::error_ctx error{};
+        if (op.op == glz::patch_op_type::test && op.value) {
+            // glaze compares numbers by the kind they were read as, so `1` and `1.0` would differ.
+            error = testValue(document, op.path, *op.value);
+        } else if (op.op == glz::patch_op_type::move && op.from && *op.from == op.path) {
+            // A move onto its own location changes nothing, once that location exists.
+            if (glz::navigate_to(&document, op.path) == nullptr) {
+                error = glz::error_ctx{.count = 0, .ec = glz::error_code::nonexistent_json_ptr};
+            }
+        } else {
+            error = glz::patch(document, std::vector<Operation>{op},
+                               glz::patch_opts{.create_intermediate = false, .atomic = false});
+        }
         if (error) {
             return std::unexpected("op " + std::to_string(index) + " (" + std::string{nameOf(op.op)} + " " + op.path +
                                    "): " + std::string{whyFailed(error)});

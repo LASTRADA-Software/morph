@@ -214,6 +214,12 @@ std::expected<std::unique_ptr<Screen>, Refusal> Interpreter::mount(std::shared_p
             .boundary = nullptr,
         };
         Node lowered = core.lower(*doc->view, ctx);
+        // The root has no parent to take a share: the loader refuses a literal percent on it, and a computed one is
+        // reported and takes its content size.
+        if (detail::layoutHintsOf(lowered).width.kind == Sizing::Kind::Percent) {
+            core.report(pointerAppend(doc->view->path, "sizing"), detail::kPercentPlaces);
+            lowered = detail::withWidth(lowered, Sizing::content());
+        }
         screen->_headStatus = core.lowerBadgeParts(doc->status, ctx);
         screen->_headActions = core.lowerActionParts(doc->actions, ctx);
         screen->_headMenu = core.lowerHeadMenu(doc->menu, ctx);
