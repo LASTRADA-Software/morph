@@ -717,6 +717,10 @@ struct RowsTable {
     std::set<std::string, std::less<>> unitsSeen;
     /// What the table does on each change of its engine's view.
     std::function<void(table::ViewChange const&)> heard;
+    /// The engine's change whose page is not drawn yet: it is drawn in the flush the change's `bump` wakes, with the
+    /// element values. A second change before that flush cannot be passed on as operations, and is held as one
+    /// without any, which the page draws as a reset.
+    std::optional<table::ViewChange> unshown;
     /// Shows a page of the view to the mount, passing on the engine's change when it may.
     std::function<void(TableView const&, table::ViewChange const*)> showPage;
     std::vector<std::unique_ptr<reactive::Effect>> effects;

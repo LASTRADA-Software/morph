@@ -3,8 +3,12 @@
 // A table's element values, read by name from a document, are the same whatever backs the table: each kind of table
 // answers the names it has, and a name it has not is null.
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstddef>
 #include <morph/forms/engine/form_session.hpp>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -184,4 +188,109 @@ TEST_CASE("covg element values: a selection of rows and the busy rows of a table
     CHECK(readJson(*screen, R"({"ref":"list.selectedCountKind"})") == R"("exact")");
     CHECK(readJson(*screen, R"({"ref":"list.selection"})") == R"(["a","c"])");
     CHECK(readJson(*screen, R"({"ref":"list.selectionSet"})") == R"({"keys":["a","c"]})");
+}
+
+namespace {
+
+// A rows table `t` over the state `items`, a page of @p pageSize rows, with a text over the raw list and a text over
+// the table's element values; the buttons write @p fill rows (ids 1 up) and then one row into `items`.
+std::string laggingTable(int fill, int pageSize) {
+    auto const rowsUpTo = [](int last) {
+        std::string rows;
+        for (int id = 1; id <= last; ++id) {
+            rows += (id == 1 ? "" : ",") + std::string{R"({"id":)"} + std::to_string(id) + R"(,"n":)" +
+                    std::to_string(id) + "}";
+        }
+        return "[" + rows + "]";
+    };
+    return std::string{R"({"vocab":"ui/1","id":"lag","state":{"items":{"init":{"lit":[]}}},
+      "view":{"kind":"column","children":[
+        {"kind":"text","testId":"raw","text":{"fn":"format","args":["{0}",{"fn":"count","args":[{"ref":"items"}]}]}},
+        {"kind":"text","testId":"values","text":{"fn":"format","args":["{0} {1} {2}",
+          {"ref":"t.viewCount"},{"ref":"t.pageFirst"},{"ref":"t.pageLast"}]}},
+        {"kind":"table","id":"t","rows":{"ref":"items"},"key":{"row":"id"},"pageSize":)"} +
+           std::to_string(pageSize) + R"(,
+          "columns":[{"id":"n","label":"N"}]},
+        {"kind":"button","testId":"fill","label":"fill","onClick":[{"set":"items","value":{"lit":)" +
+           rowsUpTo(fill) + R"(}}]},
+        {"kind":"button","testId":"shrink","label":"shrink","onClick":[{"set":"items","value":{"lit":)" +
+           rowsUpTo(1) + R"(}}]}]}})";
+}
+
+// What one owner turn left on the screen: the text over the raw list, the element values, and the rows drawn.
+struct Turn {
+    std::string raw;
+    std::string values;
+    std::size_t drawn = 0;
+};
+
+Turn turnOf(ui::testing::Harness const& h) {
+    return Turn{.raw = h.text("raw"),
+                .values = h.text("values"),
+                .drawn = h.backend.children(h.backend.all("Table").front()).size()};
+}
+
+// The element values agree with the drawn page: no rows and a count of 0, or a page of `pageLast - pageFirst + 1`
+// rows.
+bool valuesAgree(Turn const& turn) {
+    std::istringstream read{turn.values};
+    std::size_t viewCount = 0;
+    std::size_t first = 0;
+    std::size_t last = 0;
+    read >> viewCount >> first >> last;
+    if (turn.drawn == 0) {
+        return viewCount == 0;
+    }
+    return viewCount > 0 && last + 1 >= first && last + 1 - first == turn.drawn;
+}
+
+// Clicks @p button, then runs the owner one task at a time, and returns what each turn left.
+std::vector<Turn> turnsAfter(ui::testing::Harness& h, std::string_view button) {
+    h.backend.click(h.byTestId("Button", button));
+    std::vector<Turn> turns{turnOf(h)};
+    while (h.owner.runOne()) {
+        turns.push_back(turnOf(h));
+    }
+    return turns;
+}
+
+}  // namespace
+
+// Mutations: write the table's version outside the flush that draws its page (the element values follow one turn
+// late); leave the engine of a small table unflushed after its rows are assigned (the rows follow the raw list one
+// turn late).
+TEST_CASE("covg element values: a rows table's element values change in the turn its drawn rows do",
+          "[covg][ui][table]") {
+    struct Size {
+        char const* name;
+        int fill;
+        bool sameTurnAsRaw;
+    };
+    // Under the engine's small-table bound the rows are ordered in one step; above it they arrive in steps, later.
+    auto const size =
+        GENERATE(Size{.name = "small", .fill = 3, .sameTurnAsRaw = true},
+                 Size{.name = "above the engine's small-table bound", .fill = 2100, .sameTurnAsRaw = false});
+    CAPTURE(size.name);
+    ui::testing::Harness h;
+    auto screen = h.mount(laggingTable(size.fill, 25));
+    REQUIRE(turnOf(h).drawn == 0);
+    for (std::string_view const button : {"fill", "shrink"}) {
+        CAPTURE(button);
+        std::vector<Turn> const turns = turnsAfter(h, button);
+        for (std::size_t at = 0; at < turns.size(); ++at) {
+            CAPTURE(at, turns.at(at).raw, turns.at(at).values, turns.at(at).drawn);
+            CHECK(valuesAgree(turns.at(at)));
+        }
+        Turn const& last = turns.back();
+        std::string const expected = button == "fill" ? std::to_string(size.fill) : "1";
+        CHECK(last.raw == expected);
+        CHECK(last.values.starts_with(expected + " "));
+        if (size.sameTurnAsRaw) {
+            // The first turn that shows the new raw count shows the new rows and values too.
+            auto const changed = std::ranges::find_if(turns, [&](Turn const& turn) { return turn.raw == expected; });
+            REQUIRE(changed != turns.end());
+            CHECK(changed->values == last.values);
+            CHECK(changed->drawn == last.drawn);
+        }
+    }
 }

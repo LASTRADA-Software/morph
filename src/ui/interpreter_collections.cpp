@@ -292,14 +292,18 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
     };
     table.showPage = show;
     table.heard = [this, &table](table::ViewChange const& change) {
-        table.bump();
         if (table.engine->restoring()) {
+            table.unshown.reset();
+            table.bump();
             // The page stays empty while the rows are held back; the mount draws the engine's rows as placeholders.
             // NOLINTNEXTLINE(readability-ambiguous-smartptr-reset-call): `reset()` here is the TableRows interface's own, which empties the page; it is not the smart pointer's
             table.rows->reset();
         } else {
-            // Shown now, from the view the change made, so the change reaches the mount as it is.
-            runtime().untracked([&] { table.showPage(table.view->get(), &change); });
+            // Not drawn here: an engine change outside a reactive flush would show the rows a turn before the element
+            // values that `bump` updates. The page Effect draws it in the flush `bump` wakes, passing the change on
+            // to the mount as it is.
+            table.unshown = table.unshown ? table::ViewChange{} : change;
+            table.bump();
         }
         rowsTableChanged(table);
     };
@@ -330,13 +334,16 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
     // engine (the rows held back, `rows` with no change of the engine's view); a page the engine's change showed is
     // not shown twice.
     table.effects.push_back(std::make_unique<reactive::Effect>(runtime(), [this, &table] {
+        // Every change of the engine's view, even one whose rows compare equal (two rows of equal values swapped).
+        static_cast<void>(table.version.get());
         TableView const& shown = table.view->get();
         runtime().untracked([&] {
-            if (table.shown.any && table.shown.version == table.version.peek() && table.shown.first == shown.first &&
-                table.shown.last == shown.last) {
+            std::optional<table::ViewChange> const change = std::exchange(table.unshown, std::nullopt);
+            if (!change && table.shown.any && table.shown.version == table.version.peek() &&
+                table.shown.first == shown.first && table.shown.last == shown.last) {
                 return;
             }
-            table.showPage(shown, nullptr);
+            table.showPage(shown, change ? &*change : nullptr);
         });
     }));
     if (table.stateKey) {
@@ -386,6 +393,9 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
                                                  " cells — serve it as a model's table");
                 }
                 table.source->assign(std::move(rows));
+                // Taken in now rather than at the owner's next turn: a list the engine orders in one step is drawn in
+                // this flush, with every other binding over the same value. A larger one is ordered in owner steps.
+                table.engine->engine().flush();
             });
         }));
     // The sort the table shows: the bound one, or the table's own, which a header click and a stored state set.
