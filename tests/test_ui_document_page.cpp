@@ -4,6 +4,7 @@
 // rectangles over the recording backend, the terminal's cell conversion, the refusals of the document form and of the
 // mount, and the formatting of a subtree in another locale. Each case names the mutation that must fail it.
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <cctype>
@@ -699,17 +700,43 @@ std::optional<std::pair<std::string, std::string>> colorEntry(std::string_view l
                      std::string{line.substr(digitsBegin, count)}};
 }
 
-// The shipped paper surface: the roles `themeContrastProblems` reads, taken from `paperScheme` in Theme.qml itself.
-// A QML colour with eight digits is `#AARRGGBB`.
-ui::ThemeValues shippedPaper() {
+// A QML scheme role's ThemeValues path: a tone's QML name (`error`, `successBg`, ...) is the theme's tone path
+// (`color.err`, `color.ok.bg`, ...); every other role keeps its name.
+std::string themePathOf(std::string const& role) {
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kTones = {
+        {{"error", "err"}, {"success", "ok"}, {"warn", "warn"}, {"info", "info"}, {"neutral", "neutral"}}};
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 3> kParts = {
+        {{"Bg", ".bg"}, {"Border", ".border"}, {"Dot", ".dot"}}};
+    for (auto const& [qmlTone, tone] : kTones) {
+        if (!role.starts_with(qmlTone)) {
+            continue;
+        }
+        std::string_view const rest = std::string_view{role}.substr(qmlTone.size());
+        if (rest.empty()) {
+            return "color." + std::string{tone};
+        }
+        for (auto const& [qmlPart, part] : kParts) {
+            if (rest == qmlPart) {
+                return "color." + std::string{tone} + std::string{part};
+            }
+        }
+    }
+    return "color." + role;
+}
+
+// A shipped built-in surface: the roles `themeContrastProblems` reads, taken from the scheme @p name in Theme.qml
+// itself. A QML colour with eight digits is `#AARRGGBB`. A selected item's text is the scheme's `selectedText`: its
+// `selectionText` when it sets `hasSelectionText`, and its `text` otherwise.
+ui::ThemeValues shippedScheme(std::string_view name) {
     std::ifstream file{MORPH_PAPER_THEME_QML};
     REQUIRE(file.is_open());
     std::string const qml{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
-    auto const begin = qml.find("paperScheme: MorphScheme {");
+    auto const begin = qml.find(std::string{name} + ": MorphScheme {");
     REQUIRE(begin != std::string::npos);
     auto const end = qml.find('}', begin);
-    std::istringstream block{qml.substr(begin, end - begin)};
-    ui::ThemeValues paper = ui::themeValues();
+    std::string const body = qml.substr(begin, end - begin);
+    std::istringstream block{body};
+    ui::ThemeValues scheme = ui::themeValues();
     std::set<std::string> found;
     std::string line;
     while (std::getline(block, line)) {
@@ -723,27 +750,47 @@ ui::ThemeValues shippedPaper() {
         };
         ui::Rgba const color = digits.size() == 8 ? ui::Rgba{byte(2), byte(4), byte(6), byte(0)}
                                                   : ui::Rgba{byte(0), byte(2), byte(4), 255};
-        paper.colors.insert_or_assign("color." + role, color);
+        scheme.colors.insert_or_assign(themePathOf(role), color);
         found.insert(role);
     }
     for (char const* role :
-         {"surface", "text", "muted", "selection", "selectionText", "track", "hover", "controlSurface"}) {
+         {"surface", "text", "muted", "selection", "track", "hover", "controlSurface", "controlBorder", "error",
+          "errorBg", "success", "successBg", "warn", "warnBg", "info", "infoBg", "neutral", "neutralBg"}) {
         INFO(role);
         REQUIRE(found.contains(role));
     }
-    return paper;
+    if (!body.contains("hasSelectionText: true")) {
+        scheme.colors.insert_or_assign("color.selectionText", scheme.colors.at("color.text"));
+    } else {
+        REQUIRE(found.contains("selectionText"));
+    }
+    return scheme;
 }
 
 }  // namespace
 
 // Mutation: change `selection` in Theme.qml's `paperScheme` to a dark colour (its text is then unreadable on it).
 TEST_CASE("document page: the paper surface's roles hold their contrast on white", "[ui][page][theme]") {
-    ui::ThemeValues paper = shippedPaper();
+    ui::ThemeValues paper = shippedScheme("paperScheme");
     CHECK(paper.colors.at("color.surface").hex() == "#ffffff");
     CHECK(ui::themeContrastProblems(paper).empty());
     // The check reads what it is given: the same values with a dark selection are refused.
     paper.colors.insert_or_assign("color.selection", ui::Rgba{0x20, 0x20, 0x20, 255});
     CHECK_FALSE(ui::themeContrastProblems(paper).empty());
+}
+
+// Mutation: put back the sidebar's muted `#7d8396`, its error `#ef5350` or its control outline `#3a4152`.
+TEST_CASE("document page: the built-in sidebar's roles hold their contrast on its dark surface", "[ui][page][theme]") {
+    ui::ThemeValues sidebar = shippedScheme("sidebarScheme");
+    CHECK(sidebar.colors.at("color.surface").hex() == "#1f2430");
+    std::vector<std::string> const problems = ui::themeContrastProblems(sidebar);
+    for (std::string const& problem : problems) {
+        UNSCOPED_INFO(problem);
+    }
+    CHECK(problems.empty());
+    // The tones were read under the theme's names: a light theme's error on its tint is refused here.
+    sidebar.colors.insert_or_assign("color.err", ui::Rgba{.r = 0xef, .g = 0x53, .b = 0x50, .a = 255});
+    CHECK_FALSE(ui::themeContrastProblems(sidebar).empty());
 }
 
 // Mutation: drop `page` from the accessibility rule (an unnamed page registers).
