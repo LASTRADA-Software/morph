@@ -235,7 +235,7 @@ declaration order.
 |---|---|
 | `int` | decimal |
 | `bool` | `true` / `false` |
-| `decimal` | `num/den@dp`: the canonical fraction and the places |
+| `decimal` | `num/den@dp`: the canonical fraction and the places; an `int`, which the type admits, as `n/1@0` |
 | `key` | `i:<int64>` or `s:<text>` |
 | `string` | percent-encoded: every byte but RFC 3986's unreserved characters |
 
@@ -246,7 +246,9 @@ declaration order.
   `route <text>: <reason>`: an unknown screen, a param the screen does not declare or gives twice, a value that does
   not parse as its type (including a truncated or non-hexadecimal escape, a zero denominator, places past
   `kMaxDecimalPlaces`), and a missing required param.
-- `parseRoute(routeOf(id, p)) == p` for every representable instance.
+- Every value a param's declared type admits has a route; only a type with no route form refuses one.
+- `parseRoute(routeOf(id, p)) == p` for every representable instance, except that an `int` in a `decimal` param reads
+  back as the `decimal` that holds it exactly. `routeOf` of what `parseRoute` read is always the route it read.
 
 ## Route history
 

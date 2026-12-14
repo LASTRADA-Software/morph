@@ -3,8 +3,10 @@
 // Routes (spec 6 §20): every representable instance round-trips through its route, and every refusal names the
 // route and the reason.
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <morph/ui/document.hpp>
@@ -13,6 +15,8 @@
 #include <morph/util/rational.hpp>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 using morph::ui::Decimal;
 using morph::ui::Document;
@@ -153,4 +157,48 @@ TEST_CASE("a route whose param name does not decode is refused", "[ui][route]") 
     auto const refused = morph::ui::parseRoute("lims.sample?%zzId=1", screens);
     REQUIRE_FALSE(refused.has_value());
     CHECK_THAT(refused.error(), Catch::Matchers::ContainsSubstring("a param name that does not decode"));
+}
+
+// Mutation: drop the int case of a decimal param's text (an int the param admits then has no route).
+TEST_CASE("an int in a decimal param, which the type admits, has a route that reads back as the same number",
+          "[ui][route]") {
+    Screens const screens;
+    ValueRecord const params{{"sampleId", Value{std::int64_t{1}}}, {"factor", Value{std::int64_t{-2}}}};
+    auto const declared = std::ranges::find(screens.sample->params, std::string{"factor"},
+                                            &std::pair<std::string, morph::ui::Type>::first);
+    REQUIRE(declared != screens.sample->params.end());
+    REQUIRE(declared->second.admits(params.at("factor")));
+    auto const route = morph::ui::routeOf(*screens.sample, params);
+    INFO((route ? *route : route.error()));
+    REQUIRE(route.has_value());
+    CHECK(*route == "lims.sample?sampleId=1&factor=-2/1@0");
+    auto const parsed = morph::ui::parseRoute(*route, screens);
+    REQUIRE(parsed.has_value());
+    CHECK(parsed->params.at("factor") == decimal(-2, 1, 0));
+    CHECK(morph::ui::routeOf(*screens.sample, parsed->params) == *route);
+}
+
+// Mutation: refuse any value a routable type admits (each admitted value kind must have a text).
+TEST_CASE("route: every value a routable type admits has a text, and reads back to a value of the type",
+          "[ui][route]") {
+    namespace route = morph::ui::detail::route;
+    using morph::ui::Type;
+    using morph::ui::TypeKind;
+    std::vector<Value> const values{Value{std::int64_t{3}}, Value{true}, Value{std::string{"a b"}}, decimal(7, 2, 1)};
+    for (TypeKind const kind : {TypeKind::Int, TypeKind::Bool, TypeKind::String, TypeKind::Decimal, TypeKind::Key}) {
+        Type const type = Type::of(kind);
+        for (std::size_t index = 0; index < values.size(); ++index) {
+            Value const& value = values[index];
+            if (!type.admits(value)) {
+                continue;
+            }
+            CAPTURE(static_cast<int>(kind), index);
+            auto const text = route::textOf(type, value);
+            REQUIRE(text.has_value());
+            auto const back = route::valueOf(type, *text);
+            REQUIRE(back.has_value());
+            CHECK(type.admits(*back));
+            CHECK(route::textOf(type, *back) == text);
+        }
+    }
 }
