@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -20,6 +22,7 @@
 #include "../core/file_io_ops.hpp"
 #include "../core/logger.hpp"
 #include "../core/profiler.hpp"
+#include "../util/json_write.hpp"
 #include "action_log.hpp"
 #include "action_log_json.hpp"
 
@@ -40,6 +43,13 @@ namespace morph::journal {
 /// target for `SessionLog::checkpoint()` at a "Save" action. Dedups `append()` on
 /// a non-empty `LogEntry::idempotencyKey`, rebuilding the seen-key set from disk
 /// at open time — see `IActionLog`'s class docs and the constructor's docs.
+///
+/// @par Dedup horizon
+/// A key is deduplicated from its append through the first `rotate()` after
+/// it, and not past the second (`kDedupHorizonRotations`). `rotate()` keeps the
+/// keys of the segment it seals in a carried-keys file beside the active one
+/// (`carriedKeysPath()`), so a reopen rebuilds the same set without knowing
+/// where the host put the sealed segments.
 ///
 /// @par Process-local `seq`
 /// Like `InMemoryActionLog`, `seq` is assigned fresh per process instance — it
@@ -67,12 +77,29 @@ public:
     using IActionLog::entries;
     using IActionLog::flush;
 
+    /// @brief How many `rotate()` calls an idempotency key outlives.
+    ///
+    /// A key is deduplicated while its entry is in the active file and after the
+    /// `rotate()` that seals that entry; the next `rotate()` forgets it, and a
+    /// duplicate appended after that one is written.
+    static constexpr int kDedupHorizonRotations = 1;
+
+    /// @brief The file in which `rotate()` keeps the keys of the segment it sealed.
+    /// @param path The active file's path.
+    /// @return @p path with `.keys` appended.
+    [[nodiscard]] static std::filesystem::path carriedKeysPath(const std::filesystem::path& path) {
+        auto carried = path;
+        carried += ".keys";
+        return carried;
+    }
+
     /// @brief Opens (creating if necessary) @p path for appending, owned by @p owner.
     ///
     /// Also rebuilds the `idempotencyKey` dedup set (see `append()`) from
     /// whatever is already on disk at @p path — an O(n) scan of the existing
-    /// file's contents, paid once here, not on every `append()`. Runs on the
-    /// constructing thread, before anything else can reach the log.
+    /// file's contents, paid once here, not on every `append()` — plus the
+    /// keys the last `rotate()` carried forward (`carriedKeysPath()`). Runs on
+    /// the constructing thread, before anything else can reach the log.
     /// @param owner The executor every access runs on; must run one task at a
     ///        time. Borrowed: it must outlive this log and run what it posts.
     /// @param path File to append entries to.
@@ -80,10 +107,11 @@ public:
     ///        syscalls. Test-only seam — see `morph::core::FileIoOps`'s own
     ///        docs — for forcing the failure branches that need a real
     ///        OS-level I/O error to reach.
-    /// @throws std::runtime_error if the file cannot be opened.
+    /// @throws std::runtime_error if the file, or an existing carried-keys file, cannot be opened.
     /// @throws SerializationError if an existing file at @p path has a malformed
     ///         *interior* line (a malformed trailing line is tolerated — see
-    ///         `entries()`).
+    ///         `entries()`), or if the carried-keys file is not a JSON array of
+    ///         strings.
     FileActionLog(::morph::exec::IExecutor& owner MORPH_LIFETIMEBOUND, std::filesystem::path path,
                   ::morph::core::FileIoOps ioOps = {})
         : _owned{owner, std::make_shared<State>(std::move(path), std::move(ioOps))} {}
@@ -182,6 +210,12 @@ public:
     /// (concatenate each sealed segment's `entries()` oldest-to-newest, then the
     /// active file's), not a new API.
     ///
+    /// @par Dedup across a rotation
+    /// Before the rename, the idempotency keys of the segment being sealed
+    /// replace the carried-keys file (`carriedKeysPath()`), written beside it,
+    /// fsynced and renamed over it. Keys carried by the previous rotation are
+    /// dropped: see `kDedupHorizonRotations`.
+    ///
     /// @par Crash safety
     /// The rename is a single atomic filesystem operation. A crash before it
     /// completes leaves the pre-rotation active file untouched, as if
@@ -198,16 +232,18 @@ public:
     ///         before anything is closed or renamed, so no segment is ever
     ///         sealed around entries that never reached the disk; the entries
     ///         appended since the last flush are rolled back as a failed
-    ///         `flush()` does, and the next `flush()` reports them); if renaming
+    ///         `flush()` does, and the next `flush()` reports them); if the
+    ///         carried-keys file cannot be written (also before anything is
+    ///         closed or renamed: the log is left unrotated, with its dedup set
+    ///         and the previous carried-keys file unchanged); if renaming
     ///         to @p sealedPath fails — in that case the *original* active file
     ///         is reopened in place (still holding every entry recorded before
     ///         the call, so no data is lost; the rotation simply did not
-    ///         happen) — or if reopening the active path afterward fails
-    ///         outright (only possible if the rename itself succeeded and the
-    ///         original path's directory then became unwritable). After that
-    ///         last case the log has no open file: `append()`, `flush()`, and a
-    ///         further `rotate()` all throw with that diagnosis rather than
-    ///         dereferencing a null handle, and destruction is still safe.
+    ///         happen) and the previous carried keys are written back — or if reopening the active path afterward
+    ///         fails outright (only possible if the rename itself succeeded and the original path's directory then
+    ///         became unwritable). After that last case the log has no open file: `append()`, `flush()`, and a further
+    ///         `rotate()` all throw with that diagnosis rather than dereferencing a null handle, and destruction is
+    ///         still safe.
     void rotate(const std::filesystem::path& sealedPath) { _owned.read("FileActionLog::rotate").rotate(sealedPath); }
 
 protected:
@@ -268,6 +304,7 @@ private:
                     _seenIdempotencyKeys.insert(existing.idempotencyKey);
                 }
             }
+            _carriedIdempotencyKeys = readCarriedKeys();
             _file = _io.fopen(_path.string(), "a");
             ::morph::core::positionAtEnd(_file);
             if (_file == nullptr) {
@@ -328,7 +365,8 @@ private:
                                          "have it repaired");
             }
             if (!entry.idempotencyKey.empty() && (_seenIdempotencyKeys.contains(entry.idempotencyKey) ||
-                                                  _unflushedIdempotencyKeys.contains(entry.idempotencyKey))) {
+                                                  _unflushedIdempotencyKeys.contains(entry.idempotencyKey) ||
+                                                  _carriedIdempotencyKeys.contains(entry.idempotencyKey))) {
                 return;  // already recorded; a re-relayed duplicate is a safe no-op
             }
             entry.seq = ++_nextSeq;
@@ -419,12 +457,26 @@ private:
                                    exc.what());
                 throw;
             }
+            // Before the rename, so a crash between the two leaves the sealed
+            // segment's keys carried rather than lost. A failure here leaves the
+            // log unrotated.
+            writeCarriedKeys(_seenIdempotencyKeys);
             // NOLINTNEXTLINE(cert-err33-c, cppcoreguidelines-owning-memory)
             std::fclose(_file);  // the data is already fsynced above
             _file = nullptr;
 
             std::error_code renameError;
             std::filesystem::rename(_path, sealedPath, renameError);
+            if (renameError) {
+                // The rotation did not happen, so the keys carried before it still are.
+                try {
+                    writeCarriedKeys(_carriedIdempotencyKeys);
+                } catch (const std::exception& exc) {
+                    ::morph::log::logError("FileActionLog::rotate: {}", exc.what());
+                }
+            } else {
+                _carriedIdempotencyKeys = std::exchange(_seenIdempotencyKeys, {});
+            }
 
             // Reopen the active path regardless of the rename's outcome: on
             // success this creates a fresh empty file; on failure it reopens the
@@ -480,6 +532,71 @@ private:
         }
 
     private:
+        [[nodiscard]] std::filesystem::path carriedKeysFile() const { return carriedKeysPath(_path); }
+
+        /// The keys the last `rotate()` carried forward; empty when there is no carried-keys file.
+        [[nodiscard]] std::unordered_set<std::string> readCarriedKeys() const {
+            auto const file = carriedKeysFile();
+            // The throwing overload: a path whose existence cannot be determined refuses the open
+            // (std::filesystem::filesystem_error) rather than reading as "no keys carried".
+            if (!std::filesystem::exists(file)) {
+                return {};
+            }
+            if (!_io.canOpenForRead(file)) {
+                throw std::runtime_error("FileActionLog: cannot read " + file.string());
+            }
+            std::ifstream input{file, std::ios::binary};
+            // A read that stops short leaves text without its closing bracket, which the parse below refuses.
+            std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+            std::vector<std::string> keys;
+            static constexpr glz::opts kStrict{.null_terminated = false};
+            if (auto const error = glz::read<kStrict>(keys, text); error) {
+                throw SerializationError{"FileActionLog: " + file.string() +
+                                         " is not a JSON array of keys: " + glz::format_error(error, text)};
+            }
+            return {std::make_move_iterator(keys.begin()), std::make_move_iterator(keys.end())};
+        }
+
+        /// Replaces the carried-keys file with @p keys: written beside it, fsynced, then renamed over it, so a
+        /// crash leaves either the old file or the new one. No keys removes the file.
+        void writeCarriedKeys(const std::unordered_set<std::string>& keys) {
+            auto const file = carriedKeysFile();
+            std::error_code fileError;
+            if (keys.empty()) {
+                std::filesystem::remove(file, fileError);
+                if (fileError) {
+                    throw std::runtime_error("FileActionLog::rotate: failed to remove " + file.string() + ": " +
+                                             fileError.message());
+                }
+                return;
+            }
+            std::vector<std::string> sorted{keys.begin(), keys.end()};
+            std::ranges::sort(sorted);
+            // An array of strings always encodes, so value() cannot throw here.
+            auto const text = ::morph::json::write(sorted).value();
+            auto staged = file;
+            staged += ".tmp";
+            bool written = false;
+            // NOLINTNEXTLINE(cppcoreguidelines-owning-memory) — closed below
+            if (std::FILE* const handle = _io.fopen(staged.string(), "wb"); handle != nullptr) {
+                written = _io.fwrite(text.data(), text.size(), handle) == text.size() && _io.fflush(handle) == 0 &&
+                          _io.fsync(handle) == 0;
+                // Its result is not needed: the fsync above has already either made the bytes durable or reported
+                // that it could not, and closing cannot change which.
+                // NOLINTNEXTLINE(cert-err33-c, cppcoreguidelines-owning-memory)
+                std::fclose(handle);
+            }
+            if (written) {
+                std::filesystem::rename(staged, file, fileError);
+            }
+            if (!written || fileError) {
+                std::error_code ignored;
+                std::filesystem::remove(staged, ignored);
+                throw std::runtime_error("FileActionLog::rotate: failed to write the carried idempotency keys to " +
+                                         file.string());
+            }
+        }
+
         /// Flushes and fsyncs, then promotes the keys written since the last
         /// success into the durable dedup set. On failure it rolls the file back
         /// to where the last success left it, forgets those keys so their rows
@@ -557,8 +674,10 @@ private:
         /// confirmed. A failed flush rolls back to here.
         long long _durableEnd = -1;
         uint64_t _nextSeq{0};
-        /// Keys confirmed durable by a successful `flush()`.
+        /// Keys of the active file's entries, confirmed durable by a successful `flush()`.
         std::unordered_set<std::string> _seenIdempotencyKeys;
+        /// Keys of the segment the last `rotate()` sealed, as in the carried-keys file.
+        std::unordered_set<std::string> _carriedIdempotencyKeys;
         /// Keys written since the last successful `flush()`. Promoted into
         /// `_seenIdempotencyKeys` on success, discarded on failure so the
         /// corresponding rows stay retryable.
