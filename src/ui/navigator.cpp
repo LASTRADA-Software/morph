@@ -240,9 +240,9 @@ void Navigator::relabel() {
             item.titles = titlesOf(*item.entry);
             item.button->setLabel(item.titles.front());
             item.label->setText(item.titles.front());
-            if (item.shown) {
-                item.button->setAccessibleName(item.titles.front() + ", " + item.shown->text);
-            }
+            // Every entry, not only one showing a count: clearing a count left an explicit name on the button.
+            item.button->setAccessibleName(item.shown ? item.titles.front() + ", " + item.shown->text
+                                                      : item.titles.front());
         }
     }
     for (Module const& module : _modules) {
