@@ -659,6 +659,7 @@ void DocumentScreenHost::Handle::State::finish(bool answer) {
         lastEyebrowSpans = screen->eyebrowSpans();
         lastSubtitle = detail::host::titleText(screen->subtitle());
         lastSubtitleSpans = screen->subtitleSpans();
+        lastMenuLabel = screen->menuLabel();
         runtime->batch([this] { closed.set(true); });
         screen.reset();
     }

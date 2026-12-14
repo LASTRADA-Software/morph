@@ -212,3 +212,54 @@ TEST_CASE("covd host: a draft keeps its screen's id, and a draft of a screen can
     REQUIRE(discarded.has_value());
     CHECK_FALSE(DocumentScreenHost::draftedNow(handle));
 }
+
+namespace {
+
+constexpr std::string_view kHeaded = R"({"vocab":"ui/1","id":"headed","title":"Instrument",
+  "identity":"bench-4","titleSpans":{"lit":[{"text":"Instrument"}]},"eyebrow":"Lab",
+  "eyebrowSpans":{"lit":[{"text":"Lab"}]},
+  "subtitle":"Bench 4","subtitleSpans":{"lit":[{"text":"Bench 4"}]},"leadPlacement":"end","titleRole":"headline",
+  "headSurface":"darkHead","pageSurface":"darkPage","menuLabel":"More instrument actions",
+  "menu":[{"id":"calibrate","label":"Calibrate","onClick":[]}],
+  "view":{"kind":"column","pageEdge":true,"children":[]}})";
+
+}  // namespace
+
+// Mutation: drop any one of the values the close remembers (its first read after the close gives the default).
+TEST_CASE(
+    "host: every head value a closed screen remembers is the document's, though nothing read it before the close",
+    "[ui][host]") {
+    Harness h;
+    Host host{h, loadOrFail(kHeaded)};
+    auto mounted = host.mount("headed", {});
+    REQUIRE(mounted.has_value());
+    ScreenHandle& handle = **mounted;
+    h.settle();
+    handle.forceClose();
+    h.settle();
+    morph::ui::ScreenHead const* const head = handle.head();
+    REQUIRE(head != nullptr);
+    CHECK(handle.title().get() == "Instrument");
+    CHECK(morph::ui::identityKey(handle.identity().get()) == std::optional<std::string>{R"("bench-4")"});
+    REQUIRE(head->titleSpans() != nullptr);
+    CHECK(head->titleSpans()->get().size() == 1U);
+    REQUIRE(head->eyebrow() != nullptr);
+    CHECK(head->eyebrow()->get() == "Lab");
+    REQUIRE(head->eyebrowSpans() != nullptr);
+    CHECK(head->eyebrowSpans()->get().size() == 1U);
+    CHECK(head->subtitle().get() == "Bench 4");
+    REQUIRE(head->subtitleSpans() != nullptr);
+    CHECK(head->subtitleSpans()->get().size() == 1U);
+    REQUIRE(head->leadPlacement() != nullptr);
+    CHECK(head->leadPlacement()->get() == morph::ui::LeadPlacement::End);
+    REQUIRE(head->titleRole() != nullptr);
+    CHECK(head->titleRole()->get() == morph::ui::TextRole::Headline);
+    REQUIRE(head->headSurface() != nullptr);
+    CHECK(head->headSurface()->get() == "darkHead");
+    REQUIRE(head->pageSurface() != nullptr);
+    CHECK(head->pageSurface()->get() == "darkPage");
+    REQUIRE(head->pageEdge() != nullptr);
+    CHECK(head->pageEdge()->get());
+    REQUIRE(head->menuLabel() != nullptr);
+    CHECK(head->menuLabel()->get() == "More instrument actions");
+}
