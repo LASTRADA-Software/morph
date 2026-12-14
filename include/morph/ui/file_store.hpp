@@ -124,6 +124,16 @@ public:
     [[nodiscard]] virtual std::expected<FileSlice, FileError> read(std::string const& principal,
                                                                    std::string const& ref, std::size_t offset,
                                                                    std::size_t length) = 0;
+
+    /// @brief Told that @p principal's last session closed: a store that frees files with their principal frees
+    ///        @p principal's now, and keeps every other principal's.
+    ///
+    /// `UiService` calls it on the server strand, so it must not block. It is called once each time the principal's
+    /// count of open sessions falls to zero; a later session of the same principal starts a new count. A throw is
+    /// logged and goes no further. The default keeps everything, so a store that does not override it holds its
+    /// files for as long as it lives.
+    /// @param principal The principal whose last session closed.
+    virtual void releasePrincipal(std::string const& principal) { static_cast<void>(principal); }
 };
 
 /// @brief A new unguessable id: @p prefix, then 32 lower-case hex digits read straight from `std::random_device`.
@@ -164,7 +174,8 @@ struct MemoryFileStoreOptions {
 };
 
 /// @brief An `IFileStore` in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes
-///        and its number of files); an upload that stalls expires.
+///        and its number of files); an upload that stalls expires, and a principal's files and uploads are freed when
+///        its last session closes (`releasePrincipal`).
 ///
 /// Thread-safe: the UI service calls it on the server strand while an application issues references from its models'.
 class MemoryFileStore final : public IFileStore {
@@ -281,6 +292,19 @@ public:
         Stored const& file = found->second;
         std::size_t const start = std::min(offset, file.bytes.size());
         return FileSlice{.bytes = file.bytes.substr(start, length), .info = file.info};
+    }
+
+    /// @brief Frees @p principal's files and uploads in progress; a later read of one of its references, or a chunk
+    ///        of one of its uploads, is `NotFound`. Every other principal's are kept.
+    ///
+    /// Under the store's lock, so a file issued for @p principal from another thread is freed when it was filed
+    /// before this call, and kept when after.
+    /// @param principal The principal whose last session closed.
+    void releasePrincipal(std::string const& principal) override {
+        std::scoped_lock const lock{_mutex};
+        auto const owned = [&principal](auto const& entry) { return entry.second.principal == principal; };
+        std::erase_if(_files, owned);
+        std::erase_if(_uploads, owned);
     }
 
 private:

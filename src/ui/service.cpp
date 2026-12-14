@@ -733,6 +733,9 @@ std::string UiService::handle(::morph::wire::Envelope const& request,
 
 std::string UiService::handle(::morph::wire::Envelope const& request, ::morph::session::IAuthorizer const& authorizer,
                               ::morph::backend::ConnectionFacts& facts) {
+    if (_files != nullptr && facts.cid != 0) {
+        noteSession(facts.cid, request.session.principal);
+    }
     if (request.kind == kHelloKind) {
         return hello(request, authorizer, facts);
     }
@@ -749,6 +752,45 @@ std::string UiService::handle(::morph::wire::Envelope const& request, ::morph::s
         return texts(request, authorizer);
     }
     return fetch(request, authorizer);
+}
+
+void UiService::connectionClosed(::morph::backend::ConnectionId cid) {
+    auto const found = _sessions.find(cid);
+    if (found == _sessions.end()) {
+        return;
+    }
+    std::string const principal = std::move(found->second);
+    _sessions.erase(found);
+    endSession(principal);
+}
+
+void UiService::noteSession(::morph::backend::ConnectionId cid, std::string const& principal) {
+    auto const [held, opened] = _sessions.try_emplace(cid, principal);
+    if (!opened && held->second == principal) {
+        return;
+    }
+    ++_openSessions[principal];
+    if (!opened) {
+        endSession(std::exchange(held->second, principal));
+    }
+}
+
+void UiService::endSession(std::string const& principal) {
+    auto const found = _openSessions.find(principal);
+    if (--found->second > 0) {
+        return;
+    }
+    _openSessions.erase(found);
+    // Logged and dropped: the close, or the request that changed the connection's principal, does not fail because
+    // the store could not free the files.
+    try {
+        _files->releasePrincipal(principal);
+    } catch (std::exception const& error) {
+        ::morph::log::logError("[ui-file] the files of a principal whose last session closed were not released: {}",
+                               error.what());
+    } catch (...) {
+        ::morph::log::logError("[ui-file] the files of a principal whose last session closed were not released");
+    }
 }
 
 std::string UiService::hello(::morph::wire::Envelope const& request, ::morph::session::IAuthorizer const& authorizer,

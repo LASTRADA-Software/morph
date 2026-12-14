@@ -356,8 +356,38 @@ an `IFileStore` (`ui/file_store.hpp`); without one, `ui-file` is an unknown kind
   are always the same ones. A client may keep what it fetched by reference for as long as it likes; the interpreter does,
   while an image shows it, so one reference shown twice is fetched once. A reference is random per issue, so a server that
   issues a new one for each render gives a client nothing to reuse; only one that reuses a reference for unchanged
-  bytes saves the transfer. A store also never frees a file it issued, and the interpreter's `InterpreterHost::fetchFile`
-  reads it by reference through `FileTransfer::download`.
+  bytes saves the transfer. The interpreter's `InterpreterHost::fetchFile` reads a file by reference through
+  `FileTransfer::download`.
+- **A file lives until its principal's last session closes.** Rules:
+  - *Sessions.* A connection of a `UiService` with a store is a **session** of the verified principal of its UI
+    requests, from the first request the service answers on it. A connection that never sends a UI request is no
+    session. A request with another principal moves the connection to that principal: the old principal's session
+    ends there and then, exactly as if the connection had closed. A request with no connection behind it (`cid` 0,
+    as in process) opens no session.
+  - *Who ends a file's life.* The service counts each principal's open sessions. When a principal's count falls to
+    zero, at a connection's close (`IEnvelopeService::connectionClosed`) or at a change of principal, the service
+    must call `IFileStore::releasePrincipal(principal)` once. Nothing else ends a filed file's life: not a close
+    while the principal has another session open, and not the close of a connection that was no session.
+  - *What a release frees.* `MemoryFileStore::releasePrincipal` frees every file and upload in progress of that
+    principal, under the store's lock. A file issued from another thread before the release is freed with the rest;
+    one issued after it is kept until the next release.
+  - *What a read of a released file answers.* `not found`, exactly as a reference that never existed, so a client
+    cannot tell a released file from one it never had. A chunk or `end` of a released upload is `not found` too.
+  - *Key scope.* A release never touches another principal's files, whatever sessions that principal has.
+  - *A session that opens while a release is in flight.* The count and the release run on the server strand, which
+    also dispatches every request, so a request of the same principal is answered either before the close (it keeps
+    the count above zero, and nothing is freed) or after the release returned (it opens a new session and a new
+    count; the files the release freed stay gone, and what it files from then on lives until that count next falls
+    to zero).
+  - *The default.* `IFileStore::releasePrincipal` does nothing by default, so a store that does not override it
+    keeps its files for as long as it lives.
+  - *A throw.* What a store's `releasePrincipal` throws is logged and goes no further: the close, or the request that
+    changed the connection's principal, is not failed by it, and the session it ended stays ended.
+  - *In process.* A `Source` that answers in process has no connections, so its `MemoryFileStore` keeps every file
+    for the run.
+  - *A request on a closed connection.* The server hands a request that arrives for a connection already closed the
+    connection's id with throwaway facts, and the service cannot tell it from an open one: such a request opens a
+    session that no close ends, and its principal's files are then kept like a store's that never releases.
 - **`MemoryFileStore`** bounds a file (`maxFileBytes`, and `maxDescriptionBytes`, 1024 by default, for its name and
   type together) and a principal (`maxBytesPerPrincipal`, counting the sizes of its uploads in progress, and
   `maxFilesPerPrincipal`, 4096 by default, its files and uploads in progress, so zero-byte files count too), and drops
