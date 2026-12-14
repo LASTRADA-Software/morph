@@ -1,5 +1,7 @@
 var NAVTREEINDEX67 =
 {
+"df/de8/structmorph_1_1ui_1_1MenuDimension.html#afc153037e609848490f4dafaf6259b0c":[1,0,0,1,256,0],
+"df/de8/structmorph_1_1ui_1_1MenuDimension.html#afc153037e609848490f4dafaf6259b0c":[3,0,0,29,257,0],
 "df/de9/structmorph_1_1table_1_1DistinctValue.html":[3,0,0,25,29],
 "df/de9/structmorph_1_1table_1_1DistinctValue.html#a028907197d4ffdcb60f01e1a7042f6bd":[3,0,0,25,29,1],
 "df/de9/structmorph_1_1table_1_1DistinctValue.html#a193a24063f43512490e59c8601f0dc0a":[3,0,0,25,29,5],

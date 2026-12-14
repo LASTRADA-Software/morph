@@ -1,5 +1,7 @@
 var NAVTREEINDEX64 =
 {
+"df/d20/classmorph_1_1ui_1_1Session.html#a5335d52ef69a8093226b78ccbe83f36f":[3,0,0,29,370,2],
+"df/d20/classmorph_1_1ui_1_1Session.html#a554eb9949511023d021c0f48c0cd9583":[1,0,0,1,369,12],
 "df/d20/classmorph_1_1ui_1_1Session.html#a554eb9949511023d021c0f48c0cd9583":[3,0,0,29,370,12],
 "df/d20/classmorph_1_1ui_1_1Session.html#a5c09c3508c67a544d1525da6d3c54d86":[1,0,0,1,369,21],
 "df/d20/classmorph_1_1ui_1_1Session.html#a5c09c3508c67a544d1525da6d3c54d86":[3,0,0,29,370,21],
@@ -247,7 +249,5 @@ var NAVTREEINDEX64 =
 "df/d65/structmorph_1_1forms_1_1Choice.html#a2a41595cc675ab0c12df598c090a7fc7":[3,0,0,10,3,4],
 "df/d65/structmorph_1_1forms_1_1Choice.html#a66390a8c1d3cd57c9bae18a0dfe9ea94":[3,0,0,10,3,1],
 "df/d65/structmorph_1_1forms_1_1Choice.html#a9717ebf076d8563524e4cbea14197010":[3,0,0,10,3,2],
-"df/d65/structmorph_1_1forms_1_1Choice.html#aad86eb7b349b62a0e55e2f1debb5af13":[3,0,0,10,3,0],
-"df/d65/structmorph_1_1forms_1_1Choice.html#ac415ebcc3dc0404356f6d5a34c03f780":[3,0,0,10,3,6],
-"df/d66/structmorph_1_1table_1_1detail_1_1SelectionWire.html":[3,0,0,25,0,29]
+"df/d65/structmorph_1_1forms_1_1Choice.html#aad86eb7b349b62a0e55e2f1debb5af13":[3,0,0,10,3,0]
 };

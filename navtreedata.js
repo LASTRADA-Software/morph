@@ -122,12 +122,12 @@ var NAVTREEINDEX =
 "de/d18/structmorph_1_1table_1_1EngineStats.html",
 "de/d4f/structmorph_1_1forms_1_1AtLeastOneOf.html#a4995337ab6f5484233f2b95351dbff4d",
 "de/d9a/structmorph_1_1qt_1_1QtWebSocketServerConfig.html#a51973f44e6aff250e6ba7f219b3d061d",
-"de/de3/structmorph_1_1ui_1_1Table.html",
-"df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a3e75098e334598bd20691fd4ea39fb9f",
-"df/d20/classmorph_1_1ui_1_1Session.html#a554eb9949511023d021c0f48c0cd9583",
-"df/d66/structmorph_1_1table_1_1detail_1_1SelectionWire.html#a11765beae0d1dcdf350ac19db408c244",
-"df/dc8/structmorph_1_1ui_1_1PrefRemoved.html#ab22fa8a45efcb5256996bf3bef162db5",
-"df/de9/structmorph_1_1table_1_1DistinctValue.html"
+"de/de0/coroutine_8hpp.html",
+"df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a23de76c3250feaec71602f8f9aa84fc3",
+"df/d20/classmorph_1_1ui_1_1Session.html#a5335d52ef69a8093226b78ccbe83f36f",
+"df/d65/structmorph_1_1forms_1_1Choice.html#ac415ebcc3dc0404356f6d5a34c03f780",
+"df/dc8/structmorph_1_1ui_1_1PrefRemoved.html",
+"df/de8/structmorph_1_1ui_1_1MenuDimension.html#afc153037e609848490f4dafaf6259b0c"
 ];
 
 const SYNCONMSG = 'click to disable panel synchronization';

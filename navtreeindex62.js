@@ -1,5 +1,7 @@
 var NAVTREEINDEX62 =
 {
+"de/de0/coroutine_8hpp.html":[4,0,0,1,11],
+"de/de0/coroutine_8hpp_source.html":[4,0,0,1,11],
 "de/de3/structmorph_1_1ui_1_1Table.html":[1,0,0,1,426],
 "de/de3/structmorph_1_1ui_1_1Table.html":[3,0,0,29,427],
 "de/de3/structmorph_1_1ui_1_1Table.html#a057db233fd1e46731771b552a026796a":[1,0,0,1,426,47],
@@ -247,7 +249,5 @@ var NAVTREEINDEX62 =
 "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html":[3,0,0,21,0,8],
 "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a0ef1bb1703f29422ea789d9528eb0fea":[1,0,0,0,0,9,2],
 "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a0ef1bb1703f29422ea789d9528eb0fea":[3,0,0,21,0,8,2],
-"df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a23de76c3250feaec71602f8f9aa84fc3":[1,0,0,0,0,9,5],
-"df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a23de76c3250feaec71602f8f9aa84fc3":[3,0,0,21,0,8,5],
-"df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a3e75098e334598bd20691fd4ea39fb9f":[1,0,0,0,0,9,4]
+"df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a23de76c3250feaec71602f8f9aa84fc3":[1,0,0,0,0,9,5]
 };
