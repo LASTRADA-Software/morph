@@ -8,6 +8,7 @@
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <morph/export.hpp>
+#include <morph/session/session.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -16,7 +17,6 @@
 
 #include "../attributes.hpp"
 #include "../core/profiler.hpp"
-#include "session.hpp"
 
 /// @file session/session_auth.hpp
 /// @brief Opt-in authenticated sessions: signed bearer tokens and a verifying

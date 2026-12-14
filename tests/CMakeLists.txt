@@ -162,6 +162,7 @@ set(MORPH_CORE_TEST_SOURCES
     test_graceful_shutdown.cpp
     test_pinned_facts.cpp
     test_version.cpp
+    test_header_include_paths.cpp
     test_callback_scope.cpp
     test_cancellation_policy.cpp
     test_file_io_ops.cpp
@@ -595,6 +596,10 @@ function(morph_add_unit_test_binary target)
     # The shipped surfaces of the Qt Quick theme, which the contrast check reads.
     target_compile_definitions(${target} PRIVATE
         MORPH_PAPER_THEME_QML="${CMAKE_SOURCE_DIR}/src/qt_quick/qml/Theme.qml")
+
+    # The source tree's root, for the checks that read the shipped headers and
+    # sources as files rather than compile them.
+    target_compile_definitions(${target} PRIVATE MORPH_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
 
     # The authoring goldens: builder output checked against JSON files.
     target_compile_definitions(${target} PRIVATE MORPH_UI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/golden")
