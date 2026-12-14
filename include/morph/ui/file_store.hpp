@@ -152,13 +152,19 @@ struct MemoryFileStoreOptions {
     std::size_t maxFileBytes = std::size_t{64} * 1024 * 1024;
     /// @brief The most bytes it keeps for one principal, uploads in progress included.
     std::size_t maxBytesPerPrincipal = std::size_t{256} * 1024 * 1024;
+    /// @brief The longest name and media type of a file, in bytes together: a longer description is `TooLarge`.
+    std::size_t maxDescriptionBytes = 1024;
+    /// @brief The most files it keeps for one principal, uploads in progress included: a zero-byte file adds no
+    ///        bytes, so without this count nothing would bound how many there are.
+    std::size_t maxFilesPerPrincipal = 4096;
     /// @brief How long an upload may go without a chunk before it is dropped.
     std::chrono::seconds uploadTtl{3600};
     /// @brief The clock expiry reads; the steady clock when empty.
     std::function<std::chrono::steady_clock::time_point()> clock;
 };
 
-/// @brief An `IFileStore` in memory: bounded per file and per principal; an upload that stalls expires.
+/// @brief An `IFileStore` in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes
+///        and its number of files); an upload that stalls expires.
 ///
 /// Thread-safe: the UI service calls it on the server strand while an application issues references from its models'.
 class MemoryFileStore final : public IFileStore {
@@ -170,14 +176,15 @@ public:
     /// @brief Starts an upload.
     /// @param principal The uploader.
     /// @param info      The file's name, type and size.
-    /// @return The upload id, or `TooLarge` or `OverQuota`.
+    /// @return The upload id, or `TooLarge` (its size, or its name and type) or `OverQuota` (the principal's bytes, or
+    ///         its number of files).
     [[nodiscard]] std::expected<std::string, FileError> begin(std::string const& principal, FileInfo info) override {
         std::scoped_lock const lock{_mutex};
         expire();
-        if (info.size > _options.maxFileBytes) {
+        if (info.size > _options.maxFileBytes || !describable(info)) {
             return std::unexpected(FileError::TooLarge);
         }
-        if (usage(principal) + info.size > _options.maxBytesPerPrincipal) {
+        if (usage(principal) + info.size > _options.maxBytesPerPrincipal || full(principal)) {
             return std::unexpected(FileError::OverQuota);
         }
         std::string uploadId = newFileRef("upload:");
@@ -240,15 +247,16 @@ public:
     /// @param principal The principal.
     /// @param info      The name and type.
     /// @param bytes     The file.
-    /// @return The reference, or `TooLarge` or `OverQuota`.
+    /// @return The reference, or `TooLarge` (its size, or its name and type) or `OverQuota` (the principal's bytes,
+    ///         or its number of files).
     [[nodiscard]] std::expected<std::string, FileError> issue(std::string const& principal, FileInfo info,
                                                               std::string bytes) override {
         std::scoped_lock const lock{_mutex};
         expire();
-        if (bytes.size() > _options.maxFileBytes) {
+        if (bytes.size() > _options.maxFileBytes || !describable(info)) {
             return std::unexpected(FileError::TooLarge);
         }
-        if (usage(principal) + bytes.size() > _options.maxBytesPerPrincipal) {
+        if (usage(principal) + bytes.size() > _options.maxBytesPerPrincipal || full(principal)) {
             return std::unexpected(FileError::OverQuota);
         }
         info.size = bytes.size();
@@ -313,6 +321,20 @@ private:
             }
         }
         return total;
+    }
+
+    /// Whether @p info's name and type fit `maxDescriptionBytes`.
+    [[nodiscard]] bool describable(FileInfo const& info) const {
+        return info.name.size() <= _options.maxDescriptionBytes &&
+               info.type.size() <= _options.maxDescriptionBytes - info.name.size();
+    }
+
+    /// Whether a principal holds `maxFilesPerPrincipal` files and uploads already. Under the lock.
+    [[nodiscard]] bool full(std::string const& principal) const {
+        auto const owned = [&principal](auto const& entry) { return entry.second.principal == principal; };
+        auto const held = static_cast<std::size_t>(std::ranges::count_if(_files, owned)) +
+                          static_cast<std::size_t>(std::ranges::count_if(_uploads, owned));
+        return held >= _options.maxFilesPerPrincipal;
     }
 
     MemoryFileStoreOptions _options;
