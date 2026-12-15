@@ -167,6 +167,16 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a811c70fdf05382cd721f1764ab10ed4d pub_methods_structmorph_1_1journal_1_1IActionLog" id="r_a811c70fdf05382cd721f1764ab10ed4d"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#a811c70fdf05382cd721f1764ab10ed4d">flush</a> (<a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;replyExec)</td></tr>
 <tr class="memdesc:a811c70fdf05382cd721f1764ab10ed4d pub_methods_structmorph_1_1journal_1_1IActionLog"><td class="mdescLeft">&#160;</td><td class="mdescRight">Pushes buffered entries to the durable backend on the log's owner; the answer is delivered on <code class="param">replyExec</code>.  <br /></td></tr>
 </table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
+Static Public Member Functions</h2></td></tr>
+<tr class="memitem:a5001df070b5b3b11a03a18966a9eea55" id="r_a5001df070b5b3b11a03a18966a9eea55"><td class="memItemLeft">static std::filesystem::path&#160;</td><td class="memItemRight"><a class="el" href="#a5001df070b5b3b11a03a18966a9eea55">carriedKeysPath</a> (const std::filesystem::path &amp;path)</td></tr>
+<tr class="memdesc:a5001df070b5b3b11a03a18966a9eea55"><td class="mdescLeft">&#160;</td><td class="mdescRight">The file in which <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> keeps the keys of the segment it sealed.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-attribs" class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
+Static Public Attributes</h2></td></tr>
+<tr class="memitem:a6b9f94c1cb9e200aeefcd4be9f57d2d3" id="r_a6b9f94c1cb9e200aeefcd4be9f57d2d3"><td class="memItemLeft">static constexpr int&#160;</td><td class="memItemRight"><a class="el" href="#a6b9f94c1cb9e200aeefcd4be9f57d2d3">kDedupHorizonRotations</a> = 1</td></tr>
+<tr class="memdesc:a6b9f94c1cb9e200aeefcd4be9f57d2d3"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> calls an idempotency key outlives.  <br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pro-methods" class="groupheader"><a id="pro-methods" name="pro-methods"></a>
 Protected Member Functions</h2></td></tr>
 <tr class="memitem:ad709c7f542b1f9aac8910997a279d1dd" id="r_ad709c7f542b1f9aac8910997a279d1dd"><td class="memItemLeft"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">::morph::async::Completion</a>&lt; std::vector&lt; <a class="el" href="../../de/d2a/structmorph_1_1journal_1_1LogEntry.html">LogEntry</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad709c7f542b1f9aac8910997a279d1dd">askEntries</a> (<a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;replyExec, std::string entityKey) const override</td></tr>
@@ -177,11 +187,12 @@ Protected Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Append-only, newline-delimited-JSON <span class="tt"><a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html" title="Interface for durable storage of executed-action entries.">IActionLog</a></span> backed by a local file. </p>
 <p>Each entry is written as one <span class="tt"><a class="el" href="../../da/d56/action__log__json_8hpp.html#a69ee827282360aa84af92bc1a6898b99" title="Encodes entry as JSON.">journal::toJson</a></span>-encoded line. <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span> flushes the C stdio buffer and then issues a real fsync (POSIX <span class="tt">fsync</span> / Windows <span class="tt">_commit</span>), so a crash immediately after <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span> returns cannot lose data — this is the "local file" sink from the original request, and the natural target for <span class="tt"><a class="el" href="../../da/d23/classmorph_1_1journal_1_1SessionLog.html#a9d1dab7c6941547a60111c39393fcbfa" title="Coalesces entries appended since the last checkpoint and forwards the reduced set,...">SessionLog::checkpoint()</a></span> at a "Save" action. Dedups <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span> on a non-empty <span class="tt"><a class="el" href="../../de/d2a/structmorph_1_1journal_1_1LogEntry.html#a455b9e155aca28cd310650e73b2a7b24" title="Optional dedup token for outbox-relayed entries. Empty by default; ordinary auto-appended entries (fr...">LogEntry::idempotencyKey</a></span>, rebuilding the seen-key set from disk at open time — see <span class="tt"><a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html" title="Interface for durable storage of executed-action entries.">IActionLog</a></span>'s class docs and the constructor's docs.</p>
+<dl class="section user"><dt>Dedup horizon</dt><dd>A key is deduplicated from its append through the first <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> after it, and not past the second (<span class="tt"><a class="el" href="#a6b9f94c1cb9e200aeefcd4be9f57d2d3" title="How many rotate() calls an idempotency key outlives.">kDedupHorizonRotations</a></span>). <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> keeps the keys of the segment it seals in a carried-keys file beside the active one (<span class="tt"><a class="el" href="#a5001df070b5b3b11a03a18966a9eea55" title="The file in which rotate() keeps the keys of the segment it sealed.">carriedKeysPath()</a></span>), so a reopen rebuilds the same set without knowing where the host put the sealed segments.</dd></dl>
 <dl class="section user"><dt>Process-local <span class="tt">seq</span></dt><dd>Like <span class="tt"><a class="el" href="../../d4/dc5/classmorph_1_1journal_1_1InMemoryActionLog.html" title="In-memory implementation of IActionLog, owned by one executor.">InMemoryActionLog</a></span>, <span class="tt">seq</span> is assigned fresh per process instance — it does not resume from the highest <span class="tt">seq</span> already on disk if the file is reopened. Entries remain correctly ordered on disk regardless (append-only), but <span class="tt">seq</span> alone is not a cross-restart unique key; use <span class="tt"><a class="el" href="#aee38ac14807005f7ba0e194d884b6cc3" title="Re-reads the file from disk and decodes every line. On the owner.">entries()</a></span>' natural file order for that.</dd></dl>
 <dl class="section user"><dt>One owner</dt><dd>The file handle and the dedup state belong to the executor given at construction, which must run one task at a time. <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span> runs there — at once when called on it, posted from anywhere else (a model's strand) — so appends from many threads reach the file one at a time, in the order the owner runs them. <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span>, <span class="tt"><a class="el" href="#aee38ac14807005f7ba0e194d884b6cc3" title="Re-reads the file from disk and decodes every line. On the owner.">entries()</a></span> and <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> run only there; a caller elsewhere uses <span class="tt">flush(replyExec)</span> and <span class="tt">entries(replyExec, key)</span>. Not safe for multiple processes to append to the same path concurrently. See <span class="tt">docs/spec/journal/journal.md</span>, "One owner".</dd></dl>
 <dl class="section user"><dt>Rotation</dt><dd><span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> seals the active file (rename to a host-chosen path) and reopens a fresh, empty one at the original path — the seam a host uses to implement its own retention policy. See <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span>'s own docs. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00065">65</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00075">75</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a37cefc8067dfeb8ad99b9bf3ba7f8afd" name="a37cefc8067dfeb8ad99b9bf3ba7f8afd"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a37cefc8067dfeb8ad99b9bf3ba7f8afd">&#9670;&#160;</a></span>FileActionLog()</h2>
@@ -216,7 +227,7 @@ Protected Member Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Opens (creating if necessary) <code class="param">path</code> for appending, owned by <code class="param">owner</code>. </p>
-<p>Also rebuilds the <span class="tt">idempotencyKey</span> dedup set (see <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span>) from whatever is already on disk at <code class="param">path</code> — an O(n) scan of the existing file's contents, paid once here, not on every <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span>. Runs on the constructing thread, before anything else can reach the log. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Also rebuilds the <span class="tt">idempotencyKey</span> dedup set (see <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span>) from whatever is already on disk at <code class="param">path</code> — an O(n) scan of the existing file's contents, paid once here, not on every <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span> — plus the keys the last <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> carried forward (<span class="tt"><a class="el" href="#a5001df070b5b3b11a03a18966a9eea55" title="The file in which rotate() keeps the keys of the segment it sealed.">carriedKeysPath()</a></span>). Runs on the constructing thread, before anything else can reach the log. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">owner</td><td>The executor every access runs on; must run one task at a time. Borrowed: it must outlive this log and run what it posts. </td></tr>
     <tr><td class="paramname">path</td><td>File to append entries to. </td></tr>
@@ -226,17 +237,53 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::runtime_error</td><td>if the file cannot be opened. </td></tr>
-    <tr><td class="paramname">SerializationError</td><td>if an existing file at <code class="param">path</code> has a malformed <em>interior</em> line (a malformed trailing line is tolerated — see <span class="tt"><a class="el" href="#aee38ac14807005f7ba0e194d884b6cc3" title="Re-reads the file from disk and decodes every line. On the owner.">entries()</a></span>). </td></tr>
+    <tr><td class="paramname">std::runtime_error</td><td>if the file, or an existing carried-keys file, cannot be opened. </td></tr>
+    <tr><td class="paramname">SerializationError</td><td>if an existing file at <code class="param">path</code> has a malformed <em>interior</em> line (a malformed trailing line is tolerated — see <span class="tt"><a class="el" href="#aee38ac14807005f7ba0e194d884b6cc3" title="Re-reads the file from disk and decodes every line. On the owner.">entries()</a></span>), or if the carried-keys file is not a JSON array of strings. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00087">87</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00115">115</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a5001df070b5b3b11a03a18966a9eea55" name="a5001df070b5b3b11a03a18966a9eea55"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5001df070b5b3b11a03a18966a9eea55">&#9670;&#160;</a></span>carriedKeysPath()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::filesystem::path morph::journal::FileActionLog::carriedKeysPath </td>
+          <td>(</td>
+          <td class="paramtype">const std::filesystem::path &amp;</td>          <td class="paramname"><span class="paramname"><em>path</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The file in which <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> keeps the keys of the segment it sealed. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">path</td><td>The active file's path. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><code class="param">path</code> with <span class="tt">.keys</span> appended. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+
+</div>
+</div>
 <a id="ae5f2328fc8fdc456e2592b610ec2feea" name="ae5f2328fc8fdc456e2592b610ec2feea"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae5f2328fc8fdc456e2592b610ec2feea">&#9670;&#160;</a></span>append()</h2>
 
@@ -278,7 +325,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#ac49e1e4a818057762c752994295549db">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00142">142</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -318,7 +365,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#a1166c1f704607f315395a209c27e2bf9">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00155">155</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00183">183</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -356,7 +403,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#ac13399c56e34fdd944a9a75cd8df4cda">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00165">165</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00193">193</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -388,7 +435,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#aa86b40cd5de2e717ad5f1545d79bbd8e">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00171">171</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00199">199</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -417,6 +464,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Seals the active file and reopens a fresh, empty one at the same path. On the owner. </p>
 <p>Flushes (<span class="tt">fflush</span> + <span class="tt">fsync</span>/<span class="tt">_commit</span>) and closes the current active file, renames it to <code class="param">sealedPath</code>, then reopens a fresh, empty active file at the original path. It runs on the owner, as every <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span> does, so no append is ever split across the sealed and the new active file. <span class="tt"><a class="el" href="#aee38ac14807005f7ba0e194d884b6cc3" title="Re-reads the file from disk and decodes every line. On the owner.">entries()</a></span> keeps reading only the (post-rotation, empty) active file; composing full history across a rotation is a host-side recipe (concatenate each sealed segment's <span class="tt"><a class="el" href="#aee38ac14807005f7ba0e194d884b6cc3" title="Re-reads the file from disk and decodes every line. On the owner.">entries()</a></span> oldest-to-newest, then the active file's), not a new API.</p>
+<dl class="section user"><dt>Dedup across a rotation</dt><dd>Before the rename, the idempotency keys of the segment being sealed replace the carried-keys file (<span class="tt"><a class="el" href="#a5001df070b5b3b11a03a18966a9eea55" title="The file in which rotate() keeps the keys of the segment it sealed.">carriedKeysPath()</a></span>), written beside it, fsynced and renamed over it. Keys carried by the previous rotation are dropped: see <span class="tt"><a class="el" href="#a6b9f94c1cb9e200aeefcd4be9f57d2d3" title="How many rotate() calls an idempotency key outlives.">kDedupHorizonRotations</a></span>.</dd></dl>
 <dl class="section user"><dt>Crash safety</dt><dd>The rename is a single atomic filesystem operation. A crash before it completes leaves the pre-rotation active file untouched, as if <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> was never called; a crash after leaves the sealed file plus a freshly recreated, empty active file. Either way no line is ever torn across the two files, so the existing torn-line rule keeps applying independently per file.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -426,12 +474,12 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::runtime_error</td><td>if the pre-rotation flush/fsync fails (raised before anything is closed or renamed, so no segment is ever sealed around entries that never reached the disk; the entries appended since the last flush are rolled back as a failed <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span> does, and the next <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span> reports them); if renaming to <code class="param">sealedPath</code> fails — in that case the <em>original</em> active file is reopened in place (still holding every entry recorded before the call, so no data is lost; the rotation simply did not happen) — or if reopening the active path afterward fails outright (only possible if the rename itself succeeded and the original path's directory then became unwritable). After that last case the log has no open file: <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span>, <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span>, and a further <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> all throw with that diagnosis rather than dereferencing a null handle, and destruction is still safe. </td></tr>
+    <tr><td class="paramname">std::runtime_error</td><td>if the pre-rotation flush/fsync fails (raised before anything is closed or renamed, so no segment is ever sealed around entries that never reached the disk; the entries appended since the last flush are rolled back as a failed <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span> does, and the next <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span> reports them); if the carried-keys file cannot be written (also before anything is closed or renamed: the log is left unrotated, with its dedup set and the previous carried-keys file unchanged); if renaming to <code class="param">sealedPath</code> fails — in that case the <em>original</em> active file is reopened in place (still holding every entry recorded before the call, so no data is lost; the rotation simply did not happen) and the previous carried keys are written back — or if reopening the active path afterward fails outright (only possible if the rename itself succeeded and the original path's directory then became unwritable). After that last case the log has no open file: <span class="tt"><a class="el" href="#ae5f2328fc8fdc456e2592b610ec2feea" title="Appends entry as one JSON line, on the owner. Buffered until flush().">append()</a></span>, <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span>, and a further <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> all throw with that diagnosis rather than dereferencing a null handle, and destruction is still safe. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00211">211</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00247">247</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -474,7 +522,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#af9aad4a907dc5a79613a57c01c12615a">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00218">218</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00254">254</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -512,7 +560,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented from <a class="el" href="../../df/d4e/structmorph_1_1journal_1_1IActionLog.html#a3f493205ab439c0aa15f37e3e4332e7c">morph::journal::IActionLog</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00228">228</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00264">264</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>
@@ -590,6 +638,34 @@ Protected Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> once the entries are durable; rejected with the error <span class="tt"><a class="el" href="#a9ae4ceee86a705a0dab6388abc8c87a3" title="Flushes stdio&#39;s buffer, then fsyncs the file descriptor. On the owner.">flush()</a></span> would have thrown. </dd></dl>
 
 <p class="definition">Definition at line <a class="el" href="../../da/d78/action__log_8hpp_source.html#l00255">255</a> of file <a class="el" href="../../da/d78/action__log_8hpp_source.html">action_log.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<a id="a6b9f94c1cb9e200aeefcd4be9f57d2d3" name="a6b9f94c1cb9e200aeefcd4be9f57d2d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6b9f94c1cb9e200aeefcd4be9f57d2d3">&#9670;&#160;</a></span>kDedupHorizonRotations</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int morph::journal::FileActionLog::kDedupHorizonRotations = 1</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How many <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> calls an idempotency key outlives. </p>
+<p>A key is deduplicated while its entry is in the active file and after the <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> that seals that entry; the next <span class="tt"><a class="el" href="#a8bf8b47e8ea1b01f4b30e5eea819b5bb" title="Seals the active file and reopens a fresh, empty one at the same path. On the owner.">rotate()</a></span> forgets it, and a duplicate appended after that one is written. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html#l00085">85</a> of file <a class="el" href="../../d7/da9/file__action__log_8hpp_source.html">file_action_log.hpp</a>.</p>
 
 </div>
 </div>

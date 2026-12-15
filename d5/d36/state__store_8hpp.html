@@ -297,7 +297,7 @@ Variables</h2></td></tr>
 
 <p>One change to a views document. Its JSON is one member: <span class="tt">{"add": view}</span>, <span class="tt">{"replace": view}</span>, <span class="tt">{"rename": {"from", "to"}}</span>, <span class="tt">{"remove": name}</span>, <span class="tt">{"default": name|null}</span> or <span class="tt">{"defaultOnMount": bool}</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00172">172</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -364,7 +364,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00107">107</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00112">112</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -398,7 +398,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00175">175</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -430,7 +430,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00308">308</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00313">313</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -577,7 +577,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its JSON. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00248">248</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00253">253</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -626,7 +626,7 @@ template&lt;typename T&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The value, or the error. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00258">258</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00263">263</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -1110,9 +1110,10 @@ template&lt;typename T&gt; </div>
 
 <p>An <span class="tt">expected</span> revision that stores only when nothing is stored under the key, and answers <span class="tt">Conflict</span> otherwise. </p>
 <p>A table whose <span class="tt">views</span> part was empty when it loaded saves its first view with it, so two windows that both start from no views cannot overwrite each other's first view. An empty <span class="tt">expected</span> cannot say that: it means "replace
-whatever is stored". </p>
+whatever is stored".</p>
+<p><span class="tt">TableViews</span> sends an empty <span class="tt">expected</span> itself in one case, so a store that does not honour this value still stores a first view. On <span class="tt">Conflict</span> it loads again and retries with the revision it read, or with <span class="tt">kNoDocument</span> when it read nothing; only when that retry, sent with <span class="tt">kNoDocument</span>, answers <span class="tt">Conflict</span> again does it load once more and save with the revision it read, or with an empty <span class="tt">expected</span> when that load too finds nothing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00088">88</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00093">93</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -1138,7 +1139,7 @@ whatever is stored". </p>
 
 <p>The version of the views document this framework writes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00091">91</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00096">96</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -1164,7 +1165,7 @@ whatever is stored". </p>
 
 <p>Reads views documents and operations leniently: a member this version does not know is skipped. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00226">226</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00231">231</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -1190,7 +1191,7 @@ whatever is stored". </p>
 
 <p>The version of the state document this framework writes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00443">443</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00450">450</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -1216,7 +1217,7 @@ whatever is stored". </p>
 
 <p>Reads state documents leniently: a member this version does not know is skipped. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00554">554</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00561">561</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>

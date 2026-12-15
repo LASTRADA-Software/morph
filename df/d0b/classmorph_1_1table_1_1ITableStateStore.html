@@ -165,7 +165,7 @@ Static Protected Member Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Where every table stores and loads its state. Completions are delivered on an executor the store owns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00314">314</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00319">319</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a1e25c609442cdb12fbc14def5f3fa1fe" name="a1e25c609442cdb12fbc14def5f3fa1fe"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1e25c609442cdb12fbc14def5f3fa1fe">&#9670;&#160;</a></span>load()</h2>
@@ -240,7 +240,7 @@ Static Protected Member Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">key</td><td>Which table's state, and which part. </td></tr>
     <tr><td class="paramname">json</td><td>The document. </td></tr>
-    <tr><td class="paramname">expected</td><td>The revision the caller loaded, <span class="tt"><a class="el" href="../../d5/d36/state__store_8hpp.html#a5f124e1ecb45e8773ea42eb35478b35a" title="An expected revision that stores only when nothing is stored under the key, and answers Conflict othe...">kNoDocument</a></span> when it loaded nothing, or empty. </td></tr>
+    <tr><td class="paramname">expected</td><td>The revision the caller loaded, <span class="tt"><a class="el" href="../../d5/d36/state__store_8hpp.html#a5f124e1ecb45e8773ea42eb35478b35a" title="An expected revision that stores only when nothing is stored under the key, and answers Conflict othe...">kNoDocument</a></span> when it loaded nothing, or empty. <span class="tt">TableViews</span> sends empty only after its retry, sent with <span class="tt"><a class="el" href="../../d5/d36/state__store_8hpp.html#a5f124e1ecb45e8773ea42eb35478b35a" title="An expected revision that stores only when nothing is stored under the key, and answers Conflict othe...">kNoDocument</a></span>, answered <span class="tt">Conflict</span> and the load after it found nothing (see <span class="tt"><a class="el" href="../../d5/d36/state__store_8hpp.html#a5f124e1ecb45e8773ea42eb35478b35a" title="An expected revision that stores only when nothing is stored under the key, and answers Conflict othe...">kNoDocument</a></span>). </td></tr>
   </table>
   </dd>
 </dl>
@@ -314,7 +314,7 @@ Static Protected Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d1/db0/classmorph_1_1table_1_1MemoryTableStateStore.html#a5eaff493270d9688a416d05447283001">morph::table::MemoryTableStateStore</a>, and <a class="el" href="../../d0/db9/classmorph_1_1ui_1_1PreferencesTableStateStore.html#a05717237098a2b048e09be79b6e495d7">morph::ui::PreferencesTableStateStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00344">344</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d5/d36/state__store_8hpp_source.html#l00351">351</a> of file <a class="el" href="../../d5/d36/state__store_8hpp_source.html">state_store.hpp</a>.</p>
 
 </div>
 </div>
