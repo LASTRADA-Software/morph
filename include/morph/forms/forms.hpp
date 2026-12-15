@@ -186,6 +186,7 @@
 #include <memory>
 #include <morph/detail/fixed_string.hpp>
 #include <morph/detail/reflected_member.hpp>
+#include <morph/forms/layout.hpp>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -204,7 +205,6 @@
 #include "../util/rational.hpp"
 #include "blank_as.hpp"
 #include "choice.hpp"
-#include "layout.hpp"
 #include "version.hpp"
 
 namespace morph::table {

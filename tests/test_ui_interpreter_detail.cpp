@@ -14,9 +14,11 @@
 #include <memory>
 #include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
+#include <morph/core/changes.hpp>
 #include <morph/testing/step_executor.hpp>
 #include <morph/ui/interpreter.hpp>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -502,10 +504,13 @@ TEST_CASE("interpreter: held rows are found and patched in a list, under a membe
     CHECK_FALSE(patchHeldRows(Value{"flat"}, {""}, "id", rows).has_value());
 }
 
+// Mutation: stop at a record's member without also following its values (a map whose key spells the next member
+// loses the rows of its other values, and the client patches fewer rows than core reports changed).
 TEST_CASE("interpreter: held rows are found and patched through every container a result can hold them in",
           "[ui][interpreter]") {
     // The rows 1 and 2 of `groups.rows`, and of `groups` for a map at the end, held by each container shape a result
-    // type can have on the way: a struct member, a list, a map, a map of lists, and a map in a map.
+    // type can have on the way: a struct member, a list, a map, a map of lists, and a map in a map. A map's keys are
+    // data, so the shapes include maps whose key spells a member of the path.
     using ui::detail::keyedRowsOf;
     using ui::detail::patchHeldRows;
     using ui::detail::RowsByKey;
@@ -540,12 +545,36 @@ TEST_CASE("interpreter: held rows are found and patched through every container 
         {.name = "a map of row lists at the end",
          .held = record({{"groups", record({{"g1", one}, {"g2", two}})}}),
          .path = "groups"},
+        {.name = "a map whose key spells the next member",
+         .held = record({{"groups", record({{"rows", group(one)}, {"g2", group(two)}})}}),
+         .path = "groups.rows"},
+        {.name = "a map in a map whose key spells a member",
+         .held = record(
+             {{"groups", record({{"groups", record({{"g1", group(one)}})}, {"rows", record({{"g2", group(two)}})}})}}),
+         .path = "groups.rows"},
+    };
+    // The keys core reports changed for the same result, read from its JSON: the client patches exactly those rows.
+    auto const coreKeys = [](Value const& held, std::string const& path) {
+        morph::effects::detail::ResultJson json;
+        REQUIRE_FALSE(glz::read_json(json, ui::detail::canonicalJson(held)));
+        std::vector<glz::raw_json> keys;
+        morph::effects::detail::collectKeysAtPath(json, path, "id", keys);
+        std::set<std::string> out;
+        for (glz::raw_json const& key : keys) {
+            out.insert(key.str);
+        }
+        return out;
     };
     Value const newer = row(2, "B");
     RowsByKey const rows{{ui::detail::canonicalJson(Value{std::int64_t{2}}), &newer}};
     for (Shape const& shape : shapes) {
         CAPTURE(shape.name);
         std::vector<Value const*> const found = keyedRowsOf(shape.held, {shape.path}, "id");
+        std::set<std::string> clientKeys;
+        for (Value const* const held : found) {
+            clientKeys.insert(ui::detail::canonicalJson(*held->field("id")));
+        }
+        CHECK(clientKeys == coreKeys(shape.held, shape.path));
         std::optional<Value> const patched = patchHeldRows(shape.held, {shape.path}, "id", rows);
         CHECK(found.size() == 2);
         CHECK(patched.has_value());

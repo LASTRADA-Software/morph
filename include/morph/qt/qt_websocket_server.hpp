@@ -72,8 +72,12 @@ struct QtWebSocketServerConfig {
     /// — Qt exposes no earlier hook at this layer.
     std::chrono::milliseconds handshakeTimeout{0};
 
-    /// @brief Time a connection may go without sending any frame before it is
-    ///        closed. `0` = disabled.
+    /// @brief Time a connection may go without sending a data frame, text or
+    ///        binary, before it is closed. `0` = disabled.
+    ///
+    /// A ping or a pong from the peer does not count: QWebSocket answers a
+    /// ping itself and reports none it receives, so a peer that only pings is
+    /// closed as idle.
     ///
     /// Checked by a periodic housekeeping sweep (roughly once per second), so the
     /// actual close can lag the configured value by up to that sweep interval.
@@ -248,7 +252,7 @@ private:
         /// @brief Last time `tokens` was refilled; the next frame's refill is computed from it.
         std::chrono::steady_clock::time_point lastRefill;
 
-        /// @brief Last time any frame was received on this connection (drives `idleTimeout`).
+        /// @brief Last time a data frame, text or binary, was received on this connection (drives `idleTimeout`).
         std::chrono::steady_clock::time_point lastActivity;
 
         /// @brief One-shot timer enforcing `handshakeTimeout`; `nullptr` once cancelled by the

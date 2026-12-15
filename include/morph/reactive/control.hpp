@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <morph/reactive/scheduler.hpp>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -21,7 +22,6 @@
 #include "../core/registry.hpp"
 #include "detail/graph.hpp"
 #include "runtime.hpp"
-#include "scheduler.hpp"
 #include "signal.hpp"
 
 /// @file

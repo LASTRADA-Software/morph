@@ -155,10 +155,13 @@ canonical body is the body's JSON with record fields in name order.
   `evaluate` entry holds none.
     - `updates R` puts the reply's rows of `R` into every entry holding `R`. Rows are matched by
       the record's key field, at each path the catalog gives (`header.rows` follows members; a list
-      on the way is looked through, and so is a map, which adds no member to the path: a record without
-      the next member has each of its values followed; at the end of the path a map's values are rows
-      or lists of rows), and a reply row replaces the cached row whole: a result is written
-      without its null members, so a member the reply lacks was cleared. There is no fetch. An entry whose fetch is in flight is also
+      on the way is looked through, and so is a map, which adds no member to the path: a record on the
+      way has its next member followed when it has one, and always each of its values with that member
+      still to follow, because a map's key can spell the member; at the end of the path a map's values
+      are rows or lists of rows), and a reply row replaces the cached row whole: a result is written
+      without its null members, so a member the reply lacks was cleared. This walk must agree with the
+      one core uses to report the changed keys (`effects::detail::collectKeysAtPath`), which owns the
+      rule: fed the same result, both reach the same keys. There is no fetch. An entry whose fetch is in flight is also
       marked, because that fetch may have read before the write and would settle over the patch.
     - `changes R` marks every entry holding `R` stale, and `changesInstance` every entry read through
       the same instance token. A marked entry refetches through a mounted query that uses it.
@@ -504,7 +507,14 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   bound value when there is one and the table's own otherwise.
   **The rows' pipeline.** The interpreter does not sort or page a table: its element holds, from when it is
   wired, the table's rows on the engine, so every reader of its element values (a pager drawn before the table
-  included) and the table's own lowering see one order, and `rows` is evaluated once per change. The evaluated list
+  included) and the table's own lowering see one order, and `rows` is evaluated once per change. A table's element
+  values (`viewCount`, `page`, `pageCount`, `pageFirst`, `pageLast`) must change in the same owner turn as the rows
+  it draws: the page an engine change makes is drawn in the reactive flush that the change wakes, beside every
+  binding that reads those values, never in the engine's own turn before it. A list the engine orders in one step
+  (under `EngineOptions::smallTable`, 2,000 rows) is taken in at once (`Engine::flush()`), so its rows are drawn in
+  the same turn as every other binding over the value they were evaluated from; a larger list is ordered in owner
+  steps, and is drawn, with its element values, when they finish. A plain binding over the raw list may therefore
+  lead a table that is still ordering; the count that describes what the table shows is its `viewCount`. The evaluated list
   goes to a `ValueRowsSource`, matched by `key`, under a `table::Engine` whose owner is the runtime's, with no worker,
   owner steps of 4 ms and `ValueRowsCollator` for text, read through an `EngineRows`; a changed row is repaired in
   place, not sorted again, and a row whose fields changed is drawn again even when no sort reads them. The table's

@@ -199,6 +199,16 @@ void QtWebSocketServer::onNewConnection() {
         socket->setMaxAllowedIncomingFrameSize(std::min(messageLimit, QWebSocket::maxIncomingFrameSize()));
     }
     connect(socket, &QWebSocket::textMessageReceived, this, &QtWebSocketServer::onTextMessage);
+    // Every data frame is activity for `idleTimeout`, a binary one too, whatever is then done with it, and each
+    // fragment of a message as it arrives. A ping from the peer is answered inside QWebSocket, which has no signal
+    // for it, so it cannot count.
+    auto const active = [this, socket] {
+        if (auto const iter = _clients.find(socket); iter != _clients.end()) {
+            iter->second.lastActivity = std::chrono::steady_clock::now();
+        }
+    };
+    connect(socket, &QWebSocket::textFrameReceived, this, [active](QString const&, bool) { active(); });
+    connect(socket, &QWebSocket::binaryFrameReceived, this, [active](QByteArray const&, bool) { active(); });
     connect(socket, &QWebSocket::disconnected, this, &QtWebSocketServer::onDisconnected);
     connect(socket, &QWebSocket::bytesWritten, this, &QtWebSocketServer::onBytesWritten);
 
