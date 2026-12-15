@@ -8,6 +8,7 @@
 //   - morph::session::TokenIssuer::issue(SessionToken) (session/session_auth.hpp)
 //   - morph::wire::makeEvent                       (core/wire.hpp)
 //   - morph::effects::detail::collectKey           (core/changes.hpp)
+//   - morph::forms::detail::engine::toJson         (forms/engine/detail/text.hpp)
 //
 // glaze 7.4 leaves ASCII control bytes (0x00-0x1F) unescaped by default, which
 // produces invalid JSON (RFC 8259 requires them escaped) that a later
@@ -23,6 +24,7 @@
 #include <glaze/glaze.hpp>
 #include <morph/core/changes.hpp>
 #include <morph/core/wire.hpp>
+#include <morph/forms/engine/detail/text.hpp>
 #include <morph/journal/action_log.hpp>
 #include <morph/journal/action_log_json.hpp>
 #include <morph/offline/file_offline_queue.hpp>
@@ -205,5 +207,17 @@ TEST_CASE("effects: a record's text key keeps a control byte when it is collecte
         morph::effects::detail::collectKey(record, "id", keys);
         REQUIRE(keys.size() == 1);
         CHECK(readString(keys.front().str) == text);
+    }
+}
+
+// Mutation: write the DOM with glz::write_json in `forms::detail::engine::toJson` (the text does not read back).
+TEST_CASE("forms engine toJson escapes a control byte in a string value", "[control_byte_escaping][forms]") {
+    for (std::string const& text : controlTexts()) {
+        morph::forms::detail::engine::Json value;
+        value["name"] = text;
+        morph::forms::detail::engine::Json back;
+        REQUIRE_FALSE(glz::read_json(back, morph::forms::detail::engine::toJson(value)));
+        REQUIRE(back.contains("name"));
+        CHECK(back["name"].get<std::string>() == text);
     }
 }

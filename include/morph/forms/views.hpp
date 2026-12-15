@@ -20,6 +20,7 @@
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <morph/export.hpp>
+#include <morph/util/json_write.hpp>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -450,7 +451,7 @@ template <typename V, typename Row>
             columns.emplace_back(buildColumnEntry(rowDom, name, name, false));
         }
     }
-    return glz::write_json(columns).value_or("[]");
+    return ::morph::json::write(columns).value_or("[]");
 }
 
 /// @brief Builds one `v-rowAction` / `v-actions` entry from an
@@ -543,7 +544,7 @@ template <typename V>
         dom["v-actions"] = actionsArray;
     }
 
-    return glz::write_json(dom).value_or(std::string{});
+    return ::morph::json::write(dom).value_or(std::string{});
 }
 
 }  // namespace detail

@@ -27,6 +27,7 @@
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <memory>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -127,7 +128,7 @@ template <typename W>
     });
     dom["w-steps"] = steps;
 
-    return glz::write_json(dom).value_or(std::string{});
+    return ::morph::json::write(dom).value_or(std::string{});
 }
 
 /// @brief Sequences an ordered list of registered actions (`Steps...`) as one
@@ -359,15 +360,11 @@ private:
             ::morph::forms::detail::forEachNamedMember(
                 value, [&]<std::size_t I>(std::string_view name, const auto& member) {
                     static_cast<void>(I);
-                    std::string json;
-                    // The `!write_json(...)` guard's false arm (write failure)
-                    // is not exercised by this file's own test suite: every
-                    // step action's fields are plain, well-formed data glaze's
-                    // JSON writer cannot fail on, matching the same
-                    // "untestable line" already accepted for forms.hpp's own
-                    // `write_json(dom)` call in `schemaJson`.
-                    if (!glz::write_json(member, json)) {
-                        _resolvedValues[std::string{typeId} + "." + std::string{name}] = std::move(json);
+                    // The write-failure arm is not exercised by this file's own
+                    // test suite: every step action's fields are plain,
+                    // well-formed data the JSON writer cannot fail on.
+                    if (auto json = ::morph::json::write(member)) {
+                        _resolvedValues[std::string{typeId} + "." + std::string{name}] = std::move(*json);
                     }
                 });
         };

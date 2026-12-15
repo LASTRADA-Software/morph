@@ -10,6 +10,7 @@
 #include <expected>
 #include <glaze/glaze.hpp>
 #include <morph/forms/schema_compare.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <set>
 #include <span>
@@ -133,7 +134,7 @@ Dom const* find(Dom const& node, std::string_view key) {
 
 std::string const* text(Dom const* node) { return node == nullptr ? nullptr : node->get_if<std::string>(); }
 
-std::string render(Dom const& node) { return glz::write_json(node).value_or("?"); }
+std::string render(Dom const& node) { return ::morph::json::write(node).value_or("?"); }
 
 // Structural equality, with object members unordered.
 // NOLINTBEGIN(misc-no-recursion): a schema is a tree, and comparing it descends it.

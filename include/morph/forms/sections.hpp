@@ -21,6 +21,7 @@
 #include <exception>
 #include <functional>
 #include <glaze/glaze.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -111,7 +112,7 @@ template <typename G>
     });
     dom["s-sections"] = sections;
 
-    return glz::write_json(dom).value_or(std::string{});
+    return ::morph::json::write(dom).value_or(std::string{});
 }
 // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 
@@ -254,15 +255,11 @@ private:
             ::morph::forms::detail::forEachNamedMember(
                 value, [&]<std::size_t I>(std::string_view name, const auto& member) {
                     static_cast<void>(I);
-                    std::string json;
-                    // The `!write_json(...)` guard's false arm (write failure)
-                    // is not exercised by this file's own test suite: every
-                    // section action's fields are plain, well-formed data
-                    // glaze's JSON writer cannot fail on. The same
-                    // "untestable line" flows.hpp's captureResult already
-                    // carries, for the same reason.
-                    if (!glz::write_json(member, json)) {
-                        _resolvedValues[std::string{typeId} + "." + std::string{name}] = std::move(json);
+                    // The write-failure arm is not exercised by this file's own
+                    // test suite: every section action's fields are plain,
+                    // well-formed data the JSON writer cannot fail on.
+                    if (auto json = ::morph::json::write(member)) {
+                        _resolvedValues[std::string{typeId} + "." + std::string{name}] = std::move(*json);
                     }
                 });
         };
