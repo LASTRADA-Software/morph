@@ -213,8 +213,10 @@ bool FieldState::blank() const {
         if (_spec->truncated) {
             return detail::engine::trim(_text.get()).empty();
         }
+        // A cleared member is sent, so the object holding it is not blank.
         // NOLINTNEXTLINE(misc-no-recursion): each member answers for itself.
-        return std::ranges::all_of(_members, [](auto const& entry) { return entry->blank(); });
+        auto const sentBlank = [](auto const& entry) { return entry->blank() && !entry->sendsCleared(); };
+        return std::ranges::all_of(_members, sentBlank);
     }
     if (_spec->kind == FieldKind::ObjectArray) {
         if (_spec->truncated) {
@@ -225,7 +227,9 @@ bool FieldState::blank() const {
     return detail::engine::trim(_text.get()).empty();
 }
 
-bool FieldState::sendsEmpty() const { return _spec->blankAs == BlankAs::Empty && _engaged.get() && !_required.get(); }
+bool FieldState::sendsCleared() const {
+    return _spec->blankAs == BlankAs::Empty && _engaged.get() && !_required.get();
+}
 
 RuleOperand FieldState::ruleOperand() const { return operandOf(_encoded.get()); }
 
@@ -419,7 +423,8 @@ void FieldState::load(detail::engine::Json const* value) {
     std::string draft = present ? decodeScalar(*_spec, *value, _core->values(), _places.peek(), unit) : std::string{};
     _text.set(std::move(draft));
     _unit.set(unit);
-    _engaged.set(_spec->blankAs == BlankAs::Empty && present && value->is_string());
+    // A stored string or `null` (cleared) reloads engaged, so a blank draft is sent as cleared again.
+    _engaged.set(_spec->blankAs == BlankAs::Empty && value != nullptr && (value->is_null() || value->is_string()));
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): an Object clears its members.
@@ -567,8 +572,8 @@ std::expected<std::string, FieldError> FieldState::encodeMembers(
     for (auto const& entry : members) {
         Encoding const& encoding = entry->encoded().get();
         if (!encoding.has_value()) {
-            if (entry->sendsEmpty()) {
-                json += (first ? "" : ",") + detail::engine::quote(entry->spec().name) + R"(:"")";
+            if (entry->sendsCleared()) {
+                json += (first ? "" : ",") + detail::engine::quote(entry->spec().name) + ":null";
                 first = false;
                 continue;
             }
@@ -1355,8 +1360,8 @@ std::optional<std::string> FormSession::assemble() const {
         bool const required = field->required().get();
         std::string literal;
         if (!encoding.has_value()) {
-            if (field->sendsEmpty()) {
-                literal = R"("")";
+            if (field->sendsCleared()) {
+                literal = "null";
             } else if (required) {
                 return std::nullopt;
             } else {
@@ -1439,7 +1444,7 @@ std::optional<std::string> FormSession::partialOf(FieldState const& field) {
         return (*encoding)->json;
     }
     if (!encoding.has_value() && spec.blankAs == BlankAs::Empty && field.engaged().get()) {
-        return std::string{R"("")"};
+        return std::string{"null"};
     }
     return std::nullopt;
 }

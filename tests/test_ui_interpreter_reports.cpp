@@ -191,7 +191,7 @@ TEST_CASE("interpreter reports: a field overlay's blankAs decides whether a blan
                    : h.dispatcher.calls.at(h.dispatcher.last("Lims_CaptureConcentration")).body;
     };
     INFO(body("empty"));
-    CHECK(body("empty").contains(R"("note":"")"));
+    CHECK(body("empty").contains(R"("note":null)"));
     CHECK_FALSE(body("omit").contains("note"));
 }
 

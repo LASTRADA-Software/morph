@@ -332,16 +332,13 @@ struct FieldMeta {
     // NOLINTNEXTLINE(readability-redundant-member-init) -- as `unit` above
     std::optional<::morph::math::DecimalPlaces> decimals{};
 
-    /// @brief What a blank control submits for a `std::string` /
-    ///        `std::optional<std::string>` member; `BlankAs::Empty` emits
-    ///        `"x-blankAs": "empty"`.
+    /// @brief What a blank control submits. `BlankAs::Empty` is accepted only
+    ///        on a `Blankable<std::string>` member, which is marked
+    ///        `"x-blankAs": "empty"` without it.
     ///
-    /// An edit form prefilled from a stored record cannot otherwise clear an
-    /// optional string: a blank control is omitted, and an omitted member
-    /// reads as "leave it unchanged". With `Empty` a field the user emptied --
-    /// or one prefilled with `""` -- submits `""`; a field never prefilled
-    /// and never typed into is still omitted. **Ignored on any other member
-    /// type.**
+    /// A cleared field is sent as `null`, which only a `Blankable` member can
+    /// tell apart from an absent one, so `Empty` on any other member type is
+    /// a compile error rather than a key the member could not honour.
     BlankAs blankAs{BlankAs::Omit};
 
     /// @brief Type id of the registered action whose result rows are this member's options, for a member that is not
@@ -758,6 +755,42 @@ constexpr void forEachNamedMember(A&& action, Visitor&& visitor) {
     }
 }
 
+/// @brief Concept: `A::fieldMetadata` can be read in a constant expression (`static constexpr`, not `static const`).
+template <typename A>
+concept ConstantFieldMetadata = HasFieldMetadata<A> && requires {
+    typename std::integral_constant<BlankAs, std::begin(A::fieldMetadata)->blankAs>;
+};
+
+/// @brief Whether every `A::fieldMetadata` entry declaring `BlankAs::Empty` names a `Blankable` member of @p A.
+///
+/// Decided only where the list is constant (`ConstantFieldMetadata`); a `static const` list is checked as the schema
+/// is written instead (`annotateFieldMeta`).
+/// @tparam A The type declaring the members.
+/// @return `false` when an entry declares `Empty` for a member that is not a `Blankable`, or for no member at all.
+template <typename A>
+[[nodiscard]] consteval bool blankAsDeclaredOnBlankableOnly() {
+    if constexpr (!ConstantFieldMetadata<A> || WrittenAsMember<A>) {
+        return true;
+    } else {
+        return []<std::size_t... I>(std::index_sequence<I...>) {
+            for (FieldMeta const& meta : A::fieldMetadata) {
+                if (meta.blankAs != BlankAs::Empty) {
+                    continue;
+                }
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access) -- I < keys.size()
+                bool const onBlankable =
+                    ((glz::reflect<A>::keys[I] == meta.field &&
+                      isBlankable<decltype(morph::detail::reflectedMember<I>(std::declval<A&>()))>) ||
+                     ...);
+                if (!onBlankable) {
+                    return false;
+                }
+            }
+            return true;
+        }(std::make_index_sequence<glz::reflect<A>::size>{});
+    }
+}
+
 /// @brief Extracts the containing class type from a pointer-to-member type.
 template <typename T>
 struct MemberPointerClass;
@@ -895,7 +928,8 @@ enum class RuleKind : std::uint8_t {
 }
 
 /// @brief Whether @p value counts as "engaged" for rule purposes:
-/// `hasValue()` for an `EmptyCapableField` (`Quantity`/`Choice`/`Timestamp`),
+/// `hasValue()` for an `EmptyCapableField` (`Quantity`/`Choice`/`Timestamp`,
+/// and `Blankable`, whose cleared state is not engaged),
 /// otherwise `has_value()` for a plain `std::optional<T>` — the rule
 /// vocabulary treats both as "a field with an empty state", unlike
 /// `allRequiredEngaged` (which only inspects `EmptyCapableField`; a plain
@@ -2677,9 +2711,17 @@ void annotateFieldMeta(glz::generic_u64& property, std::string_view name, FieldM
     annotateDisplayUnit<Member>(property, meta);
     annotateMetaOptions<Owner, Member>(property, name, meta);
     annotateSince<Owner>(property, name, meta);
-    if constexpr (std::is_same_v<Member, std::string> || std::is_same_v<Member, std::optional<std::string>>) {
+    static_assert(blankAsDeclaredOnBlankableOnly<Owner>(),
+                  "morph::forms: FieldMeta::blankAs = BlankAs::Empty needs a morph::forms::Blankable<std::string> "
+                  "member. A cleared field is sent as null, which a std::string or std::optional<std::string> "
+                  "cannot tell apart from an absent one; declare the member Blankable<std::string>, which is "
+                  "marked x-blankAs without a FieldMeta entry. See docs/spec/forms/forms.md, \"Clearing a field "
+                  "in an edit form\".");
+    if constexpr (!isBlankable<Member>) {
+        // The same refusal for a `static const` fieldMetadata, which no constant expression can read.
         if (meta.blankAs == BlankAs::Empty) {
-            property["x-blankAs"] = std::string{"empty"};
+            throw std::logic_error{"morph::forms: FieldMeta::blankAs = BlankAs::Empty on '" + std::string{name} +
+                                   "', which is not a morph::forms::Blankable<std::string> member"};
         }
     }
 }
@@ -2916,6 +2958,13 @@ void annotateBasicMemberProperty(glz::generic_u64& property, std::string_view na
     }
     annotateRef<Owner, Member>(property, name, fieldMeta);
 
+    if constexpr (isBlankable<Member>) {
+        static_assert(std::is_same_v<std::remove_cvref_t<decltype(*std::declval<Member const&>())>, std::string>,
+                      "morph::forms: a Blankable form member must be Blankable<std::string>; the forms engine "
+                      "produces the cleared state for a text field only.");
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): glz::generic's operator[] keys by name; it indexes no sequence
+        property["x-blankAs"] = std::string{"empty"};
+    }
     if constexpr (isMeasureValue<Member>) {
         // The units are the application's at run time, listed by the table's description, not by the schema.
         // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): glz::generic's operator[] keys by name; it indexes no sequence
@@ -3145,7 +3194,8 @@ void annotateNestedAggregate(SchemaDomRef dom, glz::generic_u64& node, NestedDef
     forEachNamedMember(probe, [&]<std::size_t I>(std::string_view name, const auto& member) {
         using Member = std::remove_cvref_t<decltype(member)>;
         bool const isComputed = computedInputs.contains(name);
-        if (!(isStdOptional<Member> || declaredOptional<Sub>(name) || isComputed || declaredDerived<Sub>(name))) {
+        if (!(isStdOptional<Member> || isBlankable<Member> || declaredOptional<Sub>(name) || isComputed ||
+              declaredDerived<Sub>(name))) {
             requiredNames.emplace_back(std::string{name});
         }
         auto& property = node["properties"][std::string{name}];
@@ -3670,8 +3720,8 @@ template <typename A>
         // A computed field is derived, not user-entered: exclude it from
         // `required` the same way an opted-out or std::optional field is.
         // A derived member is the model's to set, so it is not required either.
-        const bool isOptional =
-            isStdOptional<Member> || declaredOptional<A>(name) || isComputed || declaredDerived<A>(name);
+        const bool isOptional = isStdOptional<Member> || isBlankable<Member> || declaredOptional<A>(name) ||
+                                isComputed || declaredDerived<A>(name);
         if (!isOptional) {
             requiredNames.emplace_back(std::string{name});
             requiredMemberNames.push_back(name);
@@ -4172,7 +4222,7 @@ inline void enforceQuantityBounds(const A& action) {
 ///
 /// Empty-capable covers `Quantity`, `Choice`, `Timestamp`, and any user type
 /// satisfying `EmptyCapableField`. Required means: not a `std::optional<...>`
-/// member, not listed in `A::optionalFields`, not the destination of a
+/// or `Blankable<...>` member, not listed in `A::optionalFields`, not the destination of a
 /// `A::computedFields` entry (a computed field is never something the user
 /// must fill -- see `morph::forms::recomputeAll`), and not a derived member
 /// (`FieldMeta::derived`, which the model sets). Intended as the body of the
@@ -4192,7 +4242,7 @@ template <typename A>
     bool allEngaged = true;
     detail::forEachNamedMember(action, [&]<std::size_t I>(std::string_view name, const auto& member) {
         using Member = std::remove_cvref_t<decltype(member)>;
-        if constexpr (EmptyCapableField<Member>) {
+        if constexpr (EmptyCapableField<Member> && !isBlankable<Member>) {
             const bool isComputed =
                 detail::isComputedDestinationMember(action, static_cast<const void*>(std::addressof(member)));
             // A derived member is the model's to set, and the dispatch path clears it before the validator runs.

@@ -17,7 +17,8 @@
     "Fixtures live in tests/forms_rule_corpus.hpp.",
     "",
     "'state' maps a wire field name to the TEXT a user would have typed; an",
-    "absent field is unengaged. 'ready' is the submit gate both evaluators must",
+    "absent field is unengaged, and null is a field typed into and then cleared.",
+    "'ready' is the submit gate both evaluators must",
     "agree on. 'visible'/'readonly' are the presentation expectations for the",
     "two kinds that never gate; the forms engine asserts them."
   ],
@@ -38,7 +39,11 @@
     "RcReadonlyWhen": "{\"type\":\"object\",\"properties\":{\"amount\":{\"type\":[\"object\",\"null\"],\"properties\":{\"den\":{\"$ref\":\"#/$defs/int64_t\"},\"dp\":{\"$ref\":\"#/$defs/uint32_t\"},\"num\":{\"$ref\":\"#/$defs/int64_t\"}},\"additionalProperties\":false,\"ExtUnits\":{\"unitAscii\":\"money\",\"unitUnicode\":\"$\"},\"x-order\":0,\"title\":\"Amount\",\"x-decimalPlaces\":2},\"note\":{\"type\":[\"string\",\"null\"],\"x-order\":1,\"title\":\"Note\"}},\"additionalProperties\":false,\"$defs\":{\"int64_t\":{\"type\":\"integer\",\"minimum\":-9223372036854775808,\"maximum\":9223372036854775807,\"x-exactMinimum\":\"-9223372036854775808\",\"x-exactMaximum\":\"9223372036854775807\"},\"uint32_t\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":4294967295}},\"title\":\"RcReadonlyWhen\",\"required\":[],\"x-rules\":[{\"kind\":\"readonlyWhen\",\"fields\":[\"note\"],\"when\":{\"kind\":\"engaged\",\"fields\":[\"amount\"]}}]}",
     "RcAnd": "{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"title\":\"Email\"},\"phone\":{\"type\":[\"string\",\"null\"],\"x-order\":1,\"title\":\"Phone\"}},\"additionalProperties\":false,\"title\":\"RcAnd\",\"required\":[],\"x-rules\":[{\"kind\":\"and\",\"conditions\":[{\"kind\":\"engaged\",\"fields\":[\"email\"]},{\"kind\":\"engaged\",\"fields\":[\"phone\"]}]}]}",
     "RcOr": "{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"title\":\"Email\"},\"phone\":{\"type\":[\"string\",\"null\"],\"x-order\":1,\"title\":\"Phone\"}},\"additionalProperties\":false,\"title\":\"RcOr\",\"required\":[],\"x-rules\":[{\"kind\":\"or\",\"conditions\":[{\"kind\":\"engaged\",\"fields\":[\"email\"]},{\"kind\":\"engaged\",\"fields\":[\"phone\"]}]}]}",
-    "RcNot": "{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"title\":\"Email\"}},\"additionalProperties\":false,\"title\":\"RcNot\",\"required\":[],\"x-rules\":[{\"kind\":\"not\",\"condition\":{\"kind\":\"engaged\",\"fields\":[\"email\"]}}]}"
+    "RcNot": "{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"title\":\"Email\"}},\"additionalProperties\":false,\"title\":\"RcNot\",\"required\":[],\"x-rules\":[{\"kind\":\"not\",\"condition\":{\"kind\":\"engaged\",\"fields\":[\"email\"]}}]}",
+    "RcClearedExclusive": "{\"type\":\"object\",\"properties\":{\"code\":{\"type\":[\"string\",\"null\"],\"x-order\":1,\"title\":\"Code\"},\"remark\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"title\":\"Remark\",\"x-blankAs\":\"empty\"}},\"additionalProperties\":false,\"title\":\"RcClearedExclusive\",\"required\":[],\"x-rules\":[{\"kind\":\"mutuallyExclusive\",\"fields\":[\"remark\",\"code\"]}]}",
+    "RcClearedExactlyOne": "{\"type\":\"object\",\"properties\":{\"code\":{\"type\":[\"string\",\"null\"],\"x-order\":1,\"title\":\"Code\"},\"remark\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"title\":\"Remark\",\"x-blankAs\":\"empty\"}},\"additionalProperties\":false,\"title\":\"RcClearedExactlyOne\",\"required\":[],\"x-rules\":[{\"kind\":\"exactlyOneOf\",\"fields\":[\"remark\",\"code\"]}]}",
+    "RcClearedEngaged": "{\"type\":\"object\",\"properties\":{\"code\":{\"type\":[\"string\",\"null\"],\"x-order\":1,\"title\":\"Code\"},\"remark\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"title\":\"Remark\",\"x-blankAs\":\"empty\"}},\"additionalProperties\":false,\"title\":\"RcClearedEngaged\",\"required\":[],\"x-rules\":[{\"kind\":\"requiredWhen\",\"fields\":[\"code\"],\"when\":{\"kind\":\"engaged\",\"fields\":[\"remark\"]}}]}",
+    "RcClearedNotEngaged": "{\"type\":\"object\",\"properties\":{\"code\":{\"type\":[\"string\",\"null\"],\"x-order\":1,\"title\":\"Code\"},\"remark\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"title\":\"Remark\",\"x-blankAs\":\"empty\"}},\"additionalProperties\":false,\"title\":\"RcClearedNotEngaged\",\"required\":[],\"x-rules\":[{\"kind\":\"requiredWhen\",\"fields\":[\"code\"],\"when\":{\"kind\":\"notEngaged\",\"fields\":[\"remark\"]}}]}"
   },
   "cases": [
     {
@@ -415,6 +420,74 @@
         "email": "a@b"
       },
       "ready": false
+    },
+    {
+      "id": "cleared/exclusive-cleared-beside-other",
+      "action": "RcClearedExclusive",
+      "state": {
+        "code": "C",
+        "remark": null
+      },
+      "ready": true
+    },
+    {
+      "id": "cleared/exclusive-value-beside-other",
+      "action": "RcClearedExclusive",
+      "state": {
+        "code": "C",
+        "remark": "x"
+      },
+      "ready": false
+    },
+    {
+      "id": "cleared/exactly-one-cleared-beside-other",
+      "action": "RcClearedExactlyOne",
+      "state": {
+        "code": "C",
+        "remark": null
+      },
+      "ready": true
+    },
+    {
+      "id": "cleared/exactly-one-cleared-alone",
+      "action": "RcClearedExactlyOne",
+      "state": {
+        "remark": null
+      },
+      "ready": false
+    },
+    {
+      "id": "cleared/engaged-cleared",
+      "action": "RcClearedEngaged",
+      "state": {
+        "remark": null
+      },
+      "ready": true
+    },
+    {
+      "id": "cleared/engaged-value",
+      "action": "RcClearedEngaged",
+      "state": {
+        "remark": "x"
+      },
+      "ready": false
+    },
+    {
+      "id": "cleared/not-engaged-cleared",
+      "action": "RcClearedNotEngaged",
+      "state": {
+        "remark": null
+      },
+      "ready": false
+    },
+    {
+      "id": "cleared/not-engaged-cleared-other-set",
+      "action": "RcClearedNotEngaged",
+      "state": {
+        "code": "C",
+        "remark": null
+      },
+      "ready": true
     }
   ]
 }

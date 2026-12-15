@@ -44,7 +44,7 @@ dto::TxnInfo TransactionModel::execute(const dto::Deposit& action) {
     auto account = db::loadOwnedOpenAccount(dm, action.accountId, sessionPrincipal());
     // Balance update and its ledger entry must commit (or roll back) as a unit.
     Lightweight::SqlTransaction tx{dm.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
-    auto txn = db::applyCredit(dm, account, action.amountMinor, TxnKind::Deposit, 0, action.description);
+    auto txn = db::applyCredit(dm, account, action.amountMinor, TxnKind::Deposit, 0, action.description.valueOr({}));
     tx.Commit();
     return toTxnInfo(txn);
 }
@@ -56,7 +56,7 @@ dto::TxnInfo TransactionModel::execute(const dto::Withdraw& action) {
     auto& dm = mapper();
     auto account = db::loadOwnedOpenAccount(dm, action.accountId, sessionPrincipal());
     Lightweight::SqlTransaction tx{dm.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
-    auto txn = db::applyDebit(dm, account, action.amountMinor, TxnKind::Withdrawal, 0, action.description);
+    auto txn = db::applyDebit(dm, account, action.amountMinor, TxnKind::Withdrawal, 0, action.description.valueOr({}));
     tx.Commit();
     return toTxnInfo(txn);
 }
@@ -74,8 +74,10 @@ dto::TransferResult TransactionModel::execute(const dto::Transfer& action) {
     }
 
     Lightweight::SqlTransaction tx{dm.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
-    db::applyDebit(dm, source, action.amountMinor, TxnKind::TransferOut, action.toAccountId, action.description);
-    db::applyCredit(dm, dest, action.amountMinor, TxnKind::TransferIn, action.fromAccountId, action.description);
+    db::applyDebit(dm, source, action.amountMinor, TxnKind::TransferOut, action.toAccountId,
+                   action.description.valueOr({}));
+    db::applyCredit(dm, dest, action.amountMinor, TxnKind::TransferIn, action.fromAccountId,
+                    action.description.valueOr({}));
     tx.Commit();
 
     return dto::TransferResult{.fromBalanceMinor = source.balanceMinor.Value(),

@@ -205,21 +205,19 @@ ui::Screen moveScreen() {
              ui::text({.text = ui::format("Balance {0}", {money(balance.at("balanceMinor"))})})
                  .testId("balance")
                  .visible(ui::engaged(balance)),
-             ui::form<dto::Deposit>(transactions,
-                                    {.prefill = ui::obj({{"accountId", from.selected()}}),
-                                     .submit = "explicit",
-                                     .fields = {{&dto::Deposit::accountId, hidden},
-                                                {&dto::Deposit::amountMinor, {.label = std::string{"Amount (cents)"}}},
-                                                {&dto::Deposit::description, {.blankAs = std::string{"empty"}}}},
-                                     .presentation = presented("Deposit")})
+             ui::form<dto::Deposit>(
+                 transactions, {.prefill = ui::obj({{"accountId", from.selected()}}),
+                                .submit = "explicit",
+                                .fields = {{&dto::Deposit::accountId, hidden},
+                                           {&dto::Deposit::amountMinor, {.label = std::string{"Amount (cents)"}}}},
+                                .presentation = presented("Deposit")})
                  .id(ui::element("depositForm"))
                  .testId("depositForm"),
              ui::form<dto::Withdraw>(
                  transactions, {.prefill = ui::obj({{"accountId", from.selected()}}),
                                 .submit = "explicit",
                                 .fields = {{&dto::Withdraw::accountId, hidden},
-                                           {&dto::Withdraw::amountMinor, {.label = std::string{"Amount (cents)"}}},
-                                           {&dto::Withdraw::description, {.blankAs = std::string{"empty"}}}},
+                                           {&dto::Withdraw::amountMinor, {.label = std::string{"Amount (cents)"}}}},
                                 .presentation = presented("Withdraw")})
                  .id(ui::element("withdrawForm"))
                  .testId("withdrawForm"),
@@ -234,8 +232,7 @@ ui::Screen moveScreen() {
                   .submit = "explicit",
                   .fields = {{&dto::Transfer::fromAccountId, hidden},
                              {&dto::Transfer::toAccountId, hidden},
-                             {&dto::Transfer::amountMinor, {.label = std::string{"Amount (cents)"}}},
-                             {&dto::Transfer::description, {.blankAs = std::string{"empty"}}}},
+                             {&dto::Transfer::amountMinor, {.label = std::string{"Amount (cents)"}}}},
                   .presentation = presented("Transfer")})
                  .id(ui::element("transferForm"))
                  .testId("transferForm"),

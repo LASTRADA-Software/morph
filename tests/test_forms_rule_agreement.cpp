@@ -24,6 +24,8 @@
 #include <morph/util/rational.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "forms_engine_support.hpp"
 
@@ -70,6 +72,41 @@ struct RuleAgreementRationalAction {
                                                    morph::math::DecimalPlaces{2}})));
 
     [[nodiscard]] bool validate() const { return morph::forms::allRulesSatisfied(*this); }
+};
+
+// A cleared `Blankable` member (`x-blankAs: "empty"`) beside a plain optional one, under each rule kind that asks
+// whether a field is engaged. The engine and the compiled rules must give a cleared member the same verdict.
+struct RuleAgreementClearedExclusive {
+    morph::forms::Blankable<std::string> remark;
+    std::optional<std::string> code;
+    static constexpr auto formRules = morph::forms::ruleList(
+        morph::forms::mutuallyExclusive(&RuleAgreementClearedExclusive::remark, &RuleAgreementClearedExclusive::code));
+};
+
+struct RuleAgreementClearedExactlyOne {
+    morph::forms::Blankable<std::string> remark;
+    std::optional<std::string> code;
+    static constexpr auto formRules = morph::forms::ruleList(
+        morph::forms::exactlyOneOf(&RuleAgreementClearedExactlyOne::remark, &RuleAgreementClearedExactlyOne::code));
+};
+
+struct RuleAgreementClearedRequiredWhen {
+    morph::forms::Blankable<std::string> remark;
+    std::optional<std::string> code;
+    static constexpr auto formRules = morph::forms::ruleList(morph::forms::requiredWhen(
+        &RuleAgreementClearedRequiredWhen::code, morph::forms::engaged(&RuleAgreementClearedRequiredWhen::remark)));
+};
+
+// The cleared state inside an object member and inside a collection row.
+struct RuleAgreementClearedAddress {
+    morph::forms::Blankable<std::string> remark;
+    std::optional<std::string> city;
+};
+
+struct RuleAgreementClearedNested {
+    std::int64_t id = 0;
+    std::optional<RuleAgreementClearedAddress> addr;
+    std::optional<std::vector<RuleAgreementClearedAddress>> rows;
 };
 
 BRIDGE_REGISTER_MODEL(RuleAgreementModel, "Test_RuleAgreement_Model")
@@ -182,5 +219,86 @@ TEST_CASE("the forms engine reaches the compiled verdict for an equals against a
         harness.type(*form, "promo", entry.typed);
         CHECK(form->ready() == compiled);
         CHECK(form->field("reason").required().get() == !compiled);
+    }
+}
+
+// A body the engine calls ready must satisfy the compiled rules once decoded. The user types into a cleared-able
+// `remark`, clears it, and (except under requiredWhen) fills `code`: the engine sees `remark` as not engaged, so the
+// body it sends has to tell the server the same thing.
+namespace {
+template <typename Action>
+void checkClearedAgreement(std::string_view fill) {
+    using morph::test::formsengine::Harness;
+    Harness harness;
+    auto const form = harness.session("Test_RuleAgreementCleared", morph::forms::schemaJson<Action>());
+    harness.type(*form, "remark", "x");
+    harness.type(*form, "remark", "");
+    if (!fill.empty()) {
+        harness.type(*form, "code", fill);
+    }
+    REQUIRE(form->body().has_value());
+    CAPTURE(*form->body());
+    Action decoded{};
+    REQUIRE_FALSE(glz::read_json(decoded, *form->body()));
+    CHECK(morph::forms::allRulesSatisfied(decoded));
+    CHECK(decoded.remark.cleared());
+}
+}  // namespace
+
+TEST_CASE("a cleared blankAs-empty field gets one engaged verdict from the engine and the compiled rules",
+          "[forms][rules][agreement][forms-engine][blank-as]") {
+    SECTION("mutuallyExclusive") { checkClearedAgreement<RuleAgreementClearedExclusive>("C"); }
+    SECTION("exactlyOneOf") { checkClearedAgreement<RuleAgreementClearedExactlyOne>("C"); }
+    SECTION("requiredWhen engaged") { checkClearedAgreement<RuleAgreementClearedRequiredWhen>(""); }
+}
+// The engine's body for a cleared member of an object and of a row decodes to `Cleared` there, and writing the decoded
+// struct back gives the body the engine sent: load-then-save through both evaluators. An object holding only a cleared
+// member is sent, not left out as blank.
+TEST_CASE("a cleared member of an object and of a collection row is sent as null and decodes as cleared",
+          "[forms][agreement][forms-engine][blank-as]") {
+    using morph::test::formsengine::Harness;
+    auto const& schema = morph::forms::schemaJson<RuleAgreementClearedNested>();
+    auto const decode = [](std::string const& body) {
+        RuleAgreementClearedNested decoded{};
+        REQUIRE_FALSE(glz::read_json(decoded, body));
+        CHECK(glz::write_json(decoded).value_or("") == body);
+        return decoded;
+    };
+    SECTION("a stored object holding only a cleared member round-trips") {
+        Harness harness;
+        auto const form = harness.session("Test_RuleAgreementNested", schema);
+        form->prefill(R"({"id":7,"addr":{"remark":null}})");
+        harness.settle();
+        REQUIRE(form->body().has_value());
+        CHECK(*form->body() == R"({"id":7,"addr":{"remark":null}})");
+        auto const decoded = decode(*form->body());
+        REQUIRE(decoded.addr.has_value());
+        CHECK(decoded.addr->remark.cleared());
+    }
+    SECTION("clearing a stored member of an object and of a row sends null for each") {
+        Harness harness;
+        auto const form = harness.session("Test_RuleAgreementNested", schema);
+        form->prefill(R"({"id":7,"addr":{"remark":"r","city":"c"},"rows":[{"remark":"x"},{"city":"d"}]})");
+        harness.settle();
+        harness.type(*form, "addr.remark", "");
+        harness.type(*form, "rows[0].remark", "");
+        REQUIRE(form->body().has_value());
+        CHECK(*form->body() == R"({"id":7,"addr":{"remark":null,"city":"c"},"rows":[{"remark":null},{"city":"d"}]})");
+        auto const decoded = decode(*form->body());
+        REQUIRE(decoded.addr.has_value());
+        CHECK(decoded.addr->remark.cleared());
+        REQUIRE(decoded.rows.has_value());
+        REQUIRE(decoded.rows->size() == 2);
+        CHECK((*decoded.rows)[0].remark.cleared());
+        CHECK((*decoded.rows)[1].remark.absent());
+    }
+    SECTION("a member never filled stays out of the body") {
+        Harness harness;
+        auto const form = harness.session("Test_RuleAgreementNested", schema);
+        form->prefill(R"({"id":7,"addr":{"city":"c"}})");
+        harness.settle();
+        REQUIRE(form->body().has_value());
+        CHECK(*form->body() == R"({"id":7,"addr":{"city":"c"}})");
+        CHECK(decode(*form->body()).addr->remark.absent());
     }
 }

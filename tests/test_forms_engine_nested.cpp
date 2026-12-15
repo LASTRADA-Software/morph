@@ -371,8 +371,8 @@ constexpr std::string_view kBlankAsEverywhere = R"({"properties":{
 
 }  // namespace
 
-// Mutation: skip a blank member whatever its blankAs -> the member's "" is dropped from the object and the row.
-TEST_CASE("nested: a member that may be sent empty is sent as \"\" exactly when the same field at the top level is",
+// Mutation: skip a blank member whatever its blankAs -> the member's null is dropped from the object and the row.
+TEST_CASE("nested: a member that may be sent cleared is sent as null exactly when the same field at the top level is",
           "[forms-engine][nested]") {
     struct Case {
         std::string_view name;
@@ -381,9 +381,9 @@ TEST_CASE("nested: a member that may be sent empty is sent as \"\" exactly when 
         std::string_view remarkJson;  // what the body carries for the remark; empty for nothing
     };
     auto const step = GENERATE(
-        Case{"stored empty, untouched", R"("")", "-", R"("")"}, Case{"stored text, cleared", R"("abc")", "", R"("")"},
+        Case{"stored empty, untouched", R"("")", "-", "null"}, Case{"stored text, cleared", R"("abc")", "", "null"},
         Case{"stored text, untouched", R"("abc")", "-", R"("abc")"}, Case{"absent, untouched", "", "-", ""},
-        Case{"null, untouched", "null", "-", ""}, Case{"absent, typed and cleared", "", "x\b", R"("")"});
+        Case{"null, untouched", "null", "-", "null"}, Case{"absent, typed and cleared", "", "x\b", "null"});
     std::string const where = GENERATE(std::string{"top"}, std::string{"object"}, std::string{"row"});
     CAPTURE(step.name, where);
     auto const remarkMember = [&] {

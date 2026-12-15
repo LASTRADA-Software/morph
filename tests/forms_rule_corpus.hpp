@@ -255,14 +255,63 @@ struct RcNot {
         morph::forms::ruleList(morph::forms::notOf(morph::forms::engaged(&RcNot::email)));
 };
 
+// ---------------------------------------------------------------------------
+// A cleared field (`Blankable`, `x-blankAs: "empty"`) under each rule kind that
+// asks whether a field is engaged. A corpus row spells "typed into, then
+// cleared" as `null`. The engine must call such a form what the compiled
+// rules call the body it sends.
+// ---------------------------------------------------------------------------
+
+/// @brief `mutuallyExclusive` over a cleared-able field.
+struct RcClearedExclusive {
+    morph::forms::Blankable<std::string> remark;  ///< Cleared in the rows that matter.
+    std::optional<std::string> code;              ///< The other alternative.
+
+    /// @brief The rule under test.
+    static constexpr auto formRules = morph::forms::ruleList(
+        morph::forms::mutuallyExclusive(&RcClearedExclusive::remark, &RcClearedExclusive::code));
+};
+
+/// @brief `exactlyOneOf` over a cleared-able field.
+struct RcClearedExactlyOne {
+    morph::forms::Blankable<std::string> remark;  ///< Cleared in the rows that matter.
+    std::optional<std::string> code;              ///< The other alternative.
+
+    /// @brief The rule under test.
+    static constexpr auto formRules =
+        morph::forms::ruleList(morph::forms::exactlyOneOf(&RcClearedExactlyOne::remark, &RcClearedExactlyOne::code));
+};
+
+/// @brief `requiredWhen` + `engaged` on a cleared-able field.
+struct RcClearedEngaged {
+    morph::forms::Blankable<std::string> remark;  ///< The gating field.
+    std::optional<std::string> code;              ///< Required once `remark` is engaged.
+
+    /// @brief The rule under test.
+    static constexpr auto formRules = morph::forms::ruleList(
+        morph::forms::requiredWhen(&RcClearedEngaged::code, morph::forms::engaged(&RcClearedEngaged::remark)));
+};
+
+/// @brief `requiredWhen` + `notEngaged` on a cleared-able field.
+struct RcClearedNotEngaged {
+    morph::forms::Blankable<std::string> remark;  ///< The gating field.
+    std::optional<std::string> code;              ///< Required while `remark` is not engaged.
+
+    /// @brief The rule under test.
+    static constexpr auto formRules = morph::forms::ruleList(morph::forms::requiredWhen(
+        &RcClearedNotEngaged::code, morph::forms::notEngaged(&RcClearedNotEngaged::remark)));
+};
+
 // NOLINTEND(cert-err58-cpp,bugprone-throwing-static-initialization,misc-const-correctness)
 // NOLINTEND(misc-use-internal-linkage)
 
 namespace morph::test::rulecorpus {
 
 /// @brief One corpus row's field state: wire field name → the text a user
-///        would have typed. An absent or empty entry is an unengaged field.
-using Draft = std::map<std::string, std::string, std::less<>>;
+///        would have typed. An absent or empty entry is an unengaged field;
+///        `std::nullopt` (`null` in the corpus) is a field typed into and then
+///        cleared.
+using Draft = std::map<std::string, std::optional<std::string>, std::less<>>;
 
 /// @brief Writes @p draft into @p action, member by member.
 ///
@@ -282,18 +331,28 @@ void applyDraft(A& action, const Draft& draft) {
     forms::detail::forEachNamedMember(action, [&]<std::size_t I>(std::string_view name, auto& member) {
         static_cast<void>(I);
         const auto found = draft.find(name);
-        if (found == draft.end() || found->second.empty()) {
+        using Member = std::remove_reference_t<decltype(member)>;
+        if (found == draft.end()) {
             return;  // unengaged
         }
-        const std::string& text = found->second;
-        using Member = std::remove_reference_t<decltype(member)>;
+        if (!found->second.has_value()) {
+            // Cleared: only a Blankable member holds it; any other is left as never set, as the engine leaves it out.
+            if constexpr (forms::isBlankable<Member>) {
+                member = forms::Cleared{};
+            }
+            return;
+        }
+        const std::string& text = *found->second;
+        if (text.empty()) {
+            return;  // unengaged
+        }
         if constexpr (units::isQuantity<Member>) {
             member = Member{math::Rational{std::stoll(text), math::DecimalPlaces{Member::declaredDecimals}}};
         } else if constexpr (std::is_same_v<Member, std::optional<bool>>) {
             member = (text == "true");
         } else if constexpr (std::is_same_v<Member, std::optional<std::int64_t>>) {
             member = std::stoll(text);
-        } else if constexpr (std::is_same_v<Member, std::optional<std::string>>) {
+        } else if constexpr (std::is_same_v<Member, std::optional<std::string>> || forms::isBlankable<Member>) {
             member = text;
         }
     });
@@ -308,6 +367,10 @@ struct CorpusAction {
     std::string (*schema)();
     /// @brief The compiled verdict for one draft: `allRulesSatisfied`.
     bool (*satisfied)(const Draft&);
+    /// @brief The compiled verdict for a body a client sent: decoded into the
+    ///        action as a server decodes it, then `allRulesSatisfied`; `false`
+    ///        when the body does not decode.
+    bool (*satisfiedByBody)(const std::string&);
 };
 
 /// @brief Builds the `CorpusAction` entry for one fixture type.
@@ -323,6 +386,11 @@ template <typename A>
                     A action{};
                     applyDraft(action, draft);
                     return morph::forms::allRulesSatisfied(action);
+                },
+            .satisfiedByBody =
+                +[](const std::string& body) {
+                    A action{};
+                    return !glz::read_json(action, body) && morph::forms::allRulesSatisfied(action);
                 }};
 }
 
@@ -347,6 +415,10 @@ template <typename A>
         entryFor<RcAnd>("RcAnd"),
         entryFor<RcOr>("RcOr"),
         entryFor<RcNot>("RcNot"),
+        entryFor<RcClearedExclusive>("RcClearedExclusive"),
+        entryFor<RcClearedExactlyOne>("RcClearedExactlyOne"),
+        entryFor<RcClearedEngaged>("RcClearedEngaged"),
+        entryFor<RcClearedNotEngaged>("RcClearedNotEngaged"),
     };
     return actions;
 }

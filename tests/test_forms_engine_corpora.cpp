@@ -79,7 +79,8 @@ struct RuleCorpus {
             row.action = textAt(entry, "action");
             row.ready = engine::member(entry, "ready")->get<bool>();
             for (auto const& [field, text] : engine::member(entry, "state")->get_object()) {
-                row.state.emplace(field, text.get<std::string>());
+                // `null` is a field typed into and then cleared.
+                row.state.emplace(field, text.is_null() ? std::nullopt : std::optional{text.get<std::string>()});
             }
             for (std::string_view const key : {"visible", "readonly"}) {
                 if (auto const* const flags = engine::member(entry, key)) {
@@ -97,6 +98,7 @@ struct RuleCorpus {
 
 struct RuleVerdict {
     bool ready = false;
+    std::optional<std::string> body;
     std::map<std::string, bool, std::less<>> visible;
     std::map<std::string, bool, std::less<>> readonly;
 };
@@ -105,11 +107,16 @@ struct RuleVerdict {
     Harness harness;
     auto const form = harness.session("Test_" + row.action, ruleCorpus().schemas.at(row.action));
     for (auto const& [name, text] : row.state) {
-        form->field(name).text().set(text);
+        if (!text.has_value()) {
+            // Cleared: typed into, then emptied.
+            harness.type(*form, name, "x");
+        }
+        form->field(name).text().set(text.value_or(std::string{}));
     }
     harness.settle();
     RuleVerdict verdict;
     verdict.ready = form->ready();
+    verdict.body = form->body();
     for (auto const& [name, ignored] : row.visible) {
         verdict.visible.emplace(name, form->field(name).visible().get());
     }
@@ -209,7 +216,7 @@ TEST_CASE("rule corpus: the engine reads every corpus schema", "[forms-engine][r
 
 TEST_CASE("rule corpus: every row's engine verdicts are the ones the corpus records",
           "[forms-engine][rules][corpus]") {
-    REQUIRE(ruleCorpus().rows.size() == 46);
+    REQUIRE(ruleCorpus().rows.size() == 54);
     std::size_t presentation = 0;
     for (auto const& row : ruleCorpus().rows) {
         RuleVerdict const verdict = runRuleRow(row);
@@ -227,7 +234,13 @@ TEST_CASE("rule corpus: the engine and allRulesSatisfied agree on every row", "[
         auto const* const typed = morph::test::rulecorpus::findAction(row.action);
         REQUIRE(typed != nullptr);
         INFO("row " << row.id);
-        CHECK(runRuleRow(row).ready == typed->satisfied(row.state));
+        RuleVerdict const verdict = runRuleRow(row);
+        CHECK(verdict.ready == typed->satisfied(row.state));
+        // The body the engine sends is what the server judges: decoded, it must satisfy the rules the engine did.
+        if (verdict.body.has_value()) {
+            INFO("body " << *verdict.body);
+            CHECK(typed->satisfiedByBody(*verdict.body));
+        }
     }
 }
 

@@ -31,6 +31,7 @@
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
@@ -92,7 +93,8 @@ struct Corpus {
             row.action = entry["action"].as<std::string>();
             row.ready = entry["ready"].get<bool>();
             for (const auto& [field, value] : entry["state"].get<glz::generic_u64::object_t>()) {
-                row.state.emplace(field, value.as<std::string>());
+                // `null` is a field typed into and then cleared.
+                row.state.emplace(field, value.is_null() ? std::nullopt : std::optional{value.as<std::string>()});
             }
             if (entry.contains("visible")) {
                 for (const auto& [field, value] : entry["visible"].get<glz::generic_u64::object_t>()) {

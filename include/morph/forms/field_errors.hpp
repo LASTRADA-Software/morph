@@ -27,7 +27,8 @@ namespace detail::field_errors {
 /// Whether a member is a required empty-capable field with no value.
 template <typename A, typename Member>
 [[nodiscard]] bool missing(A const& action, std::string_view name, Member const& member) {
-    if constexpr (EmptyCapableField<Member>) {
+    // A Blankable member is never required, as a std::optional one is not.
+    if constexpr (EmptyCapableField<Member> && !isBlankable<Member>) {
         bool const isComputed =
             detail::isComputedDestinationMember(action, static_cast<void const*>(std::addressof(member)));
         // A derived member is the model's to set: the dispatch path clears what a client sent for it.

@@ -1905,6 +1905,24 @@ jobs:
           fi
           echo "ok: $found"
 
+      # The ladder's rungs write some headers at build time, from add_custom_command (lims embeds its message
+      # catalogues into generated/i18n_data.hpp). Without them a rung source stops at 'file not found' and clang-tidy
+      # reports a clang-diagnostic-error on whatever line touched it. Building just those outputs runs the generators
+      # and nothing else; the check after it fails the step when the lims header is still missing.
+      - name: Generate the build-time headers the example sources include
+        run: |
+          cd build/clang-debug
+          mapfile -t headers < <(ninja -t targets all | sed -n 's|^\([^:]*/generated/[^:]*\.hpp\): CUSTOM_COMMAND$|\1|p')
+          if [ "${#headers[@]}" -gt 0 ]; then
+            ninja "${headers[@]}"
+          fi
+          found="$(find . -path '*/lims/generated/i18n_data.hpp' -print -quit)"
+          if [ -z "$found" ]; then
+            echo "::error::lims/generated/i18n_data.hpp is still missing; the lims screen sources cannot be analysed"
+            exit 1
+          fi
+          echo "ok: generated ${#headers[@]} header(s), including $found"
+
       - name: Run clang-tidy-diff on changed lines
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then

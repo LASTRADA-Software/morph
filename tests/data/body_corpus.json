@@ -398,7 +398,7 @@
           "text": ""
         }
       ],
-      "body": "{\"title\":\"t\",\"note\":\"\"}"
+      "body": "{\"title\":\"t\",\"note\":null}"
     },
     {
       "id": "blank-as/empty-never-edited",
@@ -420,7 +420,43 @@
       "offset": 0,
       "prefill": "{\"title\":\"t\",\"note\":\"\"}",
       "steps": [],
-      "body": "{\"title\":\"t\",\"note\":\"\"}"
+      "body": "{\"title\":\"t\",\"note\":null}"
+    },
+    {
+      "id": "blank-as/cleared-prefilled",
+      "schema": "{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\",\"x-order\":0},\"note\":{\"type\":[\"string\",\"null\"],\"x-order\":1,\"x-blankAs\":\"empty\"}},\"additionalProperties\":false,\"required\":[\"title\"]}",
+      "locale": "C",
+      "offset": 0,
+      "prefill": "{\"title\":\"t\",\"note\":null}",
+      "steps": [],
+      "body": "{\"title\":\"t\",\"note\":null}"
+    },
+    {
+      "id": "blank-as/cleared-only-member-of-object",
+      "schema": "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"x-order\":0},\"addr\":{\"type\":[\"object\",\"null\"],\"x-order\":1,\"properties\":{\"remark\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"x-blankAs\":\"empty\"},\"city\":{\"type\":[\"string\",\"null\"],\"x-order\":1}}},\"rows\":{\"type\":\"array\",\"x-order\":2,\"items\":{\"type\":\"object\",\"properties\":{\"remark\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"x-blankAs\":\"empty\"},\"n\":{\"type\":[\"integer\",\"null\"],\"x-order\":1}}}}},\"required\":[\"id\"]}",
+      "locale": "C",
+      "offset": 0,
+      "prefill": "{\"id\":7,\"addr\":{\"remark\":null}}",
+      "steps": [],
+      "body": "{\"id\":7,\"addr\":{\"remark\":null}}"
+    },
+    {
+      "id": "blank-as/cleared-in-object-and-row",
+      "schema": "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"x-order\":0},\"addr\":{\"type\":[\"object\",\"null\"],\"x-order\":1,\"properties\":{\"remark\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"x-blankAs\":\"empty\"},\"city\":{\"type\":[\"string\",\"null\"],\"x-order\":1}}},\"rows\":{\"type\":\"array\",\"x-order\":2,\"items\":{\"type\":\"object\",\"properties\":{\"remark\":{\"type\":[\"string\",\"null\"],\"x-order\":0,\"x-blankAs\":\"empty\"},\"n\":{\"type\":[\"integer\",\"null\"],\"x-order\":1}}}}},\"required\":[\"id\"]}",
+      "locale": "C",
+      "offset": 0,
+      "prefill": "{\"id\":7,\"addr\":{\"remark\":\"r\"},\"rows\":[{\"remark\":\"x\",\"n\":1}]}",
+      "steps": [
+        {
+          "field": "addr.remark",
+          "text": ""
+        },
+        {
+          "field": "rows[0].remark",
+          "text": ""
+        }
+      ],
+      "body": "{\"id\":7,\"addr\":{\"remark\":null},\"rows\":[{\"remark\":null,\"n\":1}]}"
     },
     {
       "id": "blank-as/omit",
