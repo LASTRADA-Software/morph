@@ -337,6 +337,48 @@ So `struct { std::string state; std::int32_t count; }` renders as
 `(count:i4,state:s)`, and renaming `state` to `stateCode` renders as
 `(count:i4,stateCode:s)` — a different digest.
 
+### Platform-width scalars are refused
+
+A tag built from `sizeof` is portable only for a type whose width is the same
+everywhere. Four scalar types are not, so a payload **never** holds them:
+
+| Type | Why | Refused | Use instead |
+|---|---|---|---|
+| `wchar_t` | 2 bytes and unsigned on Windows, 4 bytes and signed elsewhere | always | `char16_t`, `char32_t`, or a UTF-8 `std::string` |
+| `long double` | 8, 10 or 16 bytes | always | `double` |
+| `long` | 4 bytes on Windows and 32-bit targets, 8 elsewhere | where it is not 8 bytes | `std::int32_t` or `std::int64_t` |
+| `unsigned long` | as `long` | where it is not 8 bytes | `std::uint32_t` or `std::uint64_t` |
+
+- **The rule.** A payload whose rendering would reach one of these, as a
+  member, at any depth (inside an optional, a range, a map key or value, a
+  nested struct, a `PayloadShapeTag`'s inner shape), or as an enumeration's
+  underlying type, **must not** compile. `payloadShape` refuses it with a
+  `static_assert`, one per type, whose message names the type and the
+  fixed-width type to use; the instantiation trace names the payload and the
+  members that lead to it. Every registered action is fingerprinted, so the
+  refusal fires at `BRIDGE_REGISTER_ACTION`.
+- **Why `long` is refused only where it is not 8 bytes.** On LP64 Linux `long`
+  *is* `std::int64_t` (one type, two spellings), so no compile-time check
+  could refuse one and accept the other. Where `long` is 8 bytes it renders
+  `i8`, exactly as `std::int64_t` does everywhere; where it is not, the build
+  fails. A payload with a `long` member therefore renders `i8` on every build
+  that accepts it, and the Windows build is the one that rejects it. The same
+  holds for `unsigned long` and `u8`.
+- **What is not covered.** A type rendered as the opaque `x` is not
+  decomposed, so a platform-width scalar inside it (a `std::variant<long, …>`,
+  a custom codec with no declared inner shape) is neither rendered nor
+  refused. `std::size_t` is `unsigned long long` on Windows and
+  `unsigned long` (8 bytes) on 64-bit Linux and macOS: accepted on every
+  64-bit target, rendering `u8`.
+- **Tests.** `tests/compile_checks/payload_platform_width_refused.cpp` is
+  compiled at configure time once per type, each nested a different way, and
+  its outcome (refused with that type's diagnostic, accepted as 64 bits wide,
+  compiled, or failed otherwise) is recorded for
+  `tests/test_journal_payload_evolution.cpp`, which requires the refusal for
+  each type and checks in the rendering and fingerprint of a struct of the
+  fixed-width alternatives. Configure records rather than enforces, so the
+  tests also configure against a library without the refusal and fail there.
+
 ### Custom-codec types name themselves
 
 A type carrying its own `glz::meta` has no reflected members to decompose, so
@@ -863,6 +905,9 @@ the seam, not the policy).
   active file at the original path. On the owner, where every `append()`
   runs too, so no append is ever split across the sealed and the new active
   file.
+- **Dedup across it.** The keys of the sealed segment stay deduplicated until
+  the next `rotate()`, kept in the carried-keys file so a reopen agrees; see
+  [Sink-side dedup](#sink-side-dedup), "The dedup horizon of `FileActionLog`".
 - **`entries()` is unchanged.** It keeps reading only the (now-empty, then
   regrowing) active file. Sealed segments are immutable history the host reads
   directly — e.g. by opening its own `FileActionLog` on the sealed path, or
@@ -1342,6 +1387,44 @@ opening an existing file whose *interior* is corrupted throws
 `SerializationError` from the constructor itself (a malformed *trailing* line is
 still tolerated, matching `entries()`).
 
+**The dedup horizon of `FileActionLog`.** A key does not stay deduplicated
+forever: its horizon is counted in `rotate()` calls, and is
+`FileActionLog::kDedupHorizonRotations`, **1**.
+
+- A key is deduplicated from the `append()` that recorded it while its entry
+  is in the active file, and through the first `rotate()` after it, which seals that
+  entry: the bound is inclusive. A duplicate appended after one `rotate()` is
+  refused, as one appended before it is.
+- One past the bound, after the second `rotate()`, the key is forgotten: a
+  duplicate appended then is written, as a new entry, to the active file.
+- A `rotate()` with no new entries still counts, so keys carried by the
+  previous rotation are dropped by it.
+- **Reopening agrees with the running instance.** `rotate()` writes the keys of
+  the segment it seals to the **carried-keys file**,
+  `FileActionLog::carriedKeysPath(path)` (the active path with `.keys`
+  appended), as one JSON array of strings, replacing the keys the previous
+  rotation carried; with no keys it removes the file. The constructor reads it
+  beside the active file's own entries, so a reopen after any sequence of
+  rotations rebuilds exactly the set the instance had. A carried-keys file that
+  is not a JSON array of strings refuses the open with `SerializationError`, as
+  interior corruption of the active file does; one that exists but cannot be
+  read refuses it with `std::runtime_error`, never opening as if no keys were
+  carried. An absent carried-keys file carries no keys.
+- **Failure.** The carried-keys file is written to `<path>.keys.tmp`, fsynced
+  and renamed over the old one, after the pre-rotation flush and before the
+  active file is closed and renamed. A failure there throws from `rotate()`
+  with nothing rotated: the active file, the dedup set and the old carried-keys
+  file are as before. A crash between it and the segment's rename leaves the
+  new carried-keys file beside the unrotated active file, whose own entries
+  hold the same keys: the keys carried before are forgotten one rotation early,
+  and nothing written is lost. If the segment's rename then fails, `rotate()`
+  writes the previous carried keys back (logging, not throwing, if that fails
+  too) and throws as before.
+- **What it does not do.** The sealed segments are not read: their location is
+  the host's. A host that needs a longer horizon keeps an idempotency record of
+  its own (the outbox's `markRelayed` is one: a row marked relayed is never
+  drained again).
+
 `SessionLog::append` deliberately does **not** dedup — its documented contract
 is full fidelity, nothing coalesced or dropped (see `undoLast()`). Wire
 `OutboxRelay::sink` to `InMemoryActionLog`, `FileActionLog`, or a custom
@@ -1387,7 +1470,9 @@ flush complete, a crash between them leaves the row still "unrelayed" in the
 model's store; the next `relay()` call re-drains and re-appends it, and the
 sink's `idempotencyKey` dedup makes that re-append a no-op — the row is marked
 relayed exactly once from the outbox table's perspective, and stored exactly
-once in the sink. This is at-least-once-plus-dedup, not two-phase commit: `sink`
+once in the sink, provided the re-relay comes within the sink's dedup horizon
+(for `FileActionLog`, before the second `rotate()` after the first append; see
+[Sink-side dedup](#sink-side-dedup)). This is at-least-once-plus-dedup, not two-phase commit: `sink`
 and the model's own store are never committed as a single distributed
 transaction. A crash *before* the model's own outbox-row insert ever committed
 means `drainOutbox()` never reports the row in the first place — neither the

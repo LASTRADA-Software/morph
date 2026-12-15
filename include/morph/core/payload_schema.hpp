@@ -80,6 +80,38 @@ inline constexpr std::string_view kOpaqueShapeTag = "x";
 template <typename T>
 [[nodiscard]] std::string payloadShape(int depth);
 
+/// @brief The scalar a payload type stores: the underlying type of an enumeration, the type itself otherwise.
+/// @tparam T Type under test.
+template <typename T, bool = std::is_enum_v<T>>
+struct PayloadScalar {
+    /// @brief The stored scalar.
+    using type = T;
+};
+
+/// @brief Specialisation for an enumeration: its underlying type.
+/// @tparam T Enumeration type.
+template <typename T>
+struct PayloadScalar<T, true> {
+    /// @brief The stored scalar.
+    using type = std::underlying_type_t<T>;
+};
+
+/// @brief Whether a payload holding @p T would fingerprint differently between platforms.
+///
+/// `wchar_t` (2 bytes and unsigned on Windows, 4 bytes and signed elsewhere) and `long double` (8, 10 or 16 bytes)
+/// differ everywhere, and are always refused. `long` and `unsigned long` are 4 bytes on Windows and on 32-bit
+/// targets and 8 bytes elsewhere; they are refused where they are not 8 bytes, and accepted where they are, because
+/// there they render `i8`/`u8` exactly as `std::int64_t`/`std::uint64_t` do (on LP64 Linux they *are* those types,
+/// so they could not be told apart anyway). Every build that accepts them therefore renders them alike. An
+/// enumeration is judged by its underlying type.
+/// @tparam T Type under test.
+template <typename T>
+inline constexpr bool kPlatformWidthPayloadScalar = [] {
+    using S = PayloadScalar<std::remove_cv_t<T>>::type;
+    return std::is_same_v<S, wchar_t> || std::is_same_v<S, long double> ||
+           ((std::is_same_v<S, long> || std::is_same_v<S, unsigned long>) && sizeof(S) != sizeof(std::int64_t));
+}();
+
 /// @brief Trait detecting `std::optional<T>` exactly (not "nullable in general").
 /// @tparam T Type under test.
 template <typename T>
@@ -154,6 +186,13 @@ template <typename T>
 /// different compilers, standard libraries, or platforms render an unchanged
 /// struct identically.
 ///
+/// That holds because the scalars whose width differs between platforms are
+/// refused: a payload holding `long`, `unsigned long`, `wchar_t` or
+/// `long double`, at any depth or as an enumeration's underlying type, does
+/// not compile wherever its width differs from the one every accepting build
+/// renders (see `kPlatformWidthPayloadScalar`). The diagnostic names the
+/// type and the fixed-width type to use instead.
+///
 /// A declared `PayloadShapeTag` is consulted *first*, before any structural
 /// case. A custom-codec type that Glaze can also reflect over would otherwise
 /// be decomposed into members its codec never reads or writes, describing a
@@ -168,6 +207,20 @@ template <typename T>
 template <typename T>
 [[nodiscard]] std::string payloadShape(int depth) {
     using U = std::remove_cvref_t<T>;
+    // One assertion per type, so the diagnostic names the one the payload holds. The instantiation trace above it
+    // names the payload and the members that lead to it.
+    using S = PayloadScalar<U>::type;
+    static_assert(!kPlatformWidthPayloadScalar<U> || !std::is_same_v<S, long>,
+                  "journal payload holds `long`, which is not 64 bits wide here and is elsewhere; use std::int32_t "
+                  "or std::int64_t");
+    static_assert(!kPlatformWidthPayloadScalar<U> || !std::is_same_v<S, unsigned long>,
+                  "journal payload holds `unsigned long`, which is not 64 bits wide here and is elsewhere; use "
+                  "std::uint32_t or std::uint64_t");
+    static_assert(!std::is_same_v<S, wchar_t>,
+                  "journal payload holds `wchar_t`, whose width and signedness differ between platforms; use "
+                  "char16_t, char32_t or a UTF-8 std::string");
+    static_assert(!std::is_same_v<S, long double>,
+                  "journal payload holds `long double`, whose width differs between platforms; use double");
     if (depth > kPayloadShapeMaxDepth) {
         return std::string{kOpaqueShapeTag};
     }

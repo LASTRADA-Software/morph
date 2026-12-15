@@ -112,6 +112,8 @@ async::Completion<TableViews::Result> TableViews::start(table::ViewsPart part, t
                                                         .operation = std::move(operation),
                                                         .promise = std::move(promise),
                                                         .retried = false,
+                                                        .fellBack = false,
+                                                        .sentExpected = {},
                                                         .upsert = std::move(upsert)});
     Part const& held = partIn(*_held, part);
     attempt(saving, held.revision.value_or(std::string{table::kNoDocument}));
@@ -136,6 +138,7 @@ void TableViews::attempt(std::shared_ptr<Saving> const& saving, std::string expe
     }
     table::ITableStateStore& store = saving->held->states->store();
     std::string json = table::writeViews(*applied, saving->part);
+    saving->sentExpected = expected;
     auto sent = saving->part == table::ViewsPart::Own
                     ? store.save(part.key, json, std::move(expected))
                     : store.publish(part.key, saving->operation, std::move(expected));
@@ -159,13 +162,20 @@ void TableViews::answered(std::shared_ptr<Saving> const& saving, table::ViewsDoc
             saving->promise.resolve(Result{});
             return;
         case table::SaveOutcome::Conflict:
-            if (saving->retried) {
-                saving->promise.resolve(
-                    Result{std::unexpected(failed(saving->part, "another window changed them at the same time"))});
+            if (!saving->retried) {
+                saving->retried = true;
+                reload(saving);
                 return;
             }
-            saving->retried = true;
-            reload(saving);
+            // A second Conflict over a save that asked for nothing stored is either a third writer, which the reload
+            // finds, or a store that does not honour kNoDocument, which the empty `expected` after it gets past.
+            if (!saving->fellBack && saving->sentExpected == table::kNoDocument) {
+                saving->fellBack = true;
+                reload(saving);
+                return;
+            }
+            saving->promise.resolve(
+                Result{std::unexpected(failed(saving->part, "another window changed them at the same time"))});
             return;
         case table::SaveOutcome::Refused:
         default:
@@ -188,7 +198,11 @@ void TableViews::reload(std::shared_ptr<Saving> const& saving) {
             if (stored) {
                 saving->held->states->keep(reread.key, *stored);
             }
-            attempt(saving, stored ? stored->revision : std::string{});
+            if (stored) {
+                attempt(saving, stored->revision);
+            } else {
+                attempt(saving, saving->fellBack ? std::string{} : std::string{table::kNoDocument});
+            }
         })
         .onError([saving](std::exception_ptr const& error) {
             saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(error)))});

@@ -1526,7 +1526,8 @@ TEST_CASE("views: a screen's state, views and shared parts load in one call, and
     CHECK(std::ranges::none_of(privateStore.calls, [](StoreCall const& call) { return call.part == "shared"; }));
 }
 
-// Mutation: the retry after a Conflict resending kNoDocument (the second Conflict reports the views unsaved).
+// Mutation: the second Conflict over nothing reporting the views unsaved rather than falling back to an empty
+// `expected`.
 TEST_CASE("views: a store that ignores kNoDocument still saves the first view", "[ui][table][state]") {
     RowsFixture h;
     LiteralTableStateStore store{h.owner};
@@ -1535,8 +1536,9 @@ TEST_CASE("views: a store that ignores kNoDocument still saves the first view", 
     REQUIRE(settled(h, views.load()).has_value());
     std::size_t const before = store.calls.size();
     CHECK(settled(h, views.change(table::AddView{viewNamed("A")})).has_value());
-    CHECK(callsOf(store.calls, "views", before) ==
-          std::vector<std::string>{"save expected=- Conflict", "load", "save expected= Saved"});
+    CHECK(callsOf(store.calls, "views", before) == std::vector<std::string>{"save expected=- Conflict", "load",
+                                                                            "save expected=- Conflict", "load",
+                                                                            "save expected= Saved"});
     CHECK(store.calls.at(before).revision.empty());  // the conflict over nothing names ""
     CHECK(viewNames(store.stored("views")) == std::vector<std::string>{"A"});
     CHECK(views.own().views.size() == 1);

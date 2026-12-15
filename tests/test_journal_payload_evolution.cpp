@@ -748,3 +748,53 @@ TEST_CASE("payloadFingerprint: the scheme prefix marks the rendering change, so 
     REQUIRE(morph::model::kPayloadFingerprintScheme == 2);
     REQUIRE(payloadFingerprint<PESpecialFields>().substr(0, 2) == "2:");
 }
+
+// ── Platform-width scalars are refused ───────────────────────────────────────
+//
+// Spec rule: a payload never holds `wchar_t` or `long double`, nor a `long` or `unsigned long` that is not 64 bits
+// wide, directly, nested, or as an enumeration's underlying type, because the fingerprint would differ between the
+// platforms morph builds on. `payloadShape` refuses them with a `static_assert`, so the refusal is observed by
+// compiling: tests/CMakeLists.txt compiles compile_checks/payload_platform_width_refused.cpp at configure time, once
+// per type, and records each outcome here as MORPH_PAYLOAD_WIDTH_PROBE_<n>.
+
+#ifndef MORPH_PAYLOAD_WIDTH_PROBE_1
+#error "MORPH_PAYLOAD_WIDTH_PROBE_<n> come from the payload shape probe in tests/CMakeLists.txt"
+#endif
+
+TEST_CASE("payload shape: a payload holding a platform-width scalar does not compile",
+          "[journal][payload_evolution]") {
+    // `refused`: the compile failed with the diagnostic naming that type. `64-bit here`: the type is 64 bits wide on
+    // this platform and accepted, rendering as `std::int64_t` does. `compiled`: the refusal is missing.
+    std::string_view const longProbe = MORPH_PAYLOAD_WIDTH_PROBE_1;          // std::optional<std::vector<long>>
+    std::string_view const unsignedLongProbe = MORPH_PAYLOAD_WIDTH_PROBE_2;  // std::map value
+    std::string_view const wcharEnumProbe = MORPH_PAYLOAD_WIDTH_PROBE_3;     // enum class : wchar_t
+    std::string_view const longDoubleProbe = MORPH_PAYLOAD_WIDTH_PROBE_4;    // member of a vector element
+    CHECK(longProbe == (sizeof(long) == 8 ? "64-bit here" : "refused"));
+    CHECK(unsignedLongProbe == (sizeof(unsigned long) == 8 ? "64-bit here" : "refused"));
+#ifdef _WIN32
+    // LLP64: `long` is 4 bytes, so Windows is the platform that refuses it.
+    CHECK(longProbe == "refused");
+    CHECK(unsignedLongProbe == "refused");
+#endif
+    CHECK(wcharEnumProbe == "refused");
+    CHECK(longDoubleProbe == "refused");
+}
+
+// NOLINTNEXTLINE(performance-enum-size): the 64-bit fixed-width base is what this enumeration tests
+enum class PEFixedEnum : std::int64_t { first };
+
+struct PEFixedWidthMembers {
+    std::int64_t whole = 0;
+    std::uint64_t count = 0;
+    char32_t letter = U'a';
+    double amount = 0.0;
+    std::optional<std::vector<std::int32_t>> nested;
+    PEFixedEnum kind = PEFixedEnum::first;
+};
+
+TEST_CASE("payload shape: the fixed-width alternatives render the same on every platform",
+          "[journal][payload_evolution]") {
+    // Checked in rather than computed, so a platform that renders these differently fails here.
+    CHECK(payloadShapeString<PEFixedWidthMembers>() == "(amount:f8,count:u8,kind:e8,letter:u4,nested:?[i4],whole:i8)");
+    CHECK(payloadFingerprint<PEFixedWidthMembers>() == "2:0d77b0898f3f69db");
+}

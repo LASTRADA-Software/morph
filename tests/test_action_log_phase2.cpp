@@ -6,14 +6,18 @@
 // gap. (Phase 3, a Kafka-shaped sink, was dropped for now.)
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
@@ -602,6 +606,336 @@ TEST_CASE("FileActionLog::rotate: promotes unflushed idempotencyKeys into durabl
     auto sealedEntries = sealedReader.entries();
     REQUIRE(sealedEntries.size() == 1);
     REQUIRE(sealedEntries[0].idempotencyKey == "row-1");
+}
+
+// ── Dedup across rotate(): the horizon ──────────────────────────────────────
+//
+// Spec rule: a key is deduplicated from its append through the first rotate() after it, and not past the second
+// (kDedupHorizonRotations == 1), and a reopen rebuilds the same set: from the active file, plus the keys the last
+// rotate() carried forward in carriedKeysPath(). Each case runs in process and across a reopen, so the two cannot
+// drift apart.
+
+namespace {
+
+/// Removes the carried-keys file beside an active path, and its staging file, on scope exit.
+struct CarriedKeysCleanup {
+    // Every path is built here, so the destructor only calls the error_code overload of remove, which does not throw.
+    std::filesystem::path carried;
+    std::filesystem::path staged;
+    /// A directory a test may create inside a directory at `carried`, to make that path unreplaceable.
+    std::filesystem::path blocker;
+    explicit CarriedKeysCleanup(std::filesystem::path const& active)
+        : carried{FileActionLog::carriedKeysPath(active)},
+          staged{std::filesystem::path{carried} += ".tmp"},
+          blocker{carried / "occupied"} {}
+    ~CarriedKeysCleanup() {
+        std::error_code ignored;
+        std::filesystem::remove(blocker, ignored);
+        std::filesystem::remove(carried, ignored);
+        std::filesystem::remove(staged, ignored);
+    }
+    CarriedKeysCleanup(const CarriedKeysCleanup&) = delete;
+    CarriedKeysCleanup& operator=(const CarriedKeysCleanup&) = delete;
+    CarriedKeysCleanup(CarriedKeysCleanup&&) = delete;
+    CarriedKeysCleanup& operator=(CarriedKeysCleanup&&) = delete;
+};
+
+LogEntry rowWithKey(std::string key) {
+    auto entry = makeEntry("P2_Model", "acct-1", "P2_Deposit", "{}", "10");
+    entry.idempotencyKey = std::move(key);
+    return entry;
+}
+
+/// Appends @p key and flushes; true when the entry reached the active file, false when it was deduplicated.
+bool appendKey(FileActionLog& log, std::string const& key) {
+    auto const before = log.entries().size();
+    log.append(rowWithKey(key));
+    log.flush();
+    return log.entries().size() == before + 1;
+}
+
+std::string readBytes(std::filesystem::path const& path) {
+    std::ifstream input{path, std::ios::binary};
+    REQUIRE(input);
+    return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+}
+
+/// The step of writing the staged carried-keys file that fails.
+enum class CarriedWriteFault : std::uint8_t { Open, Write, Flush, Sync };
+
+/// Real I/O, except that while `*armed` is set, @p fault fails on the staged carried-keys file and nowhere else.
+morph::core::FileIoOps carriedWriteFaultOps(CarriedWriteFault fault, std::shared_ptr<bool> const& armed) {
+    auto staged = std::make_shared<std::FILE*>(nullptr);
+    morph::core::FileIoOps const realOps;
+    morph::core::FileIoOps ioOps;
+    auto const failsOn = [fault, armed, staged](CarriedWriteFault step, std::FILE* file) {
+        return *armed && fault == step && file == *staged;
+    };
+    ioOps.fopen = [realOps, fault, armed, staged](const std::string& path, const char* mode) -> std::FILE* {
+        bool const isStaged = *armed && path.ends_with(".keys.tmp");
+        if (isStaged && fault == CarriedWriteFault::Open) {
+            return nullptr;
+        }
+        std::FILE* const handle = realOps.fopen(path, mode);
+        if (isStaged) {
+            *staged = handle;
+        }
+        return handle;
+    };
+    ioOps.fwrite = [realOps, failsOn](const void* buffer, std::size_t size, std::FILE* file) -> std::size_t {
+        return failsOn(CarriedWriteFault::Write, file) ? 0 : realOps.fwrite(buffer, size, file);
+    };
+    ioOps.fflush = [realOps, failsOn](std::FILE* file) {
+        return failsOn(CarriedWriteFault::Flush, file) ? EOF : realOps.fflush(file);
+    };
+    ioOps.fsync = [realOps, failsOn](std::FILE* file) {
+        return failsOn(CarriedWriteFault::Sync, file) ? -1 : realOps.fsync(file);
+    };
+    return ioOps;
+}
+
+}  // namespace
+
+TEST_CASE("FileActionLog: the dedup horizon is one rotate()", "[action_log][phase2][file][rotate]") {
+    STATIC_REQUIRE(FileActionLog::kDedupHorizonRotations == 1);
+}
+
+TEST_CASE("FileActionLog: a duplicate after one rotate() is refused, in process and after a reopen",
+          "[action_log][phase2][file][rotate]") {
+    TempFile const active{"horizon_inside_active"};
+    TempFile const sealed{"horizon_inside_sealed"};
+    CarriedKeysCleanup const cleanup{active.path};
+    {
+        FileActionLog log{morph::testing::storageOwner(), active.path};
+        REQUIRE(appendKey(log, "row-1"));
+        log.rotate(sealed.path);
+        CHECK_FALSE(appendKey(log, "row-1"));
+    }
+    FileActionLog reopened{morph::testing::storageOwner(), active.path};
+    CHECK_FALSE(appendKey(reopened, "row-1"));
+    CHECK(reopened.entries().empty());
+}
+
+TEST_CASE("FileActionLog: a duplicate after two rotate()s is written, in process and after a reopen",
+          "[action_log][phase2][file][rotate]") {
+    TempFile const active{"horizon_past_active"};
+    TempFile const sealedFirst{"horizon_past_sealed1"};
+    TempFile const sealedSecond{"horizon_past_sealed2"};
+    CarriedKeysCleanup const cleanup{active.path};
+
+    SECTION("in process") {
+        FileActionLog log{morph::testing::storageOwner(), active.path};
+        REQUIRE(appendKey(log, "row-1"));
+        log.rotate(sealedFirst.path);
+        log.rotate(sealedSecond.path);
+        CHECK(appendKey(log, "row-1"));
+    }
+    SECTION("after a reopen") {
+        {
+            FileActionLog log{morph::testing::storageOwner(), active.path};
+            REQUIRE(appendKey(log, "row-1"));
+            log.rotate(sealedFirst.path);
+            log.rotate(sealedSecond.path);
+        }
+        FileActionLog reopened{morph::testing::storageOwner(), active.path};
+        CHECK(appendKey(reopened, "row-1"));
+    }
+}
+
+TEST_CASE("FileActionLog: a reopen after rotate() rebuilds the same dedup set", "[action_log][phase2][file][rotate]") {
+    TempFile const active{"horizon_rebuild_active"};
+    TempFile const sealedFirst{"horizon_rebuild_sealed1"};
+    TempFile const sealedSecond{"horizon_rebuild_sealed2"};
+    CarriedKeysCleanup const cleanup{active.path};
+    {
+        FileActionLog log{morph::testing::storageOwner(), active.path};
+        REQUIRE(appendKey(log, "expired"));
+        log.rotate(sealedFirst.path);
+        REQUIRE(appendKey(log, "carried"));
+        log.rotate(sealedSecond.path);
+        REQUIRE(appendKey(log, "active"));
+    }
+    // One instance per key: an accepted probe would otherwise add its key to the set the next probe reads.
+    struct Probe {
+        std::string key;
+        bool deduplicated = false;
+    };
+    for (Probe const& probe :
+         std::array{Probe{.key = "expired", .deduplicated = false}, Probe{.key = "carried", .deduplicated = true},
+                    Probe{.key = "active", .deduplicated = true}}) {
+        INFO(probe.key);
+        TempFile const copy{"horizon_rebuild_copy_" + probe.key};
+        CarriedKeysCleanup const copyCleanup{copy.path};
+        std::filesystem::copy_file(active.path, copy.path);
+        std::filesystem::copy_file(FileActionLog::carriedKeysPath(active.path),
+                                   FileActionLog::carriedKeysPath(copy.path));
+        FileActionLog reopened{morph::testing::storageOwner(), copy.path};
+        CHECK(appendKey(reopened, probe.key) != probe.deduplicated);
+    }
+}
+
+TEST_CASE("FileActionLog::rotate: a carried-keys write that fails leaves the log unrotated",
+          "[action_log][phase2][file][rotate][fault-injection]") {
+    auto const fault =
+        GENERATE(CarriedWriteFault::Open, CarriedWriteFault::Write, CarriedWriteFault::Flush, CarriedWriteFault::Sync);
+    INFO("fault " << static_cast<int>(fault));
+    TempFile const active{"horizon_fail_write_active"};
+    TempFile const sealedFirst{"horizon_fail_write_sealed1"};
+    TempFile const sealedSecond{"horizon_fail_write_sealed2"};
+    CarriedKeysCleanup const cleanup{active.path};
+    auto const armed = std::make_shared<bool>(false);
+    {
+        FileActionLog log{morph::testing::storageOwner(), active.path, carriedWriteFaultOps(fault, armed)};
+        REQUIRE(appendKey(log, "carried"));
+        log.rotate(sealedFirst.path);
+        REQUIRE(appendKey(log, "active"));
+        auto const carriedBefore = readBytes(cleanup.carried);
+
+        *armed = true;
+        REQUIRE_THROWS_AS(log.rotate(sealedSecond.path), std::runtime_error);
+        *armed = false;
+        // Not rotated: the active file keeps its entry, nothing was sealed, the previous carried-keys file holds what
+        // it held, no staged file is left behind, and both keys are still deduplicated.
+        CHECK_FALSE(std::filesystem::exists(sealedSecond.path));
+        CHECK(readBytes(cleanup.carried) == carriedBefore);
+        CHECK_FALSE(std::filesystem::exists(cleanup.staged));
+        CHECK(log.entries().size() == 1);
+        CHECK_FALSE(appendKey(log, "carried"));
+        CHECK_FALSE(appendKey(log, "active"));
+    }
+    // The previous carried-keys file is untouched, so a reopen agrees.
+    FileActionLog reopened{morph::testing::storageOwner(), active.path};
+    CHECK_FALSE(appendKey(reopened, "carried"));
+    CHECK_FALSE(appendKey(reopened, "active"));
+}
+
+TEST_CASE("FileActionLog::rotate: a failed rename keeps the previously carried keys on disk",
+          "[action_log][phase2][file][rotate]") {
+    TempFile const active{"horizon_fail_rename_active"};
+    TempFile const sealed{"horizon_fail_rename_sealed"};
+    CarriedKeysCleanup const cleanup{active.path};
+    {
+        FileActionLog log{morph::testing::storageOwner(), active.path};
+        REQUIRE(appendKey(log, "carried"));
+        log.rotate(sealed.path);
+        REQUIRE(appendKey(log, "active"));
+        REQUIRE_THROWS_AS(log.rotate(std::filesystem::path{"/no/such/directory/at/all/sealed.ndjson"}),
+                          std::runtime_error);
+        CHECK_FALSE(appendKey(log, "carried"));
+    }
+    FileActionLog reopened{morph::testing::storageOwner(), active.path};
+    CHECK_FALSE(appendKey(reopened, "carried"));
+    CHECK_FALSE(appendKey(reopened, "active"));
+}
+
+TEST_CASE("FileActionLog: a malformed carried-keys file refuses to open", "[action_log][phase2][file][rotate]") {
+    TempFile const active{"horizon_malformed_active"};
+    CarriedKeysCleanup const cleanup{active.path};
+    {
+        std::ofstream out{FileActionLog::carriedKeysPath(active.path)};
+        out << R"({"not":"an array"})";
+    }
+    REQUIRE_THROWS_AS(FileActionLog(morph::testing::storageOwner(), active.path), morph::journal::SerializationError);
+}
+
+TEST_CASE("FileActionLog::rotate: a carried-keys file that cannot be replaced or removed leaves the log unrotated",
+          "[action_log][phase2][file][rotate]") {
+    TempFile const active{"horizon_blocked_active"};
+    TempFile const sealedFirst{"horizon_blocked_sealed1"};
+    TempFile const sealedSecond{"horizon_blocked_sealed2"};
+    CarriedKeysCleanup const cleanup{active.path};
+    FileActionLog log{morph::testing::storageOwner(), active.path};
+    REQUIRE(appendKey(log, "carried"));
+    log.rotate(sealedFirst.path);
+    std::size_t activeEntries = 0;
+    SECTION("replaced, when the segment being sealed has keys") {
+        REQUIRE(appendKey(log, "active"));
+        activeEntries = 1;
+    }
+    SECTION("removed, when it has none") {}
+    // A non-empty directory where the file is: neither a rename over it nor a remove of it can succeed.
+    std::filesystem::remove(cleanup.carried);
+    std::filesystem::create_directories(cleanup.blocker);
+
+    REQUIRE_THROWS_WITH(log.rotate(sealedSecond.path), Catch::Matchers::ContainsSubstring(cleanup.carried.string()));
+    CHECK_FALSE(std::filesystem::exists(sealedSecond.path));
+    CHECK_FALSE(std::filesystem::exists(cleanup.staged));
+    CHECK(std::filesystem::is_directory(cleanup.blocker));
+    CHECK(log.entries().size() == activeEntries);
+    CHECK_FALSE(appendKey(log, "carried"));
+}
+
+TEST_CASE("FileActionLog: a carried-keys file that cannot be read refuses to open",
+          "[action_log][phase2][file][rotate][fault-injection]") {
+    TempFile const active{"horizon_unreadable_active"};
+    TempFile const sealed{"horizon_unreadable_sealed"};
+    CarriedKeysCleanup const cleanup{active.path};
+    {
+        FileActionLog log{morph::testing::storageOwner(), active.path};
+        REQUIRE(appendKey(log, "carried"));
+        log.rotate(sealed.path);
+    }
+    morph::core::FileIoOps ioOps;
+    morph::core::FileIoOps const realOps;
+    ioOps.canOpenForRead = [realOps](const std::filesystem::path& path) {
+        return !path.string().ends_with(".keys") && realOps.canOpenForRead(path);
+    };
+    // Refused, not opened as if no keys were carried.
+    REQUIRE_THROWS_WITH(FileActionLog(morph::testing::storageOwner(), active.path, ioOps),
+                        Catch::Matchers::ContainsSubstring("cannot read " + cleanup.carried.string()));
+    // The refusal changed nothing: once the file can be read, it opens with the key still carried.
+    FileActionLog reopened{morph::testing::storageOwner(), active.path};
+    CHECK_FALSE(appendKey(reopened, "carried"));
+}
+
+TEST_CASE("FileActionLog: with no carried-keys file, a reopen deduplicates the active file's keys alone",
+          "[action_log][phase2][file][rotate]") {
+    TempFile const active{"horizon_absent_active"};
+    CarriedKeysCleanup const cleanup{active.path};
+    {
+        FileActionLog log{morph::testing::storageOwner(), active.path};
+        REQUIRE(appendKey(log, "active"));
+    }
+    REQUIRE_FALSE(std::filesystem::exists(cleanup.carried));
+    FileActionLog reopened{morph::testing::storageOwner(), active.path};
+    CHECK_FALSE(appendKey(reopened, "active"));
+    CHECK(appendKey(reopened, "new"));
+}
+
+TEST_CASE("FileActionLog::rotate: a failed rename whose carried-keys write-back also fails still reopens the log",
+          "[action_log][phase2][file][rotate][fault-injection]") {
+    TempFile const active{"horizon_fail_writeback_active"};
+    TempFile const sealed{"horizon_fail_writeback_sealed"};
+    CarriedKeysCleanup const cleanup{active.path};
+    // The third staged open is the write-back: the first two are the two rotate()s' own writes.
+    auto const stagedOpens = std::make_shared<int>(0);
+    morph::core::FileIoOps ioOps;
+    morph::core::FileIoOps const realOps;
+    ioOps.fopen = [stagedOpens, realOps](const std::string& path, const char* mode) -> std::FILE* {
+        if (path.ends_with(".keys.tmp") && ++*stagedOpens == 3) {
+            return nullptr;
+        }
+        return realOps.fopen(path, mode);
+    };
+    {
+        FileActionLog log{morph::testing::storageOwner(), active.path, ioOps};
+        REQUIRE(appendKey(log, "carried"));
+        log.rotate(sealed.path);
+        REQUIRE(appendKey(log, "active"));
+        // The rename's failure is what is reported; the write-back's is logged.
+        REQUIRE_THROWS_WITH(log.rotate(std::filesystem::path{"/no/such/directory/at/all/sealed.ndjson"}),
+                            Catch::Matchers::ContainsSubstring("failed to rename"));
+        REQUIRE(*stagedOpens == 3);
+        // The instance still has its active file open and both keys in its set.
+        CHECK(log.entries().size() == 1);
+        CHECK_FALSE(appendKey(log, "carried"));
+        CHECK_FALSE(appendKey(log, "active"));
+    }
+    // On disk the carried-keys file now holds the active file's keys, as after a crash between the carried-keys write
+    // and the rename: a reopen forgets the previously carried key one rotation early, and keeps the active one.
+    FileActionLog reopened{morph::testing::storageOwner(), active.path};
+    CHECK_FALSE(appendKey(reopened, "active"));
+    CHECK(appendKey(reopened, "carried"));
 }
 
 // ── FileIoOps fault injection ─────────────────────────────────────────────

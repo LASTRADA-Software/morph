@@ -424,6 +424,69 @@ TEST_CASE("Rational::fromFloat::NegativeOverflow", "[rational]") {
     CHECK(justPastNegative.error() == RationalError::Overflow);
 }
 
+// Spec rule: fromFloat rounds the floating-point value's exact binary value, half away from zero, so the result is
+// the same on every platform. The inputs are decimal ties whose double lies just below or just above the tie; the
+// expected values are checked in, because scaling in a wider or narrower intermediate type moves them.
+TEST_CASE("Rational::fromFloat rounds the exact binary value on every platform", "[rational]") {
+    struct Case {
+        double input;
+        std::uint32_t places;
+        std::int64_t numerator;
+        std::int64_t denominator;
+    };
+    // 0.695 is 0.69499999999999995115..., 0.015 is 0.01499999999999999944..., 1.115 is 1.11499999999999999112...,
+    // 0.285 is 0.28499999999999997558..., 1.005 is 1.00499999999999989342...
+    auto const cases = std::array{
+        Case{.input = 0.695, .places = 2, .numerator = 69, .denominator = 100},
+        Case{.input = 0.015, .places = 2, .numerator = 1, .denominator = 100},
+        Case{.input = 1.115, .places = 2, .numerator = 111, .denominator = 100},
+        Case{.input = 0.285, .places = 2, .numerator = 7, .denominator = 25},
+        Case{.input = 1.005, .places = 2, .numerator = 1, .denominator = 1},
+        Case{.input = -0.695, .places = 2, .numerator = -69, .denominator = 100},
+        // These hold only if the product with 10^places is not rounded first: rounding it to a 64-bit or a 53-bit
+        // significand moves it by more than its distance to the tie (at 5 places) or to the right integer (at 18).
+        // 0.049685 is 0.04968499999999999999777..., 434.535145 is 434.53514499999999998181..., 8.736997504447686 is
+        // 8.73699750444768596935..., 9.22337203685477 is 9.22337203685476936243...
+        Case{.input = 0.049685, .places = 5, .numerator = 621, .denominator = 12500},
+        Case{.input = -0.049685, .places = 5, .numerator = -621, .denominator = 12500},
+        Case{.input = 434.535145, .places = 5, .numerator = 21726757, .denominator = 50000},
+        Case{.input = 8.736997504447686,
+             .places = 18,
+             .numerator = 8736997504447685969,
+             .denominator = 1000000000000000000},
+        Case{.input = 9.22337203685477,
+             .places = 18,
+             .numerator = 4611686018427384681,
+             .denominator = 500000000000000000},
+        // Exact binary ties round half away from zero.
+        Case{.input = 0.125, .places = 2, .numerator = 13, .denominator = 100},
+        Case{.input = -0.125, .places = 2, .numerator = -13, .denominator = 100},
+        Case{.input = 2.5, .places = 0, .numerator = 3, .denominator = 1},
+        Case{.input = -2.5, .places = 0, .numerator = -3, .denominator = 1},
+    };
+    for (Case const& sample : cases) {
+        CAPTURE(sample.input, sample.places);
+        auto const lifted = Rational::fromFloat(sample.input, DecimalPlaces{sample.places});
+        REQUIRE(lifted.has_value());
+        CHECK(lifted->numerator == sample.numerator);
+        CHECK(lifted->denominator == sample.denominator);
+    }
+
+    // The float overload rounds the float's own exact value: 0.695F is 0.69499999284744262695...
+    auto const fromSingle = Rational::fromFloat(0.695F, dp2);
+    REQUIRE(fromSingle.has_value());
+    CHECK(*fromSingle == Rational{Numerator{69}, Denominator{100}, dp2});
+}
+
+// Spec rule: fromFloat and roundToDecimalPlaces agree on the same exact value.
+TEST_CASE("Rational::fromFloat agrees with roundToDecimalPlaces on the double's exact value", "[rational]") {
+    // 0.695 as a double is exactly 6260003482044989 / 2^53.
+    Rational const exact{Numerator{6260003482044989}, Denominator{std::int64_t{1} << 53U}, DecimalPlaces{18}};
+    auto const lifted = Rational::fromFloat(0.695, dp2);
+    REQUIRE(lifted.has_value());
+    CHECK(*lifted == morph::math::roundToDecimalPlaces(exact, dp2, morph::math::RoundingMode::HalfAwayFromZero));
+}
+
 // ---------------------------------------------------------------------------
 // Rational — exact arithmetic
 // ---------------------------------------------------------------------------

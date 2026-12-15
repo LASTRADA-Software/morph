@@ -95,10 +95,13 @@
 ///       (e.g. sums over large coprime denominators). Keep operands within
 ///       the decimal-scaled ranges the precision tags imply.
 
+#include <array>
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <compare>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <format>
@@ -577,7 +580,9 @@ struct Rational {
     /// @param value           Source value.
     /// @param wantedPrecision Decimal precision to scale to.
     /// @return A canonical Rational, or an error (NotFinite / Overflow).
-    /// @note `noexcept` but not `constexpr` — uses `std::llround` / `std::isfinite`.
+    /// @note `noexcept` but not `constexpr` — uses `std::frexp` / `std::isfinite`. Rounds the input's exact binary
+    ///       value half away from zero, so the result is the same on every platform: `0.695` to 2 places is
+    ///       `69/100`, because the `double` is `0.69499999999999995…`.
     [[nodiscard]] static std::expected<Rational, RationalError> fromFloat(double value,
                                                                           DecimalPlaces wantedPrecision) noexcept;
 
@@ -1498,7 +1503,80 @@ namespace detail {
     return result;
 }
 
+/// @brief A 192-bit unsigned integer as three 64-bit limbs, least significant first.
+using U192 = std::array<std::uint64_t, 3>;
+
+/// @brief The number of significant bits of @p value.
+/// @param value The integer.
+/// @return The index of its highest set bit plus one; `0` for zero.
+[[nodiscard]] constexpr std::uint32_t bitWidthU192(const U192& value) noexcept {
+    for (std::size_t limb = value.size(); limb > 0; --limb) {
+        if (value.at(limb - 1) != 0) {
+            return static_cast<std::uint32_t>(((limb - 1) * 64U) +
+                                              static_cast<std::size_t>(std::bit_width(value.at(limb - 1))));
+        }
+    }
+    return 0;
+}
+
+/// @brief One bit of @p value.
+/// @param value The integer.
+/// @param index The bit, counted from the least significant.
+/// @return Whether it is set; `false` past the top.
+[[nodiscard]] constexpr bool bitU192(const U192& value, std::uint32_t index) noexcept {
+    return index < 192U && ((value.at(index / 64U) >> (index % 64U)) & 1U) != 0;
+}
+
+/// @brief The 64 bits of @p value from bit @p from up.
+/// @param value The integer.
+/// @param from  The lowest bit taken.
+/// @return `(value >> from) mod 2^64`.
+[[nodiscard]] constexpr std::uint64_t bitsFromU192(const U192& value, std::uint32_t from) noexcept {
+    if (from >= 192U) {
+        return 0;
+    }
+    std::uint32_t const limb = from / 64U;
+    std::uint32_t const offset = from % 64U;
+    std::uint64_t bits = value.at(limb) >> offset;
+    if (offset != 0 && limb + 1 < value.size()) {
+        bits |= value.at(limb + 1) << (64U - offset);
+    }
+    return bits;
+}
+
+/// @brief A finite floating-point magnitude as an integer significand times a power of two, exactly.
+struct BinaryMagnitude {
+    /// @brief The significand: below `2^digits` of the floating-point type.
+    U128 significand;
+    /// @brief The power of two it is multiplied by.
+    int exponent = 0;
+};
+
+/// @brief Splits `|value|` into `significand * 2^exponent` with no rounding.
+/// @tparam Float A binary floating-point type with at most 128 significand bits.
+/// @param value A finite value.
+/// @return The significand and exponent.
+template <std::floating_point Float>
+[[nodiscard]] inline BinaryMagnitude decomposeFinite(Float value) noexcept {
+    static_assert(std::numeric_limits<Float>::radix == 2);
+    static_assert(std::numeric_limits<Float>::digits <= 128);
+    constexpr int digits = std::numeric_limits<Float>::digits;
+    int exponent = 0;
+    // `fraction` is in [0.5, 1), or zero, so scaling it by 2^digits gives an integer below 2^digits, exactly.
+    Float const fraction = std::frexp(std::fabs(value), &exponent);
+    Float const whole = std::ldexp(fraction, digits);
+    Float const high = std::floor(std::ldexp(whole, -64));
+    Float const low = whole - std::ldexp(high, 64);
+    return BinaryMagnitude{
+        .significand = U128{.hi = static_cast<std::uint64_t>(high), .lo = static_cast<std::uint64_t>(low)},
+        .exponent = exponent - digits};
+}
+
 /// @brief Shared implementation of the three `Rational::fromFloat` overloads.
+///
+/// `|value| * 10^p` is `significand * 5^p * 2^(exponent + p)` exactly. The product of the first two fits 192 bits
+/// (a significand below 2^128 times `5^18` below 2^42), and the power of two is a shift. Half away from zero rounds
+/// up exactly when the first discarded bit is set, so no other discarded bit is looked at.
 template <std::floating_point Float>
 [[nodiscard]] inline ExpectedRational fromFloatImpl(Float value, DecimalPlaces wantedPrecision) noexcept {
     if (!std::isfinite(value)) {
@@ -1509,22 +1587,47 @@ template <std::floating_point Float>
     // rawPrecision is clamped to <= kMaxDecimalPlaces, so powerOfTen cannot
     // return its overflow sentinel here.
     auto const scale = powerOfTen(rawPrecision);
-
-    auto const scaled = static_cast<long double>(value) * static_cast<long double>(scale);
-    // Bound against 2^63 (representable in every long double format), minus
-    // the half-ulp llround adds: values in [2^63 - 0.5, 2^63) round *up* to
-    // 2^63 and would overflow int64. Casting INT64_MAX instead would itself
-    // round up to 2^63 where long double == double. The negative bound is
-    // asymmetric because llround maps (-2^63 - 0.5, -2^63] onto INT64_MIN,
-    // hence `<` against -2^63 exactly. Note the accepted INT64_MIN does not
-    // survive as such: the constructor below canonicalises, and canonicalise()
-    // clamps it to -INT64_MAX with an error log (see reportClamp).
-    constexpr auto twoPow63 = 0x1p63L;
-    if (scaled >= twoPow63 - 0.5L || scaled < -twoPow63) {
-        return std::unexpected(RationalError::Overflow);
+    std::uint64_t fivePower = 1;
+    for (std::uint32_t place = 0; place < rawPrecision; ++place) {
+        fivePower *= 5U;
     }
 
-    auto const scaledNumerator = static_cast<std::int64_t>(std::llround(scaled));
+    BinaryMagnitude const binary = decomposeFinite(value);
+    U128 const lowProduct = mulU64(binary.significand.lo, fivePower);
+    U128 const highProduct = mulU64(binary.significand.hi, fivePower);
+    std::uint64_t const middle = lowProduct.hi + highProduct.lo;
+    std::uint64_t const carry = middle < lowProduct.hi ? 1U : 0U;
+    U192 const product{lowProduct.lo, middle, highProduct.hi + carry};
+
+    bool const negative = std::signbit(value);
+    constexpr auto maxPositive = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+    // INT64_MIN is accepted for a negative value; the constructor below clamps it, as canonicalise() does everywhere.
+    std::uint64_t const limit = negative ? maxPositive + 1U : maxPositive;
+    auto const width = static_cast<int>(bitWidthU192(product));
+    int const shift = binary.exponent + static_cast<int>(rawPrecision);
+
+    // The integer part keeps `width + shift` bits; more than 64 cannot fit.
+    if (width != 0 && width + shift > 64) {
+        return std::unexpected(RationalError::Overflow);
+    }
+    std::uint64_t magnitude = 0;
+    if (width != 0 && shift >= 0) {
+        magnitude = product.front() << static_cast<std::uint32_t>(shift);
+    } else if (width != 0) {
+        auto const dropped = static_cast<std::uint32_t>(-shift);
+        magnitude = bitsFromU192(product, dropped);
+        if (bitU192(product, dropped - 1U)) {
+            if (magnitude >= limit) {
+                return std::unexpected(RationalError::Overflow);
+            }
+            ++magnitude;
+        }
+    }
+    if (magnitude > limit) {
+        return std::unexpected(RationalError::Overflow);
+    }
+    // Negated in unsigned arithmetic, then converted: well defined for every magnitude up to 2^63.
+    auto const scaledNumerator = static_cast<std::int64_t>(negative ? std::uint64_t{0} - magnitude : magnitude);
     return Rational{Numerator{scaledNumerator}, Denominator{scale}, DecimalPlaces{rawPrecision}};
 }
 
