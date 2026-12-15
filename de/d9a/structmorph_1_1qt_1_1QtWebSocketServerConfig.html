@@ -137,7 +137,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ad4e5d1376e1c4cce8c9d1806dcd789a8" id="r_ad4e5d1376e1c4cce8c9d1806dcd789a8"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#ad4e5d1376e1c4cce8c9d1806dcd789a8">handshakeTimeout</a> {0}</td></tr>
 <tr class="memdesc:ad4e5d1376e1c4cce8c9d1806dcd789a8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Time allowed for a newly-accepted connection to send its first text frame before it is closed. <span class="tt">0</span> = disabled.  <br /></td></tr>
 <tr class="memitem:a155d5ef7c944cfa8689929275d7d400f" id="r_a155d5ef7c944cfa8689929275d7d400f"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a155d5ef7c944cfa8689929275d7d400f">idleTimeout</a> {0}</td></tr>
-<tr class="memdesc:a155d5ef7c944cfa8689929275d7d400f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Time a connection may go without sending any frame before it is closed. <span class="tt">0</span> = disabled.  <br /></td></tr>
+<tr class="memdesc:a155d5ef7c944cfa8689929275d7d400f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Time a connection may go without sending a data frame, text or binary, before it is closed. <span class="tt">0</span> = disabled.  <br /></td></tr>
 <tr class="memitem:a2c3efd240e512728d71a64ce5f8f1ae7" id="r_a2c3efd240e512728d71a64ce5f8f1ae7"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a2c3efd240e512728d71a64ce5f8f1ae7">sendTimeout</a> {30000}</td></tr>
 <tr class="memdesc:a2c3efd240e512728d71a64ce5f8f1ae7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Time a frame handed to a connection may stay unwritten before the connection is closed. <span class="tt">0</span> = disabled.  <br /></td></tr>
 <tr class="memitem:a9d7b4c1a0aca4414d4789738389fd0ae" id="r_a9d7b4c1a0aca4414d4789738389fd0ae"><td class="memItemLeft">QHostAddress&#160;</td><td class="memItemRight"><a class="el" href="#a9d7b4c1a0aca4414d4789738389fd0ae">bindAddress</a> = QHostAddress::LocalHost</td></tr>
@@ -240,10 +240,11 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Time a connection may go without sending any frame before it is closed. <span class="tt">0</span> = disabled. </p>
+<p>Time a connection may go without sending a data frame, text or binary, before it is closed. <span class="tt">0</span> = disabled. </p>
+<p>A ping or a pong from the peer does not count: QWebSocket answers a ping itself and reports none it receives, so a peer that only pings is closed as idle.</p>
 <p>Checked by a periodic housekeeping sweep (roughly once per second), so the actual close can lag the configured value by up to that sweep interval. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00080">80</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00084">84</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
@@ -262,7 +263,7 @@ Public Attributes</h2></td></tr>
 <p>Time a frame handed to a connection may stay unwritten before the connection is closed. <span class="tt">0</span> = disabled. </p>
 <p>A peer that stops reading leaves the oldest frame queued on its socket; once that frame is older than this, the socket is aborted, so the connection is retired — its models reclaimed, its events no longer written — instead of holding frames it will never read. The same bound, with the same default, as <span class="tt"><a class="el" href="../../d4/db0/structmorph_1_1net_1_1SocketServerConfig.html#ad5d6b90e070444d5ed25ca09b3a3aae2" title="Bound on writing one chunk (up to 64 KiB) of a reply frame.">morph::net::SocketServerConfig::sendTimeout</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00090">90</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00094">94</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
@@ -280,7 +281,7 @@ Public Attributes</h2></td></tr>
 
 <p>Address <span class="tt">listen()</span> binds to. Default <span class="tt">QHostAddress::LocalHost</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00093">93</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00097">97</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
@@ -298,7 +299,7 @@ Public Attributes</h2></td></tr>
 
 <p>Deliberate opt-out of the exposure guard: set <span class="tt">true</span> only to knowingly serve plaintext (no TLS) on a non-loopback <span class="tt"><a class="el" href="#a9d7b4c1a0aca4414d4789738389fd0ae" title="Address listen() binds to. Default QHostAddress::LocalHost.">bindAddress</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00097">97</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html#l00101">101</a> of file <a class="el" href="../../df/d74/qt__websocket__server_8hpp_source.html">qt_websocket_server.hpp</a>.</p>
 
 </div>
 </div>
