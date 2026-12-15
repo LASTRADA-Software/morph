@@ -7,6 +7,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <morph/util/json_write.hpp>
 #include <string>
 #include <utility>
 #include <vector>
@@ -101,7 +102,7 @@ public:
         PrefSet const request{.app = _application,
                               .scope = screen,
                               .point = point,
-                              .value = glz::write_json(valueToJson(value)).value_or("null")};
+                              .value = ::morph::json::write(valueToJson(value)).value_or("null")};
         report(channel()->execute("set", model::ActionTraits<PrefSet>::toJson(request), CallOptions{}));
     }
 

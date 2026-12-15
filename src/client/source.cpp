@@ -21,6 +21,7 @@
 #include <morph/ui/served_document.hpp>
 #include <morph/ui/service.hpp>
 #include <morph/ui/service_client.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <ranges>
 #include <stdexcept>
@@ -231,7 +232,7 @@ void Source::recordSchemas(std::string const& document) {
     }
     if (auto const* const actions = std::get_if<ui::Json::object_t>(&parsed->data)) {
         for (auto const& [action, schema] : *actions) {
-            _schemas.insert_or_assign(action, glz::write_json(schema).value_or(std::string{}));
+            _schemas.insert_or_assign(action, ::morph::json::write(schema).value_or(std::string{}));
         }
     }
 }

@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <morph/export.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -6277,7 +6278,7 @@ struct Tour {
         return std::unexpected(Refusal{.document = "app", .path = "/tours", .reason = error.what()});
     }
     object->insert_or_assign("tours", std::move(list));
-    auto text = glz::write_json(*document);
+    auto text = ::morph::json::write(*document);
     if (!text) {
         return std::unexpected(Refusal{.document = "app", .path = {}, .reason = "the app document cannot be written"});
     }
@@ -6322,7 +6323,7 @@ public:
             out.facts = scope.facts();
             out.facts.merge(view.facts());
             // Writing a JSON tree cannot fail; empty text would be refused by the loader as not JSON.
-            out.text = glz::write_json(out.json).value_or(std::string{});
+            out.text = ::morph::json::write(out.json).value_or(std::string{});
             return out;
         } catch (std::exception const& error) {
             return std::unexpected(Refusal{.document = _id, .path = "", .reason = error.what()});

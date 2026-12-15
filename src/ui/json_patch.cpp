@@ -11,6 +11,7 @@
 #include <glaze/json/patch.hpp>
 #include <morph/ui/json_patch.hpp>
 #include <morph/ui/value.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -121,7 +122,7 @@ static_assert(kPatchOps.at(static_cast<std::size_t>(glz::patch_op_type::add)).se
 
 // The length of @p value written as compact JSON.
 [[nodiscard]] std::int64_t writtenSize(Json const& value) {
-    return static_cast<std::int64_t>(glz::write_json(value).value_or(std::string{}).size());
+    return static_cast<std::int64_t>(::morph::json::write(value).value_or(std::string{}).size());
 }
 
 // The reference token @p token of a JSON Pointer as the name it stands for: `~1` is `/` and `~0` is `~`.

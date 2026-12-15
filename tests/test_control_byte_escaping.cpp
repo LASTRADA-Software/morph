@@ -8,6 +8,7 @@
 //   - morph::session::TokenIssuer::issue(SessionToken) (session/session_auth.hpp)
 //   - morph::wire::makeEvent                       (core/wire.hpp)
 //   - morph::effects::detail::collectKey           (core/changes.hpp)
+//   - morph::ui::detail::jsonString                (ui/shell_parts.hpp)
 //   - morph::forms::detail::engine::toJson         (forms/engine/detail/text.hpp)
 //
 // glaze 7.4 leaves ASCII control bytes (0x00-0x1F) unescaped by default, which
@@ -29,6 +30,7 @@
 #include <morph/journal/action_log_json.hpp>
 #include <morph/offline/file_offline_queue.hpp>
 #include <morph/session/session_auth.hpp>
+#include <morph/ui/shell_parts.hpp>
 #include <morph/util/json_write.hpp>
 #include <string>
 #include <vector>
@@ -207,6 +209,13 @@ TEST_CASE("effects: a record's text key keeps a control byte when it is collecte
         morph::effects::detail::collectKey(record, "id", keys);
         REQUIRE(keys.size() == 1);
         CHECK(readString(keys.front().str) == text);
+    }
+}
+
+// Mutation: quote with glz::write_json in `ui::detail::jsonString` (the literal does not read back).
+TEST_CASE("ui::detail::jsonString quotes a control byte as an escape", "[control_byte_escaping][shell_parts]") {
+    for (std::string const& text : controlTexts()) {
+        CHECK(readString(morph::ui::detail::jsonString(text)) == text);
     }
 }
 

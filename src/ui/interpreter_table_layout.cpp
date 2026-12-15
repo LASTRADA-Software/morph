@@ -2,6 +2,8 @@
 
 // A model-backed table's columns and configuration.
 
+#include <morph/util/json_write.hpp>
+
 #include "interpreter_table_detail.hpp"
 
 namespace morph::ui::detail {
@@ -57,7 +59,7 @@ std::vector<std::string> chordsOf(std::span<DocNodePtr const> parts, std::vector
     }
     out.insert_or_assign("widths", Value{std::move(widths)});
     if (!layout.groups.empty() || !layout.units.empty()) {
-        auto const json = parseJson(glz::write_json(layout).value_or("null"));
+        auto const json = parseJson(::morph::json::write(layout).value_or("null"));
         auto read = json ? valueFromJson(*json) : std::expected<Value, std::string>{Value{}};
         if (ValueRecord const* const whole = read ? read->asRecord() : nullptr) {
             if (auto const groups = whole->find("groups"); groups != whole->end() && !layout.groups.empty()) {

@@ -19,6 +19,7 @@
 #include <morph/ui/frontend.hpp>
 #include <morph/ui/service_client.hpp>
 #include <morph/ui/theme.hpp>
+#include <morph/util/json_write.hpp>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -436,7 +437,7 @@ std::expected<std::string, std::string> evaluationValue(ExchangeReply reply) {
     auto& members = evaluated->body.get<Json::object_t>();
     members.insert_or_assign("errors", Json(std::move(errors)));
     members.insert_or_assign("ready", Json(evaluated->ready));
-    auto text = glz::write_json(evaluated->body);
+    auto text = ::morph::json::write(evaluated->body);
     if (!text) {
         return std::unexpected("the ui-evaluate reply's body cannot be written");
     }

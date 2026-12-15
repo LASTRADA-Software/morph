@@ -16,6 +16,7 @@
 #include <morph/ui/file_store.hpp>
 #include <morph/ui/service.hpp>
 #include <morph/ui/value.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -74,7 +75,7 @@ constexpr std::string_view kNoPerson = "custom screens are stored for a signed-i
 
 /// @brief Whether @p attributes, written as JSON, fit `kMaxAttributesBytes`. A record the writer refuses does not.
 [[nodiscard]] bool attributesFit(Json::object_t const& attributes) {
-    auto const written = glz::write_json(attributes);
+    auto const written = ::morph::json::write(attributes);
     return written.has_value() && written->size() <= kMaxAttributesBytes;
 }
 

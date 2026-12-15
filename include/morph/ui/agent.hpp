@@ -13,6 +13,7 @@
 #include <istream>
 #include <map>
 #include <memory>
+#include <morph/util/json_write.hpp>
 #include <mutex>
 #include <optional>
 #include <ostream>
@@ -311,7 +312,9 @@ private:
             sharedIds.clear();
         }
 
-        static std::string write(Json const& value) { return glz::write_json(value).value_or(std::string{"null"}); }
+        static std::string write(Json const& value) {
+            return ::morph::json::write(value).value_or(std::string{"null"});
+        }
 
         // A member of an object, or nullptr when the value is not an object or has no such member.
         [[nodiscard]] static Json const* member(Json const& value, std::string_view key) {

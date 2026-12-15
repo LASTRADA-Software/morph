@@ -25,6 +25,7 @@
 #include <morph/ui/table_config.hpp>
 #include <morph/ui/table_rows.hpp>
 #include <morph/ui/view.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -853,7 +854,8 @@ std::string ModelGridSource::wireOf(Value const& value, forms::FieldSpec const& 
     forms::FieldKind const kind = spec.kind;
     if (Quantity const* const measure = value.asQuantity(); measure != nullptr && kind == forms::FieldKind::Quantity) {
         std::optional<math::Rational> const amount = inFieldUnit(*measure, spec);
-        return amount ? glz::write_json(valueToJson(Value{Decimal{*amount}})).value_or("null") : std::string{"null"};
+        return amount ? ::morph::json::write(valueToJson(Value{Decimal{*amount}})).value_or("null")
+                      : std::string{"null"};
     }
     if (kind == forms::FieldKind::EpochDate) {
         std::string const* const text = value.asString();
@@ -885,7 +887,7 @@ std::string ModelGridSource::wireOf(Value const& value, forms::FieldSpec const& 
                 std::chrono::duration_cast<std::chrono::seconds>(instant->value.time_since_epoch()).count());
         }
     }
-    return glz::write_json(valueToJson(value)).value_or("null");
+    return ::morph::json::write(valueToJson(value)).value_or("null");
 }
 
 std::optional<math::Rational> ModelGridSource::inFieldUnit(Quantity const& measure,
