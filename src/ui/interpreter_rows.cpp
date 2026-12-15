@@ -91,6 +91,7 @@ RtScope::~RtScope() {
     }
     if (parent != nullptr) {
         std::erase(parent->children, this);
+        parent->noteChildren();
     }
     if (core.recording) {
         std::erase(core.scopes, this);

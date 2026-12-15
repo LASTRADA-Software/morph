@@ -99,12 +99,14 @@ void transfersOf(Commands const& commands, std::vector<std::string>& out) {
 
 // NOLINTBEGIN(misc-no-recursion): a document is a tree of nodes and parts, and collecting descends it.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per kind of node and part.
-void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Commands const*>& commands) {
+void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Commands const*>& commands,
+                         std::vector<DocNode const*>& hiders) {
     KindSpec const* const spec = findKind(node.kind, false);
     if (!node.id.empty() || statefulKind(node.kind)) {
         auto element = std::make_unique<ElementState>(runtime());
         element->node = &node;
         element->scope = &scope;
+        element->hiders = hiders;
         if (!node.id.empty()) {
             NameRef name;
             name.category = NameCategory::Element;
@@ -125,13 +127,18 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
         static_cast<void>(chord);
         commands.push_back(&list);
     }
+    bool const hides = node.prop("visible") != nullptr;
+    if (hides) {
+        hiders.push_back(&node);
+    }
+    bool holdsScopes = createsScope;
     for (auto const& [key, nodes] : node.children) {
         KeySpec const* const keyed = spec == nullptr ? nullptr : keySpec(*spec, key);
         if (createsScope && keyed != nullptr && (keyed->flags & kInner) != 0) {
             continue;
         }
         for (DocNodePtr const& child : nodes) {
-            collect(*child, scope, commands);
+            collect(*child, scope, commands, hiders);
         }
     }
     for (auto const& [key, parts] : node.parts) {
@@ -139,11 +146,16 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
         for (DocNodePtr const& part : parts) {
             KindSpec const* const partSpec = findKind(part->kind, true);
             if (partSpec != nullptr && (partSpec->flags & kScope) != 0) {
+                holdsScopes = true;
                 continue;
             }
             for (auto const& [event, list] : part->events) {
                 static_cast<void>(event);
                 commands.push_back(&list);
+            }
+            bool const partHides = part->prop("visible") != nullptr;
+            if (partHides) {
+                hiders.push_back(part.get());
             }
             for (auto const& [childKey, nodes] : part->children) {
                 KeySpec const* const keyed = partSpec == nullptr ? nullptr : keySpec(*partSpec, childKey);
@@ -151,10 +163,20 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
                     continue;
                 }
                 for (DocNodePtr const& child : nodes) {
-                    collect(*child, scope, commands);
+                    collect(*child, scope, commands, hiders);
                 }
             }
+            if (partHides) {
+                hiders.pop_back();
+            }
         }
+    }
+    // The scopes this node holds are mounted later; `ready` reads here whether they are shown.
+    if (holdsScopes) {
+        scope.holderChains.insert_or_assign(&node, hiders);
+    }
+    if (hides) {
+        hiders.pop_back();
     }
 }
 
@@ -164,8 +186,9 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
 void ScreenCore::declare(RtScope& scope, ScopeDecl const* decl, std::vector<DocNode const*> const& content,
                          std::vector<Commands const*> const& commands) {
     std::vector<Commands const*> lists = commands;
+    std::vector<DocNode const*> hiders;
     for (DocNode const* const node : content) {
-        collect(*node, scope, lists);
+        collect(*node, scope, lists, hiders);
     }
     std::vector<std::string> transferIds;
     for (Commands const* const list : lists) {

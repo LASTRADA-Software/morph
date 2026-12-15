@@ -933,9 +933,10 @@ Node ScreenCore::lowerSwitch(DocNode const& node, LowerCtx const& ctx) {
         spec.cases.push_back(SwitchCase{
             .key = Key{index++},
             .node = lazy(
-                [this, ctx, casePart, caseGap = ctx.listGap] -> Node {
+                [this, ctx, &node, casePart, caseGap = ctx.listGap] -> Node {
                     auto const inner =
                         std::make_shared<RtScope>(*this, ctx.scope, nullptr, ctx.scope->nodes.depth() + 2);
+                    inner->holder = &node;
                     std::vector<DocNode const*> content;
                     for (DocNodePtr const& child : casePart->nodes("children")) {
                         content.push_back(child.get());
@@ -1088,6 +1089,7 @@ std::shared_ptr<RtScope> ScreenCore::rowScope(DocNode const& node, LowerCtx cons
                                               std::vector<DocNode const*> const& content, std::string key) {
     auto scope = std::make_shared<RtScope>(*this, ctx.scope, &row, ctx.scope->nodes.depth() + 2);
     scope->rowKey = std::move(key);
+    scope->holder = &node;
     declare(*scope, node.scope ? &*node.scope : nullptr, content, {});
     return scope;
 }

@@ -322,7 +322,16 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
   `submit` once submitted; `touched` (the default) once touched or submitted.
 - **`ready`** of a dialog or drawer holds when every visible element of its content is valid and no
   blocking check of it fails. A `run` from inside it marks it `submitted`, and is refused while it is
-  not ready.
+  not ready. Its content is every scope nested in it that is mounted: the case a `switch` shows, each
+  `forEach`, `tree` or `table` row, and what they nest in turn, with the blocking checks each of them
+  declares.
+  - An element is visible only while its own `visible` and that of every node enclosing it in its scope
+    are `true`; a nested scope counts only while the node that holds it (the `switch`, the `forEach`) and
+    every container around that node are visible. A hidden container hides everything inside it.
+  - A nested dialog or drawer is its own boundary and is never walked: its invalid input, open or closed,
+    does not make the dialog around it unready.
+  - `ready` follows the content as it changes: a case swapped in or out, a row added or removed.
+  - Only mounted scopes count: a row a virtualised table has not mounted holds no element yet.
 - **Checks** fail when `assert` is `false`; `null` does not fail them.
 - **Watches** run their commands when `on` changes, never on the first evaluation, inside the flush
   that saw the change. `source: "user"` runs only when the newest write before it was made by a user

@@ -2313,22 +2313,67 @@ namespace detail {
 
 RtScope::RtScope(ScreenCore& screen, std::shared_ptr<RtScope> enclosing, reactive::Signal<Value> const* current,
                  std::size_t depth)
-    : core{screen}, parent{std::move(enclosing)}, row{current}, nodes{screen.runtime(), depth} {
+    : core{screen},
+      parent{std::move(enclosing)},
+      row{current},
+      shape{screen.runtime(), std::uint64_t{0}},
+      nodes{screen.runtime(), depth} {
     if (parent != nullptr) {
         parent->children.push_back(this);
+        parent->noteChildren();
     }
     if (core.recording) {
         core.scopes.push_back(this);
     }
 }
 
-// NOLINTNEXTLINE(misc-no-recursion): an element's value can read a nested scope's readiness, one level per nesting.
+void RtScope::noteChildren() {
+    // A scope can be made or dropped while a computation runs (a menu's scope, a value that held a row); a write
+    // there is refused, and the readers of `ready` are recomputed by whatever made that computation run.
+    reactive::detail::RuntimeCore const& runtime = *core.runtime().core();
+    if (runtime.onOwner() && !runtime.isComputing()) {
+        shape.set(shape.peek() + 1);
+    }
+}
+
+namespace {
+
+/// Whether every node of @p chain is visible, each read in @p scope as an element's own `visible` is: only `true`
+/// shows it.
+[[nodiscard]] bool chainShown(RtScope const& scope, std::vector<DocNode const*> const& chain) {
+    return std::ranges::all_of(chain, [&](DocNode const* node) {
+        Value const value = evalIn(scope, nullptr, node->prop("visible"));
+        bool const* const flag = value.asBool();
+        return flag != nullptr && *flag;
+    });
+}
+
+}  // namespace
+
+bool RtScope::holderShown() const {
+    if (holder == nullptr) {
+        return true;
+    }
+    // The holding node was declared in the nearest enclosing scope that declares anything.
+    for (RtScope const* at = parent.get(); at != nullptr; at = at->transparent ? at->parent.get() : nullptr) {
+        if (auto const found = at->holderChains.find(holder); found != at->holderChains.end()) {
+            return chainShown(*at, found->second);
+        }
+    }
+    return true;
+}
+
+// NOLINTNEXTLINE(misc-no-recursion): one level per nested scope, and an element's value can read a nested readiness.
 bool RtScope::ready() const {
+    static_cast<void>(shape.get());
     for (auto const& element : elements) {
+        ValueList const* const errors = element->errors->get().asList();
+        if (errors == nullptr || errors->empty()) {
+            continue;
+        }
         Value const shown = core.elementValue(*element, "visible");
         bool const* const visible = shown.asBool();
-        ValueList const* const errors = element->errors->get().asList();
-        if ((visible == nullptr || *visible) && errors != nullptr && !errors->empty()) {
+        if ((visible == nullptr || *visible) && chainShown(*this, element->hiders)) {
             return false;
         }
     }
@@ -2337,7 +2382,13 @@ bool RtScope::ready() const {
             return false;
         }
     }
-    return true;
+    // A nested dialog or drawer decides its own readiness; a closed or invalid one does not hold this one back.
+    // Copied: an expression read below cannot mount a scope, but the walk does not rely on that.
+    std::vector<RtScope*> const nested = children;
+    // NOLINTNEXTLINE(misc-no-recursion): the same recursion as ready()'s, one level per nested scope.
+    return std::ranges::all_of(nested, [](RtScope const* child) {
+        return child->owner != nullptr || !child->holderShown() || child->ready();
+    });
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): an `app.` name is read in the root scope with its head consumed, once per segment.
