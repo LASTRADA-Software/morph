@@ -471,6 +471,10 @@ public:
     ///
     /// A hello that does not offer them leaves the facts as they are, so a later hello on the same connection, such
     /// as a development reload's poll, does not withdraw what the first negotiated.
+    ///
+    /// A request on an open connection (`facts.cid` not `0`) of a service with a file store also counts that
+    /// connection as a session of the request's verified principal, from its first request on; a connection whose
+    /// principal changes moves to the new principal's count. See `docs/spec/ui/service.md`, "Files".
     /// @param request    The envelope, its principal verified.
     /// @param authorizer The server's authoriser.
     /// @param facts      The facts of the connection the request arrived on.
@@ -479,7 +483,21 @@ public:
                                      ::morph::session::IAuthorizer const& authorizer,
                                      ::morph::backend::ConnectionFacts& facts) override;
 
+    /// @brief Ends the session @p cid held; when it was its principal's last, tells the file store
+    ///        (`IFileStore::releasePrincipal`), logging and dropping anything the store throws.
+    /// @param cid The connection that closed.
+    void connectionClosed(::morph::backend::ConnectionId cid) override;
+
 private:
+    /// @brief Counts connection @p cid as a session of @p principal. On the server strand.
+    /// @param cid       The open connection the request arrived on.
+    /// @param principal The request's verified principal.
+    void noteSession(::morph::backend::ConnectionId cid, std::string const& principal);
+
+    /// @brief Ends one session of @p principal, releasing its files when it was the last. On the server strand.
+    /// @param principal A principal with at least one open session.
+    void endSession(std::string const& principal);
+
     /// @brief The model types and actions of the documents a principal may fetch, whose facts the catalog carries.
     struct Fetchable {
         std::set<std::string, std::less<>> modelTypes;
@@ -593,6 +611,10 @@ private:
     std::shared_ptr<ServedBundle const> _bundle;
     ::morph::model::detail::ActionDispatcher* _dispatcher;
     std::shared_ptr<IFileStore> _files;
+    /// The principal each open connection with a session speaks as. Server strand only.
+    std::map<::morph::backend::ConnectionId, std::string> _sessions;
+    /// How many open sessions each principal has; a principal with none is absent. Server strand only.
+    std::map<std::string, std::size_t, std::less<>> _openSessions;
 };
 
 }  // namespace morph::ui

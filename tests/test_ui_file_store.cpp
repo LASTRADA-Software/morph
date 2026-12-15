@@ -7,9 +7,19 @@
 #include <chrono>
 #include <cstddef>
 #include <expected>
+#include <memory>
+#include <morph/core/remote.hpp>
+#include <morph/core/wire.hpp>
 #include <morph/ui/file_store.hpp>
+#include <morph/ui/service.hpp>
 #include <set>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "ui_service_support.hpp"
 
 using morph::ui::FileError;
 using morph::ui::FileInfo;
@@ -143,4 +153,103 @@ TEST_CASE("MemoryFileStore bounds a file's name and type, and how many files and
     // A refused call keeps nothing: the upload in progress still files, and the count stays full.
     CHECK(store.finish("ann", *open).has_value());
     CHECK(store.issue("ann", described(1, 1), {}) == std::unexpected(FileError::OverQuota));
+}
+
+// Mutation: free only the principal's files (its upload in progress still takes chunks), or every principal's (bob's
+// file is gone).
+TEST_CASE("MemoryFileStore frees a principal's files and uploads when told its last session closed, and no one else's",
+          "[ui][files]") {
+    MemoryFileStore store{MemoryFileStoreOptions{.maxFileBytes = 10,
+                                                 .maxBytesPerPrincipal = 10,
+                                                 .maxDescriptionBytes = 1024,
+                                                 .maxFilesPerPrincipal = 4096,
+                                                 .uploadTtl = std::chrono::seconds{3600},
+                                                 .clock = {}}};
+    auto const annFile = store.issue("ann", info(0), "0123456789");
+    auto const bobFile = store.issue("bob", info(0), "b");
+    auto const bobUpload = store.begin("bob", info(1));
+    auto const pending = store.begin("ann", info(0));
+    REQUIRE((annFile && bobFile && bobUpload && pending));
+    CHECK(store.issue("ann", info(0), "x").error() == FileError::OverQuota);
+
+    store.releasePrincipal("ann");
+    CHECK(store.read("ann", *annFile, 0, 1).error() == FileError::NotFound);
+    CHECK(store.finish("ann", *pending).error() == FileError::NotFound);
+    CHECK(store.read("bob", *bobFile, 0, 1)->bytes == "b");
+    CHECK(store.append("bob", *bobUpload, 0, "y").has_value());
+
+    // The principal's share is free again, and what it files from now on is kept.
+    auto const after = store.issue("ann", info(0), "0123456789");
+    REQUIRE(after.has_value());
+    store.releasePrincipal("nobody");
+    CHECK(store.read("ann", *after, 0, 10)->bytes == "0123456789");
+}
+
+namespace {
+
+/// A store that holds nothing and throws when told a principal's last session closed, counting how often it was.
+class ThrowingReleaseStore final : public morph::ui::IFileStore {
+public:
+    [[nodiscard]] std::expected<std::string, FileError> begin(std::string const& /*principal*/,
+                                                              FileInfo /*info*/) override {
+        return std::unexpected(FileError::NotFound);
+    }
+
+    [[nodiscard]] std::expected<std::size_t, FileError> append(std::string const& /*principal*/,
+                                                               std::string const& /*upload*/, std::size_t /*offset*/,
+                                                               std::string_view /*bytes*/) override {
+        return std::unexpected(FileError::NotFound);
+    }
+
+    [[nodiscard]] std::expected<std::string, FileError> finish(std::string const& /*principal*/,
+                                                               std::string const& /*upload*/) override {
+        return std::unexpected(FileError::NotFound);
+    }
+
+    [[nodiscard]] std::expected<std::string, FileError> issue(std::string const& /*principal*/, FileInfo /*info*/,
+                                                              std::string /*bytes*/) override {
+        return std::unexpected(FileError::NotFound);
+    }
+
+    [[nodiscard]] std::expected<morph::ui::FileSlice, FileError> read(std::string const& /*principal*/,
+                                                                      std::string const& /*ref*/,
+                                                                      std::size_t /*offset*/,
+                                                                      std::size_t /*length*/) override {
+        return std::unexpected(FileError::NotFound);
+    }
+
+    void releasePrincipal(std::string const& principal) override {
+        released.push_back(principal);
+        if (released.size() == 1) {
+            throw std::runtime_error{"the disk is gone"};
+        }
+        throw 42;  // NOLINT(hicpp-exception-baseclass): a host may throw anything
+    }
+
+    std::vector<std::string> released;
+};
+
+/// Has @p principal speak on connection @p cid of @p service, as the server would hand it the request.
+void speak(morph::ui::UiService& service, morph::backend::ConnectionId cid, std::string principal) {
+    morph::wire::Envelope request;
+    request.kind = std::string{morph::ui::kCatalogKind};
+    request.session.principal = std::move(principal);
+    morph::backend::ConnectionFacts facts{.events = false, .cid = cid};
+    CHECK(morph::wire::decode(service.handle(request, *uiservice::authorizer(), facts)).kind == "ok");
+}
+
+}  // namespace
+
+// Mutation: let the store's throw out of the release (the close throws), or end the session only after the store
+// returns (the second release never comes).
+TEST_CASE("UiService logs and drops what a store throws when a principal's last session closes", "[ui][files]") {
+    auto const store = std::make_shared<ThrowingReleaseStore>();
+    morph::ui::UiService service{uiservice::bundle(), morph::model::detail::defaultDispatcher(), store};
+    speak(service, 1, "tech");
+    CHECK_NOTHROW(service.connectionClosed(1));
+    CHECK_NOTHROW(service.connectionClosed(1));  // a second close of the same connection ends nothing
+    speak(service, 2, "tech");
+    speak(service, 2, "lab");  // the change of principal ends tech's session; the request is still answered
+    CHECK_NOTHROW(service.connectionClosed(2));
+    CHECK(store->released == std::vector<std::string>{"tech", "tech", "lab"});
 }
