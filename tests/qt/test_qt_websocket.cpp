@@ -3193,7 +3193,9 @@ TEST_CASE("morph::qt::QtWebSocketBackend: a refused first open emits disconnecte
                      [&](QAbstractSocket::SocketError) { ++errors; });
 #endif
     socket.open(QUrl{QString("ws://127.0.0.1:%1").arg(port)});
-    pumpUntil([&] { return errors > 0; }, 100);
+    // How soon a refusal is reported is the OS's choice: at once on Linux, after about 2 s of SYN retries on Windows.
+    // The deadline covers the slower by a wide margin and costs nothing where the refusal is immediate.
+    pumpUntil([&] { return errors > 0 && disconnected > 0; }, 500);
     pumpUntil([] { return false; }, 10);
     INFO("disconnected=" << disconnected << " errorOccurred=" << errors);
     CHECK(errors == 1);
@@ -3248,7 +3250,8 @@ TEST_CASE("morph::qt::QtWebSocketBackend: retryFirstConnect reaches a server tha
     CHECK(backend.waitForConnected(100));
 }
 
-// Mutation: make retryFirstConnect default to true; the refused first open is retried and the case fails.
+// Mutation: make retryFirstConnect default to true; the request filed before the refused open is held for a retry,
+// not rejected, and the case fails.
 TEST_CASE("morph::qt::QtWebSocketBackend: without retryFirstConnect, a refused first open is not retried",
           "[qt][ws][lifecycle]") {
     ensureApp();
@@ -3259,7 +3262,13 @@ TEST_CASE("morph::qt::QtWebSocketBackend: without retryFirstConnect, a refused f
     cfg.initialReconnectDelay = std::chrono::milliseconds{50};
     cfg.maxReconnectDelay = std::chrono::milliseconds{200};
     morph::qt::QtWebSocketBackend backend{QUrl{QString("ws://127.0.0.1:%1").arg(port)}, cfg};
-    REQUIRE_FALSE(backend.waitForConnected(300));
+    // A request filed before the open settles only once the backend has seen the refusal. Waiting on it, and not on a
+    // fixed window, keeps the server below from coming up while the OS is still retrying the SYN (about 2 s on
+    // Windows), which would let that one attempt connect.
+    morph::exec::MainThreadExecutor cbExec;
+    REQUIRE_THROWS_AS(awaitOn(cbExec, backend.request(probeRequest("probe-ok", "early"), cbExec)),
+                      morph::backend::DisconnectedError);
+    REQUIRE_FALSE(backend.waitForConnected(0));
 
     // The refused open already ended, so nothing will try again, even once the server is up.
     morph::qt::QtWebSocketServer late{*probe.server, port};
