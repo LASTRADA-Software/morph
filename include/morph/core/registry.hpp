@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <morph/export.hpp>
+#include <morph/util/json_write.hpp>
 #include <morph/util/rational.hpp>
 #include <optional>
 #include <stdexcept>
@@ -723,8 +724,7 @@ template <typename A>
     }
     dom["x-payloadFingerprint"] = payloadFingerprint<A>();
     dom["x-payloadShape"] = payloadShapeString<A>();
-    std::string merged;
-    // COVERAGE GAP, documented not closed: glz::write_json never fails on
+    // COVERAGE GAP, documented not closed: the JSON writer never fails on
     // this always-well-formed `dom` (every field just came from a
     // successful glz::read_json a few lines above, plus two plain string
     // insertions) -- closing this branch would need forging a failure
@@ -746,8 +746,8 @@ template <typename A>
     // `llvm-cov show -show-instantiations=true` scoped to a real,
     // non-throwing instantiation before trusting a "this line is covered"
     // reading here.
-    if (!glz::write_json(dom, merged)) {
-        desc.schema = std::move(merged);
+    if (auto merged = ::morph::json::write(dom)) {
+        desc.schema = std::move(*merged);
     }
     return desc;
 }
@@ -1309,9 +1309,7 @@ public:
             // The id is a C++ string literal from BRIDGE_REGISTER_ACTION, but
             // it reaches a client as JSON, so it is written as JSON rather
             // than pasted between hand-written quotes.
-            std::string quoted;
-            (void)glz::write_json(std::string{actionId}, quoted);
-            out += quoted;
+            out += ::morph::json::write(std::string{actionId}).value_or(std::string{"\"\""});
             out += ':';
             const auto& desc = _actions.find(detail::PairKeyView{modelId, actionId})->second.describe();
             out += desc.schema.empty() ? "{}" : desc.schema;

@@ -10,6 +10,7 @@
 #include <functional>
 #include <glaze/glaze.hpp>
 #include <limits>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -682,7 +683,7 @@ struct EventBody {
         payloadJson = "null";
     }
     EventBody body{.topic = std::string{topic}, .payload = glz::raw_json{std::move(payloadJson)}};
-    env.body = glz::write_json(body).value_or(std::string{});
+    env.body = ::morph::json::write(body).value_or(std::string{});
     return env;
 }
 

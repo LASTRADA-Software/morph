@@ -3,6 +3,7 @@
 #pragma once
 #include <algorithm>
 #include <glaze/glaze.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -36,7 +37,7 @@ inline void collectKey(ResultJson const& value, std::string_view keyField, std::
     if (key == members.end()) {
         return;
     }
-    if (auto text = glz::write_json(key->second)) {
+    if (auto text = ::morph::json::write(key->second)) {
         out.emplace_back(std::move(*text));
     }
 }

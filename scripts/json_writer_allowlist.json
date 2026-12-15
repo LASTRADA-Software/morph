@@ -1,9 +1,6 @@
 {
   "files": {
-    "include/morph/core/changes.hpp": 1,
-    "include/morph/core/registry.hpp": 2,
     "include/morph/core/remote.hpp": 4,
-    "include/morph/core/wire.hpp": 1,
     "include/morph/forms/app.hpp": 1,
     "include/morph/forms/engine/detail/text.hpp": 1,
     "include/morph/forms/engine/typed_form.hpp": 1,

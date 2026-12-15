@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// Verifies that three sibling writers on caller-supplied strings apply the
-// same control-byte escaping morph::wire::encode applies via
-// morph::wire::detail::EscapingWriteOpts (see docs/spec/session/session.md
-// and docs/spec/security.md):
+// Verifies that writers on caller-supplied strings apply the same control-byte
+// escaping morph::wire::encode applies via morph::wire::detail::EscapingWriteOpts
+// (see docs/spec/session/session.md and docs/spec/security.md):
 //   - morph::journal::toJson(LogEntry)             (journal/action_log.hpp)
 //   - morph::offline::detail::toJson(FileQueueRecord) (offline/file_offline_queue.hpp)
 //   - morph::session::TokenIssuer::issue(SessionToken) (session/session_auth.hpp)
+//   - morph::wire::makeEvent                       (core/wire.hpp)
+//   - morph::effects::detail::collectKey           (core/changes.hpp)
 //
 // glaze 7.4 leaves ASCII control bytes (0x00-0x1F) unescaped by default, which
 // produces invalid JSON (RFC 8259 requires them escaped) that a later
@@ -19,10 +20,14 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <glaze/glaze.hpp>
+#include <morph/core/changes.hpp>
+#include <morph/core/wire.hpp>
 #include <morph/journal/action_log.hpp>
 #include <morph/journal/action_log_json.hpp>
 #include <morph/offline/file_offline_queue.hpp>
 #include <morph/session/session_auth.hpp>
+#include <morph/util/json_write.hpp>
 #include <string>
 #include <vector>
 
@@ -154,4 +159,51 @@ TEST_CASE("TokenIssuer::issue escapes control bytes in principal/roles so the to
     CHECK(verified->principal == ctl());
     REQUIRE(verified->roles.size() == 1);
     CHECK(verified->roles[0] == ctl());
+}
+
+// ── Writers that go through morph::json::write ──────────────────────────────
+
+namespace {
+
+// A control byte alone, and after a quote and a backslash: the second sends glaze's unescaped writer down the path
+// that rewrites the byte instead of only leaving it raw.
+std::vector<std::string> controlTexts() {
+    return {ctl(), std::string{"say \"hi\\"} + static_cast<char>(0x0B) + "there"};
+}
+
+// @p json read back as a string, or a marker when glaze's reader refuses it.
+std::string readString(std::string const& json) {
+    std::string back;
+    if (auto const failed = glz::read_json(back, json)) {
+        return "<refused: " + glz::format_error(failed, json) + ">";
+    }
+    return back;
+}
+
+}  // namespace
+
+// Mutation: write the body with glz::write_json in `wire::makeEvent` (the topic does not read back).
+TEST_CASE("wire::makeEvent escapes a control byte in the topic so the body reads back",
+          "[control_byte_escaping][wire]") {
+    for (std::string const& text : controlTexts()) {
+        auto const env = morph::wire::makeEvent(text, R"({"n":1})");
+        morph::wire::EventBody body;
+        REQUIRE_FALSE(glz::read_json(body, env.body));
+        CHECK(body.topic == text);
+        CHECK(body.payload.str == R"({"n":1})");
+    }
+}
+
+// Mutation: write the key with glz::write_json in `effects::detail::collectKey` (the key does not read back).
+TEST_CASE("effects: a record's text key keeps a control byte when it is collected",
+          "[control_byte_escaping][effects]") {
+    for (std::string const& text : controlTexts()) {
+        std::string const quoted = morph::json::write(text).value();
+        morph::effects::detail::ResultJson record;
+        REQUIRE_FALSE(glz::read_json(record, R"({"id":)" + quoted + "}"));
+        std::vector<glz::raw_json> keys;
+        morph::effects::detail::collectKey(record, "id", keys);
+        REQUIRE(keys.size() == 1);
+        CHECK(readString(keys.front().str) == text);
+    }
 }
