@@ -3317,9 +3317,10 @@ morph::backend::ConnectionId nextQtConnectionId(morph::backend::RemoteServer& se
     return probe + 1;
 }
 
-/// An event payload size a stalled peer cannot take in: more than the kernel's
-/// socket buffers absorb (macOS grows a send buffer to 4 MiB), so most of it
-/// stays on the server's socket, yet under the 8 MiB envelope cap.
+/// An event payload size for stalling a peer: on most stacks more than the
+/// kernel absorbs (macOS grows a send buffer to 4 MiB), so most of it stays on
+/// the server's socket, yet under the 8 MiB envelope cap. Where one is not
+/// enough, `postUntilStalled` sends more.
 constexpr std::size_t kStallBytes = std::size_t{7} << 20;
 
 /// A JSON string payload of @p bytes characters.
@@ -3690,12 +3691,51 @@ std::unique_ptr<morph::qt::QtWebSocketServer> makePushServer(morph::backend::Rem
     return ws;
 }
 
+/// The most stall-sized events `postUntilStalled` sends before giving up.
+constexpr int kMaxStallEvents = 8;
+
+/// Posts stall-sized events to @p cid, letting each reach the socket, until the
+/// server's sockets hold bytes the OS has not taken, or the connection is gone.
+///
+/// How much a stalled peer's connection absorbs before that is the OS's, and
+/// differs by more than one event: on Windows loopback the server's send side
+/// took about 400 KiB from Qt's Schannel backend, and over 14 MiB of ciphertext
+/// from its OpenSSL backend, against the same peer. So the stall is reached by
+/// measuring, not by one fixed size. Every event but the last was taken whole
+/// by the OS, so the last is the oldest still unwritten.
+/// @param server   The server to post through.
+/// @param cid      The stalled peer's connection.
+/// @param wsServer The transport, whose descendants are the connection's sockets:
+///                 over TLS the `QSslSocket` holding plaintext not yet encrypted,
+///                 and its plain socket holding ciphertext not yet sent.
+/// @param lastPost Set to when the last event was posted.
+/// @return How many events were posted, or 0 if none stalled the connection.
+int postUntilStalled(morph::backend::RemoteServer& server, morph::backend::ConnectionId cid, QObject const& wsServer,
+                     std::chrono::steady_clock::time_point& lastPost) {
+    for (int posted = 1; posted <= kMaxStallEvents; ++posted) {
+        lastPost = std::chrono::steady_clock::now();
+        server.post(cid, morph::wire::encode(morph::wire::makeEvent("changes", bigPayload(kStallBytes))));
+        pumpUntil([] { return false; }, 30);
+        auto const sockets = wsServer.findChildren<QTcpSocket*>();
+        qint64 held = 0;
+        for (auto const* socket : sockets) {
+            held += socket->bytesToWrite();
+        }
+        UNSCOPED_INFO("event " << posted << ": " << held << " bytes held on " << sockets.size() << " sockets");
+        if (sockets.isEmpty() || held > 0) {
+            return posted;
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
 TEST_CASE("qt_stalled_reader_is_held_back_then_resynced", "[push][channel]") {
     ensureApp();
     auto const transport = GENERATE(RawWsPeer::Transport::Plain, RawWsPeer::Transport::Tls);
     CAPTURE(transport == RawWsPeer::Transport::Tls ? "wss" : "ws");
+    CAPTURE(QSslSocket::activeBackend().toStdString());
     morph::exec::ThreadPoolExecutor serverPool{2};
     auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
     auto const wsServer = makePushServer(*server, transport, std::chrono::milliseconds{0});
@@ -3703,21 +3743,28 @@ TEST_CASE("qt_stalled_reader_is_held_back_then_resynced", "[push][channel]") {
     RawWsPeer peer{wsServer->port(), transport};
     peer.stall();
 
-    // An event the peer does not read: the backlog stays above
-    // kEventBacklogHigh, so the next event is held back and owed as a resync.
-    server->post(cid, morph::wire::encode(morph::wire::makeEvent("changes", bigPayload(kStallBytes))));
-    pumpUntil([] { return false; }, 30);
+    // Events the peer does not read, until one stays on the server's socket:
+    // the backlog then stays above kEventBacklogHigh, so the next event is
+    // held back and owed as a resync.
+    std::chrono::steady_clock::time_point lastPost;
+    int const posted = postUntilStalled(*server, cid, *wsServer, lastPost);
+    REQUIRE(posted > 0);
     server->post(cid, morph::wire::encode(morph::wire::makeEvent("changes", R"({"held":true})")));
     pumpUntil([] { return false; }, 10);
 
+    // Every stall-sized event arrives, then the resync in place of the held one.
     peer.resume();
-    auto const got = peer.readMessages(2);
-    REQUIRE(got.size() >= 2);
-    CHECK(morph::wire::decode(got[0]).kind == "event");
-    auto const second = morph::wire::decode(got[1]);
-    UNSCOPED_INFO("second message: " << got[1].substr(0, 120));
-    CHECK(second.body.contains(R"("topic":"resync")"));
-    CHECK_FALSE(second.body.contains("held"));
+    auto const got = peer.readMessages(static_cast<std::size_t>(posted) + 1, 1000);
+    REQUIRE(got.size() >= static_cast<std::size_t>(posted) + 1);
+    for (int index = 0; index < posted; ++index) {
+        auto const event = morph::wire::decode(got[static_cast<std::size_t>(index)]);
+        CHECK(event.kind == "event");
+        CHECK(event.body.size() > kStallBytes);
+    }
+    auto const after = morph::wire::decode(got[static_cast<std::size_t>(posted)]);
+    UNSCOPED_INFO("message after the stalled events: " << got[static_cast<std::size_t>(posted)].substr(0, 120));
+    CHECK(after.body.contains(R"("topic":"resync")"));
+    CHECK_FALSE(after.body.contains("held"));
 }
 
 TEST_CASE("qt_stalled_peer_closed_after_send_timeout_wss", "[push][channel]") {
@@ -3745,15 +3792,18 @@ TEST_CASE("qt_stalled_peer_closed_after_send_timeout_wss", "[push][channel]") {
         return std::nullopt;
     };
 
+    CAPTURE(QSslSocket::activeBackend().toStdString());
     RawWsPeer peer{wsServer->port(), RawWsPeer::Transport::Tls};
     peer.stall();
-    auto const posted = std::chrono::steady_clock::now();
-    server->post(cid, morph::wire::encode(morph::wire::makeEvent("changes", bigPayload(kStallBytes))));
+    // Each event the OS takes whole is written, so the timer runs from the
+    // last one, the first that stays on the server's socket.
+    std::chrono::steady_clock::time_point lastPost;
+    REQUIRE(postUntilStalled(*server, cid, *wsServer, lastPost) > 0);
     pumpUntil([&] { return findLogged("send timeout").has_value() && findLogged("disconnected").has_value(); }, 300);
 
     auto const closedAt = findLogged("send timeout");
     REQUIRE(closedAt.has_value());
-    CHECK(*closedAt - posted >= std::chrono::milliseconds{200});
+    CHECK(*closedAt - lastPost >= std::chrono::milliseconds{200});
     CHECK(findLogged("disconnected").has_value());
 }
 
