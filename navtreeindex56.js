@@ -1,5 +1,11 @@
 var NAVTREEINDEX56 =
 {
+"dd/d69/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1LoweredNode.html#a78f1e10fcfa81422278d284b31c69053":[3,0,0,29,2,53,1,2],
+"dd/d69/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1LoweredNode.html#a8c216719f04cd8964ed8acca85d2ce2e":[1,0,0,1,0,51,1,0],
+"dd/d69/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1LoweredNode.html#a8c216719f04cd8964ed8acca85d2ce2e":[3,0,0,29,2,53,1,0],
+"dd/d69/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1LoweredNode.html#afb9ae0f8ff2ceaded9698202603893d5":[1,0,0,1,0,51,1,1],
+"dd/d69/structmorph_1_1ui_1_1detail_1_1ScreenCore_1_1LoweredNode.html#afb9ae0f8ff2ceaded9698202603893d5":[3,0,0,29,2,53,1,1],
+"dd/d6a/structmorph_1_1ui_1_1HostCommands.html":[1,0,0,1,204],
 "dd/d6a/structmorph_1_1ui_1_1HostCommands.html":[3,0,0,29,205],
 "dd/d6a/structmorph_1_1ui_1_1HostCommands.html#a270e44f588e01018d9e904d340542073":[1,0,0,1,204,1],
 "dd/d6a/structmorph_1_1ui_1_1HostCommands.html#a270e44f588e01018d9e904d340542073":[3,0,0,29,205,1],
@@ -243,11 +249,5 @@ var NAVTREEINDEX56 =
 "dd/db3/classmorph_1_1ui_1_1Inspector.html#a7ae932e787d6929c2a30e199650859ac":[1,0,0,1,219,5],
 "dd/db3/classmorph_1_1ui_1_1Inspector.html#a7ae932e787d6929c2a30e199650859ac":[3,0,0,29,220,5],
 "dd/db3/classmorph_1_1ui_1_1Inspector.html#ac3e631df53aec7271591db2b191a0325":[1,0,0,1,219,0],
-"dd/db3/classmorph_1_1ui_1_1Inspector.html#ac3e631df53aec7271591db2b191a0325":[3,0,0,29,220,0],
-"dd/db3/classmorph_1_1ui_1_1Inspector.html#ac9be77577e1c5a1b55e213634fabc252":[1,0,0,1,219,3],
-"dd/db3/classmorph_1_1ui_1_1Inspector.html#ac9be77577e1c5a1b55e213634fabc252":[3,0,0,29,220,3],
-"dd/db3/classmorph_1_1ui_1_1Inspector.html#ad09a61b9556e43d9449c1521c549b06a":[1,0,0,1,219,2],
-"dd/db3/classmorph_1_1ui_1_1Inspector.html#ad09a61b9556e43d9449c1521c549b06a":[3,0,0,29,220,2],
-"dd/db3/classmorph_1_1ui_1_1Inspector.html#af25b97cbedc44261a41c5dea5c9ef652":[1,0,0,1,219,4],
-"dd/db3/classmorph_1_1ui_1_1Inspector.html#af25b97cbedc44261a41c5dea5c9ef652":[3,0,0,29,220,4]
+"dd/db3/classmorph_1_1ui_1_1Inspector.html#ac3e631df53aec7271591db2b191a0325":[3,0,0,29,220,0]
 };

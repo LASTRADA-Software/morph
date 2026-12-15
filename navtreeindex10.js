@@ -1,5 +1,7 @@
 var NAVTREEINDEX10 =
 {
+"d2/d9f/structmorph_1_1ui_1_1GridFocus.html#a8aae3c5d34a3e9296d58479cb63ab3a4":[1,0,0,1,184,1],
+"d2/d9f/structmorph_1_1ui_1_1GridFocus.html#a8aae3c5d34a3e9296d58479cb63ab3a4":[3,0,0,29,185,1],
 "d2/d9f/structmorph_1_1ui_1_1GridFocus.html#ae8f867d133bc5bc54b0d62058d0376f2":[1,0,0,1,184,3],
 "d2/d9f/structmorph_1_1ui_1_1GridFocus.html#ae8f867d133bc5bc54b0d62058d0376f2":[3,0,0,29,185,3],
 "d2/da3/table__state_8hpp.html":[4,0,0,15,66],
@@ -247,7 +249,5 @@ var NAVTREEINDEX10 =
 "d2/deb/classmorph_1_1table_1_1LevelSource.html#afa75172f5a0fec97f05604a08e39936c":[3,0,0,25,58,3],
 "d2/ded/structmorph_1_1model_1_1ModelKeyTraits.html":[3,0,0,15,10],
 "d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html":[1,0,0,1,84],
-"d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html":[3,0,0,29,85],
-"d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html#a1f8e2244e387b77cf6136a080ef636f2":[1,0,0,1,84,0],
-"d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html#a1f8e2244e387b77cf6136a080ef636f2":[3,0,0,29,85,0]
+"d2/df4/structmorph_1_1ui_1_1CurrencyFacts.html":[3,0,0,29,85]
 };

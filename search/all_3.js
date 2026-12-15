@@ -593,7 +593,7 @@ var searchData=
   ['connecterror_590',['ConnectError',['../d8/dcd/structmorph_1_1ui_1_1ConnectError.html',1,'morph::ui']]],
   ['connection_591',['connection',['../d6/d2a/structmorph_1_1ui_1_1ShellPartsView.html#a11641ea0bfffe12d391f05e0506d89fe',1,'morph::ui::ShellPartsView']]],
   ['connection_5fwriter_2ehpp_592',['connection_writer.hpp',['../d6/d12/connection__writer_8hpp.html',1,'']]],
-  ['connectionclosed_593',['connectionClosed',['../d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#adbc00f199a316ff624128834ff68508d',1,'morph::backend::IEnvelopeService::connectionClosed()'],['../db/df0/classmorph_1_1ui_1_1chat_1_1ChatService.html#a23b83f11d367d64bfc034d9eb46ea549',1,'morph::ui::chat::ChatService::connectionClosed()']]],
+  ['connectionclosed_593',['connectionClosed',['../d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#adbc00f199a316ff624128834ff68508d',1,'morph::backend::IEnvelopeService::connectionClosed()'],['../db/df0/classmorph_1_1ui_1_1chat_1_1ChatService.html#a23b83f11d367d64bfc034d9eb46ea549',1,'morph::ui::chat::ChatService::connectionClosed()'],['../d1/d38/classmorph_1_1ui_1_1UiService.html#a0f5e8ba2cde861ab60e93053e49eead8',1,'morph::ui::UiService::connectionClosed()']]],
   ['connectiondrained_594',['connectionDrained',['../d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#aace35661b1a8a71a839febc1a4eccaff',1,'morph::backend::RemoteServer']]],
   ['connectionfacts_595',['ConnectionFacts',['../d8/d2f/structmorph_1_1backend_1_1ConnectionFacts.html',1,'morph::backend']]],
   ['connectionid_596',['ConnectionId',['../d6/d12/connection__writer_8hpp.html#a85eb19bfc15378ec6e1719bc0bbd6ad2',1,'morph::backend']]],

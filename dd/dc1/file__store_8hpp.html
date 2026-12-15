@@ -149,7 +149,7 @@ Classes</h2></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AMemoryFileStoreOptions" id="r_morph_3A_3Aui_3A_3AMemoryFileStoreOptions"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html">morph::ui::MemoryFileStoreOptions</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">How much a <span class="tt"><a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html" title="An IFileStore in memory: bounded per file (its bytes, and its name and type) and per principal (its b...">MemoryFileStore</a></span> keeps.  <a href="../../d4/d75/structmorph_1_1ui_1_1MemoryFileStoreOptions.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AMemoryFileStore" id="r_morph_3A_3Aui_3A_3AMemoryFileStore"><td class="memItemLeft">class &#160;</td><td class="memItemRight"><a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html">morph::ui::MemoryFileStore</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes and its number of files); an upload that stalls expires.  <a href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes and its number of files); an upload that stalls expires, and a principal's files and uploads are freed when its last session closes (<span class="tt"><a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ab3bbf5db9603d6e1801fcf33ffd33255" title="Frees principal&#39;s files and uploads in progress; a later read of one of its references,...">releasePrincipal</a></span>).  <a href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
@@ -284,7 +284,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The id. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00135">135</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00145">145</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>

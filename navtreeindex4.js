@@ -230,6 +230,8 @@ var NAVTREEINDEX4 =
 "d1/d37/structmorph_1_1reactive_1_1MutationOptions.html#aa6f2ce717943d642c1834c2e3f9755ab":[3,0,0,21,6,1],
 "d1/d38/classmorph_1_1ui_1_1UiService.html":[1,0,0,1,502],
 "d1/d38/classmorph_1_1ui_1_1UiService.html":[3,0,0,29,503],
+"d1/d38/classmorph_1_1ui_1_1UiService.html#a0f5e8ba2cde861ab60e93053e49eead8":[1,0,0,1,502,4],
+"d1/d38/classmorph_1_1ui_1_1UiService.html#a0f5e8ba2cde861ab60e93053e49eead8":[3,0,0,29,503,4],
 "d1/d38/classmorph_1_1ui_1_1UiService.html#a521159d2bd8e75b21dd6a6a2a726385d":[1,0,0,1,502,3],
 "d1/d38/classmorph_1_1ui_1_1UiService.html#a521159d2bd8e75b21dd6a6a2a726385d":[3,0,0,29,503,3],
 "d1/d38/classmorph_1_1ui_1_1UiService.html#a97d689952e3e755b7b1e70035f02f376":[1,0,0,1,502,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX4 =
 "d1/d3e/structmorph_1_1ui_1_1ResetColumns.html":[1,0,0,1,337],
 "d1/d3e/structmorph_1_1ui_1_1ResetColumns.html":[3,0,0,29,338],
 "d1/d44/structmorph_1_1table_1_1FitReport.html":[3,0,0,25,44],
-"d1/d44/structmorph_1_1table_1_1FitReport.html#a8d47fde4c9f19f016bda5d6863f40a60":[3,0,0,25,44,0],
-"d1/d49/structmorph_1_1ui_1_1RowRecord.html":[1,0,0,1,346],
-"d1/d49/structmorph_1_1ui_1_1RowRecord.html":[3,0,0,29,347]
+"d1/d44/structmorph_1_1table_1_1FitReport.html#a8d47fde4c9f19f016bda5d6863f40a60":[3,0,0,25,44,0]
 };

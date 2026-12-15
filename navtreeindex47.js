@@ -1,5 +1,11 @@
 var NAVTREEINDEX47 =
 {
+"db/d4c/classmorph_1_1ui_1_1ScreenHostRegistry.html":[3,0,0,29,358],
+"db/d4c/classmorph_1_1ui_1_1ScreenHostRegistry.html#a03e87a3aac761763d1ac4866c4f7bf65":[1,0,0,1,357,1],
+"db/d4c/classmorph_1_1ui_1_1ScreenHostRegistry.html#a03e87a3aac761763d1ac4866c4f7bf65":[3,0,0,29,358,1],
+"db/d4c/classmorph_1_1ui_1_1ScreenHostRegistry.html#a3d287f98c9f10c056c284d4777ba3038":[1,0,0,1,357,0],
+"db/d4c/classmorph_1_1ui_1_1ScreenHostRegistry.html#a3d287f98c9f10c056c284d4777ba3038":[3,0,0,29,358,0],
+"db/d4c/structmorph_1_1ui_1_1FormatContext.html":[1,0,0,1,171],
 "db/d4c/structmorph_1_1ui_1_1FormatContext.html":[3,0,0,29,172],
 "db/d4c/structmorph_1_1ui_1_1FormatContext.html#a1f53181cc9f4e3d350ac475fd489dba3":[1,0,0,1,171,7],
 "db/d4c/structmorph_1_1ui_1_1FormatContext.html#a1f53181cc9f4e3d350ac475fd489dba3":[3,0,0,29,172,7],
@@ -243,11 +249,5 @@ var NAVTREEINDEX47 =
 "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#a2e493891d5b6a1b3f3fe97834ff38ddf":[3,0,0,29,292,12],
 "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#a5a713efcec8db0cdb37ad2e98c949473":[1,0,0,1,291,8],
 "db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#a5a713efcec8db0cdb37ad2e98c949473":[3,0,0,29,292,8],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#a9f6d64c3fa99f29351d6ab05f8679040":[1,0,0,1,291,0],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#a9f6d64c3fa99f29351d6ab05f8679040":[3,0,0,29,292,0],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#aa0673636bbf44799195501cdef59ad81":[1,0,0,1,291,7],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#aa0673636bbf44799195501cdef59ad81":[3,0,0,29,292,7],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#aa0a2057b11c31fd806429782daf50d92":[1,0,0,1,291,9],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#aa0a2057b11c31fd806429782daf50d92":[3,0,0,29,292,9],
-"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#ab3282191657184a1b0020b2a7ad5e941":[1,0,0,1,291,5]
+"db/d8f/structmorph_1_1ui_1_1NavigatorOptions.html#a9f6d64c3fa99f29351d6ab05f8679040":[1,0,0,1,291,0]
 };

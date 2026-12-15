@@ -1,5 +1,11 @@
 var NAVTREEINDEX63 =
 {
+"df/d07/preferences_8hpp.html#a1e90417709d090eb91c4c9401089d301":[1,0,0,1,1036],
+"df/d07/preferences_8hpp.html#a2013ddb94fb59f8664bbfc4cb6cb076e":[1,0,0,1,1038],
+"df/d07/preferences_8hpp.html#a3c989af991fd9f4b2ea44b721a5e92b4":[1,0,0,1,1034],
+"df/d07/preferences_8hpp.html#a4cf19b5b33ae15ccc5d0b8dfdc9fe2fc":[1,0,0,1,1035],
+"df/d07/preferences_8hpp.html#a6c6718ab09454660bd7def4995c1e874":[1,0,0,1,1037],
+"df/d07/preferences_8hpp.html#ab2f4a5736d1febc25dd62d9c472d1781":[1,0,0,1,795],
 "df/d07/preferences_8hpp_source.html":[4,0,0,15,49],
 "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html":[1,0,0,0,0,9],
 "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html":[3,0,0,21,0,8],
@@ -243,11 +249,5 @@ var NAVTREEINDEX63 =
 "df/d20/classmorph_1_1ui_1_1Session.html#a3cb678b90e9b7031ac55e9e07dcd160f":[3,0,0,29,370,36],
 "df/d20/classmorph_1_1ui_1_1Session.html#a42fe016063e96da2b30601424bd2d1d9":[1,0,0,1,369,8],
 "df/d20/classmorph_1_1ui_1_1Session.html#a42fe016063e96da2b30601424bd2d1d9":[3,0,0,29,370,8],
-"df/d20/classmorph_1_1ui_1_1Session.html#a45da15fe31f49d77a317928494db3b26":[1,0,0,1,369,16],
-"df/d20/classmorph_1_1ui_1_1Session.html#a45da15fe31f49d77a317928494db3b26":[3,0,0,29,370,16],
-"df/d20/classmorph_1_1ui_1_1Session.html#a4672e6f9a6fef0e327c585f5cfb9e07b":[1,0,0,1,369,10],
-"df/d20/classmorph_1_1ui_1_1Session.html#a4672e6f9a6fef0e327c585f5cfb9e07b":[3,0,0,29,370,10],
-"df/d20/classmorph_1_1ui_1_1Session.html#a47aa9a07731d6eb02135830110a8cec2":[1,0,0,1,369,4],
-"df/d20/classmorph_1_1ui_1_1Session.html#a47aa9a07731d6eb02135830110a8cec2":[3,0,0,29,370,4],
-"df/d20/classmorph_1_1ui_1_1Session.html#a48329fcceb830b34e13f9007fc89ffd2":[1,0,0,1,369,65]
+"df/d20/classmorph_1_1ui_1_1Session.html#a45da15fe31f49d77a317928494db3b26":[1,0,0,1,369,16]
 };

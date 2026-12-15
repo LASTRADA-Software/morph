@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d3/d4d/classmo
 </div><!--header-->
 <div class="contents">
 
-<p>An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes and its number of files); an upload that stalls expires.  
+<p>An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes and its number of files); an upload that stalls expires, and a principal's files and uploads are freed when its last session closes (<span class="tt"><a class="el" href="#ab3bbf5db9603d6e1801fcf33ffd33255" title="Frees principal&#39;s files and uploads in progress; a later read of one of its references,...">releasePrincipal</a></span>).  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>&gt;</code></p>
@@ -149,6 +149,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a03d01a1dfe0739dace8811f98bc45d3d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Files bytes for a principal.  <br /></td></tr>
 <tr class="memitem:a9e16b291ee3d1321fb13874483c95d91" id="r_a9e16b291ee3d1321fb13874483c95d91"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../d4/d03/structmorph_1_1ui_1_1FileSlice.html">FileSlice</a>, <a class="el" href="../../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793">FileError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9e16b291ee3d1321fb13874483c95d91">read</a> (std::string const &amp;principal, std::string const &amp;ref, std::size_t offset, std::size_t length) override</td></tr>
 <tr class="memdesc:a9e16b291ee3d1321fb13874483c95d91"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a slice.  <br /></td></tr>
+<tr class="memitem:ab3bbf5db9603d6e1801fcf33ffd33255" id="r_ab3bbf5db9603d6e1801fcf33ffd33255"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab3bbf5db9603d6e1801fcf33ffd33255">releasePrincipal</a> (std::string const &amp;principal) override</td></tr>
+<tr class="memdesc:ab3bbf5db9603d6e1801fcf33ffd33255"><td class="mdescLeft">&#160;</td><td class="mdescRight">Frees <code class="param">principal's</code> files and uploads in progress; a later read of one of its references, or a chunk of one of its uploads, is <span class="tt">NotFound</span>. Every other principal's are kept.  <br /></td></tr>
 <tr class="inherit_header pub_methods_classmorph_1_1ui_1_1IFileStore"><td colspan="2">Public Member Functions inherited from <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html">morph::ui::IFileStore</a></td></tr>
 <tr class="memitem:a57daed231a7d491f65755f42098d8224 pub_methods_classmorph_1_1ui_1_1IFileStore" id="r_a57daed231a7d491f65755f42098d8224"><td class="memItemLeft">
 &#160;</td><td class="memItemRight"><b>IFileStore</b> (IFileStore const &amp;)=delete</td></tr>
@@ -160,10 +162,10 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore &amp;&amp;)=delete</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes and its number of files); an upload that stalls expires. </p>
+<div class="textblock"><p>An <span class="tt"><a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html" title="Where uploaded and issued files live. Every call names the principal it is made for,...">IFileStore</a></span> in memory: bounded per file (its bytes, and its name and type) and per principal (its bytes and its number of files); an upload that stalls expires, and a principal's files and uploads are freed when its last session closes (<span class="tt"><a class="el" href="#ab3bbf5db9603d6e1801fcf33ffd33255" title="Frees principal&#39;s files and uploads in progress; a later read of one of its references,...">releasePrincipal</a></span>). </p>
 <p>Thread-safe: the UI service calls it on the server strand while an application issues references from its models'. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00181">181</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ae6d4626954cc74042bf0b9b4f57a376d" name="ae6d4626954cc74042bf0b9b4f57a376d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae6d4626954cc74042bf0b9b4f57a376d">&#9670;&#160;</a></span>MemoryFileStore()</h2>
@@ -196,7 +198,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00185">185</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -240,7 +242,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#ab31e00612f644cb40dd394dac6644cc0">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00181">181</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00192">192</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -295,7 +297,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#aa6328732b784e865650f6b1be39478cd">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00202">202</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00213">213</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -338,7 +340,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#ac94c91e367ad2587fa776754aaf8ac99">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00226">226</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00237">237</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -387,7 +389,7 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#a78c16a42cb0445c29ef7c1925952a576">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00252">252</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00263">263</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
@@ -442,7 +444,44 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 
 <p>Implements <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#a0fb4e0e1562821a8a2e1b4a1dcdc0958">morph::ui::IFileStore</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00274">274</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00285">285</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab3bbf5db9603d6e1801fcf33ffd33255" name="ab3bbf5db9603d6e1801fcf33ffd33255"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab3bbf5db9603d6e1801fcf33ffd33255">&#9670;&#160;</a></span>releasePrincipal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::MemoryFileStore::releasePrincipal </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>principal</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Frees <code class="param">principal's</code> files and uploads in progress; a later read of one of its references, or a chunk of one of its uploads, is <span class="tt">NotFound</span>. Every other principal's are kept. </p>
+<p>Under the store's lock, so a file issued for <code class="param">principal</code> from another thread is freed when it was filed before this call, and kept when after. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">principal</td><td>The principal whose last session closed. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented from <a class="el" href="../../d6/d37/classmorph_1_1ui_1_1IFileStore.html#ab3f6fb13a154acc85c77b6460cc6f220">morph::ui::IFileStore</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00303">303</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>

@@ -1,5 +1,11 @@
 var NAVTREEINDEX39 =
 {
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#aef94f08effba0ea466ef077e05ab663d":[3,0,0,29,384,9],
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#af3c4c6cf7fd4b769873d48b9a25edefc":[1,0,0,1,383,5],
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#af3c4c6cf7fd4b769873d48b9a25edefc":[3,0,0,29,384,5],
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#afc4c5568a75aaf2d8ff8d1d1d8ec3506":[1,0,0,1,383,11],
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#afc4c5568a75aaf2d8ff8d1d1d8ec3506":[3,0,0,29,384,11],
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#affc48c89c1ec32cf437d7bbcb72a747d":[1,0,0,1,383,15],
 "d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#affc48c89c1ec32cf437d7bbcb72a747d":[3,0,0,29,384,15],
 "d9/d1e/structmorph_1_1ui_1_1chat_1_1TranscriptionInput.html":[3,0,0,29,1,40],
 "d9/d1e/structmorph_1_1ui_1_1chat_1_1TranscriptionInput.html#a2ae2612a13323e93f38971395f8aeb8e":[3,0,0,29,1,40,0],
@@ -243,11 +249,5 @@ var NAVTREEINDEX39 =
 "d9/d65/structmorph_1_1ui_1_1GroupDraft.html":[1,0,0,1,190],
 "d9/d65/structmorph_1_1ui_1_1GroupDraft.html":[3,0,0,29,191],
 "d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a3ecca6bfca7a0e431f3cd4312131f79d":[1,0,0,1,190,2],
-"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a3ecca6bfca7a0e431f3cd4312131f79d":[3,0,0,29,191,2],
-"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a665cd9f0c5374505132f9d1ae5b90735":[1,0,0,1,190,0],
-"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a665cd9f0c5374505132f9d1ae5b90735":[3,0,0,29,191,0],
-"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a99a24cd1273712ddf83444e19f9b9713":[1,0,0,1,190,3],
-"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a99a24cd1273712ddf83444e19f9b9713":[3,0,0,29,191,3],
-"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#abf8974005a02ba71c3f97805c152abe9":[1,0,0,1,190,1],
-"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#abf8974005a02ba71c3f97805c152abe9":[3,0,0,29,191,1]
+"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a3ecca6bfca7a0e431f3cd4312131f79d":[3,0,0,29,191,2]
 };

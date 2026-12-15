@@ -1,5 +1,11 @@
 var NAVTREEINDEX28 =
 {
+"d6/dab/structmorph_1_1ui_1_1TableSort.html":[3,0,0,29,443],
+"d6/dab/structmorph_1_1ui_1_1TableSort.html#a1816de85a8cdb5d187cabbcc3d828d11":[1,0,0,1,442,0],
+"d6/dab/structmorph_1_1ui_1_1TableSort.html#a1816de85a8cdb5d187cabbcc3d828d11":[3,0,0,29,443,0],
+"d6/dab/structmorph_1_1ui_1_1TableSort.html#a39c435a782b6357068b74907f65b2d3a":[1,0,0,1,442,1],
+"d6/dab/structmorph_1_1ui_1_1TableSort.html#a39c435a782b6357068b74907f65b2d3a":[3,0,0,29,443,1],
+"d6/dab/structmorph_1_1ui_1_1TableSort.html#a8d8c9e2accbb66c766f5e3a28f446ab9":[1,0,0,1,442,2],
 "d6/dab/structmorph_1_1ui_1_1TableSort.html#a8d8c9e2accbb66c766f5e3a28f446ab9":[3,0,0,29,443,2],
 "d6/dad/structmorph_1_1model_1_1HandlerResult_3_1_1core_1_1async_1_1Task_3_01R_01_4_01_4.html":[3,0,0,15,9],
 "d6/dad/structmorph_1_1model_1_1HandlerResult_3_1_1core_1_1async_1_1Task_3_01R_01_4_01_4.html#a1e700da0ae24555852f1789eda3a35d7":[3,0,0,15,9,0],
@@ -243,11 +249,5 @@ var NAVTREEINDEX28 =
 "d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#a76bd37d0db93b6c570f71ffec8293a25":[3,0,0,29,0,70,1],
 "d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#a8875aa4f9298097a4ceae728ef8e58dc":[3,0,0,29,0,70,2],
 "d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#a9532e065ccd9d673438c69a8bb50942e":[3,0,0,29,0,70,4],
-"d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#ace0b1b758e254d2ca2c4de7c14727817":[3,0,0,29,0,70,5],
-"d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#af9224cf5f7bd39feecddee4e71f00c8b":[3,0,0,29,0,70,0],
-"d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#afc440d104eb5fcd1941d823e42e3a201":[3,0,0,29,0,70,7],
-"d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#afe96d0544e7255fd0e9c1b26116f8847":[3,0,0,29,0,70,6],
-"d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html":[3,0,0,2,8],
-"d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#a508eee14a840935f84eb6ab6ef91fece":[3,0,0,2,8,0],
-"d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#a8824ddf6059dffcbe63219f81da70c7c":[3,0,0,2,8,1]
+"d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#ace0b1b758e254d2ca2c4de7c14727817":[3,0,0,29,0,70,5]
 };

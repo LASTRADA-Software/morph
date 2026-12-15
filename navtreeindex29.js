@@ -1,5 +1,11 @@
 var NAVTREEINDEX29 =
 {
+"d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#af9224cf5f7bd39feecddee4e71f00c8b":[3,0,0,29,0,70,0],
+"d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#afc440d104eb5fcd1941d823e42e3a201":[3,0,0,29,0,70,7],
+"d6/ddf/structmorph_1_1ui_1_1author_1_1BannerOptions.html#afe96d0544e7255fd0e9c1b26116f8847":[3,0,0,29,0,70,6],
+"d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html":[3,0,0,2,8],
+"d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#a508eee14a840935f84eb6ab6ef91fece":[3,0,0,2,8,0],
+"d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#a8824ddf6059dffcbe63219f81da70c7c":[3,0,0,2,8,1],
 "d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#a984597cfd2794a8b09e0d2d1e7d5f43f":[3,0,0,2,8,3],
 "d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#abfc8dd71a442686b61b259d60e17a08b":[3,0,0,2,8,2],
 "d6/de2/classmorph_1_1backend_1_1IEnvelopeService.html#adbc00f199a316ff624128834ff68508d":[3,0,0,2,8,4],
@@ -243,11 +249,5 @@ var NAVTREEINDEX29 =
 "d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a14927ba3532f06c821d770e07af3c3ba":[1,0,0,1,284,5],
 "d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a14927ba3532f06c821d770e07af3c3ba":[3,0,0,29,285,5],
 "d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a1783e925d2a2a4624037de9d746c26cd":[1,0,0,1,284,4],
-"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a1783e925d2a2a4624037de9d746c26cd":[3,0,0,29,285,4],
-"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a1a552c928396d229ff0c27263162f84c":[1,0,0,1,284,7],
-"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a1a552c928396d229ff0c27263162f84c":[3,0,0,29,285,7],
-"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a3d1ab5d99dd5a98fffd9a5c0e572a3cd":[1,0,0,1,284,9],
-"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a3d1ab5d99dd5a98fffd9a5c0e572a3cd":[3,0,0,29,285,9],
-"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a5b3bfa18cb8a49aa2d048e0f7122ee9d":[1,0,0,1,284,2],
-"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a5b3bfa18cb8a49aa2d048e0f7122ee9d":[3,0,0,29,285,2]
+"d7/d39/structmorph_1_1ui_1_1MutationDecl.html#a1783e925d2a2a4624037de9d746c26cd":[3,0,0,29,285,4]
 };

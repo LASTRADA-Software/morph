@@ -1,5 +1,11 @@
 var NAVTREEINDEX36 =
 {
+"d8/d49/structmorph_1_1ui_1_1TourControllerOptions.html#a08e7f003964dc13f15277e54c2f68f32":[3,0,0,29,481,0],
+"d8/d49/structmorph_1_1ui_1_1TourControllerOptions.html#a0909d41298320324a65b1237950a8610":[1,0,0,1,480,1],
+"d8/d49/structmorph_1_1ui_1_1TourControllerOptions.html#a0909d41298320324a65b1237950a8610":[3,0,0,29,481,1],
+"d8/d4a/conceptmorph_1_1units_1_1HasUnitRelations.html":[2,0,5,1],
+"d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html":[3,0,0,29,0,11],
+"d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a06f72d0c96d9677453ab108f8a2cbd4e":[3,0,0,29,0,11,10],
 "d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a22e0f465b41eda4e8577156dba5c4e29":[3,0,0,29,0,11,9],
 "d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a322efa3139d79df5c256c37902bcf819":[3,0,0,29,0,11,3],
 "d8/d50/classmorph_1_1ui_1_1author_1_1QueryHandle.html#a39fcbeb0acaa77a9cdf718318cfbc0c4":[3,0,0,29,0,11,0],
@@ -243,11 +249,5 @@ var NAVTREEINDEX36 =
 "d8/d99/structmorph_1_1ui_1_1MessagePart.html#a2c2fb89a7b44dd943973713ca97ceac5":[1,0,0,1,264,0],
 "d8/d99/structmorph_1_1ui_1_1MessagePart.html#a2c2fb89a7b44dd943973713ca97ceac5":[3,0,0,29,265,0],
 "d8/d99/structmorph_1_1ui_1_1MessagePart.html#ab22cf0b5537bae3045591ff125aea7ed":[1,0,0,1,264,2],
-"d8/d99/structmorph_1_1ui_1_1MessagePart.html#ab22cf0b5537bae3045591ff125aea7ed":[3,0,0,29,265,2],
-"d8/d99/structmorph_1_1ui_1_1MessagePart.html#ae7794f40992f818f396a699b87231aca":[1,0,0,1,264,1],
-"d8/d99/structmorph_1_1ui_1_1MessagePart.html#ae7794f40992f818f396a699b87231aca":[3,0,0,29,265,1],
-"d8/d9a/conceptmorph_1_1units_1_1HasUnitBounds.html":[2,0,5,2],
-"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html":[3,0,0,29,0,73],
-"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#a22f2c9af0e5ae69b3e160a3d96ae03fd":[3,0,0,29,0,73,9],
-"d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#a2c2f04f797ed8de798e7fa1a510f649c":[3,0,0,29,0,73,6]
+"d8/d99/structmorph_1_1ui_1_1MessagePart.html#ab22cf0b5537bae3045591ff125aea7ed":[3,0,0,29,265,2]
 };

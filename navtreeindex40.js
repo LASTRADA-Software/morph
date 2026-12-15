@@ -1,5 +1,11 @@
 var NAVTREEINDEX40 =
 {
+"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a665cd9f0c5374505132f9d1ae5b90735":[1,0,0,1,190,0],
+"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a665cd9f0c5374505132f9d1ae5b90735":[3,0,0,29,191,0],
+"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a99a24cd1273712ddf83444e19f9b9713":[1,0,0,1,190,3],
+"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#a99a24cd1273712ddf83444e19f9b9713":[3,0,0,29,191,3],
+"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#abf8974005a02ba71c3f97805c152abe9":[1,0,0,1,190,1],
+"d9/d65/structmorph_1_1ui_1_1GroupDraft.html#abf8974005a02ba71c3f97805c152abe9":[3,0,0,29,191,1],
 "d9/d66/classmorph_1_1ui_1_1TreeWidget.html":[1,0,0,1,497],
 "d9/d66/classmorph_1_1ui_1_1TreeWidget.html":[3,0,0,29,498],
 "d9/d66/classmorph_1_1ui_1_1TreeWidget.html#a017720767a198fdddea5d970903ab4f1":[1,0,0,1,497,0],
@@ -243,11 +249,5 @@ var NAVTREEINDEX40 =
 "d9/dbe/bands_8hpp.html":[4,0,0,12,0],
 "d9/dbe/bands_8hpp_source.html":[4,0,0,12,0],
 "d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html":[1,0,0,1,429],
-"d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html":[3,0,0,29,430],
-"d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html#a4de5d905c9400c7df80aab07c0297fb4":[1,0,0,1,429,4],
-"d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html#a4de5d905c9400c7df80aab07c0297fb4":[3,0,0,29,430,4],
-"d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html#a665df82c27da55e04e77a249ecace131":[1,0,0,1,429,2],
-"d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html#a665df82c27da55e04e77a249ecace131":[3,0,0,29,430,2],
-"d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html#aa5fcbb64317b566350a38677a9ba7a9c":[1,0,0,1,429,3],
-"d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html#aa5fcbb64317b566350a38677a9ba7a9c":[3,0,0,29,430,3]
+"d9/dc0/structmorph_1_1ui_1_1TableColumnGroup.html":[3,0,0,29,430]
 };

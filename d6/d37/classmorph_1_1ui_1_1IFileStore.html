@@ -155,6 +155,8 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 <tr class="memdesc:a78c16a42cb0445c29ef7c1925952a576"><td class="mdescLeft">&#160;</td><td class="mdescRight">Files bytes the server made for a principal, such as a report a reply returns.  <br /></td></tr>
 <tr class="memitem:a0fb4e0e1562821a8a2e1b4a1dcdc0958" id="r_a0fb4e0e1562821a8a2e1b4a1dcdc0958"><td class="memItemLeft">virtual std::expected&lt; <a class="el" href="../../d4/d03/structmorph_1_1ui_1_1FileSlice.html">FileSlice</a>, <a class="el" href="../../dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793">FileError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a0fb4e0e1562821a8a2e1b4a1dcdc0958">read</a> (std::string const &amp;principal, std::string const &amp;ref, std::size_t offset, std::size_t length)=0</td></tr>
 <tr class="memdesc:a0fb4e0e1562821a8a2e1b4a1dcdc0958"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a slice of a file.  <br /></td></tr>
+<tr class="memitem:ab3f6fb13a154acc85c77b6460cc6f220" id="r_ab3f6fb13a154acc85c77b6460cc6f220"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ab3f6fb13a154acc85c77b6460cc6f220">releasePrincipal</a> (std::string const &amp;principal)</td></tr>
+<tr class="memdesc:ab3f6fb13a154acc85c77b6460cc6f220"><td class="mdescLeft">&#160;</td><td class="mdescRight">Told that <code class="param">principal's</code> last session closed: a store that frees files with their principal frees <code class="param">principal's</code> now, and keeps every other principal's.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Where uploaded and issued files live. Every call names the principal it is made for, and an upload id or a file reference works only for the principal it was made for. </p>
@@ -394,6 +396,43 @@ IFileStore &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IFileStore
 <dl class="section return"><dt>Returns</dt><dd>The slice, or why it was refused. </dd></dl>
 
 <p>Implemented in <a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#a9e16b291ee3d1321fb13874483c95d91">morph::ui::MemoryFileStore</a>.</p>
+
+</div>
+</div>
+<a id="ab3f6fb13a154acc85c77b6460cc6f220" name="ab3f6fb13a154acc85c77b6460cc6f220"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab3f6fb13a154acc85c77b6460cc6f220">&#9670;&#160;</a></span>releasePrincipal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::IFileStore::releasePrincipal </td>
+          <td>(</td>
+          <td class="paramtype">std::string const &amp;</td>          <td class="paramname"><span class="paramname"><em>principal</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Told that <code class="param">principal's</code> last session closed: a store that frees files with their principal frees <code class="param">principal's</code> now, and keeps every other principal's. </p>
+<p><span class="tt"><a class="el" href="../../d1/d38/classmorph_1_1ui_1_1UiService.html" title="The UI service: answers ui-hello, ui-catalog and ui-fetch from one ServedBundle, and ui-evaluate thro...">UiService</a></span> calls it on the server strand, so it must not block. It is called once each time the principal's count of open sessions falls to zero; a later session of the same principal starts a new count. A throw is logged and goes no further. The default keeps everything, so a store that does not override it holds its files for as long as it lives. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">principal</td><td>The principal whose last session closed. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented in <a class="el" href="../../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#ab3bbf5db9603d6e1801fcf33ffd33255">morph::ui::MemoryFileStore</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/dc1/file__store_8hpp_source.html#l00136">136</a> of file <a class="el" href="../../dd/dc1/file__store_8hpp_source.html">file_store.hpp</a>.</p>
 
 </div>
 </div>
