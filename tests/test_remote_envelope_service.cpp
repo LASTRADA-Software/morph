@@ -211,6 +211,59 @@ TEST_CASE("unscoped_message_gets_throwaway_facts", "[push][catalog]") {
     SECTION("an unknown connection has negotiated nothing") { CHECK_FALSE(negotiated(*server, 4242)); }
 }
 
+namespace {
+
+/// Records the connection each envelope's facts name, and sets a fact so a test can see whether it was kept.
+class CidService final : public morph::backend::IEnvelopeService {
+public:
+    using IEnvelopeService::handle;
+
+    [[nodiscard]] bool serves(std::string_view kind) const override { return kind == "cid-ping"; }
+
+    [[nodiscard]] std::string handle(Envelope const& request,
+                                     morph::session::IAuthorizer const& /*authorizer*/) override {
+        return encode(morph::wire::makeOk(request.callId));
+    }
+
+    [[nodiscard]] std::string handle(Envelope const& request, morph::session::IAuthorizer const& authorizer,
+                                     morph::backend::ConnectionFacts& facts) override {
+        seen.push_back(facts.cid);
+        facts.events = true;
+        return handle(request, authorizer);
+    }
+
+    std::vector<morph::backend::ConnectionId> seen;
+};
+
+}  // namespace
+
+// Mutation: stamp the envelope's cid into the facts whatever the connection's state (the closed and the unknown
+// connection reach the service under their own ids).
+TEST_CASE("RemoteServer: only an open connection's facts name it; a closed or unknown one reaches a service as 0",
+          "[remote][service]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto service = std::make_shared<CidService>();
+    morph::backend::ServerConfig config;
+    config.services.push_back(service);
+    auto server = std::make_shared<morph::backend::RemoteServer>(pool, config);
+
+    auto const open = server->openConnection();
+    auto const closed = server->openConnection();
+    server->closeConnection(closed);
+    morph::backend::ConnectionId const unknown = closed + 1000;
+
+    REQUIRE(decode(server->handleInline(encode(request("cid-ping", 1)), open)).kind == "ok");
+    REQUIRE(decode(server->handleInline(encode(request("cid-ping", 2)), closed)).kind == "ok");
+    REQUIRE(decode(server->handleInline(encode(request("cid-ping", 3)), unknown)).kind == "ok");
+    REQUIRE(decode(server->handleInline(encode(request("cid-ping", 4)))).kind == "ok");
+    CHECK(service->seen == std::vector<morph::backend::ConnectionId>{open, 0, 0, 0});
+
+    // What the service set on the closed connection's facts is not kept either.
+    CHECK(negotiated(*server, open));
+    CHECK_FALSE(negotiated(*server, closed));
+    CHECK_FALSE(negotiated(*server, unknown));
+}
+
 TEST_CASE("two_param_service_still_compiles_and_serves", "[push][catalog]") {
     morph::exec::ThreadPoolExecutor pool{2};
     auto service = std::make_shared<EchoService>();

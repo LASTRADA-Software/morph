@@ -947,14 +947,21 @@ ships; it answers `ui-hello`, `ui-catalog` and `ui-fetch`.
     service handles for an open connection, and are dropped by
     `closeConnection(cid)`. A reconnect is a new connection and starts from
     `events = false`.
-  - `ConnectionFacts::cid` is the connection the envelope arrived on. The server
-    sets it before each call, so a service can reach that connection later
-    through `post`.
+  - `ConnectionFacts::cid` is the connection the envelope arrived on, while it
+    is open. The server sets it before each call, so a service can reach that
+    connection later through `post`.
   - A message with no open connection behind it — `handle(msg, reply)`,
     `handleInline(msg)`, or a `cid` never opened or already closed — is handed
-    throwaway facts, reset to `events = false` before each such message and
-    kept by nothing, so a fact can only be recorded where the connection that
-    negotiated it can be found again.
+    throwaway facts, reset to `events = false` and `cid = 0` before each such
+    message and kept by nothing, so a fact can only be recorded where the
+    connection that negotiated it can be found again.
+  - Only an open connection's own facts name it: a service is never handed
+    the id of a connection that is unknown or already closed. A request that
+    arrives on a connection after its close reaches the service as `cid` 0,
+    which every service already treats as "no connection" (a chat refuses to
+    start a turn or a transcription, the UI service opens no session), so
+    nothing a service keeps per connection is opened after the
+    `connectionClosed` that would have ended it.
   - `eventsNegotiated(cid) const` is server-strand only (a debug build
     asserts it): it is read where fan-out runs, on the strand, and the map
     has no lock. It is `false` for `0`, an unknown `cid` or a closed one.
