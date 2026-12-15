@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -30,6 +31,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -414,8 +416,18 @@ struct ManualTranscriber final : chat::ITranscriber {
 
     [[nodiscard]] std::shared_ptr<chat::ITranscriberCall> transcribe(chat::TranscriptionInput /*input*/,
                                                                      chat::TranscriberSink given) override {
-        std::scoped_lock const lock{mutex};
-        sink = std::move(given);
+        {
+            std::scoped_lock const lock{mutex};
+            sink = std::move(given);
+        }
+        // With `hold` set, the call is not handed back until `release`: the sink is out, the service has no call yet.
+        // This runs on the worker, so it waits with a plain bounded sleep, not a Catch assertion or the test's loop.
+        if (hold.load()) {
+            auto const deadline = std::chrono::steady_clock::now() + morph::testing::scaledBudget(5s);
+            while (!release.load() && std::chrono::steady_clock::now() < deadline) {
+                std::this_thread::sleep_for(1ms);
+            }
+        }
         return std::make_shared<Call>(cancelled);
     }
 
@@ -431,6 +443,8 @@ struct ManualTranscriber final : chat::ITranscriber {
     std::mutex mutex;
     std::optional<chat::TranscriberSink> sink;
     std::shared_ptr<std::atomic<bool>> cancelled = std::make_shared<std::atomic<bool>>(false);
+    std::atomic<bool> hold{false};
+    std::atomic<bool> release{false};
 };
 
 std::size_t eventsFor(Rig& rig, std::uint64_t id) {
@@ -555,10 +569,18 @@ TEST_CASE("chat_transcription_answer_after_the_service_is_gone", "[chat][dictati
     manual->called().done(std::string{"heard"});
     REQUIRE(waitFor([&] { return wire.transcriptions().size() == 1; }));
 
+    // `called` returns once the sink is handed over, which can be before the service holds the call. Destroying the
+    // service in that window leaves the cancel to the worker, once the call exists, so the cancel is awaited.
+    // Held, the call is kept back until the service is gone, so that later path is always taken; not held, the
+    // service usually holds the call when it goes and cancels it itself.
+    bool const held = GENERATE(false, true);
+    CAPTURE(held);
+    manual->hold = held;
     REQUIRE(start().kind == "ok");
     auto const sink = manual->called();
     service.reset();
-    CHECK(manual->cancelled->load());
+    manual->release = true;
+    CHECK(waitFor([&] { return manual->cancelled->load(); }));
     sink.done(std::string{"nobody listens"});
     morph::testing::storageOwner().runFor(50ms);
     CHECK(wire.transcriptions().size() == 1);
