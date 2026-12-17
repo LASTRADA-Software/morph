@@ -17,7 +17,9 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "../../attributes.hpp"
 #include "../../core/connection_writer.hpp"
 #include "../../core/profiler.hpp"
 #include "ws_handshake.hpp"
@@ -48,7 +50,7 @@ struct OutboundFrame {
 struct LoopConnection {
     /// @param eventLoop    The loop the socket is registered with.
     /// @param connected    The socket; owned from here on.
-    /// @param writeTimeout Bound on writing one chunk of a frame; zero disables it.
+    /// @param writeTimeout Bound on one write of at most `kWriteChunk` bytes; zero disables it.
     LoopConnection(::core::net::EventLoop& eventLoop, std::unique_ptr<::core::net::ISocket> connected,
                    std::chrono::milliseconds writeTimeout)
         : loop{eventLoop}, socket{std::move(connected)}, sendTimeout{writeTimeout} {}
@@ -63,7 +65,7 @@ struct LoopConnection {
     ::core::net::EventLoop& loop;
     /// @brief The socket. Closed, never replaced, for the connection's life.
     std::unique_ptr<::core::net::ISocket> socket;
-    /// @brief Bound on one chunk's write; see `writerFlow`.
+    /// @brief Bound on one write; see `writerFlow`.
     std::chrono::milliseconds sendTimeout;
     /// @brief Whole frames waiting for the writer, oldest first.
     std::deque<OutboundFrame> outbox;
@@ -142,44 +144,114 @@ inline constexpr std::size_t kWriteChunk = std::size_t{64} * 1024;
 /// @param connPtr The `LoopConnection`.
 inline void closeOnDeadline(void* connPtr) { closeConnection(*static_cast<LoopConnection*>(connPtr)); }
 
-/// @brief Writes every queued frame, in order, one chunk at a time.
+/// @brief The most frames one write gathers; well under the kernel's bound on
+///        the segments of one `sendmsg` (`IOV_MAX`, 1024 on Linux and macOS).
+inline constexpr std::size_t kWriteFrames = 64;
+
+/// @brief Takes the next write's frames off @p conn's outbox: as many whole
+///        ones as fit in `kWriteChunk`, or the oldest alone if it is larger.
+/// @param conn The connection; its outbox must not be empty.
+/// @return The frames, oldest first; at least one, at most `kWriteFrames`.
+inline std::vector<OutboundFrame> takeBatch(LoopConnection& conn) {
+    std::vector<OutboundFrame> batch;
+    std::size_t bytes = 0;
+    while (!conn.outbox.empty() && batch.size() < kWriteFrames &&
+           (batch.empty() || bytes + conn.outbox.front().bytes.size() <= kWriteChunk)) {
+        bytes += conn.outbox.front().bytes.size();
+        batch.push_back(std::move(conn.outbox.front()));
+        conn.outbox.pop_front();
+    }
+    return batch;
+}
+
+/// @brief Writes every queued frame, in order: small ones gathered into one
+///        write, a large one a chunk at a time.
 ///
-/// Each chunk's write is bounded by `sendTimeout`: a loop timer that closes
-/// the socket if the write has not finished, so a peer that stops reading
-/// retires the connection instead of growing its queue forever. A frame
-/// leaves the backlog once its last chunk is written, or once the connection
-/// closes under it.
+/// Each write carries at most `kWriteChunk` bytes and is bounded by
+/// `sendTimeout`: a loop timer that closes the socket if the write has not
+/// finished, so a peer that stops reading retires the connection instead of
+/// growing its queue forever. A frame leaves the backlog once the write that
+/// carries its last byte is done, or once the connection closes under it.
 /// @param conn The connection; the flow's own share keeps its socket alive.
 /// @return The flow.
 inline ::core::async::Task<void> writerFlow(std::shared_ptr<LoopConnection> conn) {
     while (!conn->closed && !conn->outbox.empty()) {
-        OutboundFrame const next = std::move(conn->outbox.front());
-        conn->outbox.pop_front();
-        std::string const& frame = next.bytes;
+        std::vector<OutboundFrame> const batch = takeBatch(*conn);
+        std::vector<std::span<std::byte const>> segments;
+        segments.reserve(batch.size());
+        std::size_t total = 0;
+        std::size_t counted = 0;
+        for (auto const& frame : batch) {
+            segments.push_back(std::as_bytes(std::span<char const>{frame.bytes}));
+            total += frame.bytes.size();
+            counted += frame.counted;
+        }
+        // Only a batch of one frame can be larger than a chunk.
+        std::span<std::byte const> const first = segments.front();
         std::size_t offset = 0;
-        while (offset < frame.size() && !conn->closed) {
-            std::size_t const length = std::min(kWriteChunk, frame.size() - offset);
+        while (offset < total && !conn->closed) {
+            std::size_t const length = std::min(kWriteChunk, total - offset);
+            if (total > kWriteChunk) {
+                segments.front() = first.subspan(offset, length);
+            }
             ::core::net::TimerId timer{};
             if (conn->sendTimeout.count() > 0) {
                 timer =
                     conn->loop.addTimer(conn->loop.clock().now() + conn->sendTimeout, &closeOnDeadline, conn.get());
             }
-            auto const written =
-                co_await conn->socket->write(std::as_bytes(std::span<char const>{frame}.subspan(offset, length)));
+            auto const written = co_await conn->socket->writeVectored(segments);
             static_cast<void>(conn->loop.cancelTimer(timer));
-            if (!written || *written == 0) {
+            // A write answers with everything it was given or with an error.
+            if (!written || *written != length) {
                 closeConnection(*conn);
                 break;
             }
-            offset += *written;
+            offset += length;
         }
-        releaseBacklog(*conn, next.counted);
+        releaseBacklog(*conn, counted);
     }
     conn->writing = false;
     if (conn->closeWhenFlushed) {
         closeConnection(*conn);
     }
 }
+
+/// @brief What one connection's read flow reads into: small while the peer
+///        sends little, larger once it fills a read.
+///
+/// A connection holds one for as long as it is open, so the first size is what
+/// an idle connection costs. A read that fills the buffer shows that more was
+/// waiting, and the next one asks for twice as much, up to `kMaxSize`.
+class ReadBuffer {
+public:
+    /// @brief The size of the first read.
+    static constexpr std::size_t kInitialSize = std::size_t{4} * 1024;
+    /// @brief The size the buffer never grows past.
+    static constexpr std::size_t kMaxSize = std::size_t{64} * 1024;
+
+    /// @brief Where the next read goes.
+    /// @return The whole buffer, valid until the next call of `space`.
+    [[nodiscard]] std::span<std::byte> space() MORPH_LIFETIMEBOUND {
+        if (_filled && _bytes.size() < kMaxSize) {
+            _bytes = std::vector<std::byte>(_bytes.size() * 2);
+        }
+        _filled = false;
+        return _bytes;
+    }
+
+    /// @brief What a finished read put into `space()`.
+    /// @param count The bytes the read returned; at most `space().size()`.
+    /// @return Those bytes as text, valid until the next call of `space`.
+    [[nodiscard]] std::string_view received(std::size_t count) MORPH_LIFETIMEBOUND {
+        _filled = count == _bytes.size();
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket yields bytes, the reader takes text; same object representation.
+        return std::string_view{reinterpret_cast<char const*>(_bytes.data()), count};
+    }
+
+private:
+    std::vector<std::byte> _bytes = std::vector<std::byte>(kInitialSize);
+    bool _filled{false};
+};
 
 /// @brief Queues @p frame on @p conn and starts the writer if it is idle.
 /// @param conn    The connection.

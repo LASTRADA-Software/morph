@@ -2,7 +2,6 @@
 
 #pragma once
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <core/async/StopToken.hpp>
@@ -1248,14 +1247,13 @@ private:
                         // reject a masked one.
                         ::morph::net::detail::WsFrameReader reader{/*expectMasked=*/false};
                         reader.feed(header->leftover);
-                        std::array<std::byte, 4096> buf{};
+                        ::morph::net::detail::ReadBuffer buf;
                         while (self->drainFrames(connection, reader) && !connection->closed) {
-                            auto const got = co_await connection->socket->read(buf);
+                            auto const got = co_await connection->socket->read(buf.space());
                             if (self->closed || !got || *got == 0) {
                                 break;
                             }
-                            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket yields bytes, the reader takes text; same object representation.
-                            reader.feed(std::string_view{reinterpret_cast<char const*>(buf.data()), *got});
+                            reader.feed(buf.received(*got));
                         }
                     }
                     if (self->closed) {
