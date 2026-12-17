@@ -346,8 +346,10 @@ before it.
   at the position, at the most fraction digits the bounds and step are written with (`1.5`, `-0.75`, `0.00`); a draft
   shows at its nearest position, clamped to the track, and a blank or non-number draft at position 0. A track whose
   bounds, step or position count leave the exact range is drawn as a `TextInput`. The control is named by the field's
-  label like every other; assistive technology reads the position, not the value, since the view tree's slider carries
-  no value text.
+  label like every other, and its value text is the exact value, shown beside the track and announced: the value at the
+  position, or the draft's own number where it lies between positions or off the track (`1.3` drawn at `1.5` reads
+  `1.3`), so the text always agrees with what the form submits; a blank or non-number draft reads as the value at
+  position 0, where it is drawn.
 - **A cell** is the label (a `ui::TextRole::Label` text, so the theme's `field.caption.case` shapes it) and the control (which marks a required field, live, and describes itself with the help),
   visible while the field is. The cell owns the caption, and the control owns the required mark and the unit: the mark is the
   control's alone, so a required field shows it once on every backend, and the control is told the field's label

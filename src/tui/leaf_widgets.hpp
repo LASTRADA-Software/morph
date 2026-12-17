@@ -185,27 +185,32 @@ private:
     std::string _label;
 };
 
-/// Slider: `[====|----] value`. Left and Right move by one step, Home and End to the ends. A press on the track
-/// moves to the value at that cell, to the nearest step, and while the press lasts the value follows the pointer
-/// along the track, held at either end past it; a press elsewhere moves nothing. Each move reports the new value once
-/// it changed; a key step is a finished move and reports the commit too, and a drag reports the commit when the press
-/// ends. No setter reports.
+/// Slider: `[====|----] value`, the value as its text when it has one. Left and Right move by one step, Home and End
+/// to the ends. A press on the track moves to the value at that cell, to the nearest step, and while the press lasts
+/// the value follows the pointer along the track, held at either end past it; a press elsewhere moves nothing. Each
+/// move reports the new value once it changed; a key step is a finished move and reports the commit too, and a drag
+/// reports the commit when the press ends. No setter reports.
 class SliderImpl final : public TuiField<ui::SliderWidget> {
 public:
     explicit SliderImpl(Context& context) : TuiField{context} { adopt(makeView(*this)); }
     void setRange(std::int64_t minimum, std::int64_t maximum, std::int64_t step) override;
     void setValue(std::int64_t value) override;
+    void setValueText(std::string_view text) override;
     void setOnChange(std::function<void(std::int64_t)> onChange) override;
     void setOnCommit(std::function<void(std::int64_t)> onCommit) override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
+    /// The text beside the track: the value text, or the number.
     [[nodiscard]] std::string probeText() const override;
+    /// The value text, then what every field's description holds.
+    [[nodiscard]] std::string accessibleDescription() const override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void pressAt(::core::tui::Point cell) override;
     void dragTo(::core::tui::Point cell) override;
     [[nodiscard]] bool pressEnded() override;
 
 protected:
-    [[nodiscard]] ::core::tui::Size controlSize() const override { return {.width = 24, .height = 1}; }
+    /// 24 cells, or as many as leave a long value text a track of at least eight.
+    [[nodiscard]] ::core::tui::Size controlSize() const override;
     void paintControl(::core::tui::Canvas& canvas) override;
 
 private:
@@ -224,6 +229,7 @@ private:
     std::int64_t _maximum = 100;
     std::int64_t _step = 1;
     std::int64_t _value = 0;
+    std::string _valueText;
     int _track = 0;           ///< How many cells the track had in the last frame.
     bool _following = false;  ///< Whether the press that lasts began on the track.
     bool _moved = false;      ///< Whether the press that lasts moved the value.

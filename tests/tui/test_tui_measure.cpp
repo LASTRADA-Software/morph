@@ -149,6 +149,10 @@ TEST_CASE("tui measure: whatever changes a natural size drops the kept one", "[t
         auto const input = harness.make<TextInputImpl>(root.get(), ui::TextInputMode::SingleLine);
         changes(harness, *root, [&] { input->setDescription("under it"); });
     }
+    SECTION("a slider's value text") {
+        auto const slider = harness.make<morph::tui::detail::SliderImpl>(root.get());
+        changes(harness, *root, [&] { slider->setValueText("a text longer than the number"); });
+    }
     SECTION("content that arrives later") {
         auto const image = harness.make<ImageImpl>(root.get());
         image->setAlt("scan");

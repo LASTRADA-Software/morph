@@ -551,6 +551,8 @@ void SliderImpl::setValue(std::int64_t value) {
     }
 }
 
+void SliderImpl::setValueText(std::string_view text) { item()->setProperty("valueText", toQString(text)); }
+
 void SliderImpl::setOnChange(std::function<void(std::int64_t)> onChange) {
     relay().on(QStringLiteral("change"), [onChange = std::move(onChange)](QVariant const& payload) {
         if (onChange) {
@@ -570,6 +572,12 @@ void SliderImpl::setOnCommit(std::function<void(std::int64_t)> onCommit) {
 std::int64_t SliderImpl::value() const {
     QObject const* const control = part("control");
     return control != nullptr ? static_cast<std::int64_t>(std::round(control->property("value").toDouble())) : 0;
+}
+
+std::string SliderImpl::shownText() const {
+    QObject const* const label = part("valueLabel");
+    return label != nullptr && label->property("visible").toBool() ? toUtf8(label->property("text").toString())
+                                                                   : std::string{};
 }
 
 // ── FilePicker ────────────────────────────────────────────────────────────
