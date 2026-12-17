@@ -149,9 +149,10 @@ TEST_CASE("DbFixture::databaseFileOf names the file an ODBC connection string po
     // Last token, no trailing semicolon.
     CHECK(morph::ladder::testkit::DbFixture::databaseFileOf("DRIVER=SQLite3;Database=morph_ladder_test.db") ==
           expected);
-    // An absolute path is already absolute.
-    CHECK(morph::ladder::testkit::DbFixture::databaseFileOf("DRIVER=SQLite3;Database=/tmp/x.db;Timeout=1") ==
-          "/tmp/x.db");
+    // An absolute path is already absolute; one with a drive, where `/tmp` alone is relative to the current one.
+    const auto absolute = (std::filesystem::temp_directory_path() / "x.db").string();
+    CHECK(morph::ladder::testkit::DbFixture::databaseFileOf("DRIVER=SQLite3;Database=" + absolute + ";Timeout=1") ==
+          absolute);
     // A server-hosted DSN names no file, and must not invent one: a report
     // that told a reader to delete "" would be worse than one that said
     // nothing.

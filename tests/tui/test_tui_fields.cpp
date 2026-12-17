@@ -945,6 +945,37 @@ TEST_CASE("tui fields: local date-time text round-trips past year 9999, before y
     CHECK(changes.back()->value == at(10000, 1, 2, 0, 0));
 }
 
+// Mutation: drop the year's bound in `parseDay` (year 100000 is then read as another year, which fits 16 bits), or the
+// range check in `formatLocal`.
+TEST_CASE("tui fields: local date-time text holds the years a calendar date does, and refuses any other",
+          "[tui][fields]") {
+    CHECK(formatLocal(at(32767, 12, 31, 23, 59), ui::DateMode::DateTime, 0) == "32767-12-31 23:59");
+    CHECK(parseLocal("32767-12-31 23:59", ui::DateMode::DateTime, 0) == at(32767, 12, 31, 23, 59));
+    CHECK(formatLocal(at(-32767, 1, 1, 0, 0), ui::DateMode::Date, 0) == "-32767-01-01");
+    CHECK(parseLocal("-32767-01-01", ui::DateMode::Date, 0) == at(-32767, 1, 1, 0, 0));
+    CHECK_FALSE(parseLocal("32768-01-01", ui::DateMode::Date, 0).has_value());
+    CHECK_FALSE(parseLocal("-32768-01-01", ui::DateMode::Date, 0).has_value());
+    CHECK_FALSE(parseLocal("100000-01-01", ui::DateMode::Date, 0).has_value());
+    CHECK(formatLocal(at(32767, 12, 31, 23, 59), ui::DateMode::DateTime, 1).empty());
+    CHECK(formatLocal(at(-32767, 1, 1, 0, 0), ui::DateMode::Date, -1).empty());
+    CHECK(formatLocal(DateTime{std::chrono::sys_time<std::chrono::milliseconds>::max()}, ui::DateMode::Date, -1)
+              .empty());
+
+    // A step off the last day keeps the value, rather than clearing the field or wrapping to the first.
+    Harness harness{24, 1};
+    auto const field = harness.make<DateTimeInputImpl>(nullptr, ui::DateMode::Date, 0);
+    int changes = 0;
+    field->setOnChange([&](std::optional<Timestamp> const&) { ++changes; });
+    field->setValue(Timestamp{at(32767, 12, 31, 0, 0)});
+    harness.focus(*field);
+    static_cast<void>(harness.key(KeyCode::Up));
+    CHECK(changes == 0);
+    CHECK(field->probeText() == "32767-12-31");
+    static_cast<void>(harness.key(KeyCode::Down));
+    CHECK(changes == 1);
+    CHECK(field->probeText() == "32767-12-30");
+}
+
 namespace {
 
 /// How a test moves the focus off a field.

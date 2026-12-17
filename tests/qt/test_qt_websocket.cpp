@@ -938,7 +938,9 @@ TEST_CASE("Two QtWebSocketBackends share one server but have isolated model stat
     REQUIRE(lastB.load() == 2);
 }
 
-TEST_CASE("Many QtWebSocketBackends concurrently dispatch — every action resolves", "[qt][ws][multi-client]") {
+// The name is ASCII: ctest passes it on the command line, which Windows converts to the process's code page, and a
+// name outside that page matches no case.
+TEST_CASE("Many QtWebSocketBackends concurrently dispatch: every action resolves", "[qt][ws][multi-client]") {
     ensureApp();
     morph::exec::ThreadPoolExecutor serverPool{4};
     auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);

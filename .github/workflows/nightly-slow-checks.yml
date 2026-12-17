@@ -348,6 +348,12 @@ jobs:
       # case that touches the database fails. The installer is served over
       # plain http only (its https certificate names another host), so it is
       # pinned by hash; the file has not changed since 2023-10-23.
+      #
+      # It registers the driver as `SQLite3 ODBC Driver` alone, and the driver
+      # manager matches a connection string's DRIVER exactly, so the same DLL
+      # is registered as `SQLite3` too: the name Linux's libsqliteodbc gives it
+      # and the ladder asks for. The last check opens a database through that
+      # name, which is what the tests do; a listed driver proves less.
       - name: Install the SQLite ODBC driver
         shell: pwsh
         run: |
@@ -362,6 +368,23 @@ jobs:
           Get-OdbcDriver -Name 'SQLite3*' -Platform 64-bit | Format-Table Name, Platform
           if (-not (Get-OdbcDriver -Name 'SQLite3 ODBC Driver' -Platform 64-bit -ErrorAction SilentlyContinue)) {
             Write-Host "::error::the SQLite3 ODBC Driver is not registered after the install"
+            exit 1
+          }
+          $drivers = 'HKLM:\SOFTWARE\ODBC\ODBCINST.INI'
+          $installed = Get-ItemProperty "$drivers\SQLite3 ODBC Driver"
+          New-Item "$drivers\SQLite3" -Force | Out-Null
+          Set-ItemProperty "$drivers\SQLite3" -Name Driver -Value $installed.Driver
+          Set-ItemProperty "$drivers\SQLite3" -Name Setup -Value $installed.Setup
+          Set-ItemProperty "$drivers\ODBC Drivers" -Name SQLite3 -Value 'Installed'
+          try {
+            $connection = [System.Data.Odbc.OdbcConnection]::new('DRIVER=SQLite3;Database=:memory:')
+            $connection.Open()
+            $query = $connection.CreateCommand()
+            $query.CommandText = 'SELECT sqlite_version()'
+            Write-Host "DRIVER=SQLite3 opens SQLite $($query.ExecuteScalar())"
+            $connection.Close()
+          } catch {
+            Write-Host "::error::DRIVER=SQLite3, which the ladder's tests connect with, does not open a database: $_"
             exit 1
           }
 

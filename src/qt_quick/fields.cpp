@@ -413,9 +413,7 @@ std::optional<morph::time::DateTime> parseDateTime(QString const& text, ui::Date
         }
         timeOfDay = std::chrono::hours{hours} + std::chrono::minutes{minutes};
     }
-    auto const local = std::chrono::sys_days{date} + timeOfDay;
-    return morph::time::DateTime{
-        std::chrono::time_point_cast<std::chrono::milliseconds>(local - std::chrono::minutes{offsetMinutes})};
+    return morph::time::DateTime{std::chrono::sys_days{date}, timeOfDay - std::chrono::minutes{offsetMinutes}};
 }
 
 DateTimeImpl::DateTimeImpl(Context& context, ui::ContainerWidget* parent, ui::DateMode mode, int offsetMinutes)
@@ -483,9 +481,7 @@ void DateTimeImpl::picked(QVariant const& day) {
             timeOfDay = std::chrono::floor<std::chrono::minutes>(local - std::chrono::floor<std::chrono::days>(local));
         }
     }
-    auto const local = std::chrono::sys_days{date} + timeOfDay;
-    morph::time::DateTime const instant{
-        std::chrono::time_point_cast<std::chrono::milliseconds>(local - std::chrono::minutes{_offsetMinutes})};
+    morph::time::DateTime const instant{std::chrono::sys_days{date}, timeOfDay - std::chrono::minutes{_offsetMinutes}};
     QString const text = formatDateTime(instant, _mode, _offsetMinutes, _pattern);
     _shown = text;
     show(text, true);

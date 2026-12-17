@@ -809,6 +809,22 @@ TEST_CASE("qt_quick widgets: a date-time input formats in its zone and parses wh
     CHECK(base(*input).shownText().empty());
 }
 
+// Mutation: add the time of day to the day in minutes (where those count in 32 bits the date reads as one in 1833).
+TEST_CASE("qt_quick widgets: a date-time input reads the last year it writes", "[qt_quick]") {
+    Scene scene;
+    auto input = scene.backend().createDateTimeInput(nullptr, ui::DateMode::DateTime, 60);
+    std::vector<std::optional<morph::time::Timestamp>> changes;
+    input->setOnChange([&changes](std::optional<morph::time::Timestamp> value) { changes.push_back(value); });
+    scene.settle();
+    scene.click(Scene::controlOf(*input));
+    scene.type(QStringLiteral("9999-12-31 12:30"));
+    scene.key(Qt::Key_Return);
+    REQUIRE(changes.size() == 1);
+    REQUIRE(changes.at(0).has_value());
+    CHECK(changes.at(0)->value->toIso8601() == "9999-12-31T11:30:00.000Z");
+    CHECK(base(*input).shownText() == "9999-12-31 12:30");
+}
+
 TEST_CASE("qt_quick widgets: a date input offers a calendar unless it is read-only", "[qt_quick]") {
     Scene scene;
     auto input = scene.backend().createDateTimeInput(nullptr, ui::DateMode::Date, 0);

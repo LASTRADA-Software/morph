@@ -35,6 +35,16 @@ TEST_CASE("ui date pattern: a pattern writes and reads a date the regulated way,
     CHECK(ui::parseDate("dd-MMM-yyyy", "24-Oct-2026", 0) == at(2026, 10, 24, 0, 0));
 }
 
+// Mutation: add the hours and minutes to the day before converting to milliseconds (where minutes count in 32 bits the
+// date then reads as one in 1833).
+TEST_CASE("ui date pattern: the last year a pattern writes is read back", "[ui][dates]") {
+    DateTime const last{std::chrono::year{9999}, std::chrono::month{12},   std::chrono::day{31},
+                        std::chrono::hours{23},  std::chrono::minutes{41}, std::chrono::seconds{0}};
+    CHECK(ui::formatDate("dd-MMM-yyyy HH:mm", last, 0) == "31-Dec-9999 23:41");
+    CHECK(ui::parseDate("dd-MMM-yyyy HH:mm", "31-Dec-9999 23:41", 0) == last);
+    CHECK(ui::parseDate("dd-MMM-yyyy HH:mm", "9999-12-31 23:41", 0) == last);
+}
+
 TEST_CASE("ui date pattern: a pattern that cannot read back what it writes is refused", "[ui][dates]") {
     CHECK(ui::checkDatePattern("dd-MMM-yyyy", false).has_value());
     CHECK(ui::checkDatePattern("dd-MMM-yyyy HH:mm", true).has_value());

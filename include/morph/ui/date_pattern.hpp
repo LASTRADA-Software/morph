@@ -253,10 +253,10 @@ struct Fields {
     if (cursor != text.size() || !date.ok() || fields.hour > 23 || fields.minute > 59 || fields.second > 59) {
         return std::nullopt;
     }
-    auto const local = std::chrono::sys_days{date} + std::chrono::hours{fields.hour} +
-                       std::chrono::minutes{fields.minute} + std::chrono::seconds{fields.second};
-    auto const utc = local - std::chrono::minutes{fields.offset.value_or(offsetMinutes)};
-    return time::DateTime{std::chrono::time_point_cast<std::chrono::milliseconds>(utc)};
+    auto const local =
+        std::chrono::hours{fields.hour} + std::chrono::minutes{fields.minute} + std::chrono::seconds{fields.second};
+    return time::DateTime{std::chrono::sys_days{date},
+                          local - std::chrono::minutes{fields.offset.value_or(offsetMinutes)}};
 }
 
 /// @brief @p value as two digits, or four for a year.

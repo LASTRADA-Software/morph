@@ -81,7 +81,7 @@ TEST_CASE("GetBookmark/ArchiveBookmark/UnarchiveBookmark/DeleteBookmark all requ
 // discovered-name list on semicolons (CMake's own list separator), so a test
 // name containing one is parsed as two bogus names and the real test silently
 // receives none of the `ladder`/`ladder-bookmarks` labels CI filters by.
-TEST_CASE("RecordMetadata requires an id — title/faviconPath may be empty (a failed fetch)", "[bookmarks][dto]") {
+TEST_CASE("RecordMetadata requires an id, and title/faviconPath may be empty (a failed fetch)", "[bookmarks][dto]") {
     CHECK_FALSE(bookmarks::RecordMetadata{}.validate());
     // Every field named explicitly rather than a partial designated-initializer
     // list: -Weverything includes -Wmissing-designated-field-initializers, which
