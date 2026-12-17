@@ -361,10 +361,13 @@ TEST_CASE("qt_quick cost: the settler contains a throw and runs nothing for an o
         settler.ask(owner, stage, [&ran, name = std::string{name}] { ran.push_back(name); });
     };
     QObject throwing;
+    QObject throwingOther;
     QObject layout;
     QObject table;
     QObject forgotten;
     settler.ask(throwing, detail::Settler::Stage::Tables, [] { throw std::runtime_error{"no layout"}; });
+    // NOLINTNEXTLINE(hicpp-exception-baseclass): a throw of any type is what this holds.
+    settler.ask(throwingOther, detail::Settler::Stage::Tables, [] { throw 1; });
     asks(layout, detail::Settler::Stage::Layouts, "layout");
     asks(layout, detail::Settler::Stage::Layouts, "layout again");
     asks(table, detail::Settler::Stage::Tables, "table");
@@ -376,6 +379,10 @@ TEST_CASE("qt_quick cost: the settler contains a throw and runs nothing for an o
     }
     settler.settleNow();
     CHECK(ran == std::vector<std::string>{"table", "layout"});
+    // A throw leaves the settler able to run what is asked next.
+    asks(layout, detail::Settler::Stage::Layouts, "later");
+    settler.settleNow();
+    CHECK(ran.back() == "later");
 }
 
 namespace {

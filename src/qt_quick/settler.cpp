@@ -106,6 +106,8 @@ bool Settler::runStage() {
         } catch (std::exception const& error) {
             // Qt calls from here, and an exception never unwinds through it.
             morph::log::logError(std::string{"morph::qt_quick: laying out a container threw: "} + error.what());
+        } catch (...) {
+            morph::log::logError("morph::qt_quick: laying out a container threw");
         }
     }
     return true;
