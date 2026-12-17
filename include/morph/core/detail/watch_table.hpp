@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -62,7 +63,16 @@ enum class AdmissionTopic : std::uint8_t {
 /// apart. Each `(principal, token)` counts the topics watched with it, and its
 /// answers are forgotten when that count returns to zero, so a session that
 /// watches again is judged afresh.
-class WatchTable {
+///
+/// Beside the per-connection tables, two indexes name the connections watching
+/// each topic, so `watchersOf` costs a lookup and the watchers it answers,
+/// whatever number of other connections the server holds. A connection is in a
+/// topic's index entry exactly while it watches that topic, and an entry goes
+/// with its last watcher, so the indexes are bounded by what is watched now.
+/// @tparam TopicLess Transparent strict order on topics. `WatchTable` uses
+///                   `std::less<>`; a test passes one that counts its calls.
+template <class TopicLess>
+class BasicWatchTable {
 public:
     /// @brief Adds @p body's topics to @p cid's watch set, or, when
     ///        `body.replace` is set, makes the set exactly @p body's topics.
@@ -82,12 +92,13 @@ public:
         ::morph::wire::WatchReply overCap;
         Connection& connection = _connections[cid];
         for (auto const& record : body.records) {
-            if (!place(connection, connection.records, record, shared, key)) {
+            if (!place(cid, connection, connection.records, _recordWatchers, record, shared, key)) {
                 overCap.refusedRecords.push_back(record);
             }
         }
         for (auto const& topic : body.instances) {
-            if (!place(connection, connection.instances, InstanceKey{topic.modelType, topic.primary}, shared, key)) {
+            if (!place(cid, connection, connection.instances, _instanceWatchers,
+                       InstanceKey{topic.modelType, topic.primary}, shared, key)) {
                 overCap.refusedInstances.push_back(topic);
             }
         }
@@ -108,10 +119,10 @@ public:
             return;
         }
         for (auto const& record : body.records) {
-            erase(found->second.records, record);
+            erase(cid, found->second.records, _recordWatchers, record);
         }
         for (auto const& topic : body.instances) {
-            erase(found->second.instances, InstanceKey{topic.modelType, topic.primary});
+            erase(cid, found->second.instances, _instanceWatchers, InstanceKey{topic.modelType, topic.primary});
         }
         if (found->second.size() == 0) {
             _connections.erase(found);
@@ -126,9 +137,11 @@ public:
             return;
         }
         for (auto const& [record, watch] : found->second.records) {
+            unindex(_recordWatchers, record, cid);
             release(keyOf(*watch));
         }
         for (auto const& [topic, watch] : found->second.instances) {
+            unindex(_instanceWatchers, topic, cid);
             release(keyOf(*watch));
         }
         _connections.erase(found);
@@ -138,13 +151,7 @@ public:
     /// @param record A record's wire name.
     /// @return The connection ids, ascending.
     [[nodiscard]] std::vector<ConnectionId> watchersOf(std::string_view record) const {
-        std::vector<ConnectionId> watchers;
-        for (auto const& [cid, connection] : _connections) {
-            if (connection.records.contains(record)) {
-                watchers.push_back(cid);
-            }
-        }
-        return watchers;
+        return watchersIn(_recordWatchers, record);
     }
 
     /// @brief The connections watching the keyed instance `(modelType, primary)`.
@@ -152,14 +159,7 @@ public:
     /// @param primary   The instance's directory key text.
     /// @return The connection ids, ascending.
     [[nodiscard]] std::vector<ConnectionId> watchersOf(std::string_view modelType, std::string_view primary) const {
-        InstanceKey const key{std::string{modelType}, std::string{primary}};
-        std::vector<ConnectionId> watchers;
-        for (auto const& [cid, connection] : _connections) {
-            if (connection.instances.contains(key)) {
-                watchers.push_back(cid);
-            }
-        }
-        return watchers;
+        return watchersIn(_instanceWatchers, InstanceKey{std::string{modelType}, std::string{primary}});
     }
 
     /// @brief What @p cid's watch on record type @p record was admitted on.
@@ -207,9 +207,10 @@ public:
             return;
         }
         SessionKey const key{principal, token};
-        auto const dropMatching = [this, &key](auto& topics) {
+        auto const dropMatching = [this, cid, &key](auto& topics, auto& index) {
             for (auto it = topics.begin(); it != topics.end();) {
                 if (keyOf(*it->second) == key) {
+                    unindex(index, it->first, cid);
                     release(key);
                     it = topics.erase(it);
                 } else {
@@ -217,8 +218,8 @@ public:
                 }
             }
         };
-        dropMatching(found->second.records);
-        dropMatching(found->second.instances);
+        dropMatching(found->second.records, _recordWatchers);
+        dropMatching(found->second.instances, _instanceWatchers);
         if (found->second.size() == 0) {
             _connections.erase(found);
         }
@@ -271,11 +272,15 @@ private:
     using SessionKey = std::pair<std::string, std::string>;
     using WatchPtr = std::shared_ptr<Watch const>;
     using Answers = std::map<std::string, bool, std::less<>>;
+    /// The connections watching each topic. Ordered by connection id, so
+    /// `watchersOf` answers in ascending order.
+    template <class Topic>
+    using Index = std::map<Topic, std::set<ConnectionId>, TopicLess>;
 
     /// One connection's watches, by topic.
     struct Connection {
-        std::map<std::string, WatchPtr, std::less<>> records;
-        std::map<InstanceKey, WatchPtr> instances;
+        std::map<std::string, WatchPtr, TopicLess> records;
+        std::map<InstanceKey, WatchPtr, TopicLess> instances;
 
         [[nodiscard]] std::size_t size() const { return records.size() + instances.size(); }
     };
@@ -288,10 +293,33 @@ private:
 
     [[nodiscard]] static SessionKey keyOf(Watch const& watch) { return {watch.principal, watch.context.token}; }
 
+    /// The watchers @p index lists for @p topic, ascending.
+    template <class Watchers, class Topic>
+    [[nodiscard]] static std::vector<ConnectionId> watchersIn(Watchers const& index, Topic const& topic) {
+        auto const found = index.find(topic);
+        if (found == index.end()) {
+            return {};
+        }
+        return {found->second.begin(), found->second.end()};
+    }
+
+    /// Removes @p cid from @p topic's watchers, and the entry with its last.
+    template <class Watchers, class Topic>
+    static void unindex(Watchers& index, Topic const& topic, ConnectionId cid) {
+        auto const found = index.find(topic);
+        if (found == index.end()) {
+            return;
+        }
+        found->second.erase(cid);
+        if (found->second.empty()) {
+            index.erase(found);
+        }
+    }
+
     /// Stores @p watch for @p topic, unless that would take @p connection past the cap.
-    template <class Topics, class Topic>
-    bool place(Connection const& connection, Topics& topics, Topic const& topic, WatchPtr const& watch,
-               SessionKey const& key) {
+    template <class Topics, class Watchers, class Topic>
+    bool place(ConnectionId cid, Connection const& connection, Topics& topics, Watchers& index, Topic const& topic,
+               WatchPtr const& watch, SessionKey const& key) {
         auto const found = topics.find(topic);
         if (found != topics.end()) {
             // Counted before the old session is released, so a re-watch by the
@@ -304,18 +332,28 @@ private:
         if (connection.size() >= ::morph::wire::kMaxWatchTopics) {
             return false;
         }
-        topics.emplace(topic, watch);
-        ++_sessions[key].topics;
+        Session& session = _sessions[key];
+        try {
+            index[topic].insert(cid);
+            topics.emplace(topic, watch);
+        } catch (...) {
+            // The index must not name a connection whose table lacks the topic:
+            // nothing would ever remove it.
+            unindex(index, topic, cid);
+            throw;
+        }
+        ++session.topics;
         return true;
     }
 
     /// Removes @p topic, if watched, and releases its session.
-    template <class Topics, class Topic>
-    void erase(Topics& topics, Topic const& topic) {
+    template <class Topics, class Watchers, class Topic>
+    void erase(ConnectionId cid, Topics& topics, Watchers& index, Topic const& topic) {
         auto const found = topics.find(topic);
         if (found == topics.end()) {
             return;
         }
+        unindex(index, topic, cid);
         release(keyOf(*found->second));
         topics.erase(found);
     }
@@ -336,9 +374,13 @@ private:
         }
     }
 
-    // Ordered by connection id, so `watchersOf` answers in ascending order.
     std::map<ConnectionId, Connection> _connections;
+    Index<std::string> _recordWatchers;
+    Index<InstanceKey> _instanceWatchers;
     std::map<SessionKey, Session> _sessions;
 };
+
+/// @brief The watch table `RemoteServer` keeps.
+using WatchTable = BasicWatchTable<std::less<>>;
 
 }  // namespace morph::backend::detail
