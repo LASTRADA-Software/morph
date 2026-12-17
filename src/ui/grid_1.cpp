@@ -1130,8 +1130,8 @@ FormGridSource::Coverage const& FormGridSource::coverageNow() const {
     Coverage next{.snapshot = snapshot, .layout = _layout, .sorted = sorted, .covered = {}, .given = {}};
     Virtualization const limits{};
     auto const rows = static_cast<std::size_t>(std::max<std::int64_t>(_rows->total().rows, 0));
-    bool const applies = !sorted && rows < limits.threshold && _layout.size() < limits.columnThreshold &&
-                         rows * _layout.size() < limits.cellThreshold;
+    // The mount draws the spans exactly while it realizes every row, so they cover cells exactly then.
+    bool const applies = !sorted && !windowingOf(limits, rows, _layout.size(), /*serverMode*/ false).rows;
     if (applies) {
         std::vector<std::string> declared;
         declared.reserve(_columns.size());

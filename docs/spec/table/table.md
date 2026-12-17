@@ -681,6 +681,29 @@ A table under all three thresholds realizes everything, as a short table does. A
 columns is over `cellThreshold` and is windowed both ways; without that bound it would realize 600,000 cells.
 A server-mode table is always windowed by rows.
 
+`windowingOf` decides both dimensions, and the mount asks it again in every pass, with the rows of the view and
+the columns shown now. Its edges:
+
+- rows are windowed at `threshold` rows, and not at one fewer;
+- columns are windowed at `columnThreshold` + 1 visible columns, and not at `columnThreshold`;
+- both are windowed at `cellThreshold` + 1 cells, and not at `cellThreshold`: 200 rows of 100 columns are realized
+  whole, and one more row or column windows them.
+
+**A document's table crosses these bounds while it is mounted**: rows arrive or leave, and the user hides or shows
+columns. A table over a document's rows realizes every row until a bound is passed, so what depends on that
+changes with it:
+
+- **Row spans** are drawn only while every row is realized. A table whose rows become windowed must draw none,
+  and reports `kRowSpanVirtualized` once when a row asks for one; they are drawn again when every row is
+  realized again.
+- **Focus** stays on its row and column. The focused row stays realized beyond the window, and no focus change is
+  reported.
+- **Selection** is by key and must not change. A selected row without a widget stays selected while its key is in
+  the data, and a key that leaves the data is dropped on either side of the bound.
+- **Find and the highlight** name a row by key and view index, so they reach a row without a widget: the table
+  scrolls there and the window realizes it.
+- **The scroll position** stays: the window is taken around the rows the backend last reported in view.
+
 ### The column window
 
 - **Which columns.** The pinned columns ([Columns](#columns-order-visibility-pinning-width)), then the visible

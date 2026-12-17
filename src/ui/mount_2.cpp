@@ -939,9 +939,10 @@ void Mounter::realizeWindowPass(SourceTable& table, std::function<bool(std::int6
     TableTotal const total = rows.mountedTotal();
     auto const count = static_cast<std::size_t>(std::max<std::int64_t>(total.rows, 0));
     refreshColumns(table, count);
-    // A short table over a document's rows realizes every row. A windowed one realizes the rows in view and
-    // `overscan` either side.
-    bool const everyRow = !table.source.alwaysWindowed && count < table.virtualize.threshold;
+    // A table over a document's rows realizes every row until it has too many rows, or too many cells. A windowed one
+    // realizes the rows in view and `overscan` either side.
+    bool const everyRow = !table.source.alwaysWindowed &&
+                          !windowingOf(table.virtualize, count, table.visible.size(), /*serverMode*/ false).rows;
     VisibleRange const shown = shownOf(table);
     std::size_t const overscan = table.virtualize.overscan;
     std::size_t const low = everyRow || shown.first <= overscan ? 0 : shown.first - overscan;
@@ -1092,6 +1093,9 @@ void Mounter::realizeWindowPass(SourceTable& table, std::function<bool(std::int6
             }
         }
         table.widget->setExistingKeys(keys);
+    } else if (table.spans != nullptr && table.spans->windowed) {
+        // Every key has a realized row again: the keys told while windowed would outlive their rows.
+        table.widget->setExistingKeys({});
     }
     if (table.spans != nullptr) {
         SpanTable& spans = *table.spans;

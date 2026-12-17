@@ -1430,6 +1430,9 @@ struct WindowOptions {
     std::function<void(std::vector<ui::TableColumn>&)> columns;
     // Changes the table's options before the table is built.
     std::function<void(ui::TableOptions&)> tune;
+    // A document's rows: every row realized while the table is under its row-windowing bounds, row 1 spanning row 2 in
+    // the first column.
+    bool document = false;
 };
 
 // The text of a record's field, or nothing.
@@ -1473,6 +1476,16 @@ struct WindowFixture {
             }
             return ui::text({.text = [&row, column] { return fieldText(row.get(), "c" + std::to_string(column)); }});
         };
+        if (options.document) {
+            source.alwaysWindowed = false;
+            source.rowView = [](Signal<Value> const& row) {
+                ui::TableRowLook look;
+                if (*row.peek().field("id")->asInt() == 1) {
+                    look.spans = std::vector<ui::RowSpan>{ui::RowSpan{.column = 0, .rows = 2}};
+                }
+                return look;
+            };
+        }
         ui::TableOptions tableOptions;
         tableOptions.arrangement = [this] { return arrangement.get(); };
         tableOptions.focus = [this] { return focus.get(); };
@@ -1560,6 +1573,7 @@ struct WindowFixture {
     [[nodiscard]] ColumnExtents const& extents() const { return *view->columnExtents(); }
 
     Owner owner;
+    morph::testing::OwnerProbeRecorder const probe{owner.coreExecutor()};
     Runtime runtime{owner};
     RecordingBackend backend;
     std::shared_ptr<FakeRows> rows;
@@ -2246,6 +2260,152 @@ TEST_CASE("spans: a span across columns reaches the backend", "[ui][mount][spans
     int const table = backend.all("Table").front();
     CHECK(backend.prop(rowWith(backend, table, "1"), "rowSpans") == "0:2x3");
     CHECK(backend.prop(rowWith(backend, table, "3"), "rowSpans") == "1:2");  // columns 1 keeps the existing format
+}
+
+namespace {
+
+// A document's table of 101 columns, whose last one a case hides and shows: 200 rows are 20,000 cells without it, the
+// most a table realizes whole, and 20,200 with it.
+struct DocumentFixture : WindowFixture {
+    explicit DocumentFixture(WindowOptions options = {}) : WindowFixture{200, 101, asDocument(std::move(options))} {
+        hideLast();
+    }
+
+    static WindowOptions asDocument(WindowOptions options) {
+        options.document = true;
+        return options;
+    }
+    void hideLast() {
+        TableArrangement arranged = arrangement.peek();
+        arranged.visible = allColumnsBut(101, 100);
+        arrangement.set(std::move(arranged));
+        settle();
+    }
+    void showLast() {
+        TableArrangement arranged = arrangement.peek();
+        arranged.visible.clear();
+        arrangement.set(std::move(arranged));
+        settle();
+    }
+    [[nodiscard]] std::string window() { return backend.prop(table, "realizedWindow"); }
+};
+
+}  // namespace
+
+// Mutation: the rows of a document's table windowed by `threshold` alone (1,999 rows are realized).
+TEST_CASE("table window: a document's 1,999 x 300 realizes only the windows", "[ui][mount]") {
+    WindowFixture f{1'999, 300, {.pinned = 2, .document = true}};
+    f.scrollRows(500);
+    f.scrollColumns(10'000);
+    CHECK(f.realizedRows() == 50);
+    CHECK(f.backend.windowColumns(f.table).size() == 2 + 20 + (2 * 4));
+    CHECK(f.cellsAlive() == f.realizedRows() * f.backend.windowColumns(f.table).size());
+    CHECK(f.backend.prop(f.table, "realizedWindow") == "490+50/1999");
+}
+
+// Mutation: `>=` for either bound's comparison, or `>` for `threshold`'s.
+TEST_CASE("table window: a document's rows are windowed one cell past cellThreshold, and at threshold rows",
+          "[ui][mount]") {
+    auto const windowOf = [](std::int64_t rows, std::size_t columns) {
+        WindowFixture const f{rows, columns, {.document = true}};
+        return f.backend.prop(f.table, "realizedWindow");
+    };
+    CHECK(windowOf(200, 100) == "0+200/200");  // 20,000 cells
+    CHECK(windowOf(177, 113) == "0+40/177");   // 20,001
+    CHECK(windowOf(1'999, 1) == "0+1999/1999");
+    CHECK(windowOf(2'000, 1) == "0+40/2000");
+}
+
+// Mutation: the rows' window decided once, at the mount.
+TEST_CASE("table window: a document's table crosses the bound both ways while mounted", "[ui][mount]") {
+    DocumentFixture f;
+    REQUIRE(f.window() == "0+200/200");
+    SECTION("by its columns") {
+        f.showLast();
+        CHECK(f.window() == "0+40/200");
+        CHECK(f.realizedRows() == 40);
+        f.hideLast();
+        CHECK(f.window() == "0+200/200");
+        CHECK(f.realizedRows() == 200);
+    }
+    SECTION("by its rows") {
+        f.rows->setTotal(201, morph::table::TotalKind::Exact);
+        f.settle();
+        CHECK(f.window() == "0+40/201");
+        f.rows->setTotal(200, morph::table::TotalKind::Exact);
+        f.settle();
+        CHECK(f.window() == "0+200/200");
+    }
+    SECTION("where the user has scrolled") {
+        f.scrollRows(120);
+        f.showLast();
+        CHECK(f.window() == "110+50/200");
+    }
+}
+
+// Mutation: `SpanTable::windowed` left false (the span stays drawn over a row whose widget may go).
+TEST_CASE("table window: a document's spans go with the rows' window, reported once, and come back", "[ui][mount]") {
+    DocumentFixture f;
+    auto const spans = [&f] { return f.backend.prop(rowWith(f.backend, f.table, "1"), "rowSpans"); };
+    auto const reports = [&f] { return f.probe.count(ui::detail::site::kRowSpanVirtualized); };
+    std::size_t const before = reports();  // the fixture mounts with the last column shown
+    REQUIRE(spans() == "0:2");
+    f.showLast();
+    CHECK(spans() == "none");
+    f.scrollRows(5);
+    CHECK(reports() == before + 1);
+    f.hideLast();
+    CHECK(spans() == "0:2");
+    CHECK(reports() == before + 1);
+}
+
+// Mutation: the focused row left out of the window's rows (the backend's focus leaves row 150).
+TEST_CASE("table window: focus and the highlight stay on their rows when a document's rows become windowed",
+          "[ui][mount]") {
+    DocumentFixture f;
+    std::vector<std::optional<CellRef>> reported;
+    f.onFocusCell = [&reported](std::optional<CellRef> cell) { reported.push_back(std::move(cell)); };
+    f.focus.set(CellRef{.key = Key{std::int64_t{150}}, .column = "c3"});
+    f.highlight.set(ui::TableHighlight{.key = Key{std::int64_t{12}}, .row = 12});
+    f.settle();
+    f.scrollRows(0);
+    REQUIRE(f.backend.focusCell(f.table) == std::pair{std::size_t{150}, std::size_t{3}});
+    f.showLast();
+    CHECK(f.window() == "0+40/200");
+    CHECK(f.realizedRows() == 41);  // the focused row beyond the window
+    CHECK(f.backend.focusCell(f.table) == std::pair{std::size_t{150}, std::size_t{3}});
+    CHECK(f.backend.prop(f.table, "highlightedRow") == "12");
+    f.hideLast();
+    CHECK(f.realizedRows() == 200);
+    CHECK(f.backend.focusCell(f.table) == std::pair{std::size_t{150}, std::size_t{3}});
+    CHECK(reported.empty());
+    // What a find does: highlights a row that has no widget, and the window goes to it.
+    f.showLast();
+    f.highlight.set(ui::TableHighlight{.key = Key{std::int64_t{90}}, .row = 90});
+    f.settle();
+    CHECK(f.backend.prop(f.table, "highlightedRow") == "90");
+}
+
+// Mutations: the keys not told when the rows become windowed (150 is unmarked as its widget goes); the told keys kept
+// when every row is realized again (150 stays marked after its row left the data).
+TEST_CASE("table window: a document's selection keeps a row without a widget, and drops one that left the data",
+          "[ui][mount]") {
+    DocumentFixture f{{.tune = [](ui::TableOptions& options) {
+        options.selectionMode = ui::SelectionMode::Multiple;
+        options.selection = std::vector<Key>{Key{std::int64_t{3}}, Key{std::int64_t{150}}};
+    }}};
+    auto const marked = [&f] { return f.backend.prop(f.table, "selection"); };
+    std::string const both = marked();
+    REQUIRE(both.contains("150"));
+    f.showLast();
+    REQUIRE(f.realizedRows() == 40);
+    CHECK(marked() == both);
+    f.hideLast();
+    CHECK(marked() == both);
+    f.rows->setTotal(100, morph::table::TotalKind::Exact);
+    f.settle();
+    CHECK_FALSE(marked().contains("150"));
+    CHECK(marked().contains("3"));
 }
 
 // Mutations: setRowSummary called for every row (row 1 records summary); summary rows left out of the mount's count

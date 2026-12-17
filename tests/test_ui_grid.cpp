@@ -1791,6 +1791,31 @@ TEST_CASE("grid: the loader checks a form's derive keys and keeps a grid column'
 
 // ── Spans and summary rows (editing.md delivery step 4) ─────────────────────
 
+// Mutation: bound the coverage by `columnThreshold`, or exclude the last table under `cellThreshold` (the mount draws
+// the span and the covered cell takes focus behind it).
+TEST_CASE("grid: spans cover cells while the mount draws them, up to the row-windowing bounds", "[ui][grid][spans]") {
+    GridFixture f{4};
+    f.source->setSpans([](forms::RowState const& row) {
+        std::vector<ui::CellSpan> spans;
+        if (row.key() == 1) {
+            spans.push_back({.column = "mass", .rows = 2, .columns = 1});
+        }
+        return spans;
+    });
+    auto const coveredOver = [&f](std::size_t columns) {
+        std::vector<std::string> layout{"mass"};
+        while (layout.size() < columns) {
+            layout.push_back("other" + std::to_string(layout.size()));
+        }
+        f.source->setLayout(std::move(layout));
+        return f.source->covered(ui::Key{std::int64_t{2}}, "mass");
+    };
+    CHECK(coveredOver(40));
+    CHECK(coveredOver(41));     // the columns are windowed, the rows are not
+    CHECK(coveredOver(5'000));  // 20,000 cells
+    CHECK_FALSE(coveredOver(5'001));
+}
+
 // Mutation: a paste writing into a covered cell (the spanning cell's value changes twice, or the covered field is
 // written).
 TEST_CASE("grid: spans pass the walk and drop pasted values", "[ui][grid][spans]") {
