@@ -306,6 +306,10 @@ struct HandlerBinding {
     /// the result's key promotes it.
     bool shared = false;
 
+    /// @brief Whether this binding asks if the far side has the model at all
+    ///        (`BindSharing::Probe`). Set once at construction.
+    bool probe = false;
+
     /// @brief Current `ModelId` value in the active backend (0 = unbound).
     InstanceCell currentId;
 
@@ -736,6 +740,11 @@ enum class BindSharing : std::uint8_t {
     Private,
     /// A shared instance, created or joined when the binding is attached to a key.
     Shared,
+    /// A private instance of a model the far side may not have. That it does
+    /// not is an ordinary answer: the bridge does not log the bind's refusal
+    /// as `unknown model type`, and the caller reads it from the call the
+    /// refusal rejects. Every other failure is logged as a private bind's is.
+    Probe,
 };
 
 /// @brief Central dispatcher that routes typed actions to an `IBackend`.
@@ -1647,22 +1656,24 @@ public:
     /// an unkeyed model is refused, if at all, by the backend when attached.
     ///
     /// @param typeId      The model's registered type id.
-    /// @param sharing     Private or shared.
+    /// @param sharing     Private, shared, or a private probe for a model the
+    ///                    far side may not have.
     /// @param instanceKey For a shared binding, the key to attach to now, or
     ///                    empty to stay unattached. Must be empty for a
-    ///                    private binding, and off the owner.
+    ///                    private binding or a probe, and off the owner.
     /// @return The binding.
-    /// @throws std::invalid_argument for a private binding with a key.
+    /// @throws std::invalid_argument for a private binding or a probe with a
+    ///         key.
     /// @throws std::logic_error for a key given off the owner.
     std::shared_ptr<detail::HandlerBinding> bindByType(std::string typeId, BindSharing sharing,
                                                        std::string instanceKey = {}) {
-        if (sharing == BindSharing::Private && !instanceKey.empty()) {
+        if (sharing != BindSharing::Shared && !instanceKey.empty()) {
             throw std::invalid_argument{"Bridge::bindByType: a private binding takes no instance key"};
         }
         if (!instanceKey.empty() && !onOwner()) {
             throw std::logic_error{"Bridge::bindByType: attach on the owner, not inside an action"};
         }
-        auto binding = makeBindingByType(std::move(typeId), sharing == BindSharing::Shared);
+        auto binding = makeBindingByType(std::move(typeId), sharing);
         adoptHandler(binding);
         if (!instanceKey.empty()) {
             attach(binding, std::move(instanceKey));
@@ -1829,14 +1840,16 @@ private:
     ///        tracked or bound. Its factory resolves @p typeId in the process
     ///        registry when a local backend binds it; a remote backend sends
     ///        the id and ignores the factory.
-    /// @param typeId The model's registered type id.
-    /// @param shared Whether the binding joins the shared directory.
+    /// @param typeId  The model's registered type id.
+    /// @param sharing Whether the binding joins the shared directory, and
+    ///                whether it is a probe.
     /// @return The new binding.
-    static std::shared_ptr<detail::HandlerBinding> makeBindingByType(std::string typeId, bool shared) {
+    static std::shared_ptr<detail::HandlerBinding> makeBindingByType(std::string typeId, BindSharing sharing) {
         auto binding = std::make_shared<detail::HandlerBinding>();
         binding->modelFactory = [typeId] { return ::morph::model::detail::defaultRegistry().create(typeId); };
         binding->typeId = std::move(typeId);
-        binding->shared = shared;
+        binding->shared = sharing == BindSharing::Shared;
+        binding->probe = sharing == BindSharing::Probe;
         return binding;
     }
 
@@ -2125,8 +2138,11 @@ private:
         binding->bindInFlight = false;
         if (failure) {
             binding->bindFailure = failure;
-            ::morph::log::logError("[bridge] bind of '" + binding->typeId +
-                                   "' failed: " + detail::describeFailure(failure));
+            auto const reason = detail::describeFailure(failure);
+            // `ends_with`: a backend may put its own words before the registry's.
+            if (!binding->probe || !reason.ends_with("unknown model type: " + binding->typeId)) {
+                ::morph::log::logError("[bridge] bind of '" + binding->typeId + "' failed: " + reason);
+            }
         } else {
             binding->currentId.store(mid.v);
             if (identity) {
@@ -3048,9 +3064,10 @@ public:
     /// @param cbExec      Executor the `Completion` callbacks are posted on.
     ///                    Borrowed: it must outlive this handler.
     /// @param typeId      The model's registered type id.
-    /// @param sharing     Private or shared.
+    /// @param sharing     Private, shared, or a private probe for a model the
+    ///                    far side may not have.
     /// @param instanceKey For a shared handler, the key to attach to now, or empty.
-    /// @throws std::invalid_argument for a private handler with a key.
+    /// @throws std::invalid_argument for a private handler or a probe with a key.
     /// @throws std::logic_error for a key given off the owner, inside a
     ///         running action: attaching is the owner's.
     RawHandler(Bridge& bridge MORPH_LIFETIMEBOUND, ::morph::exec::IExecutor* cbExec MORPH_LIFETIMEBOUND,

@@ -554,7 +554,7 @@ typed calls:
 
 | Seam | What it does |
 |---|---|
-| `bindByType(typeId, BindSharing, instanceKey = {})` | Builds a `HandlerBinding` whose factory resolves `typeId` in the process registry (`defaultRegistry().create`) when a local backend binds it; a remote backend sends the id and never calls the factory. It is adopted through `adoptHandler`, the path a typed handler takes, so the [bind rule](#registration-readiness--the-bind-rule) applies unchanged. A private binding is bound at once; a shared one when it is attached. |
+| `bindByType(typeId, BindSharing, instanceKey = {})` | Builds a `HandlerBinding` whose factory resolves `typeId` in the process registry (`defaultRegistry().create`) when a local backend binds it; a remote backend sends the id and never calls the factory. It is adopted through `adoptHandler`, the path a typed handler takes, so the [bind rule](#registration-readiness--the-bind-rule) applies unchanged. A private binding, or a `Probe`, is bound at once; a shared one when it is attached. |
 | `executeRaw(binding, actionId, bodyJson, cbExec[, stop])` | Dispatches the action registered as `actionId` with a JSON body on the instance the binding holds, and resolves with the reply's JSON text. |
 | `executeRawOn(binding, instanceKey, actionId, bodyJson, cbExec)` | `executeRaw` on the instance for `instanceKey`: attaches the shared binding to it first, and rejects the call if that attach does not leave the binding there. |
 | `attach(binding, key)` | Attaches or re-points a shared binding to the instance for a canonical key string. Refuses an empty key (`std::invalid_argument`) and a private binding (`std::logic_error`). `attachHandler<Model>`, the typed path, skips the private-binding check, since a typed handler's sharing is fixed by its type, and refuses an empty key without throwing: logged, and recorded as the bind failure of a binding with no instance. |
@@ -1030,7 +1030,7 @@ is tolerated, as above.
 | `switchBackend` | `void switchBackend(unique_ptr<Backend>)` / `void switchBackend(shared_ptr<IBackend>)` | Throws `invalid_argument` for a null backend, changing nothing. Tells the new backend its owner and pushes the default session, then issues a re-bind for every live binding. Binds settled before returning decide it: a failure releases what was acquired and rethrows with the old backend and every binding untouched; otherwise it commits — publishes settled ids, leaves bindings with a bind in flight holding their calls, swaps, notifies, moves the reconnect handler, and cancels the old backend's pending calls with `BackendChangedError` (stopping running Task handlers). The `unique_ptr` overload is a template on the concrete backend type and delegates to the `shared_ptr` one. |
 | `deregisterHandler` | `void deregisterHandler(const shared_ptr<HandlerBinding>&)` | Supersedes a bind in flight (its reply releases its instance), rejects held calls with `HandlerDestroyedError`, deregisters from the active backend (if bound), resets `currentId` to 0, removes from tracking. |
 | `executeVia<Model, Action>` | `Completion<R> executeVia(const shared_ptr<HandlerBinding>&, Action, IExecutor*, function<void(const R&)> onResult = {})` | On the owner. Counts the call pending and arms the execute deadline when it is made; dispatches now when no bind is in flight, else holds it until the bind settles (a failed bind rejects it with the bind's error; a never-attached `AllowShared` binding with `"handler not bound"`). Attaches the default session. On `LocalBackend`, rejects an action whose `ActionValidator::ready` returns `false` with `morph::model::ValidationError` via `onError`, before `Model::execute` runs. Records a journal `LogEntry` for loggable actions on both success (`Outcome::Succeeded`) and a throwing `Model::execute` (`Outcome::Failed`, rethrown unchanged); a failure to serialise the result or to append the success entry happens after the mutation committed and rejects the completion with `morph::model::ActionRecordingError` instead. Dispatches through `IBackend::executeInto`, handing the backend a `detail::BridgeSink<R>` that is simultaneously the caller's typed completion state and the backend's settle sink. The bridge-side work a result triggers (`onResult`, the subscription fan-out) runs on the owner, gated on the bridge's `CallbackToken`. A call whose handler returns a `Task` carries a `StopSource`, requested by the deadline, by a `CallbackScope` a callback was attached through, by a `co_await` of its completion that is stopped, by the token given to `BridgeHandler::execute(action, stop)`, and by the backend's `cancelPending`. |
-| `bindByType` | `shared_ptr<HandlerBinding> bindByType(string typeId, BindSharing, string instanceKey = {})` | Binds a model by its registered id; see [Model-free dispatch](#model-free-dispatch--rawhandler). Throws `invalid_argument` for a private binding with a key, `logic_error` for a key given off the owner. |
+| `bindByType` | `shared_ptr<HandlerBinding> bindByType(string typeId, BindSharing, string instanceKey = {})` | Binds a model by its registered id; see [Model-free dispatch](#model-free-dispatch--rawhandler). Throws `invalid_argument` for a private binding or a probe with a key, `logic_error` for a key given off the owner. |
 | `executeRaw` | `Completion<string> executeRaw(const shared_ptr<HandlerBinding>&, string actionId, string bodyJson, IExecutor*)` | Dispatches by action id with a JSON body; resolves with the reply's JSON text. Session, deadline, `pendingCalls()`, held-while-binding and `cancelPending` as `executeVia`; not published to typed subscribers. |
 | `executeRaw` (cancellable) | `Completion<string> executeRaw(…, IExecutor*, core::async::StopToken stop)` | As above, with the caller's cancel, as `BridgeHandler::execute(action, stop)`. |
 | `executeRawOn` | `Completion<string> executeRawOn(const shared_ptr<HandlerBinding>&, string instanceKey, string actionId, string bodyJson, IExecutor*)` | `executeRaw` on the instance for `instanceKey`, attaching first; a refused or superseded attach rejects the call. Throws `invalid_argument` for an empty key, `logic_error` for a private binding. |
@@ -1079,8 +1079,20 @@ is tolerated, as above.
 | `isBound` | `bool isBound() const noexcept` | `Bridge::isBound` on the binding. |
 | `typeId` | `const string& typeId() const noexcept` | The id given at construction. |
 
-`BindSharing` is `Private` or `Shared`: an enum, so a call site reads as what it
-means.
+`BindSharing` is `Private`, `Shared` or `Probe`: an enum, so a call site reads as
+what it means. A `Probe` is a private binding of a model the far side may not
+have, which is how a client discovers an optional one. It differs from
+`Private` in one thing, what the bridge logs:
+
+- The bridge must never log a probe's bind that failed with the registry's
+  refusal of that model, a reason ending in `unknown model type: <typeId>`. The
+  caller is told: a call held for the bind, or made after it, is rejected with
+  the refusal, and the caller logs what it makes of it.
+- Every other failure of a probe's bind (an authorizer's refusal, a lost
+  connection, a factory or a backend that throws, the refusal of another
+  model) must be logged at error as a private bind's is.
+- Both rules hold for every bind of the binding: the first one, one a call
+  retries, and one a reconnect issues.
 
 ### `HandlerBinding`
 
@@ -1091,6 +1103,7 @@ means.
 | `contextKey` | `string` | Stable identity for remote backends (optional, empty by default). |
 | `currentId` | `InstanceCell` | Backend-assigned model id; 0 = unbound. An atomic in a shared cell. The one field read off the owner: by `isBound()`, and by the registry that matches a result on the settling thread. |
 | `primary` / `shared` | `string` / `bool` | Shared-instance key and policy; see [shared_instances.md](shared_instances.md). |
+| `probe` | `bool` | The binding asks whether the far side has the model; see `BindSharing` above. |
 | `bindInFlight` | `bool` | A bind issued for this binding has not settled. Owner-only. |
 | `bindGeneration` | `uint64_t` | Counts binds issued; a reply carrying an older count is superseded and releases its instance. Owner-only. |
 | `bindFailure` | `exception_ptr` | The last bind's failure; what a held call is rejected with. Owner-only. |

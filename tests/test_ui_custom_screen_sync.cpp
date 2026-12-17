@@ -52,6 +52,14 @@ morph::wire::EventBody changesOf(std::string_view record) {
 TEST_CASE("custom screen sync: a server without the model is off, and nothing is logged",
           "[ui][custom-screens][sync]") {
     Warnings warnings;
+    std::vector<std::string> errors;
+    morph::log::ScopedLoggerOverride const guard{[&](morph::log::LogLevel level, std::string_view message) {
+        if (level == morph::log::LogLevel::error) {
+            errors.emplace_back(message);
+        } else if (level == morph::log::LogLevel::warn) {
+            warnings.seen.emplace_back(message);
+        }
+    }};
     custom_client::BareServer const server;
     SyncClient client{*server.server, "ann", "lims"};
     CHECK_FALSE(client.probe());
@@ -63,6 +71,7 @@ TEST_CASE("custom screen sync: a server without the model is off, and nothing is
     // Other parts of the process may warn too (the server about a refused registration); only the sync's own matters.
     CHECK(std::ranges::none_of(warnings.seen,
                                [](std::string const& seen) { return seen.contains("custom screens are off"); }));
+    CHECK(std::ranges::none_of(errors, [](std::string const& seen) { return seen.contains("morph.customScreens"); }));
 }
 
 // Mutation: treat a refused `list` as offered (`offer()` reads Offered and nothing is logged).
