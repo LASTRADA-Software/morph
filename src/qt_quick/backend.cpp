@@ -12,13 +12,16 @@
 #include <utility>
 
 #include "qt_quick/context.hpp"
+#include "qt_quick/contrast.hpp"
 #include "qt_quick/kinds.hpp"
 #include "qt_quick/relay.hpp"
 
 namespace morph::qt_quick {
 
 Backend::Backend(QQmlEngine& engine, QQuickItem& host, BackendOptions options)
-    : _context{std::make_unique<detail::Context>(engine, host, std::move(options))} {}
+    : _context{std::make_unique<detail::Context>(engine, host, options)} {
+    detail::followContrast(engine);
+}
 
 std::string Backend::widthClass() const { return _context->widthClass(); }
 

@@ -1195,6 +1195,86 @@ ThemeValues themeValues(TokenSet const& resolved) {
     return values;
 }
 
+namespace {
+
+/// A colour of the two high-contrast themes.
+struct ContrastColor {
+    std::string_view path;
+    std::string_view light;
+    std::string_view dark;
+};
+
+/// Every colour of the set, in both high-contrast themes. A tone's outline and marker are its text colour, and a
+/// surface, a control and the window behind them are one fill, told apart by their outlines.
+constexpr auto kContrastColors = std::to_array<ContrastColor>({
+    {.path = "color.surface", .light = "#ffffff", .dark = "#000000"},
+    {.path = "color.background", .light = "#ffffff", .dark = "#000000"},
+    {.path = "color.text", .light = "#000000", .dark = "#ffffff"},
+    {.path = "color.muted", .light = "#333333", .dark = "#e0e0e0"},
+    {.path = "color.accent", .light = "#003c8f", .dark = "#8ecbff"},
+    {.path = "color.focus", .light = "#8a0060", .dark = "#ffff00"},
+    {.path = "color.border", .light = "#000000", .dark = "#ffffff"},
+    {.path = "color.controlSurface", .light = "#ffffff", .dark = "#000000"},
+    {.path = "color.controlBorder", .light = "#000000", .dark = "#ffffff"},
+    {.path = "color.divider", .light = "#555555", .dark = "#b0b0b0"},
+    {.path = "color.dialogRule", .light = "#000000", .dark = "#ffffff"},
+    {.path = "color.scrim", .light = "#00000099", .dark = "#000000cc"},
+    {.path = "color.hover", .light = "#e0e0e0", .dark = "#333333"},
+    {.path = "color.track", .light = "#e0e0e0", .dark = "#333333"},
+    {.path = "color.selection", .light = "#b8d8ff", .dark = "#003a75"},
+    {.path = "color.selectionText", .light = "#000000", .dark = "#ffffff"},
+    {.path = "color.placeholder", .light = "#333333", .dark = "#e0e0e0"},
+    {.path = "color.disabled.text", .light = "#555555", .dark = "#a6a6a6"},
+    {.path = "color.disabled.bg", .light = "#ffffff", .dark = "#000000"},
+    {.path = "color.disabled.border", .light = "#555555", .dark = "#a6a6a6"},
+    {.path = "color.neutral", .light = "#333333", .dark = "#e0e0e0"},
+    {.path = "color.neutral.bg", .light = "#eeeeee", .dark = "#1a1a1a"},
+    {.path = "color.neutral.border", .light = "#333333", .dark = "#e0e0e0"},
+    {.path = "color.neutral.dot", .light = "#333333", .dark = "#e0e0e0"},
+    {.path = "color.ok", .light = "#004d1a", .dark = "#7dff9b"},
+    {.path = "color.ok.bg", .light = "#e0f5e6", .dark = "#002b0c"},
+    {.path = "color.ok.border", .light = "#004d1a", .dark = "#7dff9b"},
+    {.path = "color.ok.dot", .light = "#004d1a", .dark = "#7dff9b"},
+    {.path = "color.warn", .light = "#5a3a00", .dark = "#ffd24a"},
+    {.path = "color.warn.bg", .light = "#fff0d0", .dark = "#2e2200"},
+    {.path = "color.warn.border", .light = "#5a3a00", .dark = "#ffd24a"},
+    {.path = "color.warn.dot", .light = "#5a3a00", .dark = "#ffd24a"},
+    {.path = "color.err", .light = "#8a0000", .dark = "#ffb3b3"},
+    {.path = "color.err.bg", .light = "#ffe5e5", .dark = "#330000"},
+    {.path = "color.err.border", .light = "#8a0000", .dark = "#ffb3b3"},
+    {.path = "color.err.dot", .light = "#8a0000", .dark = "#ffb3b3"},
+    {.path = "color.info", .light = "#003c8f", .dark = "#8ecbff"},
+    {.path = "color.info.bg", .light = "#e3f0ff", .dark = "#00213d"},
+    {.path = "color.info.border", .light = "#003c8f", .dark = "#8ecbff"},
+    {.path = "color.info.dot", .light = "#003c8f", .dark = "#8ecbff"},
+    {.path = "color.table.header", .light = "#eeeeee", .dark = "#1a1a1a"},
+    {.path = "color.table.headerRule", .light = "#000000", .dark = "#ffffff"},
+    {.path = "color.table.busy", .light = "#003c8f", .dark = "#8ecbff"},
+    {.path = "color.table.locked", .light = "#00000026", .dark = "#ffffff33"},
+    {.path = "color.table.summary", .light = "#0000001a", .dark = "#ffffff1f"},
+    {.path = "color.chart.1", .light = "#003c8f", .dark = "#8ecbff"},
+    {.path = "color.chart.2", .light = "#8a3b00", .dark = "#ffb066"},
+    {.path = "color.chart.3", .light = "#00543c", .dark = "#6fe0c0"},
+    {.path = "color.chart.4", .light = "#7a1f66", .dark = "#f0a6e0"},
+});
+
+/// The opacity of stale and muted content in high contrast: the faintest text, drawn at it, still holds 7:1.
+constexpr double kContrastOpacity = 0.85;
+
+}  // namespace
+
+ThemeValues highContrastTheme(HighContrast which) {
+    ThemeValues values = themeValues();
+    for (ContrastColor const& color : kContrastColors) {
+        values.colors.insert_or_assign(
+            std::string{color.path},
+            detail::hexColor(which == HighContrast::Dark ? color.dark : color.light).value_or(Rgba{}));
+    }
+    values.numbers.insert_or_assign("opacity.stale", kContrastOpacity);
+    values.numbers.insert_or_assign("opacity.muted", kContrastOpacity);
+    return values;
+}
+
 std::string UnreadThemeToken::message() const {
     if (unreadType.empty()) {
         return file + ": the token `" + path +

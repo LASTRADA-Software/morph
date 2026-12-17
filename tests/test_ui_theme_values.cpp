@@ -5,6 +5,10 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <morph/ui/theme.hpp>
 #include <morph/ui/value.hpp>
 #include <optional>
@@ -571,4 +575,120 @@ TEST_CASE("ui theme values: a selection text that cannot be read on the selectio
         "selection": {"$value": "#ffffff"}, "selectionText": {"$value": "#101010"}}})"))
               .empty());
     CHECK(ui::themeContrastProblems(ui::themeValues()).empty());
+}
+
+namespace {
+
+/// @p top drawn over the opaque @p under.
+ui::Rgba drawnOver(ui::Rgba top, ui::Rgba under) {
+    auto const mix = [&top](std::uint8_t ink, std::uint8_t ground) {
+        double const alpha = top.a / 255.0;
+        return static_cast<std::uint8_t>(std::lround((ink * alpha) + (ground * (1.0 - alpha))));
+    };
+    return {.r = mix(top.r, under.r), .g = mix(top.g, under.g), .b = mix(top.b, under.b), .a = 255};
+}
+
+/// The WCAG ratio of @p text drawn at @p opacity on @p fill, the fill composited over the theme's surface.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the text's path, then the fill's, as "text on fill" reads.
+double ratioOn(ui::ThemeValues const& values, std::string_view text, std::string_view fill, double opacity = 1.0) {
+    auto const at = [&values](std::string_view path) {
+        auto const found = values.colors.find(path);
+        INFO(path);
+        REQUIRE(found != values.colors.end());
+        return found->second;
+    };
+    ui::Rgba const under = drawnOver(at(fill), at("color.surface"));
+    ui::Rgba ink = at(text);
+    ink.a = static_cast<std::uint8_t>(std::lround(ink.a * opacity));
+    return ui::detail::contrastRatio(drawnOver(ink, under), under);
+}
+
+}  // namespace
+
+// Mutation: leave a colour out of kContrastColors (it keeps its default, or is absent), put the dark theme's
+// `color.muted` at `#8e8e93`, its disabled text at `#808080` or its accent at `#4c8dff`, or kContrastOpacity at 0.55.
+TEST_CASE("ui theme values: both high-contrast themes hold 7:1 for text and 3:1 for boundaries", "[ui][theme]") {
+    bool const dark = GENERATE(false, true);
+    CAPTURE(dark);
+    ui::ThemeValues const values = ui::highContrastTheme(dark ? ui::HighContrast::Dark : ui::HighContrast::Light);
+    ui::ThemeValues const other = ui::highContrastTheme(dark ? ui::HighContrast::Light : ui::HighContrast::Dark);
+    ui::ThemeValues const defaults = ui::themeValues();
+    CHECK(ui::themeContrastProblems(values).empty());
+
+    // The surface and the text are the two ends, light or dark as asked.
+    CHECK(values.colors.at("color.surface").hex() == (dark ? "#000000" : "#ffffff"));
+    CHECK(values.colors.at("color.text").hex() == (dark ? "#ffffff" : "#000000"));
+
+    struct Pair {
+        std::string_view text;
+        std::string_view fill;
+    };
+    std::vector<Pair> texts{{.text = "color.selectionText", .fill = "color.selection"},
+                            {.text = "color.placeholder", .fill = "color.controlSurface"},
+                            {.text = "color.accent", .fill = "color.surface"},
+                            {.text = "color.accent", .fill = "color.hover"},
+                            {.text = "color.disabled.text", .fill = "color.disabled.bg"},
+                            {.text = "color.ok", .fill = "color.ok.bg"},
+                            {.text = "color.warn", .fill = "color.warn.bg"},
+                            {.text = "color.err", .fill = "color.err.bg"},
+                            {.text = "color.info", .fill = "color.info.bg"},
+                            {.text = "color.neutral", .fill = "color.neutral.bg"},
+                            {.text = "color.ok", .fill = "color.surface"},
+                            {.text = "color.warn", .fill = "color.surface"},
+                            {.text = "color.err", .fill = "color.surface"},
+                            {.text = "color.info", .fill = "color.surface"},
+                            {.text = "color.neutral", .fill = "color.surface"}};
+    for (std::string_view const fill :
+         {"color.surface", "color.background", "color.hover", "color.selection", "color.track", "color.controlSurface",
+          "color.table.header", "color.table.summary", "color.table.locked"}) {
+        texts.push_back({.text = "color.text", .fill = fill});
+        texts.push_back({.text = "color.muted", .fill = fill});
+    }
+    for (auto const& [text, fill] : texts) {
+        INFO(text << " on " << fill);
+        CHECK(ratioOn(values, text, fill) >= 7.0);
+    }
+    for (std::string_view const opacity : {"opacity.stale", "opacity.muted"}) {
+        double const drawnAt = values.numbers.find(opacity)->second;
+        CHECK(drawnAt < 1.0);
+        CHECK(ratioOn(values, "color.text", "color.surface", drawnAt) >= 7.0);
+        CHECK(ratioOn(values, "color.muted", "color.surface", drawnAt) >= 7.0);
+    }
+    for (std::string_view const boundary :
+         {"color.border",      "color.controlBorder", "color.divider",     "color.dialogRule",
+          "color.focus",       "color.table.busy",    "color.ok.border",   "color.table.headerRule",
+          "color.ok.dot",      "color.warn.border",   "color.warn.dot",    "color.disabled.border",
+          "color.err.border",  "color.err.dot",       "color.info.border", "color.info.dot",
+          "color.neutral.dot", "color.chart.1",       "color.chart.2",     "color.neutral.border",
+          "color.chart.3",     "color.chart.4"}) {
+        INFO(boundary);
+        CHECK(ratioOn(values, boundary, "color.surface") >= 3.0);
+    }
+    // A filled control's caption is black or white, whichever stands out more.
+    for (std::string_view const fill : {"color.accent", "color.err"}) {
+        INFO(fill);
+        ui::Rgba const under = values.colors.find(fill)->second;
+        CHECK(std::max(ui::detail::contrastRatio(ui::Rgba{.r = 0, .g = 0, .b = 0, .a = 255}, under),
+                       ui::detail::contrastRatio(ui::Rgba{.r = 255, .g = 255, .b = 255, .a = 255}, under)) >= 7.0);
+    }
+
+    // The light and the dark theme differ in every colour, so none is a default left in.
+    std::size_t colors = 0;
+    for (ui::ThemeTokenSpec const& spec : ui::kThemeTokens) {
+        if (spec.kind != ui::ThemeTokenKind::Color) {
+            continue;
+        }
+        ++colors;
+        INFO(spec.path);
+        REQUIRE(values.colors.contains(spec.path));
+        CHECK(values.colors.find(spec.path)->second.hex() != other.colors.find(spec.path)->second.hex());
+    }
+    CHECK(values.colors.size() == colors);
+
+    // Nothing but the colours and the two opacities differs from the defaults.
+    CHECK(values.dimensions == defaults.dimensions);
+    CHECK(values.families == defaults.families);
+    CHECK(values.strokes == defaults.strokes);
+    CHECK(values.keywords == defaults.keywords);
+    CHECK(values.numbers.at("font.weight.strong") == defaults.numbers.at("font.weight.strong"));
 }

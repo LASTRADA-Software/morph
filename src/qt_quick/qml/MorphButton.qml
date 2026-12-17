@@ -202,7 +202,7 @@ MorphWidget {
         palette.buttonText: !root.enabled ? Theme.disabledText
                             : root.emphasis === 4 ? root.scheme.error
                             : root.ghost ? root.scheme.accent
-                            : root.emphasis === 0 ? root.scheme.text : "white"
+                            : root.emphasis === 0 ? root.scheme.text : Theme.captionOn(root.fill)
         font: root.captionFont
         icon.source: Theme.iconSourceIn(root.icon, button.palette.buttonText)
         icon.color: "transparent"

@@ -2,17 +2,22 @@
 
 #include <QByteArray>
 #include <QColor>
+#include <QEvent>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFontInfo>
+#include <QGuiApplication>
 #include <QList>
 #include <QMetaObject>
 #include <QObject>
+#include <QPalette>
 #include <QQmlEngine>
 #include <QString>
 #include <QStringList>
+#include <QStyleHints>
 #include <QVariant>
 #include <QVariantMap>
+#include <QtVersionChecks>
 #include <algorithm>
 #include <array>
 #include <functional>
@@ -27,6 +32,11 @@
 #include <vector>
 
 #include "qt_quick/context.hpp"
+#include "qt_quick/contrast.hpp"
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+#include <QAccessibilityHints>
+#endif
 
 namespace morph::qt_quick {
 
@@ -103,6 +113,12 @@ constexpr std::array<std::pair<std::string_view, char const*>, 3> kOptionalColor
     {"color.selectionText", "hasSelectionText"},
     {"color.dialogRule", "hasDialogRule"},
     {"color.placeholder", "hasPlaceholder"},
+}};
+
+/// The `Theme` property each opacity token sets.
+constexpr std::array<std::pair<std::string_view, char const*>, 2> kOpacityProperties = {{
+    {"opacity.stale", "staleOpacity"},
+    {"opacity.muted", "mutedOpacity"},
 }};
 
 /// The scheme property each colour token of a surface sets.
@@ -188,38 +204,46 @@ bool keywordIs(ui::ThemeValues const& values, std::string_view path, std::string
     return found != values.keywords.end() && found->second == name;
 }
 
-// For each colour with no default, whether the theme set it; a flag the theme has no property for is added to
-// @p unset.
-void setOptionalColorFlags(QObject& theme, ui::ThemeValues const& values, std::vector<std::string>& unset) {
+// Values by the name of the `Theme` property each is for.
+using Properties = std::map<std::string, QVariant, std::less<>>;
+
+// What high contrast replaces: the colours, whether each colour with no default is set, and the stale and muted
+// opacities.
+Properties lookOf(ui::ThemeValues const& values) {
+    Properties look;
+    for (auto const& [path, property] : kColorProperties) {
+        if (auto const found = values.colors.find(path); found != values.colors.end()) {
+            ui::Rgba const& color = found->second;
+            look.insert_or_assign(property, QColor{color.r, color.g, color.b, color.a});
+        }
+    }
+    if (auto const background = values.colors.find("color.background"); background != values.colors.end()) {
+        ui::Rgba const& color = background->second;
+        look.insert_or_assign("background", QColor{color.r, color.g, color.b, color.a});
+    }
     for (auto const& [path, flag] : kOptionalColors) {
-        if (!theme.setProperty(flag, values.colors.contains(path))) {
-            unset.emplace_back(flag);
+        look.insert_or_assign(flag, values.colors.contains(path));
+    }
+    for (auto const& [path, property] : kOpacityProperties) {
+        if (auto const found = values.numbers.find(path); found != values.numbers.end()) {
+            look.insert_or_assign(property, found->second);
+        }
+    }
+    return look;
+}
+
+// @p properties onto @p theme; each that would not take its value is added to @p unset.
+void writeProperties(QObject& theme, Properties const& properties, std::vector<std::string>& unset) {
+    for (auto const& [name, value] : properties) {
+        if (!theme.setProperty(name.c_str(), value)) {
+            unset.push_back(name);
         }
     }
 }
 
-// The colours, the stale and muted opacities, the background and the dimensions; each property that would not take
-// its value is added to @p unset.
+// The keywords, the weights and the dimensions; each property that would not take its value is added to @p unset.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): applies each token group to its property and collects the ones the property refused; the groups share the `unset` list
 void setPlainTokens(QObject& theme, ui::ThemeValues const& values, std::vector<std::string>& unset) {
-    for (auto const& [path, property] : kColorProperties) {
-        auto const found = values.colors.find(path);
-        if (found == values.colors.end()) {
-            continue;
-        }
-        ui::Rgba const& color = found->second;
-        if (!theme.setProperty(property, QColor{color.r, color.g, color.b, color.a})) {
-            unset.emplace_back(property);
-        }
-    }
-    if (auto const stale = values.numbers.find("opacity.stale");
-        stale != values.numbers.end() && !theme.setProperty("staleOpacity", stale->second)) {
-        unset.emplace_back("staleOpacity");
-    }
-    if (auto const muted = values.numbers.find("opacity.muted");
-        muted != values.numbers.end() && !theme.setProperty("mutedOpacity", muted->second)) {
-        unset.emplace_back("mutedOpacity");
-    }
     if (!theme.setProperty("borderDashed", dashed(values))) {
         unset.emplace_back("borderDashed");
     }
@@ -232,7 +256,6 @@ void setPlainTokens(QObject& theme, ui::ThemeValues const& values, std::vector<s
     if (!theme.setProperty("listSelectionFill", keywordIs(values, "list.selection", "fill"))) {
         unset.emplace_back("listSelectionFill");
     }
-    setOptionalColorFlags(theme, values, unset);
     if (!theme.setProperty("overlineCaps", keywordIs(values, "font.overline.case", "uppercase"))) {
         unset.emplace_back("overlineCaps");
     }
@@ -246,12 +269,6 @@ void setPlainTokens(QObject& theme, ui::ThemeValues const& values, std::vector<s
     if (auto const weight = values.numbers.find("font.weight.button");
         weight != values.numbers.end() && !theme.setProperty("buttonWeight", static_cast<int>(weight->second))) {
         unset.emplace_back("buttonWeight");
-    }
-    if (auto const background = values.colors.find("color.background"); background != values.colors.end()) {
-        ui::Rgba const& color = background->second;
-        if (!theme.setProperty("background", QColor{color.r, color.g, color.b, color.a})) {
-            unset.emplace_back("background");
-        }
     }
     for (auto const& [path, property] : kDimensionProperties) {
         auto const found = values.dimensions.find(path);
@@ -418,9 +435,134 @@ void setWeights(QObject& theme, ui::ThemeValues const& values, std::vector<std::
     }
 }
 
+// How every engine in the process reads the platform.
+detail::PlatformLookReader& lookReader() {
+    static detail::PlatformLookReader reader{&detail::platformLook};
+    return reader;
+}
+
+// The high-contrast theme @p look asks for, or none.
+std::optional<ui::HighContrast> contrastWanted(detail::PlatformLook const& look) {
+    if (!look.highContrast) {
+        return std::nullopt;
+    }
+    // Qt reports no scheme on Windows while a contrast theme is on, but puts the contrast theme's colours in the
+    // palette.
+    bool const dark = look.scheme == Qt::ColorScheme::Unknown ? look.palette.color(QPalette::WindowText).lightness() >
+                                                                    look.palette.color(QPalette::Window).lightness()
+                                                              : look.scheme == Qt::ColorScheme::Dark;
+    return dark ? ui::HighContrast::Dark : ui::HighContrast::Light;
+}
+
+constexpr char const* kContrastFollowerName = "morph.contrastFollower";
+
+/// Draws one engine's `Theme` in a high-contrast theme while the platform asks for it, and keeps the host's colours
+/// meanwhile. The engine owns it.
+class ContrastFollower final : public QObject {
+public:
+    explicit ContrastFollower(QQmlEngine& engine) : QObject{&engine}, _engine{&engine} {
+        setObjectName(QLatin1StringView{kContrastFollowerName});
+        QStyleHints const* const hints = QGuiApplication::styleHints();
+        connect(hints, &QStyleHints::colorSchemeChanged, this, [this] { refresh(); });
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        connect(hints->accessibility(), &QAccessibilityHints::contrastPreferenceChanged, this, [this] { refresh(); });
+#endif
+    }
+
+    void setFollowing(bool following) {
+        _following = following;
+        refresh();
+    }
+
+    /// Draws what the platform asks for now.
+    void refresh() {
+        std::optional<ui::HighContrast> const wanted = _following ? contrastWanted(lookReader()()) : std::nullopt;
+        if (wanted == _shown) {
+            return;
+        }
+        auto* const theme = _engine->singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+        if (theme == nullptr) {
+            return;
+        }
+        std::vector<std::string> unset;
+        if (wanted) {
+            Properties const look = lookOf(ui::highContrastTheme(*wanted));
+            if (!_shown) {
+                for (auto const& [name, value] : look) {
+                    _host.insert_or_assign(name, theme->property(name.c_str()));
+                }
+                // A change of one contrast theme for another is announced as a theme change alone, and the palette is
+                // new only after the preference was signalled. A filter on the application sees every event, so it
+                // is there only while it is needed.
+                QCoreApplication::instance()->installEventFilter(this);
+            }
+            writeProperties(*theme, look, unset);
+        } else {
+            QCoreApplication::instance()->removeEventFilter(this);
+            writeProperties(*theme, _host, unset);
+            _host.clear();
+        }
+        _shown = wanted;
+        theme->setProperty("highContrast", _shown.has_value());
+    }
+
+    /// The host's colours: drawn, or kept while high contrast is.
+    void setHostLook(QObject& theme, Properties const& look, std::vector<std::string>& unset) {
+        if (!_shown) {
+            writeProperties(theme, look, unset);
+            return;
+        }
+        for (auto const& [name, value] : look) {
+            _host.insert_or_assign(name, value);
+        }
+    }
+
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (event->type() == QEvent::ThemeChange && watched == QCoreApplication::instance()) {
+            refresh();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    QQmlEngine* _engine;
+    bool _following = true;
+    // The high-contrast theme that is drawn; none while the host's colours are.
+    std::optional<ui::HighContrast> _shown;
+    // The host's colours, while a high-contrast theme is drawn.
+    Properties _host;
+};
+
+// The engine's follower, made the first time it is asked for.
+ContrastFollower& contrastOf(QQmlEngine& engine) {
+    auto* found = engine.findChild<QObject*>(QLatin1StringView{kContrastFollowerName}, Qt::FindDirectChildrenOnly);
+    if (found == nullptr) {
+        // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): the engine is its QObject parent and deletes it.
+        found = new ContrastFollower{engine};
+    }
+    return static_cast<ContrastFollower&>(*found);  // NOLINT(cppcoreguidelines-pro-type-static-cast-downcast)
+}
+
 }  // namespace
 
 namespace detail {
+
+PlatformLook platformLook() {
+    PlatformLook look{.highContrast = false,
+                      .scheme = QGuiApplication::styleHints()->colorScheme(),
+                      .palette = QGuiApplication::palette()};
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+    look.highContrast =
+        QGuiApplication::styleHints()->accessibility()->contrastPreference() == Qt::ContrastPreference::HighContrast;
+#endif
+    return look;
+}
+
+PlatformLookReader setPlatformLookReader(PlatformLookReader reader) {
+    return std::exchange(lookReader(), reader ? std::move(reader) : PlatformLookReader{&platformLook});
+}
+
+void followContrast(QQmlEngine& engine) { contrastOf(engine).refresh(); }
 
 bool writePlatformMonoFamily(QObject& theme) {
     return theme.setProperty("platformMonoFamily", QFontDatabase::systemFont(QFontDatabase::FixedFont).family());
@@ -499,6 +641,7 @@ std::vector<std::string> applyTheme(QQmlEngine& engine, ui::ThemeValues const& v
         unset.emplace_back("Theme");
         return unset;
     }
+    contrastOf(engine).setHostLook(*theme, lookOf(values), unset);
     setPlainTokens(*theme, values, unset);
     setFamilies(*theme, values, "font.family", "fontFamilies", unset);
     setFamilies(*theme, values, "font.mono", "monoFontFamilies", unset);
@@ -508,7 +651,12 @@ std::vector<std::string> applyTheme(QQmlEngine& engine, ui::ThemeValues const& v
     }
     setShadowAndSpace(*theme, values, unset);
     setSurfaces(*theme, surfaces, unset);
+    detail::followContrast(engine);
     return unset;
+}
+
+void setPlatformContrast(QQmlEngine& engine, PlatformContrast preference) {
+    contrastOf(engine).setFollowing(preference == PlatformContrast::Follow);
 }
 
 namespace {

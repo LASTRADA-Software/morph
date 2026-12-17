@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <string>
@@ -12,9 +13,10 @@ class QQmlEngine;
 
 /// @file
 /// @brief `applyTheme`: the `ui-theme/1` token values set on an engine's `MorphUi` `Theme` singleton, which every
-///        built-in component and every host component in that engine reads.
+///        built-in component and every host component in that engine reads, and `setPlatformContrast`: whether the
+///        engine draws in high contrast while the platform asks for it.
 ///
-/// Specified in `docs/spec/qt_quick/backend.md`, "Layout and theme".
+/// Specified in `docs/spec/ui/theme.md`, "On Qt Quick" and "High contrast".
 
 namespace morph::qt_quick {
 
@@ -27,6 +29,8 @@ namespace morph::qt_quick {
 /// A surface named in @p surfaces gets every colour role from its values: the theme resolved with that surface's layer
 /// (`ui::resolveTheme`), so a role the surface does not set is the theme's. A built-in surface (`page`, `card`,
 /// `sidebar`, `toolbar`) the map does not name keeps its built-in colours.
+/// While @p engine draws in high contrast, the colours and the two opacities are kept rather than drawn, and become
+/// the theme's when high contrast ends; everything else takes effect at once (`setPlatformContrast`).
 /// @param engine   The engine the backend compiles its components in.
 /// @param values   The values, from `ui::themeValues`.
 /// @param surfaces The theme's surfaces by name, each resolved with its layer; empty keeps the built-in ones.
@@ -45,5 +49,23 @@ std::vector<std::string> applyTheme(QQmlEngine& engine, ui::ThemeValues const& v
 std::vector<std::string> applyBundleTheme(QQmlEngine& engine,
                                           std::map<std::string, std::string, std::less<>> const& themes,
                                           std::map<std::string, std::string, std::less<>> const& icons = {});
+
+/// @brief Whether an engine draws in high contrast while the platform asks for it.
+enum class PlatformContrast : std::uint8_t {
+    Follow,  ///< The colours are those of `ui::highContrastTheme` while the platform reports a high-contrast
+             ///< preference.
+    Ignore   ///< The host's colours are drawn whatever the platform reports.
+};
+
+/// @brief Sets whether @p engine follows the platform's contrast preference; an engine does unless told otherwise.
+///
+/// The preference is Qt's `QAccessibilityHints::contrastPreference`, which Qt reports from 6.10 on; with an older Qt
+/// there is none and the host's colours are always drawn. Following starts with the engine's first `Backend`,
+/// `applyTheme` or `applyBundleTheme`. While high contrast is drawn, only colours and the two opacities change, on
+/// every surface, `Theme.highContrast` is true, and the host's own colours come back when it ends.
+/// Call it on the engine's thread, before or after screens mount; a change shows at once.
+/// @param engine     The engine the backend compiles its components in.
+/// @param preference Follow the platform, or ignore it.
+void setPlatformContrast(QQmlEngine& engine, PlatformContrast preference);
 
 }  // namespace morph::qt_quick

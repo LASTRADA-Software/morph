@@ -7,9 +7,9 @@ token set, and applied to the renderer. This implements the token parts of spec 
 
 | Header | What it holds |
 |---|---|
-| `include/morph/ui/theme.hpp` | `parseTokens`, `resolveTokens`, `parseThemeIndex`, `resolveTheme`, `checkTheme`, `colorOf`, `kThemeTokens`, `themeValues`, `unreadThemeTokens`, `themeProblems` |
+| `include/morph/ui/theme.hpp` | `parseTokens`, `resolveTokens`, `parseThemeIndex`, `resolveTheme`, `checkTheme`, `colorOf`, `kThemeTokens`, `themeValues`, `unreadThemeTokens`, `themeProblems`, `highContrastTheme` |
 | `include/morph/ui/service.hpp` | `UiRegistry` checks themes at `addFile` and `build` |
-| `include/morph/qt_quick/theme.hpp` | `qt_quick::applyTheme` |
+| `include/morph/qt_quick/theme.hpp` | `qt_quick::applyTheme`, `qt_quick::setPlatformContrast` |
 
 ## Contents
 
@@ -20,6 +20,7 @@ token set, and applied to the renderer. This implements the token parts of spec 
 - [What the client reads](#what-the-client-reads)
 - [The closed set](#the-closed-set)
 - [On Qt Quick](#on-qt-quick)
+- [High contrast](#high-contrast)
 - [Design decisions](#design-decisions)
 - [Not yet](#not-yet)
 
@@ -151,7 +152,7 @@ replaces one, and declares any other:
 | `toolbar` | `color.surface`, with a border `#e3e5ea` | the theme's |
 | `bar` | `color.surface`, with no border, radius or shadow; the bars `pinned` writes | the theme's |
 | `toolbarJoined` | the `bar`'s: `color.surface`, no border | the `bar`'s, through its own scheme whose every role is bound to `bar`'s, so a theme that restyles `bar` restyles it too and one that declares `toolbarJoined` replaces these roles alone; the shell draws its top bar on it while the page continues the head's block |
-| `paper` | `#ffffff`, with a `#d2d7de` hairline border and `elevation.card` | text `#1c1e21`, muted `#4d5461`, accent and focus `#17784a`, selection `#e2f4e8`, selection text `#1c1e21`, border and track `#d2d7de`, divider `#e6e9ed`, control fill `#ffffff`, control outline `#868e9a`, hover `#1d1d1f14`, the neutral tone `#4d5461` and the four tones `ok` `#17602f`, `warn` `#7a4a00`, `err` `#9b1c1c` and `info` `#1f3fa8` (each tone's fill that colour at 15 %), the table header rule `#dde1e6`; every role a literal, so none comes from a dark theme, because it is the sheet of a document page ([`document_page.md`](document_page.md#the-page)). A theme may replace it by name. `themeContrastProblems` checks it: a test reads the roles from `paperScheme` in `Theme.qml` itself and runs the check on them. The terminal draws no surface for it |
+| `paper` | `#ffffff`, with a `#d2d7de` hairline border and `elevation.card` | text `#1c1e21`, muted `#4d5461`, accent and focus `#17784a`, selection `#e2f4e8`, selection text `#1c1e21`, border and track `#d2d7de`, divider `#e6e9ed`, control fill `#ffffff`, control outline `#868e9a`, hover `#1d1d1f14`, the neutral tone `#4d5461` and the four tones `ok` `#17602f`, `warn` `#7a4a00`, `err` `#9b1c1c` and `info` `#1f3fa8` (each tone's fill that colour at 15 %), the table header rule `#dde1e6`; every role a literal, so none comes from a dark theme, because it is the sheet of a document page ([`document_page.md`](document_page.md#the-page)). A theme may replace it by name. `themeContrastProblems` checks it: a test reads the roles from `ownPaperScheme` in `Theme.qml` itself and runs the check on them. The terminal draws no surface for it |
 
 A surface's `border.style` and `list.selection` are read like any token of it. While it is `dashed`, the outline of a button, a badge and an input on the surface is stroked in dashes (a `MorphDashedOutline`) in place of the solid border; the surface's own background has no border to dash, except a card's and a toolbar's, which stay solid. A round button or badge (`shape: round`) draws the surface's background with its own corners, half its height, so no square shows behind it. While a surface's `list.selection` is `fill`, a selected list item on it is marked by the selection colour alone, and its label and content draw in the surface's selection text, which is its text colour while it sets no `color.selectionText`.
 
@@ -346,6 +347,82 @@ tokens set it there. A progress bar reads two of them: its fill is `color.accent
 `toneBorderOf` and `toneDotOf` answer a tone's fill, outline and marker in a widget's scheme (the neutral tone's are
 `color.neutral.bg`, `.border` and `.dot`); a filled badge fills with them, and an outline badge, a chip and a banner outline with them.
 
+## High contrast
+
+A person who asks their system for more contrast gets it in every morph application. morph ships two high-contrast
+themes, one light and one dark, and the Qt Quick renderer draws in one of them while the platform reports the
+preference.
+
+### The shipped themes
+
+`highContrastTheme(HighContrast::Light)` and `highContrastTheme(HighContrast::Dark)` are `themeValues()` with the
+colours and the two opacities replaced; every other value is the default. The two are shipped rather than derived from
+the system palette, since nothing guarantees what a derived palette holds, while these are held to the rules below by a
+test.
+
+- Each theme must set every colour of the closed set, the three that have no default included, so no default colour
+  shows through.
+- Each theme must pass `themeContrastProblems`.
+- Text must hold 7:1 (WCAG 2.1 AAA): `color.text` and `color.muted` on `color.surface`, `color.background`,
+  `color.hover`, `color.selection`, `color.track`, `color.controlSurface`, `color.table.header`,
+  `color.table.summary` and `color.table.locked`; `color.selectionText` on `color.selection`; `color.placeholder` on
+  `color.controlSurface`; each tone on its `.bg` and on `color.surface`; `color.accent` on `color.surface` and
+  `color.hover`; `color.disabled.text` on `color.disabled.bg`; and the caption of a filled control, black or white, on
+  `color.accent` and `color.err`.
+- A boundary, a mark and a chart series must hold 3:1 (WCAG 1.4.11) on `color.surface`: `color.border`,
+  `color.controlBorder`, `color.divider`, `color.dialogRule`, `color.table.headerRule`, `color.focus`,
+  `color.table.busy`, `color.disabled.border`, each tone's `.border` and `.dot`, and `color.chart.1` to
+  `color.chart.4`.
+- `opacity.stale` and `opacity.muted` are 0.85, and `color.text` and `color.muted` drawn at them on `color.surface`
+  must still hold 7:1.
+
+`color.selection` itself is not held to 3:1 on the surface: muted text at 7:1 on it leaves no room. A selected item is
+marked by its accent bar as well, unless the host's `list.selection` is `fill`.
+
+### Following the platform on Qt Quick
+
+The preference is Qt's, `QGuiApplication::styleHints()->accessibility()->contrastPreference()`. It belongs to the user,
+so the renderer follows it unless the host turns that off.
+
+- **From when.** An engine follows the preference from its first `Backend`, `applyTheme` or `applyBundleTheme` on. It
+  must draw in high contrast from that call on when the preference is already on, and must follow each later change
+  while screens are shown. `Theme.highContrast` is true while it does, for a host component that draws colours of its
+  own.
+- **Only colours change.** While high contrast is on, the `Theme` singleton's colour roles, `staleOpacity` and
+  `mutedOpacity` are the shipped theme's. The host's sizes, spacing, fonts, weights, icons, keywords, shadows and dash
+  styles must not change.
+- **Every surface.** A surface's scheme draws the shipped theme's colours, a built-in surface's and a declared one's
+  alike, so no surface keeps colours of its own; its `border.style` and `list.selection` stay its own. A scheme keeps
+  its identity, so a mounted widget follows without being adopted again.
+- **The host's colours return.** When the preference ends, each colour is the host's again: what `Theme` held when high
+  contrast began, or what the host applied since. `applyTheme` and `applyBundleTheme` during high contrast take effect
+  at once for everything that is not a colour, and keep the colours, a surface's included, for when it ends. A colour
+  written to a `Theme` property directly during high contrast is lost when it ends or when the light and the dark theme
+  swap.
+- **Light or dark** is the platform's colour scheme (`QStyleHints::colorScheme`). Where that is `Unknown`, it is dark
+  when the application palette's window text is lighter than its window. Windows needs the second rule: Qt reports
+  `Unknown` there while a contrast theme is on, whichever one it is, and puts the contrast theme's own colours in the
+  palette. The choice is made again when the colour scheme changes and when the platform's theme does
+  (`QEvent::ThemeChange`), since a swap of one contrast theme for another changes neither the preference nor the
+  scheme, and the palette is new only after the preference has been announced.
+- **A filled control's caption** (a primary or danger button's, a filled menu trigger's, a checked box's mark, a done or
+  failed step's mark) is `Theme.captionOn(fill)`: white on the host's colours and, during high contrast, black or white,
+  whichever stands out more from the fill. A dark theme's accent must read on black as a ghost button's label, so it is
+  too light for white.
+- **The host's opt-out.** `setPlatformContrast(engine, PlatformContrast::Ignore)` stops an engine following. Called
+  before the first backend exists, high contrast is never shown; called later, the host's colours return at once.
+  `PlatformContrast::Follow` starts it again. A host run by `Frontend` calls it from `FrontendConfig::onEngine`.
+- **Scope.** The preference is the process's; following it, and the host's colours kept meanwhile, are one engine's.
+  Two engines each keep their own host's colours, and turning one off must not change the other. What follows is owned
+  by its engine and ends with it. All of it is on the GUI thread.
+- **Failure.** Reading the preference cannot fail: where nothing reports it, there is none. `applyTheme` reports a
+  property it could not set, during high contrast as otherwise, except a colour it only keeps.
+- **Platform.** Qt reports the preference from 6.10. Built against an older Qt, nothing reports it, and the renderer
+  always draws the host's colours. From 6.10 Qt reads it on Windows (a contrast theme is on), macOS (*Increase
+  contrast*) and the GNOME desktop; elsewhere it reports none. The colours of a Windows contrast theme are not taken
+  over: the shipped theme is drawn.
+- **The terminal** renderer does not follow it.
+
 ## Icons
 
 A theme index's `icons` is the bundle's icon set: icon name (`isIconName`: `[a-z][a-z0-9.-]{0,63}`) to the id of an
@@ -396,6 +473,8 @@ file the bundle lacks or one that is not an `icon` file, naming the index and th
 | Every combination checked | Up to 17³ resolutions | A density or a surface may alias a token only some variants have. |
 | An alias chain bound | 64 | Resolution recurses; a hostile file must not exhaust the stack. |
 | The token model | No toolkit | The terminal renderer and the server use it as well. |
+| High contrast | Two shipped themes, followed by default | A palette derived from the system's colours has no guaranteed ratio; the preference is the user's, so a host opts out rather than in. |
+| Where the host's colours wait during high contrast | `Theme`'s own are kept in C++; a surface's stay in a scheme of their own behind the one widgets hold | Writing over a built-in surface's scheme would destroy its bindings to the theme, and swapping the scheme object would leave mounted widgets on the old one. |
 | How Qt Quick gets the values | Properties set on the existing `Theme` singleton | Every component already binds to it; no new QML type is registered. |
 
 ## Not yet

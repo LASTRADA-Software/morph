@@ -5,23 +5,31 @@
 
 #include <QByteArray>
 #include <QColor>
+#include <QCoreApplication>
+#include <QEvent>
 #include <QFile>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFontInfo>
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QImage>
 #include <QMetaObject>
 #include <QMetaProperty>
 #include <QObject>
 #include <QPalette>
 #include <QPointF>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QRawFont>
+#include <QStringList>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
 #include <QVariant>
+#include <QVariantMap>
+#include <QtVersionChecks>
 #include <algorithm>
 #include <array>
 #include <catch2/catch_approx.hpp>
@@ -47,8 +55,13 @@
 #include <vector>
 
 #include "qt_quick/context.hpp"
+#include "qt_quick/contrast.hpp"
 #include "qt_quick/kinds.hpp"
 #include "qt_quick_harness.hpp"
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+#include <QAccessibilityHints>
+#endif
 
 namespace ui = morph::ui;
 using morph::qt_quick::Components;
@@ -2854,4 +2867,502 @@ TEST_CASE("qt_quick theme: every tone reads at 3:1 or more on every built-in sur
     }
     // 7 surfaces x 4 tones: a sweep that found no scheme would pass vacuously.
     CHECK(measured == 28);
+}
+
+namespace {
+
+/// Stands in for the platform: every engine reads `look` from it, and a test says when Qt would announce a change. The
+/// machine's own settings are neither read nor changed.
+class FakePlatform {
+public:
+    explicit FakePlatform(bool highContrast, Qt::ColorScheme scheme = Qt::ColorScheme::Light)
+        : _look{.highContrast = highContrast, .scheme = scheme, .palette = {}},
+          _before{morph::qt_quick::detail::setPlatformLookReader([this] { return _look; })} {}
+    ~FakePlatform() { morph::qt_quick::detail::setPlatformLookReader(std::move(_before)); }
+    FakePlatform(FakePlatform const&) = delete;
+    FakePlatform& operator=(FakePlatform const&) = delete;
+    FakePlatform(FakePlatform&&) = delete;
+    FakePlatform& operator=(FakePlatform&&) = delete;
+
+    /// The preference changes, announced by the signal Qt announces it with. Qt has none before 6.10, where the
+    /// scheme's stands in so the cases below drive the same code.
+    void prefer(bool highContrast) {
+        _look.highContrast = highContrast;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        // Emitted as its receivers would see it; Qt's own value, which the fake stands in for, is left alone.
+        auto* const hints = const_cast<QAccessibilityHints*>(  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+            QGuiApplication::styleHints()->accessibility());
+        REQUIRE(QMetaObject::invokeMethod(
+            hints, "contrastPreferenceChanged", Qt::DirectConnection,
+            Q_ARG(Qt::ContrastPreference,
+                  highContrast ? Qt::ContrastPreference::HighContrast : Qt::ContrastPreference::NoPreference)));
+#else
+        scheme(_look.scheme);
+#endif
+    }
+
+    /// The colour scheme changes.
+    void scheme(Qt::ColorScheme next) {
+        _look.scheme = next;
+        REQUIRE(QMetaObject::invokeMethod(QGuiApplication::styleHints(), "colorSchemeChanged", Qt::DirectConnection,
+                                          Q_ARG(Qt::ColorScheme, next)));
+    }
+
+    /// The palette changes and nothing else does, as when one Windows contrast theme replaces another.
+    void palette(QColor const& text, QColor const& window) {
+        _look.palette.setColor(QPalette::WindowText, text);
+        _look.palette.setColor(QPalette::Window, window);
+        QEvent changed{QEvent::ThemeChange};
+        QCoreApplication::sendEvent(QCoreApplication::instance(), &changed);
+    }
+
+    /// What the platform reports from now on, without announcing it.
+    morph::qt_quick::detail::PlatformLook& look() noexcept { return _look; }
+
+private:
+    morph::qt_quick::detail::PlatformLook _look;
+    morph::qt_quick::detail::PlatformLookReader _before;
+};
+
+/// The value of every property of @p object that holds one: not the objects it has and not its JavaScript values.
+QVariantMap valuesOf(QObject const& object) {
+    QVariantMap values;
+    QMetaObject const* const meta = object.metaObject();
+    for (int index = QObject::staticMetaObject.propertyCount(); index < meta->propertyCount(); ++index) {
+        QMetaProperty const property = meta->property(index);
+        if (property.metaType() != QMetaType::fromType<QVariant>() &&
+            !property.metaType().flags().testFlag(QMetaType::PointerToQObject)) {
+            values.insert(QString::fromLatin1(property.name()), property.read(&object));
+        }
+    }
+    return values;
+}
+
+constexpr std::array kSurfaceSchemes = {"themeScheme",   "pageScheme", "cardScheme",          "sidebarScheme",
+                                        "toolbarScheme", "barScheme",  "toolbarJoinedScheme", "paperScheme"};
+
+/// The values of @p theme and of every built-in surface's scheme, as widgets read them.
+QVariantMap everyValueOf(QObject const& theme) {
+    QVariantMap values = valuesOf(theme);
+    for (char const* const name : kSurfaceSchemes) {
+        values.insert(QString::fromLatin1(name), valuesOf(*theme.property(name).value<QObject*>()));
+    }
+    return values;
+}
+
+QColor colorIn(ui::ThemeValues const& values, std::string_view path) {
+    ui::Rgba const& color = values.colors.find(path)->second;
+    return {color.r, color.g, color.b, color.a};
+}
+
+QColor colorOf(QObject const& object, char const* name) { return object.property(name).value<QColor>(); }
+
+/// A host's look: its own colours, sizes and opacity, a sidebar, and a surface of its own drawn in dashes.
+std::vector<std::string> applyHostTheme(QQmlEngine& engine, std::string const& text) {
+    auto const valuesWith = [](std::string const& colour, std::string const& extra) {
+        return valuesOfDocument(R"({"color": {"$type": "color", "text": {"$value": ")" + colour +
+                                R"("}, "accent": {"$value": "#aa0055"}, "surface": {"$value": "#fffaf0"}},
+            "opacity": {"stale": {"$type": "number", "$value": 0.3}},
+            "space": {"2": {"$type": "dimension", "$value": {"value": 9, "unit": "px"}}},
+            "radius": {"control": {"$type": "dimension", "$value": {"value": 3, "unit": "px"}}},
+            "font": {"size": {"body": {"$type": "dimension", "$value": {"value": 13, "unit": "px"}}}})" +
+                                extra + "}");
+    };
+    return morph::qt_quick::applyTheme(
+        engine, valuesWith(text, ""),
+        {{"sidebar", valuesWith("#f0e0d0", "")},
+         {"well", valuesWith("#203040", R"(, "border": {"style": {"$type": "strokeStyle", "$value": "dashed"}})")}});
+}
+
+}  // namespace
+
+// Mutation: drop followContrast from the Backend's constructor (the scene is drawn in the host's colours), or from
+// applyTheme (an engine with a theme and no backend is).
+TEST_CASE("qt_quick theme: a preference for high contrast that is on at start is drawn from the first call",
+          "[qt_quick][contrast]") {
+    FakePlatform const platform{true, Qt::ColorScheme::Dark};
+    ui::ThemeValues const dark = ui::highContrastTheme(ui::HighContrast::Dark);
+    {
+        // A backend alone, with no theme applied.
+        Scene scene;
+        auto label = scene.backend().createText(nullptr);
+        label->setText("Sample");
+        scene.settle();
+        CHECK(themeSingleton(scene).property("highContrast").toBool());
+        CHECK(labelColor(Scene::itemOf(*label), QStringLiteral("Sample")) == colorIn(dark, "color.text"));
+    }
+    {
+        // A theme alone, before any backend.
+        QQmlEngine engine;
+        REQUIRE(applyHostTheme(engine, "#336699").empty());
+        auto const* const theme =
+            engine.singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+        REQUIRE(theme != nullptr);
+        CHECK(theme->property("highContrast").toBool());
+        CHECK(colorOf(*theme, "text") == colorIn(dark, "color.text"));
+        CHECK(theme->property("radiusControl").toDouble() == 3.0);
+    }
+}
+
+// Mutation: write a built-in surface's own scheme while high contrast is on (its bindings to the theme are gone
+// after), restore from the defaults rather than from what the host had, or let a surface keep its own colours in
+// ShownScheme.
+TEST_CASE("qt_quick theme: high contrast comes and goes while screens are shown, and the host's look returns whole",
+          "[qt_quick][contrast]") {
+    FakePlatform platform{false};
+    Scene scene;
+    REQUIRE(applyHostTheme(scene.engine(), "#336699").empty());
+    QObject const& theme = themeSingleton(scene);
+    auto plain = scene.backend().createText(nullptr);
+    plain->setText("Plain");
+    auto side = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    side->setSurface("sidebar");
+    auto inSide = scene.backend().createText(side.get());
+    inSide->setText("Side");
+    auto well = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    well->setSurface("well");
+    auto inWell = scene.backend().createText(well.get());
+    inWell->setText("Well");
+    scene.settle();
+    auto const labels = [&] {
+        return std::array{labelColor(Scene::itemOf(*plain), QStringLiteral("Plain")),
+                          labelColor(Scene::itemOf(*inSide), QStringLiteral("Side")),
+                          labelColor(Scene::itemOf(*inWell), QStringLiteral("Well"))};
+    };
+    std::array const hostLabels{QColor{"#336699"}, QColor{"#f0e0d0"}, QColor{"#203040"}};
+    REQUIRE(labels() == hostLabels);
+    QVariantMap const before = everyValueOf(theme);
+    auto* const wellScheme = Scene::itemOf(*well).property("scheme").value<QObject*>();
+    REQUIRE(wellScheme != nullptr);
+    QVariantMap const wellBefore = valuesOf(*wellScheme);
+    REQUIRE(wellScheme->property("borderDashed").toBool());
+
+    ui::ThemeValues const light = ui::highContrastTheme(ui::HighContrast::Light);
+    // Twice: what the first end leaves must be what the second one starts from.
+    for (int round = 0; round < 2; ++round) {
+        CAPTURE(round);
+        platform.prefer(true);
+        scene.settle();
+        QColor const ink = colorIn(light, "color.text");
+        CHECK(labels() == std::array{ink, ink, ink});
+        CHECK(theme.property("highContrast").toBool());
+        CHECK(colorOf(theme, "background") == colorIn(light, "color.background"));
+        CHECK(theme.property("staleOpacity").toDouble() == 0.85);
+        CHECK(theme.property("mutedOpacity").toDouble() == 0.85);
+        CHECK(colorOf(theme, "dialogRuleShown") == colorIn(light, "color.dialogRule"));
+        // Every surface draws every colour of the shipped theme, and keeps how it strokes an outline.
+        auto const* const shown = theme.property("themeScheme").value<QObject*>();
+        int roles = 0;
+        for (QObject const* const scheme :
+             {theme.property("pageScheme").value<QObject*>(), theme.property("cardScheme").value<QObject*>(),
+              theme.property("sidebarScheme").value<QObject*>(), theme.property("toolbarScheme").value<QObject*>(),
+              theme.property("barScheme").value<QObject*>(), theme.property("toolbarJoinedScheme").value<QObject*>(),
+              theme.property("paperScheme").value<QObject*>(), wellScheme}) {
+            REQUIRE(scheme != nullptr);
+            for (auto const [name, value] : valuesOf(*scheme).asKeyValueRange()) {
+                if (value.metaType() == QMetaType::fromType<QColor>()) {
+                    INFO(name.toStdString());
+                    CHECK(value == shown->property(name.toLatin1().constData()));
+                    ++roles;
+                }
+            }
+        }
+        CHECK(roles >= 8 * 40);
+        CHECK(Scene::itemOf(*well).property("scheme").value<QObject*>() == wellScheme);
+        CHECK(wellScheme->property("borderDashed").toBool());
+        // Nothing but colours and the two opacities changed.
+        QStringList const others{QStringLiteral("highContrast"),   QStringLiteral("staleOpacity"),
+                                 QStringLiteral("mutedOpacity"),   QStringLiteral("hasSelectionText"),
+                                 QStringLiteral("hasPlaceholder"), QStringLiteral("hasDialogRule")};
+        for (auto const [name, value] : valuesOf(theme).asKeyValueRange()) {
+            if (value.metaType() != QMetaType::fromType<QColor>() && !others.contains(name)) {
+                INFO(name.toStdString());
+                CHECK(value == before.value(name));
+            }
+        }
+
+        platform.prefer(false);
+        scene.settle();
+        CHECK(labels() == hostLabels);
+        CHECK(everyValueOf(theme) == before);
+        CHECK(valuesOf(*wellScheme) == wellBefore);
+    }
+    // The built-in surfaces still follow the theme.
+    ui::ThemeValues values = ui::themeValues();
+    values.colors.insert_or_assign("color.text", ui::Rgba{.r = 1, .g = 2, .b = 3, .a = 255});
+    REQUIRE(morph::qt_quick::applyTheme(scene.engine(), values).empty());
+    CHECK(colorOf(*theme.property("cardScheme").value<QObject*>(), "text") == QColor{1, 2, 3});
+}
+
+// Mutation: take an unknown scheme for a light one (a dark Windows contrast theme is drawn black on white), or drop
+// the ThemeChange filter (the swap of one contrast theme for another is missed).
+TEST_CASE("qt_quick theme: the light or the dark high-contrast theme follows the platform while it is on",
+          "[qt_quick][contrast]") {
+    FakePlatform platform{true, Qt::ColorScheme::Light};
+    Scene scene;
+    REQUIRE(applyHostTheme(scene.engine(), "#336699").empty());
+    QObject const& theme = themeSingleton(scene);
+    QColor const black{Qt::black};
+    QColor const white{Qt::white};
+    CHECK(colorOf(theme, "text") == black);
+    CHECK(colorOf(theme, "surface") == white);
+    platform.scheme(Qt::ColorScheme::Dark);
+    CHECK(colorOf(theme, "text") == white);
+    CHECK(colorOf(*theme.property("sidebarScheme").value<QObject*>(), "surface") == black);
+
+    // No scheme, as on Windows under a contrast theme: the palette tells.
+    platform.look().palette.setColor(QPalette::WindowText, black);
+    platform.look().palette.setColor(QPalette::Window, white);
+    platform.scheme(Qt::ColorScheme::Unknown);
+    CHECK(colorOf(theme, "text") == black);
+    platform.palette(QColor{"#ffff00"}, black);
+    CHECK(colorOf(theme, "text") == white);
+    platform.palette(black, QColor{"#fffaef"});
+    CHECK(colorOf(theme, "text") == black);
+
+    // The host's colours survive the swaps, and the scheme alone changes nothing once the preference is off.
+    platform.prefer(false);
+    CHECK(colorOf(theme, "text") == QColor{"#336699"});
+    platform.scheme(Qt::ColorScheme::Dark);
+    platform.palette(white, black);
+    CHECK(colorOf(theme, "text") == QColor{"#336699"});
+}
+
+// Mutation: let applyTheme write its colours while high contrast is on (they show at once), or drop them (the look
+// from before high contrast comes back).
+TEST_CASE("qt_quick theme: a theme the host applies during high contrast shows its colours when that ends",
+          "[qt_quick][contrast]") {
+    FakePlatform platform{true, Qt::ColorScheme::Light};
+    Scene scene;
+    REQUIRE(applyHostTheme(scene.engine(), "#336699").empty());
+    QObject const& theme = themeSingleton(scene);
+    auto* const sidebar = theme.property("sidebarScheme").value<QObject*>();
+    REQUIRE(sidebar != nullptr);
+    CHECK(colorOf(theme, "text") == QColor{Qt::black});
+
+    ui::ThemeValues const later = valuesOfDocument(R"({"color": {"$type": "color", "text": {"$value": "#112233"},
+        "selectionText": {"$value": "#445566"}},
+      "opacity": {"stale": {"$type": "number", "$value": 0.4}},
+      "radius": {"control": {"$type": "dimension", "$value": {"value": 7, "unit": "px"}}}})");
+    ui::ThemeValues const side = valuesOfDocument(R"({"color": {"$type": "color", "text": {"$value": "#ddeeff"}}})");
+    REQUIRE(morph::qt_quick::applyTheme(scene.engine(), later, {{"sidebar", side}}).empty());
+    // What is not a colour is drawn at once, the colours are not.
+    CHECK(theme.property("radiusControl").toDouble() == 7.0);
+    CHECK(colorOf(theme, "text") == QColor{Qt::black});
+    CHECK(colorOf(*sidebar, "text") == QColor{Qt::black});
+    CHECK(theme.property("staleOpacity").toDouble() == 0.85);
+
+    platform.prefer(false);
+    CHECK(colorOf(theme, "text") == QColor{"#112233"});
+    CHECK(theme.property("hasSelectionText").toBool());
+    CHECK(colorOf(theme, "selectionText") == QColor{"#445566"});
+    CHECK_FALSE(theme.property("hasDialogRule").toBool());
+    CHECK(colorOf(*sidebar, "text") == QColor{"#ddeeff"});
+    CHECK(theme.property("staleOpacity").toDouble() == 0.4);
+
+    // A bundle with no theme, opened during high contrast, leaves the defaults.
+    platform.prefer(true);
+    REQUIRE(morph::qt_quick::applyBundleTheme(scene.engine(), {}).empty());
+    CHECK(colorOf(theme, "text") == QColor{Qt::black});
+    platform.prefer(false);
+    CHECK(colorOf(theme, "text") == colorIn(ui::themeValues(), "color.text"));
+    CHECK_FALSE(theme.property("hasSelectionText").toBool());
+}
+
+// Mutation: follow before reading the opt-out, or make one state for all engines (the second engine goes plain too).
+TEST_CASE("qt_quick theme: a host turns high contrast off for its engine alone", "[qt_quick][contrast]") {
+    FakePlatform platform{true, Qt::ColorScheme::Light};
+    auto const textOf = [](QQmlEngine& engine) {
+        auto const* const theme =
+            engine.singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+        REQUIRE(theme != nullptr);
+        return colorOf(*theme, "text");
+    };
+    Scene first;
+    Scene second;
+    REQUIRE(applyHostTheme(first.engine(), "#336699").empty());
+    REQUIRE(applyHostTheme(second.engine(), "#993366").empty());
+    CHECK(textOf(first.engine()) == QColor{Qt::black});
+    CHECK(textOf(second.engine()) == QColor{Qt::black});
+
+    morph::qt_quick::setPlatformContrast(first.engine(), morph::qt_quick::PlatformContrast::Ignore);
+    CHECK(textOf(first.engine()) == QColor{"#336699"});
+    CHECK_FALSE(themeSingleton(first).property("highContrast").toBool());
+    CHECK(textOf(second.engine()) == QColor{Qt::black});
+    // A later change, and a later theme, do not bring it back.
+    platform.prefer(false);
+    CHECK(textOf(second.engine()) == QColor{"#993366"});
+    platform.prefer(true);
+    REQUIRE(applyHostTheme(first.engine(), "#669933").empty());
+    CHECK(textOf(first.engine()) == QColor{"#669933"});
+    CHECK(textOf(second.engine()) == QColor{Qt::black});
+
+    morph::qt_quick::setPlatformContrast(first.engine(), morph::qt_quick::PlatformContrast::Follow);
+    CHECK(textOf(first.engine()) == QColor{Qt::black});
+
+    // Told before anything else, an engine is never drawn in high contrast.
+    QQmlEngine early;
+    morph::qt_quick::setPlatformContrast(early, morph::qt_quick::PlatformContrast::Ignore);
+    REQUIRE(applyHostTheme(early, "#336699").empty());
+    CHECK(textOf(early) == QColor{"#336699"});
+
+    // An engine that ends during high contrast takes nothing with it: the others still follow.
+    {
+        Scene const gone;
+    }
+    platform.prefer(false);
+    CHECK(textOf(first.engine()) == QColor{"#669933"});
+    CHECK(textOf(second.engine()) == QColor{"#993366"});
+}
+
+// Mutation: put "white" back in MorphButton, MorphMenu, MorphCheckIndicator or MorphSteps (white on the dark theme's
+// light accent is 1.7:1), or make captionOn choose during the host's theme too (a light accent's caption goes black).
+TEST_CASE("qt_quick theme: the caption of a filled control reads at 7:1 in high contrast", "[qt_quick][contrast]") {
+    FakePlatform platform{false};
+    Scene scene;
+    ui::ThemeValues values = ui::themeValues();
+    // A light accent: on the host's own colours its caption stays white.
+    values.colors.insert_or_assign("color.accent", ui::Rgba{.r = 0x8e, .g = 0xcb, .b = 0xff, .a = 255});
+    REQUIRE(morph::qt_quick::applyTheme(scene.engine(), values).empty());
+    QObject const& theme = themeSingleton(scene);
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto primary = scene.backend().createButton(column.get());
+    primary->setLabel("Primary");
+    primary->setEmphasis(ui::ButtonEmphasis::Primary);
+    auto danger = scene.backend().createButton(column.get());
+    danger->setLabel("Danger");
+    danger->setEmphasis(ui::ButtonEmphasis::Danger);
+    auto menu = scene.backend().createMenu(column.get(), ui::MenuStyle::Button);
+    ui::MenuTrigger trigger;
+    trigger.label = "Menu";
+    trigger.emphasis = ui::ButtonEmphasis::Primary;
+    menu->setTrigger(trigger);
+    auto dangerMenu = scene.backend().createMenu(column.get(), ui::MenuStyle::Button);
+    trigger.label = "Remove";
+    trigger.emphasis = ui::ButtonEmphasis::Danger;
+    dangerMenu->setTrigger(trigger);
+    auto box = scene.backend().createCheckbox(column.get());
+    box->setLabel("Box");
+    box->setChecked(true);
+    auto steps = scene.backend().createSteps(column.get());
+    ui::Step done;
+    done.label = "Done";
+    done.state = ui::StepState::Done;
+    ui::Step failed;
+    failed.label = "Failed";
+    failed.state = ui::StepState::Failed;
+    steps->setSteps({done, failed});
+    scene.settle();
+
+    struct Filled {
+        QColor caption;
+        QColor fill;
+    };
+    auto const filled = [&] {
+        QColor const accent = colorOf(theme, "accent");
+        QColor const error = colorOf(theme, "error");
+        std::vector<Filled> found{
+            {.caption = labelColor(Scene::itemOf(*primary), QStringLiteral("Primary")), .fill = accent},
+            {.caption = labelColor(Scene::itemOf(*danger), QStringLiteral("Danger")), .fill = error},
+            {.caption = labelColor(Scene::itemOf(*menu), QStringLiteral("Menu")), .fill = accent},
+            {.caption = labelColor(Scene::itemOf(*dangerMenu), QStringLiteral("Remove")), .fill = error},
+            {.caption = labelColor(Scene::itemOf(*steps), QStringLiteral("✓")), .fill = accent},
+            {.caption = labelColor(Scene::itemOf(*steps), QStringLiteral("✗")), .fill = error},
+            {.caption = labelColor(Scene::itemOf(*box), QStringLiteral("✓")), .fill = accent}};
+        return found;
+    };
+    for (Filled const& control : filled()) {
+        CHECK(control.caption == QColor{Qt::white});
+    }
+    for (auto const& [scheme, caption] :
+         {std::pair{Qt::ColorScheme::Dark, Qt::black}, std::pair{Qt::ColorScheme::Light, Qt::white}}) {
+        platform.look().scheme = scheme;
+        platform.prefer(true);
+        scene.settle();
+        for (Filled const& control : filled()) {
+            CHECK(control.caption == QColor{caption});
+            CHECK(contrastOf(channelsOf(control.caption), channelsOf(control.fill)) >= 7.0);
+        }
+        platform.prefer(false);
+    }
+}
+
+// Mutation: repaint MorphChart's canvas only when it is given another scheme object.
+TEST_CASE("qt_quick theme: a shown chart is painted again when its colours change", "[qt_quick][contrast]") {
+    FakePlatform platform{false};
+    Scene scene;
+    auto chart = scene.backend().createChart(nullptr);
+    ui::ChartSeries series;
+    series.label = "Series";
+    series.style = ui::ChartStyle::Bars;
+    ui::ChartPoint point;
+    point.x = 0.5;
+    point.y = 1.0;
+    series.points = {point};
+    ui::ChartData data;
+    data.series = {series};
+    data.xMax = 1.0;
+    data.yMax = 2.0;
+    data.barSlot = 0.5;
+    chart->setData(data);
+    scene.settle();
+    auto const pixelsOf = [&scene](QColor const& color) {
+        QImage const image = scene.window().grabWindow();
+        int count = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                count += image.pixelColor(x, y) == color ? 1 : 0;
+            }
+        }
+        return count;
+    };
+    QColor const host = colorIn(ui::themeValues(), "color.chart.1");
+    QColor const contrast = colorIn(ui::highContrastTheme(ui::HighContrast::Light), "color.chart.1");
+    CHECK(pixelsOf(host) > 0);
+    CHECK(pixelsOf(contrast) == 0);
+    platform.prefer(true);
+    scene.settle();
+    CHECK(pixelsOf(host) == 0);
+    CHECK(pixelsOf(contrast) > 0);
+}
+
+// Mutation: report high contrast from platformLook with a Qt that has no contrast preference.
+TEST_CASE("qt_quick theme: what the platform reports is Qt's, and nothing before Qt 6.10", "[qt_quick][contrast]") {
+    morph::qt_quick::detail::PlatformLook const look = morph::qt_quick::detail::platformLook();
+    CHECK(look.scheme == QGuiApplication::styleHints()->colorScheme());
+    CHECK(look.palette == QGuiApplication::palette());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+    CHECK(look.highContrast == (QGuiApplication::styleHints()->accessibility()->contrastPreference() ==
+                                Qt::ContrastPreference::HighContrast));
+#else
+    CHECK_FALSE(look.highContrast);
+#endif
+    // An empty reader is the platform's own again.
+    FakePlatform const platform{true};
+    morph::qt_quick::detail::PlatformLookReader fake = morph::qt_quick::detail::setPlatformLookReader({});
+    QQmlEngine engine;
+    morph::qt_quick::detail::followContrast(engine);
+    auto const* const theme = engine.singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+    REQUIRE(theme != nullptr);
+    CHECK(theme->property("highContrast").toBool() == look.highContrast);
+    morph::qt_quick::detail::setPlatformLookReader(std::move(fake));
+    morph::qt_quick::detail::followContrast(engine);
+    CHECK(theme->property("highContrast").toBool());
+}
+
+// Mutation: give `scheme` or `ownScheme` in Theme.qml the return type MorphScheme.
+TEST_CASE("qt_quick theme: a surface takes its colours in an engine that is not the process's newest",
+          "[qt_quick][contrast]") {
+    Scene first;
+    Scene const second;
+    CHECK(applyHostTheme(first.engine(), "#336699").empty());
+    for (auto const& [surface, text] : {std::pair{"sidebar", "#f0e0d0"}, std::pair{"well", "#203040"}}) {
+        CAPTURE(surface);
+        auto stack = first.backend().createStack(nullptr, ui::Axis::Vertical);
+        stack->setSurface(surface);
+        first.settle();
+        auto const* const scheme = Scene::itemOf(*stack).property("scheme").value<QObject*>();
+        REQUIRE(scheme != nullptr);
+        CHECK(colorOf(*scheme, "text") == QColor{text});
+    }
 }

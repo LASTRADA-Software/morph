@@ -35,7 +35,7 @@ Rectangle {
         anchors.centerIn: parent
         visible: root.marked
         text: root.partial && !root.checked ? "–" : "✓"
-        color: "white"
+        color: Theme.captionOn(root.scheme.accent)
         font.pixelSize: parent.height * 0.75
     }
 }
