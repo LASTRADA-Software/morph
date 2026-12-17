@@ -96,6 +96,7 @@ endif()
 set(MORPH_CORE_TEST_SOURCES
     oom_injector.cpp
     test_oom_injector.cpp
+    test_reactive_allocations.cpp
     test_executor.cpp
     test_executor_scope.cpp
     test_io_loop.cpp
@@ -236,6 +237,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_journal_payload_evolution.cpp
     test_outbox.cpp
     test_reactive_signal.cpp
+    test_reactive_links.cpp
     test_reactive_computed.cpp
     test_reactive_misuse.cpp
     test_reactive_scope.cpp

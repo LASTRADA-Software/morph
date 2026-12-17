@@ -135,9 +135,25 @@ Preact signals:
    A Computed whose result is unchanged does not mark its observers, so propagation stops there.
 3. **Re-tracking.** A run records what it reads in a `TrackingFrame`, deduplicated, in first-read
    order. Afterwards the node's sources are replaced by that set, so a source the run stopped
-   reading no longer reaches it. Linking the new sources is the only step that allocates and runs
-   first; if it throws, what it linked is undone. A run that throws keeps the union of its old
+   reading no longer reaches it. Building and linking the new sources are the only steps that allocate
+   and run first; if one throws, what it linked is undone. A run that throws keeps the union of its old
    sources and those it read before throwing, so a later change to any of them still reaches it.
+
+<a id="cost"></a>**What a link costs.** Each end of a link stores its slot at the other end, and every
+source carries a read mark, its place in the runtime's one stack of reads. So:
+
+- Recording a read must not search the sources read so far. A run over k sources must cost O(k) in reads and
+  adoption together, and a run that read the sources it had, in the same order, must allocate nothing for them.
+- Linking, unlinking and destroying a node must cost O(1) for each of its own links, however many links the node
+  at the other end has. Destroying N observers of one source, or N sources of one observer, is O(N), in any order.
+- Open runs nest, and share the stack and the marks. A nested run that reads a source the enclosing run has read
+  records it for itself, and when it ends the enclosing run's mark must be back: each run lists each of its
+  sources exactly once.
+- A source destroyed during a run must leave the record of every open run that read it.
+- The order of a node's *sources* is the order of their first read in its last run; replacing or destroying some
+  of them never reorders the others, since it is the order a pull visits them in. The order of a node's
+  *observers* is unspecified: a write marks all of them, and the flush orders the Effects itself
+  ([below](#flush-order)).
 
 Because a node is pulled only through its sources and recomputed only when a source really
 changed, every node sees one consistent state: an Effect reading `A` and a `Computed` of `A` never
@@ -163,8 +179,8 @@ the update wrote first, and whichever Effect was made first (a renderer may bind
 owner's own state). Within one depth, an Effect created while another runs is newer than the Effect that
 created it, and a remount gives the child a newer number again. An Effect created during a flush runs, when
 queued, after every older one of its depth. Order does not affect what a run reads, which is pulled either
-way; it decides only which Effects still exist to run. Queuing and taking an Effect cost O(log n) in the
-queue's length; destroying a queued Effect costs O(n), as finding it in the queue already did.
+way; it decides only which Effects still exist to run. Queuing, taking and destroying a queued Effect each
+cost O(log n) in the queue's length, and destroying a node that is not queued does not look at the queue.
 
 <a id="clean-above-stale"></a>**A Clean node above a stale source.** Three paths end a node Clean
 while one of its sources is still stale: an Effect marked Clean without running when a write cycle
@@ -323,6 +339,8 @@ knows a reactive runtime exists, and nothing in `morph::reactive` includes `morp
 | Queued Effects run owners first: by scope depth, then by creation | An owner runs first and unmounts a child before the child can read state the owner has left. In write order, whether a Switch case or a dialog body sees such a state would depend on the order an update happened to write its fields; in creation order alone, on whether the renderer bound the child before its owner. |
 | A widget event defers the flush instead of refusing it | A modal dialog spins a nested event loop inside a widget handler. Refusing and re-posting there makes that loop spin on the re-post; deferring to the end of the outermost widget event runs the flush exactly once, after the handler's stack is gone. |
 | Re-posts after a throwing Effect are bounded | One re-post keeps a defect from stalling the rest of the queue until the next write; a bound keeps an Effect that throws on every run from turning the owner into a busy loop. |
+| A link stores its slot at both ends | Closing a screen destroys its bindings one by one, and one signal (a locale, a theme, a row list) may have thousands of them. A search per destroyed observer makes that quadratic. |
+| One read mark per source, not a set per run | A set would cost a hash and an allocation a run; a mark is one compare. One mark serves nested runs because they end in the reverse of the order they began in, so each entry can hold the mark it replaced. |
 | One coalescing flag in the core | The owner executor may not coalesce (`QtExecutor` does not); N writes must still be one flush. |
 | Report-then-refuse through `noteOwner` | One mechanism, already observable in morph's tests through the owner probe, with the same refusal in release builds. |
 | The equality gate looks through element types | `std::equality_comparable` says yes for a container of a type without `==`, and the comparison then fails to compile; a view state of rows of a plain struct must still compile, and notify. |
