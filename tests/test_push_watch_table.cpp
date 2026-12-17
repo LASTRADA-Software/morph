@@ -214,7 +214,7 @@ TEST_CASE("a_topic_nobody_watches_any_more_leaves_nothing_behind", "[push][watch
 TEST_CASE("the_index_agrees_with_every_connections_table_after_any_operation", "[push][watch]") {
     WatchTable table;
     std::mt19937 gen{20261217};  // NOLINT(bugprone-random-generator-seed,cert-msc32-c,cert-msc51-cpp): repeatable
-    auto const pick = [&gen](std::size_t bound) { return static_cast<std::size_t>(gen() % bound); };
+    auto const pick = [&gen](std::size_t bound) -> std::size_t { return gen() % bound; };
     auto const randomBody = [&] {
         WatchBody body;
         for (auto const& name : topicNames()) {
@@ -232,7 +232,7 @@ TEST_CASE("the_index_agrees_with_every_connections_table_after_any_operation", "
     std::vector<std::string> const tokens{"t1", "t2"};
     std::size_t watched = 0;
     for (int step = 0; step < 4000; ++step) {
-        auto const cid = static_cast<ConnectionId>(1 + pick(kConnections));
+        ConnectionId const cid = 1 + pick(kConnections);
         auto const& principal = principals[pick(principals.size())];
         auto const& token = tokens[pick(tokens.size())];
         auto const operation = pick(10);
