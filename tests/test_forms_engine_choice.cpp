@@ -4,8 +4,11 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <morph/forms/engine/form_session.hpp>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "forms_engine_support.hpp"
 
@@ -161,6 +164,36 @@ TEST_CASE("choice: a failed fetch keeps the selection; an answered one without i
     other->prefill(R"({"slot":4})");
     answered.settle();
     CHECK(other->field("slot").text().peek().empty());
+}
+
+TEST_CASE(
+    "choice: a fetcher that throws is a failed fetch: nothing is pending, the selection is kept, a retry fetches",
+    "[forms-engine][choice]") {
+    Harness harness;
+    harness.server.optionsWith([](auto const&) { return std::optional<std::string>{R"([{"id":4,"name":"Four"}])"}; });
+    int calls = 0;
+    morph::forms::FormSession form{
+        harness.rt,
+        modelOf(
+            "Probe",
+            R"({"properties":{"slot":{"type":"integer","x-optionsAction":"ListSlots","x-order":0}},"required":["slot"]})"),
+        harness.server.submitter(),
+        [&calls, answer = harness.server.fetcher()](std::string_view action, std::string body) {
+            if (++calls == 1) {
+                throw std::runtime_error{"the fetcher threw"};
+            }
+            return answer(action, std::move(body));
+        }};
+    form.prefill(R"({"slot":4})");
+    harness.settle();
+    CHECK(calls == 1);
+    CHECK_FALSE(form.field("slot").optionsPending());
+    CHECK(form.field("slot").text().peek() == "4");
+    form.field("slot").retryOptions();
+    harness.settle();
+    CHECK(calls == 2);
+    CHECK(labels(form.field("slot")) == std::vector<std::string>{"Four"});
+    CHECK(form.field("slot").text().peek() == "4");
 }
 
 TEST_CASE("choice: option values and labels keep ids beyond 2^53 distinct", "[forms-engine][choice]") {

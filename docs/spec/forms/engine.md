@@ -271,6 +271,12 @@ it. A view mounted on it is destroyed first.
   session's life, a second ask joining the fetch in flight or taking its reply, and a failed fetch is not kept, so
   the next ask fetches again. A column of rows over five materials makes five requests. A top-level Choice keeps its
   own query, unshared.
+- **A `ChoiceFetcher` may throw instead of returning a `Completion`**, and a throw must be the same as a fetch that
+  failed: the field's options end refused with the exception, nothing stays pending, the selection is kept, and
+  `retryOptions()` fetches again. For a shared fetch, the pair must leave the cache before anyone is told, and every
+  ask waiting on it — the one that issued it and any that joined while the fetcher ran — must be rejected with that
+  exception, on the runtime's owner. So the next ask of the pair always reaches the fetcher, an ask made from a
+  rejection handler included. The asking call itself never throws what the fetcher threw.
 - **Options narrowed per row.** `FieldState::narrowOptions(values)` keeps only the options whose JSON literal is
   listed (a grid column's `options` overlay); `options()` offers the narrowed list, and nothing restores every option.
   `overridePlaceholder(text)` replaces the placeholder the same way (a column's `placeholder` overlay).
