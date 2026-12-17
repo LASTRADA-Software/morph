@@ -11,7 +11,10 @@ threading, and serialisation semantics differ per implementation.
 - [Type overview](#type-overview)
 - [`IExecutor` — the abstract interface](#iexecutor--the-abstract-interface)
 - [`ThreadPoolExecutor`](#threadpoolexecutor)
+  - [The queue](#the-queue)
   - [Spin before sleep](#spin-before-sleep)
+  - [Sleeping and waking](#sleeping-and-waking)
+  - [What the queue costs](#what-the-queue-costs)
 - [`MainThreadExecutor`](#mainthreadexecutor)
 - [`QtExecutor`](#qtexecutor)
 - [Strands: `ModelStrands` and `ModelId`](#strands-modelstrands-and-modelid)
@@ -41,6 +44,7 @@ across `morph::exec` and `morph::exec::detail` (in `executor.hpp`, `strand.hpp`,
 | `ThreadPoolExecutor` | `morph::exec` | Fixed-size thread pool, FIFO queue, idle workers spin briefly before sleeping (`PoolOptions`), task exceptions logged (never propagate). |
 | `MainThreadExecutor` | `morph::exec` | Collects tasks from any thread, drains on `runFor()` from the owning thread. |
 | `QtExecutor` | `morph::qt` | Posts tasks to a Qt event loop; they run on the configured context object's thread (the `QCoreApplication`/GUI thread by default). |
+| `TaskQueue` | `morph::exec::detail` (in `core/detail/task_queue.hpp`) | The pool's queue: FIFO, unbounded, any number of posting and taking threads, no lock. See [the queue](#the-queue). |
 | `InlineExecutor` | `morph::exec::detail` (in `executor.hpp`) | Runs each task at once on the posting thread; reached through `detail::inlineExecutor()`. Not serial, so never a `Completion`'s owner. |
 | `OwnerAffinity` | `morph::exec::detail` (in `core/detail/owner_affinity.hpp`) | The owner check a component that belongs to one executor makes; see [owner affinity](#owner-affinity). |
 | `ModelId` | `morph::exec::detail` | Opaque 64-bit identifier for a model instance, used as a strand key. |
@@ -89,18 +93,21 @@ must be serial: a `Completion` refuses any other (see
 ## `ThreadPoolExecutor`
 
 A fixed-size thread pool. The constructor spawns `n` worker threads; each worker
-loops, taking tasks from one mutex-protected FIFO queue. A worker that finds the
-queue empty spins briefly before it sleeps on a shared condition variable (see
-[Spin before sleep](#spin-before-sleep)).
+loops, taking tasks from one FIFO queue (see [The queue](#the-queue)). A worker
+that finds the queue empty spins briefly before it sleeps on a shared condition
+variable (see [Spin before sleep](#spin-before-sleep) and
+[Sleeping and waking](#sleeping-and-waking)).
 
 `n` is **clamped to a minimum of 1**. A pool with zero workers would accept
 posted tasks that no thread could ever run, so every `post()` would hang forever
 and any strands built on it would never drain. Passing `0` therefore yields a usable single-worker pool rather than
-a silently dead one; values `≥ 1` spawn exactly that many workers.
+a silently dead one; values `≥ 1` spawn exactly that many workers. The pool's
+counts have room for 2,097,151 workers, far beyond what a system can start, and
+this is not checked.
 
 The destructor signals stop, notifies all workers, and joins every thread. The
-workers **drain** the queue before exiting: once `_stop` is set the loop exits
-only when `_stop && _q.empty()`, so workers keep popping and running
+workers **drain** the queue before exiting: a worker exits only when it read the
+stop flag and then found the queue empty, so workers keep popping and running
 already-queued tasks (including a strand's next turn, queued from within a
 running task) until the queue is empty. The join therefore blocks until every task
 queued before destruction has run. The one thing not covered is a task
@@ -110,6 +117,64 @@ exit and may be silently lost. Exceptions from tasks are caught in the worker
 `morph::log::logError` (see [Failure modes](#failure-modes)); they never
 propagate out of a worker, so one failing task neither kills its thread nor
 aborts sibling tasks.
+
+A task may bring about the destruction of its pool while the thread that posted
+it is still inside `post()`. The pool therefore never uses its own state after a
+task can run, except to wake a worker, and then the destructor waits for the
+poster to finish. Destroying the pool from one of its own tasks is not allowed:
+the worker would join itself.
+
+### The queue
+
+`detail::TaskQueue` is a linked list of blocks of 31 slots. Two indices only
+ever grow: a post advances the tail index and so claims a slot, a worker
+advances the head index and so claims a task.
+
+- Tasks must leave the queue in the order their posts advanced the tail. That is
+  one order across all posting threads, and it agrees with the order of the
+  posts of each thread. Tasks of one pool still overlap: the order is the order
+  in which they are *taken*.
+- A task must be run exactly once, or destroyed unrun by the destructor of a
+  queue.
+- `post()` never waits for room and never fails for lack of it. The queue has no
+  bound but memory.
+- `post()` must leave the pool as it was when it throws. The only step that can
+  fail is the allocation of the next block, about once in 31 posts, and it comes
+  before the slot is claimed. `std::bad_alloc` then reaches the caller, and the
+  task is destroyed without running. The same holds for the copy of a callable
+  into the `std::function`, which the caller makes before the call.
+- The memory held must follow the tasks queued: a block is freed as soon as its
+  31 tasks have been taken. An empty queue holds one block (about 1.3 KB with
+  libstdc++, 2.3 KB with MSVC's larger `std::function`).
+
+**A post is two steps**, `claim()` and `publish()`. From the claim on, the task
+counts as queued; from the publish on, it can run. `ThreadPoolExecutor` decides
+between the two whether a worker must be woken, while the pool cannot end yet. A
+worker that has taken a claimed slot waits for the publish. Only a few
+instructions lie between the two, none of which can block or throw, but the
+thread can be preempted there. The same is true of the thread that moves an
+index to the next block. The wait (`detail::Backoff`) relaxes the CPU first, then
+yields, then sleeps 50 us at a time, so that a preempted thread of lower priority
+gets the processor. The queue is therefore free of locks but not "lock-free" in
+the strict sense: a preempted thread delays the one that needs its slot, and no
+other.
+
+**Freeing a block.** A thread may touch a block only after it has advanced an
+index over one of the block's slots. A thread that read a block's address and
+was then overtaken holds an index that has been passed; its compare-exchange
+fails, because indices never repeat, and it never dereferences the address. The
+worker that took a block's last slot frees the block, unless it meets a slot
+that is still being read. It marks that slot, and the slot's reader continues
+from there when it is done. So exactly one thread frees a block, and only after
+its last reader; no hazard pointers, epochs or retained blocks are needed. The
+publish is a poster's last access to the block and comes before the read of that
+slot.
+
+**Memory order.** Advancing and reading the tail index is `seq_cst`, for
+[sleeping](#sleeping-and-waking). The rest is release/acquire: a slot's flag
+carries its task from the publish to the worker, and the end of a read to the
+thread that frees the block. `TaskQueue` uses no fences, so ThreadSanitizer, which
+does not model them, checks all of it.
 
 ### Spin before sleep
 
@@ -125,34 +190,11 @@ sleeping:
 |---|---|---|
 | `spinBeforeSleep` | 25 us | How long one worker spins on an atomic queue counter after the queue empties, before it takes the lock and sleeps. `0` disables spinning: a worker sleeps the moment it finds nothing to do. |
 | `maxSpinners` | 1 | How many workers may spin at once; the rest sleep at once. `0` also disables spinning. |
-| `afterSpin` | empty | Test seam, called on a worker after its spin ends and before it takes the lock. |
+| `afterSpin` | empty | Test seam, called on a worker after its spin ends and while it still counts as spinning. |
 
-The rules that keep the pool correct:
-
-- **Counts change under the lock.** `_sleeping` (workers waiting on the condition
-  variable) and `_spinning` (workers between their decision to spin and the
-  moment they retake the lock) are read and written only with `_m` held. The
-  spin loop itself reads two atomics only: `_queued`, a mirror of the queue size
-  written under `_m`, and `_stop`.
-- **`post()` notifies when `_sleeping > 0` and more tasks are queued than workers
-  are spinning** (`queue size > _spinning`). A single spinner is expected to
-  take one queued task by itself; a second queued task, or a task queued while
-  nobody spins, wakes a sleeper. Posting a burst of blocking tasks therefore
-  still runs them side by side.
-- **A worker that takes a task applies the same rule** to what remains in the
-  queue: if it was the spinner, the tasks left behind have no spinner to take
-  them.
-- **No lost wakeup.** A worker leaving its spin retakes `_m` and tests the queue
-  before it waits. A task posted after the spin ended but before the lock was
-  retaken saw the worker as spinning and did not notify; the re-test under the
-  lock is what finds it. `afterSpin` exists so a test can hold a worker exactly
-  in that window.
-- **`_sleeping` is decremented by the woken worker**, after it wakes, so a
-  spurious wakeup neither skews the count nor lets two notifies go to the same
-  worker unaccounted.
-- **Stop.** The destructor sets `_stop` under `_m` and notifies all. A spinner
-  sees the flag within one check, so the join waits at most one spin period past
-  the drain.
+A spinning worker reads the queue's two indices and the stop flag, and writes
+nothing. A worker spins at most once per task it has run: one that finds nothing
+after its spin, or after it was woken, sleeps.
 
 A worker therefore burns at most `spinBeforeSleep` of CPU after each task that
 leaves the queue empty, and none while the pool is idle for longer than that.
@@ -166,7 +208,92 @@ on others. The hint is `detail::cpuRelax()`: `_mm_pause` on x86 and x64,
 nothing elsewhere. It is deliberately not `std::this_thread::yield()`, which is
 a system call.
 
-#### Choosing the default
+### Sleeping and waking
+
+One 64-bit word, `_counts`, holds how many workers are **idle** (registered to
+sleep, nobody has woken them), **woken** (chosen by a waker, not running yet) and
+**spinning**. A worker moves from one count to another in one atomic step.
+
+The rule: once every thread has finished the step it is in, an idle worker must
+imply that no more tasks are queued than workers are spinning. In other words, a
+spinning worker is expected to take one task, and every task beyond that has a
+worker coming for it if there is one to wake.
+
+Only three steps can break the rule, and the thread that makes one must check the
+rule afterwards and repair it:
+
+| Step | Check after it |
+|---|---|
+| `post()` claims a slot | Wake an idle worker if the rule is broken. |
+| A worker stops being spinning or woken | It takes a task if there is one, then wakes an idle worker if the rule is broken by what is left. |
+| A worker registers as idle | It withdraws and goes back to the queue if that is not empty. |
+
+**No wake-up is lost.** Each of the three steps is a `seq_cst`
+read-modify-write, and each check reads the counts and the tail index with
+`seq_cst` loads. All of these have one order that every thread agrees on. The
+last of the breaking steps has a check that comes after all the others, so it
+sees the effect of all of them. What can still change during that check only
+brings the rule closer to holding: a task is taken, a worker is claimed by a
+waker, a worker starts to spin. An outdated value can therefore wake one worker
+too many, never one too few. The familiar two-thread case is the first and the
+third row: a post that does not see the worker registered as idle has queued its
+task before the worker looks at the queue again.
+
+**One worker is woken at a time.** A waker does nothing while a woken worker does
+not run yet. That worker will make the second step of the table, so its check
+finds what is left and wakes the next worker. A stream of short tasks then costs
+one wake per worker that starts, not one per task: without this, one producer
+feeding 8 workers spends its time in the wake call, at about one context switch
+for every two tasks. A burst of blocking tasks must still get one worker each, as
+far as there are workers: each woken worker takes one and wakes the next, whether
+or not its own task ever returns.
+
+**The sleep itself** uses a mutex and a condition variable, which nothing else in
+the pool uses: a waker adds a permit under `_m` and notifies, and a sleeper
+leaves when it has taken a permit. It is not `std::atomic::wait`, which not every
+standard library the project supports provides for every deployment target. A
+worker that wants to withdraw but finds that wakers have claimed every idle
+worker, itself included, takes the permit that is on its way instead.
+
+**`sleepingWorkers()`** is idle plus woken: a worker counts from just before it
+waits until it has woken, so a notified worker that does not run yet still counts.
+
+**Stop.** The destructor sets `_stop` and then notifies all under `_m`. A sleeper
+reads `_stop` under `_m` before it waits, so it either sees the flag or gets the
+notify. A spinner sees the flag within one check, so the join waits at most one
+spin period past the drain.
+
+**Where threads do not exist.** Under single-threaded WebAssembly the header
+compiles, and constructing a pool fails as starting any `std::thread` does there.
+
+### What the queue costs
+
+Measured with 1,000,000 empty tasks, or 200,000 tasks of 1 us and 5 us, on a
+32-thread x86-64 desktop that was also running other builds. Millions of tasks
+per second, median of 5 runs. "Mutex" is the same pool over a `std::queue` behind
+one mutex, which wakes a worker for every task that no spinning worker covers.
+
+| Producers x workers, body | Windows (MSVC): mutex | this queue | Linux (clang 19, WSL2): mutex | this queue |
+|---|---:|---:|---:|---:|
+| 1 x 1, empty | 5.7 | 9.7 | 11.7 | 9.1 |
+| 2 x 2, empty | 3.8 | 8.1 | 6.0 | 8.4 |
+| 4 x 4, empty | 2.2 | 8.2 | 4.1 | 8.9 |
+| 8 x 8, empty | 0.80 | 7.9 | 2.7 | 7.6 |
+| 1 x 8, empty | 0.62 | 10.4 | 0.23 | 6.4 |
+| 8 x 8, 1 us | 0.76 | 4.5 | 1.8 | 5.1 |
+| 1 x 8, 1 us | 0.73 | 4.6 | 0.35 | 5.4 |
+| 8 x 8, 5 us | 0.84 | 1.5 | 1.3 | 1.5 |
+
+Voluntary context switches per empty task on Linux: 0.185 (8 x 8) and 0.679
+(1 x 8) behind the mutex, under 0.001 and 0.006 with this queue. This count, and
+not the time, is what `bench.pool_switches` gates (see
+[testing_strategy.md](../testing_strategy.md)).
+
+The queue costs about 0.02 us more per empty task than an uncontended mutex on
+Linux (1 x 1). That is the price of the two atomic steps of a post, and it is
+paid where nothing contends.
+
+#### Choosing the default spin
 
 The default of 25 us comes from a sweep of `spinBeforeSleep` over {0, 10, 25, 50,
 100} us with a pool of 8 workers on a 12-core x86-64 Linux machine (GCC 16,
@@ -175,7 +302,8 @@ The machine was loaded by other builds (load average about 19) and the runs are
 2 s each, so wall-clock figures carry large noise; the instruction and CPU-time
 columns are stable. "Instructions" counts every user-space instruction of the
 process, spin loops included, so it rises with the spin while CPU time falls.
-The no-spin baseline is the pool before `PoolOptions` existed.
+The "before" row is a pool that never spins and notifies on every post. The sweep
+was made with a pool over a mutex-protected queue.
 
 | `spinBeforeSleep` | 1 in flight: calls/s | 1 in flight: CPU (user+sys) per call | 64 in flight: calls/s | 64 in flight: instructions per call | 64 in flight: CPU per call | 64 in flight, 16 workers: calls/s | two processes, 8 workers each: calls/s |
 |---|---|---|---|---|---|---|---|
@@ -448,12 +576,11 @@ ever seen. Retired strands kept for reuse are bounded at 32.
 
 Every executor's `post()` is safe to call from any thread concurrently.
 
-- `ThreadPoolExecutor` guards its queue, `_stop` flag and its sleeping and
-  spinning counts with a single mutex `_m` and coordinates sleeping workers on
-  `_cv`. A spinning worker reads only two atomics (`_queued`, `_stop`), both
-  written under `_m`. Multiple workers pop under the lock, so the FIFO order is a
-  total order across producers; task *execution* is concurrent across the `n`
-  workers. See [Spin before sleep](#spin-before-sleep).
+- `ThreadPoolExecutor` posts and takes tasks without a lock
+  ([The queue](#the-queue)). Its mutex `_m` and `_cv` are used only to put a
+  worker to sleep and to wake one ([Sleeping and waking](#sleeping-and-waking)).
+  The FIFO order is a total order across producers; task *execution* is
+  concurrent across the `n` workers, so two tasks may overlap.
 - `MainThreadExecutor` guards its queue with `_m`. `post()` may be called from
   any thread, but `runFor()` must be called only from the single owning
   ("main") thread; concurrent `runFor()` calls are not supported.
@@ -756,7 +883,7 @@ and `IoLoop::post` catch `(...)` and so contain every exception type.
 |---|---|---|
 | ctor | `explicit ThreadPoolExecutor(std::size_t n, PoolOptions options = {})` | Spawns `max(n, 1)` worker threads. `n == 0` is clamped to 1 (a zero-worker pool would hang every task). `options` sets how idle workers wait (see [Spin before sleep](#spin-before-sleep)). |
 | dtor | `~ThreadPoolExecutor() override` | Signals stop, then joins all workers, which drain the queue (run every already-queued task) before exiting. Tasks posted concurrently with or after destruction may be lost. |
-| `post` | `void post(std::function<void()> task) override` | Enqueues to FIFO; notifies one worker only when one is asleep and more tasks are queued than workers are spinning. Thread-safe. Each task runs inside a scope naming this pool; exceptions are caught and logged in the worker loop. |
+| `post` | `void post(std::function<void()> task) override` | Enqueues to FIFO; wakes one worker only when one is asleep, none is waking up already, and more tasks are queued than workers are spinning. Thread-safe. Throws `std::bad_alloc` when the queue cannot grow: the task is destroyed unrun and the pool is as it was. Each task runs inside a scope naming this pool; exceptions are caught and logged in the worker loop. |
 | `isSerial` | `bool isSerial() const noexcept override` | `false`: the workers run tasks at once. |
 | `sleepingWorkers` | `std::size_t sleepingWorkers() const` | Workers asleep on the condition variable, a notified one included until it runs. For tests. |
 
@@ -813,6 +940,8 @@ and `IoLoop::post` catch `(...)` and so contain every exception type.
 | Task signature | `std::function<void()>` | Simple, universal. Every executor accepts the same callable type. No return value, no cancellation. |
 | Exception handling | **Caught and logged, never propagated out of a worker/strand** | A task failure must not crash unrelated tasks *or* vanish. `ThreadPoolExecutor`, `MainThreadExecutor` and `ModelStrands` catch `(...)` and log via `morph::log::logError`. See [Failure modes](#failure-modes). |
 | ThreadPoolExecutor drain-on-dtor | **Drain the queue, then join** | Workers run every already-queued task before exiting, so a strand's queued turn still runs, and finds its strand closed, as long as the pool outlives the strands. There is no public `waitIdle`/graceful-shutdown API; tasks posted after destruction begins may be lost, so the caller must still synchronise teardown order externally. |
+| ThreadPoolExecutor's queue | **Blocks of slots claimed by index, no lock** | Behind one mutex, workers that lose the race for it park in the kernel about once per short task, and the pool gets slower as workers are added. Taking several tasks per lock does not help and lets a queued task wait behind a blocked one; spinning on the lock removes the parking but not the contention. A bounded ring would be simpler, but `post()` must not block or fail when it is full. |
+| Waking one worker at a time | **The woken worker wakes the next** | A wake costs the poster a system call. One per task is more than a short task is worth, and the woken worker mostly finds nothing. |
 | MainThreadExecutor's `runFor` | **Wall-clock deadline** | Lets the caller batch-process tasks without spinning. The condition-variable wait avoids busy-waiting. |
 | MainThreadExecutor's `runOnce`/`drain` | **Thin wrappers sharing `runFor`'s dequeue-and-invoke step** | `runOnce()` steps exactly one task without blocking; `drain()` loops `runOnce()` until the queue is empty. Neither waits on new tasks from other threads, unlike `runFor()`'s deadline-scoped wait — this gives event-loop integrations and tests deterministic, non-blocking single-step control beside `runFor()`'s timed pump. |
 | ModelId zero | **Reserved — "not bound"** | A natural sentinel for optional/uninitialised model handles. |

@@ -43,6 +43,7 @@ selected by the `[.benchmark]` tag the manifest passes.
 
 | Binary | Needs | Suite | Measures |
 |---|---|---|---|
+| `morph_bench_pool` | | `exec` | `ThreadPoolExecutor` throughput by producers, workers and task body, and its voluntary context switches per task |
 | `morph_bench`, `morph_bench_alloc`, `morph_bench_instr`, `morph_bench_teardown`, `morph_bench_scaling` | | `dispatch`, `exec` | dispatch latency, allocations and instructions per call, teardown scaling, model strand throughput; `morph_bench_alloc` also counts allocations and tasks posted to the owner and the worker for a typed call with and without a subscription on another handler for a result type the call never produces |
 | `morph_bench_table` | `MORPH_BUILD_UNIT_TESTS` | `table` | the table engine, wire pages, caches and window, on the calling thread and in process; an update batch of 1 and of 1,000 rows at 1,000 to 100,000 rows with no sort and with one numeric, one text and four sort keys, which is what the key columns' repair costs beyond the source write |
 | `morph_bench_wire` | | `wire` | bytes on the wire, allocations, retired instructions (hardware counter or callgrind) and time per encode and per decode of an `ok` reply around a 50-row and a 200-row table page and of a `changes` event, for the escaped body the library writes and a raw-JSON body modelled in the binary, beside the page codec alone |

@@ -902,6 +902,7 @@ target_sources(morph
         include/morph/core/detail/owner_probe.hpp
         include/morph/core/detail/reply_router.hpp
         include/morph/core/detail/subscription_registry.hpp
+        include/morph/core/detail/task_queue.hpp
         include/morph/core/detail/action_guard_core.hpp
         include/morph/core/detail/result_walker.hpp
         include/morph/core/detail/watch_table.hpp

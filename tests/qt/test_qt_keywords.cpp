@@ -6,6 +6,8 @@
 
 #include <QObject>
 #include <catch2/catch_test_macros.hpp>
+#include <latch>
+#include <morph/core/executor.hpp>
 #include <morph/forms/forms.hpp>
 #include <morph/ui/author.hpp>
 #include <morph/ui/chat/client.hpp>
@@ -23,4 +25,15 @@ TEST_CASE("The builders and the UI service compile after Qt's keyword macros", "
     auto const written = ui::screen("keywords.home", [](ui::Scope&) { return ui::spacer(); }).write();
     REQUIRE(written.has_value());
     CHECK(written->text.contains(R"("id":"keywords.home")"));
+}
+
+// The worker pool's queue holds its tasks in blocks of cells, and none of its names is one of Qt's keywords.
+TEST_CASE("The worker pool compiles after Qt's keyword macros and runs what it is given", "[qt][keywords]") {
+    std::latch ran{1};
+    {
+        morph::exec::ThreadPoolExecutor pool{1};
+        pool.post([&ran] { ran.count_down(); });
+        ran.wait();
+    }
+    CHECK(ran.try_wait());
 }

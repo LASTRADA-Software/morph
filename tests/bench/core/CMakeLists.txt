@@ -31,3 +31,30 @@ morph_bench_core_target(morph_bench_wire bench_wire_envelope.cpp VALGRIND_INSTRU
 morph_bench_core_target(morph_bench_exec bench_exec_instructions.cpp VALGRIND_INSTRUCTIONS)
 morph_bench_core_target(morph_bench_fanout bench_fanout.cpp VALGRIND_INSTRUCTIONS)
 morph_bench_core_target(morph_bench_remote bench_remote_execute.cpp)
+
+# The thread pool under contention. A binary with its own main rather than hidden cases, because its count is a gate.
+add_executable(morph_bench_pool bench_pool_contention.cpp)
+target_link_libraries(morph_bench_pool PRIVATE morph::morph)
+target_include_directories(morph_bench_pool PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+morph_suppress_test_dialogs(morph_bench_pool)
+apply_warnings(morph_bench_pool)
+morph_add_benchmark(morph_bench_pool)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_bench_pool ${AF_SANITIZER})
+endif()
+
+# Voluntary context switches per empty task with 8 workers. Posting and taking a task use no lock, so the figure is a
+# few per thousand tasks (0.02 at most): the wakes with which the workers start. A queue behind one mutex costs 0.12 to
+# 0.92, because a worker that loses the race for the lock parks in the kernel. The ceiling lies between the two. It is
+# a count and not a time, so load and build type move it little. 0 disables the gate. A sanitizer
+# changes how long every step takes and is left out; exit code 77 is a system that does not count switches (Windows).
+set(_morph_pool_switches_default 0.05)
+if(DEFINED AF_SANITIZER)
+    set(_morph_pool_switches_default 0)
+endif()
+set(MORPH_POOL_MAX_SWITCHES "${_morph_pool_switches_default}" CACHE STRING
+    "Ceiling, in voluntary context switches per empty task with 8 workers, that morph_bench_pool enforces as a ctest case. 0 disables the gate.")
+if(NOT MORPH_POOL_MAX_SWITCHES EQUAL 0)
+    add_test(NAME bench.pool_switches COMMAND morph_bench_pool "--max-switches=${MORPH_POOL_MAX_SWITCHES}")
+    set_tests_properties(bench.pool_switches PROPERTIES TIMEOUT 300 LABELS "bench" SKIP_RETURN_CODE 77)
+endif()
