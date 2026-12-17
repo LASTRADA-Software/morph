@@ -316,10 +316,10 @@ private:
             bool const repeated = isRetry && _error != nullptr;
             _error = error;
             _errorUnread = true;
-            mergeSources(frame.takeSources());
+            mergeSources(frame);
             return !repeated;
         }
-        adoptSources(frame.takeSources());
+        adoptSources(frame);
         bool const recovered = std::exchange(_error, nullptr) != nullptr;
         if constexpr (kEqualityUsable<T>) {
             if (_policy == EqualityPolicy::Auto && !recovered && _value.has_value() && *_value == *fresh) {
@@ -400,12 +400,12 @@ private:
             run(body.get());
         } catch (...) {
             if (!frame.observerDestroyed()) {
-                mergeSources(frame.takeSources());
+                mergeSources(frame);
             }
             throw;
         }
         if (!frame.observerDestroyed()) {
-            adoptSources(frame.takeSources());
+            adoptSources(frame);
         }
         return false;
     }
