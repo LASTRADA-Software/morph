@@ -109,7 +109,8 @@ struct EngineStats {
     std::size_t fullSorts = 0;
     /// @brief Sorts of a filtered subset.
     std::size_t subsetSorts = 0;
-    /// @brief Key columns built from scratch.
+    /// @brief Key columns built over every row: a column new to the keys, or a part of a text column's that nothing
+    ///        read before.
     std::size_t keyBuilds = 0;
     /// @brief Repairs of updated rows.
     std::size_t repairs = 0;
@@ -537,6 +538,27 @@ struct RetainedOrder {
     return out;
 }
 
+/// @brief The keys a sort chain and a filter read: the order of the sorted columns and the parts the filter names.
+/// @param columns The columns the chain's ids are found in; an id none of them has is left out.
+/// @param sort    The sort chain.
+/// @param filter  The filter, or null.
+/// @return One entry a column, ascending.
+[[nodiscard]] inline std::vector<ColumnKeys> neededKeys(std::span<ColumnInfo const> columns, SortChain const& sort,
+                                                        CompiledFilter const* filter) {
+    auto out = filter != nullptr ? filter->keysUsed() : std::vector<ColumnKeys>{};
+    for (auto const& key : sort) {
+        if (auto const column = findColumn(columns, key.column)) {
+            auto const place = std::ranges::lower_bound(out, *column, {}, &ColumnKeys::column);
+            if (place != out.end() && place->column == *column) {
+                place->parts.order = true;
+            } else {
+                out.insert(place, ColumnKeys{.column = *column, .parts = {.order = true}});
+            }
+        }
+    }
+    return out;
+}
+
 /// @brief Everything one view job reads. Immutable once the job starts.
 struct JobInput {
     /// @brief The rows.
@@ -547,8 +569,8 @@ struct JobInput {
     Services services;
     /// @brief Key columns by column index; null when not built.
     std::vector<std::shared_ptr<KeyColumn const>> keys;
-    /// @brief Columns whose keys the job needs.
-    std::vector<std::size_t> needed;
+    /// @brief The keys the job needs.
+    std::vector<ColumnKeys> needed;
     /// @brief The sort chain.
     SortChain sort;
     /// @brief The compiled filter, or null.
@@ -562,7 +584,7 @@ struct JobInput {
     /// @brief `previousView`'s rows index `snapshot` directly.
     bool indicesStable = true;
     /// @brief Rows whose cells changed since `keys` were built: their keys are
-    ///        rebuilt on copies, a repair merges them back, and the change
+    ///        rebuilt on later versions of them, a repair merges them back, and the change
     ///        reports those in both views as `Changed`.
     std::vector<std::uint32_t> dirty;
     /// @brief Repair: the sorted, filtered order, without holds, that the dirty rows merge into.
@@ -600,7 +622,8 @@ struct JobResult {
     bool repaired = false;
     /// @brief A filter ran over a candidate list.
     bool filtered = false;
-    /// @brief Key columns built from scratch.
+    /// @brief Key columns built over every row: a column new to the keys, or a part of a text column's that nothing
+    ///        read before.
     std::size_t keyBuilds = 0;
     /// @brief The retained rows in `view` the filter rejects, source rows ascending.
     std::vector<std::uint32_t> unmatched;
@@ -755,59 +778,81 @@ private:
         return true;
     }
 
-    // Builds every needed column that has no keys, and patches the dirty rows
-    // of every column that has them (on a copy: the old keys may still be
-    // read by the owner or another job).
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one sequential pass whose steps share its running state; splitting it would thread that state through parameters.
+    // Re-keys the dirty rows of every column that has keys. A column none of whose keys changed stays the version it
+    // was; one that did becomes a later version, because the owner or another job may still read the old one.
+    void patchKeys() {
+        for (std::size_t column = 0; column < _result.keys.size(); ++column) {
+            auto& keys = _result.keys[column];
+            if (keys == nullptr) {
+                continue;
+            }
+            auto fresh = KeyColumn::forColumn(_in.columns[column], _in.services, _in.dirty.size(), keys->parts);
+            for (std::size_t at = 0; at < _in.dirty.size(); ++at) {
+                fresh.set(at, _in.snapshot->cell(_in.dirty[at], column), _in.columns[column], _in.services);
+                if (refuseUnloaded(column, fresh.states[at])) {
+                    return;
+                }
+            }
+            keys = KeyColumn::patched(std::move(keys), _in.dirty, fresh);
+        }
+    }
+
+    // Patches the keys there are, then builds what is needed and missing: a whole column, or the parts of a text
+    // column nothing read before. The patch comes first, so a part built now and the ones beside it are of one
+    // snapshot.
     bool buildKeys(Deadline deadline, ::core::async::StopToken const& stop) {
         MORPH_ZONE("table.keyBuild");
-        auto const rows = _in.snapshot->rowCount();
         if (!_patched && !_in.dirty.empty()) {
-            for (std::size_t column = 0; column < _result.keys.size(); ++column) {
-                if (_result.keys[column] == nullptr) {
-                    continue;
-                }
-                auto copy = std::make_shared<KeyColumn>(*_result.keys[column]);
-                for (auto const row : _in.dirty) {
-                    copy->set(row, _in.snapshot->cell(row, column), _in.columns[column], _in.services);
-                    if (refuseUnloaded(column, copy->states[row])) {
-                        return true;
-                    }
-                }
-                _result.keys[column] = std::move(copy);
+            patchKeys();
+            if (_failure) {
+                return true;
             }
             _patched = true;
         }
-        while (_neededAt < _in.needed.size()) {
-            auto const column = _in.needed[_neededAt];
-            if (_result.keys[column] != nullptr && _building == nullptr) {
-                ++_neededAt;
-                continue;
+        for (; _neededAt < _in.needed.size(); ++_neededAt) {
+            if (!buildNeeded(_in.needed[_neededAt], deadline, stop)) {
+                return false;
             }
-            if (_building == nullptr) {
-                _building = std::make_shared<KeyColumn>(KeyColumn::forColumn(_in.columns[column], _in.services, rows));
-                _rowAt = 0;
+            if (_failure) {
+                return true;
             }
-            while (_rowAt < rows) {
-                auto const end = std::min(_rowAt + detail::kCheckEvery, rows);
-                morph::table::buildKeys(*_in.snapshot, column, _in.columns[column], _in.services, _rowAt, end,
-                                        *_building);
-                _rowAt = end;
-                if (_rowAt < rows && detail::shouldYield(deadline, stop)) {
-                    return false;
-                }
-            }
-            if (_in.columns[column].level.empty()) {
-                if (auto const found = std::ranges::find(_building->states, CellState::Unloaded);
-                    found != _building->states.end() && refuseUnloaded(column, *found)) {
-                    return true;
-                }
-            }
-            _result.keys[column] = std::move(_building);
-            _building = nullptr;
-            ++_result.keyBuilds;
-            ++_neededAt;
         }
+        return true;
+    }
+
+    // Builds what is missing of one column's keys, if anything is. False when the deadline came first, to be called
+    // again for the same column; true with `_failure` set when a cell is unloaded that may not be.
+    bool buildNeeded(ColumnKeys const& needed, Deadline deadline, ::core::async::StopToken const& stop) {
+        auto const [column, parts] = needed;
+        auto const rows = _in.snapshot->rowCount();
+        auto& keys = _result.keys[column];
+        if (_building == std::nullopt) {
+            if (keys != nullptr && keys->parts.covers(parts)) {
+                return true;
+            }
+            _building = KeyColumn::forColumn(_in.columns[column], _in.services, rows,
+                                             keys != nullptr ? parts.without(keys->parts) : parts);
+            _rowAt = 0;
+        }
+        KeyColumn& building = _building.value();
+        while (_rowAt < rows) {
+            auto const end = std::min(_rowAt + detail::kCheckEvery, rows);
+            morph::table::buildKeys(*_in.snapshot, column, _in.columns[column], _in.services, _rowAt, end, building);
+            _rowAt = end;
+            if (_rowAt < rows && detail::shouldYield(deadline, stop)) {
+                return false;
+            }
+        }
+        if (_in.columns[column].level.empty()) {
+            if (auto const found = std::ranges::find(building.states, CellState::Unloaded);
+                found != building.states.end() && refuseUnloaded(column, *found)) {
+                return true;
+            }
+        }
+        keys = keys != nullptr ? KeyColumn::completed(*keys, std::move(building))
+                               : std::make_shared<KeyColumn const>(std::move(building));
+        _building.reset();
+        ++_result.keyBuilds;
         return true;
     }
 
@@ -1042,7 +1087,7 @@ private:
     bool _patched = false;
     std::size_t _neededAt = 0;
     std::size_t _rowAt = 0;
-    std::shared_ptr<KeyColumn> _building;
+    std::optional<KeyColumn> _building;
     // order
     bool _started = false;
     bool _sorted = false;
@@ -1537,19 +1582,7 @@ private:
         input.services = _options.services.forTask();
         input.keys = _keys;
         input.keys.resize(_columns.size());
-        for (auto const& key : _sort) {
-            if (auto const index = detail::findColumn(_columns, key.column)) {
-                input.needed.push_back(*index);
-            }
-        }
-        if (_filter != nullptr) {
-            for (auto const column : _filter->columnsUsed()) {
-                input.needed.push_back(column);
-            }
-        }
-        std::ranges::sort(input.needed);
-        auto const [first, last] = std::ranges::unique(input.needed);
-        input.needed.erase(first, last);
+        input.needed = detail::neededKeys(_columns, _sort, _filter.get());
         input.sort = _sort;
         input.filter = _filter;
         // The cached order is of the rows the keys were built from (install
@@ -1981,7 +2014,9 @@ private:
     std::vector<std::uint32_t> _unmatched;  // retained rows of the view the filter rejects, source rows ascending
     // caches, valid for `_keysSnapshot`
     std::shared_ptr<RowSnapshot const> _keysSnapshot;
-    std::vector<std::shared_ptr<KeyColumn const>> _keys;
+    // Mutable: a values list completes the text columns it reads, which changes what is cached and nothing a caller
+    // sees.
+    mutable std::vector<std::shared_ptr<KeyColumn const>> _keys;
     SortCache _sortCache;
     mutable std::vector<std::uint32_t> _viewIndex;
     mutable bool _viewIndexValid = false;

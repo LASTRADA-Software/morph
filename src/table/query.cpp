@@ -445,17 +445,7 @@ std::expected<ComputedView, TableError> computeView(DataSource const& source, Ta
     input.columns.assign(columns.begin(), columns.end());
     input.services = std::move(services);
     input.keys.resize(columns.size());
-    for (auto const& key : validated.sort) {
-        if (auto const column = findColumn(columns, key.column)) {
-            input.needed.push_back(*column);
-        }
-    }
-    for (auto const column : filter->columnsUsed()) {
-        input.needed.push_back(column);
-    }
-    std::ranges::sort(input.needed);
-    auto const [first, last] = std::ranges::unique(input.needed);
-    input.needed.erase(first, last);
+    input.needed = neededKeys(columns, validated.sort, &*filter);
     input.sort = validated.sort;
     input.filter = std::make_shared<CompiledFilter const>(std::move(*filter));
     input.previousSnapshot = input.snapshot;
@@ -576,7 +566,7 @@ std::uint32_t SparseKeys::local(std::uint32_t row) {
 }
 
 void SparseKeys::fill(std::uint32_t position) {
-    for (auto const column : _needed) {
+    for (auto const& [column, parts] : _needed) {
         _keys[column]->set(position, _snapshot->cell(_rows[position], column), _columns[column], *_services);
     }
 }
@@ -586,8 +576,9 @@ void SparseKeys::grow(std::size_t capacity) {
     _keys.clear();
     _keys.resize(_columns.size());
     _pointers.assign(_columns.size(), nullptr);
-    for (auto const column : _needed) {
-        _keys[column] = std::make_unique<KeyColumn>(KeyColumn::forColumn(_columns[column], *_services, capacity));
+    for (auto const& [column, parts] : _needed) {
+        _keys[column] =
+            std::make_unique<KeyColumn>(KeyColumn::forColumn(_columns[column], *_services, capacity, parts));
         _pointers[column] = _keys[column].get();
     }
     for (std::size_t at = 0; at < _rows.size(); ++at) {
@@ -620,20 +611,12 @@ std::expected<RetainedView, TableError> retainedView(ComputedView const& base, D
         return std::unexpected(std::move(filter.error()));
     }
     std::vector<std::pair<std::size_t, SortDirection>> sortKeys;
-    std::vector<std::size_t> needed;
     for (auto const& key : validated.sort) {
         if (auto const column = findColumn(columns, key.column)) {
             sortKeys.emplace_back(*column, key.dir);
-            needed.push_back(*column);
         }
     }
-    for (auto const column : filter->columnsUsed()) {
-        needed.push_back(column);
-    }
-    std::ranges::sort(needed);
-    auto const [first, last] = std::ranges::unique(needed);
-    needed.erase(first, last);
-    SparseKeys keys{snapshot, columns, services, std::move(needed)};
+    SparseKeys keys{snapshot, columns, services, neededKeys(columns, validated.sort, &*filter)};
     auto const before = [&keys, &sortKeys](std::uint32_t left, std::uint32_t right) {
         auto const leftAt = keys.local(left);
         auto const rightAt = keys.local(right);
@@ -816,7 +799,7 @@ DistinctValue describeValue(RowSnapshot const& snapshot, std::size_t column, Col
     }
     switch (info.kind) {
         case ColumnKind::Text:
-            return both(keys.raw[row]);
+            return both(displayText(snapshot.cell(row, column)));
         case ColumnKind::Integer:
         case ColumnKind::Key:
             return both(std::to_string(keys.ints[row]));
@@ -919,24 +902,28 @@ std::expected<DistinctValues, TableError> distinctOver(DistinctInput const& inpu
         }
         std::vector<std::shared_ptr<KeyColumn const>> built(input.columns.size());
         std::vector<KeyColumn const*> pointers(input.columns.size(), nullptr);
-        auto const keysOf = [&](std::size_t column) {
-            if (column < input.keys.size() && input.keys[column] != nullptr) {
-                pointers[column] = input.keys[column].get();
-                return;
-            }
-            auto keys =
-                std::make_shared<KeyColumn>(KeyColumn::forColumn(input.columns[column], input.services, rowCount));
-            buildKeys(snapshot, column, input.columns[column], input.services, 0, rowCount, *keys);
-            pointers[column] = keys.get();
-            built[column] = std::move(keys);
-        };
-        for (auto const column : filter->columnsUsed()) {
-            keysOf(column);
-        }
+        auto needed = filter->keysUsed();
         for (auto const column : listed) {
-            if (pointers[column] == nullptr) {
-                keysOf(column);
+            // A text value is grouped by its fold and placed by its order; only those of the page are shown, from
+            // their cells.
+            needed.push_back({.column = column, .parts = {.order = true, .folded = true}});
+        }
+        for (auto const& [column, parts] : needed) {
+            auto& keys = built[column];
+            if (keys == nullptr && column < input.keys.size()) {
+                keys = input.keys[column];
             }
+            if (keys == nullptr || !keys->parts.covers(parts)) {
+                auto missing = KeyColumn::forColumn(input.columns[column], input.services, rowCount,
+                                                    keys != nullptr ? parts.without(keys->parts) : parts);
+                buildKeys(snapshot, column, input.columns[column], input.services, 0, rowCount, missing);
+                keys = keys != nullptr ? KeyColumn::completed(*keys, std::move(missing))
+                                       : std::make_shared<KeyColumn const>(std::move(missing));
+                if (column < input.keys.size() && input.keys[column] != nullptr) {
+                    input.keys[column] = keys;
+                }
+            }
+            pointers[column] = keys.get();
         }
         // As a view job does: an unloaded cell in a base-level column the list reads is a broken source, not a
         // list that may grow.

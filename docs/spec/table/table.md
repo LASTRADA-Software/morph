@@ -958,7 +958,8 @@ Arrival is an update. The source publishes a snapshot in which the row's cells h
 beside the previous view (`JobInput::previousUndecided`), because a dirty row may have been in either, and its
 result holds the new ones (`JobResult::undecided`).
 
-- The rows' keys are rebuilt on copies of the key columns, and each row is evaluated again.
+- The rows' keys are read again into later versions of the key columns ([`engine.md`](engine.md#key-versions)), and
+  each row is evaluated again.
 - A row that was undecided and is now `Yes` enters the view at its sorted place (`Inserted`), and the rows below
   it shift by one. One that is now `No` produces no view operation.
 - A row that was in the view is merged into the order at its true place (`Moved`) and reported `Changed`.
@@ -2011,8 +2012,9 @@ distinctValues(DataSource const& source, TableQuery const& query, DistinctReques
   previous ends) are merged into one `between` first. A selection still over `QueryLimits::maxEntries` (32)
   entries applies nothing, and the menu says "Too many dates to list; filter with a condition".
 - **Levels.** The column's level is an `order` level of the request: it is needed for every candidate row.
-- **Client mode.** `Engine::distinctValues(request)` answers from the key columns the engine holds. A data source
-  that throws while it is read rejects that call's completion, and the next call reads again.
+- **Client mode.** `Engine::distinctValues(request)` answers from the key columns the engine holds, and keeps the parts
+  of a text column it had to add ([`engine.md`](engine.md#key-parts)). A data source that throws while it is read
+  rejects that call's completion, and the next call reads again.
 - **Server mode.** `TableQuery::distinct` carries the request through the table's own action, so the model's
   scope applies; the reply is a `Page` with no rows and `Page::distinct` set.
 - **Validation.** `validate` holds a distinct request to the query's rules. Exactly one of `column` and `group`

@@ -45,7 +45,7 @@ or the reactive runtime.
 | Header | Holds |
 |---|---|
 | `data_source.hpp` | `ColumnKind`, `ColumnInfo`, `Cell`, `QuantityCell`, `RowId`, `TableError`, `RowSnapshot`, `TableSnapshot`, `DataSource`, `VectorSource`, `RowPatcher`, the services, `parseDecimal`, `displayText` |
-| `sort.hpp` | `SortKey`, `SortChain`, `CellState`, `KeyColumn`, `buildKeys`, `compareKeys`, `RowOrder`, `ChunkedMergeSort`, `sortRows` |
+| `sort.hpp` | `SortKey`, `SortChain`, `CellState`, `KeyParts`, `ColumnKeys`, `KeyColumn`, `buildKeys`, `compareKeys`, `RowOrder`, `ChunkedMergeSort`, `sortRows` |
 | `filter.hpp` | `FilterEntry`, `Combine`, `ColumnFilter`, `GroupFilter`, `FilterSpec`, `CompiledFilter`, `compileFilter`, `compileFilterGuarded`, `FilterRun` |
 | `view_change.hpp` | `ViewOp`, `ViewChange`, `diffViews`, `applyViewChange` |
 | `engine.hpp` | `Engine`, `EngineOptions`, `EngineStats`, `ReorderPolicy`, `ColumnLayout` |
@@ -91,8 +91,39 @@ and shared immutably between jobs: one typed array and a `CellState` (`Valid`,
 | `Number` | `double` (NaN is invalid) | `double`, `int64`, `Rational`, number text |
 | `Date`, `DateTime` | `int64` days / UTC seconds | `int64`, text through the `DateParser` and `ColumnInfo::format` |
 | `Bool` | 0 / 1 | `bool`, `0`/`1`, `"true"`/`"false"` |
-| `Text` | collation key, fold, raw text | any cell's display text |
+| `Text` | collation key, fold, raw text: [the parts asked for](#key-parts) | any cell's display text |
 | `Custom` | the cell, or the display text's collation key | through the named comparator, or by text when the name is unknown |
+
+<a id="key-parts"></a>**Parts of a text column.** A text column can keep three strings a row, and
+`KeyColumn::parts` says which it has. A reader names what it reads (`KeyParts`), and only that is built:
+
+| Reader | Reads |
+|---|---|
+| A sort | the collation key |
+| A text operator, `oneOf`, the value index of a group | the fold |
+| The same with `caseSensitive` | the raw text |
+| `isEmpty`, `notEmpty` | the cell's state, and no string |
+| A values list of the column | the fold and the collation key; the values of the page are shown from their cells |
+
+- A column must not be folded for a sort alone, nor given a collation key for a filter alone.
+- A part asked for later is built over the current rows and added to the parts there are, which are shared, not
+  built again. A part, once built, is kept with the column and patched with it.
+- Every part a column has must be of one snapshot: a job patches the dirty rows before it adds a part.
+- `Engine::distinctValues` adds the parts it lacks to a column the engine holds and keeps them, so a second list
+  over the same rows builds none.
+
+<a id="key-versions"></a>**Versions.** A key column that has been shared never changes. An update of rows makes
+a later version of it (`KeyColumn::patched`), which a job, a view and a reader of the older one never see through
+that one:
+
+- The strings and cells of a version are held in pages of 128 rows (`detail::PagedKeys`). A later version shares
+  every page in which no key changed and copies the others. A version must write only pages it allocated itself.
+- The arithmetic keys and the cell states are flat arrays, and a version with a changed key copies them whole: at
+  100,000 rows that is one block copy of 0.1 to 3.2 MB, and a flat array is what a sort reads fastest.
+- A column none of whose keys changed must stay the same version. "Changed" is what any reader could tell: a
+  decimal that gains a place and a zero that changes its sign are changes, although the keys compare equal. The
+  cells of a `Custom` column with a comparator always count as changed, since a host's comparator may read
+  anything of them.
 
 Normative ordering rules (`compareKeys`, `RowOrder`):
 
@@ -185,7 +216,7 @@ for its lifetime. The initial view is every row in source order.
 - A filter change with a sort active filters the cached sorted order of the
   full source (no re-sort). A sort change with a filter active sorts only the
   surviving rows (no cache is made). Key columns are reused across requests on
-  the same snapshot.
+  the same snapshot, and completed when a request reads a [part](#key-parts) of a text column they lack.
 - `stats()` counts jobs, full and subset sorts, key builds, repairs, dropped
   results, owner steps and the longest owner step.
 
@@ -254,8 +285,8 @@ order, then diff) it runs in steps. A job never names the engine.
   no worker, on the owner.
 - **What touches what.** Owner: the engine, the source, `onViewChange`,
   `onPending`, `ProgressSink`. Worker: the job's own state, shared immutable
-  snapshots and key columns, the cloned services. A repair copies the key
-  columns it patches rather than writing ones another job may read.
+  snapshots and key columns, the cloned services. A repair makes a later
+  [version](#key-versions) of the key columns it patches rather than writing ones another job may read.
 - Profiler zones (`MORPH_ENABLE_TRACY`): `table.snapshot`, `table.keyBuild`,
   `table.sort` and `table.filter` (with the chain or filter size as zone text),
   `table.apply`, `table.change`; plots `table.sourceRows`, `table.viewRows`,
@@ -268,8 +299,8 @@ flush takes the source's new snapshot and handles everything notified since.
 With no owner executor the flush runs inside the notification. `Engine::flush()` runs it at once, for a caller
 that changed the source and reads the view in the same turn (a grid of a form, which takes in its rows when it walks).
 
-- **Updated** rows are repaired: their keys are rebuilt on copies of the key
-  columns, they are filtered, sorted among themselves and merged into the
+- **Updated** rows are repaired: their keys are read again into later
+  [versions](#key-versions) of the key columns whose keys changed, they are filtered, sorted among themselves and merged into the
   previous order (and into the cached full order). No sort of the whole table
   happens. The change is `Moved` and `Changed` operations.
 - **Inserted**, **removed** and **reset** recompute: key caches are dropped,
@@ -277,7 +308,7 @@ that changed the source and reads the view in the same turn (a grid of a form, w
   `RowId`. A reset re-reads the columns and keeps the sort keys and filter
   entries whose columns remain; a remaining filter entry that no longer
   compiles clears the filter.
-- A recompute while updates are pending re-keys the dirty rows on copies and
+- A recompute while updates are pending re-keys the dirty rows the same way and
   merges them into the cached full order before it filters.
 
 **Deferred reorder** (`ReorderPolicy::Deferred`): after an update, every
@@ -500,6 +531,10 @@ against `wire::decode` both ways.
 - **Chunked snapshots.** Copying the whole table on each update would make a
   stream of updates quadratic; with 256-row chunks one update is one chunk
   copy.
+- **Paged strings, flat numbers.** Copying the strings of 100,000 rows for one
+  changed cell allocates for each long one; copying their numbers is one block
+  copy. Pages cost a sort one more indirection per comparison, which a string
+  comparison hides and a numeric one would not.
 - **Results dropped, not merged, on supersession.** Applying a stale result
   and then the new one would emit two `ViewChange`s for one user action and a
   flicker; dropping it costs only the stopped work.
