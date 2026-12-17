@@ -5,6 +5,8 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <chrono>
 #include <cstddef>
+#include <future>
+#include <memory>
 #include <morph/core/bridge.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/qt/qt_websocket_backend.hpp>
@@ -13,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "testkit/backend_rig.hpp"
 #include "testkit/pump.hpp"
@@ -87,6 +90,54 @@ struct RigBlobModel {
 
 BRIDGE_REGISTER_MODEL(RigBlobModel, "RigBlobModel")
 BRIDGE_REGISTER_ACTION(RigBlobModel, RigBlobAction, "RigBlobAction")
+
+namespace {
+
+// What the teardown case records. RigWorkerEndModel runs on a worker of the rig's pool and leaves a thread-local
+// there, whose destructor runs when that worker ends, which is when the pool is being destroyed.
+struct RigTeardownOrder {
+    std::atomic<bool> serverLetGo{false};
+    std::atomic<bool> letGoBeforeWorkerEnded{false};
+    std::promise<void> workerEnded;
+};
+struct RigWorkerEnd {
+    std::shared_ptr<RigTeardownOrder> order;
+    RigWorkerEnd() = default;
+    RigWorkerEnd(RigWorkerEnd const&) = delete;
+    RigWorkerEnd& operator=(RigWorkerEnd const&) = delete;
+    RigWorkerEnd(RigWorkerEnd&&) = delete;
+    RigWorkerEnd& operator=(RigWorkerEnd&&) = delete;
+    // NOLINTNEXTLINE(bugprone-exception-escape): one action fills one worker's record, so the promise is set once.
+    ~RigWorkerEnd() {
+        if (order) {
+            order->letGoBeforeWorkerEnded.store(order->serverLetGo.load());
+            order->workerEnded.set_value();
+        }
+    }
+};
+std::shared_ptr<RigTeardownOrder>& rigTeardownOrder() {
+    static std::shared_ptr<RigTeardownOrder> order;
+    return order;
+}
+
+}  // namespace
+
+// NOLINTBEGIN(misc-use-internal-linkage): registered types must have external linkage.
+struct RigMarkWorkerAction {
+    int value = 0;
+};
+struct RigWorkerEndModel {
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static): the bridge calls an action on a model instance.
+    int execute(RigMarkWorkerAction action) {
+        thread_local RigWorkerEnd workerEnd;
+        workerEnd.order = rigTeardownOrder();
+        return action.value;
+    }
+};
+// NOLINTEND(misc-use-internal-linkage)
+
+BRIDGE_REGISTER_MODEL(RigWorkerEndModel, "RigWorkerEndModel")
+BRIDGE_REGISTER_ACTION(RigWorkerEndModel, RigMarkWorkerAction, "RigMarkWorkerAction")
 
 TEST_CASE("BackendRig: one action round-trips in every mode", "[ladder][testkit][rig]") {
     auto mode = GENERATE(morph::ladder::testkit::Mode::Local, morph::ladder::testkit::Mode::LocalSingleThread,
@@ -314,4 +365,31 @@ TEST_CASE("BackendRig: connect() opens a closable connection on the Socket-mode 
     morph::ladder::testkit::BackendRig local{morph::ladder::testkit::Mode::Local, 1};
     CHECK_THROWS_AS(local.connect(), std::logic_error);
     CHECK_THROWS_AS(local.server(), std::logic_error);
+}
+
+// The server posts to its pool for as long as anything holds it: its timer thread does so on its own, every
+// `clockRecheck`, while a model's reported instant is ahead. So the pool must outlive the server's last holder, not
+// only the rig's own reference. Here another thread is that holder. It lets go once a worker has ended, which is the
+// fault, or after a wait that only a rig which keeps its pool sits out.
+// Mutation: in `~BackendRig`, reset `_workerPool` before `releaseServer(_server)`, or make `releaseServer` only reset.
+TEST_CASE("BackendRig::Socket ends its worker pool only after the last holder of the server has let go",
+          "[ladder][testkit][rig][socket-only]") {
+    auto const order = std::make_shared<RigTeardownOrder>();
+    rigTeardownOrder() = order;
+    std::future<void> holder;
+    {
+        morph::ladder::testkit::BackendRig rig{morph::ladder::testkit::Mode::Socket, 1};
+        auto handler = rig.client<RigWorkerEndModel>(0);
+        REQUIRE(morph::ladder::testkit::awaitQt(handler.execute(RigMarkWorkerAction{7})) == 7);
+        auto connection = rig.connect();
+        connection->close();  // Closing posts to the pool, so only the reference is left to drop later.
+        holder = std::async(std::launch::async, [order, held = std::move(connection)]() mutable {
+            static_cast<void>(order->workerEnded.get_future().wait_for(std::chrono::milliseconds{500}));
+            order->serverLetGo.store(true);
+            held.reset();
+        });
+    }
+    holder.get();
+    rigTeardownOrder().reset();
+    CHECK(order->letGoBeforeWorkerEnded.load());
 }

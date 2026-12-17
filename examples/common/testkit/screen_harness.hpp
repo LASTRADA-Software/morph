@@ -39,6 +39,7 @@
 
 #include "clock.hpp"
 #include "testkit/fake_app_context.hpp"
+#include "testkit/release_server.hpp"
 #include "testkit/wait.hpp"
 
 /// @file
@@ -93,8 +94,15 @@ protected:
         // One connection for the models and for the `ui-*` requests, as one socket would be: the server tells a
         // connection what changed only when that connection negotiated events and has a watch.
         backend::ConnectionId const cid = _server->openConnection();
-        ui::Exchange exchange = [server = _server, cid](wire::Envelope const& request,
-                                                        std::function<void(ui::ExchangeReply)> const& done) {
+        // Weak: the source keeps its exchange after `disconnect()`, which ends the server's pool.
+        ui::Exchange exchange = [weak = std::weak_ptr{_server}, cid](
+                                    wire::Envelope const& request,
+                                    std::function<void(ui::ExchangeReply)> const& done) {
+            auto const server = weak.lock();
+            if (!server) {
+                done(std::unexpected(std::string{"the source is closed"}));
+                return;
+            }
             try {
                 done(wire::decode(server->handleInline(wire::encode(request), cid)));
             } catch (std::exception const& error) {
@@ -107,7 +115,7 @@ protected:
     }
 
     void disconnect() override {
-        _server.reset();
+        ::morph::ladder::testkit::releaseServer(_server);
         _workers.reset();
     }
 

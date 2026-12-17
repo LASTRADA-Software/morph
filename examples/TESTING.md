@@ -74,9 +74,20 @@ equivalent — `negotiateProtocolVersion()` (the `hello` handshake) is the
 motivating one. Everything that merely dispatches actions should use
 `client<Model>()` / `bridge()` instead.
 
-Teardown order (encoded in `~BackendRig`): handlers → client bridges →
-`wsServer.closeGracefully(2s)` → server → **pools, and only then the
-client-facing executors**. That last step is load-bearing rather than
+Teardown order (encoded in `~BackendRig`): handlers →
+`wsServer.closeGracefully(2s)` → client bridges → socket server → server →
+**pools, and only then the client-facing executors**.
+
+The server is *gone*, not only dropped, before the pool goes
+(`testkit/release_server.hpp`). Its timer thread holds it while a timer fires
+and then posts to the pool; with a model that reports an instant still ahead
+(`BRIDGE_REGISTER_CHANGES_AT`) that happens every `clockRecheck` for as long
+as the server lives. A fixture that resets its `shared_ptr` and then destroys
+the pool can have that post land in the freed pool. A fixture with a server
+of its own over a pool of its own ends it with `releaseServer`, and an
+exchange that outlives the fixture's `disconnect()` holds the server weakly.
+
+The executors going last is load-bearing rather than
 cosmetic: in `Local` mode a worker thread resolves a `Completion` by posting
 to the client executor, so an executor destroyed while the pool still has
 threads running leaves the next completion posting through a dangling

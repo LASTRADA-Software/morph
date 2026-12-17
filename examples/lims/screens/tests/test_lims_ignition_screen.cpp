@@ -29,6 +29,7 @@
 #include <string_view>
 #include <testkit/db_fixture.hpp>
 #include <testkit/fake_app_context.hpp>
+#include <testkit/release_server.hpp>
 #include <testkit/wait.hpp>
 #include <utility>
 #include <vector>
@@ -84,8 +85,15 @@ protected:
         _server = std::make_shared<morph::backend::RemoteServer>(*_workers, std::make_shared<Authorizer>(),
                                                                  std::move(config));
         auto const cid = _server->openConnection();
-        ui::Exchange exchange = [this, server = _server, cid](morph::wire::Envelope const& request,
-                                                              std::function<void(ui::ExchangeReply)> const& done) {
+        // Weak: the source keeps its exchange after `disconnect()`, which ends the server's pool.
+        ui::Exchange exchange = [this, weak = std::weak_ptr{_server}, cid](
+                                    morph::wire::Envelope const& request,
+                                    std::function<void(ui::ExchangeReply)> const& done) {
+            auto const server = weak.lock();
+            if (!server) {
+                done(std::unexpected(std::string{"the source is closed"}));
+                return;
+            }
             if (request.kind == chat::kTurnKind) {
                 if (auto turn = chat::readTurnRequest(request.body)) {
                     lastTurn = std::move(*turn);
@@ -99,7 +107,7 @@ protected:
     }
 
     void disconnect() override {
-        _server.reset();
+        morph::ladder::testkit::releaseServer(_server);
         _chatWorker.reset();
         _workers.reset();
     }
