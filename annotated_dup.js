@@ -96,12 +96,15 @@ var annotated_dup =
         [ "FlowSession", "d1/d5c/classmorph_1_1flows_1_1FlowSession.html", "d1/d5c/classmorph_1_1flows_1_1FlowSession" ]
       ] ],
       [ "forms", null, [
+        [ "Absent", "d2/d35/structmorph_1_1forms_1_1Absent.html", "d2/d35/structmorph_1_1forms_1_1Absent" ],
         [ "And", "d3/d81/structmorph_1_1forms_1_1And.html", "d3/d81/structmorph_1_1forms_1_1And" ],
         [ "AtLeastOneOf", "de/d4f/structmorph_1_1forms_1_1AtLeastOneOf.html", "de/d4f/structmorph_1_1forms_1_1AtLeastOneOf" ],
         [ "Bind", "d6/dd1/structmorph_1_1forms_1_1Bind.html", null ],
+        [ "Blankable", "d4/def/structmorph_1_1forms_1_1Blankable.html", "d4/def/structmorph_1_1forms_1_1Blankable" ],
         [ "Choice", "df/d65/structmorph_1_1forms_1_1Choice.html", "df/d65/structmorph_1_1forms_1_1Choice" ],
         [ "ChoiceOption", "d5/de9/structmorph_1_1forms_1_1ChoiceOption.html", "d5/de9/structmorph_1_1forms_1_1ChoiceOption" ],
         [ "ChoiceSpec", "da/d1f/structmorph_1_1forms_1_1ChoiceSpec.html", "da/d1f/structmorph_1_1forms_1_1ChoiceSpec" ],
+        [ "Cleared", "d3/dc3/structmorph_1_1forms_1_1Cleared.html", "d3/dc3/structmorph_1_1forms_1_1Cleared" ],
         [ "CollectionAction", "de/dcb/structmorph_1_1forms_1_1CollectionAction.html", "de/dcb/structmorph_1_1forms_1_1CollectionAction" ],
         [ "CollectionChrome", "d2/d26/structmorph_1_1forms_1_1CollectionChrome.html", "d2/d26/structmorph_1_1forms_1_1CollectionChrome" ],
         [ "CollectionColumn", "df/d5f/structmorph_1_1forms_1_1CollectionColumn.html", "df/d5f/structmorph_1_1forms_1_1CollectionColumn" ],
@@ -223,6 +226,7 @@ var annotated_dup =
         [ "ModelKeyTraits", "d2/ded/structmorph_1_1model_1_1ModelKeyTraits.html", null ],
         [ "ModelTraits", "d2/d14/structmorph_1_1model_1_1ModelTraits.html", null ],
         [ "PayloadShapeTag", "d6/d37/structmorph_1_1model_1_1PayloadShapeTag.html", null ],
+        [ "PayloadShapeTag&lt; morph::forms::Blankable&lt; T &gt; &gt;", "dd/de6/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1forms_1_1Blankable_3_01T_01_4_01_4.html", "dd/de6/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1forms_1_1Blankable_3_01T_01_4_01_4" ],
         [ "PayloadShapeTag&lt; morph::math::Rational &gt;", "dd/ddb/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1math_1_1Rational_01_4.html", null ],
         [ "PayloadShapeTag&lt; morph::time::DateTime &gt;", "d7/d6b/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1time_1_1DateTime_01_4.html", null ],
         [ "PayloadShapeTag&lt; morph::time::Timestamp &gt;", "db/d1e/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1time_1_1Timestamp_01_4.html", null ],

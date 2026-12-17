@@ -1,5 +1,7 @@
 var NAVTREEINDEX14 =
 {
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#aa59762c08dd9a998a2a04a7a81c037cc":[1,0,0,1,32,2],
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#aa59762c08dd9a998a2a04a7a81c037cc":[3,0,0,29,33,2],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#ab2f83b47fee4bb0cd8aed0fe5bedc2ea":[1,0,0,1,32,4],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#ab2f83b47fee4bb0cd8aed0fe5bedc2ea":[3,0,0,29,33,4],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#ac9d9bd83f40d5386d25828130abcd476":[1,0,0,1,32,3],
@@ -8,6 +10,8 @@ var NAVTREEINDEX14 =
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#adb29f86dae28c307bf4a14e3052cfaee":[3,0,0,29,33,1],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#aee0ddcd32882f96894ee5cc575a3f44a":[1,0,0,1,32,6],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#aee0ddcd32882f96894ee5cc575a3f44a":[3,0,0,29,33,6],
+"d3/dc3/structmorph_1_1forms_1_1Cleared.html":[3,0,0,10,8],
+"d3/dc3/structmorph_1_1forms_1_1Cleared.html#abc763ee20a3867cd2ebd9f3d6bc23e17":[3,0,0,10,8,0],
 "d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html":[1,0,0,1,0,47],
 "d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html":[3,0,0,29,2,49],
 "d3/dc7/structmorph_1_1ui_1_1detail_1_1RowsObserver.html#a4d6b28c105fcd235dbfc210e553b4a28":[1,0,0,1,0,47,0],
@@ -132,13 +136,13 @@ var NAVTREEINDEX14 =
 "d3/dfc/structmorph_1_1ui_1_1author_1_1RunOptions.html":[3,0,0,29,0,37],
 "d3/dfc/structmorph_1_1ui_1_1author_1_1RunOptions.html#a0c4bb4ffe4cd5f824e6dda469ff91855":[3,0,0,29,0,37,1],
 "d3/dfc/structmorph_1_1ui_1_1author_1_1RunOptions.html#ac215796df451e796ee0f749d829409a0":[3,0,0,29,0,37,0],
-"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html":[3,0,0,10,80],
-"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#a0539a4fd591a5fd1eeced34ce13445a3":[3,0,0,10,80,0],
-"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#a344bcb7777464532114edfb4d9994a82":[3,0,0,10,80,2],
-"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#a4dd0f597261b776c4de805a8b117f5fb":[3,0,0,10,80,3],
-"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#a4fa81fe82e699e10f39524f3d024006c":[3,0,0,10,80,1],
-"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#ac60b11017d4213459323e5206a6c11c7":[3,0,0,10,80,5],
-"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#af207b73f31cc7208d3e0b4cc6443b3c9":[3,0,0,10,80,4],
+"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html":[3,0,0,10,83],
+"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#a0539a4fd591a5fd1eeced34ce13445a3":[3,0,0,10,83,0],
+"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#a344bcb7777464532114edfb4d9994a82":[3,0,0,10,83,2],
+"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#a4dd0f597261b776c4de805a8b117f5fb":[3,0,0,10,83,3],
+"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#a4fa81fe82e699e10f39524f3d024006c":[3,0,0,10,83,1],
+"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#ac60b11017d4213459323e5206a6c11c7":[3,0,0,10,83,5],
+"d3/dfe/structmorph_1_1forms_1_1WizardViewOptions.html#af207b73f31cc7208d3e0b4cc6443b3c9":[3,0,0,10,83,4],
 "d4/d02/structmorph_1_1ui_1_1Document.html":[1,0,0,1,128],
 "d4/d02/structmorph_1_1ui_1_1Document.html":[3,0,0,29,129],
 "d4/d02/structmorph_1_1ui_1_1Document.html#a10a22b29f5b73c752b3c25e9725fad3c":[1,0,0,1,128,1],
@@ -245,9 +249,5 @@ var NAVTREEINDEX14 =
 "d4/d07/classmorph_1_1ui_1_1StackWidget.html#a0c85cd56ac2adcb97f7d4821e757267d":[3,0,0,29,414,6],
 "d4/d07/classmorph_1_1ui_1_1StackWidget.html#a4181fe206ace369853214060b37285dc":[1,0,0,1,413,2],
 "d4/d07/classmorph_1_1ui_1_1StackWidget.html#a4181fe206ace369853214060b37285dc":[3,0,0,29,414,2],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a8c644569bf43081c1727d7d17c70d54d":[1,0,0,1,413,8],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a8c644569bf43081c1727d7d17c70d54d":[3,0,0,29,414,8],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#aaf8d93e99485a79df927a316123a494c":[1,0,0,1,413,1],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#aaf8d93e99485a79df927a316123a494c":[3,0,0,29,414,1],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#ab7b03201b46ff0bd0ecc72535f1ae1e0":[1,0,0,1,413,9]
+"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a8c644569bf43081c1727d7d17c70d54d":[1,0,0,1,413,8]
 };

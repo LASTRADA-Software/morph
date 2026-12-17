@@ -121,22 +121,48 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('df/d0b/blank__
 </div><!--header-->
 <div class="contents">
 
-<p><span class="tt"><a class="el" href="#a08a85983649d14d984e6686cf52fa2a4" title="What a renderer submits for a string field the user left blank (FieldMeta::blankAs).">morph::forms::BlankAs</a></span>: what a blank string field submits.  
+<p><span class="tt"><a class="el" href="#a08a85983649d14d984e6686cf52fa2a4" title="What a renderer submits for a string field the user left blank (FieldMeta::blankAs).">morph::forms::BlankAs</a></span>, what a blank string field submits, and <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">morph::forms::Blankable</a>&lt;T&gt;</span>, the member type that carries the state a cleared field is sent as.  
 <a href="#details">More...</a></p>
-<div class="textblock"><code>#include &lt;cstdint&gt;</code><br />
+<div class="textblock"><code>#include &lt;concepts&gt;</code><br />
+<code>#include &lt;cstdint&gt;</code><br />
+<code>#include &lt;glaze/glaze.hpp&gt;</code><br />
+<code>#include &lt;string_view&gt;</code><br />
+<code>#include &lt;type_traits&gt;</code><br />
+<code>#include &lt;utility&gt;</code><br />
+<code>#include &lt;variant&gt;</code><br />
+<code>#include &quot;../attributes.hpp&quot;</code><br />
+<code>#include &quot;<a class="el" href="../../dd/d09/payload__shape__tag_8hpp_source.html">../core/payload_shape_tag.hpp</a>&quot;</code><br />
 </div>
 <p><a href="../../df/d0b/blank__as_8hpp_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Classes</h2></td></tr>
+<tr class="memitem:morph_3A_3Aforms_3A_3AAbsent" id="r_morph_3A_3Aforms_3A_3AAbsent"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d2/d35/structmorph_1_1forms_1_1Absent.html">morph::forms::Absent</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The state of a <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">Blankable</a></span> member that was never set: left out of the body.  <a href="../../d2/d35/structmorph_1_1forms_1_1Absent.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aforms_3A_3ACleared" id="r_morph_3A_3Aforms_3A_3ACleared"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d3/dc3/structmorph_1_1forms_1_1Cleared.html">morph::forms::Cleared</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The state of a <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">Blankable</a></span> member the user emptied: <span class="tt">null</span> in the body.  <a href="../../d3/dc3/structmorph_1_1forms_1_1Cleared.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aforms_3A_3ABlankable_3C_20T_20_3E" id="r_morph_3A_3Aforms_3A_3ABlankable_3C_20T_20_3E"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html">morph::forms::Blankable&lt; T &gt;</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A form member with three states: absent (never set), cleared (the user emptied it) and a value.  <a href="../../d4/def/structmorph_1_1forms_1_1Blankable.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Amodel_3A_3APayloadShapeTag_3C_20morph_3A_3Aforms_3A_3ABlankable_3C_20T_20_3E_20_3E" id="r_morph_3A_3Amodel_3A_3APayloadShapeTag_3C_20morph_3A_3Aforms_3A_3ABlankable_3C_20T_20_3E_20_3E"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dd/de6/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1forms_1_1Blankable_3_01T_01_4_01_4.html">morph::model::PayloadShapeTag&lt; morph::forms::Blankable&lt; T &gt; &gt;</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">Blankable&lt;T&gt;</span> in a payload's shape is <span class="tt">x{blankable:&lt;T's shape&gt;}</span>: the two empty states have no members of their own to describe, and the codec is custom, so glaze's structure would say nothing true about it.  <a href="../../dd/de6/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1forms_1_1Blankable_3_01T_01_4_01_4.html#details">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
 <tr class="memitem:a08a85983649d14d984e6686cf52fa2a4" id="r_a08a85983649d14d984e6686cf52fa2a4"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a08a85983649d14d984e6686cf52fa2a4">morph::forms::BlankAs</a> : std::uint8_t { <a class="el" href="#a08a85983649d14d984e6686cf52fa2a4a3f9823fc8c5bf8d5efbb0ad3be5f16c9">Omit</a>
 , <a class="el" href="#a08a85983649d14d984e6686cf52fa2a4ace2c8aed9c2fa0cfbed56cbda4d8bf07">Empty</a>
  }</td></tr>
-<tr class="memdesc:a08a85983649d14d984e6686cf52fa2a4"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a renderer submits for a string field the user left blank (<span class="tt"><a class="el" href="../../df/db5/structmorph_1_1forms_1_1FieldMeta.html#adef93e37ac9d09fb581c645af1fccf6d" title="What a blank control submits for a std::string / std::optional&lt;std::string&gt; member; BlankAs::Empty em...">FieldMeta::blankAs</a></span>).  <a href="#a08a85983649d14d984e6686cf52fa2a4">More...</a><br /></td></tr>
+<tr class="memdesc:a08a85983649d14d984e6686cf52fa2a4"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a renderer submits for a string field the user left blank (<span class="tt"><a class="el" href="../../df/db5/structmorph_1_1forms_1_1FieldMeta.html#adef93e37ac9d09fb581c645af1fccf6d" title="What a blank control submits. BlankAs::Empty is accepted only on a Blankable&lt;std::string&gt; member,...">FieldMeta::blankAs</a></span>).  <a href="#a08a85983649d14d984e6686cf52fa2a4">More...</a><br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:a7f7c87df82d921797df6061314f523ca" id="r_a7f7c87df82d921797df6061314f523ca"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
+<tr class="memitem:a7f7c87df82d921797df6061314f523ca template"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#a7f7c87df82d921797df6061314f523ca">morph::forms::isBlankable</a> = detail::IsBlankable&lt;std::remove_cvref_t&lt;T&gt;&gt;::value</td></tr>
+<tr class="memdesc:a7f7c87df82d921797df6061314f523ca"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt">true</span> when <span class="tt">T</span> (cvref-stripped) is a <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">morph::forms::Blankable</a></span>.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p><span class="tt"><a class="el" href="#a08a85983649d14d984e6686cf52fa2a4" title="What a renderer submits for a string field the user left blank (FieldMeta::blankAs).">morph::forms::BlankAs</a></span>: what a blank string field submits. </p>
-<p>Its own header because both the schema emitters (<span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html" title="JSON-Forms-style schema generation for morph actions.">forms.hpp</a></span>) and the forms engine's field model (<span class="tt"><a class="el" href="../../d5/dc9/field__model_8hpp.html" title="FormModel: the immutable runtime model of one action&#39;s form, read from the schema JSON schemaJson&lt;A&gt;(...">forms/engine/field_model.hpp</a></span>) name it, and the field model must not include the emitters. </p>
+<div class="textblock"><p><span class="tt"><a class="el" href="#a08a85983649d14d984e6686cf52fa2a4" title="What a renderer submits for a string field the user left blank (FieldMeta::blankAs).">morph::forms::BlankAs</a></span>, what a blank string field submits, and <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">morph::forms::Blankable</a>&lt;T&gt;</span>, the member type that carries the state a cleared field is sent as. </p>
+<p>Its own header because both the schema emitters (<span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html" title="JSON-Forms-style schema generation for morph actions.">forms.hpp</a></span>) and the forms engine's field model (<span class="tt"><a class="el" href="../../d5/dc9/field__model_8hpp.html" title="FormModel: the immutable runtime model of one action&#39;s form, read from the schema JSON schemaJson&lt;A&gt;(...">forms/engine/field_model.hpp</a></span>) name <span class="tt">BlankAs</span>, and the field model must not include the emitters.</p>
+<p>An edit form whose model reads a missing member as "leave unchanged" needs a third state for a field the user emptied. <span class="tt">Blankable&lt;T&gt;</span> carries it: on the wire an absent member is left out, a cleared one is <span class="tt">null</span>, and a value is the value. The schema emitter marks a <span class="tt">Blankable</span> member <span class="tt">"x-blankAs": "empty"</span>, which is what makes the forms engine send <span class="tt">null</span> for a field the user cleared. See docs/spec/forms/forms.md, "Clearing a field in an edit form". </p>
 
 <p class="definition">Definition in file <a class="el" href="../../df/d0b/blank__as_8hpp_source.html">blank_as.hpp</a>.</p>
 </div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
@@ -164,11 +190,40 @@ Enumerations</h2></td></tr>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a08a85983649d14d984e6686cf52fa2a4a3f9823fc8c5bf8d5efbb0ad3be5f16c9" name="a08a85983649d14d984e6686cf52fa2a4a3f9823fc8c5bf8d5efbb0ad3be5f16c9"></a>Omit&#160;</td><td class="fielddoc"><p>Blank is "no value": the member is left out of the payload (the default). </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a08a85983649d14d984e6686cf52fa2a4ace2c8aed9c2fa0cfbed56cbda4d8bf07" name="a08a85983649d14d984e6686cf52fa2a4ace2c8aed9c2fa0cfbed56cbda4d8bf07"></a>Empty&#160;</td><td class="fielddoc"><p>Blank, once the field was prefilled or edited, is an explicit <span class="tt">""</span>; emitted as <span class="tt">"x-blankAs": "empty"</span>. </p>
+<tr><td class="fieldname"><a id="a08a85983649d14d984e6686cf52fa2a4ace2c8aed9c2fa0cfbed56cbda4d8bf07" name="a08a85983649d14d984e6686cf52fa2a4ace2c8aed9c2fa0cfbed56cbda4d8bf07"></a>Empty&#160;</td><td class="fielddoc"><p>Blank, once the field was prefilled or edited, is sent as cleared (<span class="tt">null</span>); emitted as <span class="tt">"x-blankAs": "empty"</span>. Only a <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">Blankable</a></span> member can hold it. </p>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../df/d0b/blank__as_8hpp_source.html#l00017">17</a> of file <a class="el" href="../../df/d0b/blank__as_8hpp_source.html">blank_as.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/d0b/blank__as_8hpp_source.html#l00032">32</a> of file <a class="el" href="../../df/d0b/blank__as_8hpp_source.html">blank_as.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="a7f7c87df82d921797df6061314f523ca" name="a7f7c87df82d921797df6061314f523ca"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7f7c87df82d921797df6061314f523ca">&#9670;&#160;</a></span>isBlankable</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename T&gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::forms::isBlankable = detail::IsBlankable&lt;std::remove_cvref_t&lt;T&gt;&gt;::value</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p><span class="tt">true</span> when <span class="tt">T</span> (cvref-stripped) is a <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">morph::forms::Blankable</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../df/d0b/blank__as_8hpp_source.html#l00139">139</a> of file <a class="el" href="../../df/d0b/blank__as_8hpp_source.html">blank_as.hpp</a>.</p>
 
 </div>
 </div>

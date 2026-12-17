@@ -174,9 +174,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a9631da126e1ad7681839e7e459a0e468" id="r_a9631da126e1ad7681839e7e459a0e468"><td class="memItemLeft"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html">reactive::Computed</a>&lt; bool &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a9631da126e1ad7681839e7e459a0e468">required</a> () const noexcept</td></tr>
 <tr class="memdesc:a9631da126e1ad7681839e7e459a0e468"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the field must be filled: <span class="tt"><a class="el" href="#a9631da126e1ad7681839e7e459a0e468" title="Whether the field must be filled: required, or a requiredWhen naming it that is True.">required</a></span>, or a <span class="tt"><a class="el" href="../../d4/d11/forms_8hpp.html#a47ff330bcc91279ef1943b194d1ca643" title="Builds a RequiredWhen&lt;V, A, Cond&gt; rule: field becomes required exactly when when holds.">requiredWhen</a></span> naming it that is True.  <br /></td></tr>
 <tr class="memitem:a917e492d410dcca26ecfd16246f4b56b" id="r_a917e492d410dcca26ecfd16246f4b56b"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a917e492d410dcca26ecfd16246f4b56b">blank</a> () const</td></tr>
-<tr class="memdesc:a917e492d410dcca26ecfd16246f4b56b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether nothing is entered: a blank draft, an Object whose members are all blank, a collection with no rows that was never engaged. Tracked.  <br /></td></tr>
-<tr class="memitem:a499463af96ab28f089a8a11668389857" id="r_a499463af96ab28f089a8a11668389857"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a499463af96ab28f089a8a11668389857">sendsEmpty</a> () const</td></tr>
-<tr class="memdesc:a499463af96ab28f089a8a11668389857"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the field, while blank, is sent as <span class="tt">""</span> rather than left out: an optional <span class="tt">x-blankAs: empty</span> string that was filled once. The same at the top level, in an object and in a collection row. Tracked.  <br /></td></tr>
+<tr class="memdesc:a917e492d410dcca26ecfd16246f4b56b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether nothing is entered or sent: a blank draft, an Object whose members are all blank and none of them cleared (<span class="tt"><a class="el" href="#ac50f83d649b0c8054fdb05718e040206" title="Whether the field is cleared: an optional x-blankAs: empty string, blank now and filled once (typed i...">sendsCleared</a></span>), a collection with no rows that was never engaged. Tracked.  <br /></td></tr>
+<tr class="memitem:ac50f83d649b0c8054fdb05718e040206" id="r_ac50f83d649b0c8054fdb05718e040206"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ac50f83d649b0c8054fdb05718e040206">sendsCleared</a> () const</td></tr>
+<tr class="memdesc:ac50f83d649b0c8054fdb05718e040206"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the field is cleared: an optional <span class="tt">x-blankAs: empty</span> string, blank now and filled once (typed into, or loaded with a string or <span class="tt">null</span>), which is sent as <span class="tt">null</span> rather than left out. The same at the top level, in an object and in a collection row. Tracked.  <br /></td></tr>
 <tr class="memitem:a051db3d93842ecd9dc38c06747f929fe" id="r_a051db3d93842ecd9dc38c06747f929fe"><td class="memItemLeft"><a class="el" href="../../d4/d24/structmorph_1_1forms_1_1RuleOperand.html">RuleOperand</a>&#160;</td><td class="memItemRight"><a class="el" href="#a051db3d93842ecd9dc38c06747f929fe">ruleOperand</a> () const</td></tr>
 <tr class="memdesc:a051db3d93842ecd9dc38c06747f929fe"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a rule sees of this field. Tracked.  <br /></td></tr>
 <tr class="memitem:a286720a0eeb4ca7ee5f9bd37bdae4eaf" id="r_a286720a0eeb4ca7ee5f9bd37bdae4eaf"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d5/de9/structmorph_1_1forms_1_1ChoiceOption.html">ChoiceOption</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a286720a0eeb4ca7ee5f9bd37bdae4eaf">options</a> () const</td></tr>
@@ -835,13 +835,13 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Whether nothing is entered: a blank draft, an Object whose members are all blank, a collection with no rows that was never engaged. Tracked. </p>
+<p>Whether nothing is entered or sent: a blank draft, an Object whose members are all blank and none of them cleared (<span class="tt"><a class="el" href="#ac50f83d649b0c8054fdb05718e040206" title="Whether the field is cleared: an optional x-blankAs: empty string, blank now and filled once (typed i...">sendsCleared</a></span>), a collection with no rows that was never engaged. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when blank. </dd></dl>
 
 </div>
 </div>
-<a id="a499463af96ab28f089a8a11668389857" name="a499463af96ab28f089a8a11668389857"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a499463af96ab28f089a8a11668389857">&#9670;&#160;</a></span>sendsEmpty()</h2>
+<a id="ac50f83d649b0c8054fdb05718e040206" name="ac50f83d649b0c8054fdb05718e040206"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac50f83d649b0c8054fdb05718e040206">&#9670;&#160;</a></span>sendsCleared()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -850,7 +850,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">bool morph::forms::FieldState::sendsEmpty </td>
+          <td class="memname">bool morph::forms::FieldState::sendsCleared </td>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td> const</td>
@@ -863,8 +863,8 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Whether the field, while blank, is sent as <span class="tt">""</span> rather than left out: an optional <span class="tt">x-blankAs: empty</span> string that was filled once. The same at the top level, in an object and in a collection row. Tracked. </p>
-<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when a blank draft is sent as <span class="tt">""</span>. </dd></dl>
+<p>Whether the field is cleared: an optional <span class="tt">x-blankAs: empty</span> string, blank now and filled once (typed into, or loaded with a string or <span class="tt">null</span>), which is sent as <span class="tt">null</span> rather than left out. The same at the top level, in an object and in a collection row. Tracked. </p>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when a blank draft is sent as <span class="tt">null</span>. </dd></dl>
 
 </div>
 </div>
@@ -922,7 +922,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>The selectable options: an Enum's from the schema, a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s as last fetched for its current parents, less those <span class="tt"><a class="el" href="#a312becd4376af5c5e455009fc3e0f1f5" title="Narrows the options options() offers to those whose value is listed: a grid column&#39;s options overlay ...">narrowOptions</a></span> leaves out. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The options; empty for every other kind, and for a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a> with nothing fetched. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00364">364</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00365">365</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -982,7 +982,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00373">373</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00374">374</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1012,7 +1012,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>Whether a <a class="el" href="../../df/d65/structmorph_1_1forms_1_1Choice.html" title="An optionally-empty value selected from options served by another action.">Choice</a>'s options request is in flight. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while fetching. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00387">387</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00388">388</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1067,7 +1067,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>An Object's members, in <span class="tt">x-order</span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The members; empty for every other kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00396">396</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00397">397</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1131,7 +1131,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <p>A collection's rows, in order. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The rows; empty for every other kind. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00405">405</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00406">406</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
@@ -1212,7 +1212,7 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00419">419</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d9b/form__session_8hpp_source.html#l00420">420</a> of file <a class="el" href="../../dd/d9b/form__session_8hpp_source.html">form_session.hpp</a>.</p>
 
 </div>
 </div>
