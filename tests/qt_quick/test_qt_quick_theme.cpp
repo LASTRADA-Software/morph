@@ -2292,6 +2292,10 @@ namespace {
 /// An installed family with an upright face at the normal weight and one at a bold weight: a strong font asked of it
 /// is drawn heavier than a normal one. A family with a single face snaps every weight to it, so the first family
 /// alphabetically, which a CI image may give only a regular face, cannot show a weight at all.
+///
+/// Empty when no family is installed: on Windows the offscreen platform reads its fonts from a directory of the Qt
+/// installation (or `QT_QPA_FONTDIR`), which Qt ships empty, rather than from the system, while on Linux it asks
+/// fontconfig.
 QString familyWithBoldFace() {
     for (QString const& family : QFontDatabase::families()) {
         bool regular = false;
@@ -2308,15 +2312,18 @@ QString familyWithBoldFace() {
             return family;
         }
     }
-    return QFontDatabase::families().first();
+    return QFontDatabase::families().value(0);
 }
 
-/// A theme that names a font family, so the body font is built from the body size rather than taken from the
-/// platform: a body of 13 px, a touch text size of 14 px, and a button weight apart from the strong one.
+/// A theme that sets the body size, and names a font family where one is installed, so the body font is built from
+/// that size rather than taken from the platform: a body of 13 px, a touch text size of 14 px, and a button weight
+/// apart from the strong one.
 ui::ThemeValues touchTextTheme(double touchTextSize) {
-    std::string document = R"({"font": {"family": {"$type": "fontFamily", "$value": ")";
-    document += familyWithBoldFace().toStdString();
-    document += R"("},
+    std::string document = R"({"font": {)";
+    if (QString const family = familyWithBoldFace(); !family.isEmpty()) {
+        document += R"("family": {"$type": "fontFamily", "$value": ")" + family.toStdString() + R"("},)";
+    }
+    document += R"(
         "size": {"$type": "dimension", "body": {"$value": {"value": 13, "unit": "px"}}},
         "weight": {"button": {"$type": "fontWeight", "$value": 600}}},
       "control": {"$type": "dimension", "touchTextSize": {"$value": {"value": )";
@@ -2458,6 +2465,10 @@ TEST_CASE("qt_quick theme: a control's own text takes the touch text size while 
         CHECK(fontOfItem(*segments.at(1)).second > fontOfItem(*segments.at(0)).second);
     }
     SECTION("not compact") {
+        // Set rather than taken from the window's width: the width class counts body characters, and with no font
+        // installed each is so wide that this window is compact.
+        theme.setProperty("touchTargets", false);
+        scene.settle();
         CHECK(sizes() == std::vector<int>(8, 13));
         CHECK(fontOfItem(buttonOf(*controls.primary)).second == theme.property("buttonFont").value<QFont>().weight());
     }
