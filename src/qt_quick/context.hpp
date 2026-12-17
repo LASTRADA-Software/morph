@@ -7,6 +7,7 @@
 #include <QQuickItem>
 #include <QString>
 #include <QVariantMap>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <memory>
@@ -152,6 +153,13 @@ public:
     /// Runs once, before the next frame, what a burst of changes asks of a container or a table.
     [[nodiscard]] Settler& settler() const noexcept { return *_settler; }
 
+    /// What C++ did to the context's items since it was made, for the tests that hold the cost of a change.
+    struct Counts {
+        std::size_t writes = 0;  ///< Properties written: a value the item already held is none.
+    };
+    /// The counts.
+    [[nodiscard]] Counts& counts() noexcept { return _counts; }
+
     /// Every live context, in creation order: what a test's `findWidget` reads.
     [[nodiscard]] static std::vector<Context*> const& all() noexcept;
 
@@ -162,6 +170,7 @@ private:
     void report(std::string name, std::string reason) const;
 
     QQmlEngine* _engine;
+    Counts _counts;
     BackendOptions _options;
     // Declared before the roots, whose widgets leave the index as they go: the roots are destroyed first.
     WidgetIndex _widgets;

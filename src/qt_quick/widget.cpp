@@ -101,6 +101,10 @@ ItemBase::ItemBase(Context& context, QString const& type, ContainerCore& contain
 
 ItemBase::~ItemBase() {
     _relay->kill();
+    if (_item != nullptr) {
+        // What was asked for it calls this widget.
+        _context->settler().forget(*_item);
+    }
     _context->widgets().remove(*this);
     if (_container != nullptr) {
         _container->release(*this);
@@ -135,6 +139,7 @@ void ItemBase::write(char const* name, QVariant const& value) const {
         return;
     }
     if (_item->property(name) != value) {
+        ++_context->counts().writes;
         _item->setProperty(name, value);
     }
 }

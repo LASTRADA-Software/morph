@@ -286,9 +286,21 @@ columns: while they are wider than the table by 1 px or more it scrolls sideways
 otherwise it takes no drag or wheel event, and it never takes a vertical one. The rows' own vertical `Flickable`
 (`flick`) is, virtualized, what the header leaves of the table's height, and otherwise its rows' height. A content or stretch column's width is cached per column rather than recomputed
 by rescanning every row on every change (`columnCache`; a stretch column also keeps its least width in `leastCache`,
-which is read in the same way and written outside the `widths` binding, so no binding loop forms): a cell growing only raises its column's cached width; a cell shrinking, a row
-leaving, or a cell's visibility flipping rescans that one column, since the cache alone cannot tell whether the row
-that set its current maximum is still contributing. A cell's natural width is its `widthFreeNatural` where it gives one
+which is read in the same way). The caches are written by the table's settle alone (`settleColumns`), never inside the
+`widths` binding that reads them, so no binding loop forms: a cell growing only raises its column's cached width; a cell
+shrinking, a row leaving, or a cell's visibility flipping rescans that column, at most once a settle however many of its
+cells changed, since the cache alone cannot tell whether the row that set its current maximum is still contributing.
+
+A table asks for a settle (**Settling**, the `Tables` stage) whenever a row comes, goes, moves, is shown or hidden, is
+told its spans, or a cell changes a width, and the settle does once, for every change since the last, what reads all the
+rows: the stripes, the coverage of spans, the column widths, and the counts the select-all box reads (`shownCount`,
+`selectedShown`). A change of the rows must never read every row by itself: adding, removing or moving `n` rows in one
+burst is linear in the rows, not `n` times the rows. A row's loads, accents and marks are kept in C++ and each map is
+written to QML once a settle. A row asks for its own settle (`Layouts`) to place its cells; a cell just adopted is given
+its column's width at once (`seat`). What is state and no layout changes at once, without a settle: a row's `selected`
+is written when the selection is set and when the row is told its key, heading or summary, and only that row is then
+asked. A table over a source places its rows with the mount's pass instead, and its columns' widths are the mount's.
+ A cell's natural width is its `widthFreeNatural` where it gives one
 (a table's and a wrapping run's are rounded up to whole pixels), else its `implicitWidth`, and its least width its `shrinkWidth` within the natural width.
 A virtualized table reads its realized rows, and both caches only grow. `MorphWidget.widthFreeNatural` (default -1,
 unknown) is what a widget asks for however wide it is laid out, for a widget whose `implicitWidth` follows the width it
@@ -300,8 +312,10 @@ its own result back to its parent's columns. A cell reports a change of its widt
 `measuredIndex`, which the table's row sets as it adopts the cell. `MorphTableRow.place` is re-entry-safe: placing a
 cell can change its implicit width, which reports to the table and changes `widths` while `place` is still running, so a
 call made then only asks for another pass, which the outer call makes with `widths` read afresh, at most three in one
-call stack (`placePasses` counts them in tests); a row still unsettled after that places once more from the event loop. Either way, every row still places its cells again once a
-column's width actually changes, since a widened column's cells all need their new x/width. A table is a Tab stop
+call stack (`placePasses` counts them in tests); a row still unsettled after that asks for another settle. Either way, every row still places its cells again once a
+column's width actually changes, since a widened column's cells all need their new x/width.
+
+A table is a Tab stop
 (`activeFocusOnTab`) that hands the focus on to its current row, or the first; the focused row is the current one,
 which its background draws and assistive technology announces with `Accessible.selected`. A click makes its row
 current and focuses it, unless a control in a cell took the focus with the press; the `TapHandler` reports Ctrl and

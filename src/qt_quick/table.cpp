@@ -22,6 +22,7 @@
 #include <variant>
 
 #include "qt_quick/kinds.hpp"
+#include "qt_quick/settler.hpp"
 
 namespace morph::qt_quick::detail {
 
@@ -39,6 +40,8 @@ TableImpl::TableImpl(Context& context, ui::ContainerWidget* parent)
                  static_cast<std::size_t>(std::max<qlonglong>(0, map.value(QStringLiteral("count")).toLongLong())));
     });
     relay().on(QStringLiteral("selectAll"), [this](QVariant const&) { selectAll(); });
+    relay().on(QStringLiteral("unsettled"), [this](QVariant const&) { settleLater(); });
+    settleLater();
     // A copy of each handler below: it may destroy this table.
     relay().on(QStringLiteral("hscroll"), [this](QVariant const& payload) {
         QVariantMap const map = payload.toMap();
@@ -278,7 +281,7 @@ void TableImpl::setSelectionMode(ui::SelectionMode mode) {
 void TableImpl::setRowKey(ui::Widget& row, ui::Key const& key) {
     if (auto* const tableRow = dynamic_cast<TableRowImpl*>(&row)) {
         tableRow->setKey(key);
-        mark();
+        mark(*tableRow);
     }
 }
 
@@ -307,7 +310,7 @@ void TableImpl::setRowHeading(ui::Widget& row) {
         throw std::logic_error{"morph::qt_quick: setRowHeading of a widget that is not this table's row"};
     }
     tableRow->write("heading", true);
-    mark();
+    mark(*tableRow);
 }
 
 void TableImpl::setRowSummary(ui::Widget& row) {
@@ -316,10 +319,10 @@ void TableImpl::setRowSummary(ui::Widget& row) {
         throw std::logic_error{"morph::qt_quick: setRowSummary of a widget that is not this table's row"};
     }
     tableRow->write("summary", true);
-    if (tableRow->key() && !std::ranges::contains(_summaryKeys, *tableRow->key())) {
-        _summaryKeys.push_back(*tableRow->key());
+    if (tableRow->key()) {
+        _summaryKeys.insert(*tableRow->key());
     }
-    mark();
+    mark(*tableRow);
 }
 
 void TableImpl::setRowSpans(ui::Widget& row, std::vector<ui::RowSpan> const& spans) {
@@ -332,7 +335,7 @@ void TableImpl::setRowSpans(ui::Widget& row, std::vector<ui::RowSpan> const& spa
     } else {
         _spans.insert_or_assign(tableRow, spans);
     }
-    planSpans(nullptr);
+    rowsChanged();
 }
 
 void TableImpl::setSelectColumn(bool shown) { write("selectColumn", shown); }
@@ -350,11 +353,12 @@ void TableImpl::setRowLabel(ui::Widget& row, std::string_view label) {
 void TableImpl::setSelection(std::vector<ui::Key> const& keys) {
     _viewExcept.reset();
     _requested = keys;
+    _requestedSet = {keys.begin(), keys.end()};
     mark();
 }
 
 void TableImpl::setSelectionView(std::vector<ui::Key> const& except) {
-    _viewExcept = except;
+    _viewExcept.emplace(except.begin(), except.end());
     mark();
 }
 
@@ -760,54 +764,53 @@ void TableImpl::scrolled(std::size_t first, std::size_t count) const {
     }
 }
 
-void TableImpl::adopted(ItemBase& child) {
-    static_cast<void>(child);
-    mark();
-    stripe(nullptr);
-    planSpans(nullptr);
-    // A newly-adopted row may be the table's first with columns already set (columns usually arrive before any
-    // row), or `setColumns` may not yet have run for every column at mount time -- either way, make sure the cache
-    // covers every column before anything reads `widths`. This is an explicit, outside-any-binding call: seeding
-    // lazily from inside the `widths` binding's own evaluation (cachedWidth) previously caused `widths` to be
-    // marked dirty and re-entered while still computing itself, as each row's adoption retriggered a seed.
+void TableImpl::settleLater() {
     if (item() != nullptr) {
-        QMetaObject::invokeMethod(item(), "seedMissingColumns", Qt::DirectConnection);
+        context().settler().ask(*item(), Settler::Stage::Tables, [this] { settle(); });
     }
 }
 
-void TableImpl::moved() {
-    stripe(nullptr);
-    planSpans(nullptr);
+void TableImpl::settle() {
+    if (std::exchange(_rowsChanged, false)) {
+        stripe();
+        planSpans();
+    }
+    call("settleNow");
 }
+
+void TableImpl::rowsChanged() {
+    _rowsChanged = true;
+    settleLater();
+}
+
+void TableImpl::adopted(ItemBase& child) {
+    if (child.item() != nullptr) {
+        context().settler().watch(*child.item());
+    }
+    rowsChanged();
+    call("recountLater");
+}
+
+void TableImpl::moved() { rowsChanged(); }
 
 void TableImpl::releasing(ItemBase& child) noexcept {
-    stripe(&child);
     _spans.erase(&child);
     _editors.remove(dynamic_cast<TableRowImpl const*>(&child));
-    planSpans(&child);
-    // `child`'s item is still parented into the QML body (ItemBase's own destructor calls release() -- which calls
-    // this -- before it hides and reparents the item away), so a QML-side rescan of body.children would still see
-    // it unless its own item is hidden first. Doing that here, directly, is simpler and safer than teaching the
-    // QML-side scan a second way to exclude a row, and a row headed for destruction needing no visible state is a
-    // narrower assumption than inventing a new cross-language exclusion parameter.
-    if (QQuickItem* const leavingItem = child.item(); leavingItem != nullptr) {
-        leavingItem->setVisible(false);
-    }
-    if (item() != nullptr) {
-        QMetaObject::invokeMethod(item(), "invalidateAllColumns", Qt::DirectConnection);
-    }
+    // The widget hides its item as it goes, which has the next settle count the rows again and rescan its cells'
+    // columns, as for any row that is hidden.
+    rowsChanged();
 }
 
 // Coverage follows the rows' order, so it is worked out here from the rows as they stand, whenever a row comes, goes,
 // moves or is told its spans, and never from a span alone.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): works out coverage in one pass in the rows' order: the spans carried from earlier rows decide what each next row covers
-void TableImpl::planSpans(ItemBase const* leaving) {
+void TableImpl::planSpans() {
     if (_spans.empty() && !_planned) {
         return;
     }
     std::vector<TableRowImpl*> rows;
     for (ItemBase* const child : children()) {
-        if (auto* const row = dynamic_cast<TableRowImpl*>(child); row != nullptr && child != leaving) {
+        if (auto* const row = dynamic_cast<TableRowImpl*>(child)) {
             rows.push_back(row);
         }
     }
@@ -879,17 +882,13 @@ void TableImpl::planSpans(ItemBase const* leaving) {
     }
 }
 
-void TableImpl::stripe(ItemBase const* leaving) const noexcept {
+void TableImpl::stripe() const {
     // Over a source a row is striped by its view row (`MorphTableRow.viewRow`), not by its place among the children.
     if (read("sourceRows").toBool()) {
         return;
     }
-    // Every child is a row, and one being adopted is still being made, so its type is not asked.
     bool alternate = false;
     for (ItemBase const* const child : children()) {
-        if (child == leaving) {
-            continue;
-        }
         child->write("alternate", alternate);
         alternate = !alternate;
     }
@@ -904,18 +903,25 @@ bool TableImpl::passive(ItemBase const& row) { return heading(row) || row.read("
 void TableImpl::mark() const {
     // Every child of a table is one of its rows; the mount makes nothing else in one.
     for (ItemBase const* const child : children()) {
-        auto const* const row = dynamic_cast<TableRowImpl const*>(child);
-        if (row == nullptr) {
-            continue;
+        if (auto const* const row = dynamic_cast<TableRowImpl const*>(child)) {
+            mark(*row);
         }
-        bool const selected = row->key() && !passive(*row) &&
-                              (_viewExcept ? !std::ranges::contains(*_viewExcept, *row->key())
-                                           : std::ranges::find(_requested, *row->key()) != _requested.end());
-        row->write("selected", selected);
     }
 }
 
+void TableImpl::mark(TableRowImpl const& row) const {
+    bool const selected = row.key() && !passive(row) &&
+                          (_viewExcept ? !_viewExcept->contains(*row.key()) : _requestedSet.contains(*row.key()));
+    row.write("selected", selected);
+}
+
 std::vector<ui::Key> TableImpl::existingSelection() const {
+    std::unordered_set<ui::Key> realized;
+    for (ItemBase const* const child : children()) {
+        if (auto const* const row = dynamic_cast<TableRowImpl const*>(child); row != nullptr && row->key()) {
+            realized.insert(*row->key());
+        }
+    }
     std::vector<ui::Key> keys;
     for (ui::Key const& key : _requested) {
         // Below a virtualized table's threshold (_existingKeys empty: mount.hpp never calls setExistingKeys
@@ -923,12 +929,7 @@ std::vector<ui::Key> TableImpl::existingSelection() const {
         // exactly right. Above it, a key can exist in the data with no realized row right now -- it is merely
         // dewindowed, not gone -- and must not be dropped from the selection just because its row is off-screen;
         // _existingKeys (the full key set, realized or not) is what tells the two cases apart.
-        bool const exists =
-            _existingKeys.contains(key) || std::ranges::any_of(children(), [&key](ItemBase const* child) {
-                auto const* const row = dynamic_cast<TableRowImpl const*>(child);
-                return row != nullptr && row->key() == key;
-            });
-        if (exists) {
+        if (_existingKeys.contains(key) || realized.contains(key)) {
             keys.push_back(key);
         }
     }
@@ -940,7 +941,7 @@ std::vector<ui::Key> TableImpl::rowKeys() const {
     if (!_existingOrder.empty()) {
         std::vector<ui::Key> keys;
         for (ui::Key const& key : _existingOrder) {
-            if (!std::ranges::contains(_summaryKeys, key)) {
+            if (!_summaryKeys.contains(key)) {
                 keys.push_back(key);
             }
         }
@@ -983,7 +984,7 @@ void TableImpl::tapped(TableRowImpl const& row, ui::RowClick click) {
     if (_viewExcept) {
         std::vector<ui::Key> marked;
         for (ui::Key const& held : rowKeys()) {
-            bool const out = std::ranges::contains(*_viewExcept, held);
+            bool const out = _viewExcept->contains(held);
             if (held == key ? out : !out) {
                 marked.push_back(held);
             }
@@ -1030,14 +1031,14 @@ void TableImpl::selectAll() {
         return;
     }
     std::vector<ui::Key> keys = rowKeys();
-    std::vector<ui::Key> const selected = existingSelection();
-    bool const every = std::ranges::all_of(
-        keys, [&selected](ui::Key const& key) { return std::ranges::find(selected, key) != selected.end(); });
+    // Each of these keys exists, so one that is requested is selected.
+    bool const every = std::ranges::all_of(keys, [this](ui::Key const& key) { return _requestedSet.contains(key); });
     select(every ? std::vector<ui::Key>{} : std::move(keys), ui::SelectionChange::Extend);
 }
 
 void TableImpl::select(std::vector<ui::Key> next, ui::SelectionChange change) {
     _requested = std::move(next);
+    _requestedSet = {_requested.begin(), _requested.end()};
     mark();
     if (_onSelectionChange) {
         // A copy: the handler may destroy this table.
@@ -1129,12 +1130,16 @@ void TableRowImpl::adopted(ItemBase& child) {
         return;
     }
     int const columnIndex = static_cast<int>(children().size()) - 1;
+    bool const overSource = tableItem->property("sourceRows").toBool();
+    if (!overSource) {
+        call("seat", QVariant::fromValue(cell), columnIndex);
+    }
     // A cell reports a change of its least or width-free natural width itself, through these. Its column is read when
     // it reports: a table over a source moves a pooled cell to another column (`TableImpl::setCellColumn`).
     // A table over a source places each cell in a column of its own choosing (`setCellColumn`), whatever its place
     // among the row's children, so no cell is reported for a column before it has one.
     child.offer("measuredBy", QVariant::fromValue<QObject*>(tableItem));
-    child.offer("measuredIndex", tableItem->property("sourceRows").toBool() ? -1 : columnIndex);
+    child.offer("measuredIndex", overSource ? -1 : columnIndex);
     QObject::connect(cell, &QQuickItem::implicitWidthChanged, item(),
                      [tableRef = QPointer<QQuickItem>{tableItem}, cellRef = QPointer<QQuickItem>{cell}] {
                          if (tableRef != nullptr && cellRef != nullptr && cellRef->isVisible()) {
@@ -1143,22 +1148,18 @@ void TableRowImpl::adopted(ItemBase& child) {
                                                        Q_ARG(QVariant, QVariant::fromValue(cellRef.data())));
                          }
                      });
-    // A cell's visibility flipping can only be resolved by rescanning its own column: becoming hidden may drop
-    // today's widest cell, becoming visible may introduce a wider one. Rescans only this one column, not every
-    // column via invalidateAllColumns: every cell in the table carries this connection, so a full-table sweep here
-    // costs O(rows) per cell whose visibility ever changes during mount, compounding into O(rows^2) overall.
+    // A cell's visibility flipping can only be resolved by rescanning its own column, with the next settle.
     QObject::connect(cell, &QQuickItem::visibleChanged, item(),
                      [tableRef = QPointer<QQuickItem>{tableItem}, cellRef = QPointer<QQuickItem>{cell}] {
                          if (tableRef != nullptr && cellRef != nullptr) {
-                             QMetaObject::invokeMethod(tableRef, "rescanColumn", Qt::DirectConnection,
+                             QMetaObject::invokeMethod(tableRef, "columnStale", Qt::DirectConnection,
                                                        Q_ARG(int, cellRef->property("measuredIndex").toInt()));
                          }
                      });
 }
 
-// A row's cells are bound one by one, each calling one of the three setters below, and each write hands the row's
-// whole map to QML, which converts it to a JavaScript object: a write per cell makes a pass over a wide row cost
-// the square of its columns. A cell whose entry does not change writes nothing.
+// A row's cells are bound one by one, each calling one of the three setters below. A cell whose entry does not change
+// asks for no write.
 namespace {
 
 /// Sets or clears one column's entry in a row's map.
@@ -1180,10 +1181,20 @@ bool setEntry(QVariantMap& map, QString const& key, QVariant const& entry) {
 
 }  // namespace
 
+void TableRowImpl::writeCellsLater() {
+    if (item() != nullptr) {
+        context().settler().ask(*item(), Settler::Stage::Tables, [this] {
+            write("cellLoads", _loads);
+            write("cellAccents", _accents);
+            write("cellMarks", _marks);
+        });
+    }
+}
+
 void TableRowImpl::setLoad(std::size_t column, ui::CellLoad load) {
     if (setEntry(_loads, QString::number(column),
                  load == ui::CellLoad::Loaded ? QVariant{} : QVariant{static_cast<int>(load)})) {
-        write("cellLoads", _loads);
+        writeCellsLater();
     }
 }
 
@@ -1195,7 +1206,7 @@ void TableRowImpl::setAccent(std::size_t column, ui::CellAccent const& accent) {
                             {QStringLiteral("invalid"), accent.invalid}};
     }
     if (setEntry(_accents, QString::number(column), entry)) {
-        write("cellAccents", _accents);
+        writeCellsLater();
     }
 }
 
@@ -1209,7 +1220,7 @@ void TableRowImpl::setMarks(std::size_t column, ui::CellMarks const& marks) {
                             {QStringLiteral("muted"), marks.muted}};
     }
     if (setEntry(_marks, QString::number(column), entry)) {
-        write("cellMarks", _marks);
+        writeCellsLater();
     }
 }
 
