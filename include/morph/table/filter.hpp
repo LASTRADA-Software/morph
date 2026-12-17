@@ -629,6 +629,33 @@ public:
         return out;
     }
 
+    /// @brief The columns whose keys evaluation reads, with the parts of them it reads: a text entry reads the fold,
+    ///        or the text itself when it is case-sensitive, and `isEmpty` and `notEmpty` read no part.
+    /// @return One entry a column, ascending.
+    [[nodiscard]] std::vector<ColumnKeys> keysUsed() const {
+        std::vector<ColumnKeys> out;
+        for (auto const column : columnsUsed()) {
+            out.push_back({.column = column, .parts = {}});
+        }
+        auto const note = [&out](Column const& filter) {
+            auto const found = std::ranges::lower_bound(out, filter.column, {}, &ColumnKeys::column);
+            auto const read = [&parts = found->parts](std::vector<Entry> const& entries) {
+                for (auto const& entry : entries) {
+                    if (entry.op != Op::IsEmpty && entry.op != Op::NotEmpty) {
+                        (entry.caseSensitive ? parts.raw : parts.folded) = true;
+                    }
+                }
+            };
+            read(filter.include);
+            read(filter.exclude);
+        };
+        std::ranges::for_each(_columns, note);
+        for (auto const& group : _groups) {
+            std::ranges::for_each(group.columns, note);
+        }
+        return out;
+    }
+
     /// @brief The compiled column filters, in evaluation order.
     /// @return The filters.
     [[nodiscard]] std::span<Column const> columns() const noexcept { return _columns; }
@@ -934,7 +961,8 @@ public:
     /// @brief What the whole filter says of a row: `No` when any column filter
     ///        or group says `No`, otherwise `Unknown` when any says `Unknown`,
     ///        otherwise `Yes`.
-    /// @param keys Key columns by column index; every index in `columnsUsed()` must be non-null.
+    /// @param keys Key columns by column index; every column `keysUsed()` names must be
+    ///             non-null and hold the parts it names.
     /// @param row  The row.
     /// @return The row's answer.
     [[nodiscard]] Match evaluateRow(std::span<KeyColumn const* const> keys, std::uint32_t row) const {
@@ -1699,7 +1727,7 @@ public:
     /// @brief Prepares to filter @p candidates.
     /// @param filter     The compiled filter; must outlive the run.
     /// @param keys       Key columns by column index; every index in
-    ///                   `filter.columnsUsed()` must be non-null and outlive the run.
+    ///                   `filter.keysUsed()` must be non-null, hold the parts it names and outlive the run.
     /// @param candidates The rows to filter, in the order to keep.
     FilterRun(CompiledFilter const& filter, std::vector<KeyColumn const*> keys, std::vector<std::uint32_t> candidates)
         : _filter{&filter},

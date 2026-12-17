@@ -319,12 +319,14 @@ TEST_CASE("distinct: the engine reuses the keys it holds", "[table][distinct]") 
     auto const collator = std::make_shared<CountingCollator>();
     Engine engine{source, EngineOptions{.services = Services{.collator = collator}}};
     REQUIRE(engine.setSort({SortKey{.column = "status"}}));
-    REQUIRE(engine.stats().keyBuilds == 1);  // a sanity check of the setup; the fold count below is the test
+    REQUIRE(engine.stats().keyBuilds == 1);  // a sanity check of the setup; the fold counts below are the test
+    // A sort keeps no fold, so the first list makes the column's and the engine keeps them.
+    REQUIRE(engine.distinctValues({.column = "status"}));
     auto const foldsBefore = collator->folds.load();
     auto const values = engine.distinctValues({.column = "status"});
     REQUIRE(values);
     CHECK(engine.stats().keyBuilds == 1);
-    CHECK(collator->folds.load() == foldsBefore);  // the engine's status keys, not a second build
+    CHECK(collator->folds.load() == foldsBefore);  // the engine's status keys, not another build
     ApplyOptions options;
     options.services.collator = collator;
     CHECK(*values == *distinctValues(*source, {}, {.column = "status"}, options));
