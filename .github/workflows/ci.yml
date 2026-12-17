@@ -380,10 +380,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          if ! docker pull --quiet "$IMAGE"; then
-            echo "::error title=shared CI image::cannot pull ${IMAGE}. It is a private package: its 'Manage Actions access' must list this repository, and a pull request from a fork cannot read it."
-            exit 1
-          fi
+          bash scripts/ci_pull_image.sh "$IMAGE"
           docker run -d --init --name ci-image \
             --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
@@ -566,10 +563,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          if ! docker pull --quiet "$IMAGE"; then
-            echo "::error title=shared CI image::cannot pull ${IMAGE}. It is a private package: its 'Manage Actions access' must list this repository, and a pull request from a fork cannot read it."
-            exit 1
-          fi
+          bash scripts/ci_pull_image.sh "$IMAGE"
           docker run -d --init --name ci-image \
             --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
@@ -682,10 +676,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          if ! docker pull --quiet "$IMAGE"; then
-            echo "::error title=shared CI image::cannot pull ${IMAGE}. It is a private package: its 'Manage Actions access' must list this repository, and a pull request from a fork cannot read it."
-            exit 1
-          fi
+          bash scripts/ci_pull_image.sh "$IMAGE"
           docker run -d --init --name ci-image \
             --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
