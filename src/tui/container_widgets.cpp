@@ -89,14 +89,23 @@ void StackImpl::setJustify(ui::Justify justify) {
 }
 
 void StackImpl::setColumnLayout(std::vector<int> extents, int gap, std::vector<CellPlace> places) {
+    // The table sets this as it draws, every frame, so only another layout drops the kept measures.
+    if (extents != _extents || gap != _extentGap) {
+        context().sizesChanged();
+    }
     _extents = std::move(extents);
     _extentGap = gap;
     _places = std::move(places);
 }
 
-void StackImpl::setCellSlots(std::vector<CellSlot> slots) { _slots = std::move(slots); }
+void StackImpl::setCellSlots(std::vector<CellSlot> slots) {
+    if (slots != _slots) {
+        context().sizesChanged();
+    }
+    _slots = std::move(slots);
+}
 
-::core::tui::Size StackImpl::naturalSize() const {
+::core::tui::Size StackImpl::measureNatural() const {
     auto const inner = innerNaturalSize();
     return {.width = inner.width + leadingColumns() + _paddingColumns, .height = inner.height + (2 * _paddingRows)};
 }
@@ -160,7 +169,7 @@ void StackImpl::setCellSlots(std::vector<CellSlot> slots) { _slots = std::move(s
                                          : ::core::tui::Size{.width = natural.width, .height = columns};
 }
 
-int StackImpl::contentMinimumWidth() const {
+int StackImpl::measureContentMinimum() const {
     if (!_extents.empty() || !_slots.empty()) {
         return 0;
     }
@@ -278,7 +287,7 @@ void StackImpl::paint(::core::tui::Canvas& canvas) {
     }
 }
 
-::core::tui::Size ScrollImpl::naturalSize() const { return stackNaturalSize(children(), _scroller.axis(), 0); }
+::core::tui::Size ScrollImpl::measureNatural() const { return stackNaturalSize(children(), _scroller.axis(), 0); }
 
 std::vector<::core::tui::Rect> ScrollImpl::childAreas(::core::tui::Size size) const {
     return _scroller.childAreas(*this, size);
@@ -294,7 +303,7 @@ bool ScrollImpl::wheel(int delta) { return _scroller.wheel(*this, delta); }
 
 void PopoverImpl::setOpen(bool open) { applyVisible(open); }
 
-::core::tui::Size PopoverImpl::naturalSize() const { return stackNaturalSize(children(), ui::Axis::Vertical, 0); }
+::core::tui::Size PopoverImpl::measureNatural() const { return stackNaturalSize(children(), ui::Axis::Vertical, 0); }
 
 std::vector<::core::tui::Rect> PopoverImpl::childAreas(::core::tui::Size size) const {
     return stackAreas(children(), {.x = 0, .y = 0, .width = size.width, .height = size.height},
@@ -303,7 +312,7 @@ std::vector<::core::tui::Rect> PopoverImpl::childAreas(::core::tui::Size size) c
 
 void PopoverImpl::paint(::core::tui::Canvas& canvas) { placeChildren(childAreas(canvas.size())); }
 
-::core::tui::Size SlotImpl::naturalSize() const { return stackNaturalSize(children(), ui::Axis::Vertical, 0); }
+::core::tui::Size SlotImpl::measureNatural() const { return stackNaturalSize(children(), ui::Axis::Vertical, 0); }
 
 ::core::tui::Size SlotImpl::contentInsets() const {
     return container() != nullptr ? container()->pageInsets() : ::core::tui::Size{};
@@ -462,7 +471,7 @@ layout::GridPlan GridImpl::planOf(std::span<WidgetBase* const> shown, int width)
                            : layout::planGrid(trackItems(shown), cellsOf(shown), track, _rowGap);
 }
 
-::core::tui::Size GridImpl::naturalSize() const {
+::core::tui::Size GridImpl::measureNatural() const {
     auto const shown = shownChildren();
     if (shown.empty()) {
         return {.width = 0, .height = 0};
@@ -615,7 +624,7 @@ void PanelImpl::syncChildren() {
     followDialogs(shared);
 }
 
-::core::tui::Size PanelImpl::naturalSize() const {
+::core::tui::Size PanelImpl::measureNatural() const {
     int const headerHeight = (_header != nullptr && _header->shown()) ? requestedSize(*_header).height : 0;
     int const headerWidth = (_header != nullptr && _header->shown()) ? requestedSize(*_header).width : 0;
     if (_collapsed) {
@@ -626,7 +635,7 @@ void PanelImpl::syncChildren() {
             .height = inner.height + (2 * _paddingRows) + 2 + headerHeight};
 }
 
-int PanelImpl::contentMinimumWidth() const {
+int PanelImpl::measureContentMinimum() const {
     if (_collapsed) {
         return 0;
     }
@@ -1064,7 +1073,7 @@ std::pair<int, int> OverlayCore::dismissCells() const {
     return {2, closeControlWidth()};
 }
 
-::core::tui::Size FooterImpl::naturalSize() const { return stackNaturalSize(children(), ui::Axis::Horizontal, 1); }
+::core::tui::Size FooterImpl::measureNatural() const { return stackNaturalSize(children(), ui::Axis::Horizontal, 1); }
 
 std::vector<::core::tui::Rect> FooterImpl::childAreas(::core::tui::Size size) const {
     ::core::tui::Size const natural = naturalSize();
@@ -1489,7 +1498,7 @@ std::optional<std::size_t> TreeImpl::focusedIndex() const {
     return _focused ? ui::treeIndexOf(_rows, *_focused) : std::nullopt;
 }
 
-::core::tui::Size TreeImpl::naturalSize() const {
+::core::tui::Size TreeImpl::measureNatural() const {
     auto size = stackNaturalSize(children(), ui::Axis::Vertical, 0);
     int widest = 2;
     for (ui::TreeRow const& row : _rows) {

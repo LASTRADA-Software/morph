@@ -61,12 +61,14 @@ public:
     /// its slot whatever the others, and a child with no slot, or one of width 0, is given no area. An empty list
     /// returns the row to `setColumnLayout`'s extents.
     void setCellSlots(std::vector<CellSlot> slots);
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
-    /// Along a row the shown children's content minimums with the gaps and the padding, across a column the largest
-    /// with the padding; zero while no child has a content minimum, and for a table row, which its table places.
-    [[nodiscard]] int contentMinimumWidth() const override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
+    /// Along a row the shown children's content minimums with the gaps and the padding, across a column the largest
+    /// with the padding; zero while no child has a content minimum, and for a table row, which its table places.
+    [[nodiscard]] int measureContentMinimum() const override;
 
 private:
     /// The shown children's places along their lines when the row is @p width cells wide, and each line's height.
@@ -121,11 +123,11 @@ public:
     /// Throws std::logic_error when @p child is not one of this grid's children.
     void setSpan(ui::Widget& child, int span) override;
     void setAlign(ui::Align align) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     void paint(::core::tui::Canvas& canvas) override;
 
 protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
     void childForgotten(WidgetBase& child) override;
 
 private:
@@ -165,9 +167,6 @@ public:
     void setCollapsible(bool collapsible) override;
     void setCollapsed(bool collapsed) override;
     void setOnToggle(std::function<void(bool)> onToggle) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
-    /// The widest content minimum of the body, with the padding and the frame; zero while the body has none.
-    [[nodiscard]] int contentMinimumWidth() const override;
     [[nodiscard]] bool wantsFocus() const override { return _collapsible; }
     [[nodiscard]] bool focusesOnPress() const override { return false; }
     [[nodiscard]] std::string probeText() const override { return _title; }
@@ -183,6 +182,9 @@ public:
     void click(::core::tui::Point cell) override;
 
 protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
+    /// The widest content minimum of the body, with the padding and the frame; zero while the body has none.
+    [[nodiscard]] int measureContentMinimum() const override;
     void childAttached(WidgetBase& child) override;
     void childForgotten(WidgetBase& child) override;
 
@@ -272,13 +274,15 @@ private:
 class ScrollImpl final : public TuiContainer<ui::ScrollWidget> {
 public:
     ScrollImpl(Context& context, ui::Axis axis) : TuiContainer{context}, _scroller{axis} { adopt(makeView(*this)); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     [[nodiscard]] bool wantsFocus() const override;
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     [[nodiscard]] bool wheel(int delta) override;
     void revealFocusedRow(int row) override { _scroller.revealRow(*this, row); }
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     ScrollViewport _scroller;
@@ -295,7 +299,6 @@ class SlotImpl final : public TuiContainer<ui::SlotWidget> {
 public:
     explicit SlotImpl(Context& context) : TuiContainer{context} { adopt(makeView(*this)); }
     void setScrollable(bool scrollable) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     [[nodiscard]] bool wantsFocus() const override;
     /// A tab page pads its own content by its tabs node's page inset; any other slot by nothing.
@@ -305,6 +308,9 @@ public:
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     [[nodiscard]] bool wheel(int delta) override;
     void revealFocusedRow(int row) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     // Whether the slot scrolls when it is @p height tall: scrollable, and its content does not fit: a child that
@@ -331,9 +337,11 @@ public:
     /// The width is the parent's: a row of the terminal's column has no narrower box to draw in.
     void setWidth(int units) override { static_cast<void>(units); }
     void setOnDismiss(ui::Action onDismiss) override { _onDismiss = std::move(onDismiss); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     ui::Action _onDismiss;
@@ -459,9 +467,11 @@ class FooterImpl final : public TuiContainer<ui::SlotWidget> {
 public:
     explicit FooterImpl(Context& context) : TuiContainer{context} { adopt(makeView(*this)); }
     void setScrollable(bool scrollable) override { static_cast<void>(scrollable); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 };
 
 /// The footer of a dialog or drawer, made the first time it is asked for, and kept after the overlay's content:
@@ -501,7 +511,6 @@ public:
         _overlay.setFooter(dynamic_cast<WidgetBase const*>(&footer));
         return footer;
     }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override { return {.width = 0, .height = 0}; }
     [[nodiscard]] std::string probeText() const override { return _overlay.title(); }
     [[nodiscard]] ::core::tui::Component& host() override { return _overlay.frame(); }
     [[nodiscard]] bool letsChildrenAct() const override { return _overlay.isOpen(); }
@@ -510,6 +519,9 @@ public:
     }
     [[nodiscard]] OverlayCore* overlay() override { return &_overlay; }
     [[nodiscard]] bool isOpen() const noexcept { return _overlay.isOpen(); }
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override { return {.width = 0, .height = 0}; }
 
 private:
     OverlayCore _overlay;
@@ -539,7 +551,6 @@ public:
     void setFooterNote(std::string_view note) override { _overlay.setFooterNote(note); }
     void setCloseButton(bool shown) override { _overlay.setCloseButton(shown); }
     [[nodiscard]] ui::ContainerWidget& footer() override { return _footer.of(*this); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override { return {.width = 0, .height = 0}; }
     [[nodiscard]] std::string probeText() const override { return _overlay.title(); }
     [[nodiscard]] ::core::tui::Component& host() override { return _overlay.frame(); }
     [[nodiscard]] bool letsChildrenAct() const override { return _overlay.isOpen(); }
@@ -548,6 +559,9 @@ public:
     }
     [[nodiscard]] OverlayCore* overlay() override { return &_overlay; }
     [[nodiscard]] bool isOpen() const noexcept { return _overlay.isOpen(); }
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override { return {.width = 0, .height = 0}; }
 
 private:
     OverlayCore _overlay;
@@ -579,13 +593,15 @@ public:
     [[nodiscard]] bool placementStale() const override { return _overlay.isOpen() && anchorRect() != _placedBy; }
     /// The widget it rings now, or null.
     [[nodiscard]] WidgetBase const* ringed() const noexcept { return _ringed; }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override { return {.width = 0, .height = 0}; }
     [[nodiscard]] ::core::tui::Component& host() override { return _overlay.frame(); }
     [[nodiscard]] bool letsChildrenAct() const override { return _overlay.isOpen(); }
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override {
         return _overlay.childAreas(size);
     }
     [[nodiscard]] OverlayCore* overlay() override { return &_overlay; }
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override { return {.width = 0, .height = 0}; }
 
 private:
     // Picks the target again: the first widget carrying the test id, in creation order, that is displayed and is not
@@ -621,7 +637,6 @@ public:
     void setOnMove(std::function<void(ui::Key, ui::Key, ui::DropPosition)> onMove) override {
         _onMove = std::move(onMove);
     }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
     [[nodiscard]] bool focusesOnPress() const override { return false; }
     [[nodiscard]] std::string probeText() const override { return _label; }
@@ -629,6 +644,9 @@ public:
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void click(::core::tui::Point cell) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     /// The columns a row's disclosure mark and the gap after it take, with its indent.

@@ -338,7 +338,7 @@ void ButtonImpl::click(::core::tui::Point cell) {
     activate();
 }
 
-::core::tui::Size ButtonImpl::naturalSize() const {
+::core::tui::Size ButtonImpl::measureNatural() const {
     if (_content != nullptr) {
         ::core::tui::Size const inner = requestedSize(*_content);
         return {.width = inner.width + 1, .height = std::max(1, inner.height)};
@@ -484,7 +484,7 @@ void BusyImpl::setLabel(std::string_view label) {
     refresh();
 }
 
-::core::tui::Size BusyImpl::naturalSize() const {
+::core::tui::Size BusyImpl::measureNatural() const {
     if (!_active) {
         return {.width = 0, .height = 0};
     }

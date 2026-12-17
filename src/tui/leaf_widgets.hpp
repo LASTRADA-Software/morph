@@ -94,19 +94,21 @@ public:
     void setMono(bool mono) override { static_cast<void>(mono); }
     /// A weight of 600 or more draws the caption bold, and a lighter one plain, whatever the emphasis.
     void setWeight(int weight) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
     [[nodiscard]] std::string probeText() const override { return _label; }
     /// A push button keeps its label's width; a list item fills its slot.
     [[nodiscard]] bool placedAcrossColumn() const override { return _style == ui::ButtonStyle::Push; }
-    /// A push button is not narrowed below its label, which the user reads to act; a list item, which fills its slot,
-    /// has no minimum.
-    [[nodiscard]] int contentMinimumWidth() const override {
-        return _style == ui::ButtonStyle::Push ? naturalSize().width : 0;
-    }
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
+    /// A push button is not narrowed below its label, which the user reads to act; a list item, which fills its slot,
+    /// has no minimum.
+    [[nodiscard]] int measureContentMinimum() const override {
+        return _style == ui::ButtonStyle::Push ? naturalSize().width : 0;
+    }
 
 private:
     // The caption drawn: a framework icon's glyph before the label; any other icon stays undrawn, as text.
@@ -151,8 +153,10 @@ private:
 class SpacerImpl final : public TuiWidget<ui::SpacerWidget> {
 public:
     explicit SpacerImpl(Context& context) : TuiWidget{context} { adopt(makeView(*this)); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override { return {.width = 0, .height = 0}; }
     [[nodiscard]] bool expandsByDefault() const override { return true; }
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override { return {.width = 0, .height = 0}; }
 };
 
 /// Busy: a spinner and its label while active, nothing at all otherwise. Each `Context::animationFrame` draws the
@@ -170,9 +174,11 @@ public:
 
     void setActive(bool active) override;
     void setLabel(std::string_view label) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::string probeText() const override { return _label; }
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     bool _active = false;

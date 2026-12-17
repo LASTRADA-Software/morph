@@ -100,7 +100,7 @@ public:
         }
         auto const action = processEvent(input);
         if (action == ::core::tui::InputFieldAction::Changed) {
-            invalidate();
+            owner().refresh();
             fields->edited();
             return EventResult::Handled;
         }
@@ -149,7 +149,7 @@ private:
             setCursor(cursorBefore);
         }
         if (action == ::core::tui::InputFieldAction::Changed) {
-            invalidate();
+            owner().refresh();
             return EventResult::Handled;
         }
         if (action == ::core::tui::InputFieldAction::Submit) {

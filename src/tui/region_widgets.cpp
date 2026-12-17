@@ -72,7 +72,7 @@ void CollapsibleImpl::syncChildren() {
     followDialogs(shared);
 }
 
-::core::tui::Size CollapsibleImpl::naturalSize() const {
+::core::tui::Size CollapsibleImpl::measureNatural() const {
     int titleRow = displayWidth(heading());
     if (_header != nullptr && _header->shown()) {
         titleRow += 1 + requestedSize(*_header).width;
@@ -260,7 +260,7 @@ std::vector<int> SplitterImpl::extentsBySizes(int room) const {
     return extents;
 }
 
-::core::tui::Size SplitterImpl::naturalSize() const {
+::core::tui::Size SplitterImpl::measureNatural() const {
     auto const content = summedNaturalSize(children(), _axis, 1);
     if (_sizes.size() != children().size() || _sizes.empty()) {
         return content;
@@ -454,7 +454,7 @@ std::vector<std::string> parsePastedPaths(std::string_view text) {
     return paths;
 }
 
-::core::tui::Size DropZoneImpl::naturalSize() const {
+::core::tui::Size DropZoneImpl::measureNatural() const {
     auto const inner = stackNaturalSize(children(), ui::Axis::Vertical, 0);
     int const width = children().empty() ? displayWidth("Drop files here") : inner.width;
     int const height = children().empty() ? 1 : inner.height;
@@ -512,7 +512,9 @@ constexpr ui::CellPitch kPitch{.columns = 10, .rows = 6};
 
 int PageRegionImpl::contentRows() const { return stackNaturalSize(children(), ui::Axis::Vertical, 0).height; }
 
-::core::tui::Size PageRegionImpl::naturalSize() const { return stackNaturalSize(children(), ui::Axis::Vertical, 0); }
+::core::tui::Size PageRegionImpl::measureNatural() const {
+    return stackNaturalSize(children(), ui::Axis::Vertical, 0);
+}
 
 std::vector<::core::tui::Rect> PageRegionImpl::childAreas(::core::tui::Size size) const {
     return stackAreas(children(), {.x = 0, .y = 0, .width = size.width, .height = size.height},
@@ -552,7 +554,7 @@ std::vector<PageImpl::Placed> PageImpl::place() const {
 
 int PageImpl::frameWidth() const { return ui::columnsOf(_geometry.width, kPitch) + 2; }
 
-::core::tui::Size PageImpl::naturalSize() const {
+::core::tui::Size PageImpl::measureNatural() const {
     return {.width = frameWidth(), .height = ui::rowsOf(_geometry.height, kPitch) + 2};
 }
 

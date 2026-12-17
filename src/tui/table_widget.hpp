@@ -230,7 +230,6 @@ public:
     void reportRanges();
     /// The positions among `children()` of the rows the table marks as selected, ascending.
     [[nodiscard]] std::vector<std::size_t> markedRows() const;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     void paint(::core::tui::Canvas& canvas) override;
@@ -252,6 +251,7 @@ public:
     void planSpans();
 
 protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
     void childForgotten(WidgetBase& child) override;
 
 private:

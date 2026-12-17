@@ -28,7 +28,6 @@ public:
     void setHeader(ui::Widget& header) override;
     void setOpen(bool open) override;
     void setOnToggle(std::function<void(bool)> onToggle) override { _onToggle = std::move(onToggle); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
     [[nodiscard]] bool focusesOnPress() const override { return false; }
     [[nodiscard]] std::string probeText() const override { return _title; }
@@ -42,6 +41,7 @@ public:
     [[nodiscard]] bool isOpen() const noexcept { return _open; }
 
 protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
     void childAttached(WidgetBase& child) override;
     void childForgotten(WidgetBase& child) override;
 
@@ -64,7 +64,6 @@ public:
     SplitterImpl(Context& context, ui::Axis axis) : TuiContainer{context}, _axis{axis} { adopt(makeView(*this)); }
     void setSizes(std::vector<int> const& sizes) override;
     void setOnResize(std::function<void(std::vector<int>)> onResize) override { _onResize = std::move(onResize); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool takesPress() const override { return true; }
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     void paint(::core::tui::Canvas& canvas) override;
@@ -73,6 +72,9 @@ public:
     [[nodiscard]] bool pressEnded() override;
     /// Every pane's extent along the axis, as last laid out.
     [[nodiscard]] std::vector<int> const& extents() const noexcept { return _extents; }
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     [[nodiscard]] std::vector<int> layoutExtents(int total) const;
@@ -102,7 +104,6 @@ public:
     void setAccept(std::vector<std::string> const& extensions) override { _accept = extensions; }
     void setMultiple(bool multiple) override { _multiple = multiple; }
     void setOnDrop(std::function<void(std::vector<std::string>)> onDrop) override { _onDrop = std::move(onDrop); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
     [[nodiscard]] bool focusesOnPress() const override { return true; }
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
@@ -110,6 +111,9 @@ public:
     [[nodiscard]] ::core::tui::EventResult paste(std::string_view text) override;
     /// Applies the rules to a drop of @p paths and calls `onDrop` when it takes it. The handler may destroy the zone.
     void drop(std::vector<std::string> paths);
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     [[nodiscard]] bool takes(std::string_view path) const;
@@ -133,9 +137,11 @@ public:
     /// Whether the page found the content not to fit; the page tells it before it paints.
     void setOverflow(bool overflow) noexcept { _overflow = overflow; }
     [[nodiscard]] bool overflow() const noexcept { return _overflow; }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     ui::RegionGeometry _geometry;
@@ -151,13 +157,15 @@ public:
     PageImpl(Context& context, ui::PageGeometry const& geometry) : TuiContainer{context}, _geometry{geometry} {
         adopt(makeView(*this));
     }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::vector<::core::tui::Rect> childAreas(::core::tui::Size size) const override;
     [[nodiscard]] bool wantsFocus() const override;
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     /// The columns the view is moved right by.
     [[nodiscard]] int pan() const noexcept { return _pan; }
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     /// Each region's cells and whether its content overflows, in the sheet's own cells (the sheet's top-left corner is

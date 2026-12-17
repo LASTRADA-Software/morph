@@ -46,10 +46,14 @@ namespace {
 class Probe final : public morph::tui::detail::TuiWidget<ui::SpacerWidget> {
 public:
     explicit Probe(Context& context) : TuiWidget{context} { adopt(morph::tui::detail::makeView(*this)); }
-    [[nodiscard]] core::tui::Size naturalSize() const override {
+
+protected:
+    [[nodiscard]] core::tui::Size measureNatural() const override {
         ++_measures;
         return {.width = 12, .height = 1};
     }
+
+public:
     void paint(core::tui::Canvas& canvas) override {
         ++_paints;
         canvas.putString(0, 0, "probe", canvas.theme().textNormal);
@@ -170,7 +174,7 @@ TEST_CASE("tui benchmark: a frame over a widget tree", "[.benchmark][tui]") {
                 } else if (scenario == Scenario::OneWidget) {
                     tree.probes.front()->touch();
                 }
-                static_cast<void>(harness.draw());
+                static_cast<void>(harness.drawOnly());
             };
             frame();  // the first frame, which places everything
 

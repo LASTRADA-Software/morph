@@ -66,12 +66,18 @@ struct Context {
     /// Tables over a `TableSource` whose last frame found the rows or the columns in view changed: `fit` reports
     /// them before any size is asked, so the mount realizes them outside a frame's drawing.
     std::vector<TableImpl*> windowTables;
+    /// Counts the changes that may alter a widget's natural size; a widget's kept measure is used only while this
+    /// stands where it stood when the measure was taken. Starts past 0, which no kept measure holds.
+    std::uint64_t sizeEpoch = 1;
     /// The clock every widget reads the time from (a table telling a double click from two clicks); a test may
     /// replace it.
     std::function<std::chrono::steady_clock::time_point()> now = [] { return std::chrono::steady_clock::now(); };
     /// The one drag gesture; last, so it is destroyed first and hides its overlays while the screen is still there.
     std::unique_ptr<DragController> drag;
 
+    /// Drops every kept measure: called by `WidgetBase::refresh`, and by whatever changes something a natural size
+    /// reads without asking for a repaint.
+    void sizesChanged() noexcept { ++sizeEpoch; }
     /// The widget owning @p view, or null for a component no widget registered (an overlay, the root).
     [[nodiscard]] WidgetBase* ownerOf(::core::tui::Component const* view) const;
     /// Drops every reference to a widget being destroyed.

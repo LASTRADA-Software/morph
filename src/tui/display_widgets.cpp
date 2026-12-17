@@ -137,7 +137,7 @@ BannerImpl::Controls BannerImpl::controls() const {
     return placed;
 }
 
-::core::tui::Size BannerImpl::naturalSize() const {
+::core::tui::Size BannerImpl::measureNatural() const {
     auto const placed = controls();
     int width = displayWidth(_text);
     if (placed.dismissal) {
@@ -228,7 +228,7 @@ void ToastImpl::show(std::string_view text, ui::Tone tone) {
     refresh();
 }
 
-::core::tui::Size ToastImpl::naturalSize() const { return {.width = displayWidth(_text), .height = 1}; }
+::core::tui::Size ToastImpl::measureNatural() const { return {.width = displayWidth(_text), .height = 1}; }
 
 void ToastImpl::paint(::core::tui::Canvas& canvas) {
     auto const& style = toneStyle(canvas.theme(), _tone);
@@ -260,7 +260,7 @@ void BadgeImpl::setOnRemove(ui::Action onRemove, std::string_view label) {
 }
 
 // The brackets, and for a removable badge a space and the `×` before the closing one.
-::core::tui::Size BadgeImpl::naturalSize() const {
+::core::tui::Size BadgeImpl::measureNatural() const {
     return {.width = displayWidth(caption()) + (_onRemove ? 4 : 2), .height = 1};
 }
 
@@ -359,7 +359,7 @@ std::string ImageImpl::regionRow(std::size_t index) const {
     return marks + "[" + (region.label.empty() ? region.id : region.label) + "]";
 }
 
-::core::tui::Size ImageImpl::naturalSize() const {
+::core::tui::Size ImageImpl::measureNatural() const {
     int width = displayWidth(headline());
     int rows = 1;
     if (regionsShown()) {
@@ -461,7 +461,7 @@ void ProgressImpl::setLabel(std::string_view label) {
 }
 
 // The bar, the percentage after it (`100%` at the widest), and the label.
-::core::tui::Size ProgressImpl::naturalSize() const {
+::core::tui::Size ProgressImpl::measureNatural() const {
     int const label = _label.empty() ? 0 : displayWidth(_label) + 1;
     return {.width = kBarCells + 2 + 5 + label, .height = 1};
 }
@@ -524,7 +524,7 @@ std::string_view stepMark(ui::StepState state) {
 
 }  // namespace
 
-::core::tui::Size StepsImpl::naturalSize() const {
+::core::tui::Size StepsImpl::measureNatural() const {
     if (!_labelled) {
         // Three cells per mark and at least two of connector between neighbours.
         auto const count = static_cast<int>(_steps.size());
@@ -644,7 +644,7 @@ int KeyValueImpl::captionWidth() const {
 
 // Stacked, each pair is two rows and no rule: a rule would cost a row per pair on a 24-row screen, and the muted
 // caption already separates the pairs.
-::core::tui::Size KeyValueImpl::naturalSize() const {
+::core::tui::Size KeyValueImpl::measureNatural() const {
     int widest = 0;
     for (auto const& item : _items) {
         widest = std::max(widest, displayWidth(shownValue(item)));
@@ -707,7 +707,7 @@ void EmptyStateImpl::setActionLabel(std::string_view label) {
 
 int EmptyStateImpl::actionRow() const { return (_title.empty() ? 0 : 1) + static_cast<int>(splitLines(_text).size()); }
 
-::core::tui::Size EmptyStateImpl::naturalSize() const {
+::core::tui::Size EmptyStateImpl::measureNatural() const {
     int widest = displayWidth(_title);
     for (auto const line : splitLines(_text)) {
         widest = std::max(widest, displayWidth(line));
@@ -860,7 +860,7 @@ void ChartImpl::setData(ui::ChartData const& data) {
     refresh();
 }
 
-::core::tui::Size ChartImpl::naturalSize() const { return {.width = 40, .height = 8}; }
+::core::tui::Size ChartImpl::measureNatural() const { return {.width = 40, .height = 8}; }
 
 int ChartImpl::Plot::rowOf(ui::ChartData const& data, double value) const {
     double const span = data.yMax - data.yMin;

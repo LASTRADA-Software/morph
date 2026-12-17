@@ -222,6 +222,30 @@ rows as columns:
 A stack's gap is along its axis; a grid has a column gap and a row gap from the same step; a panel's padding is rows at
 its top and bottom and columns at its sides.
 
+### Keeping measures
+
+A widget's natural size and its content minimum are measured at most once between two changes and kept until the next
+one (`WidgetBase::naturalSize`, `Context::sizeEpoch`). So a frame that nothing changed for, such as a spinner's every
+100 ms, must measure no widget, however many the screen holds; a frame after any change measures each widget it needs
+once.
+
+- **Any change drops every kept measure.** There is one epoch for the whole backend rather than a mark on the changed
+  widget and its ancestors, because a size can depend on more than what is below it (a row's height on the cells its
+  table lifted out of it), and a missed edge would draw a stale layout.
+- **A kept measure must never outlive what it was made of.** Whatever a measure reads ends in `refresh()` when it
+  changes, or in `Context::sizesChanged()` when it needs no repaint. What that covers: every property a widget is told
+  (text, caption, options, layout hints, its accessible name where that is drawn), a child attached, removed or moved,
+  `visible` and a container showing or hiding a child, text typed into a field, content that arrives later (an image's
+  pixels, a table's rows), and what drawing records (the width a wrapping row or a fluid grid was last drawn at, the
+  column widths a table hands its rows, which cells it lifted).
+- **What a measure never reads:** the animation frame, the theme (styles change no width), the focus, and the
+  terminal's size. A resize changes a size only through the width drawn at, which the frame after it records. Popups
+  and dialog boxes are sized afresh from the kept sizes of what they hold.
+- The locale reaches a widget as the text and patterns it is told, so a change of it is a change of those.
+
+The test harness compares every widget's kept measures with fresh ones before and after each frame it draws, so every
+case of the terminal's suite also checks this rule.
+
 ## Focus, dialogs and drawers
 
 A dialog's or a drawer's box is an overlay shown while it is open and the user could see it. The box on top is modal:
