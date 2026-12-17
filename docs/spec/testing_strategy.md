@@ -466,6 +466,19 @@ measured: ...`) and exits with 77, which the test registers as
 always: there the counter is not read at all, and the Linux-specific headers
 and system call are compiled out, so the target still builds.
 
+`--with-sink` installs a metric and a trace sink that do nothing and counts the
+same calls again: what observability costs a call before the host's own sink
+code. It is a measurement; the budget applies to the calls without sinks.
+
+### Reaching a sink from many threads (`core/bench_observe.cpp`, target `morph_bench_observe`)
+
+The emits of one local call, made by 1, 2, 4 and 8 threads at once to sinks that
+do nothing, and the rate of strand tasks around the same emits with and without
+sinks. A measurement, not a gate: the property behind it, that threads do not
+share a lock or a reference count on their way to a sink, is checked by a unit
+test. [observability.md](core/observability.md#what-reaching-a-sink-costs) has the
+figures.
+
 ### Handler teardown scaling (`bench_handler_teardown.cpp`, target `morph_bench_teardown`)
 
 Destroying one `BridgeHandler` costs the same whether the bridge holds ten

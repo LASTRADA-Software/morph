@@ -36,7 +36,13 @@
 //     before the next starts.
 //   * `--baseline` also prints the instructions of a bare cross-thread round
 //     trip (condition variable ping-pong, no morph), the floor a local call
+//     trip (condition variable ping-pong, no morph), the floor a local call
 //     cannot go under.
+//   * `--with-sink` then installs a metric and a trace sink that do nothing and
+//     counts the same calls again: the difference is what observability costs a
+//     call before the host's own sink code. The budget applies to the calls
+//     without sinks. What the sinks cost when many threads emit at once is
+//     `morph_bench_observe`.
 //
 // The ceiling is `--budget=<instructions per call>`; the figure is a property
 // of the compiler and standard library, so it is a per-configuration cache
@@ -62,6 +68,7 @@
 #include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
+#include <morph/core/observability.hpp>
 #include <morph/core/registry.hpp>
 #include <mutex>
 #include <optional>
@@ -188,7 +195,17 @@ double baselinePerCall(InstructionCounter const& counter, int calls) {
     return static_cast<double>(total) / static_cast<double>(calls);
 }
 
-int run(bool baseline, double budget) {
+#ifndef MORPH_OBSERVABILITY_DISABLED
+void installEmptySinks() {
+    ::morph::observe::setMetricSink([](const ::morph::observe::MetricEvent&) {});
+    ::morph::observe::setTraceSink(::morph::observe::TraceSink{
+        .beginSpan = [](std::string_view, std::string_view, std::string_view) { return ::morph::observe::SpanId{1}; },
+        .endSpan = [](::morph::observe::SpanId, bool) {},
+    });
+}
+#endif
+
+int run(bool baseline, bool withSink, double budget) {
     std::string why;
     // Opened before any thread of this process's own is created: `inherit`
     // reaches only threads started after the counter exists.
@@ -202,6 +219,7 @@ int run(bool baseline, double budget) {
         kPoolThreads, ::morph::exec::PoolOptions{.spinBeforeSleep = std::chrono::microseconds{0}}};
     SleepingOwner owner;
     double perCall = 0.0;
+    double perCallWithSink = 0.0;
     {
         ::morph::bridge::Bridge bridge{std::make_unique<::morph::backend::LocalBackend>(pool), owner};
         ::morph::bridge::BridgeHandler<BenchInstrModel> handler{bridge, &owner};
@@ -225,6 +243,23 @@ int run(bool baseline, double budget) {
         perCall = static_cast<double>(total) / static_cast<double>(kCalls);
         std::cout << std::format("local execute round-trips  : {}\n", kCalls)
                   << std::format("user instructions total    : {} ({:.0f} per call)\n", total, perCall);
+#ifndef MORPH_OBSERVABILITY_DISABLED
+        if (withSink) {
+            installEmptySinks();
+            for (int i = 0; i < kWarmup; ++i) {
+                roundTrip(i);
+            }
+            counter->start();
+            for (int i = 0; i < kCalls; ++i) {
+                roundTrip(i);
+            }
+            perCallWithSink = static_cast<double>(counter->stop()) / static_cast<double>(kCalls);
+            ::morph::observe::setMetricSink(nullptr);
+            ::morph::observe::setTraceSink({});
+            std::cout << std::format("with empty sinks installed : {:.0f} per call ({:+.1f}%)\n", perCallWithSink,
+                                     100.0 * (perCallWithSink - perCall) / perCall);
+        }
+#endif
     }
     if (baseline) {
         std::cout << std::format("bare cross-thread round trip: {:.0f} instructions per call\n",
@@ -242,6 +277,11 @@ int run(bool baseline, double budget) {
         }
         record.instructions("instructions", perCall, "perf", 0.10);
     }
+    if (perCallWithSink > 0.0) {
+        ::morph::bench::Case{"dispatch", "local execute round trip, sinks installed"}
+            .param("calls", kCalls)
+            .instructions("instructions", perCallWithSink, "perf", 0.10);
+    }
     if (budget > 0.0) {
         if (perCall > budget) {
             std::cout << std::format("FAIL: {:.0f} instructions per call exceeds --budget={:.0f}\n", perCall, budget);
@@ -257,20 +297,24 @@ int run(bool baseline, double budget) {
 int main(int argc, char** argv) {
     try {
         bool baseline = false;
+        bool withSink = false;
         double budget = 0.0;
         std::span<char*> const args{argv, static_cast<std::size_t>(argc)};
         for (std::size_t i = 1; i < args.size(); ++i) {
             std::string_view const arg{args[i]};
             if (arg == "--baseline") {
                 baseline = true;
+            } else if (arg == "--with-sink") {
+                withSink = true;
             } else if (arg.starts_with("--budget=")) {
                 budget = std::stod(std::string{arg.substr(std::string_view{"--budget="}.size())});
             } else {
-                std::cout << "usage: morph_bench_instr [--baseline] [--budget=<instructions per call>]\n";
+                std::cout
+                    << "usage: morph_bench_instr [--baseline] [--with-sink] [--budget=<instructions per call>]\n";
                 return kExitUsage;
             }
         }
-        return run(baseline, budget);
+        return run(baseline, withSink, budget);
     } catch (const std::exception& exc) {
         std::cout << "FAIL: " << exc.what() << "\n";
         return 1;
