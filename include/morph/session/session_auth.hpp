@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -10,8 +12,11 @@
 #include <morph/export.hpp>
 #include <morph/session/session.hpp>
 #include <optional>
+#include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -41,44 +46,89 @@ namespace morph::session {
 // library's HMAC via `MacFunction` rather than rely on these.
 namespace detail {
 
-// NOLINTBEGIN(readability-identifier-length,readability-function-cognitive-complexity,cppcoreguidelines-pro-bounds-constant-array-index,bugprone-easily-swappable-parameters)
+// NOLINTBEGIN(readability-identifier-length,readability-function-cognitive-complexity,cppcoreguidelines-pro-bounds-constant-array-index,cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,bugprone-easily-swappable-parameters)
 
-/// @brief SHA-256 (FIPS 180-4). Returns the raw 32-byte digest.
-/// @param data Message bytes to hash.
-/// @return 32-byte digest as a byte string.
-inline std::string sha256(std::string_view data) {
-    static constexpr std::array<uint32_t, 64> kRound = {
-        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+/// @brief A raw SHA-256 digest, or an HMAC-SHA256.
+using Sha256Digest = std::array<char, 32>;
 
-    std::array<uint32_t, 8> hash = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                                    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
-
-    std::vector<uint8_t> msg(data.begin(), data.end());
-    const uint64_t bitLen = msg.size() * 8;
-    msg.push_back(0x80);
-    while (msg.size() % 64 != 56) {
-        msg.push_back(0x00);
+/// @brief SHA-256 (FIPS 180-4) over a message given in pieces.
+///
+/// Holds one block and the running state, on the stack; a copy continues from
+/// where the original stands, which is what lets `HmacSha256Key` hash its key
+/// once and reuse the result for every message.
+class Sha256 {
+public:
+    /// @brief Appends @p data to the message.
+    /// @param data The next bytes of the message; may be empty.
+    void update(std::string_view data) {
+        _length += data.size();
+        while (!data.empty()) {
+            if (_used == 0 && data.size() >= kBlockSize) {
+                compress(data.substr(0, kBlockSize));
+                data.remove_prefix(kBlockSize);
+                continue;
+            }
+            const std::size_t take = std::min(kBlockSize - _used, data.size());
+            std::ranges::copy(data.substr(0, take), std::span<char>{_block}.subspan(_used).begin());
+            _used += take;
+            data.remove_prefix(take);
+            if (_used == kBlockSize) {
+                compress(std::string_view{_block.data(), _block.size()});
+                _used = 0;
+            }
+        }
     }
-    for (int shift = 56; shift >= 0; shift -= 8) {
-        msg.push_back(static_cast<uint8_t>((bitLen >> shift) & 0xff));
+
+    /// @brief Ends the message.
+    /// @return The digest of everything given to `update`. The object must not
+    ///         be used afterwards.
+    [[nodiscard]] Sha256Digest finish() {
+        const uint64_t bitLen = _length * 8;
+        _block[_used++] = static_cast<char>(0x80);
+        if (_used > kBlockSize - sizeof bitLen) {
+            std::ranges::fill(std::span<char>{_block}.subspan(_used), '\0');
+            compress(std::string_view{_block.data(), _block.size()});
+            _used = 0;
+        }
+        std::ranges::fill(std::span<char>{_block}.subspan(_used), '\0');
+        for (std::size_t i = 0; i < sizeof bitLen; ++i) {
+            _block[kBlockSize - 1 - i] = static_cast<char>((bitLen >> (8 * i)) & 0xff);
+        }
+        compress(std::string_view{_block.data(), _block.size()});
+
+        Sha256Digest out{};
+        for (std::size_t i = 0; i < _hash.size(); ++i) {
+            out[(i * 4)] = static_cast<char>((_hash[i] >> 24) & 0xff);
+            out[(i * 4) + 1] = static_cast<char>((_hash[i] >> 16) & 0xff);
+            out[(i * 4) + 2] = static_cast<char>((_hash[i] >> 8) & 0xff);
+            out[(i * 4) + 3] = static_cast<char>(_hash[i] & 0xff);
+        }
+        return out;
     }
 
-    auto rotr = [](uint32_t val, uint32_t bits) { return (val >> bits) | (val << (32 - bits)); };
+    /// @brief The bytes one compression consumes.
+    static constexpr std::size_t kBlockSize = 64;
 
-    for (std::size_t chunk = 0; chunk < msg.size(); chunk += 64) {
+private:
+    /// @brief Folds one block of `kBlockSize` bytes into the state.
+    void compress(std::string_view block) {
+        static constexpr std::array<uint32_t, 64> kRound = {
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+
+        auto rotr = [](uint32_t val, uint32_t bits) { return (val >> bits) | (val << (32 - bits)); };
+        auto byteAt = [&](std::size_t index) { return static_cast<uint32_t>(static_cast<uint8_t>(block[index])); };
+
         std::array<uint32_t, 64> w{};
         for (std::size_t i = 0; i < 16; ++i) {
-            w[i] = (static_cast<uint32_t>(msg[chunk + (i * 4)]) << 24) |
-                   (static_cast<uint32_t>(msg[chunk + (i * 4) + 1]) << 16) |
-                   (static_cast<uint32_t>(msg[chunk + (i * 4) + 2]) << 8) |
-                   static_cast<uint32_t>(msg[chunk + (i * 4) + 3]);
+            w[i] =
+                (byteAt(i * 4) << 24) | (byteAt((i * 4) + 1) << 16) | (byteAt((i * 4) + 2) << 8) | byteAt((i * 4) + 3);
         }
         for (std::size_t i = 16; i < 64; ++i) {
             const uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
@@ -86,14 +136,14 @@ inline std::string sha256(std::string_view data) {
             w[i] = w[i - 16] + s0 + w[i - 7] + s1;
         }
 
-        uint32_t a = hash[0];
-        uint32_t b = hash[1];
-        uint32_t c = hash[2];
-        uint32_t d = hash[3];
-        uint32_t e = hash[4];
-        uint32_t f = hash[5];
-        uint32_t g = hash[6];
-        uint32_t h = hash[7];
+        uint32_t a = _hash[0];
+        uint32_t b = _hash[1];
+        uint32_t c = _hash[2];
+        uint32_t d = _hash[3];
+        uint32_t e = _hash[4];
+        uint32_t f = _hash[5];
+        uint32_t g = _hash[6];
+        uint32_t h = _hash[7];
         for (std::size_t i = 0; i < 64; ++i) {
             const uint32_t bigS1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
             const uint32_t choose = (e & f) ^ (~e & g);
@@ -110,46 +160,86 @@ inline std::string sha256(std::string_view data) {
             b = a;
             a = t1 + t2;
         }
-        hash[0] += a;
-        hash[1] += b;
-        hash[2] += c;
-        hash[3] += d;
-        hash[4] += e;
-        hash[5] += f;
-        hash[6] += g;
-        hash[7] += h;
+        _hash[0] += a;
+        _hash[1] += b;
+        _hash[2] += c;
+        _hash[3] += d;
+        _hash[4] += e;
+        _hash[5] += f;
+        _hash[6] += g;
+        _hash[7] += h;
     }
 
-    std::string out(32, '\0');
-    for (std::size_t i = 0; i < 8; ++i) {
-        out[(i * 4)] = static_cast<char>((hash[i] >> 24) & 0xff);
-        out[(i * 4) + 1] = static_cast<char>((hash[i] >> 16) & 0xff);
-        out[(i * 4) + 2] = static_cast<char>((hash[i] >> 8) & 0xff);
-        out[(i * 4) + 3] = static_cast<char>(hash[i] & 0xff);
-    }
-    return out;
+    std::array<uint32_t, 8> _hash = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                                     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    std::array<char, kBlockSize> _block{};
+    std::size_t _used{0};
+    uint64_t _length{0};
+};
+
+/// @brief SHA-256 (FIPS 180-4). Returns the raw 32-byte digest.
+/// @param data Message bytes to hash.
+/// @return 32-byte digest as a byte string.
+inline std::string sha256(std::string_view data) {
+    Sha256 hash;
+    hash.update(data);
+    const Sha256Digest digest = hash.finish();
+    return {digest.begin(), digest.end()};
 }
+
+/// @brief HMAC-SHA256 (RFC 2104) under one key, for any number of messages.
+///
+/// The two padded key blocks are hashed once, here; `mac` continues from
+/// copies of those two states, so a message costs its own blocks and the
+/// digest's, and allocates nothing. Immutable once constructed, so calls on
+/// several threads do not affect each other.
+class HmacSha256Key {
+public:
+    /// @brief Prepares @p key.
+    /// @param key Secret key bytes; hashed down first if longer than a block.
+    explicit HmacSha256Key(std::string_view key) {
+        std::array<char, Sha256::kBlockSize> block{};
+        if (key.size() > block.size()) {
+            Sha256 shortened;
+            shortened.update(key);
+            std::ranges::copy(shortened.finish(), block.begin());
+        } else {
+            std::ranges::copy(key, block.begin());
+        }
+        std::array<char, Sha256::kBlockSize> inner{};
+        std::array<char, Sha256::kBlockSize> outer{};
+        for (std::size_t i = 0; i < block.size(); ++i) {
+            inner[i] = static_cast<char>(static_cast<uint8_t>(block[i]) ^ 0x36);
+            outer[i] = static_cast<char>(static_cast<uint8_t>(block[i]) ^ 0x5c);
+        }
+        _inner.update(std::string_view{inner.data(), inner.size()});
+        _outer.update(std::string_view{outer.data(), outer.size()});
+    }
+
+    /// @brief Authenticates @p msg.
+    /// @param msg Message bytes to authenticate.
+    /// @return The 32-byte MAC.
+    [[nodiscard]] Sha256Digest mac(std::string_view msg) const {
+        Sha256 inner = _inner;
+        inner.update(msg);
+        const Sha256Digest innerHash = inner.finish();
+        Sha256 outer = _outer;
+        outer.update(std::string_view{innerHash.data(), innerHash.size()});
+        return outer.finish();
+    }
+
+private:
+    Sha256 _inner;
+    Sha256 _outer;
+};
 
 /// @brief HMAC-SHA256 (RFC 2104). Returns the raw 32-byte MAC.
 /// @param key Secret key bytes.
 /// @param msg Message bytes to authenticate.
 /// @return 32-byte MAC as a byte string.
 inline std::string hmacSha256Raw(std::string_view key, std::string_view msg) {
-    constexpr std::size_t blockSize = 64;
-    std::string block{key};
-    if (block.size() > blockSize) {
-        block = sha256(block);
-    }
-    block.resize(blockSize, '\0');
-
-    std::string inner(blockSize, '\0');
-    std::string outer(blockSize, '\0');
-    for (std::size_t i = 0; i < blockSize; ++i) {
-        inner[i] = static_cast<char>(static_cast<uint8_t>(block[i]) ^ 0x36);
-        outer[i] = static_cast<char>(static_cast<uint8_t>(block[i]) ^ 0x5c);
-    }
-    const std::string innerHash = sha256(inner + std::string{msg});
-    return sha256(outer + innerHash);
+    const Sha256Digest digest = HmacSha256Key{key}.mac(msg);
+    return {digest.begin(), digest.end()};
 }
 
 /// @brief Constant-time byte-string equality (guards against MAC timing leaks).
@@ -169,6 +259,16 @@ inline bool constantTimeEquals(std::string_view lhs, std::string_view rhs) {
 
 /// @brief The url-safe base64 alphabet (RFC 4648 §5): `-` and `_` replace `+`/`/`.
 inline constexpr std::string_view kB64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/// @brief The value each byte has as a base64url symbol, or `-1` if it is none.
+inline constexpr std::array<int, 256> kB64Values = [] {
+    std::array<int, 256> values{};
+    values.fill(-1);
+    for (std::size_t i = 0; i < kB64Alphabet.size(); ++i) {
+        values[static_cast<uint8_t>(kB64Alphabet[i])] = static_cast<int>(i);
+    }
+    return values;
+}();
 
 /// @brief base64url-encodes @p in without padding (RFC 4648 §5).
 /// @param in Bytes to encode.
@@ -221,10 +321,6 @@ inline std::string base64UrlEncode(std::string_view in) {
 /// @return Decoded bytes, or nullopt if @p in has an invalid character, an
 ///         impossible length, or nonzero leftover (non-canonical) bits.
 inline std::optional<std::string> base64UrlDecode(std::string_view in) {
-    auto valueOf = [](char chr) -> int {
-        const auto pos = kB64Alphabet.find(chr);
-        return pos == std::string_view::npos ? -1 : static_cast<int>(pos);
-    };
     // A base64url group of 4 symbols encodes 3 bytes; the only valid tail
     // remainders are 0 (whole groups), 2 (→1 byte), or 3 (→2 bytes). A
     // remainder of 1 symbol cannot be produced by the encoder and is rejected.
@@ -232,10 +328,11 @@ inline std::optional<std::string> base64UrlDecode(std::string_view in) {
         return std::nullopt;
     }
     std::string out;
+    out.reserve(in.size() * 3 / 4);
     uint32_t buffer = 0;
     int bits = 0;
     for (const char chr : in) {
-        const int val = valueOf(chr);
+        const int val = kB64Values[static_cast<uint8_t>(chr)];
         if (val < 0) {
             return std::nullopt;
         }
@@ -255,7 +352,7 @@ inline std::optional<std::string> base64UrlDecode(std::string_view in) {
     return out;
 }
 
-// NOLINTEND(readability-identifier-length,readability-function-cognitive-complexity,cppcoreguidelines-pro-bounds-constant-array-index,bugprone-easily-swappable-parameters)
+// NOLINTEND(readability-identifier-length,readability-function-cognitive-complexity,cppcoreguidelines-pro-bounds-constant-array-index,cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,bugprone-easily-swappable-parameters)
 
 }  // namespace detail
 
@@ -272,6 +369,58 @@ using MacFunction = std::function<std::string(std::string_view key, std::string_
 inline std::string hmacSha256(std::string_view key, std::string_view message) {
     return detail::hmacSha256Raw(key, message);
 }
+
+namespace detail {
+
+/// @brief A `MacFunction` bound to the secret it is always called with.
+///
+/// With the reference `hmacSha256` the secret's padded blocks are hashed once,
+/// at construction. Any other `MacFunction` is called with the secret for every
+/// message: what it computes, and whether the same input gives the same answer
+/// tomorrow, is the host's, so nothing of its work is kept.
+class KeyedMac {
+public:
+    /// @brief Binds @p mac to @p secret.
+    /// @param secret Shared secret, passed to @p mac on every call.
+    /// @param mac    MAC primitive; stored and invoked for this object's whole
+    ///               lifetime, so anything it refers to must outlive the object.
+    KeyedMac(std::string secret, MacFunction mac) : _secret{std::move(secret)}, _mac{std::move(mac)} {
+        using Reference = std::string (*)(std::string_view, std::string_view);
+        if (const auto* const function = _mac.target<Reference>(); function != nullptr && *function == &hmacSha256) {
+            _prepared.emplace(_secret);
+        }
+    }
+
+    /// @brief Authenticates @p message.
+    /// @param message Message bytes.
+    /// @return The raw MAC bytes.
+    [[nodiscard]] std::string sign(std::string_view message) const {
+        if (_prepared) {
+            const Sha256Digest digest = _prepared->mac(message);
+            return {digest.begin(), digest.end()};
+        }
+        return _mac(_secret, message);
+    }
+
+    /// @brief Whether @p signature is @p message's MAC, compared in constant time.
+    /// @param message   Message bytes.
+    /// @param signature Raw MAC bytes to check; any length.
+    /// @return `true` iff they are equal.
+    [[nodiscard]] bool verifies(std::string_view message, std::string_view signature) const {
+        if (_prepared) {
+            const Sha256Digest digest = _prepared->mac(message);
+            return constantTimeEquals(signature, std::string_view{digest.data(), digest.size()});
+        }
+        return constantTimeEquals(signature, _mac(_secret, message));
+    }
+
+private:
+    std::string _secret;
+    MacFunction _mac;
+    std::optional<HmacSha256Key> _prepared;
+};
+
+}  // namespace detail
 
 /// @brief Wall-clock source (milliseconds since the Unix epoch), injectable for tests.
 using Clock = std::function<int64_t()>;
@@ -391,7 +540,7 @@ public:
     ///               Stored and invoked for this issuer's whole lifetime, so
     ///               anything the callable refers to must outlive the issuer.
     explicit TokenIssuer(std::string secret, MacFunction mac MORPH_LIFETIMEBOUND)
-        : _secret{std::move(secret)}, _mac{std::move(mac)} {}
+        : _mac{std::move(secret), std::move(mac)} {}
 #else
     /// @brief Constructs an issuer over @p secret using @p mac.
     /// @param secret Shared secret (same value the verifier uses).
@@ -399,7 +548,7 @@ public:
     ///               invoked for this issuer's whole lifetime, so anything the
     ///               callable refers to must outlive the issuer.
     explicit TokenIssuer(std::string secret, MacFunction mac MORPH_LIFETIMEBOUND = hmacSha256)
-        : _secret{std::move(secret)}, _mac{std::move(mac)} {}
+        : _mac{std::move(secret), std::move(mac)} {}
 #endif
 
     /// @brief Serialises @p claims and returns a signed token string.
@@ -417,13 +566,12 @@ public:
         std::string json;
         detail::throwOnGlazeError(glz::write<detail::EscapingWriteOpts{}>(claims, json), json);
         const std::string payload = detail::base64UrlEncode(json);
-        const std::string sig = detail::base64UrlEncode(_mac(_secret, payload));
+        const std::string sig = detail::base64UrlEncode(_mac.sign(payload));
         return payload + "." + sig;
     }
 
 private:
-    std::string _secret;
-    MacFunction _mac;
+    detail::KeyedMac _mac;
 };
 
 /// @brief Verifies signed bearer tokens against a shared secret.
@@ -441,7 +589,7 @@ public:
     ///               Stored and invoked for this verifier's whole lifetime, so
     ///               anything the callable refers to must outlive the verifier.
     explicit TokenVerifier(std::string secret, MacFunction mac MORPH_LIFETIMEBOUND)
-        : _secret{std::move(secret)}, _mac{std::move(mac)} {}
+        : _mac{std::move(secret), std::move(mac)} {}
 #else
     /// @brief Constructs a verifier over @p secret using @p mac.
     /// @param secret Shared secret (same value the issuer used).
@@ -449,7 +597,7 @@ public:
     ///               invoked for this verifier's whole lifetime, so anything the
     ///               callable refers to must outlive the verifier.
     explicit TokenVerifier(std::string secret, MacFunction mac MORPH_LIFETIMEBOUND = hmacSha256)
-        : _secret{std::move(secret)}, _mac{std::move(mac)} {}
+        : _mac{std::move(secret), std::move(mac)} {}
 #endif
 
     /// @brief Verifies @p token's signature and expiry and returns its claims.
@@ -470,8 +618,7 @@ public:
         if (!sig) {
             return std::unexpected(AuthError::Malformed);
         }
-        const std::string expectedMac = _mac(_secret, std::string{payload});
-        if (!detail::constantTimeEquals(*sig, expectedMac)) {
+        if (!_mac.verifies(payload, *sig)) {
             return std::unexpected(AuthError::BadSignature);
         }
         const auto json = detail::base64UrlDecode(payload);
@@ -505,8 +652,7 @@ public:
     }
 
 private:
-    std::string _secret;
-    MacFunction _mac;
+    detail::KeyedMac _mac;
 };
 
 /// @brief `IAuthorizer` that authenticates via a signed `Context::token`.
@@ -575,22 +721,18 @@ public:
     [[nodiscard]] bool authorize(const Context& ctx,
                                  // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
                                  std::string_view modelType, std::string_view actionType) const override {
-        const auto claims = verified(ctx);
-        if (!claims) {
-            return false;
-        }
-        return !_policy || _policy(*claims, modelType, actionType);
+        return withVerified(ctx, [&](const std::expected<SessionToken, AuthError>& claims) {
+            return claims.has_value() && (!_policy || _policy(*claims, modelType, actionType));
+        });
     }
 
     /// @brief Returns the verified principal so the server can make it authoritative.
     /// @param ctx Per-call session (its `token` is verified).
     /// @return The token's principal if valid, else `nullopt`.
     [[nodiscard]] std::optional<std::string> authenticate(const Context& ctx) const override {
-        const auto claims = verified(ctx);
-        if (!claims) {
-            return std::nullopt;
-        }
-        return claims->principal;
+        return withVerified(ctx, [](const std::expected<SessionToken, AuthError>& claims) {
+            return claims ? std::optional<std::string>{claims->principal} : std::nullopt;
+        });
     }
 
     /// @brief Verifies @p ctx's token once, then asks `authenticate` and
@@ -650,14 +792,20 @@ private:
         const Verification* _previous;
     };
 
-    /// @brief @p ctx's claims: the running `admit`'s verification when it is
-    ///        this authorizer's of this very session, else a fresh one.
-    [[nodiscard]] std::expected<SessionToken, AuthError> verified(const Context& ctx) const {
+    /// @brief Calls @p judge with @p ctx's claims: the running `admit`'s
+    ///        verification when it is this authorizer's of this very session,
+    ///        else a fresh one.
+    /// @param ctx   Per-call session (its `token` is verified).
+    /// @param judge Receives the verification's outcome, by reference.
+    /// @return What @p judge returns.
+    template <typename Judge>
+    [[nodiscard]] std::invoke_result_t<const Judge&, const std::expected<SessionToken, AuthError>&> withVerified(
+        const Context& ctx, const Judge& judge) const {
         if (const auto* running = active();
             running != nullptr && running->owner == this && (running->ctx == &ctx || running->stamped == &ctx)) {
-            return running->claims;
+            return judge(running->claims);
         }
-        return _verifier.verify(ctx.token, _clock());
+        return judge(_verifier.verify(ctx.token, _clock()));
     }
 
     TokenVerifier _verifier;

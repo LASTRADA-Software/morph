@@ -332,7 +332,16 @@ parse. `admit` does it once. Its default, for an authorizer that overrides only
 such an authorizer behaves as it did. The verified claims are not cached across
 calls. A cache would have to honour each token's expiry and key on its exact
 bytes, and a mistake in either admits a call it should refuse; one
-verification per call needs no state to get right.
+verification per call needs no state to get right. Nor could it keep what the MAC
+answered: a `MacFunction` is the host's, and one backed by a key store answers
+differently once a key is retired. Remembered claims would keep that key's tokens
+valid until they expire.
+
+So every call must run the MAC, read the clock and ask the policy. What is kept
+between calls depends on no token: with the reference `hmacSha256`, issuer and
+verifier hash the secret's two padded blocks once, at construction, and start
+each MAC from there. Any other `MacFunction` must be called with the secret for
+every token.
 
 **The principal is never passed through unverified.** When `authenticate(ctx)`
 returns `nullopt` — the authorizer cannot vouch for the caller —
