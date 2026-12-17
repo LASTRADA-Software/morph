@@ -36,7 +36,8 @@
 namespace morph::offline {
 
 /// @brief Thrown by `FileOfflineQueue` when a non-trailing line of its on-disk
-///        NDJSON is malformed (via `detail::throwOnGlazeError`). Note the
+///        NDJSON is malformed (via `detail::throwOnGlazeError`), or a line
+///        holds an operation it does not know (`detail::opOf`). Note the
 ///        "cannot be opened" paths throw plain `std::runtime_error`, not this
 ///        type — see the constructor's own exception documentation.
 struct FileOfflineQueueError : std::runtime_error {
@@ -48,23 +49,67 @@ namespace detail {
 /// @brief One NDJSON line of `FileOfflineQueue`'s on-disk log.
 ///
 /// `op == "put"` upserts `id`'s current `(payload, idempotencyKey, attempts)`;
-/// `op == "done"` tombstones `id`. Replaying every line in file order and
-/// applying each in turn (a later "put" overwrites an earlier one for the same
-/// `id`; a "done" removes it) reconstructs the live item set — the
-/// last-write-wins-per-id compaction `docs/spec/offline/offline.md` describes
-/// for this variant.
+/// `op == "done"` tombstones `id`; `op == "attempts"` sets `id`'s attempt count
+/// to `charged` and leaves the rest of the item alone. Replaying every line in
+/// file order and applying each in turn (a later "put" overwrites an earlier
+/// one for the same `id`; a "done" removes it) reconstructs the live item set —
+/// the last-write-wins-per-id compaction `docs/spec/offline/offline.md`
+/// describes for this variant.
 struct FileQueueRecord {
     std::string op;
     uint64_t id{};
     std::string payload;
     std::string idempotencyKey;
     uint32_t attempts{0};
+    /// @brief The count an "attempts" line carries; absent, and not written, on
+    ///        every other line. See `FileQueueAttemptsRecord` for its name.
+    std::optional<uint32_t> charged;
+};
+
+/// @brief What `setAttempts` appends: the new count, without the payload.
+///
+/// The count is not called `attempts`, and that is deliberate. A build that
+/// does not know this record reads any line whose `op` is not `"done"` as a
+/// "put", which would replace the item's payload with an empty one; it also
+/// refuses a line holding a key it does not know. `charged` is such a key, so
+/// that build reports the file as malformed instead of losing the payload.
+struct FileQueueAttemptsRecord {
+    std::string op = "attempts";
+    uint64_t id{};
+    uint32_t charged{0};
+};
+
+/// @brief What a line asks `load()` to do.
+enum class FileQueueOp : std::uint8_t {
+    put,       ///< Insert or replace the item.
+    done,      ///< Remove the item.
+    attempts,  ///< Change the item's attempt count.
 };
 
 inline void throwOnGlazeError(const glz::error_ctx& errCode, std::string_view context) {
     if (errCode) {
         throw FileOfflineQueueError{glz::format_error(errCode, context)};
     }
+}
+
+/// @brief The operation @p record names.
+/// @param record A decoded line.
+/// @return Its operation.
+/// @throws FileOfflineQueueError for an `op` outside `FileQueueOp`, and for an
+///         "attempts" line without its count: a record this build cannot
+///         apply is never read as the nearest one it knows.
+inline FileQueueOp opOf(const FileQueueRecord& record) {
+    if (record.op == "put") {
+        return FileQueueOp::put;
+    }
+    if (record.op == "done") {
+        return FileQueueOp::done;
+    }
+    if (record.op == "attempts" && record.charged) {
+        return FileQueueOp::attempts;
+    }
+    throw FileOfflineQueueError{"FileOfflineQueue: unusable record, op \"" + record.op + "\" for item " +
+                                std::to_string(record.id)};
 }
 
 /// @brief Write options that escape ASCII control bytes as `\\uXXXX` sequences.
@@ -91,14 +136,18 @@ struct EscapingWriteOpts : glz::opts {
 };
 
 /// @brief Encodes @p record as JSON, escaping control bytes in `payload`/`idempotencyKey`.
-inline std::string toJson(const FileQueueRecord& record) {
+/// @tparam Record `FileQueueRecord` or `FileQueueAttemptsRecord`.
+/// @param record The line to encode.
+/// @return The JSON text, without a line end.
+template <typename Record>
+std::string toJson(const Record& record) {
     std::string out;
     throwOnGlazeError(glz::write<EscapingWriteOpts{}>(record, out), out);
     return out;
 }
 
 inline FileQueueRecord fromJson(std::string_view json) {
-    FileQueueRecord record{};
+    FileQueueRecord record;
     // null_terminated=false: json is a caller-supplied view with no guaranteed
     // trailing '\0' — see the identical fix + rationale on morph::wire::decode
     // (wire.hpp), whose fuzz harness found the resulting heap-buffer-overflow in
@@ -166,7 +215,8 @@ public:
     ///        per-construction parameter, so a reopen must pass it again to
     ///        keep the same cap enforced.
     /// @throws FileOfflineQueueError if @p path exists but contains a
-    ///         malformed non-trailing line.
+    ///         malformed non-trailing line, or any whole line with an unknown
+    ///         operation. The file is left as it was.
     /// @throws std::runtime_error if @p path cannot be opened/rewritten.
     FileOfflineQueue(::morph::exec::IExecutor& owner MORPH_LIFETIMEBOUND, std::filesystem::path path,
                      ::morph::core::FileIoOps ioOps = {}, std::optional<std::size_t> maxDepth = std::nullopt)
@@ -386,12 +436,8 @@ private:
                 return;
             }
             // Durable first, for the same reason as `markDone` above: a throwing
-            // `appendPut` must not leave memory claiming a count that never reached
-            // disk. Write from a copy so `_items` is only updated once the record is
-            // durable.
-            auto updated = iter->second;
-            updated.attempts = attempts.value();
-            appendPut(updated);
+            // write must not leave memory claiming a count that never reached disk.
+            writeLine(detail::toJson(detail::FileQueueAttemptsRecord{.id = itemId, .charged = attempts.value()}));
             iter->second.attempts = attempts.value();
         }
 
@@ -426,13 +472,14 @@ private:
                                                  .id = item.id,
                                                  .payload = item.payload,
                                                  .idempotencyKey = item.idempotencyKey,
-                                                 .attempts = item.attempts};
+                                                 .attempts = item.attempts,
+                                                 .charged = std::nullopt};
             writeLine(detail::toJson(record));
         }
 
         void appendDone(uint64_t itemId) {
             detail::FileQueueRecord const record{
-                .op = "done", .id = itemId, .payload = {}, .idempotencyKey = {}, .attempts = 0};
+                .op = "done", .id = itemId, .payload = {}, .idempotencyKey = {}, .attempts = 0, .charged = {}};
             writeLine(detail::toJson(record));
         }
 
@@ -555,14 +602,30 @@ private:
                     }
                     throw;
                 }
+                // Outside the catch above: a line that parses was written whole, so
+                // an operation this build does not know is not a torn write to
+                // skip, wherever it stands.
+                auto const operation = detail::opOf(record);
                 highestId = std::max(highestId, record.id);
-                if (record.op == "done") {
-                    _items.erase(record.id);
-                } else {
-                    _items[record.id] = QueueItem{.id = record.id,
-                                                  .payload = record.payload,
-                                                  .idempotencyKey = record.idempotencyKey,
-                                                  .attempts = record.attempts};
+                switch (operation) {
+                    case detail::FileQueueOp::put:
+                        _items[record.id] = QueueItem{.id = record.id,
+                                                      .payload = record.payload,
+                                                      .idempotencyKey = record.idempotencyKey,
+                                                      .attempts = record.attempts};
+                        break;
+                    case detail::FileQueueOp::done:
+                        _items.erase(record.id);
+                        break;
+                    // `default:` only because the project builds with -Wswitch-default;
+                    // `opOf` has refused everything that is no `FileQueueOp`.
+                    case detail::FileQueueOp::attempts:
+                    default:
+                        // An item no longer there was acknowledged: nothing to count.
+                        if (auto const iter = _items.find(record.id); iter != _items.end()) {
+                            iter->second.attempts = record.charged.value_or(iter->second.attempts);
+                        }
+                        break;
                 }
             }
             _nextId = highestId;
@@ -632,7 +695,8 @@ private:
                                                     .id = item.id,
                                                     .payload = item.payload,
                                                     .idempotencyKey = item.idempotencyKey,
-                                                    .attempts = item.attempts});
+                                                    .attempts = item.attempts,
+                                                    .charged = std::nullopt});
             }
 
             // Carry the id high-water mark across the rewrite. `load()` derives
@@ -654,7 +718,7 @@ private:
             uint64_t const maxSurviving = _items.empty() ? 0 : _items.rbegin()->first;
             if (_nextId > maxSurviving) {
                 writeRecord(detail::FileQueueRecord{
-                    .op = "done", .id = _nextId, .payload = {}, .idempotencyKey = {}, .attempts = 0});
+                    .op = "done", .id = _nextId, .payload = {}, .idempotencyKey = {}, .attempts = 0, .charged = {}});
             }
 
             syncFile(out, tmp);

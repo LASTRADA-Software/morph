@@ -474,8 +474,10 @@ Per-implementation notes:
   of an already-pending key) therefore always succeeds and returns the
   existing id, even on a full queue — it inserts nothing new, so there is
   nothing to reject.
-- **`SqliteOfflineQueue`** checks capacity (`SELECT COUNT(*)`) before
-  attempting either INSERT path (empty-key and keyed). A count whose step does
+- **`SqliteOfflineQueue`** checks capacity before attempting either INSERT path
+  (empty-key and keyed), against the number of rows it tracks rather than one it
+  counts each time (see "The tracked depth" under
+  [`SqliteOfflineQueue`](#sqliteofflinequeue)). A count whose step does
   not return a row (a locked database, an I/O error) throws
   `SqliteOfflineQueueError`, from the check and from `size()` alike: a column
   read without a row is undefined and reads as 0, which would report an empty
@@ -510,8 +512,8 @@ Reference append-only, NDJSON-backed `IOfflineQueue` (`file_offline_queue.hpp`)
 that persists `payload`, `idempotencyKey`, and `attempts` across process
 restarts with **no extra dependency** — it ships in the default `morph` target
 alongside `InMemoryOfflineQueue`. Each mutation (`enqueue`, `markDone`,
-`setAttempts`, `setIdempotencyKey`) appends one JSON line
-(`{"op": "put"|"done", "id", "payload", "idempotencyKey", "attempts"}`) and
+`setAttempts`, `setIdempotencyKey`) appends one JSON line (see
+[the record format](#the-record-format)) and
 immediately `fflush`+`fsync`s it. The line is written with
 `detail::EscapingWriteOpts` (mirroring `morph::wire::detail::EscapingWriteOpts`,
 `core/wire.hpp`) so a raw ASCII control byte in `payload`/`idempotencyKey`
@@ -610,6 +612,51 @@ queue depths; `SqliteOfflineQueue` is the index-backed alternative for
 high-volume keyed enqueues. Not safe for multiple processes to open the same
 path concurrently.
 
+#### The record format
+
+One JSON object per line. `op` names what the line does, and the set is closed:
+
+| `op` | Other keys | Written by | Effect on replay |
+|---|---|---|---|
+| `"put"` | `id`, `payload`, `idempotencyKey`, `attempts` | `enqueue`, `setIdempotencyKey`, compaction | Inserts the item, or replaces all of it |
+| `"done"` | `id` (and the other three, empty) | `markDone`, compaction (the id high-water mark) | Removes the item; nothing if it is absent |
+| `"attempts"` | `id`, `charged` | `setAttempts` | Sets the item's `attempts` to `charged` and keeps the rest; nothing if it is absent |
+
+- A failed replay must cost a record of fixed size: `setAttempts` never writes
+  the payload again. A refused drain of *n* items would otherwise double the
+  file.
+- Records apply in file order. The count of an item is what the last `"put"` or
+  `"attempts"` line for it says.
+- Compaction must write only `"put"` and `"done"` lines: each count is folded
+  into its item's `"put"`. A file therefore holds `"attempts"` lines only from
+  the process that appended them until the next open.
+- A whole line with an `op` outside the table, or an `"attempts"` line without
+  `charged`, must refuse the file with `FileOfflineQueueError`, wherever it
+  stands, and leave the file as it was. A line that parses was written whole, so
+  it is not the torn tail that replay skips, and it is never read as the nearest
+  known operation.
+- An `"attempts"` line cut short by a crash is a torn trailing line like any
+  other: it is skipped, and the item keeps its payload and its previous count.
+  The replay it counted may then be tried once more than the budget allows.
+
+**Files written before the `"attempts"` record existed** hold only `"put"` and
+`"done"` lines and load unchanged, including the whole `"put"` line such a build
+wrote for each attempt.
+
+**A build that does not know the `"attempts"` record** must not lose a payload to
+it. Such a build reads every `op` other than `"done"` as a `"put"`, and a `"put"`
+without a payload would blank the item. It also refuses a line with a key it does
+not know, which is why the count is called `charged` and not `attempts`:
+
+- If the file's *last* line is an `"attempts"` record, it is taken for a torn
+  tail: skipped with a warning, and that one count is lost.
+- If any other line is one, the constructor throws `FileOfflineQueueError` and
+  leaves the file byte-identical. Opening the file once with a build that knows
+  the record compacts it, after which the older build reads it.
+
+A host that can roll back to an older build while its queue holds refused items
+therefore opens the queue with the newer build once before it rolls back.
+
 The constructor takes the queue's owner first ([One owner](#one-owner)) and an
 optional `morph::core::FileIoOps` parameter after the path
 (`FileOfflineQueue(IExecutor& owner, std::filesystem::path, morph::core::FileIoOps = {}, std::optional<std::size_t> maxDepth = std::nullopt)`) — the
@@ -669,6 +716,34 @@ and `markDone()` loses nothing; every write is its own committed statement
 under `PRAGMA journal_mode=WAL`. Every statement runs on the queue's owner,
 which is how the write path and the drain/replay path share it
 ([One owner](#one-owner)).
+
+**Statements live as long as the queue.** Each of the queue's statements is
+compiled on its first use and kept until the queue is destroyed, so a mutation
+costs its own work and not a parse. Every run resets the statement and clears its
+bindings on every exit, a throwing one included: a `SELECT` left on a row would
+hold a read transaction, and the write-ahead log could not be checkpointed past
+it. When another connection changes the schema, SQLite recompiles a statement by
+itself on its next run; if that fails, the run throws `SqliteOfflineQueueError`.
+The destructor finalizes the statements and the connection closes with the last
+of them.
+
+**The tracked depth.** A bounded queue must admit exactly what it would admit if
+it counted the table's rows before every enqueue, and must not count them each
+time. It counts once, at the first capacity check, and then follows its own
+inserts and deletes by the rows each reports as changed: a deduplicated enqueue
+and a `markDone` for an unknown id change nothing.
+
+The file can have other writers: a second queue over the same path, another
+process, a person with a SQL shell. `PRAGMA data_version` changes exactly when
+another connection has committed, so each capacity check reads it first and counts
+again if it moved. It is read *before* the count, so a commit that lands between
+the two causes one count too many and never a stale one. Two states make the
+depth unknown, and the next check counts: before the first check, and after an
+insert or delete that threw.
+
+The check and the insert are two statements, not one transaction. Two writers on
+one file can therefore both pass the check for the last free place, and exceed
+`maxDepth` by one item per additional writer. `size()` always counts.
 
 **Durability settings, set once at construction**, in this order — the order is
 load-bearing:

@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../attributes.hpp"
@@ -57,6 +58,74 @@ public:
     StatementGuard(StatementGuard&&) = delete;
     StatementGuard& operator=(StatementGuard&&) = delete;
 
+    [[nodiscard]] sqlite3_stmt* get() const noexcept { return _stmt; }
+
+private:
+    sqlite3_stmt* _stmt;
+};
+
+/// @brief One statement of a connection: compiled on its first use, kept
+///        compiled until this object is destroyed.
+///
+/// SQLite recompiles it by itself when another connection changes the schema.
+class CachedStatement {
+public:
+    /// @brief Names the statement; nothing is compiled yet.
+    /// @param text SQL text with static storage duration; one statement.
+    explicit CachedStatement(const char* text) : _text{text} {}
+    // Finalizing repeats the last step's error, which that step already threw.
+    ~CachedStatement() { static_cast<void>(sqlite3_finalize(_stmt)); }
+
+    CachedStatement(const CachedStatement&) = delete;
+    CachedStatement& operator=(const CachedStatement&) = delete;
+    CachedStatement(CachedStatement&&) = delete;
+    CachedStatement& operator=(CachedStatement&&) = delete;
+
+    /// @brief The compiled statement, compiling it if this is its first use.
+    /// @param database The connection; the same one on every call.
+    /// @return The statement, reset and with nothing bound.
+    /// @throws SqliteOfflineQueueError if it cannot be compiled.
+    [[nodiscard]] sqlite3_stmt* compiled(sqlite3* database) {
+        if (_stmt == nullptr &&
+            sqlite3_prepare_v3(database, _text, -1, SQLITE_PREPARE_PERSISTENT, &_stmt, nullptr) != SQLITE_OK) {
+            throw SqliteOfflineQueueError{std::string{"SqliteOfflineQueue: prepare failed: "} +
+                                          sqlite3_errmsg(database)};
+        }
+        return _stmt;
+    }
+
+private:
+    const char* _text;
+    sqlite3_stmt* _stmt{nullptr};
+};
+
+/// @brief One run of a `CachedStatement`: resets it and drops its bindings on
+///        scope exit, including when an exception unwinds past it.
+///
+/// The reset is what ends the statement's read transaction. A statement left
+/// on a row would hold its snapshot, and keep the write-ahead log from being
+/// checkpointed, until the next run.
+class StatementRun {
+public:
+    /// @brief Starts a run of @p statement.
+    /// @param database  The connection.
+    /// @param statement The statement; borrowed until this object is destroyed.
+    /// @throws SqliteOfflineQueueError if it cannot be compiled.
+    StatementRun(sqlite3* database, CachedStatement& statement MORPH_LIFETIMEBOUND)
+        : _stmt{statement.compiled(database)} {}
+    ~StatementRun() {
+        // Both repeat what the step already answered, or cannot fail.
+        static_cast<void>(sqlite3_reset(_stmt));
+        static_cast<void>(sqlite3_clear_bindings(_stmt));
+    }
+
+    StatementRun(const StatementRun&) = delete;
+    StatementRun& operator=(const StatementRun&) = delete;
+    StatementRun(StatementRun&&) = delete;
+    StatementRun& operator=(StatementRun&&) = delete;
+
+    /// @brief The statement, to bind and step.
+    /// @return The statement; borrowed.
     [[nodiscard]] sqlite3_stmt* get() const noexcept { return _stmt; }
 
 private:
@@ -500,9 +569,10 @@ private:
 
         /// @brief Closes the underlying SQLite connection.
         ~State() {
-            if (_db != nullptr) {
-                sqlite3_close(_db);
-            }
+            // `_v2`: the cached statements are members, finalized after this body,
+            // and the connection closes with the last of them. `sqlite3_close`
+            // would refuse while they exist and leak it.
+            sqlite3_close_v2(_db);
         }
 
         State(const State&) = delete;
@@ -514,14 +584,12 @@ private:
         /// @param payload Serialised action to persist.
         /// @return The new row's id (`SELECT last_insert_rowid()`).
         /// @throws OfflineQueueFullError if the queue is already at `maxDepth()`.
-        [[nodiscard]] uint64_t enqueue(const std::string& payload) const {
+        [[nodiscard]] uint64_t enqueue(const std::string& payload) {
             checkCapacity();
-            detail::StatementGuard const guard{
-                prepare("INSERT INTO morph_offline_queue (payload, idempotency_key, attempts, enqueued_at) "
-                        "VALUES (?, '', 0, ?);")};
-            bindText(guard.get(), 1, payload);
-            bindInt64(guard.get(), 2, nowMillis());
-            stepOrThrow(guard.get(), "enqueue");
+            detail::StatementRun const run{_db, _insertUnkeyed};
+            bindText(run.get(), 1, payload);
+            bindInt64(run.get(), 2, nowMillis());
+            stepChangingDepth(run.get(), "enqueue", DepthChange::added);
             return static_cast<uint64_t>(sqlite3_last_insert_rowid(_db));
         }
 
@@ -537,36 +605,25 @@ private:
         ///         rejected when the queue happens to be full at the same time —
         ///         a documented, accepted conservatism rather than an extra
         ///         round trip to special-case it.
-        [[nodiscard]] uint64_t enqueue(const std::string& payload, const std::string& idempotencyKey) const {
+        [[nodiscard]] uint64_t enqueue(const std::string& payload, const std::string& idempotencyKey) {
             if (idempotencyKey.empty()) {
-                checkCapacity();
-                detail::StatementGuard const guard{
-                    prepare("INSERT INTO morph_offline_queue (payload, idempotency_key, attempts, enqueued_at) "
-                            "VALUES (?, '', 0, ?);")};
-                bindText(guard.get(), 1, payload);
-                bindInt64(guard.get(), 2, nowMillis());
-                stepOrThrow(guard.get(), "enqueue");
-                return static_cast<uint64_t>(sqlite3_last_insert_rowid(_db));
+                return enqueue(payload);
             }
 
             checkCapacity();
-            detail::StatementGuard const insertGuard{
-                prepare("INSERT INTO morph_offline_queue (payload, idempotency_key, attempts, enqueued_at) "
-                        "VALUES (?, ?, 0, ?) "
-                        "ON CONFLICT(idempotency_key) WHERE idempotency_key <> '' DO NOTHING;")};
-            bindText(insertGuard.get(), 1, payload);
-            bindText(insertGuard.get(), 2, idempotencyKey);
-            bindInt64(insertGuard.get(), 3, nowMillis());
-            stepOrThrow(insertGuard.get(), "enqueue");
+            detail::StatementRun const insertRun{_db, _insertKeyed};
+            bindText(insertRun.get(), 1, payload);
+            bindText(insertRun.get(), 2, idempotencyKey);
+            bindInt64(insertRun.get(), 3, nowMillis());
+            stepChangingDepth(insertRun.get(), "enqueue", DepthChange::added);
             if (sqlite3_changes(_db) > 0) {
                 return static_cast<uint64_t>(sqlite3_last_insert_rowid(_db));
             }
 
             // Conflict fired (DO NOTHING) -- a row for this key already exists.
-            detail::StatementGuard const lookupGuard{
-                prepare("SELECT id FROM morph_offline_queue WHERE idempotency_key = ?;")};
-            bindText(lookupGuard.get(), 1, idempotencyKey);
-            int const lookupResult = sqlite3_step(lookupGuard.get());
+            detail::StatementRun const lookupRun{_db, _selectByKey};
+            bindText(lookupRun.get(), 1, idempotencyKey);
+            int const lookupResult = sqlite3_step(lookupRun.get());
             if (lookupResult != SQLITE_ROW) {
                 // The conflict proved a row exists, so anything but a row here is a
                 // real failure. Falling through to return `0` would hand the
@@ -582,14 +639,13 @@ private:
                                 "for a deduplicated idempotency key: "} +
                     sqlite3_errmsg(_db)};
             }
-            return static_cast<uint64_t>(sqlite3_column_int64(lookupGuard.get(), 0));
+            return static_cast<uint64_t>(sqlite3_column_int64(lookupRun.get(), 0));
         }
 
         /// @brief Returns all pending rows in ascending-id (enqueue) order.
         /// @return Snapshot of all pending items; the table is unchanged.
-        [[nodiscard]] std::vector<QueueItem> drain() const {
-            detail::StatementGuard const guard{
-                prepare("SELECT id, payload, idempotency_key, attempts FROM morph_offline_queue ORDER BY id;")};
+        [[nodiscard]] std::vector<QueueItem> drain() {
+            detail::StatementRun const guard{_db, _selectAll};
             std::vector<QueueItem> out;
             for (;;) {
                 int const stepResult = sqlite3_step(guard.get());
@@ -618,25 +674,25 @@ private:
 
         /// @brief Deletes the row identified by @p itemId. No-op if absent.
         /// @param itemId Id returned by the corresponding `enqueue()` call.
-        void markDone(uint64_t itemId) const {
-            detail::StatementGuard const guard{prepare("DELETE FROM morph_offline_queue WHERE id = ?;")};
-            bindInt64(guard.get(), 1, static_cast<std::int64_t>(itemId));
-            stepOrThrow(guard.get(), "markDone");
+        void markDone(uint64_t itemId) {
+            detail::StatementRun const run{_db, _deleteById};
+            bindInt64(run.get(), 1, static_cast<std::int64_t>(itemId));
+            stepChangingDepth(run.get(), "markDone", DepthChange::removed);
         }
 
         /// @brief Persists an updated attempt count for @p itemId. No-op if absent.
         /// @param itemId   Id of the item whose count changed.
         /// @param attempts New cumulative attempt count to store.
-        void setAttempts(uint64_t itemId, Attempts attempts) const {
-            detail::StatementGuard const guard{prepare("UPDATE morph_offline_queue SET attempts = ? WHERE id = ?;")};
-            bindInt64(guard.get(), 1, static_cast<std::int64_t>(attempts.value()));
-            bindInt64(guard.get(), 2, static_cast<std::int64_t>(itemId));
-            stepOrThrow(guard.get(), "setAttempts");
+        void setAttempts(uint64_t itemId, Attempts attempts) {
+            detail::StatementRun const run{_db, _updateAttempts};
+            bindInt64(run.get(), 1, static_cast<std::int64_t>(attempts.value()));
+            bindInt64(run.get(), 2, static_cast<std::int64_t>(itemId));
+            stepOrThrow(run.get(), "setAttempts");
         }
 
         /// @brief Returns the number of pending rows.
         /// @return Current pending item count (`COUNT(*)` against the table).
-        [[nodiscard]] std::size_t size() const { return countRows(); }
+        [[nodiscard]] std::size_t size() { return countRows(); }
 
         /// @brief Returns the configured maximum depth, or `std::nullopt` if unbounded.
         /// @return The capacity `enqueue()` enforces, or `std::nullopt` if none.
@@ -653,7 +709,7 @@ private:
         ///        override above stamps the key inline in the same INSERT instead.
         /// @param itemId         Id of the row to stamp.
         /// @param idempotencyKey Key to store.
-        void setIdempotencyKey(uint64_t itemId, const std::string& idempotencyKey) const {
+        void setIdempotencyKey(uint64_t itemId, const std::string& idempotencyKey) {
             // `WHERE NOT EXISTS (...)` rather than a bare UPDATE: the partial
             // unique index `ix_queue_idem` rejects stamping a non-empty key a
             // pending row already holds, and a bare UPDATE would turn that into a
@@ -667,13 +723,10 @@ private:
             // inserted the row by the time it stamps; on a conflict the row exists
             // either way, so the throw added an exception to an outcome it could
             // not undo. Leaving the key unset is the same end state without it.
-            detail::StatementGuard const guard{
-                prepare("UPDATE morph_offline_queue SET idempotency_key = ?1 WHERE id = ?2 "
-                        "AND (?1 = '' OR NOT EXISTS (SELECT 1 FROM morph_offline_queue "
-                        "WHERE idempotency_key = ?1 AND id <> ?2));")};
-            bindText(guard.get(), 1, idempotencyKey);
-            bindInt64(guard.get(), 2, static_cast<std::int64_t>(itemId));
-            stepOrThrow(guard.get(), "setIdempotencyKey");
+            detail::StatementRun const run{_db, _updateKey};
+            bindText(run.get(), 1, idempotencyKey);
+            bindInt64(run.get(), 2, static_cast<std::int64_t>(itemId));
+            stepOrThrow(run.get(), "setIdempotencyKey");
         }
 
         void execOrThrow(const char* sql) const {
@@ -738,6 +791,23 @@ private:
             }
         }
 
+        /// Which way a statement moves the number of rows.
+        enum class DepthChange : std::uint8_t { added, removed };
+
+        /// Steps a statement that inserts or deletes, and carries the tracked
+        /// depth along by the rows it changed: none for a dedup hit or an id
+        /// that is not there. A step that throws leaves the depth unknown, so
+        /// the next check counts instead of trusting a number the failure may
+        /// have made wrong.
+        void stepChangingDepth(sqlite3_stmt* stmt, const char* what, DepthChange change) {
+            auto const before = std::exchange(_depth, std::nullopt);
+            stepOrThrow(stmt, what);
+            if (before) {
+                auto const rows = static_cast<std::size_t>(sqlite3_changes(_db));
+                _depth = change == DepthChange::added ? *before + rows : *before - rows;
+            }
+        }
+
         static std::string textColumn(sqlite3_stmt* stmt, int index) {
             // sqlite3_column_bytes() gives the real stored length; constructing a
             // std::string from the raw `const char*` alone would stop at the
@@ -761,22 +831,43 @@ private:
         /// error would report an empty queue and let `checkCapacity()` admit an
         /// enqueue past `maxDepth`.
         /// @return `COUNT(*)` against `morph_offline_queue`.
-        std::size_t countRows() const {
-            detail::StatementGuard const guard{prepare("SELECT COUNT(*) FROM morph_offline_queue;")};
-            if (sqlite3_step(guard.get()) != SQLITE_ROW) {
-                throw SqliteOfflineQueueError{std::string{"SqliteOfflineQueue: counting rows failed: "} +
-                                              sqlite3_errmsg(_db)};
+        std::size_t countRows() { return static_cast<std::size_t>(readNumber(_countRows, "counting rows")); }
+
+        /// Runs a statement that answers with one number.
+        std::int64_t readNumber(detail::CachedStatement& statement, const char* what) {
+            detail::StatementRun const run{_db, statement};
+            if (sqlite3_step(run.get()) != SQLITE_ROW) {
+                throw SqliteOfflineQueueError{std::string{"SqliteOfflineQueue: "} + what +
+                                              " failed: " + sqlite3_errmsg(_db)};
             }
-            return static_cast<std::size_t>(sqlite3_column_int64(guard.get(), 0));
+            return sqlite3_column_int64(run.get(), 0);
+        }
+
+        /// @brief The row count, from memory while this connection is the only
+        ///        one to have written since it was last counted.
+        ///
+        /// `PRAGMA data_version` changes when, and only when, another
+        /// connection has committed to the database, in this process or in
+        /// another. It is read before the count: a commit landing between the
+        /// two is then counted now and, at worst, counted again next time.
+        /// @return What `countRows()` would answer.
+        std::size_t depth() {
+            std::int64_t const version = readNumber(_dataVersion, "reading data_version");
+            if (!_depth || version != _depthVersion) {
+                _depth.reset();
+                _depth = countRows();
+                _depthVersion = version;
+            }
+            return *_depth;
         }
 
         /// @brief Throws `OfflineQueueFullError` if the queue is already at
         ///        `maxDepth()`. On the owner. No-op if unbounded.
-        void checkCapacity() const {
+        void checkCapacity() {
             if (!_maxDepth) {
                 return;
             }
-            std::size_t const current = countRows();
+            std::size_t const current = depth();
             if (current >= *_maxDepth) {
                 ::morph::observe::detail::emitMetric(::morph::observe::Metric::queueOverflow,
                                                      static_cast<double>(current));
@@ -786,7 +877,7 @@ private:
 
     private:
         std::filesystem::path _path;
-        mutable sqlite3* _db = nullptr;
+        sqlite3* _db = nullptr;
         std::optional<std::size_t> _maxDepth;
         ::morph::core::FileIoOps _io;
         Synchronous _synchronous{Synchronous::normal};
@@ -797,6 +888,29 @@ private:
         // The mode the database actually ended up in, as read back at construction
         // -- "wal" normally, something else on a filesystem that cannot support it.
         std::string _journalMode;
+        // The row count `checkCapacity()` judges by, and the `data_version` it was
+        // counted at. Empty until the first check, for an unbounded queue always.
+        std::optional<std::size_t> _depth;
+        std::int64_t _depthVersion{0};
+        // Every statement the queue runs after construction, compiled once.
+        detail::CachedStatement _insertUnkeyed{
+            "INSERT INTO morph_offline_queue (payload, idempotency_key, attempts, enqueued_at) "
+            "VALUES (?, '', 0, ?);"};
+        detail::CachedStatement _insertKeyed{
+            "INSERT INTO morph_offline_queue (payload, idempotency_key, attempts, enqueued_at) "
+            "VALUES (?, ?, 0, ?) "
+            "ON CONFLICT(idempotency_key) WHERE idempotency_key <> '' DO NOTHING;"};
+        detail::CachedStatement _selectByKey{"SELECT id FROM morph_offline_queue WHERE idempotency_key = ?;"};
+        detail::CachedStatement _selectAll{
+            "SELECT id, payload, idempotency_key, attempts FROM morph_offline_queue ORDER BY id;"};
+        detail::CachedStatement _deleteById{"DELETE FROM morph_offline_queue WHERE id = ?;"};
+        detail::CachedStatement _updateAttempts{"UPDATE morph_offline_queue SET attempts = ? WHERE id = ?;"};
+        detail::CachedStatement _updateKey{
+            "UPDATE morph_offline_queue SET idempotency_key = ?1 WHERE id = ?2 "
+            "AND (?1 = '' OR NOT EXISTS (SELECT 1 FROM morph_offline_queue "
+            "WHERE idempotency_key = ?1 AND id <> ?2));"};
+        detail::CachedStatement _countRows{"SELECT COUNT(*) FROM morph_offline_queue;"};
+        detail::CachedStatement _dataVersion{"PRAGMA data_version;"};
     };
 
     std::optional<std::size_t> _maxDepth;
