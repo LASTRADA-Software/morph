@@ -676,15 +676,27 @@ public:
     ///
     /// Move-only, mirroring `Completion<T>`: exactly one producer settles a
     /// given operation.
+    ///
+    /// A producer must settle on every exit, the exceptional ones included: a
+    /// `Promise` dropped unsettled leaves the paired `Completion<T>` pending,
+    /// and tells nobody. Dropping one posts nothing, so it is safe on any
+    /// thread and after the completion's executor is gone.
     class Promise {
     public:
         /// @brief Move constructor — transfers ownership of the shared state.
         Promise(Promise&&) noexcept = default;
-        /// @brief Move assignment — transfers ownership of the shared state.
+        /// @brief Move assignment — transfers ownership of the shared state. An
+        ///        unsettled state this `Promise` held is dropped, as the
+        ///        destructor drops it.
         /// @return `*this`.
         Promise& operator=(Promise&&) noexcept = default;
         Promise(const Promise&) = delete;
         Promise& operator=(const Promise&) = delete;
+        // Does not reject an unsettled state. A rejection is delivered by a
+        // post to the completion's executor, and a promise is dropped where
+        // that executor may no longer exist: a task still queued on a
+        // `QtExecutor` or a `LoopExecutor` is destroyed by its loop after the
+        // executor is.
         ~Promise() = default;
 
         /// @brief Resolves the paired `Completion<T>` with @p val.

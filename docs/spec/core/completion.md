@@ -267,6 +267,45 @@ see [Empty state](#empty-state)). Both are safe to call from any thread: the
 settle claims the state with an atomic exchange and posts its delivery to the
 completion's executor.
 
+### A promise dropped unsettled
+
+- **A producer must settle its promise on every exit**: a value, an error, and
+  every exception that can leave the code between taking the promise and
+  settling it. A task posted with a promise wraps its whole body in a `try`
+  whose `catch (...)` rejects with `std::current_exception()`, because an
+  executor logs what a task throws and does not know about the promise. A
+  callable the host supplies (a queue verb, a store, a dispatcher) counts as
+  one that can throw.
+- **A `Promise` dropped unsettled must post nothing and log nothing.** Its
+  `Completion<T>` stays pending: no handler runs, then or later, and no orphan
+  error is logged. Destroying it and move-assigning over it are the same drop.
+  A moved-from `Promise` holds no state, so dropping it is nothing at all.
+- **The state lives as long as the `Completion<T>` does.** With the promise
+  gone, the handle alone keeps it, and the attached handlers with their
+  captures are freed when the handle goes.
+
+The drop is not turned into a "broken promise" rejection, as `std::promise`
+does, because morph could not deliver one. A rejection reaches its handlers by
+a post to `cbExec`, which is borrowed. A promise is dropped precisely where a
+task is, and a task is dropped when its executor shuts down:
+
+| Where a promise is dropped | `cbExec` at that moment |
+|---|---|
+| A task queued on a `QtExecutor` or a `LoopExecutor` when the executor is destroyed. Both document that such a task never runs; its closure is freed by the loop, later. | Destroyed, when it is the executor the completion answers on |
+| A task still queued in an executor whose own destructor frees its queue | Being destroyed, its queue half gone |
+| A task queued on an `OwnerStrand` that closes, as in the memory stores | Closed, and refuses the post |
+| A handler refused by a stopped or destroyed `CallbackScope`, holding the promise of the completion it relays to | Usually alive; the receiver is going away and wants no answer |
+
+`IExecutor` has no way to say whether it still exists, and a liveness flag in
+the base class would be cleared only after the derived class's queue is gone. A
+destructor that rejected would therefore be a use after free in a shutdown that
+is valid today, and in the cases where it was safe nobody is left to tell. The
+producer knows whether its executor is alive; the destructor does not.
+
+A caller that must not wait for ever for an answer sets a deadline
+([Client-side execute deadline](#client-side-execute-deadline)) or passes a
+cancel token.
+
 `Promise` never exposes `CompletionState<T>` in its own interface — its
 constructor is private, reachable only via the `friend`ed `makeSettleable()` —
 so a caller can settle a `Completion<T>` on demand without the `detail::`
@@ -387,7 +426,8 @@ throw — they are silent by construction.
 
 Nothing in `Completion<T>` itself imposes a time limit: a state that no producer
 ever settles simply stays pending forever, and its handle's callbacks never
-fire. For an in-process `LocalBackend` that is unreachable, but across a wire a
+fire (see [A promise dropped unsettled](#a-promise-dropped-unsettled) for the
+producer's side of that). For an in-process `LocalBackend` that is unreachable, but across a wire a
 request can genuinely disappear — a connection that dropped between send and
 reply, or a server that hangs. In those cases *no reply of any kind* comes back,
 so no layer below the caller has anything to resolve the `Completion` with.
@@ -551,7 +591,8 @@ that will never signal.
 | Member | Signature | Notes |
 |---|---|---|
 | move ctor | `Promise(Promise&&) noexcept = default` | Transfers state ownership. |
-| move assign | `Promise& operator=(Promise&&) noexcept = default` | Transfers state ownership. |
+| move assign | `Promise& operator=(Promise&&) noexcept = default` | Transfers state ownership; an unsettled state held before is dropped. |
+| dtor | `~Promise() = default` | Drops an unsettled state silently: posts nothing, and the paired `Completion<T>` stays pending (see [A promise dropped unsettled](#a-promise-dropped-unsettled)). |
 | copy ctor | `Promise(Promise const&) = delete` | Move-only handle. |
 | copy assign | `Promise& operator=(Promise const&) = delete` | Move-only handle. |
 | `resolve(val)` | `void resolve(T)` | Settles the paired `Completion<T>` with a value; no-op if already settled or moved-from. |
@@ -644,6 +685,7 @@ for the same argument applied to the journal codec.
 | Value handling on dispatch | **Both paths read `*value` in place; neither copies nor moves it** | Handlers are erased as `std::function<void(const T&)>` and the dispatch closures capture `shared_from_this()`, so the copy budget is exactly one per by-value handler and zero per `const T&` handler, whenever it attached. `value` is never consumed, so a `then()` attached after settling still sees the genuine result, and `T` need only be move-constructible. See [Value-handling contract](#value-handling-contract). |
 | Handler fan-out | **`onOk`/`onErr` are `std::vector`s, appended to on each attach** | A single-slot field would let a second `onError()` (or `then()`) on the same still-pending `Completion` silently replace the first handler. Composing (invoking every attached handler, in order) matches the mental model of an observer list and is what call sites composing behaviour via repeated attach expect. |
 | Per-handler exception isolation | **Each handler invocation — composed at settlement, or fired alone by a late attach — is wrapped in its own `try`/`catch (...)`, logged via `logError` and swallowed** | Fan-out means every attached handler should get its turn regardless of what an earlier one does. Without per-handler isolation, one throwing handler would unwind the whole posted closure and silently skip every handler attached after it — turning a single misbehaving consumer into an outage for unrelated ones sharing the same `Completion`. |
+| A promise dropped unsettled | **Silent: nothing is rejected, posted or logged** | A rejection needs a post to `cbExec`, and promises are dropped with the tasks that hold them, after a `QtExecutor` or `LoopExecutor` is already destroyed. Settling on every exit is the producer's duty instead. See [A promise dropped unsettled](#a-promise-dropped-unsettled). |
 | Public settleable-promise seam | **`Completion<T>::Promise`, reachable only via `makeSettleable()`** | Without it, test code needing a `Completion<T>` it can resolve/reject on demand has no seam except reaching into `morph::async::detail::CompletionState<T>` directly. `Promise`'s constructor is private and `friend`ed only to `Completion<T>`, so `detail::CompletionState<T>` never has to appear in a caller's own code. |
 
 ## Limitations
