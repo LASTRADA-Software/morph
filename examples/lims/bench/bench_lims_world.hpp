@@ -6,7 +6,9 @@
 
 #pragma once
 
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 #include <Lightweight/SqlConnection.hpp>
 #include <chrono>
@@ -58,6 +60,21 @@ struct Store {
 /// The environment variable that picks the store: `memory` (the default) or `shm`.
 inline constexpr char const* kStoreVariable = "MORPH_LIMS_BENCH_STORE";
 
+/// Sets or removes a variable of this process's environment. Must run before any other thread exists.
+/// @param name  The variable.
+/// @param value Its value, or null to remove it.
+inline void setVariable(char const* name, char const* value) {
+#ifdef _WIN32
+    static_cast<void>(::_putenv_s(name, value != nullptr ? value : ""));
+#else
+    if (value != nullptr) {
+        ::setenv(name, value, 1);  // NOLINT(concurrency-mt-unsafe): no other thread exists yet.
+    } else {
+        ::unsetenv(name);  // NOLINT(concurrency-mt-unsafe): as above.
+    }
+#endif
+}
+
 /// Reads the store choice and makes the process use it. Must run before the first database fixture of the process,
 /// which reads `ODBC_CONNECTION_STRING` once.
 /// @return The store.
@@ -67,16 +84,19 @@ inline Store chooseStore() {
     std::string const name = chosen != nullptr && *chosen != '\0' ? chosen : "memory";
     Store store{.name = name, .connection = {}, .location = {}};
     if (name == "shm") {
+#ifdef _WIN32
+        throw std::invalid_argument{std::string{kStoreVariable} + "=shm needs /dev/shm, which Windows does not have"};
+#else
         auto const path = std::filesystem::path{"/dev/shm"} / ("lims_bench_" + std::to_string(::getpid()) + ".db");
         store.connection = "DRIVER=SQLite3;Database=" + path.string() + ";Timeout=5000";
         store.location = path.string();
+#endif
     } else {
         // A shared-cache, memory-only database: every pooled connection opens the same one.
         store.connection = "DRIVER=SQLite3;Database=file:lims_bench?mode=memory&cache=shared;Timeout=5000";
         store.location = "memory (shared cache, name lims_bench)";
     }
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): as above.
-    ::setenv("ODBC_CONNECTION_STRING", store.connection.c_str(), 1);
+    setVariable("ODBC_CONNECTION_STRING", store.connection.c_str());
     return store;
 }
 
@@ -274,13 +294,11 @@ inline OpenTimes openWorld(World& world) {
     world.database = std::make_unique<morph::ladder::testkit::DbFixture>();
     times.migrate = since(began);
     // The scenario is written by the app's own set-up, exactly as `LIMS_SCENARIO=1 lims` writes it.
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): no other thread has been started yet.
-    ::setenv("LIMS_SCENARIO", "1", 1);
+    setVariable("LIMS_SCENARIO", "1");
     began = Clock::now();
     lims::screens::prepareLocal(kUser);
     times.scenario = since(began);
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): as above.
-    ::unsetenv("LIMS_SCENARIO");
+    setVariable("LIMS_SCENARIO", nullptr);
     began = Clock::now();
     defineLab(world);
     world.openSample = writeSample(world, 700000, {.results = 3, .inProgress = true});
