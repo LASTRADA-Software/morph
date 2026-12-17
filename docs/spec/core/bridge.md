@@ -21,6 +21,7 @@ that only know action names at runtime.
 - [`BRIDGE_REGISTER_ACTION` and `registerActionExecutorOnce`](#bridge_register_action-and-registeractionexecutoronce)
 - [`MemberPointerTraits`](#memberpointertraits)
 - [Subscription semantics](#subscription-semantics)
+  - [Matching off the owner](#matching-off-the-owner)
 - [Thread safety — one owner](#thread-safety--one-owner)
 - [Lifetime & ownership](#lifetime--ownership)
 - [API reference](#api-reference)
@@ -69,7 +70,7 @@ struct HandlerBinding {
     std::string contextKey;
     std::string primary;   // shared bindings only — see shared_instances.md
     bool shared = false;
-    std::atomic<uint64_t> currentId{0};
+    InstanceCell currentId;  // an atomic id, 0 while unbound
 
     // The bind rule's state — see "Registration readiness" below.
     bool bindInFlight = false;
@@ -273,11 +274,13 @@ forwarding the same way.
 
 **Where the settle runs.** A backend settles the sink on its own thread — a
 pool strand, the I/O loop, the Qt thread. When the result has no bridge-side
-work (no `onResult`, no subscriber — `hasSubscribers()` is an atomic the sink
-reads there), the value is forwarded at once, where the backend settled, and
+work (no `onResult`, and no subscriber to its type on its instance), the value
+is forwarded at once, where the backend settled, and
 the caller's continuations are posted to its `cbExec`. When it has some, the
 rest of the settle is done on the owner: inline when the backend already
-settled there, posted otherwise. That task checks the bridge's
+settled there, posted otherwise. `SubscriptionRegistry::queueForOwner` answers
+the question on the settling thread; see
+[Matching off the owner](#matching-off-the-owner). That task checks the bridge's
 `CallbackToken` first; a bridge destroyed in the meantime has expired it, so
 the bridge-side work is skipped and only the value is delivered. On the owner
 the check is exact, because `~Bridge` runs there too.
@@ -846,7 +849,20 @@ existing subscriber.
   for it.
 - **Ordering is per instance.** Every action on an instance runs on that
   instance's strand, so notifications are naturally ordered; nothing is
-  guaranteed *between* instances.
+  guaranteed *between* instances. A subscription never reorders the callers'
+  results: a result that nobody is subscribed to must not reach its caller
+  before an earlier result of the same instance that is waiting for the owner.
+  This holds for values. A failure settles where the backend reported it and
+  may overtake a value that is waiting.
+- **A result no subscriber matches costs what it costs with no subscription.**
+  It must not be copied, boxed or posted to the owner because of a
+  subscription to another type or on another instance. The exception is the
+  ordering rule above, while an earlier result of its instance is queued.
+- **What counts as subscribed.** A subscription made, and attached to the
+  instance, before the call that produces the result must hear it. One made
+  after the backend settled the result may miss it: there is no replay. One
+  removed, replaced or re-pointed while the result waits for the owner is
+  judged as it stands when the owner delivers.
 - **Failed actions notify nobody.** A notification is produced from a successful
   result only.
 - **Delivery is best-effort and unbuffered.** There is no replay, no cursor, no
@@ -854,6 +870,11 @@ existing subscriber.
   throttle itself. The matching sinks are snapshotted before any is invoked,
   so a subscriber that re-enters the bridge (subscribing, unsubscribing)
   cannot invalidate the iteration.
+- **Subscribers share one copy.** The result is copied once into a box that
+  every matching subscriber's delivery holds; each callback then takes its `R`
+  by value, which is a copy of its own.
+- **A subscription ends with its handler.** `deregisterHandler` removes every
+  subscription of the binding.
 - **Only copy-constructible results are published.** A result type that cannot
   be copied is delivered to its caller's `Completion` as usual but is never
   boxed for subscribers.
@@ -867,6 +888,32 @@ existing subscriber.
   ([backend.md, "Watches"](backend.md#watches)) and re-reads, rather than the
   `R` itself.
 
+### Matching off the owner
+
+A backend settles on its own thread, and the owner is where subscriptions
+live, so the settling thread asks one question before it decides where the
+result goes: does a subscription to this type sit on this instance now?
+`queueForOwner(mid, type, ownerWork)` answers it, and counts the result as
+queued when the answer is yes or when `onResult` needs the owner anyway. The
+owner's task calls `delivered(mid)` once the value has gone to the caller.
+While an instance has a result queued, its later ones are queued behind it.
+
+- With no subscription and nothing queued, the answer is two relaxed atomic
+  loads. Otherwise it takes the registry's mutex for one pass over the
+  subscriptions, an integer comparison each.
+- The mutex covers the list's shape and the queue counts. No host code runs
+  under it: sinks are invoked after it is released, and a removed sink is
+  destroyed after it is released, so its destructor may change the
+  subscriptions.
+- The current id is read from the binding's `InstanceCell`, which the registry
+  shares. Locking the `weak_ptr` to the binding there could make the settling
+  thread its last owner, and the binding's destructor runs host closures that
+  belong to the owner.
+- The yes is a hint. The owner matches again when it delivers, so a
+  subscription that changed meanwhile is never called by mistake.
+
+A call a `RawHandler` made asks with no type: it matches nobody, and only the
+ordering rule can queue it.
 
 ## Thread safety — one owner
 
@@ -927,8 +974,10 @@ bridge's `CallbackToken` expired and deregisters nothing: the check and the
 destructor are on one thread, so they cannot interleave.
 
 Subscriptions follow the same rule: `subscribe`/`unsubscribe` and the fan-out
-run on the owner, and `detail::SubscriptionRegistry` holds no lock.
-`publishResult` still snapshots the matching sinks before invoking them,
+run on the owner. `detail::SubscriptionRegistry` has a mutex because the
+settling thread reads the list too
+([Matching off the owner](#matching-off-the-owner)).
+`publishResult` snapshots the matching sinks before invoking them,
 because a subscriber may re-enter the registry.
 
 ## Lifetime & ownership
@@ -1040,7 +1089,7 @@ means.
 | `typeId` | `string` | `ModelTraits<Model>::typeId()`, or the id given to `bindByType`. |
 | `modelFactory` | `function<unique_ptr<IModelHolder>()>` | Factory for re-registration on backend switch. |
 | `contextKey` | `string` | Stable identity for remote backends (optional, empty by default). |
-| `currentId` | `atomic<uint64_t>` | Backend-assigned model id; 0 = unbound. The one field read off the owner, by `isBound()`. |
+| `currentId` | `InstanceCell` | Backend-assigned model id; 0 = unbound. An atomic in a shared cell. The one field read off the owner: by `isBound()`, and by the registry that matches a result on the settling thread. |
 | `primary` / `shared` | `string` / `bool` | Shared-instance key and policy; see [shared_instances.md](shared_instances.md). |
 | `bindInFlight` | `bool` | A bind issued for this binding has not settled. Owner-only. |
 | `bindGeneration` | `uint64_t` | Counts binds issued; a reply carrying an older count is superseded and releases its instance. Owner-only. |

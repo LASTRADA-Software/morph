@@ -307,7 +307,7 @@ struct HandlerBinding {
     bool shared = false;
 
     /// @brief Current `ModelId` value in the active backend (0 = unbound).
-    std::atomic<uint64_t> currentId{0};
+    InstanceCell currentId;
 
     /// @brief Whether a bind issued for this binding has not settled yet.
     bool bindInFlight = false;
@@ -423,10 +423,12 @@ enum class Publish : std::uint8_t {
 ///   once rather than twice.
 /// - **Bridge-side work runs on the owner.** A backend settles on its own
 ///   thread. When the result has work to do on the bridge — `onResult` (a
-///   result-keyed action's promotion) or a subscription fan-out — the rest of
-///   the settle is posted to the bridge's owner and done there, gated on the
-///   bridge's `CallbackToken`; the value reaches the caller after it. Without
-///   such work the value is forwarded at once, where the backend settled.
+///   result-keyed action's promotion) or a subscriber to this result on this
+///   instance — the rest of the settle is posted to the bridge's owner and done
+///   there, gated on the bridge's `CallbackToken`; the value reaches the caller
+///   after it. So is a result that follows one of its instance still queued
+///   there, to keep their order. Any other value is forwarded at once, where
+///   the backend settled.
 /// - **The value forwarding is guarded**, so a throwing move of `R` routes to
 ///   this state's own error sink instead of escaping the settling thread.
 ///
@@ -441,7 +443,7 @@ public:
     ///                      before the caller's `.then`.
     /// @param pendingCalls  The bridge's pinned in-flight counter.
     /// @param subscriptions The bridge's pinned subscription registry; only its
-    ///                      atomic `hasSubscribers()` is read off the owner.
+    ///                      `queueForOwner()` is called off the owner.
     /// @param liveness      The bridge's token: nothing bridge-side runs once
     ///                      it has expired.
     /// @param owner         The bridge's owner.
@@ -506,20 +508,20 @@ public:
             return;
         }
         _pendingCalls->fetch_sub(1, std::memory_order_relaxed);
-        bool bridgeWork = static_cast<bool>(_onResult);
-        if constexpr (std::is_copy_constructible_v<R>) {
-            bridgeWork = bridgeWork || (_publish == Publish::Typed && _subscriptions->hasSubscribers());
-        }
-        if (!bridgeWork) {
-            forward(opaque, /*onOwner=*/false);
-            return;
-        }
         if (_owner.here()) {
             forward(opaque, /*onOwner=*/true);
             return;
         }
+        std::type_index const type{typeid(R)};
+        if (!_subscriptions->queueForOwner(_mid, offered() ? &type : nullptr, static_cast<bool>(_onResult))) {
+            forward(opaque, /*onOwner=*/false);
+            return;
+        }
         auto self = std::static_pointer_cast<BridgeSink>(this->shared_from_this());
-        _owner.owner().post([self = std::move(self), opaque = std::move(opaque)] { self->forward(opaque, true); });
+        _owner.owner().post([self = std::move(self), opaque = std::move(opaque)] {
+            self->forward(opaque, /*onOwner=*/true);
+            self->_subscriptions->delivered(self->_mid);
+        });
     }
 
     /// @brief Settles with a failure from the backend.
@@ -538,6 +540,13 @@ public:
     }
 
 private:
+    /// @brief Whether this result is one a typed subscriber may receive: a
+    ///        typed call's, of a type that can be copied.
+    /// @return True when it is.
+    [[nodiscard]] bool offered() const noexcept {
+        return std::is_copy_constructible_v<R> && _publish == Publish::Typed;
+    }
+
     /// @brief Runs the bridge-side work, when on the owner and the bridge is
     ///        still there, then hands the value to the caller.
     /// @param opaque  The backend's result.
@@ -553,7 +562,7 @@ private:
                     _onResult(*typedResult);
                 }
                 if constexpr (std::is_copy_constructible_v<R>) {
-                    if (_publish == Publish::Typed && _subscriptions->hasSubscribers()) {
+                    if (offered() && _subscriptions->wants(_mid, std::type_index{typeid(R)})) {
                         _owner.note("Bridge::publishResult");
                         _subscriptions->publishResult(_mid, std::type_index{typeid(R)}, std::any{*typedResult});
                     }
@@ -1090,8 +1099,9 @@ public:
 
     /// @brief Whether any subscription is currently registered on this bridge.
     ///
-    /// A single relaxed atomic load, safe from any thread: a result with no
-    /// subscriber is never boxed and never sent to the owner.
+    /// A single relaxed atomic load, safe from any thread. It does not say
+    /// which results the subscriptions match: a result no subscriber matches is
+    /// not boxed, whatever this answers.
     /// @return `true` if at least one subscription exists.
     [[nodiscard]] bool hasSubscribers() const noexcept { return _subscriptions->hasSubscribers(); }
 
@@ -1106,9 +1116,9 @@ public:
     /// @param mid   Instance the result was produced on.
     /// @param type  Result type produced.
     /// @param value Boxed result.
-    void publishResult(::morph::exec::detail::ModelId mid, std::type_index type, const std::any& value) {
+    void publishResult(::morph::exec::detail::ModelId mid, std::type_index type, std::any value) {
         note("Bridge::publishResult");
-        _subscriptions->publishResult(mid, type, value);
+        _subscriptions->publishResult(mid, type, std::move(value));
     }
 
     /// @brief Installs a default session context that `executeVia` stamps onto the
@@ -1369,6 +1379,7 @@ public:
             _backend->deregisterModel(::morph::exec::detail::ModelId{raw});
         }
         untrack(binding);
+        _subscriptions->removeBinding(binding);
         auto const destroyed = std::make_exception_ptr(::morph::backend::HandlerDestroyedError{});
         for (auto& resume : rejected) {
             resume(destroyed);

@@ -33,10 +33,7 @@
     "machine- and run-dependent. Consequence for anyone auditing this file: a one-line",
     "difference between two coverage reports is inside the noise, a figure quoted from a",
     "single run carries it, and an entry whose argument rests on an arm observed a handful of",
-    "times needs several runs before it means anything. The entry that argues from an",
-    "observed arm rather than a static impossibility proof --",
-    "core/detail/subscription_registry.hpp:114 -- carries a spread over five runs in its",
-    "`reason` for that reason."
+    "times needs several runs before it means anything."
   ],
   "entries": [
     {
@@ -102,14 +99,8 @@
       "reason": "Unreachable by construction given the `_changeAware`/`_instances` invariant (core audit finding BK2). `_changeAware` is an index over the instance directory: an id enters it in `createHolder` (this file, when the holder answers `isBackendChangeAware()`) in the same `_regMtx`-held critical section that files the instance, and leaves it in `deregisterModel` only when `InstanceDirectory::release` reports the instance actually destroyed. `notifyBackendChanged()` (this function) holds the same `_regMtx` while walking `_changeAware` and looking each id up at this line, so every id it walks is still live -- the null arm cannot occur without a code change that breaks that subset invariant."
     },
     {
-      "file": "include/morph/core/detail/subscription_registry.hpp",
-      "line": 114,
-      "source": "if (owner && entry.type == type && owner->currentId.load() == mid.v && entry.sink) {",
-      "reason": "Scoped to the `owner` sub-condition only (core audit finding S3's `owner` arm) -- the `entry.sink` sub-condition on this same line is closed with a real test (`tests/test_subscription.cpp`'s silent/loud-subscriber test). `publishResult` prunes any entry whose `binding.expired()` a few lines above this one, under the same `_mtx` lock this loop runs under, before the delivery loop here ever starts in the same locked call -- so `owner` (`entry.binding.lock()`) can only be null at this line if a binding expires in the narrow window between that prune and this specific entry's own `.lock()` call, both inside one uninterrupted critical section. That is a genuine TOCTOU race requiring true concurrent destruction under the lock's protection, the same class of issue as core audit finding O1 (`observability.hpp`'s `endSpan`), whose own entry left this file once a coverage run showed its arm taken. Verified empirically: `llvm-cov` still shows this sub-condition's false arm at 0 hits even after adding the doc-recommended \"destroy the binding, then call publishResult\" test, because that recipe's destruction happens strictly before the call, not concurrently with it. Accepted as documented rather than forced with a flaky thread-race test. RE-READ under -fprofile-update=atomic. The part of this reason at risk was not the allowlisted `owner` arm but the claim that the `entry.sink` sub-condition on the same line was closed by a real test -- a false arm observed exactly ONCE is precisely what a wrapped count fabricates, so this is the entry where a single run is least adequate and the one to spend runs on. Five CI-equivalent coverage runs, same binaries, same 2962 tests, atomic counters, all four sub-conditions of this line, identical in all five runs: `Branch (147:21): [True: 26, False: 0]` (`owner`, the arm this entry scopes), `Branch (147:30): [True: 24, False: 2]`, `Branch (147:52): [True: 21, False: 3]`, `Branch (147:88): [True: 20, False: 1]` (`entry.sink`). That `False: 1` is a real test hit, observed five times out of five and never absent, not a subtraction that wrapped. So the scoping is still correct: one sub-condition untaken, three exercised both ways. What would retire it: `147:21` reporting a non-zero False, or `147:88` losing its lone False hit, either of which changes which sub-condition this entry is about."
-    },
-    {
       "file": "include/morph/core/bridge.hpp",
-      "line": 2232,
+      "line": 2243,
       "source": "if (_executeDeadline.count() <= 0 || !_timeoutScheduler) {",
       "reason": "The `!_timeoutScheduler` disjunct is unreachable by construction. `setExecuteDeadline` is the only writer of both `_executeDeadline` and `_timeoutScheduler`, and it creates `_timeoutScheduler` in the same call that makes `_executeDeadline` positive; nothing resets `_timeoutScheduler` to null afterwards (setting the deadline back to 0 only stops new calls from arming it, per that method's doc comment). So `_executeDeadline > 0 && !_timeoutScheduler` cannot hold once any positive deadline has been set."
     },
