@@ -160,7 +160,8 @@ TableImpl::TableImpl(Context& context, ui::ContainerWidget* parent)
             return false;
         }
         int const key = pressed.at(0).toInt();
-        auto const modifiers = Qt::KeyboardModifiers::fromInt(pressed.at(1).toUInt());
+        // QFlags' Int is signed in some Qt versions and unsigned in others, so the payload converts to it directly.
+        auto const modifiers = Qt::KeyboardModifiers::fromInt(pressed.at(1).value<Qt::KeyboardModifiers::Int>());
         // A key that is none of the entries' chords asks for nothing.
         if (std::ranges::none_of(_cellMenuKeys,
                                  [&](std::string const& chord) { return chordMatches(chord, key, modifiers); })) {

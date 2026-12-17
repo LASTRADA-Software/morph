@@ -316,7 +316,8 @@ void ItemBase::takeChords(std::vector<std::string> const& chords, std::function<
             return false;
         }
         int const key = pressed.at(0).toInt();
-        auto const modifiers = Qt::KeyboardModifiers::fromInt(pressed.at(1).toUInt());
+        // QFlags' Int is signed in some Qt versions and unsigned in others, so the payload converts to it directly.
+        auto const modifiers = Qt::KeyboardModifiers::fromInt(pressed.at(1).value<Qt::KeyboardModifiers::Int>());
         auto const found = std::ranges::find_if(
             chords, [&](std::string const& chord) { return chordMatches(chord, key, modifiers); });
         if (found == chords.end()) {
