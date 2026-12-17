@@ -42,7 +42,8 @@ dto::TxnInfo TransactionModel::execute(const dto::Deposit& action) {
     }
     auto& db = wasm::sharedDb();
     auto account = wasm::loadOwnedOpenAccount(db, action.accountId, wasm::requireUserId(db, sessionPrincipal()));
-    return toTxnInfo(wasm::applyCredit(db, account, action.amountMinor, TxnKind::Deposit, 0, action.description));
+    return toTxnInfo(
+        wasm::applyCredit(db, account, action.amountMinor, TxnKind::Deposit, 0, action.description.valueOr({})));
 }
 
 dto::TxnInfo TransactionModel::execute(const dto::Withdraw& action) {
@@ -51,7 +52,8 @@ dto::TxnInfo TransactionModel::execute(const dto::Withdraw& action) {
     }
     auto& db = wasm::sharedDb();
     auto account = wasm::loadOwnedOpenAccount(db, action.accountId, wasm::requireUserId(db, sessionPrincipal()));
-    return toTxnInfo(wasm::applyDebit(db, account, action.amountMinor, TxnKind::Withdrawal, 0, action.description));
+    return toTxnInfo(
+        wasm::applyDebit(db, account, action.amountMinor, TxnKind::Withdrawal, 0, action.description.valueOr({})));
 }
 
 dto::TransferResult TransactionModel::execute(const dto::Transfer& action) {
@@ -65,8 +67,10 @@ dto::TransferResult TransactionModel::execute(const dto::Transfer& action) {
     if (source.currency != dest.currency) {
         throw ValidationError{"cross-currency transfers are not supported"};
     }
-    wasm::applyDebit(db, source, action.amountMinor, TxnKind::TransferOut, action.toAccountId, action.description);
-    wasm::applyCredit(db, dest, action.amountMinor, TxnKind::TransferIn, action.fromAccountId, action.description);
+    wasm::applyDebit(db, source, action.amountMinor, TxnKind::TransferOut, action.toAccountId,
+                     action.description.valueOr({}));
+    wasm::applyCredit(db, dest, action.amountMinor, TxnKind::TransferIn, action.fromAccountId,
+                      action.description.valueOr({}));
     return dto::TransferResult{.fromBalanceMinor = source.balanceMinor, .toBalanceMinor = dest.balanceMinor};
 }
 

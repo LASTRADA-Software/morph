@@ -343,16 +343,17 @@ public:
     /// @return The required computed.
     [[nodiscard]] reactive::Computed<bool> const& required() const noexcept { return _required; }
 
-    /// @brief Whether nothing is entered: a blank draft, an Object whose members are all blank, a
-    ///        collection with no rows that was never engaged. Tracked.
+    /// @brief Whether nothing is entered or sent: a blank draft, an Object whose members are all blank and none of
+    ///        them cleared (`sendsCleared`), a collection with no rows that was never engaged. Tracked.
     /// @return `true` when blank.
     // NOLINTNEXTLINE(misc-no-recursion): an Object asks its members.
     [[nodiscard]] bool blank() const;
 
-    /// @brief Whether the field, while blank, is sent as `""` rather than left out: an optional `x-blankAs: empty`
-    ///        string that was filled once. The same at the top level, in an object and in a collection row. Tracked.
-    /// @return `true` when a blank draft is sent as `""`.
-    [[nodiscard]] bool sendsEmpty() const;
+    /// @brief Whether the field is cleared: an optional `x-blankAs: empty` string, blank now and filled once (typed
+    ///        into, or loaded with a string or `null`), which is sent as `null` rather than left out. The same at the
+    ///        top level, in an object and in a collection row. Tracked.
+    /// @return `true` when a blank draft is sent as `null`.
+    [[nodiscard]] bool sendsCleared() const;
 
     /// @brief What a rule sees of this field. Tracked.
     /// @return Blank, Invalid, or Valid with the exact value.

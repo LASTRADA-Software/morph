@@ -93,7 +93,7 @@ struct SCRich {
     SCLine second;
     std::vector<std::string> tags;
     std::int64_t big{};
-    std::optional<std::string> kept;
+    morph::forms::Blankable<std::string> kept;
     std::string derived;
 
     static constexpr std::array<std::string_view, 2> kIdentity{"name", "note"};

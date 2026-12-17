@@ -130,7 +130,7 @@ HeaderView SampleModel::headerView() const {
         view.siteId = _draft->header.siteId;
         view.reference = _draft->header.reference;
         view.receivedOn = _draft->header.receivedOn;
-        view.remarks = _draft->header.remarks;
+        view.remarks = _draft->header.remarks.valueOr({});
         view.projectId = _draft->projectId;
         if (ProjectRow const* const project = findProject(_draft->projectId)) {
             view.projectName = project->name;

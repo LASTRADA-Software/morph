@@ -294,7 +294,7 @@ TEST_CASE("a refill replaces an object, a collection and a field below the depth
     CHECK(deep->field(kDeepObject).draft().contains(R"("x":9)"));
 }
 
-TEST_CASE("a string field that may be sent empty is engaged by a string value and not by null",
+TEST_CASE("a string field that may be sent cleared is engaged by a string value and by null, not by a number",
           "[covf][forms][session]") {
     constexpr std::string_view kBlank = R"({"properties":{
       "remark":{"type":["string","null"],"x-order":0,"x-blankAs":"empty"},
@@ -303,12 +303,12 @@ TEST_CASE("a string field that may be sent empty is engaged by a string value an
     auto const form = harness.session("Blank", kBlank);
     form->prefill(R"({"remark":null})");
     harness.settle();
-    CHECK_FALSE(form->field("remark").engaged().peek());
-    CHECK(form->body() == std::optional<std::string>{"{}"});
+    CHECK(form->field("remark").engaged().peek());
+    CHECK(form->body() == std::optional<std::string>{R"({"remark":null})"});
     form->prefill(R"({"remark":""})");
     harness.settle();
     CHECK(form->field("remark").engaged().peek());
-    CHECK(form->body() == std::optional<std::string>{R"({"remark":""})"});
+    CHECK(form->body() == std::optional<std::string>{R"({"remark":null})"});
     form->prefill(R"({"remark":3})");
     harness.settle();
     CHECK_FALSE(form->field("remark").engaged().peek());
@@ -318,8 +318,8 @@ TEST_CASE("a string field that may be sent empty is engaged by a string value an
     CHECK(form->body() == std::optional<std::string>{R"({"tag":"t"})"});
 }
 
-// Mutation: leave the engagement out of what revert restores -> a field loaded absent is sent as "" after a revert.
-TEST_CASE("reverting a string field that may be sent empty restores its engagement with its text",
+// Mutation: leave the engagement out of what revert restores -> a field loaded absent is sent as null after a revert.
+TEST_CASE("reverting a string field that may be sent cleared restores its engagement with its text",
           "[covf][forms][session]") {
     constexpr std::string_view kRemark = R"({"properties":{
       "id":{"type":"integer","x-order":0},
@@ -332,8 +332,8 @@ TEST_CASE("reverting a string field that may be sent empty restores its engageme
     };
     auto const loaded = GENERATE(
         Loaded{.record = R"({"id":1})", .body = R"({"id":1})", .engaged = false},
-        Loaded{.record = R"({"id":1,"remark":null})", .body = R"({"id":1})", .engaged = false},
-        Loaded{.record = R"({"id":1,"remark":""})", .body = R"({"id":1,"remark":""})", .engaged = true},
+        Loaded{.record = R"({"id":1,"remark":null})", .body = R"({"id":1,"remark":null})", .engaged = true},
+        Loaded{.record = R"({"id":1,"remark":""})", .body = R"({"id":1,"remark":null})", .engaged = true},
         Loaded{.record = R"({"id":1,"remark":"abc"})", .body = R"({"id":1,"remark":"abc"})", .engaged = true});
     std::string_view const typed = GENERATE(std::string_view{"x"}, std::string_view{"x\b"});
     CAPTURE(loaded.record, typed);

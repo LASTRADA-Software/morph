@@ -173,9 +173,13 @@ and the `ui::Value` rules compare) or a `FieldError` with a stable code — `mal
   a doubled `""` inside standing for one quote; a quoted item is kept as written, so it may hold a comma, padding or
   nothing. An unterminated quote, or anything but spaces between a closing quote and the next separator, is
   `malformed`. A quote inside an unquoted item is the item's own (`say "hi"` is one item).
-- `x-blankAs: empty` sends `""` for a blank optional field once it was filled (or prefilled with a string); `omit`
-  leaves it out. A member of an object or of a collection row follows the same rule as a top-level field
-  (`FieldState::sendsEmpty`); an object whose every member is blank is still left out whole.
+- `x-blankAs: empty` sends `null`, the cleared state, for a blank optional text field once it was filled: typed
+  into, or loaded with a string (`""` included) or with `null`. `omit` leaves it out. A member of an object or of a
+  collection row follows the same rule as a top-level field (`FieldState::sendsCleared`). An object is left out
+  whole only when every member is blank and none is cleared, so an object holding only a cleared member is sent.
+  A cleared field is a blank rule operand: not engaged under any rule kind, as `allRulesSatisfied` judges the
+  decoded `Blankable` ([forms.md](forms.md#clearing-a-field-in-an-edit-form--blankable)). The engine never sends
+  `""` for such a field, so a stored `""` reloads as cleared and is sent back as `null`.
 
 `decodeScalar` is the inverse, for prefill: numbers in the display locale without grouping, instants in the
 display zone. An `Array` shows `number` items in the locale and joins items with the separator it reads, and quotes exactly the
@@ -301,7 +305,8 @@ before the session is built; `FormModel::fromSchema(action, schema, overlays)` a
 - `omit` removes the property from the schema, so the member is out of the form and of the body; a `required`
   entry naming it then marks nothing. `hidden` sets `x-hidden`: in the body, out of the view.
 - `label`, `widget` and `blankAs` set `title`, `x-widget` and `x-blankAs` before the schema is read, so a widget
-  overlay chooses the kind as the schema's own keyword would (`textarea`, `radio`, `slider`, `epochDays`, …).
+  overlay chooses the kind as the schema's own keyword would (`textarea`, `radio`, `slider`, `epochDays`, …). A
+  `blankAs` overlay makes a cleared field arrive as `null`, which only a `Blankable` member keeps as cleared.
 - `unit` picks a Quantity's entry unit (`FieldSpec::entryUnit`) among its units, or replaces the unit shown on a
   field without units. A draft starts, and a prefill and a reset return, in the entry unit; the wire value stays in
   the canonical unit.

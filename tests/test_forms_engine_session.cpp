@@ -402,7 +402,7 @@ TEST_CASE("FormSession: setFormat moves the number locale and the date patterns 
     CHECK(form->pattern(false) == "dd.MM.yyyy HH:mm");
 }
 
-TEST_CASE("FormSession: x-blankAs empty submits \"\" once the field was filled, and only then",
+TEST_CASE("FormSession: x-blankAs empty submits null (cleared) once the field was filled, and only then",
           "[forms-engine][session]") {
     constexpr std::string_view kEdit = R"({"type":"object","properties":{
       "id":{"type":"integer","x-order":0},
@@ -422,7 +422,7 @@ TEST_CASE("FormSession: x-blankAs empty submits \"\" once the field was filled, 
     CHECK(harness.server.submits().empty());
     harness.type(*form, "remark", "");
     CHECK(harness.server.lastBody() ==
-          R"({"id":7,"remark":"","operatorName":"Ann","plain":"keep","weight":1.5,"title":"T"})");
+          R"({"id":7,"remark":null,"operatorName":"Ann","plain":"keep","weight":1.5,"title":"T"})");
     form->prefill(kStored);
     harness.settle();
     harness.type(*form, "plain", "");
@@ -443,12 +443,18 @@ TEST_CASE("FormSession: x-blankAs empty submits \"\" once the field was filled, 
     CHECK(harness.server.lastBody() == R"({"id":8,"title":"U"})");
     harness.type(*form, "operatorName", "Bo");
     harness.type(*form, "operatorName", "");
-    CHECK(harness.server.lastBody() == R"({"id":8,"operatorName":"","title":"U"})");
+    CHECK(harness.server.lastBody() == R"({"id":8,"operatorName":null,"title":"U"})");
 
     form->prefill(R"({"id":7,"remark":"","title":"T"})");
     harness.settle();
-    CHECK(form->body() == R"({"id":7,"remark":"","title":"T"})");
+    // A stored "" is the one blank state such a field has: it reloads as cleared.
+    CHECK(form->body() == R"({"id":7,"remark":null,"title":"T"})");
+    // A stored null is cleared, and round-trips.
     form->prefill(R"({"id":7,"remark":null,"title":"T"})");
+    harness.settle();
+    CHECK(form->body() == R"({"id":7,"remark":null,"title":"T"})");
+    // A member the record left out stays out.
+    form->prefill(R"({"id":7,"title":"T"})");
     harness.settle();
     CHECK(form->body() == R"({"id":7,"title":"T"})");
 }

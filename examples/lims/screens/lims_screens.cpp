@@ -388,13 +388,11 @@ ui::Screen sampleScreen() {
                         ui::text({.text = ui::format("Client {0}", {view.at(&HeaderView::clientId)})})
                             .testId("client")
                             .visible(ui::engaged(view)),
-                        ui::form<HeaderSection>(
-                            sample, {.prefill = view,
-                                     .fields = {{&HeaderSection::receivedOn,
-                                                 {.label = ui::t("lims.receivedOn", "Received"),
-                                                  .widget = std::string{"epochDays"}}},
-                                                {&HeaderSection::remarks, {.blankAs = std::string{"empty"}}}},
-                                     .onSuccess = {ui::set(unsaved, true)}})
+                        ui::form<HeaderSection>(sample, {.prefill = view,
+                                                         .fields = {{&HeaderSection::receivedOn,
+                                                                     {.label = ui::t("lims.receivedOn", "Received"),
+                                                                      .widget = std::string{"epochDays"}}}},
+                                                         .onSuccess = {ui::set(unsaved, true)}})
                             .id(ui::element("headerForm"))
                             .testId("headerForm")},
                        {.title = ui::t("lims.header", "Header"), .padding = 2}),

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <glaze/glaze.hpp>
+#include <morph/forms/blank_as.hpp>
 #include <morph/table/query.hpp>
 #include <optional>
 #include <string>
@@ -96,14 +97,13 @@ struct HeaderSection {
     std::string reference;
     /// @brief The day the sample was received, in days since the epoch (UTC).
     std::int64_t receivedOn = 0;
-    /// @brief Free-text remarks.
-    std::string remarks;
+    /// @brief Free-text remarks: absent, cleared by the user, or the text.
+    morph::forms::Blankable<std::string> remarks;
     /// @brief The site the sample is at. A save without one is refused with `SaveError::noSite`.
     SiteId siteId;
 
     /// @brief Members a client may leave out.
-    static constexpr std::array optionalFields{std::string_view{"receivedOn"}, std::string_view{"remarks"},
-                                               std::string_view{"siteId"}};
+    static constexpr std::array optionalFields{std::string_view{"receivedOn"}, std::string_view{"siteId"}};
 
     /// @brief A section is submitted with its own button.
     static constexpr bool explicitSubmit = true;

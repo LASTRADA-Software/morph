@@ -396,7 +396,7 @@ struct FieldMeta {
     std::optional<math::Rational> multipleOf{};  // disengaged = any value
     std::string_view unit{};                     // "" = no display unit (plain members only)
     std::optional<math::DecimalPlaces> decimals{};  // disengaged = no display precision
-    BlankAs blankAs{BlankAs::Omit};              // Empty = a cleared string submits "" (strings only)
+    BlankAs blankAs{BlankAs::Omit};              // Empty: only on a Blankable member, which needs no entry
     std::string_view optionsAction{};            // "" = no options; see below
     std::string_view valueField{};               // the options row's value field
     std::string_view labelField{};               // the options row's label field
@@ -621,42 +621,116 @@ struct RecordDensity {
 Neither is checked server-side. Like `placeholder`, they are presentation;
 the one gate that follows from `decimals` is the renderer's entry limit below.
 
-### Clearing a string in an edit form — `blankAs`
+### Clearing a field in an edit form — `Blankable`
 
 A renderer omits a blank control from the payload, and for a create form that
-is right. An **edit** form prefilled from a stored record is different when the
-model reads an absent `std::optional<std::string>` as "leave unchanged" and
-`""` as "clear". There, a user who deletes a prefilled remark sends nothing,
-so the stored text survives. `FieldMeta::blankAs = BlankAs::Empty`
-(or `.withBlankAs(BlankAs::Empty)`) emits `"x-blankAs": "empty"`, which makes the
-blank control submit `""` — but only once the field is **engaged**:
+is right. An **edit** form whose model reads a missing member as "leave the
+stored value as it is" needs a way to say "clear it". A member declared
+`morph::forms::Blankable<std::string>` (`forms/blank_as.hpp`) has that third
+state:
 
 ```cpp
-static constexpr std::array fieldMetadata{
-    FieldMeta{.field = "remark", .blankAs = BlankAs::Empty},
+struct EditSample {
+    std::int64_t id = 0;
+    morph::forms::Blankable<std::string> remark;  // absent, cleared, or a value
 };
 ```
 
+**The type.** `Blankable<T>` is a thin class whose one data member is
+`std::variant<Absent, Cleared, T> state` (`Absent` and `Cleared` are empty tag
+types in `morph::forms`). It is default-constructed absent and converts from a
+`T` (or anything `T` is constructible from), from `Absent{}` and from
+`Cleared{}`. `hasValue()`, `cleared()` and `absent()` name the state;
+`operator*` is the value (unchecked, as `std::optional`'s is); `valueOr(fallback)`
+copies it out; `explicit operator bool` is **present on the wire** (cleared or a
+value) and is what glaze tests to leave a member out, never engagement.
+
+**The wire.** One encoding, the same for a top-level member, a member of a
+nested object and a member of a collection row:
+
+| State | On the wire | Decodes to |
+|---|---|---|
+| Absent (never set) | the member is left out | `Absent` (default-constructed) |
+| Cleared (the user emptied it) | `null` | `Cleared` |
+| A value, `""` included | the JSON value | `T` |
+
+`null` is the cleared marker because no string a user types can be it, and an
+optional string property already admits it (`"type":["string","null"]`), so a
+body carrying it validates against the schema as it stands. The codec
+(`glz::to`/`glz::from` for `Blankable<T>`) owns it:
+
+- A writer **never** writes an absent member inside an object: glaze leaves it
+  out. Where nothing can be left out — at the top level, as an array element,
+  or with `skip_null_members` off — an absent `Blankable` is written `null`
+  and reads back as cleared; that is the one place the three states collapse
+  to two.
+- A reader **always** reads `null` as `Cleared` and any other JSON value as a
+  `T`, whitespace around it allowed. A value that does not parse is an error,
+  and the member keeps the state it had.
+- **Decode into a live object.** A member missing from the input is never
+  read, so decoding into an already-populated object leaves it as it was — a
+  value stays a value, cleared stays cleared — exactly as glaze leaves a
+  `std::optional`. A handler that needs "missing means absent" decodes into a
+  default-constructed object.
+- **Round-trip.** Load-then-save returns the input for every state, at every
+  nesting level, as long as the object is decoded fresh. `""` is a value, and
+  it round-trips as `""`.
+
+**Engagement.** Only a value is engaged. Cleared counts as empty under
+**every** rule kind, exactly as absent does, and the forms engine agrees
+(a cleared draft is a blank operand):
+
+| Rule kind | A cleared field |
+|---|---|
+| `engaged` / `notEngaged` | false / true |
+| `mutuallyExclusive`, `exactlyOneOf`, `atLeastOneOf` | counts as not engaged |
+| `requiredWhen` naming it | not satisfied: the form is not ready |
+| `equals` | false against every literal, `""` included (a `""` value does equal `""`) |
+| comparisons | vacuously satisfied, as for any unengaged operand |
+
+A `Blankable` member is **never required** (`required`, `allRequiredEngaged`,
+`fieldErrors`), as a `std::optional` one is not.
+
+**The schema.** The emitter writes `"x-blankAs": "empty"` on every
+`Blankable<std::string>` property, with no `FieldMeta` entry needed, and a
+`Blankable` of any other `T` is a compile error: the forms engine produces the
+cleared state for a text field only. `FieldMeta::blankAs = BlankAs::Empty` is
+accepted on a `Blankable` member (it changes nothing) and is a **compile
+error** on any other member — a `std::string` cannot hold `null`, and a
+`std::optional<std::string>` would read it as absent, losing the very state the
+key asks for. The error names `Blankable`.
+
+**What the forms engine sends.** For an optional text field marked
+`x-blankAs: "empty"`, a blank control sends `null` once the field is
+**engaged**:
+
 | Field state (since the last `prefill` / `reset`) | Blank control submits |
 |---|---|
-| Prefilled with a string, `""` included | `"remark": ""` |
-| Non-blank at any point (typed into, or set by `assign`), then cleared | `"remark": ""` |
-| Never prefilled with a string and never non-blank; a stored `null` counts as not prefilled | nothing (omitted) |
+| Loaded with a string (`""` included) or with `null` | `"remark": null` |
+| Non-blank at any point (typed into, or set by `assign`), then cleared | `"remark": null` |
+| Never loaded with a string or `null`, and never non-blank | nothing (omitted) |
 
-That rule has two consequences. A stored `""` round-trips: prefill → submit sends `""`.
-A create form in which the user types and then clears a field sends `""` as well.
+So a stored cleared member round-trips through the engine (`null` in, `null`
+out). A stored `""` comes back as `null`: the engine has one blank state for
+such a field, and it is cleared. An object holding only a cleared member is
+**not** blank, and it is sent with that member `null`; a collection row is
+sent with it too.
 
-- **String members only.** The C++ side emits the key only on a
-  `std::string` / `std::optional<std::string>` member. The forms engine reads it
-  only for a field of kind `string`, so a number, a closed set, a `Choice` or a
-  `Timestamp` ignores it. None of those has a `""` spelling.
 - **`required` is unchanged.** A required field left blank is still unfilled,
-  and the form is not ready.
-- **Presentation only.** Nothing changes on the wire or in the model. The key
-  only decides what a renderer assembles.
+  and the form is not ready; it is never sent as cleared.
+- **A screen overlay can set the key** (`FieldOverlay::blankAs`, a document
+  field's `blankAs`) on any text field. The server then receives `null` for a
+  cleared field, so the member it decodes into must be a `Blankable`: a
+  `std::optional<std::string>` reads `null` as absent, and a `std::string`
+  refuses it.
 
-`tests/test_forms_blank_as.cpp` pins the emission; the body corpus
-([engine.md](engine.md), "Corpora") pins the bodies the forms engine submits.
+`tests/test_forms_blank_as.cpp` pins the type, the codec, the schema and the
+compiled verdicts; the shared rule corpus (`RcCleared*`, see "Two evaluators,
+one corpus") holds both evaluators to one verdict for a cleared field, and
+checks that the body the engine sends satisfies the compiled rules once decoded;
+`tests/test_forms_rule_agreement.cpp` does the same for a cleared member of an
+object and of a collection row; the body corpus ([engine.md](engine.md),
+"Corpora") pins the bytes the engine sends.
 
 ### Field versions — `since`
 
@@ -745,7 +819,7 @@ member of the action at all.
 | `multipleOf` | property node (sibling of `$ref`) | number | The field's value must be an exact integer multiple of this, from `FieldMeta::multipleOf`. `1` is how "whole number" is spelled. Omitted when not declared, or when the declared value is not strictly positive. |
 | `ExtUnits` | property node (sibling of `$ref`) | object | A plain member's display unit, from `FieldMeta::unit`, as `{"unitAscii": unit, "unitUnicode": unit}` — the shape a `Quantity` carries. Omitted when empty, and never emitted for a `Quantity` member. See [Display unit and decimals](#display-unit-and-decimals-for-a-plain-member--unit--decimals). |
 | `x-displayDecimals` | property node (sibling of `$ref`) | non-negative integer | A plain number's display and entry precision, from `FieldMeta::decimals`. Omitted when disengaged, above `kMaxDecimalPlaces`, or on a `Quantity` member. |
-| `x-blankAs` | property node (sibling of `$ref`) | string | `"empty"`, from `FieldMeta::blankAs = BlankAs::Empty`: once engaged, a blank string field submits `""` instead of being omitted. Emitted only for `Empty` on a `std::string` / `std::optional<std::string>` member. See [Clearing a string in an edit form](#clearing-a-string-in-an-edit-form--blankas). |
+| `x-blankAs` | property node (sibling of `$ref`) | string | `"empty"`, on every `Blankable<std::string>` member: once engaged, a blank field is sent as cleared (`null`) instead of being omitted. See [Clearing a field in an edit form](#clearing-a-field-in-an-edit-form--blankable). |
 | `x-since` | property node (sibling of `$ref`) | string | The version the field first ships in, as `FieldMeta::since` writes it. Omitted for the first version. See [Field versions](#field-versions--since). |
 | `x-key` | the object schema of a registered record | string | The wire name of the record's key member, from the record registry (`RecordInfo::keyField`): `"id"` by default, or the member `record::key<&T::m>` names. Written on the root and on a nested aggregate that is itself a registered record. Omitted for a keyless or unregistered type. See [Record keys and references](#record-keys-and-references--x-key--x-ref). |
 | `x-ref` | property node (sibling of `$ref`, `anyOf` or `items`) | string | The wire name of the registered record the member refers to; on a list-typed property it applies to the elements. Inferred, or declared by `FieldMeta::ref`. See [Record keys and references](#record-keys-and-references--x-key--x-ref). |
@@ -2372,7 +2446,12 @@ property to be measured. It is measured by a single shared artifact —
   engine's `FormSession` ([engine.md](engine.md)), and requires its verdict
   to equal `allRulesSatisfied`'s.
 
-Each row is `(schema, field state, expected verdict)`. The schemas are stored
+Each row is `(schema, field state, expected verdict)`. A field state is the
+text a user typed, or `null` for a field typed into and then cleared (a
+`Blankable` member, sent as `null`). For every row the engine calls ready, the
+engine reader also decodes the **body the engine sends** into the action and
+requires `allRulesSatisfied` to accept it, so the two evaluators are held to
+one answer about what that body means, not only about the draft. The schemas are stored
 as **text** and parsed by the engine exactly as served schema text is,
 because parsing is what would round an integer literal past 2^53 — a fixture built as an inline JSON object could not express that
 case at all.
