@@ -29,6 +29,30 @@ MorphWidget {
         return equal
     }
     readonly property Item content: free
+    // How many times `place` ran, for the tests that hold a burst of changes to one pass.
+    property int placePasses: 0
+
+    // Whether C++ runs `settleNow` for each `unsettled`, before the next frame; otherwise `Qt.callLater` does, as for a
+    // grid a host's own component declares.
+    property bool watched: false
+    signal unsettled
+
+    // Asks for `settleNow` once for everything that changes before it runs, never in the middle of a child's change.
+    function settleLater() {
+        if (root.watched)
+            root.unsettled()
+        else
+            Qt.callLater(root.settleNow)
+    }
+
+    function settleNow() {
+        root.place()
+    }
+    // Children a component declares in place are there before any change is.
+    Component.onCompleted: {
+        if (free.children.length > 0)
+            root.settleLater()
+    }
 
     implicitWidth: free.implicitWidth
     implicitHeight: free.implicitHeight
@@ -83,8 +107,8 @@ MorphWidget {
     // cell, and stretch tracks share what is left by weight. Across its track a label-width cell keeps its natural
     // width at the track's start, centre or end, a text draws its text there, and any other cell fills the track, up
     // to its own maximum width. Without tracks the natural width is the terminal's: the widest cell, a span divided
-    // out, times the columns, so a content-sized grid never squeezes its own cells. Down its row a cell sits by its own `alignSelf`, else the grid's `align`. C++ calls it again whenever a cell's
-    // implicit size, visibility or span changes.
+    // out, times the columns, so a content-sized grid never squeezes its own cells. Down its row a cell sits by its own `alignSelf`, else the grid's `align`. C++ asks for it again whenever a cell's
+    // implicit size, visibility, order or span changes.
     // How many of the equal columns fit @p width: n columns need n times the minimum plus n - 1 gaps, so n is at
     // most (width + gap) / (minimum + gap). The epsilon keeps an exactly fitting width at n when the quotient is not
     // exact in floating point.
@@ -96,6 +120,7 @@ MorphWidget {
     }
 
     function place() {
+        ++root.placePasses
         const space = Theme.spaceOf(root.gap)
         const allTracks = root.placedTracks
         const tracks = allTracks.length === root.shownColumns(root.width, allTracks.length, space, Theme.unitWidth)
@@ -211,6 +236,6 @@ MorphWidget {
     Item {
         id: free
         anchors.fill: parent
-        onChildrenChanged: root.place()
+        onChildrenChanged: root.settleLater()
     }
 }

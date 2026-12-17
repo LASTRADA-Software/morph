@@ -9,7 +9,7 @@
 //
 //   L1  a column of 50 to 400 texts: the mount to the first frame, one child hidden and shown again, and the
 //       window narrowed and widened. A stack lays its children out through bindings that each read every sibling.
-//   L2  the same in a grid of four columns, which also counts the queued calls its `place` receives.
+//   L2  the same in a grid of four columns, which also counts the passes of its `place`.
 //   L3  1,000 texts in 50 columns of 20, short ones and ones that wrap: the mount to the first frame, which shapes
 //       every text. No column holds more than a few children, so the layout of a stack does not dominate.
 //
@@ -44,23 +44,8 @@ constexpr char const* kSuite = "qt-quick";
 // for each of the few mounts timed.
 constexpr std::array<std::size_t, 4> kChildren{50, 100, 200, 400};
 
-// Counts the calls queued to an item: the grid's `place` is invoked from the cells' signals through queued
-// connections, and each one arrives here as a meta-call event. The calls QML makes directly are not seen.
-class QueuedCalls final : public QObject {
-public:
-    [[nodiscard]] int count() const noexcept { return _count; }
-    void reset() noexcept { _count = 0; }
-
-    bool eventFilter(QObject* watched, QEvent* event) override {
-        if (event->type() == QEvent::MetaCall) {
-            ++_count;
-        }
-        return QObject::eventFilter(watched, event);
-    }
-
-private:
-    int _count = 0;
-};
+// The passes the container has laid its children out in since it was made.
+int placePasses() { return Harness::itemOf(QStringLiteral("container"))->property("placePasses").toInt(); }
 
 // A document with one container, @p kind, over @p children texts. The first child shows while state `show` is true,
 // and a button flips it.
@@ -80,67 +65,56 @@ std::string layoutDocument(std::string_view container, std::size_t children) {
                        container, container == "grid" ? R"(, "columns": 4)" : "", items);
 }
 
-// One mount of @p document in a fresh window: the time to the first frame, the queued calls the container received
-// while the mount settled when it is watched, and the widgets alive.
+// One mount of @p document in a fresh window: the time to the first frame, the passes the container took when
+// it counts them, and the widgets alive.
 struct Mount {
     double millis = 0;
-    int queued = 0;
+    int passes = 0;
     std::size_t widgets = 0;
 };
 
-Mount mountOnce(std::string const& document, bool watch) {
+Mount mountOnce(std::string const& document, bool counts) {
     Harness harness;
-    QueuedCalls calls;
     auto const began = Clock::now();
-    auto const screen = harness.mount(document, [&] {
-        if (watch) {
-            Harness::itemOf(QStringLiteral("container"))->installEventFilter(&calls);
-        }
-    });
+    auto const screen = harness.mount(document);
     Mount out;
     out.millis = millisSince(began);
-    out.queued = calls.count();
+    out.passes = counts ? placePasses() : 0;
     out.widgets = morph::qt_quick::detail::liveWidgets().size();
     return out;
 }
 
 // The layout of one container kind over each child count: mount, one child hidden and shown, and the window narrowed
 // and widened.
-void layoutCases(std::string_view container, char const* label, bool watchQueued) {
+void layoutCases(std::string_view container, char const* label, bool countsPasses) {
     std::println(
         "\n{}: {} children, change to the end of the frame\n\n| children | mount ms | toggle ms | resize ms "
         "|{}\n|---:|---:|---:|---:|{}",
-        label, container, watchQueued ? " queued calls at mount | at toggle |" : "", watchQueued ? "---:|---:|" : "");
+        label, container, countsPasses ? " passes at mount | at toggle |" : "", countsPasses ? "---:|---:|" : "");
     for (std::size_t const children : kChildren) {
         std::string const document = layoutDocument(container, children);
         std::vector<double> mounts;
         std::size_t widgets = 0;
-        int queuedAtMount = 0;
+        int passesAtMount = 0;
         for (int run = -1; run < 3; ++run) {
-            Mount const mounted = mountOnce(document, watchQueued);
+            Mount const mounted = mountOnce(document, countsPasses);
             if (run >= 0) {
                 mounts.push_back(mounted.millis);
             }
             widgets = mounted.widgets;
-            queuedAtMount = mounted.queued;
+            passesAtMount = mounted.passes;
         }
         // One mounted container: a child hidden and shown, and the window's width changed and restored.
         Harness harness;
-        QueuedCalls calls;
-        auto const screen = harness.mount(document, [&] {
-            if (watchQueued) {
-                Harness::itemOf(QStringLiteral("container"))->installEventFilter(&calls);
-            }
-        });
-        calls.reset();
+        auto const screen = harness.mount(document);
         REQUIRE(morph::qt_quick::detail::liveWidgets().size() > children);
         std::vector<double> toggles;
         std::vector<double> resizes;
-        int queuedAtToggle = 0;
+        int passesAtToggle = 0;
         for (int run = -2; run < 8; ++run) {
-            calls.reset();
+            int const before = countsPasses ? placePasses() : 0;
             double const toggled = harness.clickTimed(QStringLiteral("toggle"));
-            queuedAtToggle = calls.count();
+            passesAtToggle = countsPasses ? placePasses() - before : 0;
             auto const began = Clock::now();
             harness.scene.window().resize(run % 2 == 0 ? 1200 : 1280, 800);
             harness.scene.settle();
@@ -153,19 +127,19 @@ void layoutCases(std::string_view container, char const* label, bool watchQueued
         }
         std::println("| {} | {:.1f} | {:.1f} | {:.1f} |{}", children, morph::bench::summarize(mounts).median,
                      morph::bench::summarize(toggles).median, morph::bench::summarize(resizes).median,
-                     watchQueued ? std::format(" {} | {} |", queuedAtMount, queuedAtToggle) : std::string{});
+                     countsPasses ? std::format(" {} | {} |", passesAtMount, passesAtToggle) : std::string{});
         morph::bench::Case mount{kSuite, std::format("L {}: mount", label)};
         mount.param("container", container).param("children", static_cast<double>(children));
         mount.time("frame", mounts);
         mount.count("widgets alive", static_cast<double>(widgets));
-        if (watchQueued) {
-            mount.count("queued place calls", queuedAtMount);
+        if (countsPasses) {
+            mount.count("place passes", passesAtMount);
         }
         morph::bench::Case toggle{kSuite, std::format("L {}: one child hidden and shown", label)};
         toggle.param("container", container).param("children", static_cast<double>(children));
         toggle.time("frame", toggles);
-        if (watchQueued) {
-            toggle.count("queued place calls", queuedAtToggle);
+        if (countsPasses) {
+            toggle.count("place passes", passesAtToggle);
         }
         morph::bench::Case resize{kSuite, std::format("L {}: window narrowed and widened", label)};
         resize.param("container", container).param("children", static_cast<double>(children));

@@ -409,6 +409,8 @@ public:
 protected:
     /// A wrapping row places its children itself, again whenever one's size or visibility changes.
     void adopted(ItemBase& child) override;
+    /// The children's order is one of the things a stack lays them out by.
+    void moved() override { call("settleLater"); }
     /// A column fills its children's width, a row their height.
     [[nodiscard]] CrossFill crossFill() const noexcept override {
         return CrossFill{.width = _axis == ui::Axis::Vertical, .height = _axis == ui::Axis::Horizontal};
@@ -434,12 +436,9 @@ public:
 protected:
     /// A cell's content is placed vertically in its row.
     [[nodiscard]] int alignsAcross() const noexcept override { return 2; }
-    /// A grid places its cells itself, again whenever one's size, visibility or span changes.
+    /// A grid places its cells itself, again whenever one's size, visibility, order or span changes.
     void adopted(ItemBase& child) override;
-
-private:
-    /// Lays the grid out again.
-    void place() const;
+    void moved() override { call("settleLater"); }
 };
 
 class PanelImpl final : public ContainerItemWidget<ui::PanelWidget> {

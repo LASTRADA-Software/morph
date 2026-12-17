@@ -22,6 +22,7 @@
 
 #include "qt_quick/keys.hpp"
 #include "qt_quick/relay.hpp"
+#include "qt_quick/settler.hpp"
 #include "qt_quick/table_accessible.hpp"
 #include "qt_quick/text_measure.hpp"
 #include "qt_quick/widget.hpp"
@@ -146,6 +147,8 @@ Context::Context(QQmlEngine& engine, QQuickItem& host, BackendOptions options)
     QQmlEngine::setObjectOwnership(_holder, QQmlEngine::CppOwnership);
     _holder->setParentItem(&host);
     _holder->setParent(&host);
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): its parent, the holder, deletes it.
+    _settler = new Settler{_holder};
     // The theme names a fixed-pitch family only when it sets `font.mono`; until then a mono text draws in the
     // platform's.
     if (auto* const theme = _engine->singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"))) {

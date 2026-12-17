@@ -409,7 +409,7 @@ a sweep is one series per size.
 | `U1`, `U2`, `U5` | | click to handler and to frame, `rows realized`; U5 is a collection of 20,000 with the list's reply and a sort |
 | `R1 scroll step against rows measured` | `table` (`document` or `authored`), `rows`, `rows per step`, `rows scrolled`, `pass` | time per scroll step and per frame (p50), `rows measured` (count, tolerance 5%) |
 | `R2 rows table below the threshold: <change>` | `table`, `rows`, `columns` | time, and `rows realized` at mount |
-| `L1 stack`, `L2 grid` | `container`, `children` | mount, one child hidden and shown, the window resized; `widgets alive`; for the grid `queued place calls`, the events the mount (and a toggle) post to the event loop |
+| `L1 stack`, `L2 grid` | `container`, `children` | mount, one child hidden and shown, the window resized; `widgets alive`; for the grid `place passes`, the times the mount (and a toggle) lay its cells out |
 | `L3 texts` | `texts`, `kind` | the mount of 1,000 texts, short or wrapping; `widgets alive` |
 
 A `rows` table of a document goes through the table engine as a source table: it measures no rows (`rows measured` is

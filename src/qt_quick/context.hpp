@@ -22,6 +22,7 @@ namespace morph::qt_quick::detail {
 class ContainerCore;
 class ItemBase;
 class Relay;
+class Settler;
 class TextMeasure;
 
 /// Writes the family of the platform's fixed-pitch font as @p theme's `platformMonoFamily`, which QML cannot ask the
@@ -148,6 +149,9 @@ public:
     /// The live widgets of this context, by test id.
     [[nodiscard]] WidgetIndex& widgets() noexcept { return _widgets; }
 
+    /// Runs once, before the next frame, what a burst of changes asks of a container or a table.
+    [[nodiscard]] Settler& settler() const noexcept { return *_settler; }
+
     /// Every live context, in creation order: what a test's `findWidget` reads.
     [[nodiscard]] static std::vector<Context*> const& all() noexcept;
 
@@ -162,6 +166,8 @@ private:
     // Declared before the roots, whose widgets leave the index as they go: the roots are destroyed first.
     WidgetIndex _widgets;
     QPointer<QQuickItem> _holder;
+    // An item of the holder, which deletes it.
+    Settler* _settler = nullptr;
     std::unique_ptr<ContainerCore> _roots;
     // What `Theme.textMeasure` is told to measure the pieces of a wrapping text with.
     std::unique_ptr<TextMeasure> _textMeasure;

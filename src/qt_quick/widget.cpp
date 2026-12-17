@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "qt_quick/keys.hpp"
+#include "qt_quick/settler.hpp"
 
 namespace morph::qt_quick::detail {
 
@@ -352,6 +353,8 @@ void ItemBase::takeFocus() const {
         return;
     }
     if (QQuickItem* const target = focusTarget()) {
+        // A scroll around the target brings it into view as it takes the focus, by where it is.
+        _context->settler().settleNow();
         target->forceActiveFocus(Qt::OtherFocusReason);
     }
 }
