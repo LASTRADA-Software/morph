@@ -14,6 +14,7 @@
 #include <morph/core/registry.hpp>
 #include <morph/table/sort.hpp>
 #include <morph/table/state_store.hpp>
+#include <morph/ui/interpreter.hpp>
 #include <morph/ui/table_state.hpp>
 #include <morph/ui/table_state_model.hpp>
 #include <optional>
@@ -91,6 +92,9 @@ public:
 
     [[nodiscard]] morph::async::Completion<std::optional<table::StoredTableState>> load(
         table::TableStateKey const& /*key*/) override {
+        if (std::exchange(throwNextLoad, false)) {
+            throw std::runtime_error{"the store is closed"};
+        }
         auto [completion, promise] =
             morph::async::Completion<std::optional<table::StoredTableState>>::makeSettleable(_owner);
         loads.push_back(std::move(promise));
@@ -100,6 +104,9 @@ public:
     [[nodiscard]] morph::async::Completion<table::SaveResult> save(table::TableStateKey const& /*key*/,
                                                                    std::string json,
                                                                    std::string /*expected*/ = {}) override {
+        if (std::exchange(throwNextSave, false)) {
+            throw std::runtime_error{"the store is full"};
+        }
         auto [completion, promise] = morph::async::Completion<table::SaveResult>::makeSettleable(_owner);
         saved.push_back(std::move(json));
         saves.push_back(std::move(promise));
@@ -122,6 +129,8 @@ public:
     std::vector<morph::async::Completion<std::optional<table::StoredTableState>>::Promise> loads;
     std::vector<morph::async::Completion<table::SaveResult>::Promise> saves;
     std::vector<std::string> saved;
+    bool throwNextLoad = false;
+    bool throwNextSave = false;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
 private:
@@ -347,4 +356,131 @@ TEST_CASE(
     states.flush(kKey);
     h.settle();
     CHECK(store->saved.size() == 1);
+}
+
+// Mutation: call the store's `load` without `callHost` (the first load throws to its caller, and the second joins a
+// read that is not running).
+TEST_CASE("cov h state session: a store that throws from load fails that load, and the next one reads again",
+          "[covh][ui][state]") {
+    RowsFixture h;
+    auto store = std::make_shared<ScriptedStore>(h.owner);
+    TableStates states{store, h.owner, nullptr, 500ms};
+    store->throwNextLoad = true;
+    auto first = states.load(kKey);
+    auto joined = states.load(kKey);  // waits for the same read
+    auto const outcome = watch(h, std::move(first));
+    CHECK(outcome.failed);
+    CHECK(outcome.failure == "the store is closed");
+    auto const joinedOutcome = watch(h, std::move(joined));
+    CHECK(joinedOutcome.failed);
+
+    auto again = states.load(kKey);
+    h.settle();
+    REQUIRE(store->loads.size() == 1);
+    store->loads.at(0).resolve(storedSortedBy("name"));
+    auto const found = watch(h, std::move(again));
+    REQUIRE(found.value.has_value());
+    REQUIRE(found.value->has_value());
+    CHECK((*found.value)->json.contains("\"name\""));
+}
+
+TEST_CASE("cov h state session: a change waiting for a load that throws is saved over nothing", "[covh][ui][state]") {
+    RowsFixture h;
+    auto store = std::make_shared<ScriptedStore>(h.owner);
+    TableStates states{store, h.owner, nullptr, 500ms};
+    store->throwNextLoad = true;
+    states.changed(kKey, sortedBy("name"), StateParts::Sort);
+    h.settle();
+    REQUIRE(store->saved.size() == 1);
+    CHECK(store->saved.front().contains("\"name\""));
+}
+
+// Mutation: call the store's `save` without `callHost` (`saving` stays set and nothing is ever saved again).
+TEST_CASE("cov h state session: a store that throws from save is a save that failed, and the next change is saved",
+          "[covh][ui][state]") {
+    RowsFixture h;
+    auto store = std::make_shared<ScriptedStore>(h.owner);
+    TableStates states{store, h.owner, nullptr, 500ms};
+    std::vector<std::string> reasons;
+    states.onSaveFailed([&reasons](table::TableStateKey const&, table::SaveResult const& result) {
+        reasons.push_back(result.reason);
+    });
+    auto loaded = states.load(kKey);
+    store->loads.at(0).resolve(std::nullopt);
+    static_cast<void>(watch(h, std::move(loaded)));
+    store->throwNextSave = true;
+    states.changed(kKey, sortedBy("name"), StateParts::Sort);
+    h.settle();
+    CHECK(store->saved.empty());
+    CHECK(reasons == std::vector<std::string>{"the store is full"});
+
+    states.changed(kKey, sortedBy("id"), StateParts::Sort);
+    h.settle();
+    REQUIRE(store->saved.size() == 1);
+    CHECK(store->saved.front().contains("\"id\""));
+}
+
+namespace {
+
+/// Throws from `bind` or from `execute` while told to, and goes to the fixture's dispatcher otherwise.
+class ThrowingDispatcher final : public ui::Dispatcher {
+public:
+    explicit ThrowingDispatcher(ui::Dispatcher& inner) : _inner{&inner} {}
+    [[nodiscard]] std::shared_ptr<ui::ModelChannel> bind(std::string const& typeId, morph::bridge::BindSharing sharing,
+                                                         std::string const& key) override {
+        if (throwBind) {
+            throw std::runtime_error{"bind threw"};
+        }
+        return std::make_shared<Channel>(*this, _inner->bind(typeId, sharing, key));
+    }
+    // NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes): a test double the test steers directly.
+    bool throwBind = false;
+    bool throwExecute = false;
+    // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
+
+private:
+    class Channel final : public ui::ModelChannel {
+    public:
+        Channel(ThrowingDispatcher& of, std::shared_ptr<ui::ModelChannel> inner)
+            : _of{&of}, _inner{std::move(inner)} {}
+        [[nodiscard]] morph::async::Completion<std::string> execute(std::string const& action, std::string const& body,
+                                                                    ui::CallOptions options) override {
+            if (_of->throwExecute) {
+                throw std::runtime_error{"execute threw"};
+            }
+            return _inner->execute(action, body, std::move(options));
+        }
+
+    private:
+        ThrowingDispatcher* _of;
+        std::shared_ptr<ui::ModelChannel> _inner;
+    };
+    ui::Dispatcher* _inner;
+};
+
+}  // namespace
+
+TEST_CASE("cov h state client: every call settles when the dispatcher throws, and the next one is sent",
+          "[covh][ui][state]") {
+    RowsFixture h;
+    ThrowingDispatcher dispatcher{h.dispatcher};
+    ui::PreferencesTableStateStore store{dispatcher, h.owner};
+    dispatcher.throwBind = true;
+    CHECK(watch(h, store.load(kKey)).failure == "bind threw");
+    dispatcher.throwBind = false;
+    dispatcher.throwExecute = true;
+    CHECK(watch(h, store.load(kKey)).failure == "execute threw");
+    CHECK(watch(h, store.save(kKey, R"({"version":1})")).failure == "execute threw");
+    CHECK(watch(h, store.remove(kKey)).failure == "execute threw");
+    CHECK(watch(h, store.publish(kKey, table::RemoveView{.name = "A"}, {})).failure == "execute threw");
+
+    dispatcher.throwExecute = false;
+    auto completion = store.load(kKey);
+    h.settle();
+    REQUIRE(h.dispatcher.count("load") == 1);
+    h.dispatcher.reply(h.dispatcher.last("load"), loadedJson({found("r1", 6, "abc")}));
+    // The rest of a long document is asked for inside the reply's handler.
+    dispatcher.throwExecute = true;
+    auto const completed = watch(h, std::move(completion));
+    CHECK(completed.failure == "execute threw");
 }

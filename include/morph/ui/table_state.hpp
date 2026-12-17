@@ -127,7 +127,8 @@ private:
         int retries = 0;
     };
 
-    [[nodiscard]] std::shared_ptr<ModelChannel> const& channel();
+    // One call to the table-state model. A bind or a send that throws rejects the answer.
+    [[nodiscard]] async::Completion<std::string> call(std::string const& action, std::string const& body);
 
     /// Adds a load to the owner's turn's batch, posting the batch's call with the first.
     void queue(std::shared_ptr<Reading> reading);

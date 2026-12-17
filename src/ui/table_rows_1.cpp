@@ -25,6 +25,7 @@
 #include <morph/core/callback_scope.hpp>
 #include <morph/core/change_types.hpp>
 #include <morph/core/completion.hpp>
+#include <morph/core/host_call.hpp>
 #include <morph/reactive/runtime.hpp>
 #include <morph/reactive/signal.hpp>
 #include <morph/render/locale_format.hpp>
@@ -555,8 +556,10 @@ async::Completion<std::expected<table::DistinctValues, table::TableError>> Engin
     using Result = std::expected<table::DistinctValues, table::TableError>;
     auto [completion, promise] = async::Completion<Result>::makeSettleable(_owner);
     auto const settle = std::make_shared<async::Completion<Result>::Promise>(std::move(promise));
-    _owner->post(_scope.token().guard(
-        [this, settle, request = std::move(request)] { settle->resolve(_engine->distinctValues(request)); }));
+    _owner->post(_scope.token().guard([this, settle, request = std::move(request)] {
+        // The engine reads the host's `DataSource`, which may throw.
+        async::settleWith(*settle, [&] { return _engine->distinctValues(request); });
+    }));
     return std::move(completion);
 }
 

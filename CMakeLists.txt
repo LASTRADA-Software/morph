@@ -664,6 +664,7 @@ target_sources(morph
         include/morph/core/completion.hpp
         include/morph/core/coroutine.hpp
         include/morph/core/callback_scope.hpp
+        include/morph/core/host_call.hpp
         include/morph/core/async.hpp
         include/morph/core/io_loop.hpp
         include/morph/core/timeout_scheduler.hpp

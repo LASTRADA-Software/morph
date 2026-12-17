@@ -12,6 +12,8 @@
 #include "../attributes.hpp"
 #include "../core/backend.hpp"
 #include "../core/completion.hpp"
+#include "../core/host_call.hpp"
+#include "../core/logger.hpp"
 #include "interpreter.hpp"
 
 /// @file
@@ -29,6 +31,10 @@ namespace morph::ui {
 /// first and one at a time, and settles each caller's completion with the replay's reply or failure; a replay that
 /// cannot reach the server either stops the replay and stays held for the next one. A call without `queueOffline`, and
 /// an evaluation, are never held: offline, they fail at once.
+///
+/// A wrapped channel that throws from `execute` has failed the call, as one whose completion rejects has: a queued
+/// call's caller is told through its completion, `backend::DisconnectedError` holds the call, and during a replay the
+/// calls behind it go on.
 ///
 /// Single-threaded: every call, and `replay`, runs on the owner the replies are delivered on. Held calls keep their
 /// channel, and with it the model binding, until they settle.
@@ -60,7 +66,7 @@ public:
     [[nodiscard]] std::size_t held() const noexcept { return _state->held.size(); }
 
     /// @brief Called with the held count whenever it changes, such as for a "waiting to send" indicator.
-    /// @param observer The observer; empty for none.
+    /// @param observer The observer; empty for none. What it throws is logged: the queue goes on.
     void setOnHeld(std::function<void(std::size_t)> observer) { _state->observer = std::move(observer); }
 
 private:
@@ -86,8 +92,17 @@ private:
         }
 
         void changed() const {
-            if (observer) {
+            if (!observer) {
+                return;
+            }
+            // Called between taking a call off the queue and settling it, so a throw let out here would lose the
+            // call's outcome and stop the replay.
+            try {
                 observer(held.size());
+            } catch (std::exception const& error) {
+                log::logError("offline queue: the held-count observer threw: {}", error.what());
+            } catch (...) {
+                log::logError("offline queue: the held-count observer threw");
             }
         }
 
@@ -99,8 +114,10 @@ private:
             state->replaying = true;
             Held const& front = state->held.front();
             std::weak_ptr<State> const weak = state;
-            front.channel->execute(front.actionId, front.bodyJson, CallOptions{})
-                .then([weak](std::string const& reply) {
+            auto sent = async::callHost(*state->owner, [&front] {
+                return front.channel->execute(front.actionId, front.bodyJson, CallOptions{});
+            });
+            sent.then([weak](std::string const& reply) {
                     if (auto const held = weak.lock()) {
                         settle(held, [&reply](Held& call) { call.promise.resolve(reply); });
                     }
@@ -151,8 +168,8 @@ private:
             }
             auto const settle = std::make_shared<async::Completion<std::string>::Promise>(std::move(promise));
             std::weak_ptr<State> const weak = _state;
-            _inner->execute(actionId, bodyJson, options)
-                .then([settle](std::string const& reply) { settle->resolve(reply); })
+            auto sent = async::callHost(*_state->owner, [&] { return _inner->execute(actionId, bodyJson, options); });
+            sent.then([settle](std::string const& reply) { settle->resolve(reply); })
                 .onError([inner = _inner, weak, settle, actionId, bodyJson](std::exception_ptr const& error) {
                     auto const state = weak.lock();
                     if (state && isOffline(error)) {

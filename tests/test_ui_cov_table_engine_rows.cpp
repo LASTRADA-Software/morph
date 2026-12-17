@@ -6,12 +6,16 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <expected>
 #include <memory>
 #include <morph/table/engine.hpp>
 #include <morph/table/filter.hpp>
+#include <morph/table/query.hpp>
 #include <morph/ui/table_rows.hpp>
 #include <optional>
+#include <span>
+#include <stdexcept>
 #include <string>
 #include <variant>
 #include <vector>
@@ -176,4 +180,59 @@ TEST_CASE("cov engine rows: rows over no source or no owner are refused", "[ui][
     auto const source = sourceOf(h, {col("name")});
     CHECK_THROWS_AS((EngineRows{source, ui::ValueRowsSource::recordOf(), table::EngineOptions{}}),
                     std::invalid_argument);
+}
+
+namespace {
+
+/// Rows whose declared groups cannot be read while `broken`.
+class BreakableSource final : public table::DataSource {
+public:
+    explicit BreakableSource(std::size_t n) : _rows{n} {}
+    [[nodiscard]] std::span<table::ColumnInfo const> columns() const override { return _rows.columns(); }
+    [[nodiscard]] std::shared_ptr<table::RowSnapshot const> snapshot() const override { return _rows.snapshot(); }
+    void subscribe(table::ChangeListener& listener) override { _rows.subscribe(listener); }
+    void unsubscribe(table::ChangeListener& listener) override { _rows.unsubscribe(listener); }
+    [[nodiscard]] std::span<table::ColumnGroupInfo const> groups() const override {
+        if (broken) {
+            throw std::runtime_error{"the groups are gone"};
+        }
+        return {};
+    }
+    // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): a test double the test steers directly.
+    bool broken = false;
+
+private:
+    ui::testing::TestRowsSource _rows;
+};
+
+}  // namespace
+
+// Mutation: resolve with the engine's answer outside `settleWith` (the first list never settles).
+TEST_CASE("cov engine rows: a source that throws while its values are listed fails that list alone",
+          "[ui][table][rows]") {
+    using Distinct = std::expected<table::DistinctValues, table::TableError>;
+    RowsFixture h;
+    auto const source = std::make_shared<BreakableSource>(3);
+    EngineRows rows{source, ui::testing::TestRowsSource::recordOf(), table::EngineOptions{.owner = &h.owner}};
+    h.settle();
+    table::DistinctRequest request;
+    request.column = "name";
+    std::string failure;
+    std::optional<Distinct> listed;
+    auto const list = [&] {
+        rows.distinctValues(request)
+            .then([&listed](Distinct const& got) { listed = got; })
+            .onError([&failure](std::exception_ptr const& error) { failure = ui::detail::failureText(error); });
+        h.settle();
+    };
+    source->broken = true;
+    list();
+    CHECK(failure == "the groups are gone");
+    CHECK_FALSE(listed.has_value());
+
+    source->broken = false;
+    list();
+    REQUIRE(listed.has_value());
+    REQUIRE(listed->has_value());
+    CHECK((*listed)->values.size() == 3);
 }

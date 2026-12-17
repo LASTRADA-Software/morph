@@ -15,6 +15,7 @@
 #include <morph/core/callback_scope.hpp>
 #include <morph/core/completion.hpp>
 #include <morph/core/executor.hpp>
+#include <morph/core/host_call.hpp>
 #include <morph/reactive/scheduler.hpp>
 #include <morph/table/state_store.hpp>
 #include <morph/ui/interpreter.hpp>
@@ -62,8 +63,7 @@ async::Completion<table::SaveResult> PreferencesTableStateStore::save(table::Tab
 async::Completion<bool> PreferencesTableStateStore::remove(table::TableStateKey const& key) {
     auto [completion, promise] = async::Completion<bool>::makeSettleable(_owner);
     auto const settle = std::make_shared<async::Completion<bool>::Promise>(std::move(promise));
-    channel()
-        ->execute("remove", model::ActionTraits<TableStateRemove>::toJson(TableStateRemove{.key = key}), CallOptions{})
+    call("remove", model::ActionTraits<TableStateRemove>::toJson(TableStateRemove{.key = key}))
         .then(_scope,
               [settle](std::string const& reply) {
                   try {
@@ -83,8 +83,7 @@ async::Completion<table::SaveResult> PreferencesTableStateStore::publish(table::
     auto const settle = std::make_shared<async::Completion<table::SaveResult>::Promise>(std::move(promise));
     TableStatePublish const request{
         .key = key, .operation = table::writeViewOperation(operation), .expected = std::move(expected)};
-    channel()
-        ->execute("publish", model::ActionTraits<TableStatePublish>::toJson(request), CallOptions{})
+    call("publish", model::ActionTraits<TableStatePublish>::toJson(request))
         .then(_scope,
               [settle](std::string const& reply) {
                   try {
@@ -97,11 +96,13 @@ async::Completion<table::SaveResult> PreferencesTableStateStore::publish(table::
     return std::move(completion);
 }
 
-std::shared_ptr<ModelChannel> const& PreferencesTableStateStore::channel() {
-    if (_channel == nullptr) {
-        _channel = _dispatcher->bind(std::string{kTableStateModel}, bridge::BindSharing::Private, {});
-    }
-    return _channel;
+async::Completion<std::string> PreferencesTableStateStore::call(std::string const& action, std::string const& body) {
+    return async::callHost(*_owner, [&] {
+        if (_channel == nullptr) {
+            _channel = _dispatcher->bind(std::string{kTableStateModel}, bridge::BindSharing::Private, {});
+        }
+        return _channel->execute(action, body, CallOptions{});
+    });
 }
 
 void PreferencesTableStateStore::queue(std::shared_ptr<Reading> reading) {
@@ -126,8 +127,7 @@ void PreferencesTableStateStore::sendLoads(std::shared_ptr<std::vector<std::shar
     for (auto const& reading : *batch) {
         request.keys.push_back(reading->key);
     }
-    channel()
-        ->execute("load", model::ActionTraits<TableStateLoad>::toJson(request), CallOptions{})
+    call("load", model::ActionTraits<TableStateLoad>::toJson(request))
         .then(_scope,
               [this, batch](std::string const& reply) {
                   TableStateLoaded loaded;
@@ -182,8 +182,7 @@ void PreferencesTableStateStore::readMore(std::shared_ptr<Reading> const& readin
         return;
     }
     TableStateRead const request{.key = reading->key, .revision = reading->revision, .offset = reading->text.size()};
-    channel()
-        ->execute("read", model::ActionTraits<TableStateRead>::toJson(request), CallOptions{})
+    call("read", model::ActionTraits<TableStateRead>::toJson(request))
         .then(_scope,
               [this, reading](std::string const& reply) {
                   TableStateChunk chunk;
@@ -236,8 +235,7 @@ void PreferencesTableStateStore::sendPart(std::shared_ptr<Upload> const& upload)
                                  .offset = upload->offset,
                                  .text = std::string{rest.substr(0, length)},
                                  .last = length == rest.size()};
-    channel()
-        ->execute("save", model::ActionTraits<TableStateSave>::toJson(request), CallOptions{})
+    call("save", model::ActionTraits<TableStateSave>::toJson(request))
         .then(_scope,
               [this, upload, length, last = request.last](std::string const& reply) {
                   table::SaveResult result;
@@ -359,8 +357,8 @@ void TableStates::take(table::StateDocument& into, table::StateDocument const& f
 
 void TableStates::startLoad(table::TableStateKey const& key, Entry& entry) {
     entry.loading = true;
-    _store->load(key)
-        .then(_scope, [this, key](std::optional<table::StoredTableState> const& stored) { loaded(key, stored); })
+    auto answer = async::callHost(*_owner, [&] { return _store->load(key); });
+    answer.then(_scope, [this, key](std::optional<table::StoredTableState> const& stored) { loaded(key, stored); })
         .onError(_scope, [this, key](std::exception_ptr const& error) { loadFailed(key, error); });
 }  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the function object owns the callable it heap-allocates for the capture.
 
@@ -425,8 +423,8 @@ void TableStates::trySave(table::TableStateKey const& key) {
     std::string const json = table::writeState(entry.current);
     entry.dirty = false;
     entry.saving = true;
-    _store->save(key, json)
-        .then(_scope, [this, key, json](table::SaveResult const& result) { saved(key, json, result); })
+    auto answer = async::callHost(*_owner, [&] { return _store->save(key, json); });
+    answer.then(_scope, [this, key, json](table::SaveResult const& result) { saved(key, json, result); })
         .onError(_scope, [this, key](std::exception_ptr const& error) {
             saved(key, {},
                   table::SaveResult{

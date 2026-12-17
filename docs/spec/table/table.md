@@ -1988,7 +1988,8 @@ distinctValues(DataSource const& source, TableQuery const& query, DistinctReques
   previous ends) are merged into one `between` first. A selection still over `QueryLimits::maxEntries` (32)
   entries applies nothing, and the menu says "Too many dates to list; filter with a condition".
 - **Levels.** The column's level is an `order` level of the request: it is needed for every candidate row.
-- **Client mode.** `Engine::distinctValues(request)` answers from the key columns the engine holds.
+- **Client mode.** `Engine::distinctValues(request)` answers from the key columns the engine holds. A data source
+  that throws while it is read rejects that call's completion, and the next call reads again.
 - **Server mode.** `TableQuery::distinct` carries the request through the table's own action, so the model's
   scope applies; the reply is a `Page` with no rows and `Page::distinct` set.
 - **Validation.** `validate` holds a distinct request to the query's rules. Exactly one of `column` and `group`
@@ -2260,6 +2261,10 @@ empty `expected` cannot say that, because it means "replace whatever is stored".
   no store, a table keeps its state for as long as it is mounted.
 - **Asynchronous.** Every call returns a completion; nothing waits on the thread that paints. A store delivers
   its completions on an executor it owns, as a preferences store does.
+- **A throw is a rejection.** A store that throws from `load`, `save` or `publish`, or returns an empty
+  completion, has failed that call exactly as one whose completion rejects has. A failed load must fail every
+  load waiting for it, and the next load asks the store again; a failed save must be told as `Refused`, and the
+  next change is saved. The same holds for the preferences store's own calls through its dispatcher.
 - **The person is the store's.** A key names no person, because a client must not be able to name someone
   else's. The framework's default store derives the person on the server from the verified session; an
   application's own store scopes by whoever it knows is signed in.
