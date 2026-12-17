@@ -615,6 +615,13 @@ Two consequences follow directly from only some rows ever being realized:
   settling), so the row is revealed again after each realization, remeasure or height change until a pass finds it
   whole; a scroll the table did not make for a key (the wheel, the bar, a drag) ends that.
   Home and End first scroll to the table's top or bottom, which realizes its first or last rows.
+- **A row keeps the height it was last measured at**, and one never measured counts as the mean of those that were
+  (`estimatedRowHeight`). Every position (`heightBefore`, `rowAt`, the spacers, the viewport's anchor, the last row
+  reported) is the sum of those heights, and must never read them one by one: they are kept in a binary indexed tree
+  (`heightTree`), so finding a position or recording a height reads as many nodes as the logarithm of the rows. One walk
+  of the tree (`walkHeights`) works every position out, so two that are equal compare equal.
+- **A scroll that stays within the realized rows moves none.** The mount's window pass checks each row's position
+  against the window; only when a row enters or leaves does it put the realized rows, and no others, in view order.
 - **The range is reported on every change that can uncover rows**: a scroll, a change of the viewport's height, and a
   change of `totalRows`, since a total that grows under an unchanged viewport leaves part of it blank otherwise.
 

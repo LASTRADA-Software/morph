@@ -9,6 +9,7 @@
 #include <QEvent>
 #include <QImage>
 #include <QJSValue>
+#include <QLatin1Char>
 #include <QList>
 #include <QMetaObject>
 #include <QObject>
@@ -21,6 +22,7 @@
 #include <QUrl>
 #include <QVariant>
 #include <QVariantList>
+#include <QtGlobal>
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -30,7 +32,9 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <morph/reactive/signal.hpp>
 #include <morph/ui/backend.hpp>
+#include <morph/ui/mount.hpp>
 #include <morph/ui/view.hpp>
 #include <stdexcept>
 #include <string>
@@ -785,4 +789,163 @@ TEST_CASE("qt_quick cost: a row told its key or its kind after the selection is 
     CHECK(selected() == std::vector<bool>{false, false, false});
     scene.settle();
     CHECK(Scene::itemOf(*table.table).property("shownCount").toInt() == 1);
+}
+
+namespace {
+
+struct NumberedRow {
+    std::int64_t id = 0;
+    bool operator==(NumberedRow const&) const = default;
+};
+
+/// A table over rows the author's code gives, above its virtualization threshold, so it measures the rows it realizes.
+ui::Node authoredTable(std::size_t count) {
+    std::vector<NumberedRow> rows;
+    rows.reserve(count);
+    for (std::size_t row = 0; row < count; ++row) {
+        rows.push_back({.id = static_cast<std::int64_t>(row)});
+    }
+    return ui::table<NumberedRow>(
+        {{.label = "Id"}}, [rows = std::move(rows)] { return rows; },
+        [](NumberedRow const& row) { return ui::Key{row.id}; },
+        [](morph::reactive::Signal<NumberedRow> const& row) {
+            return std::vector<ui::Node>{ui::text({.text = [&row] {
+                // Every third row is two lines tall, so a row's height is not the mean of the heights.
+                return std::to_string(row.get().id) + (row.get().id % 3 == 0 ? "\nsecond line" : "");
+            }})};
+        },
+        {.virtualize = {.threshold = 5, .overscan = 2}, .common = {.layout = {.height = ui::Sizing::stretch()}}});
+}
+
+QQuickItem& flickOf(QQuickItem const& table) {
+    auto* const flick = table.findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    return *flick;
+}
+
+/// Scrolls the table from its top to its bottom, so it has measured every row.
+void scrollThrough(Scene& scene, QQuickItem& flick) {
+    qreal at = 0;
+    while (at < flick.property("contentHeight").toReal() - flick.height()) {
+        at += flick.height() * 0.8;
+        flick.setProperty("contentY", std::min(at, flick.property("contentHeight").toReal() - flick.height()));
+        scene.settle();
+    }
+}
+
+int measuredIn(QQuickItem const& table) {
+    return table.property("measuredIndices").value<QJSValue>().property(QStringLiteral("length")).toInt();
+}
+
+}  // namespace
+
+// Mutation: sum the measured rows one by one in `heightBefore`.
+TEST_CASE("qt_quick cost: a scroll step does not read every height measured", "[qt_quick][cost][table]") {
+    Scene scene;
+    ui::Mounted const mounted{scene.runtime(), scene.backend(), authoredTable(400)};
+    scene.settle();
+    QQuickItem const& table = Scene::itemOf(mounted.root());
+    QQuickItem& flick = flickOf(table);
+    auto const stepCost = [&](qreal position) {
+        int const before = tallyOf(table, QStringLiteral("heights"));
+        flick.setProperty("contentY", position);
+        scene.settle();
+        return tallyOf(table, QStringLiteral("heights")) - before;
+    };
+    int const first = stepCost(200);
+    scrollThrough(scene, flick);
+    REQUIRE(measuredIn(table) == 400);
+    int const last = stepCost(flick.property("contentY").toReal() - 200);
+    INFO("with few rows measured: " << first << " heights read, with all 400: " << last);
+    CHECK(first > 0);
+    // A position is found in as many reads as the tree of heights is deep, which the logarithm of the rows bounds.
+    CHECK(last <= 4 * first);
+}
+
+// Mutation: drop the copied total of a doubled tree in `addHeight`, or the height's change of a row measured again.
+TEST_CASE("qt_quick cost: a table finds its rows' positions as a sum over every row does", "[qt_quick][cost][table]") {
+    Scene scene;
+    ui::Mounted const mounted{scene.runtime(), scene.backend(), authoredTable(90)};
+    scene.settle();
+    QQuickItem& table = Scene::itemOf(mounted.root());
+    QQuickItem& flick = flickOf(table);
+    auto const check = [&table](char const* when) {
+        INFO(when << ", " << measuredIn(table) << " rows measured");
+        constexpr int kTotal = 90;
+        REQUIRE(table.property("totalRows").toInt() == kTotal);
+        qreal const estimate = table.property("estimatedRowHeight").toReal();
+        auto const measured = table.property("measured").value<QJSValue>();
+        std::vector<qreal> tops{0};
+        for (quint32 row = 0; row < kTotal; ++row) {
+            QJSValue const height = measured.property(row);
+            tops.push_back(tops.back() + (height.isNumber() ? height.toNumber() : estimate));
+        }
+        for (int count = 0; count <= kTotal; ++count) {
+            qreal before = -1;
+            REQUIRE(
+                QMetaObject::invokeMethod(&table, "heightBefore", Q_RETURN_ARG(double, before), Q_ARG(int, count)));
+            CHECK(before == Catch::Approx(tops.at(static_cast<std::size_t>(count))));
+        }
+        // The middle of every row, one past the end, and above the start.
+        auto const rowAt = [&table](qreal position) {
+            QVariant found;
+            REQUIRE(
+                QMetaObject::invokeMethod(&table, "rowAt", Q_RETURN_ARG(QVariant, found), Q_ARG(double, position)));
+            return found.value<QJSValue>().property(QStringLiteral("index")).toInt();
+        };
+        for (int row = 0; row < kTotal; ++row) {
+            CHECK(rowAt((tops.at(static_cast<std::size_t>(row)) + tops.at(static_cast<std::size_t>(row) + 1)) / 2) ==
+                  row);
+        }
+        CHECK(rowAt(tops.back() + 1'000) == kTotal - 1);
+        CHECK(rowAt(-5) == 0);
+    };
+    check("at first");
+    // A jump measures rows far from those measured before.
+    flick.setProperty("contentY", flick.property("contentHeight").toReal() / 2);
+    scene.settle();
+    check("after a jump");
+    scrollThrough(scene, flick);
+    REQUIRE(measuredIn(table) == 90);
+    check("with every row measured");
+    // Rows measured again take their new heights.
+    scene.engine()
+        .singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"))
+        ->setProperty("tableCellPaddingY", 20);
+    scene.settle();
+    check("after the padding changed");
+}
+
+// Mutation: report a last row too early by more than the overscan in `reportVisibleRange`, or return from the mount's
+// `applyWindow` before it puts the realized rows in order.
+TEST_CASE("qt_quick cost: a scrolled table realizes every row its viewport shows", "[qt_quick][cost][table]") {
+    Scene scene;
+    ui::Mounted const mounted{scene.runtime(), scene.backend(), authoredTable(90)};
+    scene.settle();
+    QQuickItem const& table = Scene::itemOf(mounted.root());
+    QQuickItem& flick = flickOf(table);
+    qreal const end = flick.property("contentHeight").toReal() - flick.height();
+    // Jumps that replace every realized row, and steps up and down that keep some.
+    for (qreal const part : {0.0, 0.31, 0.77, 1.0, 0.5, 0.4, 0.3, 0.4, 0.02}) {
+        flick.setProperty("contentY", end * part);
+        scene.settle();
+        auto const* const body = table.property("content").value<QQuickItem*>();
+        qreal const top = flick.property("contentY").toReal();
+        INFO("at " << part << ", from " << top);
+        CHECK(body->y() <= top);
+        CHECK(body->y() + body->height() >= top + flick.height() - 0.5);
+        CHECK(table.property("realizedCount").toInt() < 90);
+        // The rows stand in view order from the first realized, whichever way the table was scrolled.
+        int expected = table.property("realizedFirst").toInt();
+        for (QQuickItem const* const row : body->childItems()) {
+            auto const* const cells = row->property("content").value<QQuickItem*>();
+            if (cells == nullptr || cells->childItems().isEmpty()) {
+                continue;
+            }
+            CHECK(cells->childItems().first()->property("text").toString().section(QLatin1Char('\n'), 0, 0).toInt() ==
+                  expected);
+            ++expected;
+        }
+        CHECK(expected - table.property("realizedFirst").toInt() == table.property("realizedCount").toInt());
+    }
 }

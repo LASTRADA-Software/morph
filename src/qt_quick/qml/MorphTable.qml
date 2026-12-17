@@ -379,6 +379,12 @@ MorphWidget {
     property var measuredIndices: []
     property real measuredSum: 0
     property int measuredRevision: 0
+    // The same heights summed by blocks, so a position is found without reading every height: a binary indexed tree of
+    // `size` nodes, a power of two or 0, where the node at `n` (from 1) holds the sum and the number of the measured
+    // heights of the rows `n - (n & -n)` up to `n`. A plain object no binding reads; `measuredRevision` tells of it.
+    readonly property var heightTree: ({size: 0, sums: [0], counts: [0]})
+    // Test-only: `heights` counts the nodes of that tree read.
+    readonly property var tally: ({heights: 0})
     // The row at the viewport's top and how far into it the viewport is, kept while the user scrolls and restored
     // after a measurement changes the content above the viewport, so the rows the user looks at stay where they are.
     property int anchorRow: 0
@@ -1710,10 +1716,12 @@ MorphWidget {
                 root.measuredIndices.push(at)
                 root.measuredSum += row.height
                 root.measured[at] = row.height
+                root.addHeight(at, row.height, 1)
                 changed = true
             } else if (Math.abs(known - row.height) > 0.01) {
                 root.measuredSum += row.height - known
                 root.measured[at] = row.height
+                root.addHeight(at, row.height - known, 0)
                 changed = true
             }
             ++at
@@ -1726,35 +1734,90 @@ MorphWidget {
         root.revealAgainLater()
     }
 
+    // Adds to the height measured for view row `index`, and to the number of rows measured there.
+    function addHeight(index: int, height: real, count: int) {
+        const tree = root.heightTree
+        while (tree.size <= index) {
+            // Twice the size: every new node covers new rows alone, except the last, which covers every row there is.
+            const size = Math.max(1, 2 * tree.size)
+            while (tree.sums.length < size) {
+                tree.sums.push(0)
+                tree.counts.push(0)
+            }
+            tree.sums.push(tree.sums[tree.size])
+            tree.counts.push(tree.counts[tree.size])
+            tree.size = size
+        }
+        for (let node = index + 1; node <= tree.size; node += node & -node) {
+            tree.sums[node] += height
+            tree.counts[node] += count
+        }
+    }
+
+    // Walks the tree from its largest block down, taking each block that `takes(rows, top)` says to: `rows` is how many
+    // rows there are up to the block's end and `top` their height, the measured height of each row that has one and
+    // the estimate for the rest. Returns the last rows and top taken. Every position is worked out by this one walk,
+    // so equal positions are equal numbers.
+    function walkHeights(takes: var): var {
+        const tree = root.heightTree
+        const estimate = root.estimatedRowHeight
+        let rows = 0
+        let top = 0
+        let sum = 0
+        let known = 0
+        for (let step = tree.size; step >= 1; step /= 2) {
+            const node = rows + step
+            if (node > tree.size)
+                continue
+            ++root.tally.heights
+            const nextSum = sum + tree.sums[node]
+            const nextKnown = known + tree.counts[node]
+            const nextTop = nextSum + (node - nextKnown) * estimate
+            if (takes(node, nextTop)) {
+                rows = node
+                top = nextTop
+                sum = nextSum
+                known = nextKnown
+            }
+        }
+        return {"rows": rows, "top": top}
+    }
+
     // The height of the first `count` rows in view order: the measured height of each that has one, the estimate for
     // the rest.
     function heightBefore(count: int): real {
         void root.measuredRevision
-        let sum = 0
-        let known = 0
-        for (const index of root.measuredIndices) {
-            if (index < count) {
-                sum += root.measured[index]
-                ++known
-            }
+        const found = root.walkHeights((rows, top) => rows <= count)
+        return found.top + Math.max(0, count - found.rows) * root.estimatedRowHeight
+    }
+
+    // The last view row whose top is at `y` or above it, or above it alone (`above`), and the position of its top; the
+    // first row when none is.
+    function lastRowFrom(y: real, above: bool): var {
+        const last = Math.max(0, root.totalRows - 1)
+        const starts = top => above ? top < y : top <= y
+        const found = root.walkHeights((rows, top) => rows <= last && starts(top))
+        let index = found.rows
+        let top = found.top
+        // Past the rows the tree covers each row has the estimate.
+        if (index === root.heightTree.size && root.estimatedRowHeight > 0) {
+            index = Math.max(index, Math.min(last, index + Math.floor((y - top) / root.estimatedRowHeight)))
+            // The quotient is rounded, so the row it names can be one off either way.
+            const topOf = row => found.top + (row - found.rows) * root.estimatedRowHeight
+            while (index < last && starts(topOf(index + 1)))
+                ++index
+            while (index > found.rows && !starts(topOf(index)))
+                --index
+            top = topOf(index)
         }
-        return sum + Math.max(0, count - known) * root.estimatedRowHeight
+        return {"index": index, "top": top}
     }
 
     // The view index of the row that covers vertical position `y` of the content, and the position of its top.
     function rowAt(y: real): var {
         if (!root.virtualized || y <= 0)
             return {"index": 0, "top": 0}
-        let low = 0
-        let high = Math.max(0, root.totalRows - 1)
-        while (low < high) {
-            const middle = Math.ceil((low + high) / 2)
-            if (root.heightBefore(middle) <= y)
-                low = middle
-            else
-                high = middle - 1
-        }
-        return {"index": low, "top": root.heightBefore(low)}
+        return root.lastRowFrom(y, false)
     }
 
     function anchorAt(y: real) {
@@ -1798,9 +1861,7 @@ MorphWidget {
         // realizing every row for that one pass would cost far more than the screen can ever display.
         const shown = root.Window.height > 0 ? Math.min(flick.height, root.Window.height) : flick.height
         const bottom = flick.contentY + shown
-        let last = first
-        while (last < root.totalRows && root.heightBefore(last) < bottom)
-            ++last
+        const last = Math.max(first, Math.min(root.totalRows, root.lastRowFrom(bottom, true).index + 1))
         root.fire("scroll", {
             "first": first,
             "count": Math.min(Math.max(1, last - first) + 1, Math.max(0, root.totalRows - first))
