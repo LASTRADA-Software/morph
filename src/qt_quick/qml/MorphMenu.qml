@@ -48,7 +48,10 @@ MorphWidget {
     property Item openFrom: null
     // The path of the submenu the popup shows.
     property var openPath: []
-    readonly property var openEntries: root.entriesAt(root.openPath)
+    // Whether the popup has opened once. Its entries are made then: a screen has many menus nobody opens, and one entry
+    // is a dozen items.
+    property bool opened: false
+    readonly property var openEntries: root.opened ? root.entriesAt(root.openPath) : []
 
     function entriesAt(path: var): var {
         let level = root.entries
@@ -85,12 +88,17 @@ MorphWidget {
     // A button-style menu opens its top level from the trigger, as a click on it does.
     function openFromTrigger() {
         root.openPath = []
-        if (!popup.visible)
-            popup.open()
+        root.showPopup()
     }
 
     function open(path: var) {
         root.openPath = path
+        root.showPopup()
+    }
+
+    // The entries exist before the popup opens, so it is placed at their size.
+    function showPopup() {
+        root.opened = true
         if (!popup.visible)
             popup.open()
     }
@@ -179,7 +187,7 @@ MorphWidget {
         visible: !root.buttonStyle
 
         Repeater {
-            model: root.entries
+            model: root.buttonStyle ? [] : root.entries
 
             ToolButton {
                 font: Theme.bodyFont

@@ -64,14 +64,18 @@ Item {
         height: content.control.icon.height
     }
 
-    MorphChevron {
+    // The chevron, the avatar and the caret are made only where they are shown, as most controls have none of them.
+    Loader {
         id: chevron
         objectName: "navChevron"
         x: content.startX + content.avatarExtent
         anchors.verticalCenter: parent.verticalCenter
         visible: content.chevronShown
-        direction: content.iconName === "nav.forward" ? "forward" : "back"
-        color: content.color
+        active: content.chevronShown
+        sourceComponent: MorphChevron {
+            direction: content.iconName === "nav.forward" ? "forward" : "back"
+            color: content.color
+        }
     }
 
     Text {
@@ -90,35 +94,40 @@ Item {
     }
 
     // Declared after the label: a caller that looks for the control's text finds the caption first.
-    Rectangle {
-        id: avatarCircle
+    Loader {
         objectName: "contentAvatar"
         x: content.startX
         anchors.verticalCenter: parent.verticalCenter
         visible: content.avatar !== ""
-        width: content.avatarSize
-        height: content.avatarSize
-        radius: width / 2
-        antialiasing: true
-        // The caption's colour, tinted: the circle is a wash of what the text is drawn in.
-        color: Qt.rgba(content.color.r, content.color.g, content.color.b, 0.16)
-        Text {
-            objectName: "contentAvatarText"
-            anchors.centerIn: parent
-            text: content.avatar
-            textFormat: Text.PlainText
-            font: Theme.fontOf(Math.round(0.8 * Theme.bodyPixels), Theme.strongWeight)
-            color: content.color
+        active: content.avatar !== ""
+        sourceComponent: Rectangle {
+            implicitWidth: content.avatarSize
+            implicitHeight: content.avatarSize
+            radius: width / 2
+            antialiasing: true
+            // The caption's colour, tinted: the circle is a wash of what the text is drawn in.
+            color: Qt.rgba(content.color.r, content.color.g, content.color.b, 0.16)
+            Text {
+                objectName: "contentAvatarText"
+                anchors.centerIn: parent
+                text: content.avatar
+                textFormat: Text.PlainText
+                font: Theme.fontOf(Math.round(0.8 * Theme.bodyPixels), Theme.strongWeight)
+                color: content.color
+            }
         }
     }
 
-    MorphCaret {
+    Loader {
         id: caretMark
         objectName: "contentCaret"
         x: label.x + label.width + Theme.spaceOf(2)
         anchors.verticalCenter: parent.verticalCenter
         visible: content.caret > 0
-        kind: content.caret === 2 ? "updown" : "down"
-        color: content.color
+        active: content.caret > 0
+        sourceComponent: MorphCaret {
+            kind: content.caret === 2 ? "updown" : "down"
+            color: content.color
+        }
     }
 }

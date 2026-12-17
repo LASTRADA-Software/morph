@@ -42,7 +42,7 @@ MorphWidget {
             required property var modelData
             readonly property Item rowItem: root.revision >= 0 && chrome.index < column.children.length
                                             ? column.children[chrome.index] : null
-            z: -1
+            z: -0.5
             x: 0
             y: chrome.rowItem ? chrome.rowItem.y : 0
             width: root.width

@@ -501,13 +501,13 @@ Item {
 
     DragHandler {
         id: dragHandler
-        enabled: root.dragKey !== ""
-        target: dragProxy
+        enabled: root.draggable
+        target: root.dragProxy
         onActiveChanged: {
-            if (!active) {
-                dragProxy.Drag.drop()
-                dragProxy.x = 0
-                dragProxy.y = 0
+            if (!active && root.dragProxy !== null) {
+                root.dragProxy.Drag.drop()
+                root.dragProxy.x = 0
+                root.dragProxy.y = 0
             }
         }
     }
@@ -535,79 +535,133 @@ Item {
         return dragged ? dragged.dragKey : ""
     }
 
-    DragSource {
-        id: dragProxy
-        dragKey: root.dragKey
-        width: 1
-        height: 1
-        Drag.active: dragHandler.active
-        Drag.keys: ["morph-key"]
-        Drag.source: dragProxy
+    // The items below serve a drag, a drop or a surface. Most widgets never have one and every widget would carry them
+    // all, so each is made the first time its widget needs it, and kept.
+    property DragSource dragProxy: null
+    readonly property bool draggable: root.dragKey !== ""
+    onDraggableChanged: {
+        if (root.draggable && root.dragProxy === null)
+            root.dragProxy = dragProxyComponent.createObject(root) as DragSource
+    }
+    Component {
+        id: dragProxyComponent
+
+        DragSource {
+            id: proxy
+            dragKey: root.dragKey
+            width: 1
+            height: 1
+            Drag.active: dragHandler.active
+            Drag.keys: ["morph-key"]
+            Drag.source: proxy
+        }
     }
 
-    DropArea {
-        id: dropArea
-        anchors.fill: parent
-        enabled: root.dropEnabled
-        keys: ["morph-key"]
-        onEntered: drag => {
-            drag.accepted = root.question("accepts", root.keyOf(drag.source))
-            root.dropPosition = root.positionAt(drag.x, drag.y)
+    property DropArea dropArea: null
+    onDropEnabledChanged: {
+        if (root.dropEnabled && root.dropArea === null) {
+            root.dropArea = dropAreaComponent.createObject(root) as DropArea
+            dropMarksComponent.createObject(root)
         }
-        onPositionChanged: drag => {
-            root.dropPosition = root.positionAt(drag.x, drag.y)
+    }
+    Component {
+        id: dropAreaComponent
+
+        // Below the widgets inside this one, so a drop over one of them that takes drops is that one's.
+        DropArea {
+            z: -1
+            anchors.fill: parent
+            enabled: root.dropEnabled
+            keys: ["morph-key"]
+            onEntered: drag => {
+                drag.accepted = root.question("accepts", root.keyOf(drag.source))
+                root.dropPosition = root.positionAt(drag.x, drag.y)
+            }
+            onPositionChanged: drag => {
+                root.dropPosition = root.positionAt(drag.x, drag.y)
+            }
+            onDropped: drop => {
+                const key = root.keyOf(drop.source)
+                if (root.question("accepts", key)) {
+                    drop.accept()
+                    root.fire("drop", [key, root.positionAt(drop.x, drop.y)])
+                }
+            }
         }
-        onDropped: drop => {
-            const key = root.keyOf(drop.source)
-            if (root.question("accepts", key)) {
-                drop.accept()
-                root.fire("drop", [key, root.positionAt(drop.x, drop.y)])
+    }
+    Component {
+        id: dropMarksComponent
+
+        // Where a drop would land, over everything the widget shows.
+        Item {
+            id: marks
+            readonly property bool over: root.dropArea !== null && root.dropArea.containsDrag
+            anchors.fill: parent
+            z: 100
+
+            Rectangle {
+                anchors.fill: parent
+                visible: marks.over && root.dropPosition === "into"
+                color: "transparent"
+                border.color: root.scheme.info
+                border.width: 2
+            }
+
+            // The insertion line of a drop in front of or behind the widget, across its list's axis.
+            Rectangle {
+                objectName: "dropLine"
+                readonly property bool along: root.listAxis === 1
+                readonly property bool leading: root.dropPosition === "before"
+                visible: marks.over && root.dropPosition !== "into"
+                color: root.scheme.info
+                x: along && !leading ? parent.width - width : 0
+                y: !along && !leading ? parent.height - height : 0
+                width: along ? 2 : parent.width
+                height: along ? parent.height : 2
             }
         }
     }
 
     // A surface's background, under everything the widget shows; a card has the card's radius and a shadow below it.
-    Rectangle {
-        anchors.fill: parent
-        anchors.leftMargin: Theme.cardShadowOffsetX - Theme.cardShadowSpread
-        anchors.rightMargin: -Theme.cardShadowOffsetX - Theme.cardShadowSpread
-        anchors.topMargin: Theme.cardShadowOffsetY - Theme.cardShadowSpread
-        anchors.bottomMargin: -Theme.cardShadowOffsetY - Theme.cardShadowSpread
-        z: -2
-        visible: root.surface === "card"
-        radius: Theme.radiusCard + Theme.cardShadowBlur / 4
-        color: Theme.cardShadowColor
+    property Item surfaceItem: null
+    property Item surfaceShadow: null
+    readonly property bool hasSurface: root.surface !== ""
+    readonly property bool isCard: root.surface === "card"
+    onHasSurfaceChanged: {
+        if (root.hasSurface && root.surfaceItem === null)
+            root.surfaceItem = surfaceComponent.createObject(root) as Item
     }
-    Rectangle {
-        anchors.fill: parent
-        z: -1
-        visible: root.surface !== "" && Theme.draws(root.surface)
-        radius: root.surfaceRadius
-        color: root.scheme.surface
-        border.width: root.surface === "toolbar" || root.surface === "card" ? 1 : 0
-        border.color: root.scheme.border
+    onIsCardChanged: {
+        if (root.isCard && root.surfaceShadow === null)
+            root.surfaceShadow = surfaceShadowComponent.createObject(root) as Item
     }
+    Component {
+        id: surfaceComponent
 
-    Rectangle {
-        anchors.fill: parent
-        z: 100
-        visible: dropArea.containsDrag && root.dropPosition === "into"
-        color: "transparent"
-        border.color: root.scheme.info
-        border.width: 2
+        // A kind draws what stands on the surface above -1: the surface may be made after it.
+        Rectangle {
+            anchors.fill: parent
+            z: -1
+            visible: root.hasSurface && Theme.draws(root.surface)
+            radius: root.surfaceRadius
+            color: root.scheme.surface
+            border.width: root.surface === "toolbar" || root.isCard ? 1 : 0
+            border.color: root.scheme.border
+        }
     }
+    Component {
+        id: surfaceShadowComponent
 
-    // The insertion line of a drop in front of or behind the widget, across its list's axis.
-    Rectangle {
-        objectName: "dropLine"
-        readonly property bool along: root.listAxis === 1
-        readonly property bool leading: root.dropPosition === "before"
-        z: 100
-        visible: dropArea.containsDrag && root.dropPosition !== "into"
-        color: root.scheme.info
-        x: along && !leading ? parent.width - width : 0
-        y: !along && !leading ? parent.height - height : 0
-        width: along ? 2 : parent.width
-        height: along ? parent.height : 2
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: Theme.cardShadowOffsetX - Theme.cardShadowSpread
+            anchors.rightMargin: -Theme.cardShadowOffsetX - Theme.cardShadowSpread
+            anchors.topMargin: Theme.cardShadowOffsetY - Theme.cardShadowSpread
+            anchors.bottomMargin: -Theme.cardShadowOffsetY - Theme.cardShadowSpread
+            z: -2
+            visible: root.isCard
+            radius: Theme.radiusCard + Theme.cardShadowBlur / 4
+            color: Theme.cardShadowColor
+        }
     }
 }
