@@ -244,7 +244,7 @@ TEST_CASE("reactive::Runtime: random links, unlinks and destructions reach exact
     int const seed = GENERATE(Catch::Generators::range(0, 40));
     // NOLINTNEXTLINE(bugprone-random-generator-seed,cert-msc32-c,cert-msc51-cpp) -- fixed seeds keep it reproducible
     std::mt19937 rng{static_cast<unsigned>(seed)};
-    auto const below = [&rng](std::size_t bound) { return static_cast<std::size_t>(rng()) % bound; };
+    auto const below = [&rng](std::size_t bound) -> std::size_t { return rng() % bound; };
 
     Owner owner;
     Runtime runtime{owner};
