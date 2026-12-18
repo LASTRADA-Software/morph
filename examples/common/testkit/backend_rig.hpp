@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "clock.hpp"
+#include "testkit/release_server.hpp"
 #include "testkit/server_connection.hpp"
 
 /// @file
@@ -170,17 +171,12 @@ enum class Mode {
 /// @brief Owns the executors/backend/server for one test's worth of clients.
 ///
 /// Teardown order: the test's own presenters/handlers go first (they are the
-/// caller's locals, destroyed before this rig). Then `~BackendRig()` runs
-/// `wsServer.closeGracefully(2s)` explicitly *before* any member is
-/// destroyed, so the socket server stops accepting/serving while its clients
-/// are still fully alive; member destruction then unwinds in reverse
-/// declaration order (client bridges -> socket server -> `RemoteServer` ->
-/// worker pool -> client executors). The executors going **last** is the
-/// load-bearing part and the reason the members are not declared in reading
-/// order: a pool thread resolves a caller's `Completion` by posting on the
-/// client executor, so the pool — whose destructor joins its threads — has to
-/// be gone before the executor it posts to is. See the member-declaration
-/// comment below for the full rationale.
+/// caller's locals, destroyed before this rig), then what `~BackendRig()`
+/// documents: the socket server stops serving while its clients are still
+/// alive, then client bridges -> socket server -> `RemoteServer` -> worker
+/// pool -> client executors. The pool goes after everything that posts to it,
+/// and before the executors, because a pool thread resolves a caller's
+/// `Completion` by posting on the client executor.
 class BackendRig {
 public:
     /// @brief Builds the fixture for @p mode with @p nClients clients.
@@ -298,53 +294,29 @@ public:
     BackendRig(BackendRig&&) = delete;
     BackendRig& operator=(BackendRig&&) = delete;
 
-    /// @brief Teardown order: gracefully close the socket server (if any),
-    ///        join the worker pool early, drain the Qt event loop, then let
-    ///        ordinary member destruction finish (client executors last).
+    /// @brief Ends the server and its clients, then the pool, then the client
+    ///        executors.
     ///
-    /// The member-declaration comment below documents why `_workerPool` (its
-    /// destructor joins every worker thread) must be gone before the client
-    /// executors (`_qtExecutor`/`_mainThreadExecutor`) are — reverse
-    /// declaration order already guarantees that ordering. What plain member
-    /// destruction cannot guarantee is that every task the pool ran had
-    /// *finished being delivered* by the time the executor it posted to dies:
-    /// `QtExecutor::post()` (`morph/qt/qt_executor.hpp`) uses
-    /// `Qt::QueuedConnection` — it enqueues the callback on the Qt event loop
-    /// and returns immediately, it does not run it. A pool thread's task can
-    /// itself resolve a `Completion` whose continuation chains a *second*,
-    /// nested `post()` (`morph::bridge::Bridge::executeVia`'s
-    /// `.then`/`.onError` pair, `morph/core/bridge.hpp`, each wrapping a
-    /// `morph::async::detail::CompletionState` that posts again from inside
-    /// the first posted callback) — so "the pool has joined" only proves
-    /// every `post()` call was *made*, not that every resulting event was
-    /// *pumped*. A caller's own `pumpUntil` (tracking only its own top-level
-    /// completions, e.g. a stress test's `outstanding` counter) has
-    /// no visibility into that inner, nested completion, so it can observe
-    /// "done" and let this rig tear down while a second post from that
-    /// nested continuation is still sitting, undelivered, in the Qt event
-    /// queue. When it finally runs, it touches an already-freed
-    /// `QtExecutor`/`CompletionState` — a heap-use-after-free ThreadSanitizer
-    /// catches reliably and an uninstrumented build sometimes just segfaults
-    /// on instead. Resetting `_workerPool` explicitly here (rather than
-    /// waiting for its turn in the member-destruction sequence) forces every
-    /// pool-issued `post()` to have happened *before* the drain below runs,
-    /// so the drain has something to actually flush; skipping the reset and
-    /// draining first would race the still-running pool threads themselves.
+    /// The pool must outlive everything that posts to it. A `RemoteServer`
+    /// posts to it from a timer thread of its own, not only for work a client
+    /// asked for: a model that reports an instant still ahead has the server
+    /// wake every `clockRecheck` to read the clock. So the server is gone, not
+    /// merely let go, before the pool is destroyed (`releaseServer`).
+    ///
+    /// Joining the pool then proves that every task it ran, and every `post()`
+    /// such a task made to a client executor, has happened before that
+    /// executor goes. A callback still queued on the Qt event loop by then is
+    /// dropped by `QtExecutor` itself, so nothing is drained here.
     ~BackendRig() {
         if (_wsServer) {
             _wsServer->closeGracefully(std::chrono::milliseconds{2000});
         }
-        // Join the pool now (not at its natural place in member-destruction
-        // order) so every task it ran -- and every post() that task made,
-        // including a nested one chained from inside another posted callback
-        // -- has already happened by the time the drain below runs.
+        _socketBackends.clear();
+        _socketBridges.clear();
+        _sharedLocalBridge.reset();
+        _wsServer.reset();
+        releaseServer(_server);
         _workerPool.reset();
-        // No event-loop drain here, and none is needed: a post() queued by
-        // one of those tasks and delivered after its QtExecutor has died is
-        // dropped by `QtExecutor` itself, so the hazard is closed in the
-        // framework rather than worked around in this fixture. Spinning
-        // processEvents() for some number of slices would not be a proof of
-        // anything either, only a "probably enough".
     }
 
     [[nodiscard]] Mode mode() const { return _mode; }
@@ -466,28 +438,14 @@ private:
     Mode _mode;
     ::morph::exec::IExecutor* _clientExecutor{nullptr};
 
-    // Declared in reverse teardown order, and the client-facing executors
-    // come first on purpose: members are destroyed in reverse, so they are
-    // the *last* things to go.
-    //
-    // In `Mode::Local` a model runs on `_workerPool`, and the pool thread
-    // that finishes it resolves the caller's `Completion` by calling `post()`
-    // on `_clientExecutor`. With the executor declared before the pool (its
-    // natural reading order), `~BackendRig` destroyed it while pool threads
-    // were still finishing dispatched work, and the next completion to
-    // resolve posted through a dangling `IExecutor*`. That crashes nowhere
-    // near the rig — the stale callback lands on the Qt event loop and
-    // detonates inside whatever later test happens to pump it, which is
-    // exactly how it presented (intermittent SIGSEGVs scattered across a
-    // rung's socket cases). Destroying `_workerPool` — which joins its
-    // threads, so every in-flight completion has resolved — before the
-    // executors closes that window. That ordering remains load-bearing: `QtExecutor`'s
-    // `_alive` token guards *delivery of an already-queued event*, not a
-    // `post()` call on a freed `IExecutor*` -- which is exactly the hazard
-    // described above, and is a member call on destroyed memory that no token
-    // can catch. (`QtExecutor` is also not stateless: it holds that token
-    // besides the context pointer.) A callback still queued when the executor
-    // dies is dropped, not run.
+    // Declared in reverse teardown order, which the destructor's body follows
+    // and a throwing constructor relies on. The client-facing executors come
+    // first, so they are the last to go: a pool thread that finishes a model's
+    // work resolves the caller's `Completion` by calling `post()` on
+    // `_clientExecutor`, and destroying `_workerPool` joins those threads.
+    // `QtExecutor`'s own liveness token does not replace that order: it drops a
+    // queued event whose executor is gone, but `post()` on a destroyed executor
+    // is a call on freed memory, which no token catches.
     std::unique_ptr<::morph::qt::QtExecutor> _qtExecutor;                     // Local / Socket
     std::unique_ptr<detail::QtDrivenMainThreadExecutor> _mainThreadExecutor;  // LocalSingleThread
     std::unique_ptr<::morph::exec::ThreadPoolExecutor> _workerPool;           // Local / Socket
