@@ -1758,17 +1758,22 @@ TEST_CASE("qt_quick table: a cell whose width follows its width does not leave a
                             {"alpha", "beta", "gamma", "delta"});
     // The second cell asks for 20 more than the width it is given until that is 100, then 100, and is taller in a
     // narrow column, as a wrapped text is: its height changes as it is placed, which asks to place the row again while
-    // it is still placing.
+    // it is still placing. The narrow window gives each column less than 300 and the wide one more, whatever the
+    // header's font: the columns stretch, and the header labels take a fraction of either.
     QQmlExpression follow{
         scene.engine().rootContext(), &Scene::itemOf(*sheet.cells.at(1)),
         QStringLiteral("implicitWidth = Qt.binding(function() { return width < 100 ? width + 20 : 100 });"
-                       "implicitHeight = Qt.binding(function() { return width < 200 ? 40 : 20 })")};
+                       "implicitHeight = Qt.binding(function() { return width < 300 ? 40 : 20 })")};
     static_cast<void>(follow.evaluate());
     REQUIRE_FALSE(follow.hasError());
     QQuickItem const& rowItem = Scene::itemOf(*sheet.row);
-    for (int const width : {700, 1'000, 700}) {
+    QQuickItem const& follower = Scene::itemOf(*sheet.cells.at(1));
+    for (int const width : {700, 1'600, 700}) {
         scene.window().resize(width, 400);
         settleFully(scene, rowItem);
+        INFO("window " << width << ", follower " << follower.width() << " wide");
+        // The follower did change height between the widths.
+        REQUIRE(follower.implicitHeight() == (width == 700 ? 40 : 20));
     }
     QQuickItem const& tableItem = Scene::itemOf(*sheet.table);
     auto const widths = widthsOf(tableItem);
