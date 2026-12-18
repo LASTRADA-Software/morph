@@ -91,24 +91,31 @@ async::Completion<std::string> SessionCore::sharedChoices(std::string const& act
     auto fetch = std::make_shared<SharedFetch>();
     fetch->waiting.push_back(std::move(promise));
     fetches.emplace(key, fetch);
-    std::weak_ptr<Fetches> const weak = _fetches;
-    _choices(action, std::move(request))
-        .then([fetch](std::string const& reply) {
-            fetch->reply = reply;
-            for (auto& waiter : std::exchange(fetch->waiting, {})) {
-                waiter.resolve(reply);
+    // Takes the entry out before any waiter is told, so whatever asks next starts a fetch of its own. The map
+    // is held weakly: a reply can arrive after the session is gone.
+    auto const fail = [fetch, weak = std::weak_ptr<Fetches>{_fetches}, key](std::exception_ptr const& error) {
+        if (auto const held = weak.lock()) {
+            if (auto const found = held->find(key); found != held->end() && found->second == fetch) {
+                held->erase(found);
             }
-        })
-        .onError([fetch, weak, key](std::exception_ptr const& error) {
-            if (auto const held = weak.lock()) {
-                if (auto const found = held->find(key); found != held->end() && found->second == fetch) {
-                    held->erase(found);
+        }
+        for (auto& waiter : std::exchange(fetch->waiting, {})) {
+            waiter.reject(error);
+        }
+    };
+    try {
+        _choices(action, std::move(request))
+            .then([fetch](std::string const& reply) {
+                fetch->reply = reply;
+                for (auto& waiter : std::exchange(fetch->waiting, {})) {
+                    waiter.resolve(reply);
                 }
-            }
-            for (auto& waiter : std::exchange(fetch->waiting, {})) {
-                waiter.reject(error);
-            }
-        });
+            })
+            .onError(fail);
+    } catch (...) {
+        // The host's fetcher threw instead of returning a Completion, so no reply is coming.
+        fail(std::current_exception());
+    }
     return std::move(completion);
 }
 

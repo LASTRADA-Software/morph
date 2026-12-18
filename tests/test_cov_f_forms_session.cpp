@@ -6,11 +6,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
+#include <exception>
+#include <functional>
+#include <memory>
 #include <morph/forms/engine/form_session.hpp>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "forms_engine_support.hpp"
@@ -100,6 +104,131 @@ TEST_CASE("a shared options fetch that failed is forgotten, so opening a row's s
     material(*form, first).retryOptions();
     harness.settle();
     CHECK(harness.server.fetches().size() == 2);
+}
+
+namespace {
+
+// A form of lines whose fetcher runs `before` with the call's number, which may throw, and then answers.
+struct ThrowingFetch {
+    Harness harness;
+    int calls = 0;
+    std::function<void(int)> before;
+    std::unique_ptr<morph::forms::FormSession> form;
+
+    ThrowingFetch() {
+        harness.server.optionsWith([](auto const&) { return std::optional<std::string>{std::string{kMaterials}}; });
+        form = std::make_unique<morph::forms::FormSession>(
+            harness.rt, morph::test::formsengine::modelOf("Lines", kLines), harness.server.submitter(),
+            [this, answer = harness.server.fetcher()](std::string_view action, std::string body) {
+                before(++calls);
+                return answer(action, std::move(body));
+            });
+    }
+};
+
+std::string messageOf(std::exception_ptr const& error) {
+    try {
+        std::rethrow_exception(error);
+    } catch (std::exception const& thrown) {
+        return thrown.what();
+    }
+}
+
+// One ask of a session's shared options: what it was told, and what it does when it is refused.
+struct Ask {
+    int replies = 0;
+    std::vector<std::string> errors;
+    std::function<void()> onRefused;
+
+    void of(morph::forms::detail::engine::SessionCore& core) {
+        core.sharedChoices("ListMaterials", "{}")
+            .then([this](std::string const&) { ++replies; })
+            .onError([this](std::exception_ptr const& error) {
+                errors.push_back(messageOf(error));
+                if (onRefused) {
+                    onRefused();
+                }
+            });
+    }
+};
+
+}  // namespace
+
+// Mutation: let the fetcher's exception leave sharedChoices -> the entry stays, so every later ask joins a fetch that
+// is not running and stays pending.
+TEST_CASE("a fetcher that throws fails the row that asked, and the next ask of any row fetches again",
+          "[covf][forms][session]") {
+    ThrowingFetch world;
+    // The first ask and the first refetch throw; what asks after them is answered.
+    world.before = [](int call) {
+        if (call <= 2) {
+            throw std::runtime_error{"the fetcher threw"};
+        }
+    };
+    auto const first = world.form->field("lines").addRow();
+    auto const second = world.form->field("lines").addRow();
+    material(*world.form, first).text().set("7");
+    material(*world.form, first).openOptions();
+    world.harness.settle();
+    CHECK(world.calls == 1);
+    CHECK_FALSE(material(*world.form, first).optionsPending());
+    // No options answered, so nothing says the selection is stale.
+    CHECK(material(*world.form, first).text().peek() == "7");
+
+    material(*world.form, first).retryOptions();
+    world.harness.settle();
+    CHECK(world.calls == 2);
+    CHECK_FALSE(material(*world.form, first).optionsPending());
+    CHECK(material(*world.form, first).options().empty());
+
+    material(*world.form, second).openOptions();
+    world.harness.settle();
+    CHECK(world.calls == 3);
+    CHECK(labels(material(*world.form, second)) == std::vector<std::string>{"Steel", "Brass"});
+    material(*world.form, first).retryOptions();
+    world.harness.settle();
+    CHECK(world.calls == 3);
+    CHECK(labels(material(*world.form, first)) == std::vector<std::string>{"Steel", "Brass"});
+    CHECK(material(*world.form, first).text().peek().empty());
+}
+
+TEST_CASE("every waiter of a shared options fetch whose fetcher throws is rejected, and may ask again at once",
+          "[covf][forms][session]") {
+    Harness harness;
+    harness.server.optionsWith([](auto const&) { return std::optional<std::string>{std::string{kMaterials}}; });
+    Ask asked;
+    Ask joined;
+    Ask again;
+    Ask later;
+    int calls = 0;
+    std::function<void()> whileFetching;
+    morph::forms::detail::engine::SessionCore core{
+        harness.rt,
+        morph::test::formsengine::modelOf("Lines", kLines),
+        [&, answer = harness.server.fetcher()](std::string_view action, std::string body) {
+            if (++calls == 1) {
+                whileFetching();
+                throw std::runtime_error{"the fetcher threw"};
+            }
+            return answer(action, std::move(body));
+        },
+        {}};
+    // The fetch is in flight from the moment it is issued, so an ask made by the fetcher joins it.
+    whileFetching = [&] { joined.of(core); };
+    asked.onRefused = [&] { again.of(core); };
+    asked.of(core);
+    harness.settle();
+    CHECK(asked.errors == std::vector<std::string>{"the fetcher threw"});
+    CHECK(joined.errors == std::vector<std::string>{"the fetcher threw"});
+    CHECK(asked.replies + joined.replies == 0);
+    // The refused waiter's own ask reached the fetcher, and its reply is the one the session keeps.
+    CHECK(calls == 2);
+    CHECK(again.replies == 1);
+    CHECK(again.errors.empty());
+    later.of(core);
+    harness.settle();
+    CHECK(later.replies == 1);
+    CHECK(calls == 2);
 }
 
 namespace {

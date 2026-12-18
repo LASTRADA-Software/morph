@@ -38,6 +38,7 @@
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -1201,6 +1202,149 @@ TEST_CASE("qt_quick widgets: a drop target draws an insertion line on the edge a
         scene.settle();
         CHECK(landed == std::vector<ui::DropPosition>{ui::DropPosition::After});
     }
+}
+
+// Mutation: declare the drag source, the drop area or a surface in MorphWidget itself -> every widget carries it.
+TEST_CASE("qt_quick widgets: a widget carries no item for a drag, a drop or a surface it does not have",
+          "[qt_quick][items]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto spacer = scene.backend().createSpacer(column.get());
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*spacer);
+    CHECK(item.childItems().isEmpty());
+
+    spacer->setSurface("bar");
+    scene.settle();
+    CHECK(item.childItems().size() == 1);
+    spacer->setSurface("card");
+    scene.settle();
+    REQUIRE(item.childItems().size() == 2);
+    for (QQuickItem const* const drawn : item.childItems()) {
+        CHECK(drawn->isVisible());
+        CHECK(drawn->z() <= -1);
+    }
+    // Each is made once and hidden after, so a surface that comes and goes adds nothing.
+    spacer->setSurface("");
+    scene.settle();
+    for (QQuickItem const* const drawn : item.childItems()) {
+        CHECK_FALSE(drawn->isVisible());
+    }
+    spacer->setSurface("card");
+    scene.settle();
+    CHECK(item.childItems().size() == 2);
+
+    spacer->setDragKey(ui::Key{std::int64_t{1}});
+    scene.settle();
+    CHECK(item.childItems().size() == 3);
+    CHECK(itemsNamed(item, QStringLiteral("dropLine")).isEmpty());
+    spacer->setDropTarget([](ui::Key const&) { return true; }, [](ui::Key const&, ui::DropPosition) {},
+                          ui::DropPositions{.before = true, .after = true, .into = true});
+    scene.settle();
+    CHECK(itemsNamed(item, QStringLiteral("dropLine")).size() == 1);
+}
+
+// Mutation: stack a tree's rows level with the surface -> the surface, made after them, covers the selection.
+TEST_CASE("qt_quick widgets: a surface a tree is given after its rows is drawn under what marks them", "[qt_quick]") {
+    Scene scene;
+    auto tree = scene.backend().createTree(nullptr);
+    auto label = scene.backend().createText(tree.get());
+    label->setText("one");
+    tree->setRows({{.key = ui::Key{std::int64_t{1}}, .depth = 0, .hasChildren = true, .expanded = true}});
+    scene.settle();
+    tree->setSurface("card");
+    scene.settle();
+    QQuickItem const& item = Scene::itemOf(*tree);
+    auto const marks = itemsNamed(item, QStringLiteral("disclosure"));
+    REQUIRE(marks.size() == 1);
+    QQuickItem const* row = marks.front();
+    while (row->parentItem() != &item) {
+        row = row->parentItem();
+    }
+    auto const* const surface = item.property("surfaceItem").value<QQuickItem*>();
+    REQUIRE(surface != nullptr);
+    CHECK(surface->isVisible());
+    CHECK(surface->z() < row->z());
+}
+
+// Mutation: leave MorphWidget's drop area at the stacking order of the content -> the outer target, made last, takes
+// the drop.
+TEST_CASE("qt_quick widgets: a drop on a target inside another is the inner one's, whichever took drops first",
+          "[qt_quick][drop]") {
+    bool const outerLast = GENERATE(true, false);
+    CAPTURE(outerLast);
+    Scene scene;
+    auto list = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto card = scene.backend().createText(list.get());
+    card->setText("card");
+    card->setDragKey(ui::Key{std::int64_t{1}});
+    auto outer = scene.backend().createPanel(list.get());
+    outer->setLayout({.width = ui::Sizing::fixed(40), .height = ui::Sizing::fixed(16)});
+    auto inner = scene.backend().createPanel(outer.get());
+    inner->setLayout({.width = ui::Sizing::fixed(20), .height = ui::Sizing::fixed(6)});
+    std::vector<std::string> landed;
+    auto const takeDrops = [&landed](ui::Widget& widget, std::string const& name) {
+        widget.setDropTarget([](ui::Key const&) { return true; },
+                             [&landed, name](ui::Key const&, ui::DropPosition) { landed.push_back(name); },
+                             ui::DropPositions{.before = false, .after = false, .into = true});
+    };
+    if (outerLast) {
+        takeDrops(*inner, "inner");
+        takeDrops(*outer, "outer");
+    } else {
+        takeDrops(*outer, "outer");
+        takeDrops(*inner, "inner");
+    }
+    scene.settle();
+    QPoint const start = Scene::centreOf(Scene::itemOf(*card));
+    QPoint const end = Scene::centreOf(Scene::itemOf(*inner));
+    QTest::mousePress(&scene.window(), Qt::LeftButton, {}, start);
+    for (int step = 1; step <= 10; ++step) {
+        QTest::mouseMove(&scene.window(), start + ((end - start) * step / 10));
+    }
+    scene.settle();
+    QTest::mouseRelease(&scene.window(), Qt::LeftButton, {}, end);
+    scene.settle();
+    CHECK(landed == std::vector<std::string>{"inner"});
+}
+
+// Mutation: give the popup's repeater the entries from the start, or the bar's one a button-style menu's entries.
+TEST_CASE("qt_quick menu: a menu makes its popup's entries when it first opens, and a button-style one makes no bar",
+          "[qt_quick][items]") {
+    Scene scene;
+    auto menu = scene.backend().createMenu(nullptr, ui::MenuStyle::Button);
+    menu->setTrigger({.label = "More"});
+    auto const entries = [](int count) {
+        std::vector<ui::MenuEntry> out;
+        out.reserve(static_cast<std::size_t>(count));
+        for (int index = 0; index < count; ++index) {
+            out.push_back({.label = "Entry " + std::to_string(index)});
+        }
+        return out;
+    };
+    menu->setItems(entries(20));
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(*menu);
+    auto const made = [&item] {
+        qsizetype count = 0;
+        for (QObject const* const child : item.findChildren<QObject*>()) {
+            if (child->inherits("QQuickPopup")) {
+                if (auto* const content = child->property("contentItem").value<QQuickItem*>()) {
+                    count += Scene::itemsOf(*content, "QQuickItemDelegate").size();
+                }
+            }
+        }
+        return count;
+    };
+    CHECK(made() == 0);
+    CHECK(Scene::itemsOf(item, "QQuickToolButton").isEmpty());
+
+    scene.click(item);
+    CHECK(made() == 20);
+    // Once it has opened, the entries follow what the menu is given.
+    menu->setItems(entries(3));
+    scene.settle();
+    CHECK(made() == 3);
 }
 
 TEST_CASE("qt_quick widgets: a tree indents each row's content by its depth and draws a mark for a row with children",

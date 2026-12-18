@@ -15,6 +15,7 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QPointF>
+#include <QPointer>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -104,6 +105,25 @@ QQuickItem* findItem(QQuickItem& root, QString const& testId) {
         }
     }
     return nullptr;
+}
+
+/// Frees what its scope handed to `deleteLater`. Only a running event loop does that by itself, and the benchmark
+/// pumps events without one: a list's delegates, deleted later by Qt as their view goes, would outlive every mount.
+struct DeferredDeletes {
+    DeferredDeletes() = default;
+    ~DeferredDeletes() { QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete); }
+    DeferredDeletes(DeferredDeletes const&) = delete;
+    DeferredDeletes& operator=(DeferredDeletes const&) = delete;
+    DeferredDeletes(DeferredDeletes&&) = delete;
+    DeferredDeletes& operator=(DeferredDeletes&&) = delete;
+};
+
+// NOLINTNEXTLINE(misc-no-recursion): an item tree, walked down.
+void watchItems(QQuickItem& item, std::vector<QPointer<QQuickItem>>& into) {
+    into.emplace_back(&item);
+    for (QQuickItem* const child : item.childItems()) {
+        watchItems(*child, into);
+    }
 }
 
 /// One screen of lims on Qt Quick: the source, the shell and the window, driven by test id like the screen harness.
@@ -221,7 +241,16 @@ public:
     [[nodiscard]] std::vector<std::string> const& problems() const { return _problems; }
     [[nodiscard]] std::vector<std::string> const& mounted() const { return _mounted; }
 
+    /// Every item of the window, to tell after the rig is gone whether it took them all with it.
+    [[nodiscard]] std::vector<QPointer<QQuickItem>> watched() {
+        std::vector<QPointer<QQuickItem>> items;
+        watchItems(*_window.contentItem(), items);
+        return items;
+    }
+
 private:
+    // First, so it goes last: the engine and the window delete items later too.
+    DeferredDeletes _deletes;
     morph::examples::testing::FakeAppContext _context;
     QQmlEngine _engine;
     QQuickWindow _window;
@@ -252,7 +281,10 @@ void benchFirstFrames(World const& world, std::size_t samples) {
         std::vector<double> firstFrame;
         std::vector<double> grab;
         std::size_t items = 0;
+        std::vector<QPointer<QQuickItem>> previous;
         for (int run = 0; run < kWarmup + kMountRuns; ++run) {
+            // A mount that left items behind would grow the process by them with every later one.
+            REQUIRE(std::ranges::count_if(previous, [](auto const& item) { return !item.isNull(); }) == 0);
             auto const began = Clock::now();
             QtRig rig{limsApp(), screen, paramsFor(screen, world.openSample), asUser()};
             double const settled = rig.settle(began);
@@ -267,6 +299,7 @@ void benchFirstFrames(World const& world, std::size_t samples) {
                 grab.push_back(rendered);
                 items = rig.items();
             }
+            previous = rig.watched();
         }
         auto bench = caseOf(world, "first frame " + screen, samples);
         bench.time("first frame", firstFrame);

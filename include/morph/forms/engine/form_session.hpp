@@ -164,7 +164,8 @@ public:
 
     /// @brief Fetches a Choice's options through the fetcher, once per `(optionsAction, request)` for the session's
     ///        life: a second ask for a pair joins the fetch in flight or takes its reply. A failed fetch is not kept,
-    ///        so the next ask fetches again.
+    ///        so the next ask fetches again; a fetcher that throws is a fetch that failed with what it threw, and
+    ///        every ask waiting on it is rejected.
     /// @param action  The options action.
     /// @param request The request body.
     /// @return The reply, delivered on the runtime's owner.
