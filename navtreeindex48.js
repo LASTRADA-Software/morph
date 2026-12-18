@@ -1,5 +1,7 @@
 var NAVTREEINDEX48 =
 {
+"db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a86d877007461559a660f5e0183a76e75":[3,0,0,16,1,4],
+"db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a981e0b8e3f410980b8f22671c7f1f8ec":[3,0,0,16,1,6],
 "db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#acd8e19b0807613d9c4d494b407115e1e":[3,0,0,16,1,5],
 "db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#addf284249e4a8f5b93fbb1a76125aabd":[3,0,0,16,1,1],
 "db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#adf70a71cf984710cd99bdb10fbce9c0e":[3,0,0,16,1,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX48 =
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#a502ba3f1c7229bd57c9c9b32011b7178":[3,0,0,29,1,18,0],
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#a96dc52e0216e74c66fda72765da836fd":[3,0,0,29,1,18,4],
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#ac93ea842505d291a4d3c11d6bd76d7ab":[3,0,0,29,1,18,3],
-"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#ae11933cb1f810ba222edfecb2dc664c4":[3,0,0,29,1,18,1],
-"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#afed65e6bcde0f1e55700cfea2bc5fa4b":[3,0,0,29,1,18,5],
-"db/de0/structmorph_1_1backend_1_1HandlerDestroyedError.html":[3,0,0,2,6]
+"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#ae11933cb1f810ba222edfecb2dc664c4":[3,0,0,29,1,18,1]
 };

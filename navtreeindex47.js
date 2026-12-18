@@ -1,5 +1,7 @@
 var NAVTREEINDEX47 =
 {
+"db/d47/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSpotlight.html#a0e3615b7cb35901a90deb86588399d7c":[3,0,0,29,3,0,35,3],
+"db/d47/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSpotlight.html#a0f069244d0b3ccc7881a284b149e5413":[3,0,0,29,3,0,35,4],
 "db/d47/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSpotlight.html#a1adbf2d532390963e9fe47708801b1e3":[3,0,0,29,3,0,35,6],
 "db/d47/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSpotlight.html#a42367df4518d39511cacad7adbb681ab":[3,0,0,29,3,0,35,1],
 "db/d47/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSpotlight.html#a8765830cab59ecde901ecbae07207c14":[3,0,0,29,3,0,35,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX47 =
 "db/d8d/structmorph_1_1qt_1_1DictationInput.html#aa21c24a0509c27dc6ca2ef547e54f44b":[3,0,0,19,0,1],
 "db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html":[3,0,0,16,1],
 "db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a58367d4680072d3a300a3ea6c22e096c":[3,0,0,16,1,3],
-"db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a85f335e13eccd319bd13eb3d58fc3854":[3,0,0,16,1,7],
-"db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a86d877007461559a660f5e0183a76e75":[3,0,0,16,1,4],
-"db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a981e0b8e3f410980b8f22671c7f1f8ec":[3,0,0,16,1,6]
+"db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a85f335e13eccd319bd13eb3d58fc3854":[3,0,0,16,1,7]
 };

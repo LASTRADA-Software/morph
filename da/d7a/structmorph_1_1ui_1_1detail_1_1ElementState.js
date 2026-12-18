@@ -4,6 +4,7 @@ var structmorph_1_1ui_1_1detail_1_1ElementState =
     [ "~ElementState", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a1ad3f062f9dc86030b5c08011e94bb4f", null ],
     [ "node", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a589efe67975370d9e38f564a20b53324", null ],
     [ "scope", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#aad6bb9589f1391ef520d88245cb5405d", null ],
+    [ "hiders", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a278b6bb20b0f0431db4f6df0b1b2ff4d", null ],
     [ "draft", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a0495623e28b252d69995ce0db3f69f41", null ],
     [ "committed", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a9f091114b68ee9792752fd4747842681", null ],
     [ "edited", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a5497148404d6652cd6b9976c5c2e46ef", null ],

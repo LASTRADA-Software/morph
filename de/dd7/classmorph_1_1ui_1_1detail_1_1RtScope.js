@@ -6,6 +6,8 @@ var classmorph_1_1ui_1_1detail_1_1RtScope =
     [ "innermostRow", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a0351edaae1cf6efcf724d3f493f4450b", null ],
     [ "policyScope", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a2df0da2f8d6a766394fe6460cd5b40b6", null ],
     [ "ready", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#ae1da950424c6f0711d42ea99409fe1a2", null ],
+    [ "holderShown", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a714d87f1da9449f8c1acbf3dc68ccb0c", null ],
+    [ "noteChildren", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#ae5188a5888a7d4a8c9dba6a444388827", null ],
     [ "formatting", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a5e42b36823c6561dfa168f984aef7e8b", null ],
     [ "core", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a27afd48f7c5ebc95060e9bcac804574e", null ],
     [ "parent", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#aef597b0ad4517f5b83fe2c23512339dc", null ],
@@ -29,5 +31,8 @@ var classmorph_1_1ui_1_1detail_1_1RtScope =
     [ "localeFormat", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#ab5c26cfa3c7de2b11753827424adb665", null ],
     [ "transparent", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a96754df934ffd5926f63dd4a38bbcadc", null ],
     [ "formatSource", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a41db27084c145bc180bc525cefa948ad", null ],
+    [ "holder", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a6a06c3f96cea1ba001fb006ee1a639e8", null ],
+    [ "holderChains", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#ab2731e021f97877868edbe8db879237e", null ],
+    [ "shape", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#aabf62a82dceed846fc1f6206afdb4615", null ],
     [ "nodes", "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#aba0671b6c9ea4651eaa338c68d9fabe8", null ]
 ];

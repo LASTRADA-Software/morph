@@ -1,5 +1,7 @@
 var NAVTREEINDEX56 =
 {
+"dd/d66/classmorph_1_1reactive_1_1detail_1_1BatchScope.html":[3,0,0,21,0,0],
+"dd/d66/classmorph_1_1reactive_1_1detail_1_1BatchScope.html#a0c699310fc31ab3ca5a66b9551df156f":[1,0,0,0,0,1,1],
 "dd/d66/classmorph_1_1reactive_1_1detail_1_1BatchScope.html#a0c699310fc31ab3ca5a66b9551df156f":[3,0,0,21,0,0,1],
 "dd/d66/classmorph_1_1reactive_1_1detail_1_1BatchScope.html#ac58617b35b91e51a5f6bc34b7c62ebe9":[1,0,0,0,0,1,0],
 "dd/d66/classmorph_1_1reactive_1_1detail_1_1BatchScope.html#ac58617b35b91e51a5f6bc34b7c62ebe9":[3,0,0,21,0,0,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX56 =
 "dd/dab/classmorph_1_1ui_1_1VerdictCache.html#aafae8ed80179237bb5bee43898bbb9b2":[1,0,0,1,513,3],
 "dd/dab/classmorph_1_1ui_1_1VerdictCache.html#aafae8ed80179237bb5bee43898bbb9b2":[3,0,0,29,514,3],
 "dd/dab/classmorph_1_1ui_1_1VerdictCache.html#ac0d45245795113e1fec316b69e1dd36d":[1,0,0,1,513,1],
-"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#ac0d45245795113e1fec316b69e1dd36d":[3,0,0,29,514,1],
-"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#ad83d34c12d0953bd803944c2286c86fe":[1,0,0,1,513,2],
-"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#ad83d34c12d0953bd803944c2286c86fe":[3,0,0,29,514,2]
+"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#ac0d45245795113e1fec316b69e1dd36d":[3,0,0,29,514,1]
 };
