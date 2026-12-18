@@ -1732,6 +1732,9 @@ MorphWidget {
         ++root.measuredRevision
         root.restoreAnchor()
         root.revealAgainLater()
+        // The realized range was worked out from the heights known then. A row measured before it settled, or one
+        // that settled to a new height, moves where the viewport ends, so the range is reported again from these.
+        Qt.callLater(root.reportVisibleRange)
     }
 
     // Adds to the height measured for view row `index`, and to the number of rows measured there.

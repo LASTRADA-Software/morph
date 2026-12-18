@@ -2145,6 +2145,54 @@ TEST_CASE("qt_quick table: a virtualized table whose rows grow under an unchange
           std::min<int>(static_cast<int>(growth.to), rowsToFill(tableItem, *flick)));
 }
 
+// Mutation: drop the report of the range at the end of MorphTable.qml's `remeasureRowHeight` (the table keeps the
+// window it worked out from the taller rows, the bottom of its viewport blank).
+TEST_CASE("qt_quick table: a virtualized table whose rows shrink under an unchanged viewport fills it",
+          "[qt_quick][table]") {
+    Scene scene;
+    auto const make = [](std::string_view suffix) {
+        std::vector<VirtualRow> rows;
+        rows.reserve(500);
+        for (std::int64_t i = 0; i < 500; ++i) {
+            rows.push_back(VirtualRow{.id = i, .name = "row-" + std::to_string(i) + std::string{suffix}});
+        }
+        return rows;
+    };
+    morph::reactive::Signal<std::vector<VirtualRow>> rows{scene.runtime(), make("\n2\n3\n4\n5\n6")};
+    ui::Mounted const mounted{scene.runtime(), scene.backend(),
+                              ui::table<VirtualRow>(
+                                  {{.label = "Name"}}, [&rows] { return rows.get(); },
+                                  [](VirtualRow const& row) { return ui::Key{row.id}; }, virtualRowCell,
+                                  {.virtualize = {.threshold = 5, .overscan = 1},
+                                   .common = {.layout = {.height = ui::Sizing::stretch(1)}}})};
+    scene.settle();
+    QQuickItem const& tableItem = Scene::itemOf(mounted.root());
+    auto* const flick = tableItem.findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    double const height = flick->height();
+    REQUIRE(height > 100);
+    int const tall = tableItem.property("realizedCount").toInt();
+    CHECK(tall >= rowsToFill(tableItem, *flick));
+
+    // Every row becomes one line while the viewport keeps its height and the table its count of rows, so nothing but
+    // the rows' new heights says the viewport now shows more of them.
+    rows.set(make(""));
+    // Each report measures the rows it realizes and is followed by the next, a turn of the event loop later, until the
+    // window stops changing. A report made in the last turn of one `settle` reaches the mount in the next, so the
+    // window is taken as final once two settles in a row leave it as it was.
+    int unchanged = 0;
+    for (int turn = 0; turn < 20 && unchanged < 2; ++turn) {
+        int const realized = tableItem.property("realizedCount").toInt();
+        scene.settle();
+        unchanged = tableItem.property("realizedCount").toInt() == realized ? unchanged + 1 : 0;
+    }
+    INFO("flick height " << flick->height() << ", realized " << tableItem.property("realizedCount").toInt() << " of "
+                         << tall << ", row height " << tableItem.property("estimatedRowHeight").toReal());
+    REQUIRE(flick->height() == height);
+    CHECK(tableItem.property("realizedCount").toInt() > tall);
+    CHECK(tableItem.property("realizedCount").toInt() >= rowsToFill(tableItem, *flick));
+}
+
 namespace {
 
 // The row holding the focus, by its key's encoding, and whether it shows whole in the table's viewport.

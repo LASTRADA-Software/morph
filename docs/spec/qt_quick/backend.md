@@ -622,8 +622,11 @@ Two consequences follow directly from only some rows ever being realized:
   of the tree (`walkHeights`) works every position out, so two that are equal compare equal.
 - **A scroll that stays within the realized rows moves none.** The mount's window pass checks each row's position
   against the window; only when a row enters or leaves does it put the realized rows, and no others, in view order.
-- **The range is reported on every change that can uncover rows**: a scroll, a change of the viewport's height, and a
-  change of `totalRows`, since a total that grows under an unchanged viewport leaves part of it blank otherwise.
+- **The range is reported on every change that can uncover rows**: a scroll, a change of the viewport's height, a
+  change of `totalRows`, since a total that grows under an unchanged viewport leaves part of it blank otherwise, and a
+  change of any measured height. Rows settle by the next event or frame, so a row can be measured before it settles,
+  and a row's height can change under an unchanged viewport; the range worked out from the heights before must never
+  stand once they are known to be different.
 
 ## Keys
 
