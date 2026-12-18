@@ -18,6 +18,7 @@
 #include <morph/ui/interpreter.hpp>
 #include <morph/ui/route.hpp>
 #include <morph/ui/value.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -346,7 +347,7 @@ std::optional<chat::TurnRequest> DocumentScreenHost::chatContext(ScreenHandle& h
     context.screenId = screen->id();
     context.title = handle.title().peek();
     context.identity = identityKey(handle.identity().peek()).value_or(std::string{});
-    context.paramsJson = glz::write_json(valueToJson(Value{own->params()})).value_or(std::string{"{}"});
+    context.paramsJson = ::morph::json::write(valueToJson(Value{own->params()})).value_or(std::string{"{}"});
     for (Screen::BoundAlias const& alias : screen->boundAliases()) {
         context.models.push_back(chat::ModelRef{
             .path = alias.decl->path,

@@ -50,6 +50,7 @@
 
 #include <cstdint>
 #include <glaze/glaze.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -294,7 +295,7 @@ public:
         }
         dom["x-instanceConstraints"] = decorated;
         // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-        return glz::write_json(dom).value_or(schema);
+        return ::morph::json::write(dom).value_or(schema);
     }
 
     /// @brief Checks one exact value against the constraint declared for

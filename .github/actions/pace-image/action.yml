@@ -54,10 +54,7 @@ runs:
         set -euo pipefail
         printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         printf '%s' "$GHCR_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-        if ! docker pull --quiet "$IMAGE"; then
-          echo "::error title=shared CI image::cannot pull ${IMAGE}. It is a private package: its 'Manage Actions access' must list this repository, and a pull request from a fork cannot read it."
-          exit 1
-        fi
+        bash scripts/ci_pull_image.sh "$IMAGE"
         ref="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/morph-pace-seed-linux:${SEED}"
         echo "PACE_SEED_REF=$ref" >> "$GITHUB_ENV"
         dir="$RUNNER_TEMP/pace-seed"

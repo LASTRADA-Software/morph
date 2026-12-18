@@ -16,6 +16,7 @@
 #include <morph/ui/document.hpp>
 #include <morph/ui/service.hpp>
 #include <morph/ui/tour_registry.hpp>
+#include <morph/util/json_write.hpp>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -183,7 +184,7 @@ std::expected<TourRegistry::Held, TourRefusal> TourRegistry::checked(std::string
         return inside ? path.substr(prefix.size()) : std::string{};
     };
     auto const loaded =
-        loadDocumentText(glz::write_json(*app).value_or(std::string{}), LoadOptions{.catalog = bundle.catalog});
+        loadDocumentText(::morph::json::write(*app).value_or(std::string{}), LoadOptions{.catalog = bundle.catalog});
     if (!loaded) {
         std::string const path = local(loaded.error().path);
         if (path == "/id" && loaded.error().reason.contains("declared twice")) {

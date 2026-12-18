@@ -20,6 +20,7 @@
 #include <format>
 #include <glaze/glaze.hpp>
 #include <memory>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -113,7 +114,9 @@ using Json = glz::generic_u64;
 /// @brief Writes a DOM value as compact JSON; integers keep every digit.
 /// @param value The value.
 /// @return Its JSON text.
-[[nodiscard]] inline std::string toJson(Json const& value) { return glz::write_json(value).value_or(std::string{}); }
+[[nodiscard]] inline std::string toJson(Json const& value) {
+    return ::morph::json::write(value).value_or(std::string{});
+}
 
 /// @brief A DOM node holding an empty JSON object.
 /// @return `{}`.

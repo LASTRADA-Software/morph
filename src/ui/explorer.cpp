@@ -17,6 +17,7 @@
 #include <morph/ui/explorer.hpp>
 #include <morph/ui/host.hpp>
 #include <morph/ui/value.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -214,7 +215,7 @@ std::expected<std::vector<ActionField>, std::string> actionFields(std::string_vi
 }
 
 std::string tryItDocument(std::string_view actionId, std::string_view modelType, TryItKind kind) {
-    auto const quoted = [](std::string_view text) { return glz::write_json(std::string{text}).value_or("\"\""); };
+    auto const quoted = [](std::string_view text) { return ::morph::json::write(std::string{text}).value_or("\"\""); };
     std::string const action = quoted(actionId);
     std::string node;
     if (kind == TryItKind::Form) {
@@ -250,7 +251,7 @@ std::expected<std::map<std::string, std::string, std::less<>>, std::string> sche
     }
     std::map<std::string, std::string, std::less<>> schemas;
     for (auto const& [action, schema] : *actions) {
-        schemas.emplace(action, glz::write_json(schema).value_or(std::string{}));
+        schemas.emplace(action, ::morph::json::write(schema).value_or(std::string{}));
     }
     return schemas;
 }
@@ -600,7 +601,7 @@ std::vector<std::string> Explorer::payloadFacts(std::string const& schema) {
         }
         std::string const* const plain = std::get_if<std::string>(&value.data);
         cells.emplace_back(key == "x-payloadFingerprint" ? "payload fingerprint" : "payload shape");
-        cells.push_back(plain != nullptr ? *plain : glz::write_json(value).value_or(std::string{}));
+        cells.push_back(plain != nullptr ? *plain : ::morph::json::write(value).value_or(std::string{}));
     }
     return cells;
 }

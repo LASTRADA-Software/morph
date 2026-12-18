@@ -9,6 +9,7 @@
 
 #include <exception>
 #include <memory>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -108,7 +109,7 @@ public:
     void set(MemberValue<Member> value) {
         static_assert(std::is_same_v<typename bridge::detail::MemberPointerTraits<decltype(Member)>::ClassType, A>,
                       "Form<A>::set<>: the member must belong to A");
-        _session.assign(detail::memberWireName<Member>(), glz::write_json(value).value_or(std::string{"null"}));
+        _session.assign(detail::memberWireName<Member>(), ::morph::json::write(value).value_or(std::string{"null"}));
     }
 
     /// @brief The body decoded into `A`. Tracked.

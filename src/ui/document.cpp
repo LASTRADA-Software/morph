@@ -26,6 +26,7 @@
 #include <morph/ui/page_layout.hpp>
 #include <morph/ui/shell_parts.hpp>
 #include <morph/ui/value.hpp>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -2147,7 +2148,7 @@ private:
             })) {
             return false;
         }
-        std::string const text = glz::write_json(value).value_or(std::string{});
+        std::string const text = ::morph::json::write(value).value_or(std::string{});
         table::FilterSpec filter;
         if (auto const failed = glz::read_json(filter, text)) {
             refuse(path, "`filters` is not a filter: " + glz::format_error(failed, text));

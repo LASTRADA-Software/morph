@@ -14,6 +14,7 @@
 /// action-forms and wizards. See docs/spec/forms/workflows_navigation.md.
 
 #include <glaze/glaze.hpp>
+#include <morph/util/json_write.hpp>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -143,7 +144,7 @@ template <typename AppT>
         screenNode["ref"] = std::string{S::ref()};
     });
 
-    return glz::write_json(dom).value_or(std::string{});
+    return ::morph::json::write(dom).value_or(std::string{});
 }
 
 }  // namespace morph::app

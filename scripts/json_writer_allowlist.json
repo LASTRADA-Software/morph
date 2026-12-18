@@ -1,37 +1,9 @@
 {
   "files": {
-    "include/morph/core/changes.hpp": 1,
-    "include/morph/core/registry.hpp": 2,
     "include/morph/core/remote.hpp": 4,
-    "include/morph/core/wire.hpp": 1,
-    "include/morph/forms/app.hpp": 1,
-    "include/morph/forms/engine/detail/text.hpp": 1,
-    "include/morph/forms/engine/typed_form.hpp": 1,
-    "include/morph/forms/flows.hpp": 2,
     "include/morph/forms/forms.hpp": 1,
-    "include/morph/forms/instance_constraints.hpp": 1,
-    "include/morph/forms/sections.hpp": 2,
-    "include/morph/forms/views.hpp": 2,
-    "include/morph/ui/agent.hpp": 1,
-    "include/morph/ui/author.hpp": 2,
-    "include/morph/ui/preference_sync.hpp": 1,
-    "include/morph/ui/shell_parts.hpp": 1,
-    "src/client/source.cpp": 1,
-    "src/forms/schema_compare.cpp": 1,
-    "src/ui/chat_propose_screen.cpp": 8,
-    "src/ui/custom_screens.cpp": 1,
-    "src/ui/document.cpp": 1,
-    "src/ui/explorer.cpp": 3,
-    "src/ui/grid_2.cpp": 2,
-    "src/ui/host.cpp": 1,
     "src/ui/interpreter.cpp": 2,
     "src/ui/interpreter_elements.cpp": 1,
-    "src/ui/interpreter_fixed_grid.cpp": 1,
-    "src/ui/interpreter_forms.cpp": 2,
-    "src/ui/interpreter_table_actions.cpp": 3,
-    "src/ui/interpreter_table_layout.cpp": 1,
-    "src/ui/json_patch.cpp": 1,
-    "src/ui/service_client.cpp": 1,
-    "src/ui/tour_registry.cpp": 1
+    "src/ui/interpreter_forms.cpp": 2
   }
 }

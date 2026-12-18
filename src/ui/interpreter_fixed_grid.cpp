@@ -2,6 +2,8 @@
 
 // Lowering fixed grids.
 
+#include <morph/util/json_write.hpp>
+
 #include "interpreter_grid_detail.hpp"
 
 namespace morph::ui::detail {
@@ -263,7 +265,7 @@ Node ScreenCore::lowerFixedGrid(DocNode const& node, LowerCtx const& ctx, Elemen
                         }
                         std::vector<std::string> kept;
                         for (Value const& item : *items) {
-                            kept.push_back(glz::write_json(valueToJson(item)).value_or(std::string{}));
+                            kept.push_back(::morph::json::write(valueToJson(item)).value_or(std::string{}));
                         }
                         return kept;
                     };

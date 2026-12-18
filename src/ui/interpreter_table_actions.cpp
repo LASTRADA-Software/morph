@@ -2,6 +2,8 @@
 
 // Tables over an action's rows and over a model.
 
+#include <morph/util/json_write.hpp>
+
 #include "interpreter_grid_detail.hpp"
 
 namespace morph::ui::detail {
@@ -711,7 +713,7 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
     std::string const key = std::visit(
         [](auto const& value) -> std::string {
             if constexpr (std::is_same_v<std::decay_t<decltype(value)>, std::string>) {
-                return glz::write_json(value).value_or("\"\"");
+                return ::morph::json::write(value).value_or("\"\"");
             } else {
                 return std::to_string(value);
             }
@@ -747,7 +749,8 @@ void sendRowEdit(ScreenCore& core, ModelTable& model, table::RowEditRequest cons
             rowNames[edit->action].push_back(cell.member.empty() ? cell.column : cell.member);
             rowColumns[edit->action].push_back(cell.column);
             std::string& values = rowEdits[edit->action];
-            values += (values.empty() ? "" : ",") + glz::write_json(edit->member).value_or("\"\"") + ":" + cell.json;
+            values +=
+                (values.empty() ? "" : ",") + ::morph::json::write(edit->member).value_or("\"\"") + ":" + cell.json;
         }
     }
     for (auto const& [action, values] : rowEdits) {
@@ -1534,7 +1537,7 @@ void ScreenCore::tablePoints(ElementState& table) {
         if (point.kind == "saved") {
             value = config.savedView ? Value{*config.savedView} : Value{};
         } else if (config.held) {
-            auto const json = parseJson(glz::write_json(*config.held).value_or("null"));
+            auto const json = parseJson(::morph::json::write(*config.held).value_or("null"));
             auto read = json ? valueFromJson(*json) : std::expected<Value, std::string>{Value{}};
             value = read ? std::move(*read) : Value{};
         } else {

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <glaze/glaze.hpp>
 #include <map>
+#include <morph/util/json_write.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -264,7 +265,7 @@ namespace detail {
 /// @param text The text.
 /// @return It, quoted and escaped.
 [[nodiscard]] inline std::string jsonString(std::string_view text) {
-    return glz::write_json(std::string{text}).value_or("\"\"");
+    return ::morph::json::write(std::string{text}).value_or("\"\"");
 }
 
 /// @brief A request body expression: an object of the declared request fields.
