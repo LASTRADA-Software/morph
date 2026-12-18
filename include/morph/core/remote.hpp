@@ -222,8 +222,8 @@ struct ConnectionFacts {
     /// @brief Whether the connection negotiated server-sent events: its
     ///        `ui-hello` offered them and the UI service accepted.
     bool events = false;
-    /// @brief The connection the envelope arrived on; `0` for one with no connection. The server sets it before each
-    ///        call.
+    /// @brief The connection the envelope arrived on, while it is open; `0` for an envelope with no connection, or
+    ///        one on a connection that is unknown or already closed. The server sets it before each call.
     ConnectionId cid = 0;
 };
 
@@ -1406,7 +1406,10 @@ private:
     ///
     /// Fresh facts for `0`, an unknown `cid` or one already closed, so what a
     /// service sets there outlives no reply: a fact is kept only where the
-    /// connection that negotiated it can be found again.
+    /// connection that negotiated it can be found again. Only an open
+    /// connection's own facts name it; the throwaway ones carry `cid` 0, so a
+    /// service treats a request on a closed connection as one with no
+    /// connection and opens nothing that its close would have ended.
     /// @param cid Connection the envelope arrived on.
     /// @return The connection's facts, or throwaway ones.
     [[nodiscard]] ConnectionFacts& factsOf(ConnectionId cid) {
@@ -1414,7 +1417,9 @@ private:
             _throwawayFacts = ConnectionFacts{};
             return _throwawayFacts;
         }
-        return _facts[cid];
+        ConnectionFacts& facts = _facts[cid];
+        facts.cid = cid;
+        return facts;
     }
 
     /// @brief Whether @p envelope exceeds `wire::kMaxEnvelopeBytes`; such an
@@ -2752,9 +2757,7 @@ private:
                 // client's claim.
                 stampVerifiedPrincipal(env, cid);
                 bindServices();
-                ConnectionFacts& facts = factsOf(cid);
-                facts.cid = cid;
-                reply(service->handle(env, *_authorizer, facts));
+                reply(service->handle(env, *_authorizer, factsOf(cid)));
             } else {
                 reply(::morph::wire::encode(::morph::wire::makeErr("unknown envelope kind: " + env.kind, env.callId)));
             }

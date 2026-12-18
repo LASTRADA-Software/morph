@@ -430,6 +430,21 @@ TEST_CASE("ui-file frees only the files of the principal whose last session clos
     CHECK(gone(harness, "lab", labFile));
 }
 
+// Mutation: hand a request on a closed connection to the service under that connection's id (the late request opens
+// a session no close will end, and the principal's files outlive its last real session).
+TEST_CASE("ui-file: a request on a connection already closed opens no session that outlives it",
+          "[ui-service][files]") {
+    Harness harness;
+    auto const closed = harness.session("tech");
+    harness.close(closed);
+    harness.speak(closed, "tech");  // a late request on the closed connection is still answered
+
+    auto const later = harness.session("tech");
+    std::string const file = issued(harness, "tech");
+    harness.close(later);
+    CHECK(gone(harness, "tech", file));
+}
+
 // Mutation: keep counting a connection under the principal it first spoke as (tech's file outlives its last
 // session), or release at a close the connection that changed principal (lab's file is gone while lab speaks).
 TEST_CASE("ui-file moves a connection whose principal changes to the new principal's sessions",

@@ -1514,6 +1514,9 @@ struct MORPH_API ElementState {
     DocNode const* node = nullptr;
     /// @brief The scope that declares it.
     RtScope* scope = nullptr;
+    /// @brief The nodes enclosing it in its scope that have a `visible`, outermost first: it is hidden while any of
+    ///        them is.
+    std::vector<DocNode const*> hiders;
     /// @brief What the user is editing: a text input's text, a checkbox's state, a select's key, a slider's number,
     ///        a date-time input's timestamp.
     reactive::Signal<Value> draft;
@@ -1671,9 +1674,21 @@ public:
     /// @return The scope.
     [[nodiscard]] RtScope const& policyScope() const;
 
-    /// @brief Whether every element of the scope is valid and no blocking check of it fails. A tracked read.
+    /// @brief Whether every visible element of the scope and of the scopes nested in it is valid, and no blocking
+    ///        check of them fails. A nested dialog or drawer is its own boundary and is not walked, and a nested
+    ///        scope whose holding node, or a container around it, is hidden is not either. A tracked read, which
+    ///        also follows nested scopes coming and going.
     /// @return It.
     [[nodiscard]] bool ready() const;
+
+    /// @brief Whether the node that holds this scope (a switch, a forEach, a table), and every container enclosing
+    ///        it in the scope that declares it, is visible. A tracked read.
+    /// @return It; `true` for a scope no node holds.
+    [[nodiscard]] bool holderShown() const;
+
+    /// @brief Tells the readers of `ready` that the nested scopes changed. On the owner and outside a computation;
+    ///        elsewhere it does nothing, as a signal write there would be refused.
+    void noteChildren();
 
     /// @brief The screen.
     ScreenCore& core;
@@ -1725,6 +1740,14 @@ public:
     /// @brief For the scope of a component's fallback, whose names are isolated from the use site's: the use site's
     ///        scope, which still decides the formatting.
     std::shared_ptr<RtScope> formatSource;
+    /// @brief The node that holds this scope: the switch of a case, the forEach, tree or table of a row; `nullptr`
+    ///        for any other scope.
+    DocNode const* holder = nullptr;
+    /// @brief For each node declared in this scope that holds scopes of its own, the nodes enclosing it here that
+    ///        have a `visible`, outermost first, with the node itself last when it has one.
+    std::map<DocNode const*, std::vector<DocNode const*>, std::less<>> holderChains;
+    /// @brief Counts changes to `children`, so a tracked `ready` sees a nested scope come and go.
+    reactive::Signal<std::uint64_t> shape;
 
     /// @brief The formatting facts of this place: the innermost enclosing locale scope's, else the session's. A
     ///        tracked read.
@@ -2517,7 +2540,10 @@ private:
     void rowsTableMessage(RowsTable& rows, std::string text) const;
     /// Applies a table over `rows`' stored state once its load completed, or reports why it could not.
     void storedRowsState(RowsTable& table, std::optional<std::string> const& json, std::string const& failure);
-    void collect(DocNode const& node, RtScope& scope, std::vector<Commands const*>& commands);
+    /// Registers the elements of @p node and what it encloses in @p scope, and the command lists to scan. @p hiders
+    /// holds the enclosing nodes that have a `visible`, as the walk descends.
+    void collect(DocNode const& node, RtScope& scope, std::vector<Commands const*>& commands,
+                 std::vector<DocNode const*>& hiders);
     /// The readers every kind's lowering shares, bound to one node.
     class KindKit;
     /// A column or a row. Its own function, so a deep document stacks only what this kind needs per level.

@@ -138,6 +138,124 @@ TEST_CASE("interpreter relations: a run from a dialog that is not ready is refus
     CHECK(h.backend.prop(note, "errors") == "[Required]");
 }
 
+namespace {
+
+// A dialog whose inputs sit in scopes nested in its content: a switch case inside a container that can be hidden, a
+// case holding a blocking check, a case holding a forEach row, and a nested dialog with an input of its own.
+constexpr char const* kNestedReady = R"({
+  "vocab": "ui/1", "id": "nested.ready",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "state": { "step": { "init": "a" }, "hideBox": { "init": false }, "okay": { "init": false } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+    { "kind": "button", "testId": "toA", "label": "a", "onClick": { "set": "step", "value": "a" } },
+    { "kind": "button", "testId": "toB", "label": "b", "onClick": { "set": "step", "value": "b" } },
+    { "kind": "button", "testId": "toC", "label": "c", "onClick": { "set": "step", "value": "c" } },
+    { "kind": "button", "testId": "toD", "label": "d", "onClick": { "set": "step", "value": "d" } },
+    { "kind": "button", "testId": "hide", "label": "hide", "onClick": { "set": "hideBox", "value": true } },
+    { "kind": "button", "testId": "okay", "label": "okay", "onClick": { "set": "okay", "value": true } },
+    { "kind": "text", "testId": "ready", "text": { "fn": "format", "args": [ "{0}", { "ref": "dlg.ready" } ] } },
+    { "kind": "dialog", "id": "dlg", "title": "Capture",
+      "scope": { "mutations": { "save": { "model": "sample", "action": "Lims_Save" } } },
+      "children": [
+        { "kind": "column", "visible": { "fn": "not", "args": [ { "ref": "hideBox" } ] }, "children": [
+          { "kind": "switch", "on": { "ref": "step" }, "cases": [
+            { "when": "a", "children": [ { "kind": "textInput", "id": "name", "testId": "name", "required": true } ] },
+            { "when": "b", "children": [ { "kind": "text", "text": "nothing to fill" } ] },
+            { "when": "c", "scope": { "checks": [
+                { "id": "gate", "assert": { "ref": "okay" }, "message": "not okay", "blocking": true } ] },
+              "children": [ { "kind": "text", "text": "gated" } ] },
+            { "when": "d", "children": [
+              { "kind": "forEach", "rows": { "lit": [ 1 ] }, "children": [
+                { "kind": "textInput", "id": "cell", "testId": "cell", "required": true } ] } ] } ] } ] },
+        { "kind": "button", "testId": "openInner", "label": "more", "onClick": { "open": "inner" } },
+        { "kind": "text", "testId": "innerReady", "text": { "fn": "format", "args": [ "{0}", { "ref": "inner.ready" } ] } },
+        { "kind": "dialog", "id": "inner", "title": "More",
+          "children": [ { "kind": "textInput", "id": "extra", "testId": "extra", "required": true } ] },
+        { "kind": "button", "testId": "save", "label": "save", "onClick": { "run": "save" } } ] } ] } })";
+
+void press(Harness& h, std::string const& testId) {
+    h.backend.click(h.byTestId("Button", testId));
+    h.settle();
+}
+
+}  // namespace
+
+// Mutation: walk only the dialog's own scope (an empty input in a case, a row or a case's blocking check leaves it
+// ready), walk into a nested dialog (its empty input makes the outer one unready), ignore a hidden container (the
+// hidden case still blocks), or skip the walk again when a case is swapped (`ready` keeps the case that went).
+TEST_CASE("interpreter relations: a dialog's ready counts the scopes nested in its content", "[ui][interpreter]") {
+    Harness h;
+    auto const screen = h.mount(kNestedReady);
+    press(h, "open");
+
+    SECTION("an empty required input in a switch case keeps it unready, and a run from it is refused") {
+        CHECK(h.text("ready") == "false");
+        press(h, "save");
+        CHECK(h.dispatcher.calls.empty());
+        h.backend.edit(h.byTestId("TextInput", "name"), "Ann");
+        h.settle();
+        CHECK(h.text("ready") == "true");
+        press(h, "save");
+        CHECK(h.dispatcher.count("Lims_Save") == 1);
+    }
+    SECTION("the case that is shown decides, as the switch changes") {
+        press(h, "toB");
+        CHECK(h.text("ready") == "true");
+        press(h, "toA");
+        CHECK(h.text("ready") == "false");
+    }
+    SECTION("a hidden container hides the case inside it") {
+        press(h, "hide");
+        CHECK(h.text("ready") == "true");
+        press(h, "save");
+        CHECK(h.dispatcher.count("Lims_Save") == 1);
+    }
+    SECTION("a blocking check declared in a case counts") {
+        press(h, "toC");
+        CHECK(h.text("ready") == "false");
+        press(h, "okay");
+        CHECK(h.text("ready") == "true");
+    }
+    SECTION("an empty required input in a forEach row inside a case counts") {
+        press(h, "toD");
+        CHECK(h.text("ready") == "false");
+        press(h, "save");
+        CHECK(h.dispatcher.calls.empty());
+        h.backend.edit(h.byTestId("TextInput", "cell"), "x");
+        h.settle();
+        CHECK(h.text("ready") == "true");
+    }
+    SECTION("a nested dialog is its own boundary: its empty input leaves the outer one ready") {
+        press(h, "toB");
+        press(h, "openInner");
+        REQUIRE(h.backend.find("TextInput", "testId", "extra").has_value());  // its scope is mounted
+        CHECK(h.text("innerReady") == "false");
+        CHECK(h.text("ready") == "true");
+    }
+    CHECK(h.diagnostics.empty());
+}
+
+// Mutation: read only an element's own `visible` (the input in the hidden column keeps the dialog unready).
+TEST_CASE("interpreter relations: a hidden container in a dialog's own scope hides the inputs inside it",
+          "[ui][interpreter]") {
+    Harness h;
+    auto const screen = h.mount(R"({
+      "vocab": "ui/1", "id": "hidden.box", "state": { "show": { "init": false } },
+      "view": { "kind": "column", "children": [
+        { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+        { "kind": "button", "testId": "show", "label": "show", "onClick": { "set": "show", "value": true } },
+        { "kind": "text", "testId": "ready", "text": { "fn": "format", "args": [ "{0}", { "ref": "dlg.ready" } ] } },
+        { "kind": "dialog", "id": "dlg", "children": [
+          { "kind": "column", "visible": { "ref": "show" }, "children": [
+            { "kind": "row", "children": [ { "kind": "textInput", "id": "name", "required": true } ] } ] } ] } ] } })");
+    press(h, "open");
+    CHECK(h.text("ready") == "true");
+    press(h, "show");
+    CHECK(h.text("ready") == "false");
+    CHECK(h.diagnostics.empty());
+}
+
 TEST_CASE("interpreter relations: showErrors `touched` shows an element's errors once it is committed",
           "[ui][interpreter]") {
     Harness h;
