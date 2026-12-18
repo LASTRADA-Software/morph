@@ -1211,7 +1211,7 @@ TEST_CASE("qt_quick widgets: a widget carries no item for a drag, a drop or a su
     auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
     auto spacer = scene.backend().createSpacer(column.get());
     scene.settle();
-    QQuickItem& item = Scene::itemOf(*spacer);
+    QQuickItem const& item = Scene::itemOf(*spacer);
     CHECK(item.childItems().isEmpty());
 
     spacer->setSurface("bar");
@@ -1316,6 +1316,7 @@ TEST_CASE("qt_quick menu: a menu makes its popup's entries when it first opens, 
     menu->setTrigger({.label = "More"});
     auto const entries = [](int count) {
         std::vector<ui::MenuEntry> out;
+        out.reserve(static_cast<std::size_t>(count));
         for (int index = 0; index < count; ++index) {
             out.push_back({.label = "Entry " + std::to_string(index)});
         }
