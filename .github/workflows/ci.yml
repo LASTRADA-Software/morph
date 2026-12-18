@@ -329,12 +329,12 @@ jobs:
   linux-compilers:
     name: Linux / ${{ matrix.preset }}
     runs-on: ubuntu-24.04
-    # `packages: read` so the job can pull the shared CI image, a private
-    # package; a job-level block replaces the file's floor, so `contents: read`
-    # is restated for checkout.
+    # `packages: write` to pull the shared CI image, a private package, and to
+    # publish this leg's compile-cache seed from master; a job-level block
+    # replaces the file's floor, so `contents: read` is restated for checkout.
     permissions:
       contents: read
-      packages: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -358,63 +358,18 @@ jobs:
           restore-keys: cpm-${{ runner.os }}-
 
       # Configure, Build and Test run inside the shared CI image, which carries
-      # clang 22, gcc 14 and 15, ninja, catch2, libsqlite3 and the pace-cc
-      # launcher with a compile-cache seed warmed from master. It is a
-      # `docker run`, not a job `container:`, so the cache restore and the other
-      # host actions stay on the host; the workspace is mounted at its host path,
-      # which is also the path the seed was warmed at, so the seeded compile
-      # commands match. It runs as the runner's own user so the checkout stays
-      # the runner's, and `--init` reaps orphaned children.
-      #
-      # A local pace-kv serves a copy of the seed store for this leg's group, so
-      # the image's store is not modified. The container has its own network
-      # namespace, so its 127.0.0.1:6674 is private. Configure finds pace-cc on
-      # PATH and pace-kv at its default address. The probe waits until a compile
-      # is served, because the configure-time check gives the daemon 2 s and a
-      # seed this size can take longer than that to open.
-      - name: Start the shared CI image and its seeded compile cache
-        env:
-          IMAGE: ghcr.io/lastrada-software/cpp-ci:latest
-          SEED: ${{ startsWith(matrix.preset, 'gcc-') && 'gcc' || 'clang' }}
-          GHCR_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          bash scripts/ci_pull_image.sh "$IMAGE"
-          docker run -d --init --name ci-image \
-            --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
-            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
-            "$IMAGE" sleep infinity
-          docker exec ci-image bash -euo pipefail -c '
-            mkdir -p "$HOME"
-            # An image published before this group was first warmed has no seed for
-            # it: the leg then builds against an empty store, cold, rather than failing.
-            if [ -f "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" ]; then
-              cp "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" /tmp/seed.cow
-              ls -l /tmp/seed.cow
-            else
-              echo "::warning title=compile-cache seed::the image has no morph/'"$SEED"'.cow; this leg builds cold"
-            fi
-            gcc --version | head -n1
-            clang++-22 --version | head -n1'
-          docker exec -d ci-image bash -c \
-            'pace-kv --bind=127.0.0.1 --port=6674 --storage=/tmp/seed.cow --storage-shards=1 --max-memory=1g --log-level=warn > /tmp/pace-kv.log 2>&1'
-          docker exec ci-image bash -euo pipefail -c '
-            mkdir -p /tmp/probe && cd /tmp/probe
-            printf "int ciReady() { return 0; }\n" > ready.cpp
-            for attempt in $(seq 24); do
-              if PACE_SOURCE_DIR=/tmp/probe PACE_BINARY_DIR=/tmp/probe PACE_VERBOSE=1 \
-                  PACE_NO_STATS=1 PACE_TIMEOUT=30s timeout 60 \
-                  pace-cc clang++-22 -c ready.cpp -o ready.o 2> err \
-                && grep -qE "pace-cc: (HIT|MISS) key=" err; then
-                echo "pace-kv is serving (attempt $attempt)"; exit 0
-              fi
-              sleep 5
-            done
-            cat err /tmp/pace-kv.log; exit 1'
-          # The prefix the steps below run their commands through; the variables
-          # named here are passed from the step environment into the image.
-          echo "IN_IMAGE=docker exec -e MORPH_TEST_LOG_LEVEL -e TSAN_OPTIONS ci-image" >> "$GITHUB_ENV"
+      # clang 22, gcc 14 and 15, ninja, catch2, libsqlite3 and pace-cc; see the
+      # pace-image action. The compile-cache seed is this leg's own, pulled from
+      # the registry and republished by every successful master push (the
+      # publish step at the end of this job), because every cache key holds the
+      # compiler and its flags. A missing seed costs a cold build, never a
+      # failure, and the first master push after a change to the flags or to
+      # pace's stored format rebuilds it.
+      - name: Start the shared CI image and its compile-cache seed
+        uses: ./.github/actions/pace-image
+        with:
+          seed: linux-${{ matrix.preset }}
+          probe-compiler: ${{ startsWith(matrix.preset, 'gcc-') && 'g++-15' || 'clang++-22' }}
 
       # Configure is retried when it comes out with caching off. Its pace-kv
       # probe allows 2 s, and a seed store just opened can miss that once after
@@ -472,6 +427,7 @@ jobs:
           free -m
 
       - name: Build
+        id: build
         run: |
           ${IN_IMAGE} cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
           free -m
@@ -493,7 +449,13 @@ jobs:
       # never hits and one that does look identical from the outside.
       - name: Report pace-cc effectiveness
         if: always()
-        run: ${IN_IMAGE} pace-cc --show-stats || true
+        run: bash scripts/ci_pace_report.sh
+
+      # Master's pushes keep this leg's seed current; pull requests only read it.
+      # Only after a build that succeeded, so a seed never holds a half build.
+      - name: Publish this leg's compile-cache seed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/pace-image-publish
   # ── A fix's tests fail without the fix ────────────────────────────────
   # For each commit of a pull request whose subject starts with `fix` and that
   # changes include/morph/ or src/, the Catch2 cases it adds or changes under
@@ -554,42 +516,15 @@ jobs:
           key: cpm-${{ runner.os }}-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
           restore-keys: cpm-${{ runner.os }}-
 
-      # The same image, seed and probe as linux-compilers; see that job.
-      - name: Start the shared CI image and its seeded compile cache
+      # The same image as linux-compilers, reading its clang-debug leg's seed,
+      # which master republishes. Never published from here: a pull request only
+      # reads seeds.
+      - name: Start the shared CI image and its compile-cache seed
         if: steps.plan.outputs.build == 'true'
-        env:
-          IMAGE: ghcr.io/lastrada-software/cpp-ci:latest
-          GHCR_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          bash scripts/ci_pull_image.sh "$IMAGE"
-          docker run -d --init --name ci-image \
-            --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
-            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
-            "$IMAGE" sleep infinity
-          docker exec ci-image bash -euo pipefail -c '
-            mkdir -p "$HOME"
-            if [ -f "$PACE_CACHE_SEED_DIR/morph/clang.cow" ]; then
-              cp "$PACE_CACHE_SEED_DIR/morph/clang.cow" /tmp/seed.cow
-            else
-              echo "::warning title=compile-cache seed::the image has no morph/clang.cow; this job builds cold"
-            fi'
-          docker exec -d ci-image bash -c \
-            'pace-kv --bind=127.0.0.1 --port=6674 --storage=/tmp/seed.cow --storage-shards=1 --max-memory=1g --log-level=warn > /tmp/pace-kv.log 2>&1'
-          docker exec ci-image bash -euo pipefail -c '
-            mkdir -p /tmp/probe && cd /tmp/probe
-            printf "int ciReady() { return 0; }\n" > ready.cpp
-            for attempt in $(seq 24); do
-              if PACE_SOURCE_DIR=/tmp/probe PACE_BINARY_DIR=/tmp/probe PACE_VERBOSE=1 \
-                  PACE_NO_STATS=1 PACE_TIMEOUT=30s timeout 60 \
-                  pace-cc clang++-22 -c ready.cpp -o ready.o 2> err \
-                && grep -qE "pace-cc: (HIT|MISS) key=" err; then
-                echo "pace-kv is serving (attempt $attempt)"; exit 0
-              fi
-              sleep 5
-            done
-            cat err /tmp/pace-kv.log; exit 1'
+        uses: ./.github/actions/pace-image
+        with:
+          seed: linux-clang-debug
+          probe-compiler: clang++-22
 
       # The check's own test: a scratch repository with a one-header library,
       # and a pull request per verdict, run through the real check. It is what
@@ -619,23 +554,23 @@ jobs:
             --cmake-arg=-DMORPH_BUILD_OFFLINE_SQLITE=ON \
             --cmake-arg=-DCMAKE_C_COMPILER=clang-${{ env.CLANG_VERSION }} \
             --cmake-arg=-DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_VERSION }} \
-            --wrap "docker exec -e MORPH_TEST_LOG_LEVEL ci-image" \
+            --wrap "docker exec -e MORPH_DEBUG_INFO -e MORPH_TEST_LOG_LEVEL ci-image" \
             --parallel "$(nproc)"
 
       - name: Report pace-cc effectiveness
         if: always() && steps.plan.outputs.build == 'true'
-        run: docker exec ci-image pace-cc --show-stats || true
+        run: bash scripts/ci_pace_report.sh
 
   # ── Linux: sanitizers + coverage (all clang) ─────────────────────────
   linux-sanitizers:
     name: Linux / ${{ matrix.preset }}
     runs-on: ubuntu-24.04
-    # `packages: read` so the job can pull the shared CI image, a private
-    # package; a job-level block replaces the file's floor, so `contents: read`
-    # is restated for checkout.
+    # `packages: write` to pull the shared CI image, a private package, and to
+    # publish this leg's compile-cache seed from master; a job-level block
+    # replaces the file's floor, so `contents: read` is restated for checkout.
     permissions:
       contents: read
-      packages: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -654,63 +589,18 @@ jobs:
           restore-keys: cpm-${{ runner.os }}-
 
       # Configure, Build and Test run inside the shared CI image, which carries
-      # clang 22, gcc 14 and 15, ninja, catch2, libsqlite3 and the pace-cc
-      # launcher with a compile-cache seed warmed from master. It is a
-      # `docker run`, not a job `container:`, so the cache restore and the other
-      # host actions stay on the host; the workspace is mounted at its host path,
-      # which is also the path the seed was warmed at, so the seeded compile
-      # commands match. It runs as the runner's own user so the checkout stays
-      # the runner's, and `--init` reaps orphaned children.
-      #
-      # A local pace-kv serves a copy of the seed store for this leg's group, so
-      # the image's store is not modified. The container has its own network
-      # namespace, so its 127.0.0.1:6674 is private. Configure finds pace-cc on
-      # PATH and pace-kv at its default address. The probe waits until a compile
-      # is served, because the configure-time check gives the daemon 2 s and a
-      # seed this size can take longer than that to open.
-      - name: Start the shared CI image and its seeded compile cache
-        env:
-          IMAGE: ghcr.io/lastrada-software/cpp-ci:latest
-          SEED: sanitizers
-          GHCR_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          bash scripts/ci_pull_image.sh "$IMAGE"
-          docker run -d --init --name ci-image \
-            --user "$(id -u):$(id -g)" -e HOME=/tmp/home \
-            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
-            "$IMAGE" sleep infinity
-          docker exec ci-image bash -euo pipefail -c '
-            mkdir -p "$HOME"
-            # An image published before this group was first warmed has no seed for
-            # it: the leg then builds against an empty store, cold, rather than failing.
-            if [ -f "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" ]; then
-              cp "$PACE_CACHE_SEED_DIR/morph/'"$SEED"'.cow" /tmp/seed.cow
-              ls -l /tmp/seed.cow
-            else
-              echo "::warning title=compile-cache seed::the image has no morph/'"$SEED"'.cow; this leg builds cold"
-            fi
-            gcc --version | head -n1
-            clang++-22 --version | head -n1'
-          docker exec -d ci-image bash -c \
-            'pace-kv --bind=127.0.0.1 --port=6674 --storage=/tmp/seed.cow --storage-shards=1 --max-memory=1g --log-level=warn > /tmp/pace-kv.log 2>&1'
-          docker exec ci-image bash -euo pipefail -c '
-            mkdir -p /tmp/probe && cd /tmp/probe
-            printf "int ciReady() { return 0; }\n" > ready.cpp
-            for attempt in $(seq 24); do
-              if PACE_SOURCE_DIR=/tmp/probe PACE_BINARY_DIR=/tmp/probe PACE_VERBOSE=1 \
-                  PACE_NO_STATS=1 PACE_TIMEOUT=30s timeout 60 \
-                  pace-cc clang++-22 -c ready.cpp -o ready.o 2> err \
-                && grep -qE "pace-cc: (HIT|MISS) key=" err; then
-                echo "pace-kv is serving (attempt $attempt)"; exit 0
-              fi
-              sleep 5
-            done
-            cat err /tmp/pace-kv.log; exit 1'
-          # The prefix the steps below run their commands through; the variables
-          # named here are passed from the step environment into the image.
-          echo "IN_IMAGE=docker exec -e MORPH_TEST_LOG_LEVEL -e TSAN_OPTIONS ci-image" >> "$GITHUB_ENV"
+      # clang 22, gcc 14 and 15, ninja, catch2, libsqlite3 and pace-cc; see the
+      # pace-image action. The compile-cache seed is this leg's own, pulled from
+      # the registry and republished by every successful master push (the
+      # publish step at the end of this job), because every cache key holds the
+      # compiler and its flags. A missing seed costs a cold build, never a
+      # failure, and the first master push after a change to the flags or to
+      # pace's stored format rebuilds it.
+      - name: Start the shared CI image and its compile-cache seed
+        uses: ./.github/actions/pace-image
+        with:
+          seed: linux-${{ matrix.preset }}
+          probe-compiler: clang++-22
 
       # morph::net and the SQLite offline queue are opt-in, but they are also
       # where the memory/threading/UB risk actually lives (raw sockets, an I/O
@@ -763,6 +653,7 @@ jobs:
           free -m
 
       - name: Build
+        id: build
         run: |
           ${IN_IMAGE} cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
           free -m
@@ -871,7 +762,13 @@ jobs:
 
       - name: Report pace-cc effectiveness
         if: always()
-        run: ${IN_IMAGE} pace-cc --show-stats || true
+        run: bash scripts/ci_pace_report.sh
+
+      # Master's pushes keep this leg's seed current; pull requests only read it.
+      # Only after a build that succeeded, so a seed never holds a half build.
+      - name: Publish this leg's compile-cache seed
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/pace-image-publish
   # ── Linux: coverage (clang, ladder + Qt) ─────────────────────────────
   #
   # A job of its own rather than a linux-sanitizers leg: it builds the full
@@ -1452,7 +1349,7 @@ jobs:
       # never hits and one that does look identical from the outside.
       - name: Report pace-cc effectiveness
         if: always() && steps.filter.outputs.run == 'true'
-        run: ${IN_IMAGE} pace-cc --show-stats || true
+        run: bash scripts/ci_pace_report.sh
 
       # Master's pushes keep the seed current; pull requests only read it. A
       # failed test does not make the objects wrong, so only a failed build
@@ -1593,7 +1490,7 @@ jobs:
 
       - name: Report pace-cc effectiveness
         if: always()
-        run: ${IN_IMAGE} pace-cc --show-stats || true
+        run: bash scripts/ci_pace_report.sh
 
   # ── clang-format (whole tree) ─────────────────────────────────────────
   #
