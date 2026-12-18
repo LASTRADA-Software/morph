@@ -34,7 +34,7 @@ void Settler::post() {
 }
 
 void Settler::ask(QObject& owner, Stage stage, std::function<void()> settle) {
-    Pending& pending = _pending.at(static_cast<std::size_t>(stage));
+    Pending& pending = _pending.at(std::to_underlying(stage));
     auto const found = pending.work.find(&owner);
     if (found == pending.work.end()) {
         pending.work.emplace(&owner, Asked{.owner = &owner, .settle = std::move(settle)});
@@ -61,7 +61,7 @@ void Settler::forget(QObject const& owner) noexcept {
 void Settler::watch(QObject& container) {
     QMetaObject const& type = *container.metaObject();
     int const signal = type.indexOfSignal("unsettled()");
-    int const slot = metaObject()->indexOfSlot("settleSender()");
+    int const slot = metaObject()->indexOfMethod("settleSender()");
     if (signal < 0 || type.indexOfMethod("settleNow()") < 0) {
         return;
     }
@@ -85,8 +85,14 @@ bool Settler::idle() const noexcept {
 }
 
 bool Settler::runStage() {
-    auto const stage = std::ranges::find_if(_pending, [](Pending const& pending) { return !pending.order.empty(); });
-    if (stage == _pending.end()) {
+    Pending* stage = nullptr;
+    for (Pending& pending : _pending) {
+        if (!pending.order.empty()) {
+            stage = &pending;
+            break;
+        }
+    }
+    if (stage == nullptr) {
         return false;
     }
     std::vector<QObject const*> const order = std::exchange(stage->order, {});

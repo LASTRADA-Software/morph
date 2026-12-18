@@ -7,6 +7,7 @@
 #include <QQuickItem>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <unordered_map>
 #include <vector>
@@ -27,7 +28,7 @@ class Settler final : public QQuickItem {
 
 public:
     /// The order the asked work runs in: all of a stage, and what it asks for in turn, before the next stage.
-    enum class Stage : std::size_t {
+    enum class Stage : std::uint8_t {
         Tables,   ///< What a table derives from its rows: their stripes, their spans, their columns' widths.
         Layouts,  ///< Where a container puts its children.
     };
@@ -53,11 +54,10 @@ protected:
     void updatePolish() override;
     bool event(QEvent* event) override;
 
-private Q_SLOTS:
-    // `unsettled()` of a watched container, which is the sender.
-    void settleSender();
-
 private:
+    // `unsettled()` of a watched container, which is the sender. Invokable, so a signal found by name connects to it.
+    Q_INVOKABLE void settleSender();
+
     struct Asked {
         QPointer<QObject> owner;
         std::function<void()> settle;
