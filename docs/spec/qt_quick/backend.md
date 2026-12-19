@@ -170,7 +170,7 @@ throws is logged and goes no further. Only the user's own actions fire: Qt Quick
 | Menu | `MorphMenu` | a bar of top-level entries (an entry's icon is drawn in its text colour when its SVG paints `currentColor`; an icon-only trigger the set does not name shows `Theme.iconGlyphs[icon]`, else its accessible name); with `buttonStyle`, one button drawn as a `MorphButton` (`triggerLabel`, `triggerIcon`, `triggerEmphasis`; square, as a square button, while `Theme.iconOnlySquare` holds and the trigger is an icon alone; its caption `Theme.controlFontOf` at `Theme.buttonWeight` for a filled or square trigger and at the normal weight for emphasis 0, 3 and 4, as a `MorphButton`'s) that opens the top level in the popup (which takes focus while open, so Escape closes it), its item the one accessible node (`ButtonMenu`); a submenu opens in the popup, one level at a time; a separator is a `MenuSeparator`, a description a muted line under its `Accessible.MenuItem` entry | the chosen entry's path |
 | Popup frame | `MorphPopupBackground` | the one frame of a popup that opens from a control: the card scheme's `surface`, a 1 px `divider` rule, `radius.control` and a shadow from `elevation.popup` below it; its `scheme` defaults to `Theme.cardScheme`. A menu, the date picker and a select's drop-down use it as their `background`, with `MorphPopupPlacement`: set when the popup is about to show and again when its width changes while shown, the popup goes under its control at the control's start when it fits in the window, else ending at the control's end, and `margins` of `Theme.spaceOf(1)` keep it inside the window. A menu bar records the entry that opened its popup (`openFrom`) and places it there; a menu entry's highlight is `scheme.hover` | — |
 | Column, Row | `MorphStack` | a `GridLayout` flowing on the axis (once told `setActionRow`, a row of actions, its gap is `Theme.actionSpacing`, the theme's `actions.gap` while above 0, else step 2, in place of `Theme.spaceOf(gap)`; this holds for a wrapping row too, between its children and between its lines, and a wrapping row gives no gap to a child with no width, which a non-wrapping one does), inset by `Theme.spaceOf(paddingV)` above and below and `Theme.spaceOf(paddingH)` at the sides; `align` and `justify` (the `ui::Align` and `ui::Justify` indices); once told `divided`, a stack that does not wrap draws a 1 px `scheme.divider` rule centred in each gap and takes that pixel into the gap (a column's rule spans its width, a row's its layout's height); once told `selected` (`selectable`) it draws a 3 px `scheme.accent` bar (`selectionBar`) at its leading edge, mirrored under right-to-left layout, with the leading corners of its surface's radius, over the surface's background and under the children, while `selected`; a selectable stack's default accessible role is `Grouping` in place of `Client`, with `Accessible.selectable` set and `Accessible.selected` following `selected` | — |
-| Grid | `MorphGrid` | `minColumnWidth` (units, above 0 for a grid without tracks) makes `place()` show `shownColumns` of the `columns`: `max(1, min(columns, floor((width + gap) / (minimum * Theme.unitWidth + gap) + 1e-6)))`, using that count for the cell walk, the column widths and the rows, while `naturalWidth` keeps all of them and the item's implicit height follows the rows placed (the binding runs from the width to the count to the height, and the implicit width never reads the count); `place()` lays every grid out in an item of its own, as the terminal does: a child's span is its `columnSpan`; `align`. With `tracks` (`{kind, amount, align}` each) each column is sized by its track; without them the grid has `columns` equal stretch tracks of weight 1, and its natural width is the columns times its widest cell (a spanning cell's width, less the gaps it covers, divided by its span), as the terminal's. So the columns do not follow their content, a grid given more height than its rows does not spread it, and a cell's minimum does not widen its column. A cell that fills its track stops at its own maximum width, at the track's start. A track's edges are whole pixels (`Math.round` of each track's left and right edge, so a spanning cell covers the rounded edges of its tracks): a cell on a half pixel is drawn with its far edge a pixel out, and a clipping ancestor (a dialog's scroll area) cuts its border off; a grid never reports an overflow, since a cell is given its track whatever its own minimum. `place()` runs again when the width, the column count, the tracks or the gap change, when the theme's unit sizes or spacing scale change, and, called by C++, whenever a cell's implicit size, visibility or span changes; across its track a label-width cell (`fillsAcross` false) keeps its natural width at the track's start, centre or end, and a text cell its `textAlign` | — |
+| Grid | `MorphGrid` | `minColumnWidth` (units, above 0 for a grid without tracks) makes `place()` show `shownColumns` of the `columns`: `max(1, min(columns, floor((width + gap) / (minimum * Theme.unitWidth + gap) + 1e-6)))`, using that count for the cell walk, the column widths and the rows, while `naturalWidth` keeps all of them and the item's implicit height follows the rows placed (the binding runs from the width to the count to the height, and the implicit width never reads the count); `place()` lays every grid out in an item of its own, as the terminal does: a child's span is its `columnSpan`; `align`. With `tracks` (`{kind, amount, align}` each) each column is sized by its track; without them the grid has `columns` equal stretch tracks of weight 1, and its natural width is the columns times its widest cell (a spanning cell's width, less the gaps it covers, divided by its span), as the terminal's. So the columns do not follow their content, a grid given more height than its rows does not spread it, and a cell's minimum does not widen its column. A cell that fills its track stops at its own maximum width, at the track's start. A track's edges are whole pixels (`Math.round` of each track's left and right edge, so a spanning cell covers the rounded edges of its tracks): a cell on a half pixel is drawn with its far edge a pixel out, and a clipping ancestor (a dialog's scroll area) cuts its border off; a grid never reports an overflow, since a cell is given its track whatever its own minimum. `place()` runs again at once when the width, the column count, the tracks or the gap change and when the theme's unit sizes or spacing scale change, and with the next settle ("Settling", below) after a cell is added, removed or moved or a cell's implicit size, requested size, visibility or span changes; across its track a label-width cell (`fillsAcross` false) keeps its natural width at the track's start, centre or end, and a text cell its `textAlign` | — |
 | Spacer | `MorphSpacer` | space that fills the layout | — |
 | Panel | `MorphPanel` | a framed region with a title and padding; collapsible, with a `MorphSectionHeader` (below) flush with the frame's top and the content starting at the header's foot (the header row is a touch target tall already, so neither the padding nor the layout's spacing separates them), the padding applying at its sides and below it (a panel that does not fold keeps the padding above its content and the spacing under its title), and the header itself inset at least `Theme.spaceOf(2)` from the frame's sides whatever the padding; folded, it is its header row inside the frame, with no padding below and no spacing to the hidden content; no rule under the header. With no surface it is a card: it fills with `Theme.cardScheme.surface`, draws the card shadow unless it sits on a card, and `PanelImpl::scheme()` hands its content the card scheme; with a surface the widget draws the surface and the frame is a border only, and the surface's fill takes the frame's corner radius (`frameRadius`), so it does not show outside the rounded corners | the collapsed state asked for |
 | Scroll | `MorphScroll` | a `Flickable` that scrolls the focused item into view, its content along a horizontal axis at least the viewport's width, with one bar on its axis made from its `bar` part (`MorphScrollBar`, a child of the flickable, where the attached `ScrollBar` lays it out); a vertical one whose content cannot be narrower than the viewport (`needX`, the content column's `Layout.minimumWidth`, wider by more than 2 px) lays the column out at `needX`, scrolls sideways too, and shows a second bar from the same part with `policy: AlwaysOn` | — |
@@ -286,9 +286,21 @@ columns: while they are wider than the table by 1 px or more it scrolls sideways
 otherwise it takes no drag or wheel event, and it never takes a vertical one. The rows' own vertical `Flickable`
 (`flick`) is, virtualized, what the header leaves of the table's height, and otherwise its rows' height. A content or stretch column's width is cached per column rather than recomputed
 by rescanning every row on every change (`columnCache`; a stretch column also keeps its least width in `leastCache`,
-which is read in the same way and written outside the `widths` binding, so no binding loop forms): a cell growing only raises its column's cached width; a cell shrinking, a row
-leaving, or a cell's visibility flipping rescans that one column, since the cache alone cannot tell whether the row
-that set its current maximum is still contributing. A cell's natural width is its `widthFreeNatural` where it gives one
+which is read in the same way). The caches are written by the table's settle alone (`settleColumns`), never inside the
+`widths` binding that reads them, so no binding loop forms: a cell growing only raises its column's cached width; a cell
+shrinking, a row leaving, or a cell's visibility flipping rescans that column, at most once a settle however many of its
+cells changed, since the cache alone cannot tell whether the row that set its current maximum is still contributing.
+
+A table asks for a settle (**Settling**, the `Tables` stage) whenever a row comes, goes, moves, is shown or hidden, is
+told its spans, or a cell changes a width, and the settle does once, for every change since the last, what reads all the
+rows: the stripes, the coverage of spans, the column widths, and the counts the select-all box reads (`shownCount`,
+`selectedShown`). A change of the rows must never read every row by itself: adding, removing or moving `n` rows in one
+burst is linear in the rows, not `n` times the rows. A row's loads, accents and marks are kept in C++ and each map is
+written to QML once a settle. A row asks for its own settle (`Layouts`) to place its cells; a cell just adopted is given
+its column's width at once (`seat`). What is state and no layout changes at once, without a settle: a row's `selected`
+is written when the selection is set and when the row is told its key, heading or summary, and only that row is then
+asked. A table over a source places its rows with the mount's pass instead, and its columns' widths are the mount's.
+ A cell's natural width is its `widthFreeNatural` where it gives one
 (a table's and a wrapping run's are rounded up to whole pixels), else its `implicitWidth`, and its least width its `shrinkWidth` within the natural width.
 A virtualized table reads its realized rows, and both caches only grow. `MorphWidget.widthFreeNatural` (default -1,
 unknown) is what a widget asks for however wide it is laid out, for a widget whose `implicitWidth` follows the width it
@@ -300,8 +312,10 @@ its own result back to its parent's columns. A cell reports a change of its widt
 `measuredIndex`, which the table's row sets as it adopts the cell. `MorphTableRow.place` is re-entry-safe: placing a
 cell can change its implicit width, which reports to the table and changes `widths` while `place` is still running, so a
 call made then only asks for another pass, which the outer call makes with `widths` read afresh, at most three in one
-call stack (`placePasses` counts them in tests); a row still unsettled after that places once more from the event loop. Either way, every row still places its cells again once a
-column's width actually changes, since a widened column's cells all need their new x/width. A table is a Tab stop
+call stack (`placePasses` counts them in tests); a row still unsettled after that asks for another settle. Either way, every row still places its cells again once a
+column's width actually changes, since a widened column's cells all need their new x/width.
+
+A table is a Tab stop
 (`activeFocusOnTab`) that hands the focus on to its current row, or the first; the focused row is the current one,
 which its background draws and assistive technology announces with `Accessible.selected`. A click makes its row
 current and focuses it, unless a control in a cell took the focus with the press; the `TapHandler` reports Ctrl and
@@ -601,8 +615,18 @@ Two consequences follow directly from only some rows ever being realized:
   settling), so the row is revealed again after each realization, remeasure or height change until a pass finds it
   whole; a scroll the table did not make for a key (the wheel, the bar, a drag) ends that.
   Home and End first scroll to the table's top or bottom, which realizes its first or last rows.
-- **The range is reported on every change that can uncover rows**: a scroll, a change of the viewport's height, and a
-  change of `totalRows`, since a total that grows under an unchanged viewport leaves part of it blank otherwise.
+- **A row keeps the height it was last measured at**, and one never measured counts as the mean of those that were
+  (`estimatedRowHeight`). Every position (`heightBefore`, `rowAt`, the spacers, the viewport's anchor, the last row
+  reported) is the sum of those heights, and must never read them one by one: they are kept in a binary indexed tree
+  (`heightTree`), so finding a position or recording a height reads as many nodes as the logarithm of the rows. One walk
+  of the tree (`walkHeights`) works every position out, so two that are equal compare equal.
+- **A scroll that stays within the realized rows moves none.** The mount's window pass checks each row's position
+  against the window; only when a row enters or leaves does it put the realized rows, and no others, in view order.
+- **The range is reported on every change that can uncover rows**: a scroll, a change of the viewport's height, a
+  change of `totalRows`, since a total that grows under an unchanged viewport leaves part of it blank otherwise, and a
+  change of any measured height. Rows settle by the next event or frame, so a row can be measured before it settles,
+  and a row's height can change under an unchanged viewport; the range worked out from the heights before must never
+  stand once they are known to be different.
 
 ## Keys
 
@@ -665,8 +689,8 @@ theme's `font.family` at the body size once a theme names one ([`../ui/theme.md`
 
 Along its axis a `MorphStack` without `wrap` shares its length among the children that stretch (`stretch` sizing, or a
 `MorphSpacer`, which counts as weight 1: its `expandsByDefault`) by weight, from zero, with the bounds resolved as
-the contract says. `stretchShares` is the binding that does it: an array aligned with the layout's children, -1 for a
-child that does not stretch, built from the length inside the padding, the other children's lengths, `gapLength` and
+the contract says. `stretchShares` is the binding that does it: an array aligned with the shown children, -1 for a
+child that does not stretch and empty while none does, built from the length inside the padding, the other children's lengths, `gapLength` and
 each stretching child's weight and `Layout.minimum*`/`maximum*`, never from a stretching child's preferred length;
 `Shares.shareByWeight` (`MorphShares.js`) is the pass loop. A stretching child's `Layout.preferredWidth` (`stretchWidth`) or `preferredHeight`
 (`stretchHeight`) is its share (`shareOf` of the layout it is in, duck-typed as `roomOf` is: `MorphStack.shareOf`, or the content column of a container, below), so the `GridLayout` places the shares
@@ -683,6 +707,34 @@ which sums the shares and follows the height the column is given: a scroll's, a 
 column is `naturalHeight` tall (the scroll's `contentHeight`, and the dialog's and drawer's `ScrollView` `contentHeight`, follow it), a slot's is the viewport's height less its inset where a child stretches (never less than the children's `minHeight`) and `naturalHeight` otherwise, and a
 panel's, a collapsible's and a tabs node's pages column asks its parent for `naturalHeight` as its preferred height (`MorphTabs.implicitHeight` reads `pages.naturalHeight`). A push button (`style` 0) is not narrowed below its natural width
 (`contentMinimumWidth`), as a badge is; a list item, a select, an input and a menu trigger have no minimum.
+
+**Settling.** A burst of changes to a container's children is laid out once, not once for each change. The backend's
+`Settler` (`src/qt_quick/settler.hpp`, one for each context) holds what is asked of it, one entry for each container,
+and runs it at the next event the loop delivers or at the polish before a frame, whichever is first.
+
+- A frame must never show a container whose settle is pending, a `grabWindow` in the turn that made the change
+  included. The same holds for a focus: `ItemBase::takeFocus` settles before it moves the focus, since a scroll brings
+  the focused item into view by where it is.
+- A settle never runs inside the call that asks for it. A wrapped text reports its implicit height from the middle of
+  the bindings on its width, and a width written to it there leaves them at stale values.
+- What a settle changes may ask for another: a grid that grows asks for the grid around it. These run in the same
+  settle, 64 stages at most, and what is left goes on at the next event, so two containers that never agree do not
+  hold a frame.
+- What is asked for a container that is destroyed first never runs, and what throws is logged and goes no further.
+
+Between a change and its settle, a container's geometry is that of the last settle. C++ code that reads it in the same
+turn calls `Context::settler().settleNow()` first. A `MorphGrid` and a wrapping `MorphStack` ask with `unsettled()`,
+and C++ asks for them when a child's size, visibility, span or order changes (`settleLater`); the row of a horizontal
+scroll is watched as a stack widget's is. One that a host's component declares has no C++ behind it and settles
+through `Qt.callLater`.
+
+What a `MorphStack` derives from its children (`stretchShares`, `naturalLength`, `shrunkContent` and the like) reads
+`members`, the children as the last settle found them, and never the layout's own list, whose every change would
+evaluate each of them again over all the children. `shareOf` looks the child up, since every child asks for its share.
+So a mount of `n` children must read each child a number of times that does not depend on `n`, and a grid of any size
+must be placed in the same few passes (`tests/qt_quick/test_qt_quick_update_cost.cpp` counts both). Two costs do
+follow the children for each change: a stack reads its children once for each one hidden, shown or removed, and a stack
+with a stretching child reads them once for each child whose length along the axis changes.
 
 **Unbreakable segments.** Qt's line breaker is not reachable from QML, so the backend writes a `TextMeasure`
 (`src/qt_quick/text_measure.hpp`) as `Theme.textMeasure` when it starts, and takes it back when it goes. Its

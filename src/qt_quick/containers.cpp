@@ -3,7 +3,6 @@
 #include <QMetaMethod>
 #include <QMetaObject>
 #include <QMetaProperty>
-#include <QPointer>
 #include <QQuickItem>
 #include <QStringList>
 #include <QUrl>
@@ -17,6 +16,7 @@
 
 #include "qt_quick/keys.hpp"
 #include "qt_quick/kinds.hpp"
+#include "qt_quick/settler.hpp"
 
 namespace morph::qt_quick::detail {
 
@@ -25,7 +25,11 @@ namespace morph::qt_quick::detail {
 StackImpl::StackImpl(Context& context, ui::ContainerWidget* parent, ui::Axis axis)
     : ContainerItemWidget{context, QStringLiteral("MorphStack"), parent,
                           QVariantMap{{QStringLiteral("axis"), axis == ui::Axis::Horizontal ? 1 : 0}}},
-      _axis{axis} {}
+      _axis{axis} {
+    if (item() != nullptr) {
+        context.settler().watch(*item());
+    }
+}
 
 void StackImpl::setGap(int gap) { write("gap", gap); }
 
@@ -61,20 +65,16 @@ void StackImpl::setPadding(ui::Padding padding) {
 
 namespace {
 
-// Has the container's `place` run again whenever a cell's implicit size or visibility changes. The container's item is
-// the connection's context, and the call goes through it, not through the widget, which may be gone while Qt still
-// holds the item. The call is queued, not direct: `place` writes the cell's width, and a cell whose implicit size
-// follows from its own width (a wrapped text) is mid-way through updating bindings on that width when it reports the
-// change, so a direct write re-enters those bindings, which Qt then leaves at their stale values.
+// Has the container place its children again, with the next settle, whenever a cell's implicit size or visibility
+// changes. The container's item is the connection's context, and the call goes through it, not through the widget,
+// which may be gone while Qt still holds the item. Never at once: `place` writes the cell's width, and a cell whose
+// implicit size follows from its own width (a wrapped text) is mid-way through updating bindings on that width when it
+// reports the change, so a direct write re-enters those bindings, which Qt then leaves at their stale values.
 void placeOnChange(QQuickItem* container, QQuickItem const* cell) {
-    auto const place = [target = QPointer<QQuickItem>{container}] {
-        if (target != nullptr) {
-            QMetaObject::invokeMethod(target, "place", Qt::QueuedConnection);
-        }
-    };
-    QObject::connect(cell, &QQuickItem::implicitWidthChanged, container, place);
-    QObject::connect(cell, &QQuickItem::implicitHeightChanged, container, place);
-    QObject::connect(cell, &QQuickItem::visibleChanged, container, place);
+    auto const settle = [container] { QMetaObject::invokeMethod(container, "settleLater", Qt::DirectConnection); };
+    QObject::connect(cell, &QQuickItem::implicitWidthChanged, container, settle);
+    QObject::connect(cell, &QQuickItem::implicitHeightChanged, container, settle);
+    QObject::connect(cell, &QQuickItem::visibleChanged, container, settle);
 }
 
 }  // namespace
@@ -88,7 +88,11 @@ void StackImpl::adopted(ItemBase& child) {
 }
 
 GridImpl::GridImpl(Context& context, ui::ContainerWidget* parent)
-    : ContainerItemWidget{context, QStringLiteral("MorphGrid"), parent} {}
+    : ContainerItemWidget{context, QStringLiteral("MorphGrid"), parent} {
+    if (item() != nullptr) {
+        context.settler().watch(*item());
+    }
+}
 
 void GridImpl::setColumns(int columns) { write("columns", std::max(1, columns)); }
 
@@ -113,22 +117,16 @@ void GridImpl::adopted(ItemBase& child) {
     // The sizes a cell requests arrive after it is adopted, and each one changes where the grid puts it.
     QMetaObject const* const cellType = cell->metaObject();
     QMetaObject const* const gridType = item()->metaObject();
-    int const place = gridType->indexOfMethod("place()");
-    if (place < 0) {
+    int const settle = gridType->indexOfMethod("settleLater()");
+    if (settle < 0) {
         return;
     }
     for (char const* const name : {"widthKind", "widthAmount", "heightKind", "heightAmount", "minWidthUnits",
                                    "maxWidthUnits", "minHeightUnits", "maxHeightUnits", "alignSelf"}) {
         QMetaProperty const property = cellType->property(cellType->indexOfProperty(name));
         if (property.isValid() && property.hasNotifySignal()) {
-            QObject::connect(cell, property.notifySignal(), item(), gridType->method(place), Qt::QueuedConnection);
+            QObject::connect(cell, property.notifySignal(), item(), gridType->method(settle));
         }
-    }
-}
-
-void GridImpl::place() const {
-    if (item() != nullptr) {
-        QMetaObject::invokeMethod(item(), "place", Qt::QueuedConnection);
     }
 }
 
@@ -142,7 +140,7 @@ void GridImpl::setAlign(ui::Align align) {
 void GridImpl::setSpan(ui::Widget& child, int span) {
     if (ItemBase const* const base = baseOf(child)) {
         base->write("columnSpan", std::max(1, span));
-        place();
+        call("settleLater");
     }
 }
 
@@ -204,7 +202,12 @@ ScrollImpl::ScrollImpl(Context& context, ui::ContainerWidget* parent, ui::Axis a
     : ContainerItemWidget{context, QStringLiteral("MorphScroll"), parent,
                           QVariantMap{{QStringLiteral("axis"), axis == ui::Axis::Horizontal ? 1 : 0},
                                       {QStringLiteral("bar"),
-                                       QVariant::fromValue(&context.component(QStringLiteral("MorphScrollBar")))}}} {}
+                                       QVariant::fromValue(&context.component(QStringLiteral("MorphScrollBar")))}}} {
+    // A horizontal scroll's content is a row stack of its own, which no widget stands for.
+    if (QObject* const body = part("body"); axis == ui::Axis::Horizontal && body != nullptr) {
+        context.settler().watch(*body);
+    }
+}
 
 SlotImpl::SlotImpl(Context& context, ui::ContainerWidget* parent)
     : ContainerItemWidget{context, QStringLiteral("MorphSlot"), parent,

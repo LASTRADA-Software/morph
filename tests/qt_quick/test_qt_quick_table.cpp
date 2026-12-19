@@ -389,8 +389,8 @@ TEST_CASE("qt_quick table: Enter on a focused row activates it", "[qt_quick]") {
     CHECK(activated == std::vector<ui::Key>{ui::Key{std::int64_t{4}}});
 }
 
-// Mutation: never update the cache in `reportCellWidth` (growing a cell's text then shows the same `rowScans`
-// delta as a no-op, and the column's reported width stays at its pre-growth value).
+// Mutation: never raise the cache for a grown cell in `settleColumns` (growing a cell's text then shows the same
+// `rowScans` delta as a no-op, and the column's reported width stays at its pre-growth value).
 TEST_CASE("qt_quick table: growing one row's cell does not rescan every row, and the column still widens",
           "[qt_quick][heavy]") {
     Scene scene;
@@ -435,13 +435,13 @@ TEST_CASE("qt_quick table: growing one row's cell does not rescan every row, and
     CHECK(tableItem.property("widths").toList().at(0).toReal() >= widthAfter + columnPadding(scene));
 }
 
-// Mutation: skip the invalidateColumn/reportCellWidth wiring from TableRowImpl::adopted entirely (a cell's width
+// Mutation: skip the `reportCell` wiring from TableRowImpl::adopted entirely (a cell's width
 // changing then never reaches the table, so this never observes the rescan it measures).
-// Mutation: never update the cache in `reportCellWidth`, forcing every grow through the shrink/full-rescan path.
+// Mutation: rescan the column of every reported cell in `settleColumns`, as for one that shrank.
 TEST_CASE("qt_quick table: a single-row grow's scan cost does not scale with row count", "[qt_quick][heavy]") {
     // What this measures: the number of rows `widestCell` visits for a single-row grow, not wall-clock time. A
     // grown column's cells still all need their x/width updated once the column widens (MorphTableRow.qml's
-    // onWidthsChanged: place(), one call per row) -- that O(rows) placement cost is real, necessary, and not what
+    // onWidthsChanged, one placing per row) -- that O(rows) placement cost is real, necessary, and not what
     // this fix addresses (virtualizing which rows exist at all is a separate, larger concern). What the fix
     // does address is the O(rows) *scan* needed merely to compute the new width, which this isolates by reading
     // `rowScans`'s delta instead of timing the whole settle.
@@ -737,7 +737,7 @@ TEST_CASE("qt_quick table: a virtualized table's column width never shrinks as a
         std::vector<VirtualRow> rows;
         // Row 0 has by far the widest name; every other row is short. Scrolling away from row 0 must not shrink
         // the column back down to the short rows' width (the "monotonic, not shrinking" trade-off this design
-        // accepts in exchange for no jitter -- see MorphTable.qml's invalidateAllColumns).
+        // accepts in exchange for no jitter -- see MorphTable.qml's settleColumns).
         rows.push_back(VirtualRow{.id = 0, .name = "a very very very very very very long row name indeed"});
         for (std::int64_t i = 1; i < 20; ++i) {
             rows.push_back(VirtualRow{.id = i, .name = "short"});
@@ -1756,16 +1756,25 @@ TEST_CASE("qt_quick table: a cell whose width follows its width does not leave a
                              {.label = "C", .width = ui::Sizing::stretch(1), .wrap = false},
                              {.label = "D", .width = ui::Sizing::stretch(1), .wrap = false}},
                             {"alpha", "beta", "gamma", "delta"});
-    // The second cell asks for 20 more than the width it is given until that is 100, then 100: it changes as it is
-    // placed, which reports to the table and places the row again while it is still placing.
+    // The second cell asks for 20 more than the width it is given until that is 100, then 100, and is taller in a
+    // narrow column, as a wrapped text is: its height changes as it is placed, which asks to place the row again while
+    // it is still placing. The narrow window gives each column less than 300 and the wide one more, whatever the
+    // header's font: the columns stretch, and the header labels take a fraction of either.
     QQmlExpression follow{
         scene.engine().rootContext(), &Scene::itemOf(*sheet.cells.at(1)),
-        QStringLiteral("implicitWidth = Qt.binding(function() { return width < 100 ? width + 20 : 100 })")};
+        QStringLiteral("implicitWidth = Qt.binding(function() { return width < 100 ? width + 20 : 100 });"
+                       "implicitHeight = Qt.binding(function() { return width < 300 ? 40 : 20 })")};
     static_cast<void>(follow.evaluate());
     REQUIRE_FALSE(follow.hasError());
-    scene.window().resize(700, 400);
     QQuickItem const& rowItem = Scene::itemOf(*sheet.row);
-    settleFully(scene, rowItem);
+    QQuickItem const& follower = Scene::itemOf(*sheet.cells.at(1));
+    for (int const width : {700, 1'600, 700}) {
+        scene.window().resize(width, 400);
+        settleFully(scene, rowItem);
+        INFO("window " << width << ", follower " << follower.width() << " wide");
+        // The follower did change height between the widths.
+        REQUIRE(follower.implicitHeight() == (width == 700 ? 40 : 20));
+    }
     QQuickItem const& tableItem = Scene::itemOf(*sheet.table);
     auto const widths = widthsOf(tableItem);
     REQUIRE(widths.size() == 4);
@@ -1779,6 +1788,7 @@ TEST_CASE("qt_quick table: a cell whose width follows its width does not leave a
     auto* const cells = rowItem.property("content").value<QObject*>();
     REQUIRE(cells != nullptr);
     CHECK(cells->property("implicitWidth").toReal() == Catch::Approx(sum));
+    CHECK(rowItem.height() >= 40);
     INFO(loopMessages().join(QLatin1Char('\n')).toStdString());
     CHECK(loopMessages().isEmpty());
     CHECK(rowItem.property("placePasses").toInt() > 0);
@@ -1880,7 +1890,7 @@ TEST_CASE("qt_quick table: the width-free natural width of runs that wrap is the
     }
 }
 
-// Mutation: let `rescanColumn` replace the caches when virtualized (the least and natural widths fall when the wide
+// Mutation: let `settleColumns` replace the caches when virtualized (the least and natural widths fall when the wide
 // row dewindows).
 TEST_CASE("qt_quick table: a virtualized table's stretch column caches only grow as a wide row dewindows",
           "[qt_quick][table]") {
@@ -2138,6 +2148,54 @@ TEST_CASE("qt_quick table: a virtualized table whose rows grow under an unchange
     }
     CHECK(tableItem.property("realizedCount").toInt() >=
           std::min<int>(static_cast<int>(growth.to), rowsToFill(tableItem, *flick)));
+}
+
+// Mutation: drop the report of the range at the end of MorphTable.qml's `remeasureRowHeight` (the table keeps the
+// window it worked out from the taller rows, the bottom of its viewport blank).
+TEST_CASE("qt_quick table: a virtualized table whose rows shrink under an unchanged viewport fills it",
+          "[qt_quick][table]") {
+    Scene scene;
+    auto const make = [](std::string_view suffix) {
+        std::vector<VirtualRow> rows;
+        rows.reserve(500);
+        for (std::int64_t i = 0; i < 500; ++i) {
+            rows.push_back(VirtualRow{.id = i, .name = "row-" + std::to_string(i) + std::string{suffix}});
+        }
+        return rows;
+    };
+    morph::reactive::Signal<std::vector<VirtualRow>> rows{scene.runtime(), make("\n2\n3\n4\n5\n6")};
+    ui::Mounted const mounted{scene.runtime(), scene.backend(),
+                              ui::table<VirtualRow>(
+                                  {{.label = "Name"}}, [&rows] { return rows.get(); },
+                                  [](VirtualRow const& row) { return ui::Key{row.id}; }, virtualRowCell,
+                                  {.virtualize = {.threshold = 5, .overscan = 1},
+                                   .common = {.layout = {.height = ui::Sizing::stretch(1)}}})};
+    scene.settle();
+    QQuickItem const& tableItem = Scene::itemOf(mounted.root());
+    auto* const flick = tableItem.findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    double const height = flick->height();
+    REQUIRE(height > 100);
+    int const tall = tableItem.property("realizedCount").toInt();
+    CHECK(tall >= rowsToFill(tableItem, *flick));
+
+    // Every row becomes one line while the viewport keeps its height and the table its count of rows, so nothing but
+    // the rows' new heights says the viewport now shows more of them.
+    rows.set(make(""));
+    // Each report measures the rows it realizes and is followed by the next, a turn of the event loop later, until the
+    // window stops changing. A report made in the last turn of one `settle` reaches the mount in the next, so the
+    // window is taken as final once two settles in a row leave it as it was.
+    int unchanged = 0;
+    for (int turn = 0; turn < 20 && unchanged < 2; ++turn) {
+        int const realized = tableItem.property("realizedCount").toInt();
+        scene.settle();
+        unchanged = tableItem.property("realizedCount").toInt() == realized ? unchanged + 1 : 0;
+    }
+    INFO("flick height " << flick->height() << ", realized " << tableItem.property("realizedCount").toInt() << " of "
+                         << tall << ", row height " << tableItem.property("estimatedRowHeight").toReal());
+    REQUIRE(flick->height() == height);
+    CHECK(tableItem.property("realizedCount").toInt() > tall);
+    CHECK(tableItem.property("realizedCount").toInt() >= rowsToFill(tableItem, *flick));
 }
 
 namespace {

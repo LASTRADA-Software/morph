@@ -7,7 +7,7 @@ import QtQuick.Layouts
 // One row of a table: its cells placed by column, so a hidden cell keeps its column and the cells after it stay
 // under their own headers, over its background part. A click selects it alone, Ctrl+click toggles it, Shift+click
 // selects the range from the anchor, and each makes it the table's current row; a double click or Enter activates
-// it. C++ calls `place` again whenever a cell's implicit size changes. A heading row has one cell across every column
+// it. C++ asks to place again whenever a cell's implicit size changes. A heading row has one cell across every column
 // and the select column, takes no click or key, and is never the table's current row.
 //
 // A cell that spans (`spanPlan`, written by C++) covers the rows below its own. It stays a cell of this row, left out
@@ -59,27 +59,55 @@ MorphWidget {
             root.schedulePlace()
         }
     }
-    // Places the cells once, from the event loop: C++ asks for it as each cell of a pass is placed or pooled. The
-    // flag keeps the many asks of one turn to one placing; `Qt.callLater` alone does not join calls of a method.
+    // Places the cells once for every change of one burst. The flag keeps the many asks to one placing. In a table of
+    // its own rows C++ runs it before the next frame (`watched`, `unsettled`, `settleNow`, as for a MorphGrid); in a
+    // table over a source the event loop does, once the mount's pass over the row's cells is done.
     property bool placeQueued: false
+    property bool watched: false
+    signal unsettled
+    readonly property bool overSource: root.table !== null && root.table.sourceRows === true
     function schedulePlace() {
         if (root.placeQueued)
             return
         root.placeQueued = true
-        Qt.callLater(root.placeQueuedNow)
-    }
-    // Places for a change in a cell's own size: at once in a table of its own rows; in a table over a source, with
-    // the other asks of the turn, since a cell's size changes several times as the cell is placed and each change
-    // would place every cell of the row again.
-    function placeSoon() {
-        if (root.table && root.table.sourceRows)
-            root.schedulePlace()
+        if (root.watched && !root.overSource)
+            root.unsettled()
         else
-            root.place()
+            Qt.callLater(root.placeQueuedNow)
+    }
+    function settleNow() {
+        root.placeQueuedNow()
     }
     function placeQueuedNow() {
+        if (!root.placeQueued)
+            return
         root.placeQueued = false
         root.place()
+    }
+    // Gives a cell just adopted its column's width, and whether it keeps one line, before the row first places it. A
+    // cell without a width of its own takes its implicit one, which is a binding loop for a cell whose implicit width
+    // follows its width, and its text is laid out once for what it is told now.
+    function seat(cell: var, index: int) {
+        if (cell.singleLine !== undefined)
+            cell.singleLine = index < root.columns.length && !root.columns[index].wrap
+        if (index < root.widths.length)
+            cell.width = Math.max(0, root.widths[index] - 2 * Theme.tableCellPaddingX)
+    }
+    // Places for a change in a cell's own size, with the other asks: a cell's size changes several times as it is
+    // written and placed, and each change would place every cell of the row again. A change that `place` itself makes
+    // is told to it, for another pass.
+    function placeSoon() {
+        if (root.placing && !root.overSource)
+            root.place()
+        else
+            root.schedulePlace()
+    }
+    // Places for a change of the row or its table: at once over a source, where one pass of the mount makes it.
+    function placeForTable() {
+        if (root.overSource)
+            root.place()
+        else
+            root.placeSoon()
     }
     // The height the row's cells ask for, in a table over a source (the table keeps it no lower than it was when the
     // column window last changed).
@@ -101,7 +129,7 @@ MorphWidget {
     function loadOf(column: int): int {
         return root.cellLoads[String(column)] ?? 0
     }
-    onCellLoadsChanged: root.place()
+    onCellLoadsChanged: root.placeForTable()
     // The columns whose cells have an accent, by column as text: {tone, tooltip, invalid}. C++ writes it.
     property var cellAccents: ({})
     // The accents drawn in those cells' slots: [{x, offset, width, column, tone, tooltip, pinned}].
@@ -109,12 +137,12 @@ MorphWidget {
     function accentOf(column: int): var {
         return root.cellAccents[String(column)] ?? null
     }
-    onCellAccentsChanged: root.place()
+    onCellAccentsChanged: root.placeForTable()
     // The columns whose cells have marks, by column as text: {readOnly, modified, error, stale, muted}. C++ writes it.
     property var cellMarks: ({})
     // The marks drawn over those cells' slots: [{x, width, column, readOnly, modified, error, muted}].
     property var cellMarkSlots: []
-    onCellMarksChanged: root.place()
+    onCellMarksChanged: root.placeForTable()
     // Whether a cell of the row changed since the record was loaded; C++ writes it.
     property bool modified: false
     // The column of the row's open cell editor, or -1, and the editor's item, or null; C++ writes both.
@@ -124,6 +152,14 @@ MorphWidget {
     readonly property bool current: root.table && root.table.sourceRows
                                     ? root.table.activeFocus && root.viewRow === root.table.focusedRowIndex
                                     : root.holdsFocus(Window.activeFocusItem)
+    // What the table counts its shown and selected rows by.
+    onSelectedChanged: root.recount()
+    onVisibleChanged: root.recount()
+    onSummaryChanged: root.recount()
+    function recount() {
+        if (root.table)
+            root.table.recountLater()
+    }
     onCurrentChanged: {
         if (current && root.table)
             root.table.currentRow = root
@@ -308,7 +344,7 @@ MorphWidget {
         }
         if (root.placeAgain) {
             root.placeAgain = false
-            Qt.callLater(root.place)
+            root.schedulePlace()
         }
     }
     function placeOnce() {
@@ -591,24 +627,27 @@ MorphWidget {
     Connections {
         target: Theme
         function onTableCellPaddingXChanged() {
-            root.place()
+            root.placeForTable()
         }
         function onTableCellPaddingYChanged() {
-            root.place()
+            root.placeForTable()
         }
     }
-    onWidthsChanged: place()
-    onHeadingChanged: place()
-    onSpanPlanChanged: place()
-    onSpanBlocksChanged: place()
-    onSpanExtraChanged: place()
-    onColumnsChanged: place()
-    onBackgroundItemChanged: place()
+    onWidthsChanged: placeForTable()
+    onHeadingChanged: {
+        placeForTable()
+        recount()
+    }
+    onSpanPlanChanged: placeForTable()
+    onSpanBlocksChanged: placeForTable()
+    onSpanExtraChanged: placeForTable()
+    onColumnsChanged: placeForTable()
+    onBackgroundItemChanged: placeForTable()
     // The row is as tall as its background asks when that is more than the cells, and they centre in that height.
     Connections {
         target: root.backgroundItem
         function onImplicitHeightChanged() {
-            root.place()
+            root.placeForTable()
         }
     }
     Layout.fillWidth: true
@@ -895,9 +934,8 @@ MorphWidget {
         // A source table adopts or pools a row's cells one at a time and asks for the placing itself once the pass is
         // done (`schedulePlace`); placing at each one would make the pass quadratic in the row's cells.
         onChildrenChanged: {
-            if (root.table && root.table.sourceRows)
-                return
-            root.place()
+            if (!root.overSource)
+                root.schedulePlace()
         }
     }
 

@@ -24,6 +24,7 @@ add_executable(morph_qt_quick_tests
     test_qt_quick_theme.cpp
     test_qt_quick_automation.cpp
     test_qt_quick_inspector.cpp
+    test_qt_quick_update_cost.cpp
     wide_rows_document.hpp
 )
 target_link_libraries(morph_qt_quick_tests

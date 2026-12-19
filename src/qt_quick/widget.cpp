@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "qt_quick/keys.hpp"
+#include "qt_quick/settler.hpp"
 
 namespace morph::qt_quick::detail {
 
@@ -100,6 +101,10 @@ ItemBase::ItemBase(Context& context, QString const& type, ContainerCore& contain
 
 ItemBase::~ItemBase() {
     _relay->kill();
+    if (_item != nullptr) {
+        // What was asked for it calls this widget.
+        _context->settler().forget(*_item);
+    }
     _context->widgets().remove(*this);
     if (_container != nullptr) {
         _container->release(*this);
@@ -134,6 +139,7 @@ void ItemBase::write(char const* name, QVariant const& value) const {
         return;
     }
     if (_item->property(name) != value) {
+        ++_context->counts().writes;
         _item->setProperty(name, value);
     }
 }
@@ -352,6 +358,8 @@ void ItemBase::takeFocus() const {
         return;
     }
     if (QQuickItem* const target = focusTarget()) {
+        // A scroll around the target brings it into view as it takes the focus, by where it is.
+        _context->settler().settleNow();
         target->forceActiveFocus(Qt::OtherFocusReason);
     }
 }

@@ -872,13 +872,13 @@ KeyedRow Mounter::mountRowState(std::size_t depth, ForEachSession& session, Key 
 
 void Mounter::reorder(std::vector<KeyedRow>& rows, ContainerWidget& container, std::vector<Key> const& keys,
                       std::vector<std::size_t> const& order, std::exception_ptr& failure) {
-    std::unordered_map<Key, std::size_t> position;  // key -> index in `rows`
+    std::unordered_map<Key, std::size_t> position;  // key -> index in `rows`, of the rows with a widget
     std::unordered_map<Widget const*, std::size_t> rowOf;
     std::vector<Widget*> present;
     for (std::size_t i = 0; i < rows.size(); ++i) {
         KeyedRow const& row = rows.at(i);
-        position.emplace(row.key, i);
         if (row.widget != nullptr) {
+            position.emplace(row.key, i);
             rowOf.emplace(row.widget, i);
             present.push_back(row.widget);
         }
@@ -887,9 +887,7 @@ void Mounter::reorder(std::vector<KeyedRow>& rows, ContainerWidget& container, s
     target.reserve(present.size());
     for (std::size_t const index : order) {
         if (auto const found = position.find(keys.at(index)); found != position.end()) {
-            if (KeyedRow const& row = rows.at(found->second); row.widget != nullptr) {
-                target.push_back(row.widget);
-            }
+            target.push_back(rows.at(found->second).widget);
         }
     }
     std::vector<KeyedRow> ordered;
@@ -985,10 +983,12 @@ void Mounter::applyWindow(std::size_t depth, std::vector<KeyedRow>& rows, Contai
     std::size_t const high =
         window.first + window.count + overscan;  // exclusive; saturates harmlessly past rows.size()
     std::exception_ptr failure;
+    bool changed = false;
     for (KeyedRow& row : rows) {
         bool const shouldBeRealized = row.viewPosition >= low && row.viewPosition < high;
         if (shouldBeRealized && row.widgetState != RowWidgetState::Realized &&
             row.widgetState != RowWidgetState::NullView) {
+            changed = true;
             try {
                 realizeRowWidget(depth, row, container, onRow);
             } catch (...) {
@@ -997,25 +997,29 @@ void Mounter::applyWindow(std::size_t depth, std::vector<KeyedRow>& rows, Contai
                 }
             }
         } else if (!shouldBeRealized && row.widgetState == RowWidgetState::Realized) {
+            changed = true;
             dewindowRowWidget(row);
         }
     }
-    // Realized widgets may now be a different subset of `rows` than before; bring the container back to the
-    // rows' own view order (`viewPosition`), restricted to what is realized -- `reorder` needs `order` as
-    // positions into `keys` in the target (view) order, not `rows`' own current array order, which groups
-    // realized ahead of dewindowed and so is not view order once any row is dewindowed.
-    std::vector<Key> const keys = [&] {
-        std::vector<Key> out;
-        out.reserve(rows.size());
-        for (KeyedRow const& row : rows) {
-            out.push_back(row.key);
+    // The rows that have a widget, in `rows`' order, which is the container's. A row without one has no place in it.
+    std::vector<Key> keys;
+    std::vector<std::size_t> positions;  // each one's view position
+    for (KeyedRow const& row : rows) {
+        if (row.widget != nullptr) {
+            keys.push_back(row.key);
+            positions.push_back(row.viewPosition);
         }
-        return out;
-    }();
-    std::vector<std::size_t> order(rows.size());
+    }
+    // Most scroll steps stay within the overscan and realize nothing. The order is asked too: a move that threw leaves
+    // the container out of order, and the next window puts it right.
+    if (!changed && std::ranges::is_sorted(positions)) {
+        return;
+    }
+    // Realized widgets are a different subset of `rows` than before; bring the container back to view order.
+    std::vector<std::size_t> order(keys.size());
     // NOLINTNEXTLINE(modernize-use-ranges): std::ranges::iota is missing from Emscripten's libc++.
     std::iota(order.begin(), order.end(), std::size_t{0});
-    std::ranges::sort(order, {}, [&rows](std::size_t index) { return rows.at(index).viewPosition; });
+    std::ranges::sort(order, {}, [&positions](std::size_t index) { return positions.at(index); });
     reorder(rows, container, keys, order, failure);
     if (failure) {
         std::rethrow_exception(failure);

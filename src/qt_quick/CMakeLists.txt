@@ -121,6 +121,8 @@ add_library(morph_qt_quick STATIC
     relay.cpp
     relay.hpp
     scheduler.cpp
+    settler.cpp
+    settler.hpp
     spotlight.cpp
     table.cpp
     table_accessible.cpp

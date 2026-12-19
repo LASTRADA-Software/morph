@@ -412,6 +412,8 @@ public:
 protected:
     /// A wrapping row places its children itself, again whenever one's size or visibility changes.
     void adopted(ItemBase& child) override;
+    /// The children's order is one of the things a stack lays them out by.
+    void moved() override { call("settleLater"); }
     /// A column fills its children's width, a row their height.
     [[nodiscard]] CrossFill crossFill() const noexcept override {
         return CrossFill{.width = _axis == ui::Axis::Vertical, .height = _axis == ui::Axis::Horizontal};
@@ -437,12 +439,9 @@ public:
 protected:
     /// A cell's content is placed vertically in its row.
     [[nodiscard]] int alignsAcross() const noexcept override { return 2; }
-    /// A grid places its cells itself, again whenever one's size, visibility or span changes.
+    /// A grid places its cells itself, again whenever one's size, visibility, order or span changes.
     void adopted(ItemBase& child) override;
-
-private:
-    /// Lays the grid out again.
-    void place() const;
+    void moved() override { call("settleLater"); }
 };
 
 class PanelImpl final : public ContainerItemWidget<ui::PanelWidget> {
@@ -927,13 +926,22 @@ protected:
     void releasing(ItemBase& child) noexcept override;
 
 private:
+    /// Writes whether each row is selected by the requested keys.
     void mark() const;
-    /// Works out which cells span and which are covered from the rows as they stand (without @p leaving), clipping a
-    /// span that runs past the last row or onto a heading, hides the covered cells and tells each row its spans and
-    /// the columns above cover.
-    void planSpans(ItemBase const* leaving);
-    /// Writes `alternate` on every row but @p leaving: true at each odd position.
-    void stripe(ItemBase const* leaving) const noexcept;
+    /// Writes whether @p row is selected, for a row whose key or kind was just told.
+    void mark(TableRowImpl const& row) const;
+    /// Has `settle` run once, before the next frame, for every row that comes, goes or moves until then.
+    void settleLater();
+    /// Brings what the table derives from its rows up to them as they stand: stripes, spans, widths and counts.
+    void settle();
+    /// Notes that the rows or their order changed, and asks for a settle.
+    void rowsChanged();
+    /// Works out which cells span and which are covered from the rows as they stand, clipping a span that runs past
+    /// the last row or onto a heading, hides the covered cells and tells each row its spans and the columns above
+    /// cover.
+    void planSpans();
+    /// Writes `alternate` on every row: true at each odd position.
+    void stripe() const;
     [[nodiscard]] std::vector<ui::Key> existingSelection() const;
     /// Every key the table has, realized or not, in row order.
     [[nodiscard]] std::vector<ui::Key> rowKeys() const;
@@ -942,6 +950,8 @@ private:
 
     ui::SelectionMode _mode = ui::SelectionMode::None;
     std::vector<ui::Key> _requested;
+    // The same keys, to ask whether a row's is one.
+    std::unordered_set<ui::Key> _requestedSet;
     std::function<void(std::vector<ui::Key>, ui::SelectionChange)> _onSelectionChange;
     // Ctrl+A's and the header box's handler in place of selecting the rows held; empty for none.
     std::function<void()> _onSelectAll;
@@ -969,12 +979,12 @@ private:
     // The same keys, in row order, for a range or Ctrl+A over rows that are not realized.
     std::vector<ui::Key> _existingOrder;
     // The keys of the summary rows, which no selection, count or Ctrl+A takes in.
-    std::vector<ui::Key> _summaryKeys;
+    std::unordered_set<ui::Key> _summaryKeys;
     std::function<void(std::size_t, std::size_t)> _onVisibleRangeChanged;
     std::function<void()> _onRetry;
     std::function<void(std::string)> _onStatusEntry;
     // Engaged while the selection is of the view: every row but these keys is marked, until the next setSelection.
-    std::optional<std::vector<ui::Key>> _viewExcept;
+    std::optional<std::unordered_set<ui::Key>> _viewExcept;
     std::function<void(int, int)> _onHorizontalRange;
     std::function<void(std::size_t, ui::ColumnMeasure const&)> _onColumnMeasured;
     std::function<void(ui::FocusMove)> _onFocusMove;
@@ -989,6 +999,8 @@ private:
     std::unordered_map<ItemBase const*, std::vector<ui::RowSpan>> _spans;
     /// Whether any row has been told it spans or is covered, so a table that never spans does no work.
     bool _planned = false;
+    /// Whether a row came, went or moved, or was told its spans, since the last settle.
+    bool _rowsChanged = false;
 };
 
 /// A row of a table: the horizontal stack the mount makes for it, placing its cells by column.
@@ -1037,6 +1049,10 @@ protected:
     void adopted(ItemBase& child) override;
 
 private:
+    /// Has the maps below written to the row once, before the next frame: each write hands QML a whole map, and a
+    /// row's cells are told one by one.
+    void writeCellsLater();
+
     std::optional<ui::Key> _key;
     /// The columns not loaded, by column as text: `1` unloaded, `2` failed.
     QVariantMap _loads;

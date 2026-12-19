@@ -325,14 +325,35 @@ MorphWidget {
     // The leading strip before the first column: the select column's boxes, or in a table that selects cells the row
     // headers, a click on which selects the row's cells.
     readonly property real lead: root.selectColumn || root.selectsCells ? Theme.targetHeight : 0
-    // How many of the shown rows are selected, for the select-all box.
-    readonly property int selectedShown: {
-        let count = 0
-        for (const row of root.shownRows()) {
-            if (row.selected)
-                ++count
+    // How many of the data rows the user can see there are and how many of them are selected, for the select-all box.
+    // Counted once for every row that comes, goes or changes in one burst (`settleNow`).
+    property int shownCount: 0
+    property int selectedShown: 0
+    property bool countsStale: false
+    // Test-only: how many rows the counts have read, summed across every count.
+    property int rowCounts: 0
+    function recountLater() {
+        if (!root.countsStale) {
+            root.countsStale = true
+            root.settleLater()
         }
-        return count
+    }
+    function recount() {
+        root.countsStale = false
+        const shown = root.shownRows()
+        root.rowCounts += root.rowsHolder.children.length
+        root.shownCount = shown.length
+        root.selectedShown = shown.filter(row => row.selected).length
+    }
+    // Has C++ run `settleNow` once, before the next frame, for everything asked until then.
+    function settleLater() {
+        root.fire("unsettled", undefined)
+    }
+    // Called by C++, before the rows place their cells: what the table derives from its rows as they now are.
+    function settleNow() {
+        root.settleColumns()
+        if (root.countsStale)
+            root.recount()
     }
     // Set by C++ (TableImpl::setRealizedWindow) for a table over a source, and for a table over `rows` at or above
     // its virtualization threshold: the contiguous range realized and the view's rows. totalRows stays -1 (its
@@ -358,6 +379,12 @@ MorphWidget {
     property var measuredIndices: []
     property real measuredSum: 0
     property int measuredRevision: 0
+    // The same heights summed by blocks, so a position is found without reading every height: a binary indexed tree of
+    // `size` nodes, a power of two or 0, where the node at `n` (from 1) holds the sum and the number of the measured
+    // heights of the rows `n - (n & -n)` up to `n`. A plain object no binding reads; `measuredRevision` tells of it.
+    readonly property var heightTree: ({size: 0, sums: [0], counts: [0]})
+    // Test-only: `heights` counts the nodes of that tree read.
+    readonly property var tally: ({heights: 0})
     // The row at the viewport's top and how far into it the viewport is, kept while the user scrolls and restored
     // after a measurement changes the content above the viewport, so the rows the user looks at stay where they are.
     property int anchorRow: 0
@@ -528,15 +555,14 @@ MorphWidget {
     property Component headerBackground: null
     readonly property Item headerBackgroundItem: headerBackgroundLoader.item as Item
     // A content or stretch column's widest-cell natural width (the cell's `widthFreeNatural` when it has one, else its
-    // `implicitWidth`), cached per column index; [] until seeded. A cell growing only raises its entry (no rescan
-    // needed); a cell shrinking, a row leaving, or a cell's/row's visibility changing can only be resolved by rescanning
-    // that column, since the cache does not know whether the row that set its current value is still there or still
-    // contributing. Reassigned (not mutated in place) whenever it changes, since a QML array notifies dependents only
-    // on reassignment.
+    // `implicitWidth`), cached per column index. A cell growing only raises its entry (no rescan needed); a cell
+    // shrinking, a row leaving, or a cell's or row's visibility changing can only be resolved by rescanning that column,
+    // since the cache does not know whether the row that set its current value is still there or still contributing.
+    // Reassigned (not mutated in place) when it changes, since a QML array notifies dependents only on reassignment.
+    // Written by `settleColumns` alone, never inside the `widths` binding that reads it, which would be a binding loop.
     property var columnCache: []
     // A stretch column's widest-cell least width, the narrowest its cells can be laid out without losing content (a
-    // cell's `shrinkWidth` within its natural width, else its natural width), cached and kept like `columnCache`. Both
-    // caches are written outside the `widths` binding, so no binding loop forms.
+    // cell's `shrinkWidth` within its natural width, else its natural width), cached and kept like `columnCache`.
     property var leastCache: []
     // Test-only: how many rows a full column rescan has visited, summed across every rescan. Not a public API.
     property int rowScans: 0
@@ -695,17 +721,13 @@ MorphWidget {
         return sum
     }
 
-    // The cached widest-cell width for column `index`; 0 until seeded. This must never write to `columnCache` --
-    // it is read from inside the `widths` binding's own evaluation, and a write there while that evaluation is in
-    // progress re-marks `widths` dirty and re-enters it, which previously looped (each newly-adopted row seeding
-    // the cache mid-read, over and over, as `body` filled up). Seeding and rescanning both happen eagerly, outside
-    // any binding evaluation: see `seedMissingColumns`, called from `onColumnsChanged` and from `TableImpl::adopted`
-    // (table.cpp) whenever a row arrives, so the cache is always already the right length before `widths` reads it.
+    // The cached widest-cell width for column `index`; 0 until it was scanned. Read from inside the evaluation of
+    // `widths`, so it never writes the cache.
     function cachedWidth(index: int): real {
         return index < root.columnCache.length ? root.columnCache[index] : 0
     }
 
-    // The cached widest-cell least width for stretch column `index`; 0 until seeded. Read-only, for the same reason.
+    // The cached widest-cell least width for stretch column `index`; 0 until it was scanned.
     function cachedLeast(index: int): real {
         return index < root.leastCache.length ? root.leastCache[index] : 0
     }
@@ -724,23 +746,8 @@ MorphWidget {
         return shrink !== undefined && shrink >= 0 ? Math.min(shrink, natural) : natural
     }
 
-    // Grows `columnCache` to cover every column, scanning any not-yet-cached content or stretch column once. Called only
-    // from outside a `widths` evaluation (onColumnsChanged, and C++ on each row adoption) -- never from `cachedWidth`.
-    // columnCache's own per-entry default is 0, set by rescanColumn's own padding, which is indistinguishable from
-    // a column whose widest cell really is 0 (an empty table) -- harmless here, since seeding an already-correct
-    // zero with the same scan just repeats the (cheap, currently-zero-row) work rather than skipping it wrongly.
-    function seedMissingColumns() {
-        if (root.sourceRows)
-            return
-        for (let i = 0; i < root.columns.length; ++i) {
-            if (root.columns[i].kind !== 1 && i >= root.columnCache.length)
-                root.rescanColumn(i)
-        }
-    }
-
-    // The widest natural and least widths of the shown cells in column `index`, scanning every row. Used only to seed
-    // or rescan the cache -- not read from a property binding, so it does not make `widths` a dependency of every
-    // cell's `implicitWidth`.
+    // The widest natural and least widths of the shown cells in column `index`, scanning every row. Never read from
+    // a property binding, which would make `widths` follow every cell's `implicitWidth`.
     function widestCell(index: int): var {
         let natural = 0
         let least = 0
@@ -760,38 +767,82 @@ MorphWidget {
         return {"natural": natural, "least": least}
     }
 
-    // Rescans column `index` from scratch and stores the result, reassigning the whole arrays so bindings on
-    // `columnCache` (through `widths`) are notified. Virtualized, the result only ever grows the caches: this is
-    // the one true chokepoint every shrink-capable caller (invalidateAllColumns, a cell's own visibleChanged
-    // handler in table.cpp, reportCell's own shrink branch below) ultimately goes through, so the monotonic
-    // rule from invalidateAllColumns' own comment is enforced here, not duplicated at each call site.
-    function rescanColumn(index: int) {
-        const column = root.columns[index]
-        if (!column || column.kind === 1 || root.sourceRows)
+    // What the next settle works the column widths out from: the columns to rescan, by index, the cells whose widths
+    // changed, with their columns, and whether the caches are of other columns. Plain values no binding reads.
+    property var staleColumns: new Set()
+    property var reportedCells: new Map()
+    property bool cachesReset: true
+
+    // Called by C++ when a cell of the column is shown or hidden, alone or with its row: becoming hidden may drop
+    // today's widest cell, becoming visible may introduce a wider one.
+    function columnStale(index: int) {
+        if (root.sourceRows)
             return
-        const scanned = root.widestCell(index)
-        if (column.kind === 2) {
-            const nextLeast = root.leastCache.slice()
-            while (nextLeast.length <= index)
-                nextLeast.push(0)
-            nextLeast[index] = root.virtualized ? Math.max(nextLeast[index], scanned.least) : scanned.least
-            root.leastCache = nextLeast
+        root.staleColumns.add(index)
+        root.settleLater()
+    }
+
+    // Brings the caches up to the rows as they are, once for every change since the last settle: a column that is stale
+    // or new is rescanned, at most once however many of its cells changed, and a cell that is wider than its column
+    // was raises the column without a scan. A cell that is narrower than its column was may have been the one that set
+    // it, so its column is rescanned.
+    //
+    // A row leaves a virtualized table just as much for being scrolled out of view as for a real removal, and nothing
+    // tells the two apart here. Shrinking then would narrow a content column when the row that set its maximum scrolls
+    // away and widen it again when it comes back -- visible jitter on every scroll. So a virtualized table's caches
+    // only grow, and a column stays wider than currently necessary after the row that justified it has scrolled away.
+    function settleColumns() {
+        const stale = root.staleColumns
+        const reported = root.reportedCells
+        root.staleColumns = new Set()
+        root.reportedCells = new Map()
+        if (root.sourceRows)
+            return
+        const reset = root.cachesReset
+        root.cachesReset = false
+        const natural = root.columns.map((column, index) => reset ? 0 : root.cachedWidth(index))
+        const least = root.columns.map((column, index) => reset ? 0 : root.cachedLeast(index))
+        const grown = new Map()
+        for (const [cell, index] of reported) {
+            const item = cell as Item
+            const column = root.columns[index]
+            if (!item || !item.visible || !column || stale.has(index) || cell.parent?.parent?.heading)
+                continue
+            const now = root.naturalOf(item)
+            const narrowest = column.kind === 2 ? root.leastOf(item, now) : 0
+            if (now < natural[index] || narrowest < least[index]) {
+                stale.add(index)
+                continue
+            }
+            const before = grown.get(index)
+            grown.set(index, {"natural": Math.max(now, before ? before.natural : 0),
+                                 "least": Math.max(narrowest, before ? before.least : 0)})
         }
-        const next = root.columnCache.slice()
-        while (next.length <= index)
-            next.push(0)
-        next[index] = root.virtualized ? Math.max(next[index], scanned.natural) : scanned.natural
-        root.columnCache = next
+        for (let i = 0; i < root.columns.length; ++i) {
+            if (root.columns[i].kind === 1)
+                continue
+            const scan = stale.has(i) || reset || i >= root.columnCache.length
+            const found = scan ? root.widestCell(i) : grown.get(i)
+            if (!found)
+                continue
+            const floor = !scan || root.virtualized
+            natural[i] = floor ? Math.max(natural[i], found.natural) : found.natural
+            if (root.columns[i].kind === 2)
+                least[i] = floor ? Math.max(least[i], found.least) : found.least
+        }
+        const differs = (now, before) => now.length !== before.length || now.some((width, i) => width !== before[i])
+        if (differs(least, root.leastCache))
+            root.leastCache = least
+        if (differs(natural, root.columnCache))
+            root.columnCache = natural
     }
 
     // Called by C++ (TableRowImpl::adopted, via the row's item, the same safe idiom `place` uses) and by a cell itself
-    // (`MorphWidget.reportMeasure`) when a cell's widths change: grows the column's cached widths on the spot when the
-    // new ones are larger (no rescan needed -- a cache can only grow correctly that way), otherwise rescans the column
-    // fully, since a shrink might have been the row that set today's maximum.
+    // (`MorphWidget.reportMeasure`) when a cell's widths change. In a table of its own rows the cell is measured with the
+    // next settle (`settleColumns`).
     //
-    // A report that arrives while a row is placing its cells is held until the placing is done: placing runs from the
-    // change notification of `widths`, and writing a cache that `widths` reads from inside that notification would
-    // make `widths` a binding loop.
+    // Over a source a report that arrives while a row is placing its cells is held until the placing is done: placing
+    // runs from the change of the widths the mount gives, and the mount answers a report with those.
     property int placing: 0
     property var deferredReports: []
     function flushReports() {
@@ -801,7 +852,7 @@ MorphWidget {
             root.reportCell(report[0], report[1])
     }
     function reportCell(index: int, cell: var) {
-        if (root.placing > 0) {
+        if (root.placing > 0 && root.sourceRows) {
             root.deferredReports.push([index, cell])
             Qt.callLater(root.flushReports)
             return
@@ -809,72 +860,28 @@ MorphWidget {
         const column = root.columns[index]
         if (!column || column.kind === 1 || !cell || !cell.visible || cell.parent?.parent?.heading)
             return
-        // Over a source the mount holds the widths: it learns what a cell asks for, and widens a content column to it
-        // and fits the stretch columns to the table. It keeps the largest it was told, so a width already told is not
-        // told again.
-        if (root.sourceRows) {
-            const pad = 2 * Theme.tableCellPaddingX
-            const natural = Math.ceil(root.naturalOf(cell) + pad)
-            const least = Math.ceil(root.leastOf(cell, root.naturalOf(cell)) + pad)
-            const told = root.toldWidths[index]
-            if (!told || natural > told.natural || least > told.least) {
-                root.toldWidths[index] = {"natural": Math.max(natural, told ? told.natural : 0),
-                                          "least": Math.max(least, told ? told.least : 0)}
-                root.fire("measured", {"column": index, "natural": natural, "least": least})
-            }
+        if (!root.sourceRows) {
+            root.reportedCells.set(cell, index)
+            root.settleLater()
             return
         }
-        const natural = root.naturalOf(cell)
-        const stretch = column.kind === 2
-        const least = stretch ? root.leastOf(cell, natural) : 0
-        const cachedNatural = root.cachedWidth(index)
-        const cachedLeast = root.cachedLeast(index)
-        if (natural < cachedNatural || (stretch && least < cachedLeast)) {
-            root.rescanColumn(index)
-            return
-        }
-        if (stretch && (index >= root.leastCache.length || least > cachedLeast)) {
-            const nextLeast = root.leastCache.slice()
-            while (nextLeast.length <= index)
-                nextLeast.push(0)
-            nextLeast[index] = least
-            root.leastCache = nextLeast
-        }
-        if (index >= root.columnCache.length || natural > cachedNatural) {
-            const next = root.columnCache.slice()
-            while (next.length <= index)
-                next.push(0)
-            next[index] = natural
-            root.columnCache = next
-        }
-    }
-
-    // Called by C++ (TableImpl::releasing, via the table's own item) when a row is leaving the table: a leaving
-    // row's cell may have held a column's current cached maximum, which only a rescan can confirm or correct.
-    // A single cell's own visibility flipping is handled more narrowly, by table.cpp rescanning only that cell's
-    // column (not every column) -- see TableRowImpl::adopted's own visibleChanged connection.
-    //
-    // A row "leaving" here fires just as much for an ordinary dewindow (scrolled out of view, not gone from the
-    // data) as for a real removal, and nothing tells the two apart at this call site -- which is exactly why
-    // rescanColumn itself, not this function, is where virtualized tables stop shrinking: without that, a content
-    // column's width would shrink back down whenever the row that set its current maximum dewindows, then grow
-    // again if a wider row scrolls back into view -- visible jitter on every scroll, not a one-time correction.
-    // The accepted cost of the monotonic rule is a column that stays wider than currently necessary after the row
-    // that justified it has scrolled away, preferred over that jitter.
-    function invalidateAllColumns() {
-        if (root.sourceRows)
-            return
-        for (let i = 0; i < root.columns.length; ++i) {
-            if (root.columns[i].kind !== 1)
-                root.rescanColumn(i)
+        // The mount holds the widths: it learns what a cell asks for, and widens a content column to it and fits the
+        // stretch columns to the table. It keeps the largest it was told, so a width already told is not told again.
+        const pad = 2 * Theme.tableCellPaddingX
+        const natural = Math.ceil(root.naturalOf(cell) + pad)
+        const least = Math.ceil(root.leastOf(cell, root.naturalOf(cell)) + pad)
+        const told = root.toldWidths[index]
+        if (!told || natural > told.natural || least > told.least) {
+            root.toldWidths[index] = {"natural": Math.max(natural, told ? told.natural : 0),
+                                      "least": Math.max(least, told ? told.least : 0)}
+            root.fire("measured", {"column": index, "natural": natural, "least": least})
         }
     }
 
     onColumnsChanged: {
-        root.columnCache = []
-        root.leastCache = []
+        root.cachesReset = true
         root.toldWidths = []
-        root.seedMissingColumns()
+        root.settleLater()
         root.scheduleHeaders()
     }
 
@@ -1320,9 +1327,9 @@ MorphWidget {
                         implicitWidth: indicator.implicitWidth + leftPadding + rightPadding
                         implicitHeight: indicator.implicitHeight + topPadding + bottomPadding
                         tristate: true
-                        enabled: root.shownRows().length > 0
+                        enabled: root.shownCount > 0
                         checkState: root.selectedShown === 0 ? Qt.Unchecked
-                                                             : root.selectedShown === root.shownRows().length
+                                                             : root.selectedShown === root.shownCount
                                                                ? Qt.Checked : Qt.PartiallyChecked
                         nextCheckState: function() {
                             return checkState
@@ -1709,10 +1716,12 @@ MorphWidget {
                 root.measuredIndices.push(at)
                 root.measuredSum += row.height
                 root.measured[at] = row.height
+                root.addHeight(at, row.height, 1)
                 changed = true
             } else if (Math.abs(known - row.height) > 0.01) {
                 root.measuredSum += row.height - known
                 root.measured[at] = row.height
+                root.addHeight(at, row.height - known, 0)
                 changed = true
             }
             ++at
@@ -1723,37 +1732,95 @@ MorphWidget {
         ++root.measuredRevision
         root.restoreAnchor()
         root.revealAgainLater()
+        // The realized range was worked out from the heights known then. A row measured before it settled, or one
+        // that settled to a new height, moves where the viewport ends, so the range is reported again from these.
+        Qt.callLater(root.reportVisibleRange)
+    }
+
+    // Adds to the height measured for view row `index`, and to the number of rows measured there.
+    function addHeight(index: int, height: real, count: int) {
+        const tree = root.heightTree
+        while (tree.size <= index) {
+            // Twice the size: every new node covers new rows alone, except the last, which covers every row there is.
+            const size = Math.max(1, 2 * tree.size)
+            while (tree.sums.length < size) {
+                tree.sums.push(0)
+                tree.counts.push(0)
+            }
+            tree.sums.push(tree.sums[tree.size])
+            tree.counts.push(tree.counts[tree.size])
+            tree.size = size
+        }
+        for (let node = index + 1; node <= tree.size; node += node & -node) {
+            tree.sums[node] += height
+            tree.counts[node] += count
+        }
+    }
+
+    // Walks the tree from its largest block down, taking each block that `takes(rows, top)` says to: `rows` is how many
+    // rows there are up to the block's end and `top` their height, the measured height of each row that has one and
+    // the estimate for the rest. Returns the last rows and top taken. Every position is worked out by this one walk,
+    // so equal positions are equal numbers.
+    function walkHeights(takes: var): var {
+        const tree = root.heightTree
+        const estimate = root.estimatedRowHeight
+        let rows = 0
+        let top = 0
+        let sum = 0
+        let known = 0
+        for (let step = tree.size; step >= 1; step /= 2) {
+            const node = rows + step
+            if (node > tree.size)
+                continue
+            ++root.tally.heights
+            const nextSum = sum + tree.sums[node]
+            const nextKnown = known + tree.counts[node]
+            const nextTop = nextSum + (node - nextKnown) * estimate
+            if (takes(node, nextTop)) {
+                rows = node
+                top = nextTop
+                sum = nextSum
+                known = nextKnown
+            }
+        }
+        return {"rows": rows, "top": top}
     }
 
     // The height of the first `count` rows in view order: the measured height of each that has one, the estimate for
     // the rest.
     function heightBefore(count: int): real {
         void root.measuredRevision
-        let sum = 0
-        let known = 0
-        for (const index of root.measuredIndices) {
-            if (index < count) {
-                sum += root.measured[index]
-                ++known
-            }
+        const found = root.walkHeights((rows, top) => rows <= count)
+        return found.top + Math.max(0, count - found.rows) * root.estimatedRowHeight
+    }
+
+    // The last view row whose top is at `y` or above it, or above it alone (`above`), and the position of its top; the
+    // first row when none is.
+    function lastRowFrom(y: real, above: bool): var {
+        const last = Math.max(0, root.totalRows - 1)
+        const starts = top => above ? top < y : top <= y
+        const found = root.walkHeights((rows, top) => rows <= last && starts(top))
+        let index = found.rows
+        let top = found.top
+        // Past the rows the tree covers each row has the estimate.
+        if (index === root.heightTree.size && root.estimatedRowHeight > 0) {
+            index = Math.max(index, Math.min(last, index + Math.floor((y - top) / root.estimatedRowHeight)))
+            // The quotient is rounded, so the row it names can be one off either way.
+            const topOf = row => found.top + (row - found.rows) * root.estimatedRowHeight
+            while (index < last && starts(topOf(index + 1)))
+                ++index
+            while (index > found.rows && !starts(topOf(index)))
+                --index
+            top = topOf(index)
         }
-        return sum + Math.max(0, count - known) * root.estimatedRowHeight
+        return {"index": index, "top": top}
     }
 
     // The view index of the row that covers vertical position `y` of the content, and the position of its top.
     function rowAt(y: real): var {
         if (!root.virtualized || y <= 0)
             return {"index": 0, "top": 0}
-        let low = 0
-        let high = Math.max(0, root.totalRows - 1)
-        while (low < high) {
-            const middle = Math.ceil((low + high) / 2)
-            if (root.heightBefore(middle) <= y)
-                low = middle
-            else
-                high = middle - 1
-        }
-        return {"index": low, "top": root.heightBefore(low)}
+        return root.lastRowFrom(y, false)
     }
 
     function anchorAt(y: real) {
@@ -1797,9 +1864,7 @@ MorphWidget {
         // realizing every row for that one pass would cost far more than the screen can ever display.
         const shown = root.Window.height > 0 ? Math.min(flick.height, root.Window.height) : flick.height
         const bottom = flick.contentY + shown
-        let last = first
-        while (last < root.totalRows && root.heightBefore(last) < bottom)
-            ++last
+        const last = Math.max(first, Math.min(root.totalRows, root.lastRowFrom(bottom, true).index + 1))
         root.fire("scroll", {
             "first": first,
             "count": Math.min(Math.max(1, last - first) + 1, Math.max(0, root.totalRows - first))

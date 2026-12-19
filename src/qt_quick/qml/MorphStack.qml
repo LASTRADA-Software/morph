@@ -41,6 +41,51 @@ MorphWidget {
     readonly property real stepLength: root.actionRow ? Theme.actionSpacing : Theme.spaceOf(root.gap)
     readonly property Item content: wrap ? free : layout
 
+    // Whether C++ runs `settleNow` for each `unsettled`, before the next frame; otherwise `Qt.callLater` does, as for a
+    // stack a host's own component declares.
+    property bool watched: false
+    signal unsettled
+
+    // Asks for `settleNow` once for everything that changes before it runs, never in the middle of a child's change.
+    function settleLater() {
+        if (root.watched)
+            root.unsettled()
+        else
+            Qt.callLater(root.settleNow)
+    }
+
+    // The children as the last settle found them. What the stack derives from its children reads these and not the
+    // layout's own list, which changes with each child adopted or released: a burst of them is then one evaluation.
+    property var members: []
+    function settleNow() {
+        const now = []
+        for (const child of root.content.children)
+            now.push(child)
+        if (now.length !== root.members.length || now.some((child, index) => child !== root.members[index]))
+            root.members = now
+        root.place()
+    }
+    // Children a component declares in place are there before any change is.
+    Component.onCompleted: {
+        if (root.content.children.length > 0)
+            root.settleLater()
+    }
+
+    // The shown children, in order.
+    readonly property var shownItems: {
+        root.tally.visits += root.members.length
+        return root.members.filter(object => (object as Item)?.visible ?? false)
+    }
+    // The shown children, counted as read.
+    function shownOnes(): var {
+        root.tally.visits += root.shownItems.length
+        return root.shownItems
+    }
+    // How many children the stack's bindings read and how many times `place` ran, for the tests that hold the cost of
+    // a change. A plain object, so a binding that counts does not depend on the count.
+    readonly property var tally: ({"visits": 0})
+    property int placePasses: 0
+
     // Under `between` the layout's spacing comes from the stack's length, so its implicit length along the axis would
     // feed that length back to a parent that sizes the stack from it, growing on every pass; the stack's own natural
     // length is the children's and the gaps' instead. The same holds while a child's width is a share of the stack's,
@@ -57,10 +102,12 @@ MorphWidget {
     // The widest a wrapping row's child ever needs: a wrapping row can be as narrow as that. A child that can be
     // narrower than its basis (a text that wraps, a stack of them) counts as that.
     readonly property real widestMinimum: {
+        if (!root.wrap)
+            return 0
         let widest = 0
-        for (let i = 0; i < free.children.length; ++i) {
-            const cell = free.children[i]
-            if (cell.visible)
+        for (const object of root.shownOnes()) {
+            const cell = object as Item
+            if (cell)
                 widest = Math.max(widest, root.minimumBasisOf(cell))
         }
         return widest
@@ -69,12 +116,14 @@ MorphWidget {
     // that does not wrap, its children side by side.
     shrinkWidth: 2 * root.insetX + (root.wrap ? root.widestMinimum : root.shrunkContent)
     readonly property real shrunkContent: {
+        if (root.wrap)
+            return 0
         let along = 0
         let across = 0
         let shown = 0
-        for (const object of layout.children) {
+        for (const object of root.shownOnes()) {
             const child = object as Item
-            if (!child || !child.visible)
+            if (!child)
                 continue
             const least = root.minimumBasisOf(child)
             along += least
@@ -89,18 +138,18 @@ MorphWidget {
     widthFreeNatural: {
         if (root.wrap)
             return -1
-        let given = false
+        // Asked before any implicit width is read: a stack without such a child then does not follow its children's
+        // widths here.
+        if (!root.shownOnes().some(object => ((object as MorphWidget)?.widthFreeNatural ?? -1) >= 0))
+            return -1
         let across = 0
-        for (const object of root.content.children) {
+        for (const object of root.shownOnes()) {
             const child = object as MorphWidget
-            if (!child || !child.visible)
+            if (!child)
                 continue
             const free = child.widthFreeNatural
-            given = given || free >= 0
             across = Math.max(across, free >= 0 ? free : child.implicitWidth)
         }
-        if (!given)
-            return -1
         return 2 * root.insetX + (root.axis === 1 ? root.naturalAlong(child => {
                                                         const free = (child as MorphWidget)?.widthFreeNatural ?? -1
                                                         return free >= 0 ? free : child.implicitWidth
@@ -117,9 +166,9 @@ MorphWidget {
     function overflowChild(): string {
         let found = ""
         let widest = root.haveWidth
-        for (const object of root.content.children) {
+        for (const object of root.shownOnes()) {
             const child = object as MorphWidget
-            if (!child || !child.visible)
+            if (!child)
                 continue
             const least = root.wrap ? root.minimumBasisOf(child) : child.Layout.minimumWidth
             if (least > widest) {
@@ -135,7 +184,7 @@ MorphWidget {
     Accessible.selected: root.selected
 
     onWidthChanged: place()
-    onWrapChanged: place()
+    onWrapChanged: settleLater()
     onGapChanged: place()
     onPaddingHChanged: place()
     onAlignChanged: place()
@@ -158,8 +207,10 @@ MorphWidget {
     // one, the layout keeps its natural length on the axis and packs the children at the start: given more, a layout
     // would hand the spare length to the gaps between them.
     readonly property bool stretchesAlong: {
-        for (const child of layout.children) {
-            if (root.stretchesIn(child) || (root.axis === 1 && child.visible && child.takesShare))
+        if (root.wrap)
+            return false
+        for (const child of root.shownOnes()) {
+            if (root.stretchesIn(child) || (root.axis === 1 && child?.visible && child.takesShare))
                 return true
         }
         return false
@@ -170,25 +221,25 @@ MorphWidget {
     readonly property bool packed: !root.stretchesAlong && root.justify !== 3
     readonly property bool between: !root.stretchesAlong && root.justify === 3
     // The shown children's lengths along the axis, as the layout sizes a child that does not stretch. A child that is
-    // a share of the stack's width counts at that share, where the spare length is divided.
-    readonly property var shownLengths: root.lengthsOf(true)
+    // a share of the stack's width counts at that share. Empty while `between` does not divide the spare length by them.
+    readonly property var shownLengths: root.between ? root.lengthsOf(true) : []
     // Whether a shown child along a row is a share of the row's width.
     readonly property bool hasShare: {
-        if (root.axis !== 1)
+        if (root.axis !== 1 || root.wrap)
             return false
-        for (const object of layout.children) {
+        for (const object of root.shownOnes()) {
             const child = object as MorphWidget
-            if (child && child.visible && child.widthKind === 3)
+            if (child && child.widthKind === 3)
                 return true
         }
         return false
     }
     function lengthsOf(useShare: bool): var {
         const lengths = []
-        for (const object of layout.children) {
-            // `children` is a list of QtObject; the Layout attached type needs an Item.
+        for (const object of root.shownOnes()) {
+            // The Layout attached type needs an Item.
             const child = object as Item
-            if (!child || !child.visible)
+            if (!child)
                 continue
             lengths.push(root.lengthOf(child, useShare))
         }
@@ -229,9 +280,13 @@ MorphWidget {
                                                                                : root.stepLength) +
                                       (root.divided && !root.wrap ? 1 : 0)
     // What the stack asks of its parent along the axis: the children's natural lengths and the gaps, where the
-    // stretching children together ask for what lets each hold its natural.
-    readonly property real naturalLength: root.naturalAlong(child => root.axis === 0 ? child.implicitHeight
-                                                                                        : child.implicitWidth)
+    // stretching children together ask for what lets each hold its natural. 0 while the layout's own implicit length
+    // is asked instead, so a stack of children that keep their own lengths does not follow each of them here.
+    readonly property real naturalLength: {
+        if (root.wrap || !(root.between || root.hasShare || root.stretchesAlong))
+            return 0
+        return root.naturalAlong(child => root.axis === 0 ? child.implicitHeight : child.implicitWidth)
+    }
 
     // The shown children's natural lengths along the axis, and the gaps: a child that does not stretch counts as
     // the layout sizes it, and the stretching children, which share what is left by weight, ask for
@@ -242,9 +297,9 @@ MorphWidget {
         let others = 0
         const stretching = []
         let shown = 0
-        for (const object of layout.children) {
+        for (const object of root.shownOnes()) {
             const child = object as Item
-            if (!child || !child.visible)
+            if (!child)
                 continue
             ++shown
             if (root.stretchesIn(child)) {
@@ -257,51 +312,48 @@ MorphWidget {
         return others + Shares.stretchNatural(stretching) + root.gapLength * Math.max(0, shown - 1)
     }
 
-    // The length each shown child along the axis has, aligned with the layout's children: -1 for a child that does not
-    // stretch, else its share. The stretching children share what the fixed, percent and content children and the
-    // gaps leave of the length inside the padding, by weight, from zero. A wrapping row has none.
-    readonly property var stretchShares: {
-        const shares = []
-        if (root.wrap)
-            return shares
-        const members = []
+    // The length each shown child along the axis has, aligned with `shownItems`: -1 for a child that does not stretch,
+    // else its share. The stretching children share what the fixed, percent and content children and the gaps leave
+    // of the length inside the padding, by weight, from zero. Empty while no child stretches, as in a wrapping row.
+    readonly property var stretchShares: root.shares.list
+    // The shares in order, and by child.
+    readonly property var shares: root.stretchesAlong ? root.computeShares() : root.noShares
+    readonly property var noShares: ({"list": [], "byChild": new Map()})
+    function computeShares(): var {
+        const list = []
+        const byChild = new Map()
+        const sharing = []
         const owners = []
         let used = 0
         let shown = 0
-        let index = 0
-        for (const object of layout.children) {
+        for (const object of root.shownOnes()) {
             const child = object as Item
-            shares.push(-1)
-            if (child && child.visible) {
-                ++shown
-                if (root.stretchesIn(child)) {
-                    members.push({"weight": root.weightIn(child), "minimum": root.leastOf(child),
-                                     "maximum": root.mostOf(child)})
-                    owners.push(index)
-                } else {
-                    used += root.lengthOf(child, true)
-                }
+            list.push(-1)
+            if (!child)
+                continue
+            ++shown
+            if (root.stretchesIn(child)) {
+                sharing.push({"weight": root.weightIn(child), "minimum": root.leastOf(child),
+                                 "maximum": root.mostOf(child)})
+                owners.push({"index": list.length - 1, "child": child})
+            } else {
+                used += root.lengthOf(child, true)
             }
-            ++index
         }
         const length = root.axis === 0 ? root.height - 2 * root.insetY : root.width - 2 * root.insetX
-        const given = Shares.shareByWeight(members, length - used - root.gapLength * Math.max(0, shown - 1))
-        for (let i = 0; i < owners.length; ++i)
-            shares[owners[i]] = given[i]
-        return shares
+        const given = Shares.shareByWeight(sharing, length - used - root.gapLength * Math.max(0, shown - 1))
+        for (let i = 0; i < owners.length; ++i) {
+            list[owners[i].index] = given[i]
+            byChild.set(owners[i].child, given[i])
+        }
+        return {"list": list, "byChild": byChild}
     }
     // The share of @p child along @p along (0 down a column, 1 along a row), or -1 when this stack does not size the
-    // child that way.
+    // child that way. Looked up, since every child asks.
     function shareOf(child: Item, along: int): real {
-        if (along !== root.axis)
+        if (along !== root.axis || !root.stretchesAlong)
             return -1
-        let index = 0
-        for (const object of layout.children) {
-            if (object === child)
-                return index < root.stretchShares.length ? root.stretchShares[index] : -1
-            ++index
-        }
-        return -1
+        return root.shares.byChild.get(child) ?? -1
     }
     readonly property real betweenSpacing: {
         const count = root.shownLengths.length
@@ -320,9 +372,9 @@ MorphWidget {
             return 0
         const space = root.stepLength
         let natural = 0
-        for (let i = 0; i < free.children.length; ++i) {
-            const cell = free.children[i]
-            if (!cell.visible)
+        for (const object of root.shownOnes()) {
+            const cell = object as Item
+            if (!cell)
                 continue
             if (natural > 0 && root.naturalBasisOf(cell) > 0)
                 natural += space
@@ -392,11 +444,12 @@ MorphWidget {
     // does not fit after those already on the line (a line holds one child at least, and a child with no basis takes
     // no gap and never starts a line). On a line the stretch children share the spare width by weight, each stopping
     // at its maximum; a line without one places it by `justify`. A line is as tall as its tallest child, which the
-    // row's `align`, or the child's own, places down it; lines are a gap apart. C++ calls it again whenever a
-    // child's implicit size or visibility changes.
+    // row's `align`, or the child's own, places down it; lines are a gap apart. C++ asks for it again whenever
+    // a child's implicit size, visibility or order changes.
     function place() {
         if (!root.wrap)
             return
+        ++root.placePasses
         const space = root.stepLength
         const lineWidth = root.width - 2 * root.insetX
         const cells = []
@@ -490,17 +543,6 @@ MorphWidget {
         free.implicitHeight = y
     }
 
-    // The shown children, in order: what the rules sit between.
-    readonly property var shownItems: {
-        const items = []
-        for (const object of layout.children) {
-            const child = object as Item
-            if (child && child.visible)
-                items.push(child)
-        }
-        return items
-    }
-
     // The selection's bar: 3 px at the leading edge down the whole height, over the surface's background (z -1) and
     // under the children, with the surface's own leading corners.
     Rectangle {
@@ -542,7 +584,7 @@ MorphWidget {
         anchors.topMargin: root.insetY
         anchors.bottomMargin: root.insetY
         visible: root.wrap
-        onChildrenChanged: root.place()
+        onChildrenChanged: root.settleLater()
     }
 
     GridLayout {
@@ -550,6 +592,7 @@ MorphWidget {
         // What a bleeding child reaches past: the stack's horizontal padding, and the container's it passes on.
         readonly property real childBleedInset: root.insetX + (root.passesBleed ? root.bleedInset : 0)
         visible: !root.wrap
+        onChildrenChanged: root.settleLater()
         x: root.insetX + (root.axis === 1 && root.packed ? root.leadOf(root.width - 2 * root.insetX - width) : 0)
         y: root.insetY + (root.axis === 0 && root.packed ? root.leadOf(root.height - 2 * root.insetY - height) : 0)
         width: root.axis === 1 && root.packed ? implicitWidth : root.width - 2 * root.insetX
