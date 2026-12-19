@@ -103,6 +103,7 @@ set(MORPH_CORE_TEST_SOURCES
     test_cov_c_effects.cpp
     test_cov_c_observability.cpp
     test_executor_extra.cpp
+    test_task_queue.cpp
     test_strand.cpp
     test_completion.cpp
     test_completion_extra.cpp

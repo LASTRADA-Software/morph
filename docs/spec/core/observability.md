@@ -181,17 +181,42 @@ output, and must compile without it.
 
 ## Thread safety
 
-Metrics and tracing each have their own mutex (`metricMtx`, `traceMtx`) guarding
-*installation and retrieval* of their sink, plus their own lock-free
-`std::atomic<bool>` enabled flag (`metricsOn`, `traceOn`), independent of each
-other and of `morph::log`'s state — installing a metric sink never contends with
-logging or tracing.
+Metrics and tracing each have a `detail::SinkSlot` of their own, independent of
+each other and of `morph::log`'s state — installing a metric sink never contends
+with logging or tracing. `setMetricSink` and `setTraceSink` may be called from
+any thread at any time, from inside a sink included.
 
-**A sink is never invoked while the mutex is held, and never allowed to throw.**
-Each sink is stored behind a `std::shared_ptr`, so an emitter takes a
-reference-count copy under the lock, releases it, and only then calls the sink,
-inside a `catch (...)`. Both properties are load-bearing, because a sink is host
-code called from the framework's hot paths:
+**How an emit reaches the sink.** A slot holds the sink 16 times (`kShards`).
+Each shard has its own mutex and its own reference-counted holder; all holders
+share the one sink object. A thread is given a shard when it first emits, in
+turn, and keeps it. An emit checks the slot's lock-free "enabled" flag, takes its
+shard's lock, copies the counted reference, releases the lock and calls the sink.
+Threads on different shards must not write a common cache line on this path, so
+models whose strands run at once do not wait for each other's metrics. With more
+than 16 emitting threads some of them share a shard.
+
+**Installing** allocates all 16 holders, then swaps them in shard by shard, one
+installer at a time. If an allocation throws, the old sink must stay in place
+everywhere. Once the call has returned, every emit that starts afterwards must
+reach the new sink; an emit that runs during the call reaches the old one or the
+new one. A span may therefore begin in one sink and end in another, or in none.
+
+**When a replaced sink is destroyed.** As soon as the call that replaced it has
+swapped it out of every shard *and* the last emit that is inside it has returned,
+whichever is later. The thread that does the later of the two destroys it:
+
+- no emit is inside: `setMetricSink` / `setTraceSink` destroys it before it returns;
+- an emit is inside: that emit's thread destroys it after the sink has returned.
+  The setter does not wait, so a sink may replace itself.
+
+It is never destroyed while a thread is inside it, never with a lock of the slot
+held (so its destructor may emit or install), and it is not kept for a thread that
+emitted once and is idle now. A host that toggles its sink therefore holds one at
+a time. The last sink lives until the process-wide state is destroyed at exit.
+
+**A sink is never invoked while a mutex is held, and never allowed to throw.**
+The call happens inside a `catch (...)`. Both properties are load-bearing, because
+a sink is host code called from the framework's hot paths:
 
 - **Outside the lock.** `std::mutex` is not recursive, so a sink that emits a
   metric of its own — or reinstalls itself via `setMetricSink` — would deadlock
@@ -222,6 +247,26 @@ strand-posted tasks capture a copy of the `shared_ptr`, never `this`, so the
 counter stays valid even if the backend is destroyed while a task is still
 queued or running (see [backend.md](backend.md)'s Lifetime & ownership).
 
+### What reaching a sink costs
+
+The emits of one successful local call (a span and three metrics) to sinks that
+do nothing, in nanoseconds of the emitting thread, and strand tasks per second
+around the same emits and 1 us of work. Median of 7 runs, clang 19 `-O2`, WSL2 on a
+32-thread x86-64 desktop that was also running other builds. "One mutex" is a
+single lock and a single reference count for the whole process.
+
+| Threads | Emits: one mutex | Emits: 16 shards | Tasks/s without sinks | with sinks: one mutex | with sinks: 16 shards |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 124 ns | 122 ns | 0.89 M | 0.81 M | 0.81 M |
+| 2 | 814 ns | 130 ns | 1.65 M | 1.29 M | 1.56 M |
+| 4 | 1732 ns | 135 ns | 2.4 M | 1.39 M | 2.2 M |
+| 8 | 4522 ns | 159 ns | (limited by the strands' own lock) | | |
+
+With one call in flight a call's emits take the same time as with one mutex,
+an uncontended lock and reference count five times. Counted by Callgrind, they
+are 588 instructions against 555, from the shard lookup; with no sink installed
+an emit is still one relaxed load.
+
 ## API reference
 
 ### `Metric`
@@ -241,7 +286,7 @@ queued or running (see [backend.md](backend.md)'s Lifetime & ownership).
 | Symbol | Signature | Notes |
 |---|---|---|
 | `MetricSink` | `using MetricSink = std::function<void(const MetricEvent&)>` | Sink type. |
-| `setMetricSink` | `void setMetricSink(MetricSink)` | Thread-safe (mutex-guarded swap). `nullptr` disables metrics. Refused at compile time when observability is compiled out. |
+| `setMetricSink` | `void setMetricSink(MetricSink)` | Thread-safe. `nullptr` disables metrics. See [Thread safety](#thread-safety) for when the replaced sink is destroyed. Refused at compile time when observability is compiled out. |
 | `metricsEnabled` | `[[nodiscard]] bool metricsEnabled() noexcept` | Lock-free hot-path check (relaxed atomic load). `constexpr false` when observability is compiled out. |
 
 ### `SpanId` / `TraceSink`
@@ -269,7 +314,8 @@ See [backend.md](backend.md)'s `RemoteServer` API reference table.
 
 | Symbol | Signature | Notes |
 |---|---|---|
-| `detail::ObserveState` | struct | Process-wide singleton holding both sinks, their mutexes, and their enabled atomics. |
+| `detail::ObserveState` | struct | Process-wide singleton: a `SinkSlot` for metrics and one for tracing. |
+| `detail::SinkSlot<Sink>` | class template | One replaceable sink in 16 shards: `install(shared_ptr)`, `acquire()` (a counted reference, or null with no sink), `enabled()`. |
 | `detail::observeState` | `ObserveState& observeState()` | Meyers singleton accessor. |
 | `detail::emitMetric` | `void emitMetric(Metric, double, std::span<const std::pair<std::string_view, std::string_view>> tags = {})` | Framework-internal emit entry point; no-op (one atomic load) if no sink installed. |
 | `detail::beginSpan` | `[[nodiscard]] SpanId beginSpan(std::string_view, std::string_view, std::string_view)` | Framework-internal; returns `0` if tracing disabled. |
@@ -281,7 +327,8 @@ See [backend.md](backend.md)'s `RemoteServer` API reference table.
 | Decision | Choice | Why |
 |---|---|---|
 | API surface | Mirrors `morph::log` exactly: public config functions + internal `detail::` emit helpers | Consistency with the framework's one existing observability seam; engineers who know `morph::log` already know this API's shape. |
-| Two independent sinks (metric, trace), each with its own mutex/atomic | No shared state between them | Installing/using one never contends with the other; matches the fact that they observe different things (numbers vs. spans) and can be wired to entirely different backends. |
+| Two independent sinks (metric, trace), each with its own slot | No shared state between them | Installing/using one never contends with the other; matches the fact that they observe different things (numbers vs. spans) and can be wired to entirely different backends. |
+| Sink held once per shard | 16 locks and 16 reference counts for one sink, a thread keeps to one | An emit must write somewhere to keep the sink alive during the call. A single lock and count are two cache lines that every strand writes. Reading the sink through a bare atomic pointer writes nothing, but then a replaced sink can never be freed safely; hazard pointers or epochs would free it at an unknown later time, with the host's captures in it. |
 | `registerCount`/`deregisterCount` count every call, not just successes | Counts attempts | Gives an accurate load/rate signal on that path (an unauthorized or malformed register still costs the server work); `executeErrors` is the separate counter for outcome-scoped failure signal on the execute path. |
 | `RemoteServer`'s in-flight metric reuses the in-flight count | No second counter added | `LimitPolicy::maxInFlightExecutes` already needs an in-flight count with exactly this admit/complete lifecycle; a parallel one for the metric alone would have to be kept in lockstep for no benefit. `health()`'s `inFlight` field reads the same count. |
 | `LocalBackend`'s in-flight counter lives in the shared run state, held by `shared_ptr`, not a plain atomic member | Avoids capturing `this` in a strand-posted lambda, and one `shared_ptr` copy per run covers it and the cancel record | `LocalBackend`'s existing strand tasks already avoid `this` captures for lifetime safety (see Limitations); the counter follows the same rule rather than becoming a new dangling-pointer risk. `RemoteServer`'s equivalent count is a plain member of its server-strand state, reached through tasks that capture `self = shared_from_this()`, keeping the whole object alive. |

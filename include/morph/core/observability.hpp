@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -90,28 +92,112 @@ struct TraceSink {
 
 namespace detail {
 
-/// @brief Process-wide observability state: the metric sink and the trace
-///        sink, each with its own mutex and lock-free "enabled" atomic —
-///        mirrors `morph::log::detail::LogState` (`logger.hpp`).
-struct ObserveState {
-    /// @brief Metric sink, guarded by `metricMtx`. Default: none (no-op).
-    ///
-    /// Held behind a `shared_ptr` so an emitter can take a cheap reference-count
-    /// copy under the lock and then *release the lock before invoking it* — see
-    /// `emitMetric` for why calling a host sink under the mutex is not safe.
-    std::shared_ptr<const MetricSink> metricSink;
-    /// @brief Lock-free "is a metric sink installed?" flag, read by
-    ///        `emitMetric` before constructing any `MetricEvent`.
-    std::atomic<bool> metricsOn{false};
-    /// @brief Guards installation and retrieval of `metricSink` — not its invocation.
-    std::mutex metricMtx;
+/// @brief One replaceable sink that many threads reach at once.
+///
+/// Every emit has to make sure that the sink it calls is not destroyed
+/// meanwhile, so it must write somewhere: a lock and a reference count. With one
+/// of each, all emitting threads write the same two cache lines, and a model's
+/// strand waits for every other model's metrics. So the sink is held
+/// `kShards` times, each with a lock and a reference count of its own, and a
+/// thread uses one of them for as long as it lives. The holders share one sink
+/// object.
+///
+/// Installing goes through all shards, so it is the slow side: hosts do it at
+/// startup, and emitting is the hot path.
+/// @tparam Sink The sink type, `MetricSink` or `TraceSink`.
+template <typename Sink>
+class SinkSlot {
+public:
+    /// How many independent holders of the sink there are. Threads are spread
+    /// over them in turn, so up to this many threads emit without sharing a
+    /// cache line.
+    static constexpr std::size_t kShards = 16;
 
-    /// @brief Trace sink, guarded by `traceMtx`. Default: none (no-op).
-    std::shared_ptr<const TraceSink> traceSink;
-    /// @brief Lock-free "is a (complete) trace sink installed?" flag.
-    std::atomic<bool> traceOn{false};
-    /// @brief Guards installation and retrieval of `traceSink` — not its invocation.
-    std::mutex traceMtx;
+    /// @brief Replaces the sink; a null @p sink removes it.
+    ///
+    /// When this returns, every emit that starts afterwards reaches @p sink. An
+    /// emit that runs at the same time reaches either. The replaced sink is
+    /// released after every lock is, so its destructor may emit or install.
+    /// @param sink The new sink, or null.
+    void install(std::shared_ptr<const Sink> const& sink) {
+        // Declared before the lock: what it receives is destroyed after the lock is released.
+        std::array<std::shared_ptr<const Sink>, kShards> held;
+        bool const enabled = sink != nullptr;
+        if (enabled) {
+            // All allocated before the first shard changes, so a throw leaves the old sink in place.
+            for (auto& share : held) {
+                auto holder = std::make_shared<const Holder>(Holder{.sink = sink, .pad = {}});
+                auto const* const target = holder->sink.get();
+                share = std::shared_ptr<const Sink>{std::move(holder), target};
+            }
+        }
+        // One installer at a time, or two could each win some of the shards.
+        std::scoped_lock const installing{_installMtx};
+        for (std::size_t i = 0; i < kShards; ++i) {
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index, cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): i < kShards
+            auto& shard = _shards[i];
+            std::scoped_lock const lock{shard.mtx};
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index, cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): i < kShards
+            shard.sink.swap(held[i]);
+        }
+        _enabled.store(enabled, std::memory_order_relaxed);
+    }
+
+    /// @brief The installed sink, kept alive for as long as the result is held.
+    ///
+    /// One relaxed load, and nothing written, when no sink is installed.
+    /// @return The sink, or null when there is none.
+    [[nodiscard]] std::shared_ptr<const Sink> acquire() const {
+        if (!enabled()) {
+            return nullptr;
+        }
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index, cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): the index is taken modulo kShards
+        auto const& shard = _shards[shardOfThisThread()];
+        std::scoped_lock const lock{shard.mtx};
+        return shard.sink;
+    }
+
+    /// @brief Whether a sink is installed: one relaxed load.
+    /// @return `true` if so.
+    [[nodiscard]] bool enabled() const noexcept { return _enabled.load(std::memory_order_relaxed); }
+
+private:
+    static constexpr std::size_t kCacheLine = 64;
+
+    // What one shard's reference count belongs to. The padding keeps two counts off one cache line when the holders
+    // are allocated side by side.
+    struct Holder {
+        std::shared_ptr<const Sink> sink;
+        std::array<std::byte, kCacheLine> pad;
+    };
+
+    struct Shard {
+        mutable std::mutex mtx;
+        std::shared_ptr<const Sink> sink;
+        std::array<std::byte, kCacheLine> pad{};
+    };
+
+    // Threads take the shards in turn. A hash of the thread's id could put two busy threads on one shard while others
+    // stay unused.
+    static std::size_t shardOfThisThread() noexcept {
+        static std::atomic<std::size_t> next{0};
+        thread_local std::size_t const mine = next.fetch_add(1, std::memory_order_relaxed) % kShards;
+        return mine;
+    }
+
+    std::array<Shard, kShards> _shards;
+    std::atomic<bool> _enabled{false};
+    std::mutex _installMtx;
+};
+
+/// @brief Process-wide observability state: the metric sink and the trace
+///        sink, independent of each other and of `morph::log`'s state.
+struct ObserveState {
+    /// @brief The metric sink. Default: none.
+    SinkSlot<MetricSink> metrics;
+    /// @brief The trace sink. Default: none. Installed only with both of its
+    ///        callbacks set.
+    SinkSlot<TraceSink> trace;
 };
 
 /// @brief Returns the process-wide `ObserveState` singleton (Meyers singleton,
@@ -127,9 +213,10 @@ MORPH_API ObserveState& observeState();
 ///
 /// - **Outside the lock.** `std::mutex` is not recursive, so a sink that emits a
 ///   metric of its own, or reinstalls itself via `setMetricSink`, would deadlock
-///   against the very mutex its caller holds. The sink is copied out (a
-///   reference-count bump, not a `std::function` copy) and the lock released
-///   before the call.
+///   against the very mutex its caller holds. `SinkSlot::acquire` hands out a
+///   counted reference (not a copy of the `std::function`) and releases its lock
+///   before the call. The reference is also what keeps a sink that is replaced
+///   during the call alive until the call returns.
 /// - **Inside `catch (...)`.** A throwing sink must not escape into the
 ///   framework. `LocalBackend::execute` brackets each dispatch with `beginSpan`
 ///   / `emitMetric` / `endSpan` and settles the caller's `Completion` *after*
@@ -149,16 +236,14 @@ MORPH_API ObserveState& observeState();
 /// @param tags   Dimensions for this observation; empty by default.
 inline void emitMetric(Metric metric, double value,
                        std::span<const std::pair<std::string_view, std::string_view>> tags = {}) {
-    auto& state = observeState();
-    if (!state.metricsOn.load(std::memory_order_relaxed)) {
+    auto const& slot = observeState().metrics;
+    // Checked here as well as in `acquire`, so that without a sink nothing but this load is left in the caller.
+    if (!slot.enabled()) {
         return;
     }
-    std::shared_ptr<const MetricSink> sink;
-    {
-        std::scoped_lock const lock{state.metricMtx};
-        sink = state.metricSink;
-    }
-    if (!sink || !*sink) {
+    // Null only when the sink is removed between the two reads.
+    auto const sink = slot.acquire();
+    if (!sink) {
         return;
     }
     try {
@@ -176,16 +261,13 @@ inline void emitMetric(Metric metric, double value,
 /// @return A `SpanId` to pass to `endSpan`, or `0` if tracing is disabled.
 [[nodiscard]] inline SpanId beginSpan(std::string_view requestId, std::string_view modelType,
                                       std::string_view actionType) {
-    auto& state = observeState();
-    if (!state.traceOn.load(std::memory_order_relaxed)) {
+    auto const& slot = observeState().trace;
+    // As in `emitMetric`.
+    if (!slot.enabled()) {
         return SpanId{0};
     }
-    std::shared_ptr<const TraceSink> sink;
-    {
-        std::scoped_lock const lock{state.traceMtx};
-        sink = state.traceSink;
-    }
-    if (!sink || !sink->beginSpan) {
+    auto const sink = slot.acquire();
+    if (!sink) {
         return SpanId{0};
     }
     // Invoked outside the lock and inside catch(...) for the same two reasons
@@ -207,13 +289,8 @@ inline void endSpan(SpanId id, bool ok) {
     if (id == 0) {
         return;
     }
-    auto& state = observeState();
-    std::shared_ptr<const TraceSink> sink;
-    {
-        std::scoped_lock const lock{state.traceMtx};
-        sink = state.traceSink;
-    }
-    if (!sink || !sink->endSpan) {
+    auto const sink = observeState().trace.acquire();
+    if (!sink) {
         return;
     }
     // Outside the lock, inside catch(...) — see `emitMetric`.
@@ -254,23 +331,25 @@ inline void endSpan(SpanId /*id*/, bool /*ok*/) noexcept {}
 
 /// @brief Installs the process-wide metric sink.
 ///
-/// Thread-safe (mutex-guarded swap), exactly like `morph::log::setLogger`. Pass
-/// `nullptr` (or a default-constructed `MetricSink`) to disable metrics again.
+/// Thread-safe, and callable from inside a sink. Pass `nullptr` (or a
+/// default-constructed `MetricSink`) to disable metrics again.
+///
+/// The replaced sink is destroyed once this call has taken it out of use and the
+/// last call into it has returned, whichever is later, on the thread that does
+/// the later of the two and with no lock held. A thread that has not emitted
+/// since does not keep it alive.
 /// @param sink New sink, or an empty `MetricSink` to disable.
 inline void setMetricSink(MetricSink sink) {
-    auto& state = detail::observeState();
-    bool const enabled = static_cast<bool>(sink);
-    auto held = std::make_shared<const MetricSink>(std::move(sink));
-    std::scoped_lock const lock{state.metricMtx};
-    state.metricSink = std::move(held);
-    state.metricsOn.store(enabled, std::memory_order_relaxed);
+    std::shared_ptr<const MetricSink> held;
+    if (sink) {
+        held = std::make_shared<MetricSink>(std::move(sink));
+    }
+    detail::observeState().metrics.install(held);
 }
 
 /// @brief Lock-free "is a metric sink installed?" check for the hot path.
 /// @return `true` if a non-null sink is currently installed.
-[[nodiscard]] inline bool metricsEnabled() noexcept {
-    return detail::observeState().metricsOn.load(std::memory_order_relaxed);
-}
+[[nodiscard]] inline bool metricsEnabled() noexcept { return detail::observeState().metrics.enabled(); }
 
 #else  // MORPH_OBSERVABILITY_DISABLED
 
@@ -295,19 +374,20 @@ void setMetricSink(Sink /*sink*/) {
 
 /// @brief Installs the process-wide trace sink.
 ///
-/// Thread-safe (mutex-guarded swap). Both `TraceSink::beginSpan` and
+/// Thread-safe, and callable from inside a sink. Both `TraceSink::beginSpan` and
 /// `TraceSink::endSpan` must be set for tracing to take effect — a sink with
 /// only one of the two behaves as if no sink were installed (`detail::beginSpan`
 /// keeps returning the `0` sentinel). Pass a default-constructed `TraceSink{}`
-/// to disable tracing again.
+/// to disable tracing again. The replaced sink is destroyed as `setMetricSink`
+/// describes.
 /// @param sink New trace sink, or `TraceSink{}` to disable.
 inline void setTraceSink(TraceSink sink) {
-    auto& state = detail::observeState();
-    bool const enabled = static_cast<bool>(sink.beginSpan) && static_cast<bool>(sink.endSpan);
-    auto held = std::make_shared<const TraceSink>(std::move(sink));
-    std::scoped_lock const lock{state.traceMtx};
-    state.traceSink = std::move(held);
-    state.traceOn.store(enabled, std::memory_order_relaxed);
+    bool const complete = static_cast<bool>(sink.beginSpan) && static_cast<bool>(sink.endSpan);
+    std::shared_ptr<const TraceSink> held;
+    if (complete) {
+        held = std::make_shared<TraceSink>(std::move(sink));
+    }
+    detail::observeState().trace.install(held);
 }
 
 // ── Scoped override (test fixture) ────────────────────────────────────────────
@@ -325,18 +405,12 @@ class ScopedObserveOverride {
 public:
     /// @brief Snapshots the current metric and trace sinks without changing them.
     ScopedObserveOverride() {
-        auto& state = detail::observeState();
-        {
-            std::scoped_lock const lock{state.metricMtx};
-            if (state.metricSink) {
-                _savedMetricSink = *state.metricSink;
-            }
+        auto const& state = detail::observeState();
+        if (auto const metrics = state.metrics.acquire()) {
+            _savedMetricSink = *metrics;
         }
-        {
-            std::scoped_lock const lock{state.traceMtx};
-            if (state.traceSink) {
-                _savedTraceSink = *state.traceSink;
-            }
+        if (auto const trace = state.trace.acquire()) {
+            _savedTraceSink = *trace;
         }
     }
 

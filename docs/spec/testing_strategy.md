@@ -466,6 +466,19 @@ measured: ...`) and exits with 77, which the test registers as
 always: there the counter is not read at all, and the Linux-specific headers
 and system call are compiled out, so the target still builds.
 
+`--with-sink` installs a metric and a trace sink that do nothing and counts the
+same calls again: what observability costs a call before the host's own sink
+code. It is a measurement; the budget applies to the calls without sinks.
+
+### Reaching a sink from many threads (`core/bench_observe.cpp`, target `morph_bench_observe`)
+
+The emits of one local call, made by 1, 2, 4 and 8 threads at once to sinks that
+do nothing, and the rate of strand tasks around the same emits with and without
+sinks. A measurement, not a gate: the property behind it, that threads do not
+share a lock or a reference count on their way to a sink, is checked by a unit
+test. [observability.md](core/observability.md#what-reaching-a-sink-costs) has the
+figures.
+
 ### Handler teardown scaling (`bench_handler_teardown.cpp`, target `morph_bench_teardown`)
 
 Destroying one `BridgeHandler` costs the same whether the bridge holds ten
@@ -509,9 +522,26 @@ so no ceiling holds from one runner to the next, and a ceiling loose enough to
 hold would catch nothing. It exits non-zero only on a gross fault, which is
 machine-independent: every posted task must complete exactly once, counted, and
 within two minutes. Empty bodies measure contention on the pool's queue and the
-strand's bookkeeping, not parallel work, so their rate falling as threads are
-added is expected; the 1 µs and 5 µs rows show how much work per task the
+strand's bookkeeping, not parallel work, so their rate does not grow with the
+threads, and the strands' rate falls; the 1 µs and 5 µs rows show how much work per task the
 strand layer needs before threads pay.
+
+### Pool contention (`core/bench_pool_contention.cpp`, target `morph_bench_pool`)
+
+`ThreadPoolExecutor` alone, with as many producer threads as workers and with one
+producer feeding every worker, for 1, 2, 4 and 8 workers and three task bodies:
+empty, about 1 us and about 5 us. It reports tasks per second and, where the
+system counts them, voluntary context switches per task: how often a thread gave
+up its core to wait.
+
+**The switch count is a gate, the rate is not.** `bench.pool_switches` passes
+`--max-switches` from the cache variable `MORPH_POOL_MAX_SWITCHES` (default 0.05,
+0 disables) and checks the empty-body rows with 8 workers. Posting and taking a
+task use no lock, so the figure is the wakes with which the workers start: 0.0002
+to 0.0005 with 8 producers and 0.007 to 0.02 with one, in Debug and Release, on
+32 cores and on 4. A pool whose workers share one mutex reads 0.12 to 0.92 there
+and fails. Windows does not count voluntary switches per process; the case is
+then skipped (exit code 77), not passed.
 
 ## Concurrent-user benchmark (`scripts/scenario/bench_bookmarks.py`)
 

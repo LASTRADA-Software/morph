@@ -9,6 +9,7 @@
 #include <core/async/ParkedWork.hpp>
 #include <coroutine>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <morph/export.hpp>
@@ -18,17 +19,8 @@
 #include <thread>
 #include <vector>
 
-// `#elifdef` is C++23 preprocessor syntax that nothing else in the tree relies on, so these chains keep `#elif
-// defined`.
-// NOLINTBEGIN(readability-use-concise-preprocessor-directives)
-#if defined(_M_X64) || defined(_M_IX86) || defined(__x86_64__) || defined(__i386__)
-#include <immintrin.h>
-#elif defined(_M_ARM64)
-#include <intrin.h>
-#endif
-// NOLINTEND(readability-use-concise-preprocessor-directives)
-
 #include "../attributes.hpp"
+#include "detail/task_queue.hpp"
 #include "logger.hpp"
 #include "profiler.hpp"
 
@@ -37,27 +29,6 @@ namespace morph::exec {
 struct IExecutor;
 
 namespace detail {
-
-/// @brief Tells the CPU the calling thread is in a spin-wait loop.
-///
-/// A relax hint, not `std::this_thread::yield()`: the hint stays in user space,
-/// and avoiding the system call is the reason to spin at all. It lowers the
-/// loop's power draw and, on a core shared by two hardware threads, hands the
-/// sibling the pipeline. Architectures without a known hint make this a no-op;
-/// the loops that call it are bounded by elapsed time, not by a count of calls,
-/// so the hint's cost (about 10 cycles on some CPUs, 140 on others) changes how
-/// often the clock is read and not how long the loop runs.
-inline void cpuRelax() noexcept {
-// NOLINTBEGIN(readability-use-concise-preprocessor-directives): see the include chain above.
-#if defined(_M_X64) || defined(_M_IX86) || defined(__x86_64__) || defined(__i386__)
-    _mm_pause();
-#elif defined(_M_ARM64)
-    __yield();
-#elif defined(__aarch64__)
-    asm volatile("yield" ::: "memory");
-#endif
-    // NOLINTEND(readability-use-concise-preprocessor-directives)
-}
 
 /// @brief A `core::async::IExecutor` over a morph executor: how a core-cpp
 ///        strand's pump, and an `ExecutorScope`, reach a thread pool, a
@@ -202,22 +173,44 @@ struct PoolOptions {
     /// disables spinning.
     std::size_t maxSpinners = 1;
 
-    /// Test seam: called on a worker after its spin ends and before it takes
-    /// the pool's lock, the window in which a `post()` sees that worker as
-    /// spinning and does not notify. Leave empty outside tests.
+    /// Test seam: called on a worker after its spin ends and while it still
+    /// counts as spinning, the window in which a `post()` expects that worker
+    /// to take the task and does not notify. Leave empty outside tests.
     std::function<void()> afterSpin;
 };
 
 /// @brief Multi-threaded executor backed by a fixed-size thread pool.
 ///
-/// Tasks are placed in a FIFO queue and consumed by worker threads.
-/// Exceptions thrown by tasks are caught and logged via `morph::log` (they do
-/// not propagate out of the worker or abort sibling tasks).
-/// The destructor blocks until all worker threads have exited.
+/// Tasks are placed in an unbounded FIFO queue (`detail::TaskQueue`) and
+/// consumed by worker threads. Exceptions thrown by tasks are caught and logged
+/// via `morph::log` (they do not propagate out of the worker or abort sibling
+/// tasks). The destructor blocks until all worker threads have exited.
 ///
-/// An idle worker spins briefly before it sleeps (see `PoolOptions`), and
-/// `post()` wakes a sleeping worker only when no spinning worker will take the
-/// task.
+/// Posting and taking a task use no lock. An idle worker spins briefly before
+/// it sleeps (see `PoolOptions`), and `post()` wakes a sleeping worker only
+/// when more tasks are queued than workers are spinning. Workers are woken one
+/// at a time: the next wake waits until the last woken worker runs, and that
+/// worker wakes the next one itself if tasks are left. So a stream of short
+/// tasks costs one wake per worker start-up rather than one per task, and
+/// blocking tasks posted together still get a worker each.
+///
+/// @par Why no wake-up is lost
+/// A worker is *idle* once it has registered to sleep and nobody has woken it,
+/// and *woken* from then until it runs. The rule: once every thread has
+/// finished the step it is in, an idle worker implies that no more tasks are
+/// queued than workers are spinning. Only three steps can break it: a post
+/// claims a place in the queue, a worker stops being spinning or woken, a
+/// worker registers as idle. Each is a `seq_cst` read-modify-write, and the
+/// thread that made it then checks the rule with `seq_cst` loads and repairs
+/// it: `post()` and the worker that left its spin or its sleep wake an idle
+/// worker, and the one that registered as idle goes back to the queue when that
+/// is not empty. In the single order of those operations one breaking step is
+/// the last, and its check sees the effect of them all. What can still change
+/// during that check (a task taken, a worker claimed by a waker, a worker
+/// starting to spin) only brings the rule closer to holding, so an outdated
+/// value wakes one worker too many and never one too few. A check that finds a
+/// worker woken already leaves the rest to it: that worker has a breaking step,
+/// and so a check, still to come.
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class ThreadPoolExecutor : public IExecutor {
 public:
@@ -242,37 +235,53 @@ public:
     /// popping and running already-queued tasks and only return once the queue is
     /// empty, so the join blocks until every task queued before destruction has
     /// run. A spinning worker sees the stop flag within one spin check, so the
-    /// join waits at most one spin period beyond the drain. Tasks `post()`ed
-    /// concurrently with or after destruction race this and may be silently
-    /// lost.
+    /// join waits at most one spin period beyond the drain. A `post()` whose
+    /// task has run is waited for, so a task may bring about the pool's
+    /// destruction while the thread that posted it is still inside `post()`.
+    /// Tasks `post()`ed concurrently with or after destruction race this and may
+    /// be silently lost.
     ~ThreadPoolExecutor() override {
+        _stop.store(true, std::memory_order_seq_cst);
         {
-            // notify_all() while still holding _m, not after releasing it: a
-            // waiter woken by a notify issued after unlocking could reacquire
-            // the lock, see _stop, return from wait(), and let this object be
-            // destroyed while this thread is still physically inside the
-            // notify call -- a real data race on the condition variable's
-            // internal state (this pattern is what post()'s own notify_one(),
-            // below, must avoid too, for the same reason).
+            // Under the lock, so that no worker is between reading `_stop` and waiting.
             std::scoped_lock const lock{_m};
-            _stop.store(true, std::memory_order_release);
             _cv.notify_all();
         }
         for (auto& worker : _workers) {
             worker.join();
         }
+        // A poster that wakes a worker counts itself before it publishes its
+        // task, and that task has run: the count stays above zero until the
+        // poster is done with `_m` and `_cv`.
+        detail::Backoff backoff;
+        while (_waking.load(std::memory_order_acquire) != 0) {
+            backoff.snooze();
+        }
     }
 
     /// @brief Enqueues @p task for execution on one of the pool threads.
     ///
-    /// Notifies a worker only when one is asleep and more tasks are queued than
-    /// there are spinning workers to take them.
+    /// Never waits for room: the queue is unbounded. Wakes a worker only when
+    /// one is asleep, none has been woken that does not run yet, and more tasks
+    /// are queued than workers are spinning.
+    ///
+    /// When the queue cannot allocate, the `std::bad_alloc` reaches the caller,
+    /// @p task is destroyed without running, and the pool is as it was.
     /// @param task Callable to execute. Thread-safe.
     void post(std::function<void()> task) override {
-        std::scoped_lock const lock{_m};
-        _q.push(std::move(task));
-        _queued.store(_q.size(), std::memory_order_release);
-        wakeIfUncovered();
+        auto const place = _queue.claim();
+        if (!claimIdleWorker()) {
+            // Nothing of the pool is touched after the publish: the task can
+            // run at once, and end with the pool's destruction.
+            detail::TaskQueue::publish(place, task);
+            return;
+        }
+        // Published before the wake, so that the woken worker finds the task;
+        // counted before the publish, so that the destructor waits for the wake.
+        _waking.fetch_add(1, std::memory_order_relaxed);
+        detail::TaskQueue::publish(place, task);
+        wake();
+        _waking.fetch_sub(1, std::memory_order_release);
     }
 
     /// @brief Not serial: the workers run tasks at once.
@@ -285,26 +294,69 @@ public:
     /// that was notified and has not yet run still counts. Meant for tests.
     /// @return The number of sleeping workers at the moment of the call.
     [[nodiscard]] std::size_t sleepingWorkers() const {
-        std::scoped_lock const lock{_m};
-        return _sleeping;
+        auto const counts = _counts.load(std::memory_order_seq_cst);
+        return idleIn(counts) + wokenIn(counts);
     }
 
 private:
-    // Wakes one sleeper when more tasks are queued than spinning workers will
-    // take. Called with `_m` held, as the notify must be (see the destructor).
-    void wakeIfUncovered() {
-        if (_sleeping > 0 && _q.size() > _spinning) {
-            _cv.notify_one();
-        }
+    // What the workers that run no task are doing, in one word so that a worker
+    // moves from one count to another in one step: idle (registered to sleep,
+    // not woken), woken (chosen by a waker, not running yet), spinning.
+    static constexpr unsigned kCountBits = 21;
+    static constexpr std::uint64_t kCountMask = (std::uint64_t{1} << kCountBits) - 1;
+    static constexpr std::uint64_t kIdle = 1;
+    static constexpr std::uint64_t kWoken = kIdle << kCountBits;
+    static constexpr std::uint64_t kSpinning = kWoken << kCountBits;
+
+    static constexpr std::size_t idleIn(std::uint64_t counts) noexcept { return detail::toSize(counts & kCountMask); }
+    static constexpr std::size_t wokenIn(std::uint64_t counts) noexcept {
+        return detail::toSize((counts / kWoken) & kCountMask);
+    }
+    static constexpr std::size_t spinningIn(std::uint64_t counts) noexcept {
+        return detail::toSize(counts / kSpinning);
     }
 
-    // Spins until work or stop appears, or `spinBeforeSleep` has elapsed. Reads
-    // atomics only: the lock is not held and is not taken.
+    // Turns one idle worker into a woken one if the tasks queued need it; the
+    // caller must then wake() it. Costs one load while no worker is idle.
+    bool claimIdleWorker() noexcept {
+        auto counts = _counts.load(std::memory_order_seq_cst);
+        while (idleIn(counts) > 0 && wokenIn(counts) == 0 && _queue.size() > spinningIn(counts)) {
+            if (_counts.compare_exchange_weak(counts, counts - kIdle + kWoken, std::memory_order_seq_cst)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Lets one worker out of sleep(): the one claimIdleWorker() has claimed.
+    void wake() noexcept {
+        {
+            std::scoped_lock const lock{_m};
+            ++_permits;
+        }
+        _cv.notify_one();
+    }
+
+    // Counts the caller as spinning, unless enough workers are.
+    bool beginSpin() noexcept {
+        if (_options.spinBeforeSleep.count() <= 0) {
+            return false;
+        }
+        auto counts = _counts.load(std::memory_order_relaxed);
+        while (spinningIn(counts) < _options.maxSpinners) {
+            if (_counts.compare_exchange_weak(counts, counts + kSpinning, std::memory_order_seq_cst)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Spins until work or stop appears, or `spinBeforeSleep` has elapsed.
     void spin() const {
         auto const deadline = std::chrono::steady_clock::now() + _options.spinBeforeSleep;
         for (;;) {
             for (int i = 0; i < 16; ++i) {
-                if (_queued.load(std::memory_order_acquire) != 0 || _stop.load(std::memory_order_acquire)) {
+                if (!_queue.empty() || _stop.load(std::memory_order_acquire)) {
                     return;
                 }
                 detail::cpuRelax();
@@ -315,47 +367,81 @@ private:
         }
     }
 
-    // Blocks until a task can be taken or the pool is stopping and drained.
-    // Returns false when the worker should exit. Called with `lock` held on
-    // `_m`; returns with it held.
-    bool awaitTask(std::unique_lock<std::mutex>& lock) {
-        if (_q.empty() && !_stop.load(std::memory_order_relaxed) && _spinning < _options.maxSpinners &&
-            _options.spinBeforeSleep.count() > 0) {
-            ++_spinning;
-            lock.unlock();
-            spin();
-            if (_options.afterSpin) {
-                _options.afterSpin();
+    // Takes back one registration as idle. False when wakers have claimed every
+    // one of them, the caller's included: a permit is then on its way to the
+    // caller, which must take it.
+    bool withdrawIdle() noexcept {
+        auto counts = _counts.load(std::memory_order_relaxed);
+        while (idleIn(counts) > 0) {
+            if (_counts.compare_exchange_weak(counts, counts - kIdle, std::memory_order_seq_cst)) {
+                return true;
             }
-            lock.lock();
-            --_spinning;
         }
-        // The queue is read again under the lock: a task posted after the spin
-        // ended saw this worker as spinning and did not notify, so only this
-        // check keeps it from sleeping past that task.
-        if (_q.empty() && !_stop.load(std::memory_order_relaxed)) {
-            ++_sleeping;
-            _cv.wait(lock, [this] { return _stop.load(std::memory_order_relaxed) || !_q.empty(); });
-            --_sleeping;
+        return false;
+    }
+
+    // Registers the caller as idle and sleeps until a waker claims it or the
+    // pool stops; returns at once when a task is queued after all.
+    void sleep() {
+        _counts.fetch_add(kIdle, std::memory_order_seq_cst);
+        // After the registration: a post whose check did not see it has queued
+        // its task before this read.
+        if (!_queue.empty() && withdrawIdle()) {
+            return;
         }
-        return !_q.empty();
+        std::unique_lock lock{_m};
+        while (_permits == 0) {
+            if (_stop.load(std::memory_order_seq_cst) && withdrawIdle()) {
+                return;
+            }
+            _cv.wait(lock);
+        }
+        --_permits;
+        lock.unlock();
+        _counts.fetch_sub(kWoken, std::memory_order_seq_cst);
+    }
+
+    // Blocks until a task can be taken or the pool is stopping and drained.
+    // Returns false when the worker should exit.
+    bool takeTask(std::function<void()>& task) {
+        bool leftWait = false;
+        bool maySpin = true;
+        for (;;) {
+            // Read before the pop, so that the pop of a worker that sees the
+            // stop also sees every task queued before it.
+            bool const stopping = _stop.load(std::memory_order_seq_cst);
+            if (_queue.tryPop(task)) {
+                // The tasks behind this one may have counted on the same worker.
+                if (leftWait && claimIdleWorker()) {
+                    wake();
+                }
+                return true;
+            }
+            if (stopping) {
+                return false;
+            }
+            if (maySpin && beginSpin()) {
+                spin();
+                if (_options.afterSpin) {
+                    _options.afterSpin();
+                }
+                _counts.fetch_sub(kSpinning, std::memory_order_seq_cst);
+            } else {
+                sleep();
+            }
+            // One spin per task: a worker that finds nothing after its spin, or
+            // after a wake, sleeps.
+            maySpin = false;
+            leftWait = true;
+        }
     }
 
     void loop() {
         MORPH_THREAD_NAME("morph.pool");
         for (;;) {
             std::function<void()> task;
-            {
-                std::unique_lock lock{_m};
-                if (!awaitTask(lock)) {
-                    return;
-                }
-                task = std::move(_q.front());
-                _q.pop();
-                _queued.store(_q.size(), std::memory_order_release);
-                // Tasks left behind a worker that was itself the spinner have
-                // nobody spinning to take them.
-                wakeIfUncovered();
+            if (!takeTask(task)) {
+                return;
             }
             try {
                 // Stated per task, not once per worker: the scope ends with the
@@ -374,17 +460,18 @@ private:
     }
 
     PoolOptions _options;
-    mutable std::mutex _m;
-    std::condition_variable _cv;
-    std::queue<std::function<void()>> _q;
-    std::vector<std::thread> _workers;
-    // Written only under `_m`; read without it by a spinning worker, which is
-    // why they are atomic. `_queued` mirrors `_q.size()`.
     std::atomic<bool> _stop{false};
-    std::atomic<std::size_t> _queued{0};
-    // Under `_m` only.
-    std::size_t _sleeping = 0;
-    std::size_t _spinning = 0;
+    detail::TaskQueue _queue;
+    std::atomic<std::uint64_t> _counts{0};
+    // Posters inside wake(); the destructor waits for them.
+    std::atomic<std::size_t> _waking{0};
+    // Used only to sleep and to wake. `_permits` is how many workers may leave
+    // sleep(): one for each worker a waker has claimed.
+    std::mutex _m;
+    std::condition_variable _cv;
+    std::size_t _permits = 0;
+    // Last: the workers use everything above.
+    std::vector<std::thread> _workers;
 };
 
 /// @brief Single-thread executor intended for use on the calling (main) thread.
