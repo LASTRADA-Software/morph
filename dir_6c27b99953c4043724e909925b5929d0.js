@@ -12,5 +12,6 @@ var dir_6c27b99953c4043724e909925b5929d0 =
     [ "saturating_deadline.hpp", "d2/dc0/saturating__deadline_8hpp_source.html", null ],
     [ "subscription_registry.hpp", "d0/dd4/subscription__registry_8hpp.html", null ],
     [ "task_handler.hpp", "d9/d37/task__handler_8hpp.html", "d9/d37/task__handler_8hpp" ],
+    [ "task_queue.hpp", "d6/d70/task__queue_8hpp_source.html", null ],
     [ "watch_table.hpp", "dc/d12/watch__table_8hpp.html", null ]
 ];

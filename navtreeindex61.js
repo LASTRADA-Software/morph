@@ -1,5 +1,6 @@
 var NAVTREEINDEX61 =
 {
+"de/d89/classmorph_1_1ui_1_1TextWidget.html":[1,0,0,1,468],
 "de/d89/classmorph_1_1ui_1_1TextWidget.html":[3,0,0,29,469],
 "de/d89/classmorph_1_1ui_1_1TextWidget.html#a16267477b79fe06f8f0746948fc8ceb7":[1,0,0,1,468,0],
 "de/d89/classmorph_1_1ui_1_1TextWidget.html#a16267477b79fe06f8f0746948fc8ceb7":[3,0,0,29,469,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX61 =
 "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a04eec58bcb467ca2a16df9b4b874be03":[1,0,0,1,0,49,13],
 "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a04eec58bcb467ca2a16df9b4b874be03":[3,0,0,29,2,51,13],
 "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a08228e96b30eaad21d814614fc022bfa":[1,0,0,1,0,49,27],
-"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a08228e96b30eaad21d814614fc022bfa":[3,0,0,29,2,51,27],
-"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a0fbf036e6af7a4bf52fb4f0841f5a113":[1,0,0,1,0,49,25]
+"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a08228e96b30eaad21d814614fc022bfa":[3,0,0,29,2,51,27]
 };

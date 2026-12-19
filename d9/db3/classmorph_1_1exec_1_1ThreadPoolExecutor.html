@@ -161,10 +161,11 @@ IExecutor &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IExecutor &
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Multi-threaded executor backed by a fixed-size thread pool. </p>
-<p>Tasks are placed in a FIFO queue and consumed by worker threads. Exceptions thrown by tasks are caught and logged via <span class="tt">morph::log</span> (they do not propagate out of the worker or abort sibling tasks). The destructor blocks until all worker threads have exited.</p>
-<p>An idle worker spins briefly before it sleeps (see <span class="tt"><a class="el" href="../../df/da3/structmorph_1_1exec_1_1PoolOptions.html" title="How a ThreadPoolExecutor&#39;s idle workers wait for work.">PoolOptions</a></span>), and <span class="tt"><a class="el" href="#afead0a3262f89b24d880c22c416911d6" title="Enqueues task for execution on one of the pool threads.">post()</a></span> wakes a sleeping worker only when no spinning worker will take the task. </p>
+<p>Tasks are placed in an unbounded FIFO queue (<span class="tt">detail::TaskQueue</span>) and consumed by worker threads. Exceptions thrown by tasks are caught and logged via <span class="tt">morph::log</span> (they do not propagate out of the worker or abort sibling tasks). The destructor blocks until all worker threads have exited.</p>
+<p>Posting and taking a task use no lock. An idle worker spins briefly before it sleeps (see <span class="tt"><a class="el" href="../../df/da3/structmorph_1_1exec_1_1PoolOptions.html" title="How a ThreadPoolExecutor&#39;s idle workers wait for work.">PoolOptions</a></span>), and <span class="tt"><a class="el" href="#afead0a3262f89b24d880c22c416911d6" title="Enqueues task for execution on one of the pool threads.">post()</a></span> wakes a sleeping worker only when more tasks are queued than workers are spinning. Workers are woken one at a time: the next wake waits until the last woken worker runs, and that worker wakes the next one itself if tasks are left. So a stream of short tasks costs one wake per worker start-up rather than one per task, and blocking tasks posted together still get a worker each.</p>
+<dl class="section user"><dt>Why no wake-up is lost</dt><dd>A worker is <em>idle</em> once it has registered to sleep and nobody has woken it, and <em>woken</em> from then until it runs. The rule: once every thread has finished the step it is in, an idle worker implies that no more tasks are queued than workers are spinning. Only three steps can break it: a post claims a place in the queue, a worker stops being spinning or woken, a worker registers as idle. Each is a <span class="tt">seq_cst</span> read-modify-write, and the thread that made it then checks the rule with <span class="tt">seq_cst</span> loads and repairs it: <span class="tt"><a class="el" href="#afead0a3262f89b24d880c22c416911d6" title="Enqueues task for execution on one of the pool threads.">post()</a></span> and the worker that left its spin or its sleep wake an idle worker, and the one that registered as idle goes back to the queue when that is not empty. In the single order of those operations one breaking step is the last, and its check sees the effect of them all. What can still change during that check (a task taken, a worker claimed by a waker, a worker starting to spin) only brings the rule closer to holding, so an outdated value wakes one worker too many and never one too few. A check that finds a worker woken already leaves the rest to it: that worker has a breaking step, and so a check, still to come. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00222">222</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00215">215</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a1ac05e26d9d7b3e629e2b4fe1ed76ac6" name="a1ac05e26d9d7b3e629e2b4fe1ed76ac6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1ac05e26d9d7b3e629e2b4fe1ed76ac6">&#9670;&#160;</a></span>ThreadPoolExecutor()</h2>
@@ -202,7 +203,7 @@ IExecutor &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IExecutor &
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00232">232</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00225">225</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,9 +231,9 @@ IExecutor &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IExecutor &
 </div><div class="memdoc">
 
 <p>Signals all workers to stop and joins them. </p>
-<p>Workers drain the queue before exiting: after <span class="tt">_stop</span> is set they keep popping and running already-queued tasks and only return once the queue is empty, so the join blocks until every task queued before destruction has run. A spinning worker sees the stop flag within one spin check, so the join waits at most one spin period beyond the drain. Tasks <span class="tt"><a class="el" href="#afead0a3262f89b24d880c22c416911d6" title="Enqueues task for execution on one of the pool threads.">post()</a></span>ed concurrently with or after destruction race this and may be silently lost. </p>
+<p>Workers drain the queue before exiting: after <span class="tt">_stop</span> is set they keep popping and running already-queued tasks and only return once the queue is empty, so the join blocks until every task queued before destruction has run. A spinning worker sees the stop flag within one spin check, so the join waits at most one spin period beyond the drain. A <span class="tt"><a class="el" href="#afead0a3262f89b24d880c22c416911d6" title="Enqueues task for execution on one of the pool threads.">post()</a></span> whose task has run is waited for, so a task may bring about the pool's destruction while the thread that posted it is still inside <span class="tt"><a class="el" href="#afead0a3262f89b24d880c22c416911d6" title="Enqueues task for execution on one of the pool threads.">post()</a></span>. Tasks <span class="tt"><a class="el" href="#afead0a3262f89b24d880c22c416911d6" title="Enqueues task for execution on one of the pool threads.">post()</a></span>ed concurrently with or after destruction race this and may be silently lost. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00248">248</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00243">243</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
 
 </div>
 </div>
@@ -261,7 +262,8 @@ IExecutor &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IExecutor &
 </div><div class="memdoc">
 
 <p>Enqueues <code class="param">task</code> for execution on one of the pool threads. </p>
-<p>Notifies a worker only when one is asleep and more tasks are queued than there are spinning workers to take them. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Never waits for room: the queue is unbounded. Wakes a worker only when one is asleep, none has been woken that does not run yet, and more tasks are queued than workers are spinning.</p>
+<p>When the queue cannot allocate, the <span class="tt">std::bad_alloc</span> reaches the caller, <code class="param">task</code> is destroyed without running, and the pool is as it was. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">task</td><td>Callable to execute. Thread-safe. </td></tr>
   </table>
@@ -302,7 +304,7 @@ IExecutor &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IExecutor &
 
 <p>Reimplemented from <a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html#a40e82378c8523f0274f810f3800ce5ce">morph::exec::IExecutor</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00280">280</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00289">289</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
 
 </div>
 </div>
@@ -332,7 +334,7 @@ IExecutor &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IExecutor &
 <p>How many workers are asleep on the condition variable. </p>
 <p>A worker counts from just before it waits until it has woken, so a worker that was notified and has not yet run still counts. Meant for tests. </p><dl class="section return"><dt>Returns</dt><dd>The number of sleeping workers at the moment of the call. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00287">287</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d7/d76/executor_8hpp_source.html#l00296">296</a> of file <a class="el" href="../../d7/d76/executor_8hpp_source.html">executor.hpp</a>.</p>
 
 </div>
 </div>

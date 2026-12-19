@@ -1,5 +1,6 @@
 var NAVTREEINDEX38 =
 {
+"d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a047e4d4e99ceb30a5bc29dfa9a0b4174a4bed942140642650ca78039de000796a":[1,0,0,1,80,0,0],
 "d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a047e4d4e99ceb30a5bc29dfa9a0b4174a4bed942140642650ca78039de000796a":[3,0,0,29,81,0,0],
 "d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a047e4d4e99ceb30a5bc29dfa9a0b4174a7c949e2e1863dc9f75886ef9bfc83e28":[1,0,0,1,80,0,1],
 "d8/dcd/structmorph_1_1ui_1_1ConnectError.html#a047e4d4e99ceb30a5bc29dfa9a0b4174a7c949e2e1863dc9f75886ef9bfc83e28":[3,0,0,29,81,0,1],
@@ -248,6 +249,5 @@ var NAVTREEINDEX38 =
 "d9/d1c/structmorph_1_1forms_1_1QuantityDecodeError.html#acace8089d2ec9c984a06fd8a6b0a2313":[3,0,0,10,58,0],
 "d9/d1c/structmorph_1_1ui_1_1ShellLabels.html":[1,0,0,1,383],
 "d9/d1c/structmorph_1_1ui_1_1ShellLabels.html":[3,0,0,29,384],
-"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#a0b286f0ae20518a0a02bb793886ee14f":[1,0,0,1,383,4],
-"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#a0b286f0ae20518a0a02bb793886ee14f":[3,0,0,29,384,4]
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#a0b286f0ae20518a0a02bb793886ee14f":[1,0,0,1,383,4]
 };

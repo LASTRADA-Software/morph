@@ -1,5 +1,6 @@
 var NAVTREEINDEX29 =
 {
+"d6/dda/value_8hpp.html#a8a6c823d6a7452936e9826d66c5a3c8b":[1,0,0,1,0,228],
 "d6/dda/value_8hpp.html#abc5f920c1bfbbdaa9a16acd19e579fe9":[1,0,0,1,0,231],
 "d6/dda/value_8hpp.html#acc5f1eed1d2fc9a76dccdbbffbda77e9":[1,0,0,1,1070],
 "d6/dda/value_8hpp.html#ade1dc8b22e49b1bbed77487cdc498767":[1,0,0,1,570],
@@ -248,6 +249,5 @@ var NAVTREEINDEX29 =
 "d7/d2a/structmorph_1_1ui_1_1DateValue.html#a78ffb0917941d6290ceace1bf3f4a8c2":[1,0,0,1,121,0],
 "d7/d2a/structmorph_1_1ui_1_1DateValue.html#a78ffb0917941d6290ceace1bf3f4a8c2":[3,0,0,29,122,0],
 "d7/d2a/structmorph_1_1ui_1_1DateValue.html#af94f95c768aecff5b8ef48e079e077c9":[1,0,0,1,121,2],
-"d7/d2a/structmorph_1_1ui_1_1DateValue.html#af94f95c768aecff5b8ef48e079e077c9":[3,0,0,29,122,2],
-"d7/d2c/structmorph_1_1table_1_1ApplyOptions.html":[3,0,0,25,2]
+"d7/d2a/structmorph_1_1ui_1_1DateValue.html#af94f95c768aecff5b8ef48e079e077c9":[3,0,0,29,122,2]
 };

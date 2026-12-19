@@ -1,5 +1,6 @@
 var NAVTREEINDEX63 =
 {
+"de/df6/ui_2frontend_8hpp.html":[4,0,0,15,31],
 "de/df6/ui_2frontend_8hpp.html#a320bf16445e7b08ba5fa1f066e8dc9b8":[1,0,0,1,758],
 "de/df6/ui_2frontend_8hpp.html#a51ad713a37ae34b0e4030a01831755d8":[1,0,0,1,548],
 "de/df6/ui_2frontend_8hpp.html#a5d25296274c03a7180c76be3b6277fab":[1,0,0,1,547],
@@ -248,6 +249,5 @@ var NAVTREEINDEX63 =
 "df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#acdb50d26a19bf170a79536439f1a0987":[3,0,0,29,0,63,12],
 "df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#ae5ef130c46a9fe0568b939ad021327e3":[3,0,0,29,0,63,10],
 "df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#ae63a9e26ca01300c5e6d95e2a5e780bc":[3,0,0,29,0,63,4],
-"df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#aec6bffe718f7f14270331bca86727982":[3,0,0,29,0,63,17],
-"df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#af51d2d479d8e3cc55b195b9aae5d8345":[3,0,0,29,0,63,0]
+"df/d1e/structmorph_1_1ui_1_1author_1_1TableOptions.html#aec6bffe718f7f14270331bca86727982":[3,0,0,29,0,63,17]
 };
