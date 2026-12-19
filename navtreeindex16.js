@@ -66,9 +66,10 @@ var NAVTREEINDEX16 =
 "d4/d55/structmorph_1_1table_1_1DistinctRequest.html#af13247393c7b84f901ffcec6877f11a7":[3,0,0,25,28,0],
 "d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html":[3,0,0,29,3,0,32],
 "d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#a806e7ce3eafcc9230d29708c8808aeea":[3,0,0,29,3,0,32,1],
-"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#a9428abb84c4a20896dc6c4d347f8c69e":[3,0,0,29,3,0,32,2],
+"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#a9428abb84c4a20896dc6c4d347f8c69e":[3,0,0,29,3,0,32,3],
 "d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#aac4b0e70e82c38757fec4cc414f08ccb":[3,0,0,29,3,0,32,0],
-"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#acf312b50772c79f5f2fa0b843dc072a0":[3,0,0,29,3,0,32,3],
+"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#acf312b50772c79f5f2fa0b843dc072a0":[3,0,0,29,3,0,32,4],
+"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#ad7d6709ab0c04963ab690b0bf61e2bf1":[3,0,0,29,3,0,32,2],
 "d4/d58/conceptmorph_1_1ui_1_1author_1_1Runs.html":[2,0,4,0,2],
 "d4/d59/structmorph_1_1ui_1_1Page.html":[1,0,0,1,296],
 "d4/d59/structmorph_1_1ui_1_1Page.html":[3,0,0,29,297],
@@ -248,6 +249,5 @@ var NAVTREEINDEX16 =
 "d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html":[3,0,0,3,4],
 "d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#a08411eb2c1621f941b5a8fab45f29646":[3,0,0,3,4,3],
 "d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#a0bd97352408cfd46af1ad547676d1940":[3,0,0,3,4,14],
-"d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#a192433dbc0713c2017bfca54e555fb1a":[3,0,0,3,4,9],
-"d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#a1e850d44ac44af54af70f64f95ed17c8":[3,0,0,3,4,4]
+"d4/d7b/classmorph_1_1bridge_1_1BridgeHandler.html#a192433dbc0713c2017bfca54e555fb1a":[3,0,0,3,4,9]
 };

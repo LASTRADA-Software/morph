@@ -141,6 +141,7 @@ var backend__conformance_8hpp =
     [ "morph::ui::testing::detail::chartHasContentSize", "d8/d3e/backend__conformance_8hpp.html#a2acdb122e86e2afdbbc1fc5bdbf0ecc5", null ],
     [ "morph::ui::testing::detail::textSpansReadAsCharacters", "d8/d3e/backend__conformance_8hpp.html#ad24ce31c5551039318f6e8ed9c99f799", null ],
     [ "morph::ui::testing::detail::fieldDescriptionFollowsErrors", "d8/d3e/backend__conformance_8hpp.html#a76ede10c59eea5112aded50f85263b89", null ],
+    [ "morph::ui::testing::detail::sliderShowsAndAnnouncesValueText", "d8/d3e/backend__conformance_8hpp.html#a74d9ad0368167245e2ef9bb4f690e223", null ],
     [ "morph::ui::testing::detail::dialogDescriptionFollowsBinding", "d8/d3e/backend__conformance_8hpp.html#ad4f742954ab90d7e0e06533410f4aa17", null ],
     [ "morph::ui::testing::detail::segmentedSelectTakesArrows", "d8/d3e/backend__conformance_8hpp.html#a757ab15fb5ea923997ac69b0c05c2f37", null ],
     [ "morph::ui::testing::detail::entryContentIsTheEntrys", "d8/d3e/backend__conformance_8hpp.html#a3696ba60840ccd2aa5524c55ed3d14ae", null ],

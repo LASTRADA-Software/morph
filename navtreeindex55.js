@@ -1,5 +1,11 @@
 var NAVTREEINDEX55 =
 {
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a92953e2d74617c5ae861005df8136920":[1,0,0,1,0,76,10],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a92953e2d74617c5ae861005df8136920":[4,0,0,15,26,34,10],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a9ce2d07469b39a72159ed8b0e0e597ca":[1,0,0,1,0,76,7],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a9ce2d07469b39a72159ed8b0e0e597ca":[4,0,0,15,26,34,7],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a9dffbf69ffba8bc38bc4e01abf4b1675":[1,0,0,1,0,76,4],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a9dffbf69ffba8bc38bc4e01abf4b1675":[4,0,0,15,26,34,4],
 "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a9e2941b3c81256fac10392aaca4ccfde":[1,0,0,1,0,76,1],
 "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a9e2941b3c81256fac10392aaca4ccfde":[4,0,0,15,26,34,1],
 "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1aa73e6bf278578e09d2351ee2ec7a7908":[1,0,0,1,0,76,11],
@@ -243,11 +249,5 @@ var NAVTREEINDEX55 =
 "dd/d63/structmorph_1_1ui_1_1SummarySpec.html":[1,0,0,1,422],
 "dd/d63/structmorph_1_1ui_1_1SummarySpec.html":[3,0,0,29,423],
 "dd/d63/structmorph_1_1ui_1_1SummarySpec.html#a1938b6d9fc0321537b7be97d601e1cd9":[1,0,0,1,422,1],
-"dd/d63/structmorph_1_1ui_1_1SummarySpec.html#a1938b6d9fc0321537b7be97d601e1cd9":[3,0,0,29,423,1],
-"dd/d63/structmorph_1_1ui_1_1SummarySpec.html#acf62a6a88630301734b1fab0f3ebf666":[1,0,0,1,422,0],
-"dd/d63/structmorph_1_1ui_1_1SummarySpec.html#acf62a6a88630301734b1fab0f3ebf666":[3,0,0,29,423,0],
-"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html":[1,0,0,1,525],
-"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html":[3,0,0,29,526],
-"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#a1db7bacc1bbc0b73afca7d2c8264e35c":[1,0,0,1,525,0],
-"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#a1db7bacc1bbc0b73afca7d2c8264e35c":[3,0,0,29,526,0]
+"dd/d63/structmorph_1_1ui_1_1SummarySpec.html#a1938b6d9fc0321537b7be97d601e1cd9":[3,0,0,29,423,1]
 };

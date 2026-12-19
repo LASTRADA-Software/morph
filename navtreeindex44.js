@@ -1,5 +1,9 @@
 var NAVTREEINDEX44 =
 {
+"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#aadd36dae8eb50fa7421aa5702fb4b4fe":[1,0,0,1,0,13,9],
+"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#aadd36dae8eb50fa7421aa5702fb4b4fe":[3,0,0,29,2,15,9],
+"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#abaf9f095f46ba49bc210a5a5d8ade744":[1,0,0,1,0,13,31],
+"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#abaf9f095f46ba49bc210a5a5d8ade744":[3,0,0,29,2,15,31],
 "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#acc110d0a7033a2114cb7e0cf04e4d5ad":[1,0,0,1,0,13,30],
 "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#acc110d0a7033a2114cb7e0cf04e4d5ad":[3,0,0,29,2,15,30],
 "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#ad216c42aca15f1af97d8a1a4929da580":[1,0,0,1,0,13,24],
@@ -245,9 +249,5 @@ var NAVTREEINDEX44 =
 "da/daf/structmorph_1_1ui_1_1ShellInboxView.html#aea3ce72bf91b418de97bea9a09ba13b4":[3,0,0,29,383,1],
 "da/db4/structmorph_1_1ui_1_1chat_1_1DictationLimits.html":[3,0,0,29,1,16],
 "da/db4/structmorph_1_1ui_1_1chat_1_1DictationLimits.html#a917a0a603836fc1cb67695893cab1165":[3,0,0,29,1,16,1],
-"da/db4/structmorph_1_1ui_1_1chat_1_1DictationLimits.html#aaabb27994fbab1efe252bc702d8874b8":[3,0,0,29,1,16,0],
-"da/db7/structmorph_1_1ui_1_1QueryDecl.html":[1,0,0,1,327],
-"da/db7/structmorph_1_1ui_1_1QueryDecl.html":[3,0,0,29,328],
-"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a09a66c92a453f2f1d04362c4f2c067f7":[1,0,0,1,327,0],
-"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a09a66c92a453f2f1d04362c4f2c067f7":[3,0,0,29,328,0]
+"da/db4/structmorph_1_1ui_1_1chat_1_1DictationLimits.html#aaabb27994fbab1efe252bc702d8874b8":[3,0,0,29,1,16,0]
 };

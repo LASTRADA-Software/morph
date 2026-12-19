@@ -1,5 +1,11 @@
 var NAVTREEINDEX52 =
 {
+"dc/dae/structmorph_1_1ui_1_1SearchSource.html#aed0b9346ca7a25b1345ab9e83a280de3":[1,0,0,1,360,3],
+"dc/dae/structmorph_1_1ui_1_1SearchSource.html#aed0b9346ca7a25b1345ab9e83a280de3":[3,0,0,29,361,3],
+"dc/dae/structmorph_1_1ui_1_1SearchSource.html#afef2dffa5e3e3639a17d681fb94f50a2":[1,0,0,1,360,2],
+"dc/dae/structmorph_1_1ui_1_1SearchSource.html#afef2dffa5e3e3639a17d681fb94f50a2":[3,0,0,29,361,2],
+"dc/daf/structmorph_1_1client_1_1Source_1_1Transport.html":[3,0,0,4,12,0],
+"dc/daf/structmorph_1_1client_1_1Source_1_1Transport.html#a6ab27ad8f1eeb113a60d450277bbd798":[3,0,0,4,12,0,1],
 "dc/daf/structmorph_1_1client_1_1Source_1_1Transport.html#abbb10fb663dd95febc9318c87e721ede":[3,0,0,4,12,0,0],
 "dc/daf/structmorph_1_1client_1_1Source_1_1Transport.html#ac0f7a83a4736bdab9bc1f1328a816248":[3,0,0,4,12,0,2],
 "dc/db1/classmorph_1_1exec_1_1OwnerStrand.html":[3,0,0,8,3],
@@ -243,11 +249,5 @@ var NAVTREEINDEX52 =
 "dc/ddc/structmorph_1_1render_1_1NumericLocale.html#abe01b9aa6d09b055a8567149fd5f79fb":[3,0,0,23,1,4],
 "dc/ddc/structmorph_1_1render_1_1NumericLocale.html#ace4ea1311cf6033550732a8a0d9298b2":[3,0,0,23,1,3],
 "dc/ddc/structmorph_1_1render_1_1NumericLocale.html#ae7d750a9e7487cd405f93280eb8c12a2":[3,0,0,23,1,2],
-"dc/ddf/classmorph_1_1ui_1_1MemoryBundleStore.html":[1,0,0,1,250],
-"dc/ddf/classmorph_1_1ui_1_1MemoryBundleStore.html":[3,0,0,29,251],
-"dc/ddf/classmorph_1_1ui_1_1MemoryBundleStore.html#a42ce190c62aa5de03a7e9ac2d67ab853":[1,0,0,1,250,1],
-"dc/ddf/classmorph_1_1ui_1_1MemoryBundleStore.html#a42ce190c62aa5de03a7e9ac2d67ab853":[3,0,0,29,251,1],
-"dc/ddf/classmorph_1_1ui_1_1MemoryBundleStore.html#a4e15db07643a02e98caec229ca9188fd":[1,0,0,1,250,4],
-"dc/ddf/classmorph_1_1ui_1_1MemoryBundleStore.html#a4e15db07643a02e98caec229ca9188fd":[3,0,0,29,251,4],
-"dc/ddf/classmorph_1_1ui_1_1MemoryBundleStore.html#a783cd85c445ed670a43e38e78aceb68b":[1,0,0,1,250,0]
+"dc/ddf/classmorph_1_1ui_1_1MemoryBundleStore.html":[1,0,0,1,250]
 };

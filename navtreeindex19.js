@@ -1,5 +1,8 @@
 var NAVTREEINDEX19 =
 {
+"d4/def/structmorph_1_1forms_1_1Blankable.html":[3,0,0,10,4],
+"d4/def/structmorph_1_1forms_1_1Blankable.html#a0dee1f2f51062a9d508f9613d48eb90a":[3,0,0,10,4,6],
+"d4/def/structmorph_1_1forms_1_1Blankable.html#a0f8b2922be4a600f2bbf619b3a450e96":[3,0,0,10,4,10],
 "d4/def/structmorph_1_1forms_1_1Blankable.html#a2e240aaf9f320c2a3be2503050d84f92":[3,0,0,10,4,9],
 "d4/def/structmorph_1_1forms_1_1Blankable.html#a4ab155c01b46fe652822e831fada03ba":[3,0,0,10,4,11],
 "d4/def/structmorph_1_1forms_1_1Blankable.html#a4d8cdb15e6839453da7d911f6199e447":[3,0,0,10,4,8],
@@ -246,8 +249,5 @@ var NAVTREEINDEX19 =
 "d5/d26/structmorph_1_1ui_1_1CellRect.html#af7bfa5969d43d2c45c965411495d2276":[1,0,0,1,43,4],
 "d5/d26/structmorph_1_1ui_1_1CellRect.html#af7bfa5969d43d2c45c965411495d2276":[3,0,0,29,44,4],
 "d5/d2a/conceptmorph_1_1ui_1_1detail_1_1ConstantConvertible.html":[1,0,0,1,0,65],
-"d5/d2a/conceptmorph_1_1ui_1_1detail_1_1ConstantConvertible.html":[2,0,4,1,0],
-"d5/d2a/structmorph_1_1effects_1_1updates.html":[3,0,0,7,11],
-"d5/d2b/sync__worker_8hpp_source.html":[4,0,0,6,6],
-"d5/d2c/async_8hpp.html":[4,0,0,1,3]
+"d5/d2a/conceptmorph_1_1ui_1_1detail_1_1ConstantConvertible.html":[2,0,4,1,0]
 };

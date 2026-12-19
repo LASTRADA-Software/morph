@@ -1,5 +1,11 @@
 var NAVTREEINDEX61 =
 {
+"de/d89/classmorph_1_1ui_1_1TextWidget.html":[3,0,0,29,469],
+"de/d89/classmorph_1_1ui_1_1TextWidget.html#a16267477b79fe06f8f0746948fc8ceb7":[1,0,0,1,468,0],
+"de/d89/classmorph_1_1ui_1_1TextWidget.html#a16267477b79fe06f8f0746948fc8ceb7":[3,0,0,29,469,0],
+"de/d89/classmorph_1_1ui_1_1TextWidget.html#a7a1ffecae895ab35f761afd6d3a765c3":[1,0,0,1,468,1],
+"de/d89/classmorph_1_1ui_1_1TextWidget.html#a7a1ffecae895ab35f761afd6d3a765c3":[3,0,0,29,469,1],
+"de/d89/classmorph_1_1ui_1_1TextWidget.html#a8a7b39f07dbf87dd546a042253a0f233":[1,0,0,1,468,2],
 "de/d89/classmorph_1_1ui_1_1TextWidget.html#a8a7b39f07dbf87dd546a042253a0f233":[3,0,0,29,469,2],
 "de/d89/classmorph_1_1ui_1_1TextWidget.html#a8b24d429fb9eead91a4c723a99dba4fa":[1,0,0,1,468,3],
 "de/d89/classmorph_1_1ui_1_1TextWidget.html#a8b24d429fb9eead91a4c723a99dba4fa":[3,0,0,29,469,3],
@@ -243,11 +249,5 @@ var NAVTREEINDEX61 =
 "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a04eec58bcb467ca2a16df9b4b874be03":[3,0,0,29,2,51,13],
 "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a08228e96b30eaad21d814614fc022bfa":[1,0,0,1,0,49,27],
 "de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a08228e96b30eaad21d814614fc022bfa":[3,0,0,29,2,51,27],
-"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a0fbf036e6af7a4bf52fb4f0841f5a113":[1,0,0,1,0,49,25],
-"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a0fbf036e6af7a4bf52fb4f0841f5a113":[3,0,0,29,2,51,25],
-"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a1259864a49db9a2e21bae09aefbc75ff":[1,0,0,1,0,49,0],
-"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a1259864a49db9a2e21bae09aefbc75ff":[3,0,0,29,2,51,0],
-"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a14c53f01c13f6d3477608668852e223c":[1,0,0,1,0,49,12],
-"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a14c53f01c13f6d3477608668852e223c":[3,0,0,29,2,51,12],
-"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a27afd48f7c5ebc95060e9bcac804574e":[1,0,0,1,0,49,9]
+"de/dd7/classmorph_1_1ui_1_1detail_1_1RtScope.html#a0fbf036e6af7a4bf52fb4f0841f5a113":[1,0,0,1,0,49,25]
 };
