@@ -1,5 +1,11 @@
 var NAVTREEINDEX55 =
 {
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac441ee50c88f6e5e3a7c69fc69dad8b8":[1,0,0,1,0,76,2],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac441ee50c88f6e5e3a7c69fc69dad8b8":[4,0,0,15,26,34,2],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac5836008c1649301e29351a55db8f65c":[1,0,0,1,0,76,12],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac5836008c1649301e29351a55db8f65c":[4,0,0,15,26,34,12],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ace9029822680bff24099b58883b8d6f5":[1,0,0,1,0,76,8],
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ace9029822680bff24099b58883b8d6f5":[4,0,0,15,26,34,8],
 "dd/d39/document_8hpp.html#a4f06dbb7d6745e43eefd397f9bbd474e":[1,0,0,1,731],
 "dd/d39/document_8hpp.html#a6fe69a3d9daee6fa69dda107c09687e7":[1,0,0,1,541],
 "dd/d39/document_8hpp.html#a72bd442e5b7c75750e505f7a4e089970":[1,0,0,1,0,236],
@@ -243,11 +249,5 @@ var NAVTREEINDEX55 =
 "dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#a87883bc770f0885ec3b58bc932009f72":[1,0,0,1,525,2],
 "dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#a87883bc770f0885ec3b58bc932009f72":[3,0,0,29,526,2],
 "dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#aa6ab46d06b5540c723c61acb04de2196":[1,0,0,1,525,1],
-"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#aa6ab46d06b5540c723c61acb04de2196":[3,0,0,29,526,1],
-"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#afb6f57862d273ffb7b2d105a182fa6f2":[1,0,0,1,525,3],
-"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#afb6f57862d273ffb7b2d105a182fa6f2":[3,0,0,29,526,3],
-"dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html":[3,0,0,29,0,76],
-"dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html#a24ccd1bcda021afd45752d57723bbfc6":[3,0,0,29,0,76,0],
-"dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html#a6b3f8106c57f5f7640afecc95a7d20e4":[3,0,0,29,0,76,3],
-"dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html#acbabacc5763f873db17da3bad8dafbd1":[3,0,0,29,0,76,2]
+"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#aa6ab46d06b5540c723c61acb04de2196":[3,0,0,29,526,1]
 };

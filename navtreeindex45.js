@@ -1,5 +1,11 @@
 var NAVTREEINDEX45 =
 {
+"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a4be9ca3e82a5848f8b2d0535c433473e":[1,0,0,1,327,4],
+"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a4be9ca3e82a5848f8b2d0535c433473e":[3,0,0,29,328,4],
+"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a5c9932c2cc9d1350d51b7cd326407abe":[1,0,0,1,327,1],
+"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a5c9932c2cc9d1350d51b7cd326407abe":[3,0,0,29,328,1],
+"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a6ea9775603eb116b66e77321b466f3bd":[1,0,0,1,327,7],
+"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a6ea9775603eb116b66e77321b466f3bd":[3,0,0,29,328,7],
 "da/db7/structmorph_1_1ui_1_1QueryDecl.html#a82dc696702b1db701256c869bb3ce61a":[1,0,0,1,327,8],
 "da/db7/structmorph_1_1ui_1_1QueryDecl.html#a82dc696702b1db701256c869bb3ce61a":[3,0,0,29,328,8],
 "da/db7/structmorph_1_1ui_1_1QueryDecl.html#a8f3b0e5eb2566c132ff8b4bc19645188":[1,0,0,1,327,6],
@@ -243,11 +249,5 @@ var NAVTREEINDEX45 =
 "db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a486be7016807435a4562dfb2905020a0":[3,0,0,29,416,18],
 "db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a4b4e76ef96a31a865bc976dcd1e44c66":[1,0,0,1,415,4],
 "db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a4b4e76ef96a31a865bc976dcd1e44c66":[3,0,0,29,416,4],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a4f2d74f4117fb52dfc5ec80e9b745fcb":[1,0,0,1,415,0],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a4f2d74f4117fb52dfc5ec80e9b745fcb":[3,0,0,29,416,0],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a67382ea7d14be9bc52e42cd385007897":[1,0,0,1,415,16],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a67382ea7d14be9bc52e42cd385007897":[3,0,0,29,416,16],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a6ab091c63b7ff58c334ee49e443d1d01":[1,0,0,1,415,11],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a6ab091c63b7ff58c334ee49e443d1d01":[3,0,0,29,416,11],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a72bf9166442c5fb0eb2edac67e328e39":[1,0,0,1,415,8]
+"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a4f2d74f4117fb52dfc5ec80e9b745fcb":[1,0,0,1,415,0]
 };

@@ -1,5 +1,11 @@
 var NAVTREEINDEX14 =
 {
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#a57b42a827084d5ed8c87d5f9954cd766":[1,0,0,1,32,5],
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#a57b42a827084d5ed8c87d5f9954cd766":[3,0,0,29,33,5],
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#a775e6c0858b64844e76297397e0b65fd":[1,0,0,1,32,7],
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#a775e6c0858b64844e76297397e0b65fd":[3,0,0,29,33,7],
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#a9b44bd6c87a7bb95c532bf7091fa4b79":[1,0,0,1,32,8],
+"d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#a9b44bd6c87a7bb95c532bf7091fa4b79":[3,0,0,29,33,8],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#aa59762c08dd9a998a2a04a7a81c037cc":[1,0,0,1,32,2],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#aa59762c08dd9a998a2a04a7a81c037cc":[3,0,0,29,33,2],
 "d3/dc2/classmorph_1_1ui_1_1ButtonWidget.html#ab2f83b47fee4bb0cd8aed0fe5bedc2ea":[1,0,0,1,32,4],
@@ -243,11 +249,5 @@ var NAVTREEINDEX14 =
 "d4/d07/classmorph_1_1ui_1_1StackWidget.html#a01f199afda509da588b662fb385d3a53":[3,0,0,29,414,4],
 "d4/d07/classmorph_1_1ui_1_1StackWidget.html#a02c87fd802f15a5679e6e316b187e1da":[1,0,0,1,413,5],
 "d4/d07/classmorph_1_1ui_1_1StackWidget.html#a02c87fd802f15a5679e6e316b187e1da":[3,0,0,29,414,5],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a07774c2903338bac4908255cc05c95d9":[1,0,0,1,413,3],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a07774c2903338bac4908255cc05c95d9":[3,0,0,29,414,3],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a0c85cd56ac2adcb97f7d4821e757267d":[1,0,0,1,413,6],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a0c85cd56ac2adcb97f7d4821e757267d":[3,0,0,29,414,6],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a4181fe206ace369853214060b37285dc":[1,0,0,1,413,2],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a4181fe206ace369853214060b37285dc":[3,0,0,29,414,2],
-"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a8c644569bf43081c1727d7d17c70d54d":[1,0,0,1,413,8]
+"d4/d07/classmorph_1_1ui_1_1StackWidget.html#a07774c2903338bac4908255cc05c95d9":[1,0,0,1,413,3]
 };

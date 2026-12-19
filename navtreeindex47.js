@@ -1,5 +1,11 @@
 var NAVTREEINDEX47 =
 {
+"db/d42/interpreter_8hpp_source.html":[4,0,0,15,39],
+"db/d43/structmorph_1_1table_1_1detail_1_1StoredState.html":[3,0,0,25,0,35],
+"db/d43/structmorph_1_1table_1_1detail_1_1StoredState.html#a0ac4d760da7bc66c397b2f1780128447":[3,0,0,25,0,35,4],
+"db/d43/structmorph_1_1table_1_1detail_1_1StoredState.html#a14ab318dbf11561bfc7fa98007bad56c":[3,0,0,25,0,35,2],
+"db/d43/structmorph_1_1table_1_1detail_1_1StoredState.html#a1e2966fa08983791bb9bd0782ff25e06":[3,0,0,25,0,35,0],
+"db/d43/structmorph_1_1table_1_1detail_1_1StoredState.html#a36a4b5294241d25870857511fb98baba":[3,0,0,25,0,35,3],
 "db/d43/structmorph_1_1table_1_1detail_1_1StoredState.html#ab833aae8def60cff3583fc6e014cc3ae":[3,0,0,25,0,35,1],
 "db/d47/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSpotlight.html":[3,0,0,29,3,0,35],
 "db/d47/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSpotlight.html#a0e3615b7cb35901a90deb86588399d7c":[3,0,0,29,3,0,35,3],
@@ -243,11 +249,5 @@ var NAVTREEINDEX47 =
 "db/d87/structmorph_1_1ui_1_1CustomScreenRefusal.html#a745cd637f509a480d19e39d42c4952ed":[1,0,0,1,102,0],
 "db/d87/structmorph_1_1ui_1_1CustomScreenRefusal.html#a745cd637f509a480d19e39d42c4952ed":[3,0,0,29,103,0],
 "db/d8c/conceptmorph_1_1forms_1_1RuleLiteral.html":[2,0,0,3],
-"db/d8d/structmorph_1_1qt_1_1DictationInput.html":[3,0,0,19,0],
-"db/d8d/structmorph_1_1qt_1_1DictationInput.html#a0ec4d5052326bae4548d764237de76d0":[3,0,0,19,0,3],
-"db/d8d/structmorph_1_1qt_1_1DictationInput.html#a2900ad8e93672857e5924dce57ea0c55":[3,0,0,19,0,2],
-"db/d8d/structmorph_1_1qt_1_1DictationInput.html#a5a8f11d64f9a9b7a0116cab749ebc53d":[3,0,0,19,0,4],
-"db/d8d/structmorph_1_1qt_1_1DictationInput.html#a94dfb088c932f46e003de854cf57b5fe":[3,0,0,19,0,0],
-"db/d8d/structmorph_1_1qt_1_1DictationInput.html#aa21c24a0509c27dc6ca2ef547e54f44b":[3,0,0,19,0,1],
-"db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html":[3,0,0,16,1]
+"db/d8d/structmorph_1_1qt_1_1DictationInput.html":[3,0,0,19,0]
 };

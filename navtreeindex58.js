@@ -1,8 +1,14 @@
 var NAVTREEINDEX58 =
 {
-"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html":[3,0,0,24,0,1],
-"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html#a5a09dfacc940c7cd2ff4343b097f95e0":[3,0,0,24,0,1,1],
-"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html#a8de904a07281d6f37d2dd6628950bf64":[3,0,0,24,0,1,0],
+"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#acaa663c883d4af787d19fe19b3ac7761":[3,0,0,29,1,2,12],
+"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#ad2f1e1fdbf13434b379b46130158638a":[3,0,0,29,1,2,8],
+"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#ad6e2a1b18275ee4536c2188b8437dfec":[3,0,0,29,1,2,9],
+"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#aeeb74d644d313d58ad01ce195f351b90":[3,0,0,29,1,2,15],
+"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#aeebaf46ebe69b86b12b423723568609f":[3,0,0,29,1,2,16],
+"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#af5d91b9a62ad66478a815b3e2a493be1":[3,0,0,29,1,2,14],
+"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html":[3,0,0,24,0,3],
+"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html#a5a09dfacc940c7cd2ff4343b097f95e0":[3,0,0,24,0,3,1],
+"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html#a8de904a07281d6f37d2dd6628950bf64":[3,0,0,24,0,3,0],
 "dd/dca/structmorph_1_1table_1_1DescribeTable.html":[3,0,0,25,27],
 "dd/dcc/classmorph_1_1ui_1_1Frontend.html":[1,0,0,1,177],
 "dd/dcc/classmorph_1_1ui_1_1Frontend.html":[3,0,0,29,178],
@@ -243,11 +249,5 @@ var NAVTREEINDEX58 =
 "de/d01/qt__transcriber_8hpp_source.html":[4,0,0,7,5],
 "de/d02/core_2backend_8hpp_source.html":[4,0,0,1,4],
 "de/d06/hex__color_8hpp.html":[4,0,0,15,34],
-"de/d06/hex__color_8hpp.html#a400add67be79e5380e14067ea7866ef9":[1,0,0,1,0,114],
-"de/d06/hex__color_8hpp.html#a71d8de43da6270170347deb56b5d3836":[1,0,0,1,765],
-"de/d06/hex__color_8hpp.html#a9a0397484f61d51e7de339cf60ec5894":[1,0,0,1,766],
-"de/d06/hex__color_8hpp.html#aa5aaa5dc13f21a1bbffb4e55cc62df99":[1,0,0,1,764],
-"de/d06/hex__color_8hpp_source.html":[4,0,0,15,34],
-"de/d09/structmorph_1_1table_1_1detail_1_1LevelCacheAccess.html":[3,0,0,25,0,11],
-"de/d0b/transport_8hpp.html":[4,0,0,0,5]
+"de/d06/hex__color_8hpp.html#a400add67be79e5380e14067ea7866ef9":[1,0,0,1,0,114]
 };

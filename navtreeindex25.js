@@ -1,5 +1,11 @@
 var NAVTREEINDEX25 =
 {
+"d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#a39922767633ef07e22f6d9f186ec77aa":[3,0,0,29,2,41,6],
+"d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#a4a74645a91cff5fe6f7003b86065ce59":[1,0,0,1,0,39,9],
+"d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#a4a74645a91cff5fe6f7003b86065ce59":[3,0,0,29,2,41,9],
+"d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#a69f51a7b90b97b6763544550c479cd82":[1,0,0,1,0,39,0],
+"d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#a69f51a7b90b97b6763544550c479cd82":[3,0,0,29,2,41,0],
+"d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#a711c11748ca2a20f34d9dcb4b4c8fe5c":[1,0,0,1,0,39,1],
 "d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#a711c11748ca2a20f34d9dcb4b4c8fe5c":[3,0,0,29,2,41,1],
 "d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#a7cb022da5d5ce6fe63db93159f6458ef":[1,0,0,1,0,39,7],
 "d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#a7cb022da5d5ce6fe63db93159f6458ef":[3,0,0,29,2,41,7],
@@ -243,11 +249,5 @@ var NAVTREEINDEX25 =
 "d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#ac038ddbb5f8d042035148defdf921d83":[3,0,0,25,0,2,5],
 "d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#ac155fc406f6d776de079288a8bea82ea":[3,0,0,25,0,2,1],
 "d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#adf4b5d3bcb6bf0e5440125ebd5cf4f5b":[3,0,0,25,0,2,4],
-"d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#ae2dea1c1b04449630e043bb64f5a8a55":[3,0,0,25,0,2,3],
-"d6/d53/classmorph_1_1ui_1_1ImageWidget.html":[1,0,0,1,214],
-"d6/d53/classmorph_1_1ui_1_1ImageWidget.html":[3,0,0,29,215],
-"d6/d53/classmorph_1_1ui_1_1ImageWidget.html#a108471f54a058e55b9967f4f5a67bcd2":[1,0,0,1,214,4],
-"d6/d53/classmorph_1_1ui_1_1ImageWidget.html#a108471f54a058e55b9967f4f5a67bcd2":[3,0,0,29,215,4],
-"d6/d53/classmorph_1_1ui_1_1ImageWidget.html#a3052a31bfc8a5a966e69441199eccca2":[1,0,0,1,214,7],
-"d6/d53/classmorph_1_1ui_1_1ImageWidget.html#a3052a31bfc8a5a966e69441199eccca2":[3,0,0,29,215,7]
+"d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#ae2dea1c1b04449630e043bb64f5a8a55":[3,0,0,25,0,2,3]
 };

@@ -348,8 +348,11 @@ var hierarchy =
     [ "morph::render::NumericLocale", "dc/ddc/structmorph_1_1render_1_1NumericLocale.html", null ],
     [ "morph::session::Context", "dd/d85/structmorph_1_1session_1_1Context.html", null ],
     [ "morph::session::detail::EscapingWriteOpts", "de/d41/structmorph_1_1session_1_1detail_1_1EscapingWriteOpts.html", null ],
+    [ "morph::session::detail::HmacSha256Key", "d3/d4c/classmorph_1_1session_1_1detail_1_1HmacSha256Key.html", null ],
+    [ "morph::session::detail::KeyedMac", "de/db8/classmorph_1_1session_1_1detail_1_1KeyedMac.html", null ],
     [ "morph::session::detail::ScopedContext", "dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html", null ],
     [ "morph::session::detail::ScopedOrigin", "d7/d6b/classmorph_1_1session_1_1detail_1_1ScopedOrigin.html", null ],
+    [ "morph::session::detail::Sha256", "d3/d34/classmorph_1_1session_1_1detail_1_1Sha256.html", null ],
     [ "morph::session::IAuthorizer", "d5/d07/structmorph_1_1session_1_1IAuthorizer.html", [
       [ "morph::session::AllowAllAuthorizer", "dd/d85/structmorph_1_1session_1_1AllowAllAuthorizer.html", null ],
       [ "morph::session::SigningAuthorizer", "db/dd9/classmorph_1_1session_1_1SigningAuthorizer.html", null ]

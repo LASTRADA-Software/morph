@@ -1,5 +1,11 @@
 var NAVTREEINDEX56 =
 {
+"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#afb6f57862d273ffb7b2d105a182fa6f2":[1,0,0,1,525,3],
+"dd/d64/structmorph_1_1ui_1_1WindowRowsStats.html#afb6f57862d273ffb7b2d105a182fa6f2":[3,0,0,29,526,3],
+"dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html":[3,0,0,29,0,76],
+"dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html#a24ccd1bcda021afd45752d57723bbfc6":[3,0,0,29,0,76,0],
+"dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html#a6b3f8106c57f5f7640afecc95a7d20e4":[3,0,0,29,0,76,3],
+"dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html#acbabacc5763f873db17da3bad8dafbd1":[3,0,0,29,0,76,2],
 "dd/d65/structmorph_1_1ui_1_1author_1_1ReferenceLine.html#ae3f4b4970822c88bd93e2747587d0e9f":[3,0,0,29,0,76,1],
 "dd/d66/classmorph_1_1reactive_1_1detail_1_1BatchScope.html":[1,0,0,0,0,1],
 "dd/d66/classmorph_1_1reactive_1_1detail_1_1BatchScope.html":[3,0,0,21,0,0],
@@ -243,11 +249,5 @@ var NAVTREEINDEX56 =
 "dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#a4eb1e5e96a38e3f159b2c9ab37ea7117":[3,0,0,29,1,14,0],
 "dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#a6dd640407e3bf58a6fe809391fac560e":[3,0,0,29,1,14,2],
 "dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#aa45f40edbe459abc4d03d2ba643c36dd":[3,0,0,29,1,14,4],
-"dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#afd8ee7d04de931d37ef953566873db3b":[3,0,0,29,1,14,3],
-"dd/dab/classmorph_1_1ui_1_1VerdictCache.html":[1,0,0,1,513],
-"dd/dab/classmorph_1_1ui_1_1VerdictCache.html":[3,0,0,29,514],
-"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#a8d1d265a7290064cf74daa2c70ff63ec":[1,0,0,1,513,0],
-"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#a8d1d265a7290064cf74daa2c70ff63ec":[3,0,0,29,514,0],
-"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#aafae8ed80179237bb5bee43898bbb9b2":[1,0,0,1,513,3],
-"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#aafae8ed80179237bb5bee43898bbb9b2":[3,0,0,29,514,3]
+"dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#afd8ee7d04de931d37ef953566873db3b":[3,0,0,29,1,14,3]
 };

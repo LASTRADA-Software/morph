@@ -1,5 +1,11 @@
 var NAVTREEINDEX54 =
 {
+"dc/dfe/structmorph_1_1ui_1_1TableTotal.html#aa240544c650784cb56cd70210b1d13c1":[1,0,0,1,458,1],
+"dc/dfe/structmorph_1_1ui_1_1TableTotal.html#aa240544c650784cb56cd70210b1d13c1":[3,0,0,29,459,1],
+"dc/dfe/structmorph_1_1ui_1_1TableTotal.html#ac4d1c436bd54f4f28a3cb6914d861cde":[1,0,0,1,458,0],
+"dc/dfe/structmorph_1_1ui_1_1TableTotal.html#ac4d1c436bd54f4f28a3cb6914d861cde":[3,0,0,29,459,0],
+"dc/dfe/structmorph_1_1ui_1_1TableTotal.html#acf2e16032c2bc9bf933ac7ebefc8118c":[1,0,0,1,458,2],
+"dc/dfe/structmorph_1_1ui_1_1TableTotal.html#acf2e16032c2bc9bf933ac7ebefc8118c":[3,0,0,29,459,2],
 "dc/dfe/structmorph_1_1ui_1_1TableTotal.html#adc1f78af978f52684b167da59a1714e1":[1,0,0,1,458,3],
 "dc/dfe/structmorph_1_1ui_1_1TableTotal.html#adc1f78af978f52684b167da59a1714e1":[3,0,0,29,459,3],
 "dd/d03/structmorph_1_1table_1_1detail_1_1RecordOptionOf_3_01rowScoped_01_4.html":[3,0,0,25,0,23],
@@ -243,11 +249,5 @@ var NAVTREEINDEX54 =
 "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1aa73e6bf278578e09d2351ee2ec7a7908":[1,0,0,1,0,76,11],
 "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1aa73e6bf278578e09d2351ee2ec7a7908":[4,0,0,15,26,34,11],
 "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac42f2bbf64f720d182fbc5339a743281":[1,0,0,1,0,76,9],
-"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac42f2bbf64f720d182fbc5339a743281":[4,0,0,15,26,34,9],
-"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac441ee50c88f6e5e3a7c69fc69dad8b8":[1,0,0,1,0,76,2],
-"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac441ee50c88f6e5e3a7c69fc69dad8b8":[4,0,0,15,26,34,2],
-"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac5836008c1649301e29351a55db8f65c":[1,0,0,1,0,76,12],
-"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac5836008c1649301e29351a55db8f65c":[4,0,0,15,26,34,12],
-"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ace9029822680bff24099b58883b8d6f5":[1,0,0,1,0,76,8],
-"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ace9029822680bff24099b58883b8d6f5":[4,0,0,15,26,34,8]
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac42f2bbf64f720d182fbc5339a743281":[4,0,0,15,26,34,9]
 };

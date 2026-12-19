@@ -1,5 +1,11 @@
 var NAVTREEINDEX48 =
 {
+"db/d8d/structmorph_1_1qt_1_1DictationInput.html#a0ec4d5052326bae4548d764237de76d0":[3,0,0,19,0,3],
+"db/d8d/structmorph_1_1qt_1_1DictationInput.html#a2900ad8e93672857e5924dce57ea0c55":[3,0,0,19,0,2],
+"db/d8d/structmorph_1_1qt_1_1DictationInput.html#a5a8f11d64f9a9b7a0116cab749ebc53d":[3,0,0,19,0,4],
+"db/d8d/structmorph_1_1qt_1_1DictationInput.html#a94dfb088c932f46e003de854cf57b5fe":[3,0,0,19,0,0],
+"db/d8d/structmorph_1_1qt_1_1DictationInput.html#aa21c24a0509c27dc6ca2ef547e54f44b":[3,0,0,19,0,1],
+"db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html":[3,0,0,16,1],
 "db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a58367d4680072d3a300a3ea6c22e096c":[3,0,0,16,1,3],
 "db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a85f335e13eccd319bd13eb3d58fc3854":[3,0,0,16,1,7],
 "db/d8e/structmorph_1_1net_1_1SocketBackendConfig.html#a86d877007461559a660f5e0183a76e75":[3,0,0,16,1,4],
@@ -243,11 +249,5 @@ var NAVTREEINDEX48 =
 "db/de0/classmorph_1_1ui_1_1TourShell.html#ab0d48cbe7426ea968c0be460e6dc2668":[1,0,0,1,484,4],
 "db/de0/classmorph_1_1ui_1_1TourShell.html#ab0d48cbe7426ea968c0be460e6dc2668":[3,0,0,29,485,4],
 "db/de0/classmorph_1_1ui_1_1TourShell.html#ac199e5bbd73575fbe85abde99499f6fc":[1,0,0,1,484,3],
-"db/de0/classmorph_1_1ui_1_1TourShell.html#ac199e5bbd73575fbe85abde99499f6fc":[3,0,0,29,485,3],
-"db/de0/classmorph_1_1ui_1_1TourShell.html#ae3954618b9c6c1ed442f55d6dca2b0d5":[1,0,0,1,484,2],
-"db/de0/classmorph_1_1ui_1_1TourShell.html#ae3954618b9c6c1ed442f55d6dca2b0d5":[3,0,0,29,485,2],
-"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html":[3,0,0,29,1,18],
-"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#a4bba53631acb85cc16ad91be9147c489":[3,0,0,29,1,18,2],
-"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#a502ba3f1c7229bd57c9c9b32011b7178":[3,0,0,29,1,18,0],
-"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#a96dc52e0216e74c66fda72765da836fd":[3,0,0,29,1,18,4]
+"db/de0/classmorph_1_1ui_1_1TourShell.html#ac199e5bbd73575fbe85abde99499f6fc":[3,0,0,29,485,3]
 };

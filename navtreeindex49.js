@@ -1,5 +1,11 @@
 var NAVTREEINDEX49 =
 {
+"db/de0/classmorph_1_1ui_1_1TourShell.html#ae3954618b9c6c1ed442f55d6dca2b0d5":[1,0,0,1,484,2],
+"db/de0/classmorph_1_1ui_1_1TourShell.html#ae3954618b9c6c1ed442f55d6dca2b0d5":[3,0,0,29,485,2],
+"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html":[3,0,0,29,1,18],
+"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#a4bba53631acb85cc16ad91be9147c489":[3,0,0,29,1,18,2],
+"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#a502ba3f1c7229bd57c9c9b32011b7178":[3,0,0,29,1,18,0],
+"db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#a96dc52e0216e74c66fda72765da836fd":[3,0,0,29,1,18,4],
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#ac93ea842505d291a4d3c11d6bd76d7ab":[3,0,0,29,1,18,3],
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#ae11933cb1f810ba222edfecb2dc664c4":[3,0,0,29,1,18,1],
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#afed65e6bcde0f1e55700cfea2bc5fa4b":[3,0,0,29,1,18,5],
@@ -243,11 +249,5 @@ var NAVTREEINDEX49 =
 "dc/d2a/structmorph_1_1ui_1_1TableInput.html":[1,0,0,1,432],
 "dc/d2a/structmorph_1_1ui_1_1TableInput.html":[3,0,0,29,433],
 "dc/d2a/structmorph_1_1ui_1_1TableInput.html#a1d95106062422046572127cecdcef6d5":[1,0,0,1,432,0],
-"dc/d2a/structmorph_1_1ui_1_1TableInput.html#a1d95106062422046572127cecdcef6d5":[3,0,0,29,433,0],
-"dc/d2a/structmorph_1_1ui_1_1TableInput.html#a8458886dd8e985e200e79ea40d68fe79":[1,0,0,1,432,2],
-"dc/d2a/structmorph_1_1ui_1_1TableInput.html#a8458886dd8e985e200e79ea40d68fe79":[3,0,0,29,433,2],
-"dc/d2a/structmorph_1_1ui_1_1TableInput.html#aedc0b3a1cc1def878c22cd6cddaa7ee4":[1,0,0,1,432,1],
-"dc/d2a/structmorph_1_1ui_1_1TableInput.html#aedc0b3a1cc1def878c22cd6cddaa7ee4":[3,0,0,29,433,1],
-"dc/d2e/structmorph_1_1table_1_1detail_1_1StoredSortKey.html":[3,0,0,25,0,34],
-"dc/d2e/structmorph_1_1table_1_1detail_1_1StoredSortKey.html#a1c7f050a3c53041f56e655132b02a15f":[3,0,0,25,0,34,1]
+"dc/d2a/structmorph_1_1ui_1_1TableInput.html#a1d95106062422046572127cecdcef6d5":[3,0,0,29,433,0]
 };

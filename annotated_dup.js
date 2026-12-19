@@ -350,8 +350,11 @@ var annotated_dup =
       [ "session", null, [
         [ "detail", null, [
           [ "EscapingWriteOpts", "de/d41/structmorph_1_1session_1_1detail_1_1EscapingWriteOpts.html", "de/d41/structmorph_1_1session_1_1detail_1_1EscapingWriteOpts" ],
+          [ "HmacSha256Key", "d3/d4c/classmorph_1_1session_1_1detail_1_1HmacSha256Key.html", "d3/d4c/classmorph_1_1session_1_1detail_1_1HmacSha256Key" ],
+          [ "KeyedMac", "de/db8/classmorph_1_1session_1_1detail_1_1KeyedMac.html", "de/db8/classmorph_1_1session_1_1detail_1_1KeyedMac" ],
           [ "ScopedContext", "dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html", "dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext" ],
-          [ "ScopedOrigin", "d7/d6b/classmorph_1_1session_1_1detail_1_1ScopedOrigin.html", "d7/d6b/classmorph_1_1session_1_1detail_1_1ScopedOrigin" ]
+          [ "ScopedOrigin", "d7/d6b/classmorph_1_1session_1_1detail_1_1ScopedOrigin.html", "d7/d6b/classmorph_1_1session_1_1detail_1_1ScopedOrigin" ],
+          [ "Sha256", "d3/d34/classmorph_1_1session_1_1detail_1_1Sha256.html", "d3/d34/classmorph_1_1session_1_1detail_1_1Sha256" ]
         ] ],
         [ "AllowAllAuthorizer", "dd/d85/structmorph_1_1session_1_1AllowAllAuthorizer.html", "dd/d85/structmorph_1_1session_1_1AllowAllAuthorizer" ],
         [ "Context", "dd/d85/structmorph_1_1session_1_1Context.html", "dd/d85/structmorph_1_1session_1_1Context" ],

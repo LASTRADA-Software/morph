@@ -657,7 +657,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d3/d1c/offline
 <div class="line"><a id="l00501" name="l00501"></a><span class="lineno">  501</span>            <span class="keyword">auto</span> iter =</div>
 <div class="line"><a id="l00502" name="l00502"></a><span class="lineno">  502</span>                std::ranges::find_if(state.items, [itemId](<span class="keyword">const</span> <a class="code hl_struct" href="../../d0/df8/structmorph_1_1offline_1_1QueueItem.html">QueueItem</a>&amp; item) { return item.id == itemId; });</div>
 <div class="line"><a id="l00503" name="l00503"></a><span class="lineno">  503</span>            <span class="keywordflow">if</span> (iter != state.items.end()) {</div>
-<div class="line"><a id="l00504" name="l00504"></a><span class="lineno">  504</span>                iter-&gt;attempts = attempts.<a class="code hl_function" href="../../d5/da0/classmorph_1_1offline_1_1Attempts.html#afada40b93deb9a3beeec9945e128af5a">value</a>();</div>
+<div class="line"><a id="l00504" name="l00504"></a><span class="lineno">  504</span>                iter-&gt;attempts = attempts.value();</div>
 <div class="line"><a id="l00505" name="l00505"></a><span class="lineno">  505</span>            }</div>
 <div class="line"><a id="l00506" name="l00506"></a><span class="lineno">  506</span>        });</div>
 <div class="line"><a id="l00507" name="l00507"></a><span class="lineno">  507</span>    }</div>

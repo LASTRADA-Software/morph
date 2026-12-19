@@ -1,5 +1,15 @@
 var NAVTREEINDEX64 =
 {
+"df/d20/classmorph_1_1ui_1_1Session.html#a0ab1329025f14862391be86c30ffb186":[1,0,0,1,369,31],
+"df/d20/classmorph_1_1ui_1_1Session.html#a0ab1329025f14862391be86c30ffb186":[3,0,0,29,370,31],
+"df/d20/classmorph_1_1ui_1_1Session.html#a0fad0d39daac3a67c81c510fa16f1b91":[1,0,0,1,369,17],
+"df/d20/classmorph_1_1ui_1_1Session.html#a0fad0d39daac3a67c81c510fa16f1b91":[3,0,0,29,370,17],
+"df/d20/classmorph_1_1ui_1_1Session.html#a1122c93a6ca2a137b0c5e09af1c672a6":[1,0,0,1,369,35],
+"df/d20/classmorph_1_1ui_1_1Session.html#a1122c93a6ca2a137b0c5e09af1c672a6":[3,0,0,29,370,35],
+"df/d20/classmorph_1_1ui_1_1Session.html#a122fe558c205735d2297ce84ca6212d3":[1,0,0,1,369,13],
+"df/d20/classmorph_1_1ui_1_1Session.html#a122fe558c205735d2297ce84ca6212d3":[3,0,0,29,370,13],
+"df/d20/classmorph_1_1ui_1_1Session.html#a1471e5b20261e932331861bab05504c5":[1,0,0,1,369,42],
+"df/d20/classmorph_1_1ui_1_1Session.html#a1471e5b20261e932331861bab05504c5":[3,0,0,29,370,42],
 "df/d20/classmorph_1_1ui_1_1Session.html#a16accb65d71b6da3f896cbc823cb89f9":[1,0,0,1,369,29],
 "df/d20/classmorph_1_1ui_1_1Session.html#a16accb65d71b6da3f896cbc823cb89f9":[3,0,0,29,370,29],
 "df/d20/classmorph_1_1ui_1_1Session.html#a19ad2e9929f7e170297d382672bbb064":[1,0,0,1,369,56],
@@ -239,15 +249,5 @@ var NAVTREEINDEX64 =
 "df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#ac68ad977c09782cdd23d3072b0389542ae9dc924f238fa6cc29465942875fe8f0":[3,0,0,18,13,0,1],
 "df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#ac68ad977c09782cdd23d3072b0389542afea087517c26fadd409bd4b9dc642555":[3,0,0,18,13,0,0],
 "df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#acf2c06305a38052b962b7fdd6d66b901":[3,0,0,18,13,3],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#af7af4a3bd277014c911b0e3d4652a398":[3,0,0,18,13,7],
-"df/d53/extra__tool_8hpp.html":[4,0,0,15,0,4],
-"df/d53/extra__tool_8hpp_source.html":[4,0,0,15,0,4],
-"df/d54/structmorph_1_1ui_1_1ColumnWindow.html":[1,0,0,1,74],
-"df/d54/structmorph_1_1ui_1_1ColumnWindow.html":[3,0,0,29,75],
-"df/d54/structmorph_1_1ui_1_1ColumnWindow.html#a2e906932805273f1faa3f63f2df57fc7":[1,0,0,1,74,0],
-"df/d54/structmorph_1_1ui_1_1ColumnWindow.html#a2e906932805273f1faa3f63f2df57fc7":[3,0,0,29,75,0],
-"df/d54/structmorph_1_1ui_1_1ColumnWindow.html#a399f0f164827fc7babdb7d6566c2a819":[1,0,0,1,74,2],
-"df/d54/structmorph_1_1ui_1_1ColumnWindow.html#a399f0f164827fc7babdb7d6566c2a819":[3,0,0,29,75,2],
-"df/d54/structmorph_1_1ui_1_1ColumnWindow.html#abe4845d485b183a517567641fb498165":[1,0,0,1,74,3],
-"df/d54/structmorph_1_1ui_1_1ColumnWindow.html#abe4845d485b183a517567641fb498165":[3,0,0,29,75,3]
+"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#af7af4a3bd277014c911b0e3d4652a398":[3,0,0,18,13,7]
 };

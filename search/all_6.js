@@ -237,7 +237,7 @@ var searchData=
   ['findcolumn_234',['findColumn',['../d1/dd2/filter_8hpp.html#a7430c2b7d550d70496544ffb3b522310',1,'morph::table::detail']]],
   ['findderivationcycles_235',['findDerivationCycles',['../d0/d83/effects_8hpp.html#a688d7bd2342f8d470c401a9ef4a1469b',1,'morph::effects::detail']]],
   ['findkind_236',['findKind',['../dd/d39/document_8hpp.html#a3e278c51aea0b31b98c21da83efbe3e3',1,'morph::ui::detail']]],
-  ['finish_237',['finish',['../d6/d37/classmorph_1_1ui_1_1IFileStore.html#ac94c91e367ad2587fa776754aaf8ac99',1,'morph::ui::IFileStore::finish()'],['../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#a372c4452433f7406ac57c8015cccca5e',1,'morph::ui::MemoryFileStore::finish()']]],
+  ['finish_237',['finish',['../d3/d34/classmorph_1_1session_1_1detail_1_1Sha256.html#aa2f186fcfdeaf799e63b5d27e10b1470',1,'morph::session::detail::Sha256::finish()'],['../d6/d37/classmorph_1_1ui_1_1IFileStore.html#ac94c91e367ad2587fa776754aaf8ac99',1,'morph::ui::IFileStore::finish()'],['../d3/d4d/classmorph_1_1ui_1_1MemoryFileStore.html#a372c4452433f7406ac57c8015cccca5e',1,'morph::ui::MemoryFileStore::finish()']]],
   ['finished_238',['finished',['../d1/d5c/classmorph_1_1flows_1_1FlowSession.html#a7565d216e36a85f86fd6cf2c22aa4866',1,'morph::flows::FlowSession']]],
   ['finishlabel_239',['finishLabel',['../d8/d9a/structmorph_1_1ui_1_1author_1_1StepperOptions.html#ad9a03f9d405cce201468299fb3bc99d3',1,'morph::ui::author::StepperOptions']]],
   ['fire_240',['fire',['../df/d8a/classmorph_1_1forms_1_1CollectionSession.html#ac0c033cf7d804690f36030a1c950626d',1,'morph::forms::CollectionSession']]],

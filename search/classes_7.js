@@ -27,11 +27,12 @@ var searchData=
   ['hellorequest_24',['HelloRequest',['../db/dbe/structmorph_1_1ui_1_1HelloRequest.html',1,'morph::ui']]],
   ['helpentry_25',['HelpEntry',['../da/da9/structmorph_1_1ui_1_1HelpEntry.html',1,'morph::ui']]],
   ['hidecolumn_26',['HideColumn',['../d0/d61/structmorph_1_1ui_1_1HideColumn.html',1,'morph::ui']]],
-  ['holder_27',['Holder',['../dc/dcd/structmorph_1_1ui_1_1ServedFile_1_1Holder.html',1,'morph::ui::ServedFile']]],
-  ['hostarg_28',['HostArg',['../dd/d5b/structmorph_1_1ui_1_1HostArg.html',1,'morph::ui']]],
-  ['hostcommand_29',['HostCommand',['../d3/d39/structmorph_1_1ui_1_1HostCommand.html',1,'morph::ui']]],
-  ['hostcommandresult_30',['HostCommandResult',['../d3/d01/structmorph_1_1ui_1_1HostCommandResult.html',1,'morph::ui']]],
-  ['hostcommands_31',['HostCommands',['../dd/d6a/structmorph_1_1ui_1_1HostCommands.html',1,'morph::ui']]],
-  ['hostvalue_32',['HostValue',['../da/dd6/structmorph_1_1ui_1_1HostValue.html',1,'morph::ui']]],
-  ['hostvocabulary_33',['HostVocabulary',['../d0/db2/classmorph_1_1ui_1_1HostVocabulary.html',1,'morph::ui']]]
+  ['hmacsha256key_27',['HmacSha256Key',['../d3/d4c/classmorph_1_1session_1_1detail_1_1HmacSha256Key.html',1,'morph::session::detail']]],
+  ['holder_28',['Holder',['../dc/dcd/structmorph_1_1ui_1_1ServedFile_1_1Holder.html',1,'morph::ui::ServedFile']]],
+  ['hostarg_29',['HostArg',['../dd/d5b/structmorph_1_1ui_1_1HostArg.html',1,'morph::ui']]],
+  ['hostcommand_30',['HostCommand',['../d3/d39/structmorph_1_1ui_1_1HostCommand.html',1,'morph::ui']]],
+  ['hostcommandresult_31',['HostCommandResult',['../d3/d01/structmorph_1_1ui_1_1HostCommandResult.html',1,'morph::ui']]],
+  ['hostcommands_32',['HostCommands',['../dd/d6a/structmorph_1_1ui_1_1HostCommands.html',1,'morph::ui']]],
+  ['hostvalue_33',['HostValue',['../da/dd6/structmorph_1_1ui_1_1HostValue.html',1,'morph::ui']]],
+  ['hostvocabulary_34',['HostVocabulary',['../d0/db2/classmorph_1_1ui_1_1HostVocabulary.html',1,'morph::ui']]]
 ];

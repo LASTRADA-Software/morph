@@ -1,5 +1,11 @@
 var NAVTREEINDEX60 =
 {
+"de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#a942321f59ec1fe79a37c1d986da435be":[3,0,0,29,134,4],
+"de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#a9d4c87bdae39bc1318f796cf73226b39":[1,0,0,1,133,1],
+"de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#a9d4c87bdae39bc1318f796cf73226b39":[3,0,0,29,134,1],
+"de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#aa8accfd4fab92c13310b50ab3bc450d4":[1,0,0,1,133,2],
+"de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#aa8accfd4fab92c13310b50ab3bc450d4":[3,0,0,29,134,2],
+"de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#abab710a252a674baecc1193ec6ab36b4":[1,0,0,1,133,7],
 "de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#abab710a252a674baecc1193ec6ab36b4":[3,0,0,29,134,7],
 "de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#acbd90848392ad26037d8dd37e2f2d00c":[1,0,0,1,133,0],
 "de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#acbd90848392ad26037d8dd37e2f2d00c":[3,0,0,29,134,0],
@@ -243,11 +249,5 @@ var NAVTREEINDEX60 =
 "de/d8a/structmorph_1_1ui_1_1TreeToggle.html":[3,0,0,29,497],
 "de/d8a/structmorph_1_1ui_1_1TreeToggle.html#a56544c1b0d23d57a46209969358c6ed5":[1,0,0,1,496,1],
 "de/d8a/structmorph_1_1ui_1_1TreeToggle.html#a56544c1b0d23d57a46209969358c6ed5":[3,0,0,29,497,1],
-"de/d8a/structmorph_1_1ui_1_1TreeToggle.html#ab029ea074c5e3678c25f12e530d73ec8":[1,0,0,1,496,0],
-"de/d8a/structmorph_1_1ui_1_1TreeToggle.html#ab029ea074c5e3678c25f12e530d73ec8":[3,0,0,29,497,0],
-"de/d8d/structmorph_1_1ui_1_1author_1_1SelectOptions.html":[3,0,0,29,0,45],
-"de/d8d/structmorph_1_1ui_1_1author_1_1SelectOptions.html#a0a7ba94478b34f54af0c32ebc0ab3512":[3,0,0,29,0,45,5],
-"de/d8d/structmorph_1_1ui_1_1author_1_1SelectOptions.html#a1febd3e5391b9a533b21c0e30eaaa994":[3,0,0,29,0,45,4],
-"de/d8d/structmorph_1_1ui_1_1author_1_1SelectOptions.html#a466cfdda02e951b35772dd7a656afbc4":[3,0,0,29,0,45,1],
-"de/d8d/structmorph_1_1ui_1_1author_1_1SelectOptions.html#a64004c822df7e1434df2cf8a158bdbc3":[3,0,0,29,0,45,6]
+"de/d8a/structmorph_1_1ui_1_1TreeToggle.html#ab029ea074c5e3678c25f12e530d73ec8":[1,0,0,1,496,0]
 };
