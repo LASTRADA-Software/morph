@@ -1,5 +1,7 @@
 var NAVTREEINDEX57 =
 {
+"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#ac0d45245795113e1fec316b69e1dd36d":[1,0,0,1,513,1],
+"dd/dab/classmorph_1_1ui_1_1VerdictCache.html#ac0d45245795113e1fec316b69e1dd36d":[3,0,0,29,514,1],
 "dd/dab/classmorph_1_1ui_1_1VerdictCache.html#ad83d34c12d0953bd803944c2286c86fe":[1,0,0,1,513,2],
 "dd/dab/classmorph_1_1ui_1_1VerdictCache.html#ad83d34c12d0953bd803944c2286c86fe":[3,0,0,29,514,2],
 "dd/dab/conceptmorph_1_1forms_1_1Condition.html":[2,0,0,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX57 =
 "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#ad6e2a1b18275ee4536c2188b8437dfec":[3,0,0,29,1,2,9],
 "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#aeeb74d644d313d58ad01ce195f351b90":[3,0,0,29,1,2,15],
 "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#aeebaf46ebe69b86b12b423723568609f":[3,0,0,29,1,2,16],
-"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#af5d91b9a62ad66478a815b3e2a493be1":[3,0,0,29,1,2,14],
-"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html":[3,0,0,24,0,1],
-"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html#a5a09dfacc940c7cd2ff4343b097f95e0":[3,0,0,24,0,1,1]
+"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#af5d91b9a62ad66478a815b3e2a493be1":[3,0,0,29,1,2,14]
 };

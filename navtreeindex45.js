@@ -1,5 +1,7 @@
 var NAVTREEINDEX45 =
 {
+"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a82dc696702b1db701256c869bb3ce61a":[1,0,0,1,327,8],
+"da/db7/structmorph_1_1ui_1_1QueryDecl.html#a82dc696702b1db701256c869bb3ce61a":[3,0,0,29,328,8],
 "da/db7/structmorph_1_1ui_1_1QueryDecl.html#a8f3b0e5eb2566c132ff8b4bc19645188":[1,0,0,1,327,6],
 "da/db7/structmorph_1_1ui_1_1QueryDecl.html#a8f3b0e5eb2566c132ff8b4bc19645188":[3,0,0,29,328,6],
 "da/db7/structmorph_1_1ui_1_1QueryDecl.html#a9841ce973cbac6dbd285e0e847375259":[1,0,0,1,327,3],
@@ -247,7 +249,5 @@ var NAVTREEINDEX45 =
 "db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a67382ea7d14be9bc52e42cd385007897":[3,0,0,29,416,16],
 "db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a6ab091c63b7ff58c334ee49e443d1d01":[1,0,0,1,415,11],
 "db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a6ab091c63b7ff58c334ee49e443d1d01":[3,0,0,29,416,11],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a72bf9166442c5fb0eb2edac67e328e39":[1,0,0,1,415,8],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a72bf9166442c5fb0eb2edac67e328e39":[3,0,0,29,416,8],
-"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a895b06f177ead40173fd872787c74033":[1,0,0,1,415,7]
+"db/d16/classmorph_1_1ui_1_1StaticEnvironment.html#a72bf9166442c5fb0eb2edac67e328e39":[1,0,0,1,415,8]
 };

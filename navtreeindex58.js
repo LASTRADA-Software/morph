@@ -1,5 +1,7 @@
 var NAVTREEINDEX58 =
 {
+"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html":[3,0,0,24,0,1],
+"dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html#a5a09dfacc940c7cd2ff4343b097f95e0":[3,0,0,24,0,1,1],
 "dd/dca/classmorph_1_1session_1_1detail_1_1ScopedContext.html#a8de904a07281d6f37d2dd6628950bf64":[3,0,0,24,0,1,0],
 "dd/dca/structmorph_1_1table_1_1DescribeTable.html":[3,0,0,25,27],
 "dd/dcc/classmorph_1_1ui_1_1Frontend.html":[1,0,0,1,177],
@@ -247,7 +249,5 @@ var NAVTREEINDEX58 =
 "de/d06/hex__color_8hpp.html#aa5aaa5dc13f21a1bbffb4e55cc62df99":[1,0,0,1,764],
 "de/d06/hex__color_8hpp_source.html":[4,0,0,15,34],
 "de/d09/structmorph_1_1table_1_1detail_1_1LevelCacheAccess.html":[3,0,0,25,0,11],
-"de/d0b/transport_8hpp.html":[4,0,0,0,5],
-"de/d0b/transport_8hpp_source.html":[4,0,0,0,5],
-"de/d0d/classmorph_1_1async_1_1CallbackToken.html":[3,0,0,1,1]
+"de/d0b/transport_8hpp.html":[4,0,0,0,5]
 };

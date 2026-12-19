@@ -230,7 +230,7 @@ var NAVTREEINDEX27 =
 "d6/d9f/classmorph_1_1ui_1_1SelectWidget.html#a3cab8ab9d264cbf24746b154df0afcfe":[3,0,0,29,366,3],
 "d6/d9f/classmorph_1_1ui_1_1SelectWidget.html#ad40c88b8b06a82a2be2edbe8522eea8b":[1,0,0,1,365,4],
 "d6/d9f/classmorph_1_1ui_1_1SelectWidget.html#ad40c88b8b06a82a2be2edbe8522eea8b":[3,0,0,29,366,4],
-"d6/da3/logger_8hpp_source.html":[4,0,0,1,17],
+"d6/da3/logger_8hpp_source.html":[4,0,0,1,18],
 "d6/da5/classmorph_1_1ui_1_1Mm.html":[1,0,0,1,267],
 "d6/da5/classmorph_1_1ui_1_1Mm.html":[3,0,0,29,268],
 "d6/da5/classmorph_1_1ui_1_1Mm.html#a1555cfc4a36822ad4618c9e84f684965":[1,0,0,1,267,1],

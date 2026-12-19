@@ -1,5 +1,7 @@
 var NAVTREEINDEX54 =
 {
+"dc/dfe/structmorph_1_1ui_1_1TableTotal.html#adc1f78af978f52684b167da59a1714e1":[1,0,0,1,458,3],
+"dc/dfe/structmorph_1_1ui_1_1TableTotal.html#adc1f78af978f52684b167da59a1714e1":[3,0,0,29,459,3],
 "dd/d03/structmorph_1_1table_1_1detail_1_1RecordOptionOf_3_01rowScoped_01_4.html":[3,0,0,25,0,23],
 "dd/d03/structmorph_1_1table_1_1detail_1_1RecordOptionOf_3_01rowScoped_01_4.html#ae14d2b83e9a114a49c802c57ee5c9c39":[3,0,0,25,0,23,0],
 "dd/d06/structmorph_1_1table_1_1ColumnCount.html":[3,0,0,25,12],
@@ -14,8 +16,8 @@ var NAVTREEINDEX54 =
 "dd/d06/structmorph_1_1table_1_1ColumnCount.html#ad002eafabf283a48fffd8ff614bfb1e7":[3,0,0,25,12,5],
 "dd/d06/structmorph_1_1table_1_1ColumnCount.html#afd431d60b51f82cc199e697c6797117d":[3,0,0,25,12,0],
 "dd/d06/structmorph_1_1table_1_1ColumnCount.html#aff0fce74a018e3238758a9636d8270b7":[3,0,0,25,12,6],
-"dd/d09/payload__shape__tag_8hpp.html":[4,0,0,1,23],
-"dd/d09/payload__shape__tag_8hpp_source.html":[4,0,0,1,23],
+"dd/d09/payload__shape__tag_8hpp.html":[4,0,0,1,24],
+"dd/d09/payload__shape__tag_8hpp_source.html":[4,0,0,1,24],
 "dd/d09/structmorph_1_1ui_1_1author_1_1ForEachOptions.html":[3,0,0,29,0,59],
 "dd/d09/structmorph_1_1ui_1_1author_1_1ForEachOptions.html#a15e0e6e4af71dfc6de38cf41363fee3e":[3,0,0,29,0,59,1],
 "dd/d09/structmorph_1_1ui_1_1author_1_1ForEachOptions.html#a459947b5fb7bb4618333b88ece7d3204":[3,0,0,29,0,59,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX54 =
 "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac5836008c1649301e29351a55db8f65c":[1,0,0,1,0,76,12],
 "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ac5836008c1649301e29351a55db8f65c":[4,0,0,15,26,34,12],
 "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ace9029822680bff24099b58883b8d6f5":[1,0,0,1,0,76,8],
-"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ace9029822680bff24099b58883b8d6f5":[4,0,0,15,26,34,8],
-"dd/d39/document_8hpp.html#a4f06dbb7d6745e43eefd397f9bbd474e":[1,0,0,1,731],
-"dd/d39/document_8hpp.html#a6fe69a3d9daee6fa69dda107c09687e7":[1,0,0,1,541]
+"dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1ace9029822680bff24099b58883b8d6f5":[4,0,0,15,26,34,8]
 };

@@ -123,11 +123,15 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/dd4/subscri
 
 <p>A <span class="tt">Bridge</span>'s instance subscriptions: at most one callback per (binding, result type), matched at publish time on the binding's <em>current</em> instance, so a re-pointed handler's subscriptions follow it; entries whose binding is gone are pruned.  
 <a href="#details">More...</a></p>
-<div class="textblock"><code>#include &lt;any&gt;</code><br />
+<div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
+<code>#include &lt;any&gt;</code><br />
 <code>#include &lt;atomic&gt;</code><br />
 <code>#include &lt;cstddef&gt;</code><br />
+<code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;functional&gt;</code><br />
+<code>#include &lt;iterator&gt;</code><br />
 <code>#include &lt;memory&gt;</code><br />
+<code>#include &lt;mutex&gt;</code><br />
 <code>#include &lt;typeindex&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />

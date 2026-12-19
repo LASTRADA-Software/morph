@@ -1,5 +1,7 @@
 var NAVTREEINDEX39 =
 {
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#a9336f4954766a83884aefc56a5a0b644":[1,0,0,1,383,17],
+"d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#a9336f4954766a83884aefc56a5a0b644":[3,0,0,29,384,17],
 "d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#a9d28ef3f7ecf86621398ec9c3e1d6c72":[1,0,0,1,383,12],
 "d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#a9d28ef3f7ecf86621398ec9c3e1d6c72":[3,0,0,29,384,12],
 "d9/d1c/structmorph_1_1ui_1_1ShellLabels.html#aa6283d09e2512682950f65cc0ddd02f8":[1,0,0,1,383,18],
@@ -105,8 +107,8 @@ var NAVTREEINDEX39 =
 "d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html#a867c6b11bd427695a378407b18906df4":[3,0,0,25,23,2,2],
 "d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html#a8a6081894349aa86e3417056e3a1b7e0":[3,0,0,25,23,2,1],
 "d9/d39/structmorph_1_1table_1_1CompiledFilter_1_1GroupColumn.html#afa66b7b8612939ce2db024d391f2d44c":[3,0,0,25,23,2,7],
-"d9/d3d/record__info_8hpp.html":[4,0,0,1,25],
-"d9/d3d/record__info_8hpp_source.html":[4,0,0,1,25],
+"d9/d3d/record__info_8hpp.html":[4,0,0,1,26],
+"d9/d3d/record__info_8hpp_source.html":[4,0,0,1,26],
 "d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html":[1,0,0,1,0,19],
 "d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html":[3,0,0,29,2,21],
 "d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html#a46808e831b908906715cb1d29ea6914d":[1,0,0,1,0,19,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX39 =
 "d9/d62/classmorph_1_1ui_1_1TextInputWidget.html#a96e399367a82c1f0e4afc9a3e781e880":[3,0,0,29,466,1],
 "d9/d62/classmorph_1_1ui_1_1TextInputWidget.html#aad96ac37b2f72fb9c275abec61352148":[1,0,0,1,465,0],
 "d9/d62/classmorph_1_1ui_1_1TextInputWidget.html#aad96ac37b2f72fb9c275abec61352148":[3,0,0,29,466,0],
-"d9/d62/classmorph_1_1ui_1_1TextInputWidget.html#aae1eb31ad6bb2c3bcad03efbc830cef6":[1,0,0,1,465,5],
-"d9/d62/classmorph_1_1ui_1_1TextInputWidget.html#aae1eb31ad6bb2c3bcad03efbc830cef6":[3,0,0,29,466,5],
-"d9/d62/classmorph_1_1ui_1_1TextInputWidget.html#ab5559a178a735240ad4e7cd8f4a35862":[1,0,0,1,465,10]
+"d9/d62/classmorph_1_1ui_1_1TextInputWidget.html#aae1eb31ad6bb2c3bcad03efbc830cef6":[1,0,0,1,465,5]
 };

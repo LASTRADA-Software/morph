@@ -132,7 +132,7 @@ Public Member Functions</h2></td></tr>
 &#160;</td><td class="memItemRight"><b>Promise</b> (Promise &amp;&amp;) noexcept=default</td></tr>
 <tr class="memdesc:ab4bacd758d6d1b79b345260a76f4dd8b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Move constructor — transfers ownership of the shared state. <br /></td></tr>
 <tr class="memitem:a27d430854b8213e721931451949f99b0" id="r_a27d430854b8213e721931451949f99b0"><td class="memItemLeft"><a class="el" href="#ab4bacd758d6d1b79b345260a76f4dd8b">Promise</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a27d430854b8213e721931451949f99b0">operator=</a> (<a class="el" href="#ab4bacd758d6d1b79b345260a76f4dd8b">Promise</a> &amp;&amp;) noexcept=default</td></tr>
-<tr class="memdesc:a27d430854b8213e721931451949f99b0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Move assignment — transfers ownership of the shared state.  <br /></td></tr>
+<tr class="memdesc:a27d430854b8213e721931451949f99b0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Move assignment — transfers ownership of the shared state. An unsettled state this <span class="tt"><a class="el" href="../../d7/d95/classmorph_1_1async_1_1Completion_1_1Promise.html" title="Producer-side handle paired with a Completion&lt;T&gt; by makeSettleable().">Promise</a></span> held is dropped, as the destructor drops it.  <br /></td></tr>
 <tr class="memitem:a100cbd9767a9e64ad7335f227853de48" id="r_a100cbd9767a9e64ad7335f227853de48"><td class="memItemLeft"><a id="a100cbd9767a9e64ad7335f227853de48" name="a100cbd9767a9e64ad7335f227853de48"></a>
 &#160;</td><td class="memItemRight"><b>Promise</b> (const Promise &amp;)=delete</td></tr>
 <tr class="memitem:acb40feeecb9527fb26038fff0c217cca" id="r_acb40feeecb9527fb26038fff0c217cca"><td class="memItemLeft"><a id="acb40feeecb9527fb26038fff0c217cca" name="acb40feeecb9527fb26038fff0c217cca"></a>
@@ -146,9 +146,10 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename T&gt;<br />
 class morph::async::Completion&lt; T &gt;::Promise</div><p>Producer-side handle paired with a <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html" title="Move-only handle representing the eventual result of an asynchronous operation.">Completion</a>&lt;T&gt;</span> by <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html#a84a09a2d546cb0983d1eca68b4fc97de" title="Constructs a Completion&lt;T&gt;/Promise&lt;T&gt; pair sharing one settleable state.">makeSettleable()</a></span>. </p>
 <p><span class="tt"><a class="el" href="../../d7/d95/classmorph_1_1async_1_1Completion_1_1Promise.html" title="Producer-side handle paired with a Completion&lt;T&gt; by makeSettleable().">Promise</a>&lt;T&gt;</span> is the public settling counterpart to <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html" title="Move-only handle representing the eventual result of an asynchronous operation.">Completion</a>&lt;T&gt;</span>: it exposes exactly <span class="tt"><a class="el" href="#ae001b18cfa29c76490d13960af9ae513" title="Resolves the paired Completion&lt;T&gt; with val.">resolve()</a></span>/<span class="tt"><a class="el" href="#a57b2616ec889b0e9e39a4882f048705d" title="Rejects the paired Completion&lt;T&gt; with exc.">reject()</a></span> against the same shared state a paired <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html" title="Move-only handle representing the eventual result of an asynchronous operation.">Completion</a>&lt;T&gt;</span> observes via <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html#a1f7255483840e4f83c5d26403b62a68e" title="Registers a success callback.">then()</a></span>/<span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html#a3becd6006babdc54444b20d0b5b074a8" title="Registers an error callback.">onError()</a></span>, without ever naming <span class="tt">morph::async::detail::CompletionState&lt;T&gt;</span>. Intended for test code that needs to construct a <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html" title="Move-only handle representing the eventual result of an asynchronous operation.">Completion</a>&lt;T&gt;</span> it can settle on demand — e.g. standing in for a <span class="tt">Bridge</span>/<span class="tt">IBackend</span> round trip — instead of reaching into <span class="tt">detail::CompletionState&lt;T&gt;</span> directly (see docs/spec/core/completion.md, "Settleable promise seam").</p>
-<p>Move-only, mirroring <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html" title="Move-only handle representing the eventual result of an asynchronous operation.">Completion</a>&lt;T&gt;</span>: exactly one producer settles a given operation. </p>
+<p>Move-only, mirroring <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html" title="Move-only handle representing the eventual result of an asynchronous operation.">Completion</a>&lt;T&gt;</span>: exactly one producer settles a given operation.</p>
+<p>A producer must settle on every exit, the exceptional ones included: a <span class="tt"><a class="el" href="../../d7/d95/classmorph_1_1async_1_1Completion_1_1Promise.html" title="Producer-side handle paired with a Completion&lt;T&gt; by makeSettleable().">Promise</a></span> dropped unsettled leaves the paired <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html" title="Move-only handle representing the eventual result of an asynchronous operation.">Completion</a>&lt;T&gt;</span> pending, and tells nobody. Dropping one posts nothing, so it is safe on any thread and after the completion's executor is gone. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d76/completion_8hpp_source.html#l00679">679</a> of file <a class="el" href="../../d1/d76/completion_8hpp_source.html">completion.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d76/completion_8hpp_source.html#l00684">684</a> of file <a class="el" href="../../d1/d76/completion_8hpp_source.html">completion.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a27d430854b8213e721931451949f99b0" name="a27d430854b8213e721931451949f99b0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a27d430854b8213e721931451949f99b0">&#9670;&#160;</a></span>operator=()</h2>
@@ -175,7 +176,7 @@ template&lt;typename T&gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p>Move assignment — transfers ownership of the shared state. </p>
+<p>Move assignment — transfers ownership of the shared state. An unsettled state this <span class="tt"><a class="el" href="../../d7/d95/classmorph_1_1async_1_1Completion_1_1Promise.html" title="Producer-side handle paired with a Completion&lt;T&gt; by makeSettleable().">Promise</a></span> held is dropped, as the destructor drops it. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">*this</span>. </dd></dl>
 
 </div>
@@ -213,7 +214,7 @@ template&lt;typename T&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d76/completion_8hpp_source.html#l00698">698</a> of file <a class="el" href="../../d1/d76/completion_8hpp_source.html">completion.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d76/completion_8hpp_source.html#l00710">710</a> of file <a class="el" href="../../d1/d76/completion_8hpp_source.html">completion.hpp</a>.</p>
 
 </div>
 </div>
@@ -250,7 +251,7 @@ template&lt;typename T&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/d76/completion_8hpp_source.html#l00713">713</a> of file <a class="el" href="../../d1/d76/completion_8hpp_source.html">completion.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/d76/completion_8hpp_source.html#l00725">725</a> of file <a class="el" href="../../d1/d76/completion_8hpp_source.html">completion.hpp</a>.</p>
 
 </div>
 </div>

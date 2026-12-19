@@ -161,7 +161,7 @@ Public Member Functions</h2></td></tr>
 <p>A change made before the key's load settles is held: when the load completes, the save writes the loaded document with only the changed parts replaced, so a sort changed during a slow load never overwrites the stored filters. A load that fails, or whose text <span class="tt"><a class="el" href="../../d5/d36/state__store_8hpp.html#a0abf773a4522eea8e606061a1e4bf3d7" title="Reads a stored state document, bringing an older version forward one version at a time.">table::readState</a></span> refuses, gives an empty document to change: the stored text is never merged into, so the first save after a change replaces it with a <span class="tt"><a class="el" href="../../d5/d36/state__store_8hpp.html#a2d4b6623cccd44b7f71e0e9a940bbe95" title="The version of the state document this framework writes.">table::kStateVersion</a></span> document holding the changed parts, and nothing is written until a change.</p>
 <p>Everything runs on the owner, where the store delivers its completions. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00209">209</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00210">210</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a3b794129181de0e15b8c953e6ce63ac4" name="a3b794129181de0e15b8c953e6ce63ac4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3b794129181de0e15b8c953e6ce63ac4">&#9670;&#160;</a></span>TableStates()</h2>
@@ -402,7 +402,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00258">258</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00259">259</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>
@@ -432,7 +432,7 @@ Public Member Functions</h2></td></tr>
 <p>The store it loads from and saves to, for a part this class does not debounce, such as saved views. </p>
 <dl class="section return"><dt>Returns</dt><dd>The store. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00264">264</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00265">265</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>

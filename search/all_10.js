@@ -338,7 +338,7 @@ var searchData=
   ['providersink_335',['ProviderSink',['../db/d17/structmorph_1_1ui_1_1chat_1_1ProviderSink.html',1,'morph::ui::chat']]],
   ['pruneonfilter_336',['pruneOnFilter',['../d0/dda/structmorph_1_1table_1_1SelectionOptions.html#a2e70b9fb67a31dc85a1319c73e8e0e27',1,'morph::table::SelectionOptions']]],
   ['publish_337',['publish',['../df/d0b/classmorph_1_1table_1_1ITableStateStore.html#a0e14f3caac9ea1656baaae704770a40a',1,'morph::table::ITableStateStore::publish()'],['../d1/db0/classmorph_1_1table_1_1MemoryTableStateStore.html#a58ee15b1616a4a54fda3e44af062cd27',1,'morph::table::MemoryTableStateStore::publish()'],['../d0/db9/classmorph_1_1ui_1_1PreferencesTableStateStore.html#a6ebb2c797447a6622dc8d1d742d398ac',1,'morph::ui::PreferencesTableStateStore::publish()'],['../d4/d5e/classmorph_1_1ui_1_1TableViews.html#a924e0480aa359986acfab349aa3ab3fb',1,'morph::ui::TableViews::publish()']]],
-  ['publishresult_338',['publishResult',['../d0/ddc/classmorph_1_1bridge_1_1Bridge.html#ac7e04ca5859b7a79df1760bd6c43f876',1,'morph::bridge::Bridge']]],
+  ['publishresult_338',['publishResult',['../d0/ddc/classmorph_1_1bridge_1_1Bridge.html#ae99ef27500d8a6d0f524870a1320276f',1,'morph::bridge::Bridge']]],
   ['publishtourchanges_339',['publishTourChanges',['../d2/d7a/tour__registry_8hpp.html#abe38d01cb3b9f46abb501a27c8b215de',1,'morph::ui']]],
   ['publishview_340',['PublishView',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca7373925eb9f6b47c7c079593226487c9',1,'morph::ui']]],
   ['publishview_341',['publishView',['../d4/d5e/classmorph_1_1ui_1_1TableViews.html#af50b23a369801087a83d1d6189aebb13',1,'morph::ui::TableViews']]],

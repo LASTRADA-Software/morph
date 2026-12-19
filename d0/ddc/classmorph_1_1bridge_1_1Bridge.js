@@ -15,7 +15,7 @@ var classmorph_1_1bridge_1_1Bridge =
     [ "addSubscription", "d0/ddc/classmorph_1_1bridge_1_1Bridge.html#a4bd239575a908e19fdc953200496ff14", null ],
     [ "removeSubscription", "d0/ddc/classmorph_1_1bridge_1_1Bridge.html#ad61a7a7ab7a4fe215761fc0f71380144", null ],
     [ "hasSubscribers", "d0/ddc/classmorph_1_1bridge_1_1Bridge.html#adf85d1d8abbe32df6c02ce186dfbbecd", null ],
-    [ "publishResult", "d0/ddc/classmorph_1_1bridge_1_1Bridge.html#ac7e04ca5859b7a79df1760bd6c43f876", null ],
+    [ "publishResult", "d0/ddc/classmorph_1_1bridge_1_1Bridge.html#ae99ef27500d8a6d0f524870a1320276f", null ],
     [ "setDefaultSession", "d0/ddc/classmorph_1_1bridge_1_1Bridge.html#a9933a611e3467284c356bb0083de6834", null ],
     [ "setExecuteDeadline", "d0/ddc/classmorph_1_1bridge_1_1Bridge.html#a9ee0bd0a6b7fcc69784e0e34989bf63d", null ],
     [ "executeDeadline", "d0/ddc/classmorph_1_1bridge_1_1Bridge.html#ab976b9545b3da809becb2857ebb1f5fc", null ],

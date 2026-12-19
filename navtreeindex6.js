@@ -158,7 +158,7 @@ var NAVTREEINDEX6 =
 "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#af9f1bf7b79c1d54b416e18867a96fd93":[3,0,0,29,97,7],
 "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#afa371c58af939bef4595512e5f4d70df":[1,0,0,1,96,10],
 "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#afa371c58af939bef4595512e5f4d70df":[3,0,0,29,97,10],
-"d1/da2/registry_8hpp_source.html":[4,0,0,1,27],
+"d1/da2/registry_8hpp_source.html":[4,0,0,1,28],
 "d1/da3/shell__parts__view_8hpp.html":[4,0,0,15,60],
 "d1/da3/shell__parts__view_8hpp.html#a080e0e0758b25e537386491ddfbd4602":[1,0,0,1,620],
 "d1/da3/shell__parts__view_8hpp.html#a080e0e0758b25e537386491ddfbd4602a2ec0d16e4ca169baedb9b2d50ec5c6d7":[1,0,0,1,620,0],

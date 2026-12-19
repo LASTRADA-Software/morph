@@ -16,6 +16,7 @@ var dir_dc1b88453201f4f0afd0f2d336e9acaa =
     [ "envelope_transport.hpp", "d8/d53/envelope__transport_8hpp.html", "d8/d53/envelope__transport_8hpp" ],
     [ "executor.hpp", "d7/d76/executor_8hpp_source.html", null ],
     [ "file_io_ops.hpp", "d3/d58/file__io__ops_8hpp_source.html", null ],
+    [ "host_call.hpp", "d8/dc3/host__call_8hpp.html", "d8/dc3/host__call_8hpp" ],
     [ "io_loop.hpp", "d2/d85/io__loop_8hpp.html", "d2/d85/io__loop_8hpp" ],
     [ "logger.hpp", "d6/da3/logger_8hpp_source.html", null ],
     [ "model.hpp", "dc/ddc/model_8hpp_source.html", null ],

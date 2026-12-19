@@ -1,5 +1,7 @@
 var NAVTREEINDEX68 =
 {
+"index.html#qt-integration-headers-includemorphqt-sources-in-srcqt":[0,13,3],
+"index.html#qt-quick-renderer-headers-includemorphqt_quick-sources-in-srcqt_quick":[0,13,4],
 "index.html#reactive--signal-graph-view-state-declarative-control":[0,13,0,6],
 "index.html#reconnectcoordinator":[0,5,11],
 "index.html#registry--type-erasure":[0,5,3],
