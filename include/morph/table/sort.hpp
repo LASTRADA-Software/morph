@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -219,20 +220,156 @@ inline constexpr std::size_t kCheckEvery = 2048;
     return found == order.end() ? -1 : static_cast<std::int32_t>(found - order.begin());
 }
 
+/// @brief A column of values in pages a later version of the column shares.
+///
+/// Patching a few rows of a shared column copies the pages those rows are in and no other. Reading a row costs one
+/// indirection more than a flat vector, so this holds the keys that are expensive to copy, strings and cells; the
+/// arithmetic keys, whose copy is one block copy, stay flat.
+///
+/// A column writes only pages it allocated itself: one it took from another version is copied before the first
+/// write, so a version someone reads never changes. Not copyable, because a copy of a column that is still written
+/// would share pages its source writes in place; `share` is for a source that is immutable from then on.
+/// @tparam T The value type.
+template <typename T>
+class PagedKeys {
+public:
+    /// @brief Rows per page: small enough that one changed row copies little, large enough that the page table of
+    ///        100,000 rows stays under a thousand entries.
+    static constexpr std::size_t kPageRows = 128;
+
+    PagedKeys() = default;
+    PagedKeys(PagedKeys const&) = delete;
+    PagedKeys& operator=(PagedKeys const&) = delete;
+    /// @brief Takes the pages of another column.
+    PagedKeys(PagedKeys&&) noexcept = default;
+    /// @brief Takes the pages of another column.
+    /// @return This column.
+    PagedKeys& operator=(PagedKeys&&) noexcept = default;
+    ~PagedKeys() = default;
+
+    /// @brief A column of @p rows default values.
+    /// @param rows Row count.
+    explicit PagedKeys(std::size_t rows) {
+        auto const pages = (rows + kPageRows - 1) / kPageRows;
+        _pages.reserve(pages);
+        _writable.reserve(pages);
+        for (std::size_t page = 0; page < pages; ++page) {
+            // Default-initialised: each value's own constructor sets it, and zeroing the page first is work twice.
+            _pages.push_back(std::make_shared_for_overwrite<Page>());
+            _writable.push_back(_pages.back().get());
+        }
+    }
+
+    /// @brief Another version of this column, holding the same pages. This column must not be written afterwards.
+    /// @return The version.
+    [[nodiscard]] PagedKeys share() const {
+        PagedKeys out;
+        out._pages = _pages;
+        out._writable.assign(_pages.size(), nullptr);
+        return out;
+    }
+
+    /// @brief One row's value.
+    /// @param row The row, below the row count.
+    /// @return The value.
+    [[nodiscard]] T const& operator[](std::size_t row) const {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index) -- the remainder is below the page's size
+        return (*_pages[row / kPageRows])[row % kPageRows];
+    }
+
+    /// @brief One row's value to write, on a copy of its page when another version holds the page too.
+    /// @param row The row, below the row count.
+    /// @return The value, in a page of this column alone.
+    [[nodiscard]] T& writable(std::size_t row) {
+        auto const page = row / kPageRows;
+        if (_writable[page] == nullptr) {
+            _pages[page] = std::make_shared<Page>(*_pages[page]);
+            _writable[page] = _pages[page].get();
+        }
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index) -- the remainder is below the page's size
+        return (*_writable[page])[row % kPageRows];
+    }
+
+    /// @brief Whether the column holds no page.
+    /// @return `true` for a column of no rows, or one never built.
+    [[nodiscard]] bool empty() const noexcept { return _pages.empty(); }
+
+private:
+    using Page = std::array<T, kPageRows>;
+
+    std::vector<std::shared_ptr<Page>> _pages;
+    // The pages allocated here; null for one another version may hold.
+    std::vector<Page*> _writable;
+};
+
 }  // namespace detail
+
+/// @brief Which of the three strings a `Text` column can keep per row a reader needs. A column of another kind has one
+///        key, which every part stands for.
+struct KeyParts {
+    /// @brief The collation key, which a sort compares.
+    bool order = false;
+    /// @brief The fold, which text filters and a values list compare.
+    bool folded = false;
+    /// @brief The text itself, which case-sensitive filters compare.
+    bool raw = false;
+
+    /// @brief Every part.
+    /// @return All three.
+    [[nodiscard]] static constexpr KeyParts all() noexcept { return {.order = true, .folded = true, .raw = true}; }
+
+    /// @brief Whether nothing @p needed names is missing here.
+    /// @param needed The parts to look for.
+    /// @return `true` when every one is here.
+    [[nodiscard]] constexpr bool covers(KeyParts needed) const noexcept {
+        return (order || !needed.order) && (folded || !needed.folded) && (raw || !needed.raw);
+    }
+
+    /// @brief The parts here or in @p other.
+    /// @param other More parts.
+    /// @return The union.
+    [[nodiscard]] constexpr KeyParts with(KeyParts other) const noexcept {
+        return {.order = order || other.order, .folded = folded || other.folded, .raw = raw || other.raw};
+    }
+
+    /// @brief The parts here that are not in @p other.
+    /// @param other The parts to leave out.
+    /// @return The difference.
+    [[nodiscard]] constexpr KeyParts without(KeyParts other) const noexcept {
+        return {.order = order && !other.order, .folded = folded && !other.folded, .raw = raw && !other.raw};
+    }
+
+    /// @brief Member-wise equality.
+    /// @param other The parts to compare with.
+    /// @return `true` when the same parts are named.
+    [[nodiscard]] bool operator==(KeyParts const& other) const = default;
+};
+
+/// @brief A column whose keys something reads, and the parts of them it reads.
+struct ColumnKeys {
+    /// @brief The column's index.
+    std::size_t column = 0;
+    /// @brief The parts.
+    KeyParts parts;
+};
 
 /// @brief One column's keys, built once and shared, immutable, between jobs.
 ///
 /// Exactly one of the typed arrays is filled, chosen by the column's kind:
 /// `ints` for `Integer`, `Key`, `Date`, `DateTime` and `Bool`; `exact` for
 /// `Decimal` and `Quantity`; `reals` for `Number`; `text`, `folded` and `raw`
-/// for `Text`; `cells` for a `Custom` column with a known comparator, and
+/// for `Text`, of which only those `parts` names; `cells` for a `Custom` column with a known comparator, and
 /// `text` for one without (ordered by display text); `exact` and `places` for
 /// `Measure`, whose key is the pair of its dimension's place and its amount in
 /// the dimension's base unit.
+///
+/// A column is written while it is built and immutable once shared. A later version of it is made by `patched` or
+/// `completed`, which leave the version they start from as it was.
 struct KeyColumn {
     /// @brief The column's kind.
     ColumnKind kind = ColumnKind::Text;
+    /// @brief The parts a `Text` column was built with; its other strings are not there to read.
+    KeyParts parts = KeyParts::all();
     /// @brief The state of each row's cell.
     std::vector<CellState> states;
     /// @brief Integer keys.
@@ -249,13 +386,13 @@ struct KeyColumn {
     /// @brief Floating-point keys.
     std::vector<double> reals;
     /// @brief Collation keys.
-    std::vector<std::string> text;
+    detail::PagedKeys<std::string> text;
     /// @brief Primary-strength folds, which text filters match.
-    std::vector<std::string> folded;
+    detail::PagedKeys<std::string> folded;
     /// @brief The text as the source gave it, for case-sensitive filters.
-    std::vector<std::string> raw;
+    detail::PagedKeys<std::string> raw;
     /// @brief Cells of a `Custom` column with a comparator.
-    std::vector<Cell> cells;
+    detail::PagedKeys<Cell> cells;
     /// @brief The comparator of a `Custom` column, or empty.
     CellComparator comparator;
 
@@ -267,10 +404,13 @@ struct KeyColumn {
     /// @param info     The column.
     /// @param services Where a `Custom` column's comparator is looked up.
     /// @param rows     Row count.
+    /// @param parts    What a `Text` column keeps; without any, its cells' states alone.
     /// @return The column, every cell `Empty` until built.
-    [[nodiscard]] static KeyColumn forColumn(ColumnInfo const& info, Services const& services, std::size_t rows) {
+    [[nodiscard]] static KeyColumn forColumn(ColumnInfo const& info, Services const& services, std::size_t rows,
+                                             KeyParts parts = KeyParts::all()) {
         KeyColumn out;
         out.kind = info.kind;
+        out.parts = info.kind == ColumnKind::Text ? parts : KeyParts::all();
         out.states.assign(rows, CellState::Empty);
         switch (info.kind) {
             case ColumnKind::Integer:
@@ -288,17 +428,23 @@ struct KeyColumn {
                 out.reals.assign(rows, 0.0);
                 break;
             case ColumnKind::Text:
-                out.text.resize(rows);
-                out.folded.resize(rows);
-                out.raw.resize(rows);
+                if (parts.order) {
+                    out.text = detail::PagedKeys<std::string>{rows};
+                }
+                if (parts.folded) {
+                    out.folded = detail::PagedKeys<std::string>{rows};
+                }
+                if (parts.raw) {
+                    out.raw = detail::PagedKeys<std::string>{rows};
+                }
                 break;
             case ColumnKind::Custom:
                 if (auto const found = services.comparators.find(info.comparator);
                     found != services.comparators.end() && found->second) {
                     out.comparator = found->second;
-                    out.cells.resize(rows);
+                    out.cells = detail::PagedKeys<Cell>{rows};
                 } else {
-                    out.text.resize(rows);
+                    out.text = detail::PagedKeys<std::string>{rows};
                 }
                 break;
             case ColumnKind::Measure:
@@ -332,7 +478,160 @@ struct KeyColumn {
         states[row] = read(row, cell, info, services);
     }
 
+    /// @brief @p base with the keys of some rows replaced: @p base itself when none of them differs.
+    ///
+    /// Copies the flat arrays, and of the paged ones the pages a changed key is in. A key that reads as before is
+    /// not written, so an update of other columns of a row copies nothing here.
+    /// @param base  The column to patch; not changed.
+    /// @param rows  The rows, each below the row count.
+    /// @param fresh The new keys: row `i` of it is the key of `rows[i]`. Built by `forColumn` for the same column,
+    ///              services and parts as @p base.
+    /// @return The patched column.
+    [[nodiscard]] static std::shared_ptr<KeyColumn const> patched(std::shared_ptr<KeyColumn const> base,
+                                                                  std::span<std::uint32_t const> rows,
+                                                                  KeyColumn const& fresh) {
+        std::shared_ptr<KeyColumn> out;
+        for (std::size_t at = 0; at < rows.size(); ++at) {
+            if (base->sameKey(rows[at], fresh, at)) {
+                continue;
+            }
+            if (out == nullptr) {
+                out = std::make_shared<KeyColumn>(base->version());
+            }
+            out->take(rows[at], fresh, at);
+        }
+        return out == nullptr ? std::move(base) : out;
+    }
+
+    /// @brief A `Text` column with the parts of another added to its own.
+    /// @param base  The column to complete; not changed.
+    /// @param extra The missing parts, built over the same rows.
+    /// @return A column with both; the strings are shared with @p base, or moved from @p extra.
+    [[nodiscard]] static std::shared_ptr<KeyColumn const> completed(KeyColumn const& base, KeyColumn extra) {
+        auto out = std::make_shared<KeyColumn>(base.version());
+        if (extra.parts.order) {
+            out->text = std::move(extra.text);
+        }
+        if (extra.parts.folded) {
+            out->folded = std::move(extra.folded);
+        }
+        if (extra.parts.raw) {
+            out->raw = std::move(extra.raw);
+        }
+        out->parts = base.parts.with(extra.parts);
+        return out;
+    }
+
 private:
+    // Another version of this column, sharing its pages; this one is immutable from here on.
+    [[nodiscard]] KeyColumn version() const {
+        KeyColumn out;
+        out.kind = kind;
+        out.parts = parts;
+        out.states = states;
+        out.ints = ints;
+        out.exact = exact;
+        out.places = places;
+        out.unitPlaces = unitPlaces;
+        out.unitFactors = unitFactors;
+        out.reals = reals;
+        out.text = text.share();
+        out.folded = folded.share();
+        out.raw = raw.share();
+        out.cells = cells.share();
+        out.comparator = comparator;
+        return out;
+    }
+
+    // Whether row `row` here and row `from` of `other` read the same to every reader. Stricter than the keys' own
+    // equality where that hides a difference someone can see: a decimal's places, the sign of a zero.
+    [[nodiscard]] bool sameKey(std::size_t row, KeyColumn const& other, std::size_t from) const {
+        if (states[row] != other.states[from]) {
+            return false;
+        }
+        if (states[row] != CellState::Valid) {
+            return true;
+        }
+        auto const sameExact = [&] {
+            auto const& left = exact[row];
+            auto const& right = other.exact[from];
+            return left.numerator == right.numerator && left.denominator == right.denominator &&
+                   left.decimalPlaces.value == right.decimalPlaces.value;
+        };
+        switch (kind) {
+            case ColumnKind::Integer:
+            case ColumnKind::Key:
+            case ColumnKind::Date:
+            case ColumnKind::DateTime:
+            case ColumnKind::Bool:
+                return ints[row] == other.ints[from];
+            case ColumnKind::Decimal:
+            case ColumnKind::Quantity:
+                return sameExact();
+            case ColumnKind::Number:
+                return std::bit_cast<std::uint64_t>(reals[row]) == std::bit_cast<std::uint64_t>(other.reals[from]);
+            case ColumnKind::Text:
+                return (!parts.order || text[row] == other.text[from]) &&
+                       (!parts.folded || folded[row] == other.folded[from]) &&
+                       (!parts.raw || raw[row] == other.raw[from]);
+            case ColumnKind::Custom:
+                // A host's comparator may read anything of a cell, and a cell's equality looks past some of it.
+                return !usesComparator() && text[row] == other.text[from];
+            case ColumnKind::Measure:
+                return places[row] == other.places[from] && sameExact();
+            default:
+                return false;
+        }
+    }
+
+    // Writes row `from` of `other` as row `row` here.
+    void take(std::size_t row, KeyColumn const& other, std::size_t from) {
+        states[row] = other.states[from];
+        if (states[row] != CellState::Valid) {
+            return;
+        }
+        switch (kind) {
+            case ColumnKind::Integer:
+            case ColumnKind::Key:
+            case ColumnKind::Date:
+            case ColumnKind::DateTime:
+            case ColumnKind::Bool:
+                ints[row] = other.ints[from];
+                break;
+            case ColumnKind::Measure:
+                places[row] = other.places[from];
+                exact[row] = other.exact[from];
+                break;
+            case ColumnKind::Decimal:
+            case ColumnKind::Quantity:
+                exact[row] = other.exact[from];
+                break;
+            case ColumnKind::Number:
+                reals[row] = other.reals[from];
+                break;
+            case ColumnKind::Text:
+                if (parts.order) {
+                    text.writable(row) = other.text[from];
+                }
+                if (parts.folded) {
+                    folded.writable(row) = other.folded[from];
+                }
+                if (parts.raw) {
+                    raw.writable(row) = other.raw[from];
+                }
+                break;
+            case ColumnKind::Custom:
+                if (usesComparator()) {
+                    cells.writable(row) = other.cells[from];
+                } else {
+                    text.writable(row) = other.text[from];
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
     [[nodiscard]] CellState read(std::size_t row, Cell const& cell, ColumnInfo const& info, Services const& services) {
         // Before the kind: every kind treats an unloaded cell alike, and none stores a key for it.
         if (std::holds_alternative<Unloaded>(cell)) {
@@ -354,32 +653,52 @@ private:
                 return readExact(row, cell);
             case ColumnKind::Number:
                 return readReal(row, cell);
-            case ColumnKind::Text: {
-                auto const shown = textCell != nullptr ? *textCell : displayText(cell);
-                auto const& collator = detail::collatorOf(services);
-                text[row] = collator.sortKey(shown);
-                folded[row] = collator.fold(shown);
-                raw[row] = shown;
-                return CellState::Valid;
-            }
+            case ColumnKind::Text:
+                return readText(row, cell, services);
             case ColumnKind::Date:
             case ColumnKind::DateTime:
                 return readDate(row, cell, info, services);
             case ColumnKind::Bool:
                 return readBool(row, cell);
             case ColumnKind::Custom:
-                if (usesComparator()) {
-                    cells[row] = cell;
-                } else {
-                    text[row] = detail::collatorOf(services).sortKey(displayText(cell));
-                }
-                return CellState::Valid;
+                return readCustom(row, cell, services);
             case ColumnKind::Measure:
                 return readMeasure(row, cell, services);
             default:
                 break;
         }
         return CellState::Invalid;
+    }
+
+    // Any cell's display text, in the parts the column keeps.
+    [[nodiscard]] CellState readText(std::size_t row, Cell const& cell, Services const& services) {
+        if (parts == KeyParts{}) {
+            return CellState::Valid;
+        }
+        auto const* const textCell = std::get_if<std::string>(&cell);
+        std::string const formatted = textCell != nullptr ? std::string{} : displayText(cell);
+        std::string const& shown = textCell != nullptr ? *textCell : formatted;
+        auto const& collator = detail::collatorOf(services);
+        if (parts.order) {
+            text.writable(row) = collator.sortKey(shown);
+        }
+        if (parts.folded) {
+            folded.writable(row) = collator.fold(shown);
+        }
+        if (parts.raw) {
+            raw.writable(row) = shown;
+        }
+        return CellState::Valid;
+    }
+
+    // The cell a host's comparator reads, or the display text's collation key when there is none.
+    [[nodiscard]] CellState readCustom(std::size_t row, Cell const& cell, Services const& services) {
+        if (usesComparator()) {
+            cells.writable(row) = cell;
+        } else {
+            text.writable(row) = detail::collatorOf(services).sortKey(displayText(cell));
+        }
+        return CellState::Valid;
     }
 
     // A measure, a plain number (the ratio's unit, number 0) or an operand's text. A measure's unit is read by its

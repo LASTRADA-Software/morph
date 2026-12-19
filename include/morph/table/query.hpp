@@ -623,9 +623,9 @@ public:
     /// @param snapshot The rows; outlives this.
     /// @param columns  The snapshot's columns; outlive this.
     /// @param services The services the keys are built with; outlive this.
-    /// @param needed   The columns whose keys are read: the sort's and the filter's.
+    /// @param needed   The keys that are read: the sort's and the filter's.
     SparseKeys(RowSnapshot const& snapshot, std::span<ColumnInfo const> columns, Services const& services,
-               std::vector<std::size_t> needed)
+               std::vector<ColumnKeys> needed)
         : _snapshot{&snapshot}, _columns{columns}, _services{&services}, _needed{std::move(needed)} {
         grow(16);
     }
@@ -653,7 +653,7 @@ private:
     RowSnapshot const* _snapshot;
     std::span<ColumnInfo const> _columns;
     Services const* _services;
-    std::vector<std::size_t> _needed;
+    std::vector<ColumnKeys> _needed;
     std::size_t _capacity = 0;
     std::vector<std::unique_ptr<KeyColumn>> _keys;
     std::vector<KeyColumn const*> _pointers;
@@ -707,8 +707,10 @@ struct DistinctInput {
     std::shared_ptr<RowSnapshot const> snapshot;
     /// @brief The columns of @p snapshot.
     std::span<ColumnInfo const> columns;
-    /// @brief Key columns by column index, built over `snapshot`; null where not built, or empty for none.
-    std::span<std::shared_ptr<KeyColumn const> const> keys;
+    /// @brief Key columns by column index, built over `snapshot`; null where not built, or empty for none. A text
+    ///        column the answer reads a part of that its keys lack is replaced by a version that has the part, so the
+    ///        next answer over the same snapshot builds none.
+    std::span<std::shared_ptr<KeyColumn const>> keys;
     /// @brief The filter, the listed column's own entry already erased.
     FilterSpec filters;
     /// @brief The services for this call alone (`Services::forTask`).
@@ -902,8 +904,8 @@ inline std::expected<DistinctValues, TableError> Engine::distinctValues(Distinct
     detail::DistinctInput const input{.snapshot = _snapshot,
                                       .columns = _columns,
                                       .keys = _keysSnapshot == _snapshot
-                                                  ? std::span<std::shared_ptr<KeyColumn const> const>{_keys}
-                                                  : std::span<std::shared_ptr<KeyColumn const> const>{},
+                                                  ? std::span<std::shared_ptr<KeyColumn const>>{_keys}
+                                                  : std::span<std::shared_ptr<KeyColumn const>>{},
                                       .filters = std::move(filters),
                                       .services = _options.services.forTask(),
                                       .limits = limits,
