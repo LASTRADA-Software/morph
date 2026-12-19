@@ -29,7 +29,6 @@
 #include <string_view>
 #include <testkit/db_fixture.hpp>
 #include <testkit/fake_app_context.hpp>
-#include <testkit/release_server.hpp>
 #include <testkit/wait.hpp>
 #include <utility>
 #include <vector>
@@ -107,7 +106,7 @@ protected:
     }
 
     void disconnect() override {
-        morph::ladder::testkit::releaseServer(_server);
+        _server.reset();
         _chatWorker.reset();
         _workers.reset();
     }

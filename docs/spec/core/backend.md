@@ -2330,10 +2330,27 @@ are:
   into the task it posts. Constructing it on the stack and calling one throws
   `std::bad_weak_ptr` (see [ARCHITECTURE.md, "`RemoteServer` must be
   heap-allocated"](../../ARCHITECTURE.md#remoteserver-must-be-heap-allocated)).
-- **`~RemoteServer` closes the server strand first.** Every task on it holds
-  the server, so when the destructor runs none is queued; closing waits for a
-  task still running on another thread (and returns at once from inside the
-  server's own last task), before any member the strand's tasks touch goes.
+- **The host's last reference ends the server's posts from outside the pool.**
+  A host follows the rule above by dropping its `shared_ptr` to the server and
+  then destroying the pool. That is enough, because nothing but a worker task
+  holds the server on its own: the server's timer thread (clock rechecks of a
+  reported instant, `drainedWithin` deadlines, coalescing windows) never takes
+  a reference to it. Its callbacks post a task that holds the server weakly,
+  and so a host's drop that leaves no worker task holding the server runs
+  `~RemoteServer` at once, which waits for a callback still running before it
+  returns. A worker task that holds the server delays the destructor to the
+  end of that task, which `~ThreadPoolExecutor` joins. Measured by
+  `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer_posts`.
+  The `LimitPolicy::executeTimeout` timer is not covered by this rule: its
+  callback holds the server while the execute it bounds is in flight.
+- **`~RemoteServer` ends its timers, then closes the server strand.** Ending
+  the timers waits for a callback still running and starts none afterwards, so
+  the timer thread posts nothing to the pool once the destructor returns.
+  Every other task on the strand holds the server, so when the destructor runs
+  none of them is queued; a timer's task, held weakly, may be, and the close
+  drops it. Closing waits for a task still running on another thread (and
+  returns at once from inside the server's own last task), before any member
+  the strand's tasks touch goes.
 - **The `RemoteServer` shared_ptr must outlive every referencing
   `SimulatedRemoteBackend` and every transport front (`QtWebSocketServer`,
   `morph::net::SocketServer`).**

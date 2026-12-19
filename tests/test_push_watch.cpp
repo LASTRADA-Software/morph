@@ -2025,3 +2025,109 @@ TEST_CASE("a_server_asks_only_the_reporters_its_registry_holds", "[push][watch][
     std::scoped_lock const lock{mutex};
     CHECK(asked.empty());
 }
+
+// ── The host ends the server, then the pool ─────────────────────────────────
+
+namespace {
+
+/// A worker pool the test marks as ended, as a host destroying it would. A post made from a thread that is neither
+/// the test's nor one of the pool's workers (the server's timer thread) stalls first, so a host that ends the pool
+/// meanwhile does so while the post is in progress. A post that finishes after the end is counted: over a real pool,
+/// it would have written to freed memory. It is still forwarded, so the server it holds can go.
+class EndablePool : public ::morph::exec::IExecutor {
+public:
+    explicit EndablePool(milliseconds stall) : _stall{stall} {}
+
+    void post(std::function<void()> task) override {
+        if (!inWorker() && std::this_thread::get_id() != _test) {
+            _foreignInProgress.fetch_add(1);
+            _foreignPosts.fetch_add(1);
+            std::this_thread::sleep_for(_stall);
+            if (_ended.load()) {
+                _postsAfterEnd.fetch_add(1);
+            }
+            forward(std::move(task));
+            _foreignInProgress.fetch_sub(1);
+            return;
+        }
+        forward(std::move(task));
+    }
+
+    [[nodiscard]] bool isSerial() const noexcept override { return false; }
+
+    /// What a host destroying the pool would do; a post that finishes after this is counted.
+    void end() { _ended.store(true); }
+    [[nodiscard]] int foreignPosts() const { return _foreignPosts.load(); }
+    [[nodiscard]] int foreignInProgress() const { return _foreignInProgress.load(); }
+    [[nodiscard]] int postsAfterEnd() const { return _postsAfterEnd.load(); }
+
+private:
+    static bool& inWorker() {
+        thread_local bool value = false;
+        return value;
+    }
+
+    void forward(std::function<void()> task) {
+        _workers.post([task = std::move(task)] {
+            inWorker() = true;
+            task();
+            inWorker() = false;
+        });
+    }
+
+    milliseconds _stall;
+    std::thread::id _test{std::this_thread::get_id()};
+    std::atomic<bool> _ended{false};
+    std::atomic<int> _foreignPosts{0};
+    std::atomic<int> _foreignInProgress{0};
+    std::atomic<int> _postsAfterEnd{0};
+    // Last: destroyed first, so its workers are joined while the counters above still exist.
+    ::morph::exec::ThreadPoolExecutor _workers{2};
+};
+
+/// Polls @p done for up to five seconds.
+template <typename Done>
+bool within5s(Done done) {
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+    while (!done()) {
+        if (std::chrono::steady_clock::now() > deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(milliseconds{1});
+    }
+    return true;
+}
+
+}  // namespace
+
+// Mutation: have the clock-recheck timer's callback lock the server before it posts, and leave
+// `~RemoteServer` without ending its timers first.
+TEST_CASE("a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer_posts", "[push][watch][time]") {
+    timedClockMs().store(1000);
+    timedNextMs().store(1000 + 3'600'000);  // an instant an hour ahead: the server rechecks the clock until it goes
+    EndablePool pool{milliseconds{300}};
+    ::morph::backend::ServerConfig config;
+    config.clock = [] {
+        return ::morph::time::DateTime{std::chrono::sys_time<milliseconds>{milliseconds{timedClockMs().load()}}};
+    };
+    config.clockRecheck = milliseconds{5};
+    auto server = std::make_shared<RemoteServer>(pool, std::move(config));
+    std::weak_ptr<RemoteServer> const alive{server};
+    // The first envelope handled asks the model for its instant.
+    REQUIRE(
+        ::morph::wire::decode(server->handleInline(::morph::wire::encode(::morph::wire::makeRegister("T_TimedModel"))))
+            .kind == "ok");
+
+    // A recheck fired, and its post to the pool is in progress.
+    REQUIRE(within5s([&] { return pool.foreignPosts() > 0; }));
+    server.reset();
+    bool const goneWhenReset = alive.expired();
+    int const inProgressWhenReset = pool.foreignInProgress();
+    pool.end();
+
+    REQUIRE(within5s([&] { return pool.foreignInProgress() == 0 && alive.expired(); }));
+    CHECK(goneWhenReset);
+    CHECK(inProgressWhenReset == 0);
+    CHECK(pool.postsAfterEnd() == 0);
+    timedNextMs().store(0);
+}
