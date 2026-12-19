@@ -636,6 +636,22 @@ template <typename Read>
 /// @return Every path of the set with its value.
 [[nodiscard]] MORPH_API ThemeValues themeValues(TokenSet const& resolved = {});
 
+/// @brief Which of the two high-contrast themes morph ships.
+enum class HighContrast : std::uint8_t {
+    Light,  ///< Black text on white.
+    Dark    ///< White text on black.
+};
+
+/// @brief A high-contrast theme morph ships: `themeValues()` with every colour of the set and the two opacities
+///        (`opacity.stale`, `opacity.muted`) replaced.
+///
+/// Text holds 7:1 (WCAG 2.1 AAA) on every fill it is drawn on, also at the two opacities, and a boundary or a mark
+/// 3:1 on the surface. The three colours that have no default (`color.selectionText`, `color.placeholder`,
+/// `color.dialogRule`) are set as well.
+/// @param which The light or the dark one.
+/// @return Its values.
+[[nodiscard]] MORPH_API ThemeValues highContrastTheme(HighContrast which);
+
 namespace detail {
 
 /// @brief The `$type`s the set's kinds are read as.

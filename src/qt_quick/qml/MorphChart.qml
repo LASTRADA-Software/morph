@@ -28,7 +28,12 @@ MorphWidget {
     Accessible.description: a11yName !== "" && a11yName !== summary ? summary : ""
 
     onChartChanged: canvas.requestPaint()
-    onSchemeChanged: canvas.requestPaint()
+    // Every colour the canvas paints in: a theme writes its colours into the scheme the chart already holds, and a canvas
+    // follows no binding.
+    readonly property list<color> inks: [root.scheme.text, root.scheme.muted, root.scheme.chart1, root.scheme.chart2,
+        root.scheme.chart3, root.scheme.chart4, root.scheme.neutral, root.scheme.info, root.scheme.success,
+        root.scheme.warn, root.scheme.error]
+    onInksChanged: canvas.requestPaint()
 
     // A series' colour, in token order.
     function seriesColor(index: int): color {

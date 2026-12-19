@@ -110,7 +110,7 @@ The sheet draws on a built-in surface, `paper` ([`theme.md`](theme.md#surfaces))
 theme, a dark one included, with every colour role given as a literal, so that none comes from a dark theme and lands
 on white. Reasoning: a sheet is paper; what is printed on it must not turn light-on-light when the application is in a
 dark theme, and a document the person compares with a printout must look the same in every theme. A theme may replace
-`paper` by name, as it may any built-in surface; the built-in one is fixed, and a test runs `themeContrastProblems` on the roles it reads from `paperScheme` in `Theme.qml`. The
+`paper` by name, as it may any built-in surface; the built-in one is fixed, and a test runs `themeContrastProblems` on the roles it reads from `ownPaperScheme` in `Theme.qml`. The
 page also draws a hairline border and the card elevation, so its edge reads against the window, and clips its content to
 the sheet. The terminal draws no surface for it, and marks the sheet's edge with a frame
 ([Density per frontend](#density-per-frontend)).

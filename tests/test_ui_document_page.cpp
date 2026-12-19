@@ -769,9 +769,9 @@ ui::ThemeValues shippedScheme(std::string_view name) {
 
 }  // namespace
 
-// Mutation: change `selection` in Theme.qml's `paperScheme` to a dark colour (its text is then unreadable on it).
+// Mutation: change `selection` in Theme.qml's `ownPaperScheme` to a dark colour (its text is then unreadable on it).
 TEST_CASE("document page: the paper surface's roles hold their contrast on white", "[ui][page][theme]") {
-    ui::ThemeValues paper = shippedScheme("paperScheme");
+    ui::ThemeValues paper = shippedScheme("ownPaperScheme");
     CHECK(paper.colors.at("color.surface").hex() == "#ffffff");
     CHECK(ui::themeContrastProblems(paper).empty());
     // The check reads what it is given: the same values with a dark selection are refused.
@@ -781,7 +781,7 @@ TEST_CASE("document page: the paper surface's roles hold their contrast on white
 
 // Mutation: put back the sidebar's muted `#7d8396`, its error `#ef5350` or its control outline `#3a4152`.
 TEST_CASE("document page: the built-in sidebar's roles hold their contrast on its dark surface", "[ui][page][theme]") {
-    ui::ThemeValues sidebar = shippedScheme("sidebarScheme");
+    ui::ThemeValues sidebar = shippedScheme("ownSidebarScheme");
     CHECK(sidebar.colors.at("color.surface").hex() == "#1f2430");
     std::vector<std::string> const problems = ui::themeContrastProblems(sidebar);
     for (std::string const& problem : problems) {

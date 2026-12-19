@@ -124,7 +124,8 @@ MorphWidget {
                             textFormat: Text.PlainText
                             font: Theme.smallStrongFont
                             text: cell.isFailed ? "✗" : cell.isDone ? "✓" : String(cell.stepIndex + 1)
-                            color: cell.isFailed || cell.isDone ? "#ffffff"
+                            color: cell.isFailed ? Theme.captionOn(root.scheme.error)
+                                   : cell.isDone ? Theme.captionOn(root.scheme.accent)
                                    : cell.isCurrent ? root.scheme.accent : root.scheme.muted
                             Accessible.ignored: true
                         }

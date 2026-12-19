@@ -135,7 +135,8 @@ MorphWidget {
         leftPadding: root.triggerEmphasis === 3 || root.squareTrigger ? Theme.spaceOf(1) : Theme.spaceOf(4)
         rightPadding: leftPadding
         palette.buttonText: root.triggerEmphasis === 3 ? root.scheme.accent
-                            : root.triggerEmphasis === 0 ? root.scheme.text : "white"
+                            : root.triggerEmphasis === 0 ? root.scheme.text
+                            : Theme.captionOn(root.triggerEmphasis === 2 ? root.scheme.error : root.scheme.accent)
         // As a push button's caption: the control text size, at the button weight for a filled or square trigger and
         // at the normal weight for an outline, ghost or danger outline one.
         font: Theme.controlFontOf((root.triggerEmphasis === 0 || root.triggerEmphasis === 3

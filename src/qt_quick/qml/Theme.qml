@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // The colours, fonts, units and spacing every MorphUi component reads. A unit is the body font's average character
@@ -130,6 +131,19 @@ QtObject {
     readonly property real unitWidth: metrics.averageCharacterWidth
     readonly property real unitHeight: metrics.height
     readonly property real spacing: unitHeight / 2
+
+    // Whether the colours and the two opacities below are those of a shipped high-contrast theme in place of the host's,
+    // because the platform asks for more contrast: qt_quick::setPlatformContrast. C++ sets it with them.
+    property bool highContrast: false
+    // The colour of a caption or a mark on a filled control (`fill`): white, and during high contrast black or white,
+    // whichever stands out more. A high-contrast accent that reads on black is too light for white.
+    function captionOn(fill: color): color {
+        if (!highContrast)
+            return "white"
+        const linear = channel => channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)
+        const luminance = 0.2126 * linear(fill.r) + 0.7152 * linear(fill.g) + 0.0722 * linear(fill.b)
+        return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? "black" : "white"
+    }
 
     property color text: "#1d1d1f"
     property color muted: "#636366"
@@ -452,7 +466,7 @@ QtObject {
         chart3: theme.chart3
         chart4: theme.chart4
     }
-    readonly property MorphScheme pageScheme: MorphScheme {
+    readonly property MorphScheme ownPageScheme: MorphScheme {
         surface: theme.background
         text: theme.text
         muted: theme.muted
@@ -498,7 +512,7 @@ QtObject {
         chart3: theme.chart3
         chart4: theme.chart4
     }
-    readonly property MorphScheme cardScheme: MorphScheme {
+    readonly property MorphScheme ownCardScheme: MorphScheme {
         surface: theme.surface
         text: theme.text
         muted: theme.muted
@@ -544,7 +558,7 @@ QtObject {
         chart3: theme.chart3
         chart4: theme.chart4
     }
-    readonly property MorphScheme sidebarScheme: MorphScheme {
+    readonly property MorphScheme ownSidebarScheme: MorphScheme {
         surface: "#1f2430"
         text: "#c9ccd6"
         muted: "#a0a6b7"
@@ -585,7 +599,7 @@ QtObject {
         chart3: theme.chart3
         chart4: theme.chart4
     }
-    readonly property MorphScheme toolbarScheme: MorphScheme {
+    readonly property MorphScheme ownToolbarScheme: MorphScheme {
         surface: theme.surface
         text: theme.text
         muted: theme.muted
@@ -631,7 +645,7 @@ QtObject {
         chart3: theme.chart3
         chart4: theme.chart4
     }
-    readonly property MorphScheme barScheme: MorphScheme {
+    readonly property MorphScheme ownBarScheme: MorphScheme {
         surface: theme.surface
         text: theme.text
         muted: theme.muted
@@ -678,55 +692,55 @@ QtObject {
     }
     // The shell's top bar while the page continues the head's block: the bar's roles, each bound to the bar's, so a
     // theme that restyles `bar` restyles it too and one that declares `toolbarJoined` replaces these alone.
-    readonly property MorphScheme toolbarJoinedScheme: MorphScheme {
-        surface: theme.barScheme.surface
-        text: theme.barScheme.text
-        muted: theme.barScheme.muted
-        accent: theme.barScheme.accent
-        focus: theme.barScheme.focus
-        selection: theme.barScheme.selection
-        selectionText: theme.barScheme.selectionText
-        hasSelectionText: theme.barScheme.hasSelectionText
-        placeholder: theme.barScheme.placeholder
-        hasPlaceholder: theme.barScheme.hasPlaceholder
-        border: theme.barScheme.border
-        neutral: theme.barScheme.neutral
-        neutralBg: theme.barScheme.neutralBg
-        neutralBorder: theme.barScheme.neutralBorder
-        neutralDot: theme.barScheme.neutralDot
-        hover: theme.barScheme.hover
-        track: theme.barScheme.track
-        controlSurface: theme.barScheme.controlSurface
-        controlBorder: theme.barScheme.controlBorder
-        divider: theme.barScheme.divider
-        borderDashed: theme.barScheme.borderDashed
-        listSelectionFill: theme.barScheme.listSelectionFill
-        error: theme.barScheme.error
-        success: theme.barScheme.success
-        info: theme.barScheme.info
-        warn: theme.barScheme.warn
-        successBg: theme.barScheme.successBg
-        successBorder: theme.barScheme.successBorder
-        successDot: theme.barScheme.successDot
-        warnBg: theme.barScheme.warnBg
-        warnBorder: theme.barScheme.warnBorder
-        warnDot: theme.barScheme.warnDot
-        errorBg: theme.barScheme.errorBg
-        errorBorder: theme.barScheme.errorBorder
-        errorDot: theme.barScheme.errorDot
-        infoBg: theme.barScheme.infoBg
-        infoBorder: theme.barScheme.infoBorder
-        infoDot: theme.barScheme.infoDot
-        tableHeader: theme.barScheme.tableHeader
-        tableHeaderRule: theme.barScheme.tableHeaderRule
-        chart1: theme.barScheme.chart1
-        chart2: theme.barScheme.chart2
-        chart3: theme.barScheme.chart3
-        chart4: theme.barScheme.chart4
+    readonly property MorphScheme ownToolbarJoinedScheme: MorphScheme {
+        surface: theme.ownBarScheme.surface
+        text: theme.ownBarScheme.text
+        muted: theme.ownBarScheme.muted
+        accent: theme.ownBarScheme.accent
+        focus: theme.ownBarScheme.focus
+        selection: theme.ownBarScheme.selection
+        selectionText: theme.ownBarScheme.selectionText
+        hasSelectionText: theme.ownBarScheme.hasSelectionText
+        placeholder: theme.ownBarScheme.placeholder
+        hasPlaceholder: theme.ownBarScheme.hasPlaceholder
+        border: theme.ownBarScheme.border
+        neutral: theme.ownBarScheme.neutral
+        neutralBg: theme.ownBarScheme.neutralBg
+        neutralBorder: theme.ownBarScheme.neutralBorder
+        neutralDot: theme.ownBarScheme.neutralDot
+        hover: theme.ownBarScheme.hover
+        track: theme.ownBarScheme.track
+        controlSurface: theme.ownBarScheme.controlSurface
+        controlBorder: theme.ownBarScheme.controlBorder
+        divider: theme.ownBarScheme.divider
+        borderDashed: theme.ownBarScheme.borderDashed
+        listSelectionFill: theme.ownBarScheme.listSelectionFill
+        error: theme.ownBarScheme.error
+        success: theme.ownBarScheme.success
+        info: theme.ownBarScheme.info
+        warn: theme.ownBarScheme.warn
+        successBg: theme.ownBarScheme.successBg
+        successBorder: theme.ownBarScheme.successBorder
+        successDot: theme.ownBarScheme.successDot
+        warnBg: theme.ownBarScheme.warnBg
+        warnBorder: theme.ownBarScheme.warnBorder
+        warnDot: theme.ownBarScheme.warnDot
+        errorBg: theme.ownBarScheme.errorBg
+        errorBorder: theme.ownBarScheme.errorBorder
+        errorDot: theme.ownBarScheme.errorDot
+        infoBg: theme.ownBarScheme.infoBg
+        infoBorder: theme.ownBarScheme.infoBorder
+        infoDot: theme.ownBarScheme.infoDot
+        tableHeader: theme.ownBarScheme.tableHeader
+        tableHeaderRule: theme.ownBarScheme.tableHeaderRule
+        chart1: theme.ownBarScheme.chart1
+        chart2: theme.ownBarScheme.chart2
+        chart3: theme.ownBarScheme.chart3
+        chart4: theme.ownBarScheme.chart4
     }
     // The sheet of a document page: every role a literal, so none comes from the theme and a dark theme does not put
     // light colours on white. A theme may replace it by name.
-    readonly property MorphScheme paperScheme: MorphScheme {
+    readonly property MorphScheme ownPaperScheme: MorphScheme {
         surface: "#ffffff"
         text: "#1c1e21"
         muted: "#4d5461"
@@ -769,13 +783,113 @@ QtObject {
         chart3: "#00805e"
         chart4: "#a8508a"
     }
+    // The scheme widgets hold for a surface: the surface's own (`own`, which applyTheme writes), with the colours of the
+    // theme's scheme in their place during high contrast. It is one object for both, so a widget that holds it follows.
+    component ShownScheme: MorphScheme {
+        required property bool high
+        required property MorphScheme contrast
+        required property MorphScheme own
+
+        surface: high ? contrast.surface : own.surface
+        text: high ? contrast.text : own.text
+        muted: high ? contrast.muted : own.muted
+        accent: high ? contrast.accent : own.accent
+        focus: high ? contrast.focus : own.focus
+        selection: high ? contrast.selection : own.selection
+        selectionText: high ? contrast.selectionText : own.selectionText
+        hasSelectionText: high ? contrast.hasSelectionText : own.hasSelectionText
+        placeholder: high ? contrast.placeholder : own.placeholder
+        hasPlaceholder: high ? contrast.hasPlaceholder : own.hasPlaceholder
+        border: high ? contrast.border : own.border
+        neutral: high ? contrast.neutral : own.neutral
+        neutralBg: high ? contrast.neutralBg : own.neutralBg
+        neutralBorder: high ? contrast.neutralBorder : own.neutralBorder
+        neutralDot: high ? contrast.neutralDot : own.neutralDot
+        hover: high ? contrast.hover : own.hover
+        track: high ? contrast.track : own.track
+        controlSurface: high ? contrast.controlSurface : own.controlSurface
+        controlBorder: high ? contrast.controlBorder : own.controlBorder
+        divider: high ? contrast.divider : own.divider
+        borderDashed: own.borderDashed
+        listSelectionFill: own.listSelectionFill
+        error: high ? contrast.error : own.error
+        success: high ? contrast.success : own.success
+        info: high ? contrast.info : own.info
+        warn: high ? contrast.warn : own.warn
+        successBg: high ? contrast.successBg : own.successBg
+        successBorder: high ? contrast.successBorder : own.successBorder
+        successDot: high ? contrast.successDot : own.successDot
+        warnBg: high ? contrast.warnBg : own.warnBg
+        warnBorder: high ? contrast.warnBorder : own.warnBorder
+        warnDot: high ? contrast.warnDot : own.warnDot
+        errorBg: high ? contrast.errorBg : own.errorBg
+        errorBorder: high ? contrast.errorBorder : own.errorBorder
+        errorDot: high ? contrast.errorDot : own.errorDot
+        infoBg: high ? contrast.infoBg : own.infoBg
+        infoBorder: high ? contrast.infoBorder : own.infoBorder
+        infoDot: high ? contrast.infoDot : own.infoDot
+        tableHeader: high ? contrast.tableHeader : own.tableHeader
+        tableHeaderRule: high ? contrast.tableHeaderRule : own.tableHeaderRule
+        chart1: high ? contrast.chart1 : own.chart1
+        chart2: high ? contrast.chart2 : own.chart2
+        chart3: high ? contrast.chart3 : own.chart3
+        chart4: high ? contrast.chart4 : own.chart4
+    }
+    readonly property MorphScheme pageScheme: ShownScheme {
+        high: theme.highContrast
+        contrast: theme.themeScheme
+        own: theme.ownPageScheme
+    }
+    readonly property MorphScheme cardScheme: ShownScheme {
+        high: theme.highContrast
+        contrast: theme.themeScheme
+        own: theme.ownCardScheme
+    }
+    readonly property MorphScheme sidebarScheme: ShownScheme {
+        high: theme.highContrast
+        contrast: theme.themeScheme
+        own: theme.ownSidebarScheme
+    }
+    readonly property MorphScheme toolbarScheme: ShownScheme {
+        high: theme.highContrast
+        contrast: theme.themeScheme
+        own: theme.ownToolbarScheme
+    }
+    readonly property MorphScheme barScheme: ShownScheme {
+        high: theme.highContrast
+        contrast: theme.themeScheme
+        own: theme.ownBarScheme
+    }
+    readonly property MorphScheme toolbarJoinedScheme: ShownScheme {
+        high: theme.highContrast
+        contrast: theme.themeScheme
+        own: theme.ownToolbarJoinedScheme
+    }
+    readonly property MorphScheme paperScheme: ShownScheme {
+        high: theme.highContrast
+        contrast: theme.themeScheme
+        own: theme.ownPaperScheme
+    }
+    // The schemes of the surfaces a theme declares besides the built-in ones, by name: what the theme wrote, and what
+    // widgets hold.
+    property var extraOwnSchemes: ({})
     property var extraSchemes: ({})
     readonly property Component schemeComponent: Component {
         MorphScheme {}
     }
+    readonly property Component shownSchemeComponent: Component {
+        ShownScheme {
+            high: theme.highContrast
+            contrast: theme.themeScheme
+        }
+    }
 
     // The scheme of a surface name: a built-in one, one a theme declared, or, for the empty name, the theme's own.
-    function scheme(name: string): MorphScheme {
+    //
+    // It and `ownScheme` say `var`, not MorphScheme, and cast to neither: with a second engine in the process, Qt checks a
+    // value returned or cast as a type of this module against the newest engine's copy of the type, so in every other
+    // engine it would be null.
+    function scheme(name: string): var {
         switch (name) {
         case "":
             return themeScheme
@@ -795,19 +909,47 @@ QtObject {
             return paperScheme
         default:
             if (!(name in extraSchemes))
-                extraSchemes[name] = schemeComponent.createObject(theme) as MorphScheme
-            return extraSchemes[name] as MorphScheme
+                extraSchemes[name] = shownSchemeComponent.createObject(theme, {
+                    own: ownScheme(name)
+                })
+            return extraSchemes[name]
+        }
+    }
+
+    // The scheme that holds a surface's own colours, which high contrast hides and never changes.
+    function ownScheme(name: string): var {
+        switch (name) {
+        case "":
+            return themeScheme
+        case "page":
+            return ownPageScheme
+        case "card":
+            return ownCardScheme
+        case "sidebar":
+            return ownSidebarScheme
+        case "toolbar":
+            return ownToolbarScheme
+        case "bar":
+            return ownBarScheme
+        case "toolbarJoined":
+            return ownToolbarJoinedScheme
+        case "paper":
+            return ownPaperScheme
+        default:
+            if (!(name in extraOwnSchemes))
+                extraOwnSchemes[name] = schemeComponent.createObject(theme)
+            return extraOwnSchemes[name]
         }
     }
 
     // The same, for applyTheme: a function C++ calls returns its value as a QVariant only when it declares no types.
     function schemeObject(name) {
-        return scheme(name)
+        return ownScheme(name)
     }
 
     // Whether a surface name is one the theme draws a background for.
     function draws(name: string): bool {
-        return name === "page" || name === "card" || name === "sidebar" || name === "toolbar" || name === "toolbarJoined" || name === "paper" || name === "bar" || (name in extraSchemes)
+        return name === "page" || name === "card" || name === "sidebar" || name === "toolbar" || name === "toolbarJoined" || name === "paper" || name === "bar" || (name in extraOwnSchemes)
     }
 
     // A text role's colour: Normal, Muted, Heading, Error, Success.

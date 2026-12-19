@@ -42,6 +42,13 @@ API surface).
 
 ### Added
 
+- **Qt Quick follows the platform's high-contrast preference.** While the
+  system asks for more contrast (Qt 6.10 and later), every screen is drawn in
+  one of two shipped themes, light or dark as the platform is, with text at
+  7:1 or more; only colours change, and the host's colours return when the
+  preference ends. `ui::highContrastTheme` gives the two themes, and
+  `qt_quick::setPlatformContrast(engine, PlatformContrast::Ignore)` opts an
+  engine out.
 - **Guided tours.** An application declares tours in its app document's `tours` member — general ones, and any number
   per screen, one per workflow — with steps that open a screen, ring a part by its `testId`, and can wait for the
   person to open a screen. The shell's **Tours** button lists the active screen's tours before the general ones; a
