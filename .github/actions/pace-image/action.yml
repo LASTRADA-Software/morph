@@ -70,8 +70,12 @@ runs:
           -v "$dir:/pace-seed" \
           "$IMAGE" sleep infinity
         docker exec ci-image mkdir -p /tmp/home
+        # --metrics serves the eviction counters on 127.0.0.1:9259 inside the
+        # container, which scripts/ci_pace_report.sh prints after the build:
+        # evictions during one build mean the store's cap no longer holds that
+        # build, and the next one misses what was evicted.
         docker exec -d ci-image bash -c \
-          "pace-kv --bind=127.0.0.1 --port=6674 --storage=/pace-seed/seed.cow --storage-shards=1 --storage-durability=fsync --storage-max-disk=${MAX_DISK} --max-memory=1g --log-level=warn > /tmp/pace-kv.log 2>&1"
+          "pace-kv --bind=127.0.0.1 --port=6674 --storage=/pace-seed/seed.cow --storage-shards=1 --storage-durability=fsync --storage-max-disk=${MAX_DISK} --max-memory=1g --metrics --log-level=warn > /tmp/pace-kv.log 2>&1"
         # An open port is not an answer: a compile through pace-cc must report
         # a HIT or a MISS, which only a serving pace-kv gives.
         docker exec -e PROBE_CXX ci-image bash -euo pipefail -c '
@@ -88,5 +92,7 @@ runs:
           done
           cat err /tmp/pace-kv.log; exit 1'
         # The variables named here pass from each step's environment into the
-        # image; one a step does not set stays unset there too.
-        echo "IN_IMAGE=docker exec -e GITHUB_ACTIONS -e MORPH_TEST_LOG_LEVEL -e QT_QPA_PLATFORM -e ASAN_OPTIONS -e UBSAN_OPTIONS ci-image" >> "$GITHUB_ENV"
+        # image; one a step does not set stays unset there too. MORPH_DEBUG_INFO
+        # must be among them: without it CMake builds with full -g, whose objects
+        # are several times larger and overflow the seed's --storage-max-disk.
+        echo "IN_IMAGE=docker exec -e GITHUB_ACTIONS -e MORPH_DEBUG_INFO -e MORPH_TEST_LOG_LEVEL -e QT_QPA_PLATFORM -e ASAN_OPTIONS -e TSAN_OPTIONS -e UBSAN_OPTIONS ci-image" >> "$GITHUB_ENV"
