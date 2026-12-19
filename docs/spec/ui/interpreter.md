@@ -916,7 +916,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   marks stay with it while collection rows are added above it. Its view is an `EngineRows` over a `table::VectorSource`
   of the rows' keys, never sorted or filtered. The columns are the column parts, labelled by their `label` read once,
   each of `TableColumn` and `LayoutColumn` kind text and not sortable; `layout` and the column chooser arrange them and
-  feed `FixedGridSource::setLayout`, so the walk follows the visible columns and a span is cut where they part. Its
+  feed `FixedGridSource::setLayout`, so the walk follows the visible columns and a span is cut where they part; a span
+covers cells only while the mount draws it, as a grid of a form's does ([view_tree.md](view_tree.md#row-spans)). Its
   walk options, `onActivate`, its cell selection, its copy and paste, its status line and its table menu are a grid of
   a form's (`gridOptions`, `gridTableNode`); its copy writes each cell's text as shown, and each row's accessible name
   is its label (`TableRowLook::label`). A grid the source cannot make (a field the form lacks at run time) is

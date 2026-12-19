@@ -641,10 +641,15 @@ A span's `columns` (`RowSpan::columns`) covers that many visible columns from it
 it covers; the giver has already cut it at a column the user moved or hid (`cutColumns`), and the mount passes it on.
 A span whose own column is hidden covers nothing and is not sent. Both backends draw a span across columns over the
 columns from its own by index, clipped at the last, and hide the cells it covers in its own row and the rows below.
-A grid of a form gives its spans through `FormGridSource::setSpans`: `covered` is true for every cell another row's
-span covers, only while the grid is unsorted and its rows are not windowed, which is exactly while the mount draws
-the spans (`windowingOf` decides both), and the walk, a paste and a click pass
-over a covered cell.
+A grid of a form gives its spans through `FormGridSource::setSpans`, and a fixed grid through its cells' `rows` and
+`columns` (`FixedCell`): `covered` is true for every cell another row's span covers, only while the grid is unsorted
+and its rows are not windowed, which is exactly while the mount draws the spans, and the walk, a paste and a click
+pass over a covered cell. The mount and both grid sources must agree on that edge: all three ask one predicate,
+`detail::realizesEveryRow` (`windowingOf`'s rows, outside server mode, over the default `Virtualization`), with the
+view's rows and the visible columns. A fixed grid is never sorted, and its rows are the expanded rows, a block's
+counted per collection row, so a block over a large collection windows the grid as any other rows do. While windowed,
+a fixed grid still gives its spans, which the mount refuses and reports (`kRowSpanVirtualized`), and a grid of a form
+gives none.
 
 **What the backends do** with a row's effective spans, `setRowSpans(row, spans)` (see
 [`backend_contract.md`](backend_contract.md)). A backend derives which cells are covered from the current order of the

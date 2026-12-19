@@ -15,6 +15,7 @@
 #include <morph/forms/derive.hpp>
 #include <morph/forms/engine/form_session.hpp>
 #include <morph/table/engine.hpp>
+#include <morph/testing/owner_probe_recorder.hpp>
 #include <morph/ui/document.hpp>
 #include <morph/ui/grid_sources.hpp>
 #include <morph/ui/interpreter.hpp>
@@ -2377,6 +2378,96 @@ TEST_CASE("fixed grid: a cell's span covers the cells beside it, cut where the l
     spans = f.source->spans(method);
     REQUIRE(spans.size() == 1);
     CHECK(spans.front().columns == 1);
+}
+
+// A fixed grid of `rows` text rows over columns `a`, `c1` … `c20`, whose first row's `a` covers the row below.
+std::unique_ptr<ui::FixedGridSource> spanningFixedGrid(reactive::Runtime& rt, std::size_t rows) {
+    std::vector<std::string> ids{"a"};
+    for (std::size_t at = 1; at <= 20; ++at) {
+        ids.push_back("c" + std::to_string(at));
+    }
+    std::vector<std::variant<ui::FixedRow, ui::FixedBlock>> parts;
+    parts.reserve(rows);
+    for (std::size_t at = 0; at < rows; ++at) {
+        ui::FixedCell cell = textCell("x");
+        cell.rows = at == 0 ? 2 : 1;
+        parts.emplace_back(fixedRow("r" + std::to_string(at), {{"a", std::move(cell)}}));
+    }
+    return std::make_unique<ui::FixedGridSource>(rt, nullptr, std::move(parts), fixedColumns(ids),
+                                                 ui::FormatContext{});
+}
+
+// The first `count` of the spanning grid's columns.
+std::vector<std::string> firstColumns(std::size_t count) {
+    std::vector<std::string> ids{"a"};
+    for (std::size_t at = 1; at < count; ++at) {
+        ids.push_back("c" + std::to_string(at));
+    }
+    return ids;
+}
+
+// Mutation: drop the windowing check from the fixed grid's coverage (the 2,000-row grid and the 21-column grid keep
+// covering a cell the mount shows), or bound it a row or a cell early (the 1,999-row or the 20,000-cell grid stops
+// covering a cell the mount hides under the span).
+TEST_CASE("fixed grid: a span covers cells while the mount draws it, up to the row-windowing bounds",
+          "[ui][grid][fixed][spans]") {
+    morph::test::formsengine::Harness h;
+    ui::Key const below{std::string{"r1"}};
+    // By rows: the last count whose rows are all realized, and the first that is windowed.
+    auto const lastWhole = spanningFixedGrid(h.rt, 1'999);
+    lastWhole->setLayout(firstColumns(2));
+    CHECK(lastWhole->covered(below, "a"));
+    auto const firstWindowed = spanningFixedGrid(h.rt, 2'000);
+    firstWindowed->setLayout(firstColumns(2));
+    CHECK_FALSE(firstWindowed->covered(below, "a"));
+    // By cells: 1,000 rows over 20 columns is 20,000 cells, every row realized; a 21st column windows the rows.
+    auto const byCells = spanningFixedGrid(h.rt, 1'000);
+    byCells->setLayout(firstColumns(20));
+    CHECK(byCells->covered(below, "a"));
+    byCells->setLayout(firstColumns(21));
+    CHECK_FALSE(byCells->covered(below, "a"));
+    CHECK(byCells->spans(ui::Key{std::string{"r0"}}).size() == 1);  // the span is still given; the mount drops it
+    // Back under the bound, the span covers again.
+    byCells->setLayout(firstColumns(20));
+    CHECK(byCells->covered(below, "a"));
+    auto const overCells = spanningFixedGrid(h.rt, 1'001);
+    overCells->setLayout(firstColumns(20));
+    CHECK_FALSE(overCells->covered(below, "a"));
+}
+
+// Mutation: the fixed grid's coverage deciding the rows' window apart from the mount (at 2,000 rows the cell stays
+// covered while the mount draws no span over it).
+TEST_CASE("fixed grid: a mounted grid's cell is covered exactly while the mount draws the span over it",
+          "[ui][grid][fixed][spans]") {
+    morph::test::formsengine::Harness h;
+    // A windowed table reports the spans it drops; the recorder counts the report where a debug build would assert.
+    morph::testing::OwnerProbeRecorder const probe{h.owner.coreExecutor()};
+    for (std::size_t const rows : {std::size_t{1'999}, std::size_t{2'000}}) {
+        CAPTURE(rows);
+        auto const source = spanningFixedGrid(h.rt, rows);
+        source->setLayout(firstColumns(2));
+        ui::GridController grid{h.rt, *source, ui::GridOptions{}};
+        ui::testing::RecordingBackend backend;
+        ui::TableOptions options;
+        options.common.testId = "fixed";
+        std::optional<ui::Mounted> view;
+        view.emplace(h.rt, backend,
+                     grid.node({ui::TableColumn{.id = "a", .label = "a"}, ui::TableColumn{.id = "c1", .label = "c1"}},
+                               std::move(options)));
+        h.settle();
+        int const table = backend.find("Table", "testId", "fixed").value_or(0);
+        REQUIRE(table != 0);
+        std::optional<int> const first = backend.tableRow(table, ui::Key{std::string{"r0"}});
+        REQUIRE(first.has_value());
+        // A windowed table never tells the backend any spans, so the row has none recorded.
+        std::string const told = backend.prop(*first, "rowSpans");
+        bool const drawn = !told.empty() && told != "none";
+        CHECK(told == (rows == 1'999 ? "0:2" : ""));
+        CHECK(drawn == (rows == 1'999));
+        CHECK(probe.count(ui::detail::site::kRowSpanVirtualized) == (rows == 1'999 ? 0U : 1U));
+        CHECK(source->covered(ui::Key{std::string{"r1"}}, "a") == drawn);
+        view.reset();
+    }
 }
 
 // The overlays a cell takes, and a cell that shows a value.

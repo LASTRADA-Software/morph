@@ -42,6 +42,8 @@
 #include <variant>
 #include <vector>
 
+#include "row_windowing.hpp"
+
 namespace morph::ui::detail {
 
 // NOLINTNEXTLINE(misc-no-recursion): a submenu is a menu one level down.
@@ -941,8 +943,8 @@ void Mounter::realizeWindowPass(SourceTable& table, std::function<bool(std::int6
     refreshColumns(table, count);
     // A table over a document's rows realizes every row until it has too many rows, or too many cells. A windowed one
     // realizes the rows in view and `overscan` either side.
-    bool const everyRow = !table.source.alwaysWindowed &&
-                          !windowingOf(table.virtualize, count, table.visible.size(), /*serverMode*/ false).rows;
+    bool const everyRow =
+        !table.source.alwaysWindowed && detail::realizesEveryRow(table.virtualize, count, table.visible.size());
     VisibleRange const shown = shownOf(table);
     std::size_t const overscan = table.virtualize.overscan;
     std::size_t const low = everyRow || shown.first <= overscan ? 0 : shown.first - overscan;

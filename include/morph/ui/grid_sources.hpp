@@ -659,8 +659,9 @@ struct FixedBlock {
 /// Every row is held, so `keyAt` is never empty below `rowCount`. A fixed row's key is its `FixedRow::key`; a block
 /// row's is the collection row's key and the part's joined, `"<row key>/<key>"`, so it stays the same while rows of
 /// the collection are added and removed. The rows are in the parts' order, a block's in its collection's order, and
-/// are never sorted, filtered or rearranged; the columns may be hidden and resized. Spans always apply. A cell with no
-/// field is read-only.
+/// are never sorted, filtered or rearranged; the columns may be hidden and resized. Spans cover cells while the mount
+/// realizes every row, as a grid of a form's do; once the rows are windowed the mount draws none and every cell is
+/// shown. A cell with no field is read-only.
 class MORPH_API FixedGridSource final : public GridSource {
 public:
     /// @brief A part of a fixed grid: a row, or a block of rows.
@@ -744,10 +745,11 @@ public:
     [[nodiscard]] bool readOnly(Key const& key, std::string_view column) const override;
 
     /// @brief Whether a span of another cell covers a cell: the rows below the spanning cell's, up to its `rows`, and
-    ///        the columns `cutColumns` gives it over the layout. Untracked.
+    ///        the columns `cutColumns` gives it over the layout, only while the rows are not windowed (`windowingOf`
+    ///        over the rows and the layout's columns), which is while the mount draws the spans. Untracked.
     /// @param key    The row's key.
     /// @param column The column's id.
-    /// @return `true` when covered; the spanning cell itself is not.
+    /// @return `true` when covered; the spanning cell itself is not, and no cell is while the rows are windowed.
     [[nodiscard]] bool covered(Key const& key, std::string_view column) const override;
 
     /// @brief The spans a row's cells give, each cut over the layout.
