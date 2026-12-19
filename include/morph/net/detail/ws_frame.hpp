@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <unistd.h>  // getentropy
+
+#ifdef __APPLE__
+#include <sys/random.h>  // getentropy, on macOS
+#endif
+
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -8,13 +14,14 @@
 #include <cstdint>
 #include <cstring>
 #include <optional>
-#include <random>
 #include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
+#include "../../attributes.hpp"
 #include "../../core/wire.hpp"
 
 namespace morph::net::detail {
@@ -38,26 +45,54 @@ struct WsFrame {
 };
 
 namespace ws_frame_impl {
-// RFC 6455 §5.3 requires the mask key be unpredictable. A `std::mt19937`
-// seeded once per thread is fully reconstructible from 624 observed 32-bit
-// outputs, and a server that terminates many connections on one thread hands
-// an attacker exactly that many keys. `std::random_device` is used instead:
-// it has no reproducible internal state to recover, so a peer learns nothing
-// about the next key from any number of observed ones.
-//
-// It is held `thread_local` rather than constructed per frame: construction
-// is what acquires the entropy source (on libstdc++ without RDRAND/RDSEED,
-// an `open()` of `/dev/urandom`), so a fresh object per frame would add an
-// open/read/close round trip to *every* outbound message on the hot send
-// path. A `thread_local` costs nothing in unpredictability -- `operator()`
-// draws fresh entropy on each call regardless -- and one 32-bit draw already
-// carries all four mask bytes.
+/// @brief Draws one frame's mask key from the operating system's cryptographic
+///        generator.
+///
+/// RFC 6455 §5.3 requires a key a peer cannot predict from the keys it has
+/// already seen. A general-purpose generator fails that: `std::mt19937` is
+/// reconstructible from 624 observed outputs. `getentropy` reads the kernel's
+/// own generator, so there is no state in this process to recover.
+///
+/// Four bytes per call, with nothing held back for the next frame. A buffer of
+/// several keys would be process state: `fork()` copies it, and parent and
+/// child would then mask with the same keys.
+/// @return The four key bytes, in wire order.
+/// @throws std::runtime_error if the system has no entropy to give; a frame is
+///         never masked with a guessable key instead.
 inline std::array<std::uint8_t, 4> randomMaskKey() {
-    static thread_local std::random_device entropy;
-    std::random_device::result_type const bits = entropy();
-    return std::array<std::uint8_t, 4>{static_cast<std::uint8_t>(bits >> 24U), static_cast<std::uint8_t>(bits >> 16U),
-                                       static_cast<std::uint8_t>(bits >> 8U), static_cast<std::uint8_t>(bits)};
+    std::array<std::uint8_t, 4> key{};
+    if (::getentropy(key.data(), key.size()) != 0) {
+        throw std::runtime_error("encodeWsFrame: the system could not supply a mask key");
+    }
+    return key;
 }
+
+/// @brief XORs @p bytes with @p key repeated over them (RFC 6455 §5.3): masks a
+///        payload, or unmasks one.
+///
+/// Eight bytes at a time, with the key repeated twice: every word starts at a
+/// multiple of eight, so its bytes line up with the key's. The tail, shorter
+/// than a word, is XORed as the front of one.
+/// @param bytes The whole payload: the key's first byte falls on its first byte.
+/// @param key   The frame's mask key, in wire order.
+inline void applyMask(std::span<char> bytes, std::array<std::uint8_t, 4> const& key) {
+    std::array<std::uint8_t, 8> doubled{};
+    std::ranges::copy(key, std::ranges::copy(key, doubled.begin()).out);
+    auto const wideKey = std::bit_cast<std::uint64_t>(doubled);
+    std::uint64_t word = 0;
+    while (bytes.size() >= sizeof word) {
+        std::memcpy(&word, bytes.data(), sizeof word);
+        word ^= wideKey;
+        std::memcpy(bytes.data(), &word, sizeof word);
+        bytes = bytes.subspan(sizeof word);
+    }
+    std::memcpy(&word, bytes.data(), bytes.size());
+    word ^= wideKey;
+    std::memcpy(bytes.data(), &word, bytes.size());
+}
+
+/// @brief The longest frame header: two fixed bytes, a 64-bit length, a mask key.
+inline constexpr std::size_t kMaxFrameHeader = 14;
 
 /// @brief RFC 6455 §7.4.1 status codes a Close frame is allowed to carry.
 /// 1004, 1005, 1006 and 1015 are explicitly reserved and MUST NOT appear on
@@ -185,8 +220,10 @@ private:
 /// @param mask    `true` to mask the frame (required for client-to-server
 ///                frames per RFC 6455 §5.1); `false` for server-to-client frames.
 /// @return The wire bytes of the frame, ready to send on the socket.
+/// @throws std::runtime_error if @p mask is set and no mask key can be drawn.
 inline std::string encodeWsFrame(WsOpcode opcode, std::string_view payload, bool mask) {
     std::string out;
+    out.reserve(ws_frame_impl::kMaxFrameHeader + payload.size());
     out.push_back(static_cast<char>(0x80u | static_cast<std::uint8_t>(opcode)));  // FIN=1, opcode
     std::uint64_t const len = payload.size();
     std::uint8_t const maskBit = mask ? 0x80u : 0x00u;
@@ -203,13 +240,13 @@ inline std::string encodeWsFrame(WsOpcode opcode, std::string_view payload, bool
         }
     }
     if (mask) {
-        auto key = ws_frame_impl::randomMaskKey();
+        auto const key = ws_frame_impl::randomMaskKey();
         for (auto b : key) {
             out.push_back(static_cast<char>(b));
         }
-        for (std::size_t i = 0; i < payload.size(); ++i) {
-            out.push_back(static_cast<char>(static_cast<std::uint8_t>(payload[i]) ^ key[i % key.size()]));
-        }
+        std::size_t const start = out.size();
+        out.append(payload);
+        ws_frame_impl::applyMask(std::span<char>{out}.subspan(start), key);
     } else {
         out.append(payload);
     }
@@ -234,8 +271,21 @@ public:
     explicit WsFrameReader(bool expectMasked) : _expectMasked(expectMasked) {}
 
     /// @brief Appends newly received bytes to the internal buffer.
+    ///
+    /// First drops what the messages already extracted took up. Doing it here
+    /// and not per extracted frame moves the unread bytes at most once per
+    /// read, however many frames that read delivered.
     /// @param data Bytes read from the socket.
-    void feed(std::string_view data) { _buf.append(data); }
+    void feed(std::string_view data) {
+        _buf.erase(0, _head);
+        _head = 0;
+        _buf.append(data);
+    }
+
+    /// @brief The bytes fed and not yet extracted: a partial frame, or frames
+    ///        still to be asked for.
+    /// @return A view into the reader, valid until the next `feed`.
+    [[nodiscard]] std::string_view unread() const MORPH_LIFETIMEBOUND { return std::string_view{_buf}.substr(_head); }
 
     /// @brief Attempts to extract one complete *message* from the buffered bytes.
     ///
@@ -426,26 +476,26 @@ private:
 
     /// @return `std::nullopt` if the extended-length bytes are not fully
     ///         buffered yet; throws on a non-minimal encoding.
-    [[nodiscard]] std::optional<LengthDecode> decodeLength(std::uint8_t lenMarker) const {
+    [[nodiscard]] static std::optional<LengthDecode> decodeLength(std::string_view bytes, std::uint8_t lenMarker) {
         std::uint64_t payloadLen = lenMarker;
         std::size_t headerLen = 2;
         if (payloadLen == 126) {
-            if (_buf.size() < 4) {
+            if (bytes.size() < 4) {
                 return std::nullopt;
             }
-            payloadLen = (static_cast<std::uint64_t>(static_cast<std::uint8_t>(_buf[2])) << 8) |
-                         static_cast<std::uint64_t>(static_cast<std::uint8_t>(_buf[3]));
+            payloadLen = (static_cast<std::uint64_t>(static_cast<std::uint8_t>(bytes.at(2))) << 8) |
+                         static_cast<std::uint64_t>(static_cast<std::uint8_t>(bytes.at(3)));
             if (payloadLen <= 125) {
                 throw std::runtime_error("WsFrameReader: non-minimal 16-bit length encoding");
             }
             headerLen = 4;
         } else if (payloadLen == 127) {
-            if (_buf.size() < 10) {
+            if (bytes.size() < 10) {
                 return std::nullopt;
             }
             payloadLen = 0;
             for (std::size_t i = 0; i < 8; ++i) {
-                payloadLen = (payloadLen << 8) | static_cast<std::uint8_t>(_buf[2 + i]);
+                payloadLen = (payloadLen << 8) | static_cast<std::uint8_t>(bytes.at(2 + i));
             }
             if (payloadLen <= 0xFFFFU) {
                 throw std::runtime_error("WsFrameReader: non-minimal 64-bit length encoding");
@@ -456,31 +506,14 @@ private:
     }
 
     /// @brief Copies out and (if masked) unmasks the payload bytes.
-    [[nodiscard]] std::string extractPayload(std::size_t headerLen, std::size_t maskLen, std::size_t payloadLen,
-                                             bool masked) const {
-        std::string payload = _buf.substr(headerLen + maskLen, payloadLen);
+    [[nodiscard]] static std::string extractPayload(std::string_view bytes, std::size_t headerLen, std::size_t maskLen,
+                                                    std::size_t payloadLen, bool masked) {
+        std::string payload{bytes.substr(headerLen + maskLen, payloadLen)};
         if (masked) {
             std::array<std::uint8_t, 4> key{};
-            for (std::size_t i = 0; i < 4; ++i) {
-                key[i] = static_cast<std::uint8_t>(_buf[headerLen + i]);
-            }
-            // Eight bytes at a time, with the key repeated twice: every word
-            // starts at a multiple of eight, so its bytes line up with the
-            // key's. The tail, shorter than a word, is XORed as the front of one.
-            std::array<std::uint8_t, 8> doubled{};
-            std::ranges::copy(key, std::ranges::copy(key, doubled.begin()).out);
-            auto const wideKey = std::bit_cast<std::uint64_t>(doubled);
-            std::span<char> rest{payload};
-            std::uint64_t word = 0;
-            while (rest.size() >= sizeof word) {
-                std::memcpy(&word, rest.data(), sizeof word);
-                word ^= wideKey;
-                std::memcpy(rest.data(), &word, sizeof word);
-                rest = rest.subspan(sizeof word);
-            }
-            std::memcpy(&word, rest.data(), rest.size());
-            word ^= wideKey;
-            std::memcpy(rest.data(), &word, rest.size());
+            std::ranges::transform(bytes.substr(headerLen, key.size()), key.begin(),
+                                   [](char byte) { return static_cast<std::uint8_t>(byte); });
+            ws_frame_impl::applyMask(payload, key);
         }
         return payload;
     }
@@ -507,11 +540,12 @@ private:
     }
 
     std::optional<RawFrame> tryExtractRawFrame() {
-        if (_buf.size() < 2) {
+        auto const bytes = unread();
+        if (bytes.size() < 2) {
             return std::nullopt;
         }
-        auto const byte0 = static_cast<std::uint8_t>(_buf.at(0));
-        auto const byte1 = static_cast<std::uint8_t>(_buf.at(1));
+        auto const byte0 = static_cast<std::uint8_t>(bytes.at(0));
+        auto const byte1 = static_cast<std::uint8_t>(bytes.at(1));
         auto const opcode = validateFirstByte(byte0);
         bool const fin = (byte0 & 0x80U) != 0;
         bool const masked = (byte1 & 0x80U) != 0;
@@ -519,7 +553,7 @@ private:
         std::uint8_t const lenMarker = byte1 & 0x7FU;
         validateControlFraming(isControlOpcode(opcode), fin, lenMarker);
 
-        auto const decoded = decodeLength(lenMarker);
+        auto const decoded = decodeLength(bytes, lenMarker);
         if (!decoded) {
             return std::nullopt;
         }
@@ -528,20 +562,22 @@ private:
         }
         std::size_t const maskLen = masked ? 4 : 0;
         std::size_t const totalLen = decoded->headerLen + maskLen + static_cast<std::size_t>(decoded->payloadLen);
-        if (_buf.size() < totalLen) {
+        if (bytes.size() < totalLen) {
             return std::nullopt;
         }
         std::string payload =
-            extractPayload(decoded->headerLen, maskLen, static_cast<std::size_t>(decoded->payloadLen), masked);
+            extractPayload(bytes, decoded->headerLen, maskLen, static_cast<std::size_t>(decoded->payloadLen), masked);
         if (opcode == WsOpcode::kClose) {
             validateClosePayload(payload);
         }
-        _buf.erase(0, totalLen);
+        _head += totalLen;
         return RawFrame{.fin = fin, .opcode = opcode, .payload = std::move(payload)};
     }
 
     bool _expectMasked;
     std::string _buf;
+    // Where the unread bytes start in `_buf`; what is before it has been extracted.
+    std::size_t _head{0};
     // Reassembly state for a fragmented data message: `_assembly` accumulates
     // the payload and `_assemblyOpcode` remembers the opcode of the first
     // frame, since continuations carry opcode 0. `_textUtf8` tracks incremental

@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <morph/core/wire.hpp>
 #include <morph/net/detail/ws_frame.hpp>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using morph::net::detail::encodeWsFrame;
 using morph::net::detail::WsFrame;
@@ -615,5 +625,168 @@ TEST_CASE("Utf8Validator judges a non-ASCII byte at every offset of a long ASCII
             CHECK(validator.feed(std::string(offset, 'a') + "\xC3"));  // a lead the next fragment may finish
             CHECK_FALSE(validator.complete());
         }
+    }
+}
+
+// Mutation: append the masked payload a byte at a time with no reserve (the frame then grows by doubling, and its
+// capacity overshoots its size by up to as much again).
+TEST_CASE("encodeWsFrame allocates one buffer of the frame's size", "[net][frame]") {
+    for (std::size_t const length : {std::size_t{100}, std::size_t{5000}, std::size_t{700'000}}) {
+        for (bool const mask : {true, false}) {
+            INFO("payload length " << length << ", masked " << mask);
+            std::string const wire = encodeWsFrame(WsOpcode::kBinary, std::string(length, 'p'), mask);
+            CHECK(wire.capacity() - wire.size() < 64);
+        }
+    }
+}
+
+// The reader unmasks with the function the encoder masks with, so a round trip cannot see the two agree on a wrong
+// result. This one unmasks with RFC 6455's own formula: octet i XOR key octet (i MOD 4).
+TEST_CASE("encodeWsFrame masks octet i with key octet i mod 4", "[net][frame]") {
+    for (std::size_t length = 0; length <= 41; ++length) {
+        INFO("payload length " << length);
+        std::string payload;
+        for (std::size_t i = 0; i < length; ++i) {
+            payload.push_back(static_cast<char>(((i * 37U) + 11U) & 0xFFU));
+        }
+        std::string const wire = encodeWsFrame(WsOpcode::kBinary, payload, /*mask=*/true);
+        REQUIRE(wire.size() == 2 + 4 + length);
+        std::string unmasked;
+        for (std::size_t i = 0; i < length; ++i) {
+            unmasked.push_back(static_cast<char>(wire[6 + i] ^ wire[2 + (i % 4)]));
+        }
+        CHECK(unmasked == payload);
+    }
+}
+
+namespace {
+
+std::string maskKeyOf(std::string const& wire) { return wire.substr(2, 4); }
+
+}  // namespace
+
+TEST_CASE("encodeWsFrame draws a fresh mask key for every frame", "[net][frame]") {
+    std::set<std::string> keys;
+    constexpr std::size_t kFrames = 4096;
+    for (std::size_t i = 0; i < kFrames; ++i) {
+        keys.insert(maskKeyOf(encodeWsFrame(WsOpcode::kText, "x", /*mask=*/true)));
+    }
+    // 4096 independent 32-bit keys hold one repeat about twice in a thousand runs; three is out of reach.
+    CHECK(keys.size() >= kFrames - 2);
+}
+
+// A key source with state in this process (a seeded generator, keys drawn ahead into a buffer) is copied by fork(),
+// and the two processes then mask with the same keys.
+TEST_CASE("encodeWsFrame: a forked child does not repeat its parent's mask keys", "[net][frame]") {
+    constexpr std::size_t kKeys = 8;
+    static_cast<void>(encodeWsFrame(WsOpcode::kText, "x", /*mask=*/true));  // the source is in use before the fork
+    std::array<int, 2> fds{};
+    REQUIRE(::pipe(fds.data()) == 0);
+    pid_t const child = ::fork();
+    REQUIRE(child >= 0);
+    if (child == 0) {
+        bool written = true;
+        for (std::size_t i = 0; i < kKeys; ++i) {
+            std::string const key = maskKeyOf(encodeWsFrame(WsOpcode::kText, "x", /*mask=*/true));
+            written = written && ::write(fds[1], key.data(), key.size()) == static_cast<ssize_t>(key.size());
+        }
+        ::_exit(written ? 0 : 1);
+    }
+    ::close(fds[1]);
+    std::string childKeys;
+    std::array<char, 64> chunk{};
+    ssize_t got = 0;
+    while ((got = ::read(fds[0], chunk.data(), chunk.size())) > 0) {
+        childKeys.append(chunk.data(), static_cast<std::size_t>(got));
+    }
+    ::close(fds[0]);
+    int status = 0;
+    REQUIRE(::waitpid(child, &status, 0) == child);
+    REQUIRE(status == 0);
+    REQUIRE(childKeys.size() == kKeys * 4);
+
+    std::set<std::string> seen;
+    for (std::size_t i = 0; i < kKeys; ++i) {
+        seen.insert(childKeys.substr(i * 4, 4));
+        seen.insert(maskKeyOf(encodeWsFrame(WsOpcode::kText, "x", /*mask=*/true)));
+    }
+    CHECK(seen.size() >= (2 * kKeys) - 1);
+}
+
+// Mutation: erase the frame from the buffer in tryExtractRawFrame instead of moving the read offset (the bytes behind
+// it are then moved to the front once per frame, and the unread part never starts anywhere else).
+TEST_CASE("WsFrameReader extracts a frame without moving the bytes behind it", "[net][frame]") {
+    std::string const wire = encodeWsFrame(WsOpcode::kText, std::string(64, 'm'), /*mask=*/true);
+    constexpr std::size_t kFrames = 100;
+    std::string burst;
+    for (std::size_t i = 0; i < kFrames; ++i) {
+        burst += wire;
+    }
+    WsFrameReader reader{/*expectMasked=*/true};
+    reader.feed(burst);
+    char const* const start = reader.unread().data();
+    for (std::size_t i = 1; i <= kFrames; ++i) {
+        REQUIRE(reader.tryExtractFrame().has_value());
+        CHECK(reader.unread().data() == std::next(start, static_cast<std::ptrdiff_t>(i * wire.size())));
+        CHECK(reader.unread().size() == (kFrames - i) * wire.size());
+    }
+    CHECK_FALSE(reader.tryExtractFrame().has_value());
+}
+
+// Mutation: forget to reset the read offset in feed(), or read the length field from the front of the buffer instead
+// of from the unread bytes.
+TEST_CASE("WsFrameReader returns the same messages however the bytes are cut", "[net][frame]") {
+    // Two of the length forms, and an empty payload, so a cut falls inside each kind of header and inside payloads.
+    std::vector<std::string> const payloads{"a", std::string(125, 'b'), std::string(300, 'c'), "", "last"};
+    std::string wire;
+    for (auto const& payload : payloads) {
+        wire += encodeWsFrame(WsOpcode::kText, payload, /*mask=*/true);
+    }
+    for (std::size_t step = 1; step <= wire.size(); ++step) {
+        INFO("fed " << step << " bytes at a time");
+        WsFrameReader reader{/*expectMasked=*/true};
+        std::vector<std::string> received;
+        for (std::size_t at = 0; at < wire.size(); at += step) {
+            reader.feed(std::string_view{wire}.substr(at, step));
+            while (auto frame = reader.tryExtractFrame()) {
+                received.push_back(frame->payload);
+            }
+        }
+        CHECK(received == payloads);
+        CHECK(reader.unread().empty());
+    }
+    // Fed again before everything buffered was asked for, it loses nothing either.
+    WsFrameReader reader{/*expectMasked=*/true};
+    reader.feed(wire);
+    REQUIRE(reader.tryExtractFrame().has_value());
+    reader.feed(wire);
+    for (std::size_t i = 1; i < 2 * payloads.size(); ++i) {
+        auto const frame = reader.tryExtractFrame();
+        REQUIRE(frame.has_value());
+        CHECK(frame->payload == payloads[i % payloads.size()]);
+    }
+    CHECK_FALSE(reader.tryExtractFrame().has_value());
+}
+
+TEST_CASE("WsFrameReader refuses an oversized frame from its header, behind an extracted one", "[net][frame]") {
+    auto const headerFor = [](std::uint64_t length) {
+        std::string header{"\x82\x7F"};  // FIN + binary, unmasked, 64-bit length
+        for (unsigned shift = 64; shift > 0; shift -= 8) {
+            header.push_back(static_cast<char>((length >> (shift - 8)) & 0xFFU));
+        }
+        return header;
+    };
+    std::string const before = encodeWsFrame(WsOpcode::kText, "fine", /*mask=*/false);
+    {
+        WsFrameReader reader{/*expectMasked=*/false};
+        reader.feed(before + headerFor(::morph::wire::kMaxEnvelopeBytes));
+        REQUIRE(reader.tryExtractFrame().has_value());
+        CHECK_FALSE(reader.tryExtractFrame().has_value());  // at the bound: waits for the payload
+    }
+    {
+        WsFrameReader reader{/*expectMasked=*/false};
+        reader.feed(before + headerFor(std::uint64_t{::morph::wire::kMaxEnvelopeBytes} + 1));
+        REQUIRE(reader.tryExtractFrame().has_value());
+        REQUIRE_THROWS_AS(reader.tryExtractFrame(), std::runtime_error);  // no payload byte was ever fed
     }
 }

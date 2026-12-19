@@ -5,15 +5,22 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cerrno>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <glaze/glaze.hpp>
+#include <iterator>
 #include <memory>
 #include <morph/core/file_io_ops.hpp>
 #include <morph/core/logger.hpp>
 #include <morph/core/observability.hpp>
 #include <morph/offline/file_offline_queue.hpp>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifndef _WIN32
@@ -1109,5 +1116,238 @@ TEST_CASE("morph::offline::FileOfflineQueue: a rollback that cannot truncate ref
     CHECK(std::ranges::find(payloads, "first") != payloads.end());
     INFO("the record whose write was short must not survive: the caller was told it failed");
     CHECK(std::ranges::find(payloads, "second") == payloads.end());
+    std::filesystem::remove(path);
+}
+
+// ── The attempts record ─────────────────────────────────────────────────────
+
+namespace {
+
+// Text mode, as the queue writes: a line ends with "\r\n" on Windows.
+std::vector<std::string> linesOf(const std::filesystem::path& path) {
+    std::ifstream input{path};
+    std::vector<std::string> lines;
+    std::string line;
+    while (std::getline(input, line)) {
+        lines.push_back(line);
+    }
+    return lines;
+}
+
+void writeText(const std::filesystem::path& path, std::string_view text) {
+    std::ofstream output{path, std::ios::binary | std::ios::trunc};
+    output << text;
+}
+
+std::string textOf(const std::filesystem::path& path) {
+    std::ifstream input{path, std::ios::binary};
+    return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+}
+
+std::vector<morph::offline::QueueItem> reopenAndDrain(const std::filesystem::path& path) {
+    morph::offline::FileOfflineQueue const queue{morph::testing::storageOwner(), path};
+    return queue.drain();
+}
+
+}  // namespace
+
+// Mutation: append a "put" line in setAttempts (the payload is written again for every charged attempt).
+TEST_CASE("morph::offline::FileOfflineQueue: a charged attempt appends a small record, not the payload",
+          "[file_queue][attempts]") {
+    auto const path = tempQueuePath();
+    std::string const payload(10'000, 'p');
+    auto written = std::make_shared<std::size_t>(0);
+    morph::core::FileIoOps ioOps;
+    ioOps.fwrite = [written](const void* buffer, std::size_t size, std::FILE* file) {
+        *written += size;
+        return std::fwrite(buffer, 1, size, file);
+    };
+    {
+        morph::offline::FileOfflineQueue queue{morph::testing::storageOwner(), path, ioOps};
+        auto const id = queue.enqueue(payload, "key");
+        (void)queue.enqueue("other");
+        *written = 0;
+        for (std::uint32_t attempt = 1; attempt <= 5; ++attempt) {
+            queue.setAttempts(id, attempt);
+        }
+        CHECK(*written < std::size_t{5} * 64);
+        CHECK(queue.drain().at(0).attempts == 5);
+    }
+    auto const items = reopenAndDrain(path);
+    REQUIRE(items.size() == 2);
+    CHECK(items[0].payload == payload);
+    CHECK(items[0].idempotencyKey == "key");
+    CHECK(items[0].attempts == 5);
+    CHECK(items[1].payload == "other");
+    CHECK(items[1].attempts == 0);
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("morph::offline::FileOfflineQueue: an attempts record torn at any byte costs only that count",
+          "[file_queue][attempts]") {
+    auto const path = tempQueuePath();
+    {
+        morph::offline::FileOfflineQueue queue{morph::testing::storageOwner(), path};
+        auto const id = queue.enqueue("payload", "key");
+        queue.setAttempts(id, 1);
+        queue.setAttempts(id, 2);
+    }
+    std::string const whole = textOf(path);
+    auto const lines = linesOf(path);
+    REQUIRE(lines.size() == 3);
+    std::size_t const lastStart = whole.rfind(lines[2]);
+    std::size_t const lastEnd = lastStart + lines[2].size();
+    for (std::size_t end = lastStart; end <= whole.size(); ++end) {
+        INFO("the file ends " << (end - lastStart) << " bytes into the last record");
+        writeText(path, std::string_view{whole}.substr(0, end));
+        // From `lastEnd` on only the line end is missing: the record itself is whole, and counts.
+        std::uint32_t const expected = end >= lastEnd ? 2 : 1;
+        {
+            morph::offline::FileOfflineQueue queue{morph::testing::storageOwner(), path};
+            auto const items = queue.drain();
+            REQUIRE(items.size() == 1);
+            CHECK(items[0].payload == "payload");
+            CHECK(items[0].idempotencyKey == "key");
+            CHECK(items[0].attempts == expected);
+            // The next record does not join the torn bytes.
+            queue.setAttempts(items[0].id, 7);
+        }
+        auto const again = reopenAndDrain(path);
+        REQUIRE(again.size() == 1);
+        CHECK(again[0].payload == "payload");
+        CHECK(again[0].attempts == 7);
+    }
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("morph::offline::FileOfflineQueue: compaction folds attempts records into the item's own line",
+          "[file_queue][attempts]") {
+    auto const path = tempQueuePath();
+    {
+        morph::offline::FileOfflineQueue queue{morph::testing::storageOwner(), path};
+        auto const first = queue.enqueue("first");
+        auto const second = queue.enqueue("second");
+        queue.setAttempts(first, 3);
+        queue.setAttempts(second, 4);
+        queue.markDone(second);
+    }
+    REQUIRE(linesOf(path).size() == 5);
+    (void)reopenAndDrain(path);  // the constructor rewrites the file
+    // One line for the survivor, one for the id high-water mark: exactly what a build without the record writes.
+    CHECK(linesOf(path) ==
+          std::vector<std::string>{R"({"op":"put","id":1,"payload":"first","idempotencyKey":"","attempts":3})",
+                                   R"({"op":"done","id":2,"payload":"","idempotencyKey":"","attempts":0})"});
+    auto const items = reopenAndDrain(path);
+    REQUIRE(items.size() == 1);
+    CHECK(items[0].attempts == 3);
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("morph::offline::FileOfflineQueue: records apply in file order whatever their mix",
+          "[file_queue][attempts]") {
+    auto const path = tempQueuePath();
+    // "put" lines as a build without the attempts record writes them, its whole-line attempt change included.
+    writeText(path, R"({"op":"put","id":1,"payload":"one","idempotencyKey":"k1","attempts":0})"
+                    "\n"
+                    R"({"op":"put","id":1,"payload":"one","idempotencyKey":"k1","attempts":2})"
+                    "\n"
+                    R"({"op":"put","id":2,"payload":"two","idempotencyKey":"","attempts":0})"
+                    "\n"
+                    R"({"op":"attempts","id":2,"charged":4})"
+                    "\n"
+                    R"({"op":"done","id":2,"payload":"","idempotencyKey":"","attempts":0})"
+                    "\n"
+                    // For an item already gone: changes nothing, and does not bring it back.
+                    R"({"op":"attempts","id":2,"charged":5})"
+                    "\n"
+                    R"({"op":"attempts","id":9,"charged":1})"
+                    "\n");
+    morph::offline::FileOfflineQueue queue{morph::testing::storageOwner(), path};
+    auto const items = queue.drain();
+    REQUIRE(items.size() == 1);
+    CHECK(items[0].payload == "one");
+    CHECK(items[0].idempotencyKey == "k1");
+    CHECK(items[0].attempts == 2);
+    // Every id in the file counts towards the high-water mark.
+    CHECK(queue.enqueue("next") == 10);
+}
+
+// Mutation: treat an op that is not "done" as a "put", or move opOf() inside the torn-line catch.
+TEST_CASE("morph::offline::FileOfflineQueue: a whole record with an unknown operation refuses the file",
+          "[file_queue][attempts]") {
+    auto const path = tempQueuePath();
+    std::string const good = R"({"op":"put","id":1,"payload":"keep","idempotencyKey":"","attempts":0})"
+                             "\n";
+    for (std::string const& bad :
+         {std::string{R"({"op":"rename","id":1,"payload":"","idempotencyKey":"","attempts":0})"},
+          std::string{R"({"op":"attempts","id":1})"}, std::string{"{}"}}) {
+        for (bool const trailing : {true, false}) {
+            INFO(bad << (trailing ? " as the last line" : " before another line"));
+            std::string const text = good + bad + "\n" + (trailing ? std::string{} : good);
+            writeText(path, text);
+            REQUIRE_THROWS_AS(morph::offline::FileOfflineQueue(morph::testing::storageOwner(), path),
+                              morph::offline::FileOfflineQueueError);
+            CHECK(textOf(path) == text);
+        }
+    }
+    std::filesystem::remove(path);
+}
+
+/// The record as a build without the attempts record declares it. External linkage: glaze reflection needs it.
+// NOLINTNEXTLINE(misc-use-internal-linkage)
+struct FileQueueRecordWithoutCharged {
+    std::string op;
+    std::uint64_t id{};
+    std::string payload;
+    std::string idempotencyKey;
+    std::uint32_t attempts{0};
+};
+
+// Mutation: name the record's count `attempts` (the older reader then takes the line for a "put" with no payload).
+TEST_CASE("morph::offline::FileOfflineQueue: a reader without the attempts record refuses it, and reads every other",
+          "[file_queue][attempts]") {
+    auto const path = tempQueuePath();
+    {
+        morph::offline::FileOfflineQueue queue{morph::testing::storageOwner(), path};
+        auto const id = queue.enqueue("payload");
+        queue.setAttempts(id, 1);
+        queue.markDone(id);
+    }
+    auto const lines = linesOf(path);
+    REQUIRE(lines.size() == 3);
+    FileQueueRecordWithoutCharged record;
+    CHECK_FALSE(glz::read_json(record, lines[0]));
+    CHECK(record.payload == "payload");
+    CHECK(static_cast<bool>(glz::read_json(record, lines[1])));
+    CHECK_FALSE(glz::read_json(record, lines[2]));
+    CHECK(record.op == "done");
+    std::filesystem::remove(path);
+}
+
+// Mutation: change the item in memory before writing the record.
+TEST_CASE("morph::offline::FileOfflineQueue: a failed attempts write leaves the old count in memory and on disk",
+          "[file_queue][attempts][fault-injection]") {
+    auto const path = tempQueuePath();
+    auto failuresLeft = std::make_shared<int>(0);
+    morph::core::FileIoOps ioOps;
+    ioOps.fflush = [failuresLeft](std::FILE* file) {
+        if (*failuresLeft > 0) {
+            --*failuresLeft;
+            return -1;
+        }
+        return std::fflush(file);
+    };
+    {
+        morph::offline::FileOfflineQueue queue{morph::testing::storageOwner(), path, ioOps};
+        auto const id = queue.enqueue("payload");
+        queue.setAttempts(id, 1);
+        *failuresLeft = 1;
+        REQUIRE_THROWS_AS(queue.setAttempts(id, 2), std::runtime_error);
+        CHECK(queue.drain().at(0).attempts == 1);
+    }
+    auto const items = reopenAndDrain(path);
+    REQUIRE(items.size() == 1);
+    CHECK(items[0].payload == "payload");
+    CHECK(items[0].attempts == 1);
     std::filesystem::remove(path);
 }

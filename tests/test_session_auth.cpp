@@ -2,11 +2,18 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <memory>
+#include <morph/session/session.hpp>
 #include <morph/session/session_auth.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "oom_injector.hpp"
 
 using morph::session::AuthError;
 using morph::session::hmacSha256;
@@ -219,4 +226,182 @@ TEST_CASE("SigningAuthorizer with a policy still denies an invalid token before 
     wrongSecret.token = TokenIssuer{"other-secret"}.issue(sampleClaims("eve"));
     REQUIRE_FALSE(authz.authorize(wrongSecret, "AccountModel", "Deposit"));
     REQUIRE_FALSE(policyCalled);
+}
+
+// The expected values come from Python's hashlib and hmac: one digest over the digests of messages of every length
+// from 0 to 200 bytes, and one over the MACs under keys of 0 to 139 bytes. Every position of the padding in its block,
+// both sides of each block boundary, and the key length past which a key is hashed first are in there.
+TEST_CASE("sha256 and hmacSha256 agree with another implementation at every message and key length",
+          "[session_auth][crypto]") {
+    std::string digests;
+    for (std::size_t length = 0; length <= 200; ++length) {
+        std::string message;
+        for (std::size_t i = 0; i < length; ++i) {
+            message.push_back(static_cast<char>(((i * 7) + length) & 0xFFU));
+        }
+        digests += morph::session::detail::sha256(message);
+    }
+    CHECK(toHex(morph::session::detail::sha256(digests)) ==
+          "e673d33f6940a6d3856d0d305fd88363ae0ba3b96e2411d8ddd5e0dd443f4525");
+
+    std::string macs;
+    for (std::size_t length = 0; length < 140; ++length) {
+        std::string key;
+        for (std::size_t i = 0; i < length; ++i) {
+            key.push_back(static_cast<char>(((i * 3) + 1) & 0xFFU));
+        }
+        macs += hmacSha256(key, std::string(length, 'm'));
+    }
+    CHECK(toHex(morph::session::detail::sha256(macs)) ==
+          "70568587ddcc5f746b27f1f34505961028873bb2cd6c6703a30677461545a45a");
+}
+
+TEST_CASE("Sha256 gives one digest however the message is cut", "[session_auth][crypto]") {
+    std::string message;
+    for (std::size_t i = 0; i < 150; ++i) {
+        message.push_back(static_cast<char>('A' + static_cast<char>(i % 26)));
+    }
+    std::string const whole = morph::session::detail::sha256(message);
+    for (std::size_t first = 0; first <= message.size(); ++first) {
+        for (std::size_t const second : {std::size_t{0}, std::size_t{1}, std::size_t{64}}) {
+            morph::session::detail::Sha256 hash;
+            std::string_view rest{message};
+            hash.update(rest.substr(0, first));
+            rest.remove_prefix(first);
+            hash.update(rest.substr(0, second));
+            rest.remove_prefix(std::min(second, rest.size()));
+            hash.update(rest);
+            auto const digest = hash.finish();
+            CHECK(std::string_view{digest.data(), digest.size()} == whole);
+        }
+    }
+}
+
+// Mutation: let HmacSha256Key::mac continue from its own stored state instead of a copy (the second message then
+// follows the first).
+TEST_CASE("HmacSha256Key answers every message as a fresh key would", "[session_auth][crypto]") {
+    for (std::size_t const keyLength : {std::size_t{0}, std::size_t{20}, std::size_t{64}, std::size_t{65}}) {
+        std::string const secret(keyLength, 'k');
+        morph::session::detail::HmacSha256Key const key{secret};
+        for (int round = 0; round < 2; ++round) {
+            for (std::string const& message : {std::string{}, std::string{"short"}, std::string(200, 'x')}) {
+                auto const mac = key.mac(message);
+                CHECK(std::string_view{mac.data(), mac.size()} == hmacSha256(secret, message));
+            }
+        }
+    }
+}
+
+// The injector fails the first allocation of at least the given size, so a body that returns made none.
+//
+// Mutation: copy the message into a padded buffer in Sha256, or build the key pads per message.
+TEST_CASE("OomInjector: a MAC under a prepared key allocates nothing", "[session_auth][crypto][oom-injector]") {
+    morph::session::detail::HmacSha256Key const key{"top-secret"};
+    std::string const message(500, 'm');
+    morph::session::detail::Sha256Digest mac{};
+    {
+        morph::testkit::OomInjector const inject{1};
+        mac = key.mac(message);
+    }
+    CHECK(std::string_view{mac.data(), mac.size()} == hmacSha256("top-secret", message));
+}
+
+// The reference MacFunction itself returns a string too long to be stored in place, so calling it would allocate.
+//
+// Mutation: leave the prepared key out of KeyedMac, or prepare one for every MacFunction (the host's is then not
+// asked).
+TEST_CASE("OomInjector: the reference MAC is checked from its prepared key, a host's by calling it",
+          "[session_auth][crypto][oom-injector]") {
+    std::string const signature = hmacSha256("top-secret", "message");
+    morph::session::detail::KeyedMac const reference{"top-secret", hmacSha256};
+    bool accepted = false;
+    {
+        morph::testkit::OomInjector const inject{1};
+        accepted = reference.verifies("message", signature);
+    }
+    CHECK(accepted);
+    CHECK(reference.sign("message") == signature);
+
+    morph::session::detail::KeyedMac const hosts{"top-secret", [](std::string_view key, std::string_view message) {
+                                                     return std::string{key} + "|" + std::string{message};
+                                                 }};
+    CHECK(hosts.sign("message") == "top-secret|message");
+    CHECK(hosts.verifies("message", "top-secret|message"));
+    CHECK_FALSE(hosts.verifies("message", signature));
+}
+
+// Mutation: call the MacFunction for the reference MAC as for any other, with its message copied for it.
+TEST_CASE("OomInjector: verifying a token copies no more of it than the decoded claims",
+          "[session_auth][oom-injector]") {
+    const TokenVerifier verifier{"top-secret"};
+    std::string const token = TokenIssuer{"top-secret"}.issue(sampleClaims(std::string(6000, 'a')));
+    std::size_t const payload = token.find('.');
+    // Three quarters of the payload is its decoded JSON; a copy of the payload itself is larger than nine tenths.
+    std::optional<std::expected<SessionToken, AuthError>> verified;
+    {
+        morph::testkit::OomInjector const inject{payload * 9 / 10};
+        verified = verifier.verify(token, kNow);
+    }
+    REQUIRE(verified->has_value());
+    CHECK(verified->value().principal.size() == 6000);
+}
+
+// An injected MacFunction is the host's: one that takes its key from a key store answers differently once the key is
+// retired. Keeping an earlier answer, or the claims it admitted, would keep the retired key's tokens alive until they
+// expire.
+//
+// Mutation: keep the claims of a verified token and answer the next call from them.
+TEST_CASE("an injected MacFunction judges the token on every call, so a retired key is refused at once",
+          "[session_auth]") {
+    auto const currentKey = std::make_shared<std::string>("key-1");
+    auto const calls = std::make_shared<int>(0);
+    morph::session::MacFunction const keyStoreMac = [currentKey, calls](std::string_view /*key*/,
+                                                                        std::string_view message) {
+        ++*calls;
+        return hmacSha256(*currentKey, message);
+    };
+    morph::session::Context ctx;
+    ctx.token = TokenIssuer{"unused", keyStoreMac}.issue(sampleClaims("carol"));
+    const SigningAuthorizer authz{"unused", keyStoreMac, fixedClock};
+
+    *calls = 0;
+    CHECK(authz.admit(ctx, "AccountModel", "Deposit").allowed);
+    CHECK(authz.admit(ctx, "AccountModel", "Deposit").allowed);
+    CHECK(*calls == 2);
+    *currentKey = "key-2";
+    auto const refused = authz.admit(ctx, "AccountModel", "Deposit");
+    CHECK_FALSE(refused.allowed);
+    CHECK_FALSE(refused.principal.has_value());
+}
+
+TEST_CASE("SigningAuthorizer reads the clock and asks the policy on every call for the same token", "[session_auth]") {
+    auto const now = std::make_shared<std::int64_t>(kNow);
+    auto const asked = std::make_shared<int>(0);
+    const SigningAuthorizer authz{
+        "hmac-key", hmacSha256, [now] { return *now; },
+        [asked](const SessionToken&, std::string_view, std::string_view) { return ++*asked != 2; }};
+    morph::session::Context ctx;
+    ctx.token = TokenIssuer{"hmac-key"}.issue(sampleClaims("carol"));  // expires at kNow + 60 s
+
+    CHECK(authz.admit(ctx, "AccountModel", "Deposit").allowed);
+    CHECK_FALSE(authz.admit(ctx, "AccountModel", "Deposit").allowed);  // the policy's second answer
+    *now = kNow + 60'000;
+    CHECK(authz.admit(ctx, "AccountModel", "Deposit").allowed);  // the expiry itself is still valid
+    *now = kNow + 60'001;
+    CHECK_FALSE(authz.admit(ctx, "AccountModel", "Deposit").allowed);
+    CHECK(*asked == 3);  // an expired token never reaches the policy
+}
+
+TEST_CASE("base64url refuses every byte outside its alphabet", "[session_auth][crypto]") {
+    std::string_view const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    for (int value = 0; value < 256; ++value) {
+        INFO("byte " << value);
+        char const chr = static_cast<char>(static_cast<unsigned char>(value));
+        std::string const text{chr, 'A', 'A', 'A'};
+        auto const decoded = morph::session::detail::base64UrlDecode(text);
+        CHECK(decoded.has_value() == alphabet.contains(chr));
+        if (decoded) {
+            CHECK(morph::session::detail::base64UrlEncode(*decoded) == text);
+        }
+    }
 }

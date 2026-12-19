@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
-#include <array>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -434,19 +433,18 @@ private:
                 // frame it sends, so this reader must reject an unmasked one.
                 ::morph::net::detail::WsFrameReader reader{/*expectMasked=*/true};
                 reader.feed(*leftover);
-                std::array<std::byte, 4096> buf{};
+                ::morph::net::detail::ReadBuffer buf;
                 for (;;) {
                     auto const outcome = self->drainFrames(client, reader);
                     if (outcome != Drain::More) {
                         flush = outcome == Drain::Closed;
                         break;
                     }
-                    auto const got = co_await connection->socket->read(buf);
+                    auto const got = co_await connection->socket->read(buf.space());
                     if (client->done || !got || *got == 0) {
                         break;
                     }
-                    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the socket yields bytes, the reader takes text; same object representation.
-                    reader.feed(std::string_view{reinterpret_cast<char const*>(buf.data()), *got});
+                    reader.feed(buf.received(*got));
                 }
             }
             if (client->done) {

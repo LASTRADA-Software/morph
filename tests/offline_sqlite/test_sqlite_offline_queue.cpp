@@ -4,14 +4,17 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <cerrno>
 #include <chrono>
 #include <core/platform/Clock.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <morph/core/executor.hpp>
 #include <morph/core/file_io_ops.hpp>
@@ -23,6 +26,7 @@
 #include <morph/testing/owner_probe_recorder.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -530,15 +534,13 @@ TEST_CASE(
     "morph::offline::SqliteOfflineQueue: a second connection's DROP TABLE surfaces drain()'s own "
     "step()-level SQLITE_ERROR, then prepare()'s own failure on a later call",
     "[sqlite]") {
-    // Findings #5 and #6, sharing one setup. Verified empirically (compiled
-    // probe): after a second connection drops the table, the FIRST
-    // statement the first instance prepares against the stale schema still
-    // returns SQLITE_OK (the connection's cached schema cookie has not yet
-    // been invalidated) -- but that statement's own first step() returns
-    // SQLITE_ERROR, not SQLITE_ROW/SQLITE_DONE (finding #5, drain()'s own
-    // branch). The schema invalidation surfaces to the *next* prepare()
-    // call, which now genuinely fails at the prepare() level itself with
-    // "no such table" (finding #6).
+    // Findings #5 and #6, sharing one setup. After a second connection drops
+    // the table, the first statement compiled against the stale schema still
+    // compiles (the connection's cached schema cookie has not been invalidated
+    // yet), and its step() returns SQLITE_ERROR, not SQLITE_ROW/SQLITE_DONE
+    // (finding #5, drain()'s own branch). From then on the connection knows the
+    // new schema: a statement compiled before fails when it is stepped, and one
+    // compiled now fails to compile with "no such table" (finding #6).
     auto dbPath = tempDbPath();
     removeDbFiles(dbPath);
     {
@@ -565,12 +567,20 @@ TEST_CASE(
         }
         REQUIRE(drainThrew);
 
-        // Finding #6: this second, later prepare() call on the same instance now
-        // genuinely fails at the prepare() level -- the schema-cookie mismatch
-        // drain() triggered above is now visible to a fresh prepare().
-        bool enqueueThrew = false;
+        // The unkeyed insert was compiled for the seed row: it fails in its step.
+        bool stepThrew = false;
         try {
             (void)queue.enqueue("after-drop");
+        } catch (const morph::offline::SqliteOfflineQueueError& exc) {
+            stepThrew = true;
+            CHECK(std::string{exc.what()}.contains("enqueue failed"));
+        }
+        REQUIRE(stepThrew);
+
+        // Finding #6: the keyed insert has not been compiled yet, and now cannot be.
+        bool enqueueThrew = false;
+        try {
+            (void)queue.enqueue("after-drop", "key");
         } catch (const morph::offline::SqliteOfflineQueueError& exc) {
             enqueueThrew = true;
             CHECK(std::string{exc.what()}.contains("prepare failed"));
@@ -1158,5 +1168,229 @@ TEST_CASE("morph::offline::SqliteOfflineQueue: a NULL idempotency key in a pre-e
         CHECK(items[0].idempotencyKey.empty());
         CHECK(items[0].attempts == 1U);
     }
+    removeDbFiles(dbPath);
+}
+
+// ── Statements compiled once, the depth counted once ────────────────────────
+//
+// Both are counted inside SQLite, through its public hooks: an authorizer is asked once about each statement it
+// compiles, and a statement trace reports each one it runs.
+
+namespace {
+
+struct SqliteCounts {
+    std::map<std::string, int> compiled;  // per kind of access to the queue's table
+    int countsRun{0};
+};
+
+SqliteCounts& sqliteCounts() {
+    static SqliteCounts counts;
+    return counts;
+}
+
+// NOLINTBEGIN(bugprone-easily-swappable-parameters): SQLite's own callback signatures.
+int noteCompile(void* /*context*/, int action, const char* table, const char* /*column*/, const char* /*database*/,
+                const char* /*trigger*/) {
+    bool const queueTable = table != nullptr && std::string_view{table} == "morph_offline_queue";
+    if (action == SQLITE_INSERT && queueTable) {
+        ++sqliteCounts().compiled["insert"];
+    } else if (action == SQLITE_DELETE && queueTable) {
+        ++sqliteCounts().compiled["delete"];
+    } else if (action == SQLITE_SELECT) {
+        ++sqliteCounts().compiled["select"];
+    }
+    return SQLITE_OK;
+}
+
+int noteRun(unsigned /*kind*/, void* /*context*/, void* statement, void* /*text*/) {
+    std::string_view const sql{sqlite3_sql(static_cast<sqlite3_stmt*>(statement))};
+    if (sql.contains("COUNT(*)")) {
+        ++sqliteCounts().countsRun;
+    }
+    return 0;
+}
+
+int watchConnection(sqlite3* database, char** /*error*/, const void* /*api*/) {
+    static_cast<void>(sqlite3_set_authorizer(database, &noteCompile, nullptr));
+    static_cast<void>(sqlite3_trace_v2(database, SQLITE_TRACE_STMT, &noteRun, nullptr));
+    return SQLITE_OK;
+}
+// NOLINTEND(bugprone-easily-swappable-parameters)
+
+/// Counts on every connection opened while it is alive.
+class CountingConnections {
+public:
+    CountingConnections() {
+        sqliteCounts() = {};
+        REQUIRE(sqlite3_auto_extension(entry()) == SQLITE_OK);
+    }
+    ~CountingConnections() { static_cast<void>(sqlite3_cancel_auto_extension(entry())); }
+    CountingConnections(const CountingConnections&) = delete;
+    CountingConnections& operator=(const CountingConnections&) = delete;
+    CountingConnections(CountingConnections&&) = delete;
+    CountingConnections& operator=(CountingConnections&&) = delete;
+
+private:
+    // SQLite takes the entry point as `void (*)(void)` and calls it with the signature above.
+    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast): -Wcast-function-type-strict refuses the reinterpret_cast.
+    static void (*entry())() { return std::bit_cast<void (*)()>(&watchConnection); }
+};
+
+}  // namespace
+
+// Mutation: prepare and finalize inside each operation.
+TEST_CASE("morph::offline::SqliteOfflineQueue: each statement is compiled once for the queue's lifetime",
+          "[sqlite][statements]") {
+    auto const dbPath = tempDbPath();
+    {
+        CountingConnections const counting;
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath};
+        sqliteCounts().compiled.clear();
+        for (int round = 0; round < 20; ++round) {
+            auto const plain = queue.enqueue("plain");
+            auto const keyed = queue.enqueue("keyed", "key");
+            CHECK(queue.enqueue("keyed again", "key") == keyed);
+            CHECK(queue.drain().size() == 2);
+            CHECK(queue.size() == 2);
+            queue.markDone(plain);
+            queue.markDone(keyed);
+        }
+        CHECK(sqliteCounts().compiled["insert"] == 2);  // with a key and without
+        CHECK(sqliteCounts().compiled["delete"] == 1);
+        CHECK(sqliteCounts().compiled["select"] == 3);  // drain, size, the lookup of a duplicate's id
+    }
+    removeDbFiles(dbPath);
+}
+
+// Mutation: count the rows in every capacity check.
+TEST_CASE("morph::offline::SqliteOfflineQueue: a bounded queue counts its rows once while it is the only writer",
+          "[sqlite][overflow]") {
+    auto const dbPath = tempDbPath();
+    {
+        CountingConnections const counting;
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath, std::size_t{10}};
+        std::vector<std::uint64_t> ids;
+        for (int round = 0; round < 20; ++round) {
+            while (ids.size() < 10) {
+                ids.push_back(queue.enqueue("item"));
+            }
+            CHECK_THROWS_AS(queue.enqueue("over the cap"), morph::offline::OfflineQueueFullError);
+            queue.markDone(ids.back());
+            queue.markDone(ids.back());  // a second time: no row, so no room gained
+            ids.pop_back();
+        }
+        CHECK(sqliteCounts().countsRun == 1);
+    }
+    {
+        // An unbounded queue has nothing to check, so it never counts.
+        CountingConnections const counting;
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath};
+        (void)queue.enqueue("item");
+        CHECK(sqliteCounts().countsRun == 0);
+    }
+    removeDbFiles(dbPath);
+}
+
+// Mutation: skip the data_version check in depth() (the first queue then judges by its own writes alone).
+TEST_CASE("morph::offline::SqliteOfflineQueue: the cap holds over rows another connection adds and removes",
+          "[sqlite][overflow]") {
+    auto const dbPath = tempDbPath();
+    {
+        constexpr std::size_t kCap = 5;
+        morph::offline::SqliteOfflineQueue first{morph::testing::storageOwner(), dbPath, kCap};
+        morph::offline::SqliteOfflineQueue second{morph::testing::storageOwner(), dbPath, kCap};
+        std::vector<std::uint64_t> ids;
+        // Both write in turn, in runs of different lengths, so each is the stale one in every combination. `ids` is
+        // the truth both are held to.
+        for (unsigned step = 0; step < 300; ++step) {
+            INFO("step " << step);
+            auto& queue = (step / 3) % 2 == 0 ? first : second;
+            if (step % 7 < 4) {
+                if (ids.size() < kCap) {
+                    ids.push_back(queue.enqueue("item"));
+                } else {
+                    CHECK_THROWS_AS(queue.enqueue("over the cap"), morph::offline::OfflineQueueFullError);
+                }
+            } else if (!ids.empty()) {
+                queue.markDone(ids.front());
+                ids.erase(ids.begin());
+            }
+            REQUIRE(queue.size() == ids.size());
+        }
+    }
+    removeDbFiles(dbPath);
+}
+
+// Mutation: count an enqueue that inserted nothing as one row more.
+TEST_CASE("morph::offline::SqliteOfflineQueue: a deduplicated or failed enqueue takes no room under the cap",
+          "[sqlite][overflow]") {
+    auto const dbPath = tempDbPath();
+    {
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(),
+                                                 dbPath,
+                                                 std::size_t{3},
+                                                 {},
+                                                 morph::offline::SqliteOfflineQueue::Synchronous::normal,
+                                                 std::chrono::milliseconds{0}};
+        auto const keyed = queue.enqueue("keyed", "key");
+        CHECK(queue.enqueue("keyed", "key") == keyed);
+        auto const second = queue.enqueue("second");
+        auto const third = queue.enqueue("third");  // the third place is still free
+        CHECK_THROWS_AS(queue.enqueue("fourth"), morph::offline::OfflineQueueFullError);
+        queue.markDone(second);
+        queue.markDone(third);
+
+        sqlite3* blocker = nullptr;
+        REQUIRE(sqlite3_open(dbPath.string().c_str(), &blocker) == SQLITE_OK);
+        REQUIRE(sqlite3_exec(blocker, "BEGIN IMMEDIATE;", nullptr, nullptr, nullptr) == SQLITE_OK);
+        CHECK_THROWS_AS(queue.enqueue("blocked"), morph::offline::SqliteOfflineQueueError);
+        CHECK_THROWS_AS(queue.markDone(keyed), morph::offline::SqliteOfflineQueueError);
+        REQUIRE(sqlite3_exec(blocker, "ROLLBACK;", nullptr, nullptr, nullptr) == SQLITE_OK);
+        sqlite3_close(blocker);
+
+        // The statement that failed works again, and there is room for exactly two more.
+        (void)queue.enqueue("second");
+        (void)queue.enqueue("third");
+        CHECK_THROWS_AS(queue.enqueue("fourth"), morph::offline::OfflineQueueFullError);
+        CHECK(queue.size() == 3);
+    }
+    removeDbFiles(dbPath);
+}
+
+// Mutation: leave out the reset in ~StatementRun (a SELECT left on its row holds a read transaction, and the
+// checkpoint reports busy).
+TEST_CASE("morph::offline::SqliteOfflineQueue: no operation leaves a read transaction open", "[sqlite][statements]") {
+    auto const dbPath = tempDbPath();
+    {
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath, std::size_t{100}};
+        REQUIRE(queue.journalMode() == "wal");
+        (void)queue.enqueue("payload", "key");
+        (void)queue.enqueue("payload", "key");  // looks the existing row up
+        CHECK(queue.size() == 1);
+        CHECK(queue.drain().size() == 1);
+
+        sqlite3* other = nullptr;
+        REQUIRE(sqlite3_open(dbPath.string().c_str(), &other) == SQLITE_OK);
+        sqlite3_stmt* checkpoint = nullptr;
+        REQUIRE(sqlite3_prepare_v2(other, "PRAGMA wal_checkpoint(TRUNCATE);", -1, &checkpoint, nullptr) == SQLITE_OK);
+        REQUIRE(sqlite3_step(checkpoint) == SQLITE_ROW);
+        CHECK(sqlite3_column_int(checkpoint, 0) == 0);  // 1 when a reader or a writer held it up
+        CHECK(sqlite3_finalize(checkpoint) == SQLITE_OK);
+        sqlite3_close(other);
+    }
+    removeDbFiles(dbPath);
+}
+
+// Mutation: close with sqlite3_close, which refuses while the cached statements exist and leaves the connection open.
+TEST_CASE("morph::offline::SqliteOfflineQueue: destroying the queue closes its connection", "[sqlite][statements]") {
+    auto const dbPath = tempDbPath();
+    {
+        morph::offline::SqliteOfflineQueue queue{morph::testing::storageOwner(), dbPath};
+        (void)queue.enqueue("payload");
+        (void)queue.drain();
+        REQUIRE(std::filesystem::exists(dbPath.string() + "-wal"));
+    }
+    // The last connection to close removes the write-ahead log.
+    CHECK_FALSE(std::filesystem::exists(dbPath.string() + "-wal"));
     removeDbFiles(dbPath);
 }
