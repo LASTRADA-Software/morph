@@ -5,9 +5,17 @@
 // can resolve on demand, without reaching into `morph::async::detail::CompletionState<T>`.
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <deque>
+#include <functional>
+#include <memory>
 #include <morph/core/completion.hpp>
+#include <morph/core/logger.hpp>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "test_support.hpp"
 
@@ -239,4 +247,119 @@ TEST_CASE("morph::async::Completion::makeSettleable: reject() on a moved-from Pr
     // NOLINTNEXTLINE(bugprone-use-after-move,hicpp-invalid-access-moved)
     REQUIRE_NOTHROW(promise.reject(std::make_exception_ptr(std::runtime_error{"still ignored"})));
     CHECK(errorCount == 1);
+}
+
+// ── A promise dropped unsettled ────────────────────────────────────────────
+//
+// The rule: dropping one posts nothing and logs nothing, and its completion
+// stays pending. A promise is dropped with the task that holds it, and an
+// event loop frees the tasks of an executor that is already destroyed, so a
+// post from the drop would be a call on freed memory.
+
+namespace {
+
+/// What the loop behind a `LoopLikeExecutor` holds: its queue outlives the executor, as Qt's event queue does.
+struct Loop {
+    std::deque<std::function<void()>> queue;
+    std::size_t posts = 0;
+
+    void turn() {
+        while (!queue.empty()) {
+            auto const task = std::move(queue.front());
+            queue.pop_front();
+            task();
+        }
+    }
+};
+
+/// An executor over a loop it does not own.
+class LoopLikeExecutor final : public morph::exec::IExecutor {
+public:
+    explicit LoopLikeExecutor(Loop& loop) : _loop{&loop} {}
+    void post(std::function<void()> task) override {
+        ++_loop->posts;
+        _loop->queue.emplace_back([this, task = std::move(task)] {
+            ::core::async::ExecutorScope const scope{coreExecutor()};
+            task();
+        });
+    }
+
+private:
+    Loop* _loop;
+};
+
+}  // namespace
+
+// Mutation: reject an unsettled state in ~Promise — the drop posts, the handlers run.
+TEST_CASE("morph::async::Completion: a promise dropped unsettled leaves its completion pending, silently",
+          "[completion][promise][dropped]") {
+    int records = 0;
+    morph::log::ScopedLoggerOverride const log{[&records](morph::log::LogLevel, std::string_view) { ++records; },
+                                               morph::log::LogLevel::debug};
+    Loop loop;
+    LoopLikeExecutor exec{loop};
+    int handled = 0;
+    auto const capture = std::make_shared<int>(0);
+    {
+        auto settleable = morph::async::Completion<int>::makeSettleable(&exec);
+        settleable.first.then([&handled, capture](int) { ++handled; }).onError([&handled](const std::exception_ptr&) {
+            ++handled;
+        });
+        std::optional promise{std::move(settleable.second)};
+        SECTION("by destroying it") { promise.reset(); }
+        SECTION("by assigning another promise over it") {
+            auto other = morph::async::Completion<int>::makeSettleable(nullptr);
+            *promise = std::move(other.second);
+        }
+        loop.turn();
+        CHECK(loop.posts == 0);
+        CHECK(handled == 0);
+        CHECK_FALSE(settleable.first.state()->ready.load());
+
+        // The handle alone holds the state now: a handler can still be attached, and never runs.
+        settleable.first.onError([&handled](const std::exception_ptr&) { ++handled; });
+        loop.turn();
+        CHECK(handled == 0);
+        CHECK(capture.use_count() == 2);
+    }
+    // The handlers went with the handle, and no orphan was logged.
+    CHECK(capture.use_count() == 1);
+    CHECK(records == 0);
+}
+
+TEST_CASE("morph::async::Completion: dropping a moved-from promise leaves the live one to settle",
+          "[completion][promise][dropped]") {
+    SyncExec exec;
+    auto settleable = morph::async::Completion<int>::makeSettleable(&exec);
+    int received = 0;
+    int failures = 0;
+    settleable.first.then([&](int val) { received = val; }).onError([&](const std::exception_ptr&) { ++failures; });
+    std::optional from{std::move(settleable.second)};
+    auto live = std::move(*from);
+    from.reset();
+    live.resolve(3);
+    CHECK(received == 3);
+    CHECK(failures == 0);
+}
+
+// Mutation: reject an unsettled state in ~Promise — the loop's turn posts to the executor that is gone.
+TEST_CASE("morph::async::Completion: a promise dropped after its executor is gone does not touch the executor",
+          "[completion][promise][dropped]") {
+    int records = 0;
+    morph::log::ScopedLoggerOverride const log{[&records](morph::log::LogLevel, std::string_view) { ++records; },
+                                               morph::log::LogLevel::debug};
+    Loop loop;
+    auto exec = std::make_unique<LoopLikeExecutor>(loop);
+    auto settleable = morph::async::Completion<int>::makeSettleable(exec.get());
+    exec->post([promise = std::make_shared<morph::async::Completion<int>::Promise>(std::move(settleable.second))] {
+        promise->resolve(1);
+    });
+    REQUIRE(loop.posts == 1);
+    // The executor ends with its task still queued, and the loop frees the task afterwards. The executor's storage
+    // is kept, so that a post from the drop is counted rather than undefined.
+    loop.queue.clear();
+    CHECK(loop.posts == 1);
+    CHECK(loop.queue.empty());
+    CHECK_FALSE(settleable.first.state()->ready.load());
+    CHECK(records == 0);
 }
