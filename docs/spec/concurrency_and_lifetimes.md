@@ -489,8 +489,10 @@ receiver going away.
 `switchBackend` runs on the bridge's owner and takes no lock. It issues a
 re-bind for every live binding on the new backend, with the owner as the
 delivery executor. The binds the new backend settles before returning decide
-it: if any failed, everything acquired is released and the failure is
-rethrown with the old backend and every binding untouched. Otherwise it
+it: if one failed for a binding that holds an instance or has a bind in
+flight, everything acquired is released and the failure is rethrown with the
+old backend and every binding untouched. A binding whose last bind failed
+loses nothing, so its new failure is recorded on it instead. Otherwise it
 publishes the settled ids, leaves a binding whose bind is still in flight
 holding its calls, swaps the backend, calls `notifyBackendChanged()`, and
 cancels the outgoing backend's pending calls with `BackendChangedError`

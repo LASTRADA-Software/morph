@@ -599,3 +599,137 @@ TEST_CASE("BindSharing::Probe: a model no registry has is silent over every back
     CHECK(message(refused.error).ends_with("unknown model type: Raw_Absent"));
     CHECK(errors.lines().empty());
 }
+
+// ── A switch rolls back only for what it would take away ────────────────────
+
+namespace {
+
+/// A `LocalBackend` without the model @p refused (every model, for `*`): its bind of one fails before it returns,
+/// settled or thrown, as the bind of a model its server does not have.
+class RefusingBackend : public morph::backend::LocalBackend {
+public:
+    RefusingBackend(morph::exec::IExecutor& pool, std::string refused, std::string reason, bool throws = false)
+        : LocalBackend{pool}, _refused{std::move(refused)}, _reason{std::move(reason)}, _throws{throws} {}
+
+    morph::async::Completion<morph::exec::detail::ModelId> bindModel(morph::backend::detail::BindRequest request,
+                                                                     morph::exec::IExecutor& cbExec) override {
+        if (_refused != "*" && request.typeId != _refused) {
+            return LocalBackend::bindModel(std::move(request), cbExec);
+        }
+        if (_throws) {
+            throw std::runtime_error{_reason};
+        }
+        auto [completion, promise] = morph::async::Completion<morph::exec::detail::ModelId>::makeSettleable(&cbExec);
+        promise.reject(std::make_exception_ptr(std::runtime_error{_reason}));
+        return std::move(completion);
+    }
+
+private:
+    std::string _refused;
+    std::string _reason;
+    bool _throws;
+};
+
+/// What @p call throws, or empty when it returns.
+template <typename Call>
+std::string thrownBy(Call call) {
+    try {
+        call();
+    } catch (const std::exception& exc) {
+        return exc.what();
+    }
+    return {};
+}
+
+}  // namespace
+
+// Mutation: roll the switch back for every failed bind, as before (the switch throws "not offered here").
+TEST_CASE("switchBackend: a binding whose last bind failed and fails again lets the switch commit",
+          "[bridge][raw][switch]") {
+    auto const sharing = GENERATE(BindSharing::Private, BindSharing::Probe);
+    auto const throws = GENERATE(false, true);
+    RawRig rig{Mode::Local};
+    RawHandler good{*rig.bridge, &rig.owner, "Raw_Counter"};
+    RawHandler absent{*rig.bridge, &rig.owner, "Raw_Absent", sharing};
+    REQUIRE(await(rig, good.execute("Raw_Add", R"({"by":3})")).value == "3");
+    auto const before = await(rig, absent.execute("Raw_Add", "{}"));
+    REQUIRE(message(before.error).ends_with("unknown model type: Raw_Absent"));
+
+    REQUIRE(thrownBy([&] {
+                rig.bridge->switchBackend(
+                    std::make_unique<RefusingBackend>(rig.pool, "Raw_Absent", "not offered here", throws));
+            }).empty());
+
+    // Committed: the working binding holds a fresh instance on the new backend...
+    CHECK(await(rig, good.execute("Raw_Add", R"({"by":1})")).value == "1");
+    // ...and the failed one carries the new backend's failure.
+    auto const after = await(rig, absent.execute("Raw_Add", "{}"));
+    REQUIRE(after.error);
+    CHECK(message(after.error) == "not offered here");
+}
+
+TEST_CASE("switchBackend: a binding whose last bind failed and succeeds now works after the switch",
+          "[bridge][raw][switch]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor owner;
+    morph::bridge::Bridge bridge{std::make_unique<RefusingBackend>(pool, "Raw_Counter", "absent here"), owner};
+    RawHandler handler{bridge, &owner, "Raw_Counter"};
+    auto const before = await(owner, handler.execute("Raw_Add", R"({"by":1})"));
+    REQUIRE(message(before.error) == "absent here");
+
+    REQUIRE_NOTHROW(bridge.switchBackend(std::make_unique<morph::backend::LocalBackend>(pool)));
+    CHECK(handler.isBound());
+    CHECK(await(owner, handler.execute("Raw_Add", R"({"by":2})")).value == "2");
+}
+
+// Mutation: commit whatever fails (the switch does not throw, and the counter starts again).
+TEST_CASE("switchBackend: a binding that works and cannot be made on the new backend rolls the switch back",
+          "[bridge][raw][switch]") {
+    auto const throws = GENERATE(false, true);
+    RawRig rig{Mode::Local};
+    RawHandler good{*rig.bridge, &rig.owner, "Raw_Counter"};
+    REQUIRE(await(rig, good.execute("Raw_Add", R"({"by":3})")).value == "3");
+
+    CHECK(thrownBy([&] {
+              rig.bridge->switchBackend(
+                  std::make_unique<RefusingBackend>(rig.pool, "Raw_Counter", "not offered here", throws));
+          }) == "not offered here");
+    CHECK(await(rig, good.execute("Raw_Add", R"({"by":1})")).value == "4");
+}
+
+// Mutation: let a failed binding's tolerance cover the whole switch (it commits, and the counter starts again).
+TEST_CASE("switchBackend: a failed binding beside a working one that the new backend refuses rolls back",
+          "[bridge][raw][switch]") {
+    RawRig rig{Mode::Local};
+    RawHandler absent{*rig.bridge, &rig.owner, "Raw_Absent"};
+    RawHandler good{*rig.bridge, &rig.owner, "Raw_Counter"};
+    REQUIRE(await(rig, good.execute("Raw_Add", R"({"by":3})")).value == "3");
+    REQUIRE(await(rig, absent.execute("Raw_Add", "{}")).error);
+
+    CHECK(thrownBy([&] {
+              rig.bridge->switchBackend(std::make_unique<RefusingBackend>(rig.pool, "*", "not offered here"));
+          }) == "not offered here");
+    // Rolled back: both bindings are as they were on the old backend.
+    CHECK(await(rig, good.execute("Raw_Add", R"({"by":1})")).value == "4");
+    auto const after = await(rig, absent.execute("Raw_Add", "{}"));
+    REQUIRE(after.error);
+    CHECK(message(after.error).ends_with("unknown model type: Raw_Absent"));
+}
+
+// Mutation: count a binding with no instance as a failed one, in flight or not (the switch commits).
+TEST_CASE("switchBackend: a bind still in flight on the old backend counts as one that works",
+          "[bridge][raw][switch]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor owner;
+    auto backend = std::make_unique<morph::testing::GateBackend>(pool);
+    auto* gate = backend.get();
+    morph::bridge::Bridge bridge{std::move(backend), owner};
+    RawHandler handler{bridge, &owner, "Raw_Counter"};
+    REQUIRE(gate->heldBinds() == 1);
+
+    CHECK(thrownBy([&] {
+              bridge.switchBackend(std::make_unique<RefusingBackend>(pool, "Raw_Counter", "not offered here"));
+          }) == "not offered here");
+    gate->resolveBind();
+    CHECK(await(owner, handler.execute("Raw_Add", R"({"by":5})")).value == "5");
+}
