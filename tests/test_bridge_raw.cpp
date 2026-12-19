@@ -15,12 +15,15 @@
 #include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
+#include <morph/core/logger.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/session/session.hpp>
 #include <morph/testing/owner_probe_recorder.hpp>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "bind_support.hpp"
 #include "raw_dispatch_probe.hpp"
@@ -462,4 +465,137 @@ TEST_CASE("RawHandler: executeOn rejects the call when its attach is refused", "
     // The instance the handler fell back to was not touched.
     CHECK(handler.primary() == "3");
     CHECK(await(owner, handler.execute("Raw_Add", R"({"by":0})")).value == "30");
+}
+
+namespace {
+
+/// The bridge's error lines about a failed bind, while it lives.
+class BindErrors {
+public:
+    [[nodiscard]] std::vector<std::string> const& lines() const { return *_lines; }
+
+private:
+    std::shared_ptr<std::vector<std::string>> _lines = std::make_shared<std::vector<std::string>>();
+    morph::log::ScopedLoggerOverride _guard{[lines = _lines](morph::log::LogLevel level, std::string_view line) {
+        if (level == morph::log::LogLevel::error && line.starts_with("[bridge] bind of")) {
+            lines->emplace_back(line);
+        }
+    }};
+};
+
+/// A handler on a backend whose binds the test refuses, one by one.
+struct RefusedRig {
+    explicit RefusedRig(BindSharing sharing) {
+        auto made = std::make_unique<morph::testing::GateBackend>(pool);
+        backend = made.get();
+        bridge = std::make_unique<morph::bridge::Bridge>(std::move(made), owner);
+        handler = std::make_unique<RawHandler>(*bridge, &owner, "Raw_Counter", sharing);
+    }
+    void settle() { owner.runFor(std::chrono::milliseconds{20}); }
+    /// Refuses the bind in flight.
+    void refuse(std::string const& reason) {
+        REQUIRE(backend->heldBinds() == 1);
+        backend->rejectBind(reason);
+        settle();
+    }
+    /// Has the backend reconnect, which binds again.
+    void reconnect() {
+        backend->fireReconnect();
+        settle();
+    }
+
+    morph::exec::ThreadPoolExecutor pool{1};
+    morph::exec::MainThreadExecutor owner;
+    morph::testing::GateBackend* backend = nullptr;
+    std::unique_ptr<morph::bridge::Bridge> bridge;
+    std::unique_ptr<RawHandler> handler;
+};
+
+}  // namespace
+
+// Mutation: log every failed bind (two lines).
+TEST_CASE("BindSharing::Probe: the refusal of an absent model is not logged, and the caller reads it",
+          "[bridge][raw][probe]") {
+    auto const reason = GENERATE(std::string{"unknown model type: Raw_Counter"},
+                                 std::string{"register refused: unknown model type: Raw_Counter"});
+    BindErrors const errors;
+    RefusedRig rig{BindSharing::Probe};
+    std::string told;
+    rig.handler->execute("Raw_Add", R"({"by":1})").onError([&](const std::exception_ptr& err) {
+        told = message(err);
+    });
+    rig.refuse(reason);
+    CHECK(told == reason);
+    rig.reconnect();
+    rig.refuse(reason);
+    CHECK(errors.lines().empty());
+}
+
+// Mutation: silence every failure of a probe (no line).
+TEST_CASE("BindSharing::Probe: any other failure is logged at error, on the first bind and on a reconnect",
+          "[bridge][raw][probe]") {
+    auto const reason = GENERATE(std::string{"unauthorized"}, std::string{"connection lost"},
+                                 std::string{"the factory threw"}, std::string{"unknown model type: Raw_CounterTwo"},
+                                 std::string{"unknown model type: Other_Raw_Counter"},
+                                 std::string{"unknown model type: Raw_Counter (closed for maintenance)"});
+    INFO(reason);
+    BindErrors const errors;
+    RefusedRig rig{BindSharing::Probe};
+    rig.refuse(reason);
+    CHECK(errors.lines().size() == 1);
+    rig.reconnect();
+    rig.refuse(reason);
+    CHECK(errors.lines() == std::vector<std::string>(2, "[bridge] bind of 'Raw_Counter' failed: " + reason));
+}
+
+TEST_CASE("BindSharing::Probe: each bind is judged by its own failure", "[bridge][raw][probe]") {
+    BindErrors const errors;
+    RefusedRig rig{BindSharing::Probe};
+    rig.refuse("unknown model type: Raw_Counter");
+    rig.reconnect();
+    rig.refuse("unauthorized");
+    CHECK(errors.lines().size() == 1);
+    rig.reconnect();
+    rig.refuse("unknown model type: Raw_Counter");
+    CHECK(errors.lines().size() == 1);
+}
+
+TEST_CASE("BindSharing::Probe: a backend that throws from the bind is logged", "[bridge][raw][probe]") {
+    BindErrors const errors;
+    RefusedRig rig{BindSharing::Probe};
+    rig.backend->bindMode = morph::testing::GateReply::Throw;
+    rig.reconnect();
+    CHECK(errors.lines() == std::vector<std::string>{"[bridge] bind of 'Raw_Counter' failed: bind threw"});
+}
+
+TEST_CASE("BindSharing::Private: the refusal of an unknown model is logged", "[bridge][raw][probe]") {
+    BindErrors const errors;
+    RefusedRig rig{BindSharing::Private};
+    rig.refuse("unknown model type: Raw_Counter");
+    rig.reconnect();
+    rig.refuse("unknown model type: Raw_Counter");
+    CHECK(errors.lines().size() == 2);
+}
+
+TEST_CASE("BindSharing::Probe: a present model is bound as a private one is, and a key is refused",
+          "[bridge][raw][probe]") {
+    auto const mode = GENERATE(Mode::Local, Mode::Remote);
+    RawRig rig{mode};
+    RawHandler probe{*rig.bridge, &rig.owner, "Raw_Counter", BindSharing::Probe};
+    RawHandler other{*rig.bridge, &rig.owner, "Raw_Counter", BindSharing::Probe};
+    CHECK(await(rig, probe.execute("Raw_Add", R"({"by":5})")).value == "5");
+    CHECK(await(rig, other.execute("Raw_Add", R"({"by":2})")).value == "2");  // an instance of its own
+    CHECK_THROWS_AS((RawHandler{*rig.bridge, &rig.owner, "Raw_Counter", BindSharing::Probe, "7"}),
+                    std::invalid_argument);
+}
+
+TEST_CASE("BindSharing::Probe: a model no registry has is silent over every backend", "[bridge][raw][probe]") {
+    auto const mode = GENERATE(Mode::Local, Mode::Remote);
+    BindErrors const errors;
+    RawRig rig{mode};
+    RawHandler probe{*rig.bridge, &rig.owner, "Raw_Absent", BindSharing::Probe};
+    auto const refused = await(rig, probe.execute("Raw_Add", "{}"));
+    REQUIRE(refused.error);
+    CHECK(message(refused.error).ends_with("unknown model type: Raw_Absent"));
+    CHECK(errors.lines().empty());
 }

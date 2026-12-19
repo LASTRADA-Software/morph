@@ -28,7 +28,8 @@ void TourSync::call(std::function<void(std::string const&)> onReply,
                     std::function<void(std::string const&, std::string const&)> const& failed) {
     try {
         if (_channel == nullptr) {
-            _channel = _dispatcher->bind(std::string{kToursModel}, bridge::BindSharing::Private, {});
+            // A server without the model is ordinary, and read from the call's refusal.
+            _channel = _dispatcher->bind(std::string{kToursModel}, bridge::BindSharing::Probe, {});
         }
         _channel->execute(std::string{kToursList}, model::ActionTraits<ToursList>::toJson(ToursList{}), CallOptions{})
             .then(*_scope, [onReply = std::move(onReply)](std::string const& reply) { onReply(reply); })

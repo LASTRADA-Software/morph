@@ -99,7 +99,8 @@ void CustomScreenSync::call(std::string_view action, std::string const& body,
                             std::function<void(std::string const&, std::string const&)> const& failed) {
     try {
         if (_channel == nullptr) {
-            _channel = _dispatcher->bind(std::string{kCustomScreensModel}, bridge::BindSharing::Private, {});
+            // A server without the model is ordinary, and read from the call's refusal.
+            _channel = _dispatcher->bind(std::string{kCustomScreensModel}, bridge::BindSharing::Probe, {});
         }
         _channel->execute(std::string{action}, body, CallOptions{})
             .then(*_scope, [onReply = std::move(onReply)](std::string const& reply) { onReply(reply); })

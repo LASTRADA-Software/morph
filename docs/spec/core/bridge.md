@@ -21,6 +21,7 @@ that only know action names at runtime.
 - [`BRIDGE_REGISTER_ACTION` and `registerActionExecutorOnce`](#bridge_register_action-and-registeractionexecutoronce)
 - [`MemberPointerTraits`](#memberpointertraits)
 - [Subscription semantics](#subscription-semantics)
+  - [Matching off the owner](#matching-off-the-owner)
 - [Thread safety — one owner](#thread-safety--one-owner)
 - [Lifetime & ownership](#lifetime--ownership)
 - [API reference](#api-reference)
@@ -69,7 +70,7 @@ struct HandlerBinding {
     std::string contextKey;
     std::string primary;   // shared bindings only — see shared_instances.md
     bool shared = false;
-    std::atomic<uint64_t> currentId{0};
+    InstanceCell currentId;  // an atomic id, 0 while unbound
 
     // The bind rule's state — see "Registration readiness" below.
     bool bindInFlight = false;
@@ -273,11 +274,13 @@ forwarding the same way.
 
 **Where the settle runs.** A backend settles the sink on its own thread — a
 pool strand, the I/O loop, the Qt thread. When the result has no bridge-side
-work (no `onResult`, no subscriber — `hasSubscribers()` is an atomic the sink
-reads there), the value is forwarded at once, where the backend settled, and
+work (no `onResult`, and no subscriber to its type on its instance), the value
+is forwarded at once, where the backend settled, and
 the caller's continuations are posted to its `cbExec`. When it has some, the
 rest of the settle is done on the owner: inline when the backend already
-settled there, posted otherwise. That task checks the bridge's
+settled there, posted otherwise. `SubscriptionRegistry::queueForOwner` answers
+the question on the settling thread; see
+[Matching off the owner](#matching-off-the-owner). That task checks the bridge's
 `CallbackToken` first; a bridge destroyed in the meantime has expired it, so
 the bridge-side work is skipped and only the value is delivered. On the owner
 the check is exact, because `~Bridge` runs there too.
@@ -551,7 +554,7 @@ typed calls:
 
 | Seam | What it does |
 |---|---|
-| `bindByType(typeId, BindSharing, instanceKey = {})` | Builds a `HandlerBinding` whose factory resolves `typeId` in the process registry (`defaultRegistry().create`) when a local backend binds it; a remote backend sends the id and never calls the factory. It is adopted through `adoptHandler`, the path a typed handler takes, so the [bind rule](#registration-readiness--the-bind-rule) applies unchanged. A private binding is bound at once; a shared one when it is attached. |
+| `bindByType(typeId, BindSharing, instanceKey = {})` | Builds a `HandlerBinding` whose factory resolves `typeId` in the process registry (`defaultRegistry().create`) when a local backend binds it; a remote backend sends the id and never calls the factory. It is adopted through `adoptHandler`, the path a typed handler takes, so the [bind rule](#registration-readiness--the-bind-rule) applies unchanged. A private binding, or a `Probe`, is bound at once; a shared one when it is attached. |
 | `executeRaw(binding, actionId, bodyJson, cbExec[, stop])` | Dispatches the action registered as `actionId` with a JSON body on the instance the binding holds, and resolves with the reply's JSON text. |
 | `executeRawOn(binding, instanceKey, actionId, bodyJson, cbExec)` | `executeRaw` on the instance for `instanceKey`: attaches the shared binding to it first, and rejects the call if that attach does not leave the binding there. |
 | `attach(binding, key)` | Attaches or re-points a shared binding to the instance for a canonical key string. Refuses an empty key (`std::invalid_argument`) and a private binding (`std::logic_error`). `attachHandler<Model>`, the typed path, skips the private-binding check, since a typed handler's sharing is fixed by its type, and refuses an empty key without throwing: logged, and recorded as the bind failure of a binding with no instance. |
@@ -846,7 +849,20 @@ existing subscriber.
   for it.
 - **Ordering is per instance.** Every action on an instance runs on that
   instance's strand, so notifications are naturally ordered; nothing is
-  guaranteed *between* instances.
+  guaranteed *between* instances. A subscription never reorders the callers'
+  results: a result that nobody is subscribed to must not reach its caller
+  before an earlier result of the same instance that is waiting for the owner.
+  This holds for values. A failure settles where the backend reported it and
+  may overtake a value that is waiting.
+- **A result no subscriber matches costs what it costs with no subscription.**
+  It must not be copied, boxed or posted to the owner because of a
+  subscription to another type or on another instance. The exception is the
+  ordering rule above, while an earlier result of its instance is queued.
+- **What counts as subscribed.** A subscription made, and attached to the
+  instance, before the call that produces the result must hear it. One made
+  after the backend settled the result may miss it: there is no replay. One
+  removed, replaced or re-pointed while the result waits for the owner is
+  judged as it stands when the owner delivers.
 - **Failed actions notify nobody.** A notification is produced from a successful
   result only.
 - **Delivery is best-effort and unbuffered.** There is no replay, no cursor, no
@@ -854,6 +870,11 @@ existing subscriber.
   throttle itself. The matching sinks are snapshotted before any is invoked,
   so a subscriber that re-enters the bridge (subscribing, unsubscribing)
   cannot invalidate the iteration.
+- **Subscribers share one copy.** The result is copied once into a box that
+  every matching subscriber's delivery holds; each callback then takes its `R`
+  by value, which is a copy of its own.
+- **A subscription ends with its handler.** `deregisterHandler` removes every
+  subscription of the binding.
 - **Only copy-constructible results are published.** A result type that cannot
   be copied is delivered to its caller's `Completion` as usual but is never
   boxed for subscribers.
@@ -867,6 +888,32 @@ existing subscriber.
   ([backend.md, "Watches"](backend.md#watches)) and re-reads, rather than the
   `R` itself.
 
+### Matching off the owner
+
+A backend settles on its own thread, and the owner is where subscriptions
+live, so the settling thread asks one question before it decides where the
+result goes: does a subscription to this type sit on this instance now?
+`queueForOwner(mid, type, ownerWork)` answers it, and counts the result as
+queued when the answer is yes or when `onResult` needs the owner anyway. The
+owner's task calls `delivered(mid)` once the value has gone to the caller.
+While an instance has a result queued, its later ones are queued behind it.
+
+- With no subscription and nothing queued, the answer is two relaxed atomic
+  loads. Otherwise it takes the registry's mutex for one pass over the
+  subscriptions, an integer comparison each.
+- The mutex covers the list's shape and the queue counts. No host code runs
+  under it: sinks are invoked after it is released, and a removed sink is
+  destroyed after it is released, so its destructor may change the
+  subscriptions.
+- The current id is read from the binding's `InstanceCell`, which the registry
+  shares. Locking the `weak_ptr` to the binding there could make the settling
+  thread its last owner, and the binding's destructor runs host closures that
+  belong to the owner.
+- The yes is a hint. The owner matches again when it delivers, so a
+  subscription that changed meanwhile is never called by mistake.
+
+A call a `RawHandler` made asks with no type: it matches nobody, and only the
+ordering rule can queue it.
 
 ## Thread safety — one owner
 
@@ -927,8 +974,10 @@ bridge's `CallbackToken` expired and deregisters nothing: the check and the
 destructor are on one thread, so they cannot interleave.
 
 Subscriptions follow the same rule: `subscribe`/`unsubscribe` and the fan-out
-run on the owner, and `detail::SubscriptionRegistry` holds no lock.
-`publishResult` still snapshots the matching sinks before invoking them,
+run on the owner. `detail::SubscriptionRegistry` has a mutex because the
+settling thread reads the list too
+([Matching off the owner](#matching-off-the-owner)).
+`publishResult` snapshots the matching sinks before invoking them,
 because a subscriber may re-enter the registry.
 
 ## Lifetime & ownership
@@ -981,7 +1030,7 @@ is tolerated, as above.
 | `switchBackend` | `void switchBackend(unique_ptr<Backend>)` / `void switchBackend(shared_ptr<IBackend>)` | Throws `invalid_argument` for a null backend, changing nothing. Tells the new backend its owner and pushes the default session, then issues a re-bind for every live binding. Binds settled before returning decide it: a failure releases what was acquired and rethrows with the old backend and every binding untouched; otherwise it commits — publishes settled ids, leaves bindings with a bind in flight holding their calls, swaps, notifies, moves the reconnect handler, and cancels the old backend's pending calls with `BackendChangedError` (stopping running Task handlers). The `unique_ptr` overload is a template on the concrete backend type and delegates to the `shared_ptr` one. |
 | `deregisterHandler` | `void deregisterHandler(const shared_ptr<HandlerBinding>&)` | Supersedes a bind in flight (its reply releases its instance), rejects held calls with `HandlerDestroyedError`, deregisters from the active backend (if bound), resets `currentId` to 0, removes from tracking. |
 | `executeVia<Model, Action>` | `Completion<R> executeVia(const shared_ptr<HandlerBinding>&, Action, IExecutor*, function<void(const R&)> onResult = {})` | On the owner. Counts the call pending and arms the execute deadline when it is made; dispatches now when no bind is in flight, else holds it until the bind settles (a failed bind rejects it with the bind's error; a never-attached `AllowShared` binding with `"handler not bound"`). Attaches the default session. On `LocalBackend`, rejects an action whose `ActionValidator::ready` returns `false` with `morph::model::ValidationError` via `onError`, before `Model::execute` runs. Records a journal `LogEntry` for loggable actions on both success (`Outcome::Succeeded`) and a throwing `Model::execute` (`Outcome::Failed`, rethrown unchanged); a failure to serialise the result or to append the success entry happens after the mutation committed and rejects the completion with `morph::model::ActionRecordingError` instead. Dispatches through `IBackend::executeInto`, handing the backend a `detail::BridgeSink<R>` that is simultaneously the caller's typed completion state and the backend's settle sink. The bridge-side work a result triggers (`onResult`, the subscription fan-out) runs on the owner, gated on the bridge's `CallbackToken`. A call whose handler returns a `Task` carries a `StopSource`, requested by the deadline, by a `CallbackScope` a callback was attached through, by a `co_await` of its completion that is stopped, by the token given to `BridgeHandler::execute(action, stop)`, and by the backend's `cancelPending`. |
-| `bindByType` | `shared_ptr<HandlerBinding> bindByType(string typeId, BindSharing, string instanceKey = {})` | Binds a model by its registered id; see [Model-free dispatch](#model-free-dispatch--rawhandler). Throws `invalid_argument` for a private binding with a key, `logic_error` for a key given off the owner. |
+| `bindByType` | `shared_ptr<HandlerBinding> bindByType(string typeId, BindSharing, string instanceKey = {})` | Binds a model by its registered id; see [Model-free dispatch](#model-free-dispatch--rawhandler). Throws `invalid_argument` for a private binding or a probe with a key, `logic_error` for a key given off the owner. |
 | `executeRaw` | `Completion<string> executeRaw(const shared_ptr<HandlerBinding>&, string actionId, string bodyJson, IExecutor*)` | Dispatches by action id with a JSON body; resolves with the reply's JSON text. Session, deadline, `pendingCalls()`, held-while-binding and `cancelPending` as `executeVia`; not published to typed subscribers. |
 | `executeRaw` (cancellable) | `Completion<string> executeRaw(…, IExecutor*, core::async::StopToken stop)` | As above, with the caller's cancel, as `BridgeHandler::execute(action, stop)`. |
 | `executeRawOn` | `Completion<string> executeRawOn(const shared_ptr<HandlerBinding>&, string instanceKey, string actionId, string bodyJson, IExecutor*)` | `executeRaw` on the instance for `instanceKey`, attaching first; a refused or superseded attach rejects the call. Throws `invalid_argument` for an empty key, `logic_error` for a private binding. |
@@ -1030,8 +1079,20 @@ is tolerated, as above.
 | `isBound` | `bool isBound() const noexcept` | `Bridge::isBound` on the binding. |
 | `typeId` | `const string& typeId() const noexcept` | The id given at construction. |
 
-`BindSharing` is `Private` or `Shared`: an enum, so a call site reads as what it
-means.
+`BindSharing` is `Private`, `Shared` or `Probe`: an enum, so a call site reads as
+what it means. A `Probe` is a private binding of a model the far side may not
+have, which is how a client discovers an optional one. It differs from
+`Private` in one thing, what the bridge logs:
+
+- The bridge must never log a probe's bind that failed with the registry's
+  refusal of that model, a reason ending in `unknown model type: <typeId>`. The
+  caller is told: a call held for the bind, or made after it, is rejected with
+  the refusal, and the caller logs what it makes of it.
+- Every other failure of a probe's bind (an authorizer's refusal, a lost
+  connection, a factory or a backend that throws, the refusal of another
+  model) must be logged at error as a private bind's is.
+- Both rules hold for every bind of the binding: the first one, one a call
+  retries, and one a reconnect issues.
 
 ### `HandlerBinding`
 
@@ -1040,8 +1101,9 @@ means.
 | `typeId` | `string` | `ModelTraits<Model>::typeId()`, or the id given to `bindByType`. |
 | `modelFactory` | `function<unique_ptr<IModelHolder>()>` | Factory for re-registration on backend switch. |
 | `contextKey` | `string` | Stable identity for remote backends (optional, empty by default). |
-| `currentId` | `atomic<uint64_t>` | Backend-assigned model id; 0 = unbound. The one field read off the owner, by `isBound()`. |
+| `currentId` | `InstanceCell` | Backend-assigned model id; 0 = unbound. An atomic in a shared cell. The one field read off the owner: by `isBound()`, and by the registry that matches a result on the settling thread. |
 | `primary` / `shared` | `string` / `bool` | Shared-instance key and policy; see [shared_instances.md](shared_instances.md). |
+| `probe` | `bool` | The binding asks whether the far side has the model; see `BindSharing` above. |
 | `bindInFlight` | `bool` | A bind issued for this binding has not settled. Owner-only. |
 | `bindGeneration` | `uint64_t` | Counts binds issued; a reply carrying an older count is superseded and releases its instance. Owner-only. |
 | `bindFailure` | `exception_ptr` | The last bind's failure; what a held call is rejected with. Owner-only. |

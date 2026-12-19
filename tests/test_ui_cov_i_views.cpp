@@ -18,6 +18,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -47,6 +48,9 @@ public:
         auto [completion, promise] =
             morph::async::Completion<std::optional<table::StoredTableState>>::makeSettleable(_executor);
         ++loads;
+        if (std::exchange(throwNextLoad, false)) {
+            throw std::runtime_error{"the store is closed"};
+        }
         if (!loadReplies.empty()) {
             promise.resolve(std::move(loadReplies.front()));
             loadReplies.pop_front();
@@ -92,10 +96,18 @@ public:
     std::deque<std::optional<table::StoredTableState>> loadReplies;
     std::vector<std::string> savedExpected;
     int loads = 0;
+    bool throwNextLoad = false;
+    /// Saves and publishes answered before one throws; negative for none.
+    int answersBeforeThrow = -1;
     // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
 private:
     morph::async::Completion<table::SaveResult> answer() {
+        if (answersBeforeThrow == 0) {
+            answersBeforeThrow = -1;
+            throw std::runtime_error{"the store is full"};
+        }
+        --answersBeforeThrow;
         auto [completion, promise] = morph::async::Completion<table::SaveResult>::makeSettleable(_executor);
         Reply reply{.result = {.outcome = table::SaveOutcome::Saved, .revision = "r", .reason = {}}, .failure = {}};
         if (!replies.empty()) {
@@ -421,4 +433,50 @@ TEST_CASE("covi views: the default view a mount starts from", "[covi][ui][table]
         CHECK(taken->sort->front().column == "name");
         CHECK(taken->view == std::optional<std::string>{"Mine"});
     }
+}
+
+// Mutation: call the store without `callHost` in `attempt` or `reload` (the save whose reply's handler it runs in
+// never settles; the first attempt throws to its caller).
+TEST_CASE("covi views: a store that throws fails the save at whichever step it throws, and the next save lands",
+          "[covi][ui][table][state]") {
+    for (bool const shared : {false, true}) {
+        std::string const prefix = shared ? "This view could not be published: " : "Views could not be saved: ";
+        for (char const* const step : {"the save", "the reload after a conflict", "the save after the reload"}) {
+            INFO(step << " shared=" << shared);
+            Window w{true};
+            REQUIRE(w.settle(w.views.load()).has_value());
+            std::string expected = prefix + "the store is full";
+            if (std::string_view{step} == "the save") {
+                w.store->answersBeforeThrow = 0;
+            } else {
+                w.store->replies.push_back(conflictReply());
+                if (std::string_view{step} == "the reload after a conflict") {
+                    w.store->throwNextLoad = true;
+                    expected = prefix + "the store is closed";
+                } else {
+                    w.store->answersBeforeThrow = 1;
+                }
+            }
+            auto const save = [&](std::string const& name) {
+                return shared ? w.settle(w.views.publishView(viewNamed(name)))
+                              : w.settle(w.views.saveView(viewNamed(name)));
+            };
+            CHECK(errorOf(save("A")) == expected);
+            table::ViewsDocument const& part = shared ? w.views.shared() : w.views.own();
+            CHECK(part.views.empty());
+
+            w.store->answersBeforeThrow = -1;
+            CHECK(save("B").has_value());
+            REQUIRE(part.views.size() == 1);
+            CHECK(part.views.front().name == "B");
+        }
+    }
+}
+
+TEST_CASE("covi views: a store that throws from load fails the views' load, and the next load reads",
+          "[covi][ui][table][state]") {
+    Window w{false};
+    w.store->throwNextLoad = true;
+    CHECK(errorOf(w.settle(w.views.load())) == "The saved views could not be loaded: the store is closed");
+    CHECK(w.settle(w.views.load()).has_value());
 }

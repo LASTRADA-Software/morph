@@ -131,8 +131,9 @@ TEST_CASE("tour sync: list answers the runtime tours in order, loaded as tours, 
     CHECK(client.watches.front().contains(R"("records":["morph.tours"])"));
 }
 
-// Mutation: log the absent model at warn in `TourSync` (a warning is captured).
-TEST_CASE("tour sync: a server without the model offers none, logged once at debug and never at warn",
+// Mutations: log the absent model at warn in `TourSync` (a warning is captured); bind with `Private` (the bridge logs
+// an error).
+TEST_CASE("tour sync: a server without the model offers none, logged once at debug and never at warn or error",
           "[ui][tours][runtime][sync]") {
     // Debug lines are dropped below the default level, warn: lower it for this case and restore it after.
     struct LevelGuard {
@@ -145,9 +146,12 @@ TEST_CASE("tour sync: a server without the model offers none, logged once at deb
         LevelGuard& operator=(LevelGuard&&) = delete;
     } const levelGuard;
     std::vector<std::string> warnings;
+    std::vector<std::string> errors;
     std::vector<std::string> debug;
     morph::log::ScopedLoggerOverride const guard{[&](morph::log::LogLevel level, std::string_view message) {
-        if (level == morph::log::LogLevel::warn) {
+        if (level == morph::log::LogLevel::error) {
+            errors.emplace_back(message);
+        } else if (level == morph::log::LogLevel::warn) {
             warnings.emplace_back(message);
         } else if (level == morph::log::LogLevel::debug && message.contains("runtime tours")) {
             debug.emplace_back(message);
@@ -160,6 +164,7 @@ TEST_CASE("tour sync: a server without the model offers none, logged once at deb
     CHECK(client.sync.tours().empty());
     CHECK(client.watches.empty());
     CHECK(std::ranges::none_of(warnings, [](std::string const& line) { return line.contains("runtime tours"); }));
+    CHECK(std::ranges::none_of(errors, [](std::string const& line) { return line.contains("morph.tours"); }));
     CHECK(debug.size() == 1);
 }
 

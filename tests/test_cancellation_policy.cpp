@@ -646,7 +646,8 @@ namespace {
 
 /// The binding type `SubscriptionRegistry` matches on: only its instance id.
 struct CPBinding {
-    std::atomic<std::uint64_t> currentId{7};
+    CPBinding() { currentId.store(7); }
+    morph::bridge::detail::InstanceCell currentId;
 };
 
 }  // namespace

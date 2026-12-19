@@ -709,6 +709,7 @@ indexes the spec for every one.
 | `core/bridge.hpp` | `Bridge`, `BridgeHandler<M>` (public) + `HandlerBinding` (carrying `contextKey`), `MemberPointerTraits` (detail) |
 | `core/wire.hpp` | `Envelope`, `encode`/`decode`, `kMaxEnvelopeBytes` (`morph::wire::`) — the JSON wire envelope and length-bounded framing between any client and `RemoteServer` |
 | `core/callback_scope.hpp` | `CallbackScope`, `CallbackToken` (`morph::async::`) — the opt-in lifetime gate for completion callbacks. See `docs/spec/core/callback_scope.md`. |
+| `core/host_call.hpp` | `callHost`, `settleWith` (`morph::async::`) — a host's throw as a rejection. See `docs/spec/core/host_call.md`. |
 | `core/coroutine.hpp` | Coroutines on `core::async::Task`: awaiting a `Completion`, and Task action handlers. See `docs/spec/core/coroutines.md`. |
 | `core/io_loop.hpp` | `IoLoop` (`morph::exec::`) — the I/O event loop the socket transport and `NetworkMonitor` run on |
 | `core/model_key.hpp` | `BRIDGE_MODEL_KEY`, `BRIDGE_KEY_FROM`, `BRIDGE_MODEL_KEY_FROM_RESULT` and the key types — keyed, shareable instances. See `docs/spec/core/shared_instances.md`. |

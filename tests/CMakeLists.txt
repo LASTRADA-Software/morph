@@ -164,6 +164,7 @@ set(MORPH_CORE_TEST_SOURCES
     test_version.cpp
     test_header_include_paths.cpp
     test_callback_scope.cpp
+    test_host_call.cpp
     test_cancellation_policy.cpp
     test_file_io_ops.cpp
     test_extension_bag_spike.cpp

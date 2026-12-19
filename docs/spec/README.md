@@ -98,6 +98,7 @@ behavioural differences between the two, collected in one table, are in
 [`core/executor.md`](core/executor.md) ·
 [`concurrency_and_lifetimes.md`](concurrency_and_lifetimes.md) ·
 [`core/callback_scope.md`](core/callback_scope.md) ·
+[`core/host_call.md`](core/host_call.md) ·
 [`core/shared_instances.md`](core/shared_instances.md)
 
 **When things go wrong**

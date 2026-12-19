@@ -8,6 +8,7 @@
 #include <memory>
 #include <morph/core/completion.hpp>
 #include <morph/core/executor.hpp>
+#include <morph/core/host_call.hpp>
 #include <morph/table/state_store.hpp>
 #include <morph/ui/table_state.hpp>
 #include <morph/ui/table_views.hpp>
@@ -139,9 +140,10 @@ void TableViews::attempt(std::shared_ptr<Saving> const& saving, std::string expe
     table::ITableStateStore& store = saving->held->states->store();
     std::string json = table::writeViews(*applied, saving->part);
     saving->sentExpected = expected;
-    auto sent = saving->part == table::ViewsPart::Own
-                    ? store.save(part.key, json, std::move(expected))
-                    : store.publish(part.key, saving->operation, std::move(expected));
+    auto sent = async::callHost(*saving->held->owner, [&] {
+        return saving->part == table::ViewsPart::Own ? store.save(part.key, json, std::move(expected))
+                                                     : store.publish(part.key, saving->operation, std::move(expected));
+    });
     sent.then([saving, document = std::move(*applied), json](table::SaveResult const& result) mutable {
             answered(saving, std::move(document), std::move(json), result);
         })
@@ -186,8 +188,7 @@ void TableViews::answered(std::shared_ptr<Saving> const& saving, table::ViewsDoc
 
 void TableViews::reload(std::shared_ptr<Saving> const& saving) {
     Part const& part = partIn(*saving->held, saving->part);
-    saving->held->states->store()
-        .load(part.key)
+    async::callHost(*saving->held->owner, [&] { return saving->held->states->store().load(part.key); })
         .then([saving](std::optional<table::StoredTableState> const& stored) {
             Part& reread = partIn(*saving->held, saving->part);
             if (auto failure = take(reread, stored)) {

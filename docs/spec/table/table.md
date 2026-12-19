@@ -681,6 +681,29 @@ A table under all three thresholds realizes everything, as a short table does. A
 columns is over `cellThreshold` and is windowed both ways; without that bound it would realize 600,000 cells.
 A server-mode table is always windowed by rows.
 
+`windowingOf` decides both dimensions, and the mount asks it again in every pass, with the rows of the view and
+the columns shown now. Its edges:
+
+- rows are windowed at `threshold` rows, and not at one fewer;
+- columns are windowed at `columnThreshold` + 1 visible columns, and not at `columnThreshold`;
+- both are windowed at `cellThreshold` + 1 cells, and not at `cellThreshold`: 200 rows of 100 columns are realized
+  whole, and one more row or column windows them.
+
+**A document's table crosses these bounds while it is mounted**: rows arrive or leave, and the user hides or shows
+columns. A table over a document's rows realizes every row until a bound is passed, so what depends on that
+changes with it:
+
+- **Row spans** are drawn only while every row is realized. A table whose rows become windowed must draw none,
+  and reports `kRowSpanVirtualized` once when a row asks for one; they are drawn again when every row is
+  realized again.
+- **Focus** stays on its row and column. The focused row stays realized beyond the window, and no focus change is
+  reported.
+- **Selection** is by key and must not change. A selected row without a widget stays selected while its key is in
+  the data, and a key that leaves the data is dropped on either side of the bound.
+- **Find and the highlight** name a row by key and view index, so they reach a row without a widget: the table
+  scrolls there and the window realizes it.
+- **The scroll position** stays: the window is taken around the rows the backend last reported in view.
+
 ### The column window
 
 - **Which columns.** The pinned columns ([Columns](#columns-order-visibility-pinning-width)), then the visible
@@ -1988,7 +2011,8 @@ distinctValues(DataSource const& source, TableQuery const& query, DistinctReques
   previous ends) are merged into one `between` first. A selection still over `QueryLimits::maxEntries` (32)
   entries applies nothing, and the menu says "Too many dates to list; filter with a condition".
 - **Levels.** The column's level is an `order` level of the request: it is needed for every candidate row.
-- **Client mode.** `Engine::distinctValues(request)` answers from the key columns the engine holds.
+- **Client mode.** `Engine::distinctValues(request)` answers from the key columns the engine holds. A data source
+  that throws while it is read rejects that call's completion, and the next call reads again.
 - **Server mode.** `TableQuery::distinct` carries the request through the table's own action, so the model's
   scope applies; the reply is a `Page` with no rows and `Page::distinct` set.
 - **Validation.** `validate` holds a distinct request to the query's rules. Exactly one of `column` and `group`
@@ -2260,6 +2284,10 @@ empty `expected` cannot say that, because it means "replace whatever is stored".
   no store, a table keeps its state for as long as it is mounted.
 - **Asynchronous.** Every call returns a completion; nothing waits on the thread that paints. A store delivers
   its completions on an executor it owns, as a preferences store does.
+- **A throw is a rejection.** A store that throws from `load`, `save` or `publish`, or returns an empty
+  completion, has failed that call exactly as one whose completion rejects has. A failed load must fail every
+  load waiting for it, and the next load asks the store again; a failed save must be told as `Refused`, and the
+  next change is saved. The same holds for the preferences store's own calls through its dispatcher.
 - **The person is the store's.** A key names no person, because a client must not be able to name someone
   else's. The framework's default store derives the person on the server from the verified session; an
   application's own store scopes by whoever it knows is signed in.

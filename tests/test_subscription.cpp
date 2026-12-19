@@ -16,15 +16,20 @@
 #include <any>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <morph/core/bridge.hpp>
+#include <morph/core/callback_scope.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <typeindex>
+#include <utility>
 
 #include "test_support.hpp"
 
@@ -436,4 +441,363 @@ TEST_CASE("instance subscriptions work under SimulatedRemoteBackend", "[bridge][
     // The reply settles on the server's pool; the fan-out runs on the owner.
     actor.execute(SubBump{.id = 110, .by = 4});
     REQUIRE(morph::testing::pumpOwnerUntil(exec, [&] { return seen->load() == 4; }));
+}
+
+// ── What a result costs when no subscriber matches it ────────────────────────
+
+namespace {
+
+/// Runs every queued task of @p exec and says how many there were.
+int runAll(morph::exec::MainThreadExecutor& exec) {
+    int ran = 0;
+    while (exec.runOnce()) {
+        ++ran;
+    }
+    return ran;
+}
+
+/// A bridge whose owner and callback executor are two queues pumped by the test
+/// thread, so a task on `owner` is bridge-side work and nothing else.
+struct HopRig {
+    morph::exec::MainThreadExecutor owner;
+    morph::exec::MainThreadExecutor gui;
+    // One worker: a task posted after a result settled runs after that settle.
+    morph::exec::ThreadPoolExecutor pool{1};
+    Bridge bridge{makeLocal(pool), owner};
+
+    /// Waits until every call made so far has settled, and its settle returned.
+    void settle() {
+        REQUIRE(morph::testing::waitUntil([&] { return bridge.pendingCalls() == 0; }));
+        auto passed = std::make_shared<std::atomic<bool>>(false);
+        pool.post([passed] { passed->store(true); });
+        REQUIRE(morph::testing::waitUntil([&] { return passed->load(); }));
+    }
+};
+
+}  // namespace
+
+TEST_CASE("a result no subscriber matches takes no owner hop", "[bridge][subscription][hops]") {
+    HopRig rig;
+    BridgeHandler<SubCounterModel, AllowShared> caller{rig.bridge, &rig.gui};
+    BridgeHandler<SubCounterModel, AllowShared> watcher{rig.bridge, &rig.gui};
+    int heard = 0;
+    int answered = 0;
+    auto const hops = [&](auto action) {
+        runAll(rig.owner);
+        caller.execute(action).then([&](const auto&) { ++answered; });
+        rig.settle();
+        return runAll(rig.owner);
+    };
+    caller.attach(std::int64_t{1});
+    runAll(rig.owner);
+    runAll(rig.gui);
+
+    SECTION("a subscriber to the same type on another instance") {
+        watcher.attach(std::int64_t{2});
+        watcher.subscribe<SubCounterState>([&](SubCounterState) { ++heard; });
+        CHECK(hops(SubBump{.id = 1, .by = 1}) == 0);
+        runAll(rig.gui);
+        CHECK(answered == 1);
+        CHECK(heard == 0);
+
+        // Re-pointed at the caller's instance it matches, and away again it does not.
+        watcher.attach(std::int64_t{1});
+        CHECK(hops(SubBump{.id = 1, .by = 1}) == 1);
+        runAll(rig.gui);
+        CHECK(heard == 1);
+        watcher.attach(std::int64_t{2});
+        CHECK(hops(SubBump{.id = 1, .by = 1}) == 0);
+        runAll(rig.gui);
+        CHECK(heard == 1);
+    }
+
+    SECTION("a subscriber to another type on the same instance") {
+        watcher.attach(std::int64_t{1});
+        watcher.subscribe<SubLabelState>([&](const SubLabelState&) { ++heard; });
+        CHECK(hops(SubBump{.id = 1, .by = 1}) == 0);
+        CHECK(hops(SubLabel{.id = 1}) == 1);
+        runAll(rig.gui);
+        CHECK(answered == 2);
+        CHECK(heard == 1);
+    }
+}
+
+TEST_CASE("results of one instance reach their callers in order whether or not a subscriber matches",
+          "[bridge][subscription][hops]") {
+    HopRig rig;
+    BridgeHandler<SubCounterModel> handler{rig.bridge, &rig.gui};
+    runAll(rig.owner);
+    runAll(rig.gui);
+    handler.subscribe<SubCounterState>([](SubCounterState) {});
+    std::string order;
+    handler.execute(SubBump{.id = 1, .by = 1}).then([&](const SubCounterState&) { order += 'a'; });
+    handler.execute(SubLabel{.id = 1}).then([&](const SubLabelState&) { order += 'b'; });
+    handler.execute(SubRead{.id = 1}).then([&](const SubCounterState&) { order += 'c'; });
+    rig.settle();
+
+    // The first waits for the owner, so the two behind it do too.
+    runAll(rig.gui);
+    CHECK(order.empty());
+    CHECK(runAll(rig.owner) == 3);
+    runAll(rig.gui);
+    CHECK(order == "abc");
+
+    // Nothing is queued any more: the next unmatched one is direct again.
+    handler.execute(SubLabel{.id = 1}).then([&](const SubLabelState&) { order += 'd'; });
+    rig.settle();
+    CHECK(runAll(rig.owner) == 0);
+    runAll(rig.gui);
+    CHECK(order == "abcd");
+}
+
+TEST_CASE("a subscription changed while a result waits for the owner decides at delivery",
+          "[bridge][subscription][hops]") {
+    HopRig rig;
+    BridgeHandler<SubCounterModel> handler{rig.bridge, &rig.gui};
+    runAll(rig.owner);
+    runAll(rig.gui);
+    int first = 0;
+    int second = 0;
+    int answered = 0;
+    handler.subscribe<SubCounterState>([&](SubCounterState) { ++first; });
+    handler.execute(SubBump{.id = 1, .by = 1}).then([&](const SubCounterState&) { ++answered; });
+    rig.settle();
+
+    SECTION("removed: nobody is told, and the caller still gets its value") {
+        handler.unsubscribe<SubCounterState>();
+        CHECK(runAll(rig.owner) == 1);
+        runAll(rig.gui);
+        CHECK(first == 0);
+    }
+    SECTION("replaced: the callback in place at delivery is told") {
+        handler.subscribe<SubCounterState>([&](SubCounterState) { ++second; });
+        CHECK(runAll(rig.owner) == 1);
+        runAll(rig.gui);
+        CHECK(first == 0);
+        CHECK(second == 1);
+    }
+    CHECK(answered == 1);
+}
+
+TEST_CASE("a subscription added after a result settled does not hear it", "[bridge][subscription][hops]") {
+    HopRig rig;
+    BridgeHandler<SubCounterModel> handler{rig.bridge, &rig.gui};
+    runAll(rig.owner);
+    runAll(rig.gui);
+    int heard = 0;
+    int answered = 0;
+    handler.execute(SubBump{.id = 1, .by = 1}).then([&](const SubCounterState&) { ++answered; });
+    rig.settle();
+    handler.subscribe<SubCounterState>([&](SubCounterState) { ++heard; });
+    runAll(rig.owner);
+    runAll(rig.gui);
+    CHECK(answered == 1);
+    CHECK(heard == 0);
+    handler.execute(SubBump{.id = 1, .by = 1});
+    rig.settle();
+    runAll(rig.owner);
+    runAll(rig.gui);
+    CHECK(heard == 1);
+}
+
+TEST_CASE("a callback may subscribe and unsubscribe while it is being told", "[bridge][subscription]") {
+    HopRig rig;
+    BridgeHandler<SubCounterModel> handler{rig.bridge, &rig.gui};
+    runAll(rig.owner);
+    runAll(rig.gui);
+    auto states = std::make_shared<int>(0);
+    auto labels = std::make_shared<int>(0);
+    handler.subscribe<SubCounterState>([&handler, states, labels](SubCounterState) {
+        ++*states;
+        auto* const self = &handler;
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): unsubscribing destroys this closure and `labels`
+        auto const heard = labels;
+        self->unsubscribe<SubCounterState>();
+        self->subscribe<SubLabelState>([heard](const SubLabelState&) { ++*heard; });
+    });
+    auto const run = [&](auto action) {
+        handler.execute(action);
+        rig.settle();
+        runAll(rig.owner);
+        runAll(rig.gui);
+    };
+    run(SubBump{.id = 1, .by = 1});
+    run(SubBump{.id = 1, .by = 1});
+    run(SubLabel{.id = 1});
+    CHECK(*states == 1);
+    CHECK(*labels == 1);
+}
+
+TEST_CASE("a destroyed handler leaves no subscription behind", "[bridge][subscription]") {
+    HopRig rig;
+    auto leaving = std::make_unique<BridgeHandler<SubCounterModel>>(rig.bridge, &rig.gui);
+    auto staying = std::make_unique<BridgeHandler<SubCounterModel>>(rig.bridge, &rig.gui);
+    leaving->subscribe<SubCounterState>([](SubCounterState) {});
+    leaving->subscribe<SubLabelState>([](const SubLabelState&) {});
+    staying->subscribe<SubLabelState>([](const SubLabelState&) {});
+    leaving.reset();
+    CHECK(rig.bridge.hasSubscribers());
+    staying.reset();
+    CHECK_FALSE(rig.bridge.hasSubscribers());
+}
+
+TEST_CASE("a dropped callback's destructor may change the subscriptions", "[bridge][subscription]") {
+    HopRig rig;
+    BridgeHandler<SubCounterModel> handler{rig.bridge, &rig.gui};
+    runAll(rig.owner);
+    runAll(rig.gui);
+    int captured = 0;
+    auto const subscribeGuarded = [&] {
+        // Stands for what a host captures: its last copy going runs code that comes back to the bridge.
+        std::shared_ptr<int> const guard{&captured, [&](int*) { handler.unsubscribe<SubLabelState>(); }};
+        handler.subscribe<SubLabelState>([](const SubLabelState&) {});
+        handler.subscribe<SubCounterState>([guard](SubCounterState) {});
+    };
+    subscribeGuarded();
+    handler.unsubscribe<SubCounterState>();
+    CHECK_FALSE(rig.bridge.hasSubscribers());
+
+    subscribeGuarded();
+    handler.subscribe<SubCounterState>([](SubCounterState) {});
+    handler.unsubscribe<SubCounterState>();
+    CHECK_FALSE(rig.bridge.hasSubscribers());
+}
+
+namespace {
+/// Counts its own copies.
+struct CopyCounted {
+    explicit CopyCounted(int& counter) : copies{&counter} {}
+    CopyCounted(const CopyCounted& other) : copies{other.copies} { ++*copies; }
+    CopyCounted(CopyCounted&&) noexcept = default;
+    CopyCounted& operator=(const CopyCounted&) = delete;
+    CopyCounted& operator=(CopyCounted&&) = delete;
+    ~CopyCounted() = default;
+    int* copies;
+};
+}  // namespace
+
+TEST_CASE("publishResult shares one boxed result between its subscribers",
+          "[bridge][subscription][subscription-registry]") {
+    morph::bridge::detail::SubscriptionRegistry<morph::bridge::detail::HandlerBinding> registry;
+    auto const type = std::type_index{typeid(CopyCounted)};
+    morph::testing::InlineExecutor exec;
+    int told = 0;
+    auto first = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    auto second = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    first->currentId.store(7);
+    second->currentId.store(7);
+    registry.addSubscription(first, type, [&](const std::any&) { ++told; }, &exec);
+    registry.addSubscription(second, type, [&](const std::any&) { ++told; }, &exec);
+    int copies = 0;
+    std::any boxed{CopyCounted{copies}};
+    copies = 0;
+    registry.publishResult(morph::exec::detail::ModelId{7}, type, std::move(boxed));
+    CHECK(told == 2);
+    CHECK(copies == 0);
+}
+
+TEST_CASE("a result that cannot be copied is offered to nobody and takes no owner hop",
+          "[bridge][subscription][hops]") {
+    // Driven through the sink: an action's registration needs a result it can copy, so no call produces one.
+    using MoveOnly = std::unique_ptr<int>;
+    using Registry = morph::bridge::detail::SubscriptionRegistry<morph::bridge::detail::HandlerBinding>;
+    morph::exec::MainThreadExecutor owner;
+    auto const registry = std::make_shared<Registry>();
+    auto const binding = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    binding->currentId.store(7);
+    int heard = 0;
+    registry->addSubscription(binding, std::type_index{typeid(MoveOnly)}, [&](const std::any&) { ++heard; }, nullptr);
+    auto const pending = std::make_shared<std::atomic<std::size_t>>(1);
+    morph::async::CallbackScope const bridge;
+    auto const sink = std::make_shared<morph::bridge::detail::BridgeSink<MoveOnly>>(
+        std::function<void(const MoveOnly&)>{}, pending, registry, bridge.token(),
+        morph::exec::detail::OwnerAffinity{owner});
+    sink->target(morph::exec::detail::ModelId{7});
+    std::thread{[&] { sink->settleValue(std::make_shared<MoveOnly>(std::make_unique<int>(3))); }}.join();
+    CHECK(runAll(owner) == 0);
+    CHECK(heard == 0);
+    REQUIRE(sink->ready.load());
+    REQUIRE(sink->value.has_value());
+    CHECK(**sink->value == 3);
+}
+
+TEST_CASE("queueForOwner queues what the owner has work for, and what follows it on the same instance",
+          "[bridge][subscription][subscription-registry]") {
+    using morph::exec::detail::ModelId;
+    morph::bridge::detail::SubscriptionRegistry<morph::bridge::detail::HandlerBinding> registry;
+    auto const type = std::type_index{typeid(SubCounterState)};
+    auto const other = std::type_index{typeid(SubLabelState)};
+    auto const binding = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    binding->currentId.store(7);
+    CHECK_FALSE(registry.queueForOwner(ModelId{7}, &type, false));  // nobody is subscribed
+    registry.addSubscription(binding, type, [](const std::any&) {}, nullptr);
+    CHECK_FALSE(registry.queueForOwner(ModelId{7}, &other, false));
+    CHECK_FALSE(registry.queueForOwner(ModelId{8}, &type, false));
+    CHECK_FALSE(registry.queueForOwner(ModelId{7}, nullptr, false));  // a raw call's reply is offered to nobody
+
+    CHECK(registry.queueForOwner(ModelId{7}, &type, false));
+    CHECK(registry.queueForOwner(ModelId{7}, nullptr, false));  // behind the first
+    CHECK(registry.queueForOwner(ModelId{9}, nullptr, true));   // the owner has other work for it
+    CHECK_FALSE(registry.queueForOwner(ModelId{8}, &type, false));
+    registry.delivered(ModelId{7});
+    CHECK(registry.queueForOwner(ModelId{7}, &other, false));  // one is still queued
+    registry.delivered(ModelId{7});
+    registry.delivered(ModelId{7});
+    CHECK_FALSE(registry.queueForOwner(ModelId{7}, &other, false));
+    registry.delivered(ModelId{9});
+    registry.delivered(ModelId{9});  // nothing queued: no effect
+    registry.removeSubscription(binding, type);
+    CHECK_FALSE(registry.queueForOwner(ModelId{9}, &type, false));
+}
+
+TEST_CASE("a result may be matched on a pool thread while the owner changes the subscriptions",
+          "[bridge][subscription][subscription-registry]") {
+    using morph::exec::detail::ModelId;
+    morph::bridge::detail::SubscriptionRegistry<morph::bridge::detail::HandlerBinding> registry;
+    auto const type = std::type_index{typeid(SubCounterState)};
+    auto const staying = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    staying->currentId.store(1);
+    registry.addSubscription(staying, type, [](const std::any&) {}, nullptr);
+    std::atomic<bool> stop{false};
+    std::atomic<int> missed{0};
+    std::atomic<int> asked{0};
+    std::thread worker{[&] {
+        while (!stop.load()) {
+            if (!registry.queueForOwner(ModelId{1}, &type, false)) {
+                missed.fetch_add(1);
+            }
+            registry.delivered(ModelId{1});
+            asked.fetch_add(1);
+        }
+    }};
+    for (int round = 0; round < 500 || asked.load() < 100; ++round) {
+        auto passing = std::make_shared<morph::bridge::detail::HandlerBinding>();
+        passing->currentId.store(2);
+        registry.addSubscription(passing, type, [](const std::any&) {}, nullptr);
+        passing->currentId.store(3);
+        registry.removeBinding(passing);
+    }
+    stop.store(true);
+    worker.join();
+    CHECK(missed.load() == 0);  // the subscription that stayed was seen every time
+    CHECK(registry.size() == 1);
+}
+
+TEST_CASE("a subscription re-pointed while a result waits follows its binding",
+          "[bridge][subscription][subscription-registry]") {
+    using morph::exec::detail::ModelId;
+    morph::bridge::detail::SubscriptionRegistry<morph::bridge::detail::HandlerBinding> registry;
+    auto const type = std::type_index{typeid(SubCounterState)};
+    auto const binding = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    binding->currentId.store(7);
+    int heard = 0;
+    registry.addSubscription(binding, type, [&](const std::any&) { ++heard; }, nullptr);
+    REQUIRE(registry.queueForOwner(ModelId{7}, &type, false));
+    binding->currentId.store(8);
+    CHECK_FALSE(registry.wants(ModelId{7}, type));
+    registry.publishResult(ModelId{7}, type, std::any{SubCounterState{}});
+    CHECK(heard == 0);
+    CHECK(registry.wants(ModelId{8}, type));
+    registry.publishResult(ModelId{8}, type, std::any{SubCounterState{}});
+    CHECK(heard == 1);
 }

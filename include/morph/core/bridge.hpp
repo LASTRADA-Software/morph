@@ -306,8 +306,12 @@ struct HandlerBinding {
     /// the result's key promotes it.
     bool shared = false;
 
+    /// @brief Whether this binding asks if the far side has the model at all
+    ///        (`BindSharing::Probe`). Set once at construction.
+    bool probe = false;
+
     /// @brief Current `ModelId` value in the active backend (0 = unbound).
-    std::atomic<uint64_t> currentId{0};
+    InstanceCell currentId;
 
     /// @brief Whether a bind issued for this binding has not settled yet.
     bool bindInFlight = false;
@@ -423,10 +427,12 @@ enum class Publish : std::uint8_t {
 ///   once rather than twice.
 /// - **Bridge-side work runs on the owner.** A backend settles on its own
 ///   thread. When the result has work to do on the bridge — `onResult` (a
-///   result-keyed action's promotion) or a subscription fan-out — the rest of
-///   the settle is posted to the bridge's owner and done there, gated on the
-///   bridge's `CallbackToken`; the value reaches the caller after it. Without
-///   such work the value is forwarded at once, where the backend settled.
+///   result-keyed action's promotion) or a subscriber to this result on this
+///   instance — the rest of the settle is posted to the bridge's owner and done
+///   there, gated on the bridge's `CallbackToken`; the value reaches the caller
+///   after it. So is a result that follows one of its instance still queued
+///   there, to keep their order. Any other value is forwarded at once, where
+///   the backend settled.
 /// - **The value forwarding is guarded**, so a throwing move of `R` routes to
 ///   this state's own error sink instead of escaping the settling thread.
 ///
@@ -441,7 +447,7 @@ public:
     ///                      before the caller's `.then`.
     /// @param pendingCalls  The bridge's pinned in-flight counter.
     /// @param subscriptions The bridge's pinned subscription registry; only its
-    ///                      atomic `hasSubscribers()` is read off the owner.
+    ///                      `queueForOwner()` is called off the owner.
     /// @param liveness      The bridge's token: nothing bridge-side runs once
     ///                      it has expired.
     /// @param owner         The bridge's owner.
@@ -506,20 +512,20 @@ public:
             return;
         }
         _pendingCalls->fetch_sub(1, std::memory_order_relaxed);
-        bool bridgeWork = static_cast<bool>(_onResult);
-        if constexpr (std::is_copy_constructible_v<R>) {
-            bridgeWork = bridgeWork || (_publish == Publish::Typed && _subscriptions->hasSubscribers());
-        }
-        if (!bridgeWork) {
-            forward(opaque, /*onOwner=*/false);
-            return;
-        }
         if (_owner.here()) {
             forward(opaque, /*onOwner=*/true);
             return;
         }
+        std::type_index const type{typeid(R)};
+        if (!_subscriptions->queueForOwner(_mid, offered() ? &type : nullptr, static_cast<bool>(_onResult))) {
+            forward(opaque, /*onOwner=*/false);
+            return;
+        }
         auto self = std::static_pointer_cast<BridgeSink>(this->shared_from_this());
-        _owner.owner().post([self = std::move(self), opaque = std::move(opaque)] { self->forward(opaque, true); });
+        _owner.owner().post([self = std::move(self), opaque = std::move(opaque)] {
+            self->forward(opaque, /*onOwner=*/true);
+            self->_subscriptions->delivered(self->_mid);
+        });
     }
 
     /// @brief Settles with a failure from the backend.
@@ -538,6 +544,13 @@ public:
     }
 
 private:
+    /// @brief Whether this result is one a typed subscriber may receive: a
+    ///        typed call's, of a type that can be copied.
+    /// @return True when it is.
+    [[nodiscard]] bool offered() const noexcept {
+        return std::is_copy_constructible_v<R> && _publish == Publish::Typed;
+    }
+
     /// @brief Runs the bridge-side work, when on the owner and the bridge is
     ///        still there, then hands the value to the caller.
     /// @param opaque  The backend's result.
@@ -553,7 +566,7 @@ private:
                     _onResult(*typedResult);
                 }
                 if constexpr (std::is_copy_constructible_v<R>) {
-                    if (_publish == Publish::Typed && _subscriptions->hasSubscribers()) {
+                    if (offered() && _subscriptions->wants(_mid, std::type_index{typeid(R)})) {
                         _owner.note("Bridge::publishResult");
                         _subscriptions->publishResult(_mid, std::type_index{typeid(R)}, std::any{*typedResult});
                     }
@@ -727,6 +740,11 @@ enum class BindSharing : std::uint8_t {
     Private,
     /// A shared instance, created or joined when the binding is attached to a key.
     Shared,
+    /// A private instance of a model the far side may not have. That it does
+    /// not is an ordinary answer: the bridge does not log the bind's refusal
+    /// as `unknown model type`, and the caller reads it from the call the
+    /// refusal rejects. Every other failure is logged as a private bind's is.
+    Probe,
 };
 
 /// @brief Central dispatcher that routes typed actions to an `IBackend`.
@@ -1090,8 +1108,9 @@ public:
 
     /// @brief Whether any subscription is currently registered on this bridge.
     ///
-    /// A single relaxed atomic load, safe from any thread: a result with no
-    /// subscriber is never boxed and never sent to the owner.
+    /// A single relaxed atomic load, safe from any thread. It does not say
+    /// which results the subscriptions match: a result no subscriber matches is
+    /// not boxed, whatever this answers.
     /// @return `true` if at least one subscription exists.
     [[nodiscard]] bool hasSubscribers() const noexcept { return _subscriptions->hasSubscribers(); }
 
@@ -1106,9 +1125,9 @@ public:
     /// @param mid   Instance the result was produced on.
     /// @param type  Result type produced.
     /// @param value Boxed result.
-    void publishResult(::morph::exec::detail::ModelId mid, std::type_index type, const std::any& value) {
+    void publishResult(::morph::exec::detail::ModelId mid, std::type_index type, std::any value) {
         note("Bridge::publishResult");
-        _subscriptions->publishResult(mid, type, value);
+        _subscriptions->publishResult(mid, type, std::move(value));
     }
 
     /// @brief Installs a default session context that `executeVia` stamps onto the
@@ -1369,6 +1388,7 @@ public:
             _backend->deregisterModel(::morph::exec::detail::ModelId{raw});
         }
         untrack(binding);
+        _subscriptions->removeBinding(binding);
         auto const destroyed = std::make_exception_ptr(::morph::backend::HandlerDestroyedError{});
         for (auto& resume : rejected) {
             resume(destroyed);
@@ -1636,22 +1656,24 @@ public:
     /// an unkeyed model is refused, if at all, by the backend when attached.
     ///
     /// @param typeId      The model's registered type id.
-    /// @param sharing     Private or shared.
+    /// @param sharing     Private, shared, or a private probe for a model the
+    ///                    far side may not have.
     /// @param instanceKey For a shared binding, the key to attach to now, or
     ///                    empty to stay unattached. Must be empty for a
-    ///                    private binding, and off the owner.
+    ///                    private binding or a probe, and off the owner.
     /// @return The binding.
-    /// @throws std::invalid_argument for a private binding with a key.
+    /// @throws std::invalid_argument for a private binding or a probe with a
+    ///         key.
     /// @throws std::logic_error for a key given off the owner.
     std::shared_ptr<detail::HandlerBinding> bindByType(std::string typeId, BindSharing sharing,
                                                        std::string instanceKey = {}) {
-        if (sharing == BindSharing::Private && !instanceKey.empty()) {
+        if (sharing != BindSharing::Shared && !instanceKey.empty()) {
             throw std::invalid_argument{"Bridge::bindByType: a private binding takes no instance key"};
         }
         if (!instanceKey.empty() && !onOwner()) {
             throw std::logic_error{"Bridge::bindByType: attach on the owner, not inside an action"};
         }
-        auto binding = makeBindingByType(std::move(typeId), sharing == BindSharing::Shared);
+        auto binding = makeBindingByType(std::move(typeId), sharing);
         adoptHandler(binding);
         if (!instanceKey.empty()) {
             attach(binding, std::move(instanceKey));
@@ -1818,14 +1840,16 @@ private:
     ///        tracked or bound. Its factory resolves @p typeId in the process
     ///        registry when a local backend binds it; a remote backend sends
     ///        the id and ignores the factory.
-    /// @param typeId The model's registered type id.
-    /// @param shared Whether the binding joins the shared directory.
+    /// @param typeId  The model's registered type id.
+    /// @param sharing Whether the binding joins the shared directory, and
+    ///                whether it is a probe.
     /// @return The new binding.
-    static std::shared_ptr<detail::HandlerBinding> makeBindingByType(std::string typeId, bool shared) {
+    static std::shared_ptr<detail::HandlerBinding> makeBindingByType(std::string typeId, BindSharing sharing) {
         auto binding = std::make_shared<detail::HandlerBinding>();
         binding->modelFactory = [typeId] { return ::morph::model::detail::defaultRegistry().create(typeId); };
         binding->typeId = std::move(typeId);
-        binding->shared = shared;
+        binding->shared = sharing == BindSharing::Shared;
+        binding->probe = sharing == BindSharing::Probe;
         return binding;
     }
 
@@ -2114,8 +2138,11 @@ private:
         binding->bindInFlight = false;
         if (failure) {
             binding->bindFailure = failure;
-            ::morph::log::logError("[bridge] bind of '" + binding->typeId +
-                                   "' failed: " + detail::describeFailure(failure));
+            auto const reason = detail::describeFailure(failure);
+            // `ends_with`: a backend may put its own words before the registry's.
+            if (!binding->probe || !reason.ends_with("unknown model type: " + binding->typeId)) {
+                ::morph::log::logError("[bridge] bind of '" + binding->typeId + "' failed: " + reason);
+            }
         } else {
             binding->currentId.store(mid.v);
             if (identity) {
@@ -3037,9 +3064,10 @@ public:
     /// @param cbExec      Executor the `Completion` callbacks are posted on.
     ///                    Borrowed: it must outlive this handler.
     /// @param typeId      The model's registered type id.
-    /// @param sharing     Private or shared.
+    /// @param sharing     Private, shared, or a private probe for a model the
+    ///                    far side may not have.
     /// @param instanceKey For a shared handler, the key to attach to now, or empty.
-    /// @throws std::invalid_argument for a private handler with a key.
+    /// @throws std::invalid_argument for a private handler or a probe with a key.
     /// @throws std::logic_error for a key given off the owner, inside a
     ///         running action: attaching is the owner's.
     RawHandler(Bridge& bridge MORPH_LIFETIMEBOUND, ::morph::exec::IExecutor* cbExec MORPH_LIFETIMEBOUND,
