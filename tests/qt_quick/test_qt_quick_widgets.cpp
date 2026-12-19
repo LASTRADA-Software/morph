@@ -723,6 +723,41 @@ TEST_CASE("qt_quick widgets: a slider moves by keys and reports the value; a rea
     CHECK(impl.value() == 5);
 }
 
+// Mutation: give the text no room of its own (the track runs under it), or let the room follow the text down (the
+// track grows under the pointer).
+TEST_CASE("qt_quick widgets: a slider's value text has its own room beside the track", "[qt_quick]") {
+    Scene scene;
+    auto slider = scene.backend().createSlider(nullptr);
+    slider->setRange(0, 4, 1);
+    slider->setValue(1);
+    scene.settle();
+    auto& impl = dynamic_cast<detail::SliderImpl&>(*slider);
+    QQuickItem const& control = Scene::controlOf(*slider);
+    qreal const whole = control.width();
+    CHECK(impl.shownText().empty());
+    slider->setValueText("10.25 mL");
+    scene.settle();
+    auto const* const label = impl.item()->findChild<QQuickItem*>(QStringLiteral("valueText"));
+    REQUIRE(label != nullptr);
+    CHECK(impl.shownText() == "10.25 mL");
+    CHECK_FALSE(label->property("truncated").toBool());
+    qreal const track = control.width();
+    CHECK(track < whole);
+    CHECK(control.x() + track <= label->x());
+    slider->setValueText("9 mL");
+    scene.settle();
+    CHECK(control.width() == track);
+    // However long the text is, half the control stays a track.
+    slider->setValueText(std::string(400, 'x'));
+    scene.settle();
+    CHECK(control.width() >= whole / 2);
+    CHECK(label->property("truncated").toBool());
+    slider->setValueText("");
+    scene.settle();
+    CHECK(impl.shownText().empty());
+    CHECK(control.width() == whole);
+}
+
 TEST_CASE("qt_quick widgets: a slider commits a finished move, on a release or a key click", "[qt_quick]") {
     Scene scene;
     auto slider = scene.backend().createSlider(nullptr);
@@ -807,6 +842,22 @@ TEST_CASE("qt_quick widgets: a date-time input formats in its zone and parses wh
     CHECK_FALSE(changes.at(1).has_value());
     input->setValue(std::nullopt);
     CHECK(base(*input).shownText().empty());
+}
+
+// Mutation: add the time of day to the day in minutes (where those count in 32 bits the date reads as one in 1833).
+TEST_CASE("qt_quick widgets: a date-time input reads the last year it writes", "[qt_quick]") {
+    Scene scene;
+    auto input = scene.backend().createDateTimeInput(nullptr, ui::DateMode::DateTime, 60);
+    std::vector<std::optional<morph::time::Timestamp>> changes;
+    input->setOnChange([&changes](std::optional<morph::time::Timestamp> value) { changes.push_back(value); });
+    scene.settle();
+    scene.click(Scene::controlOf(*input));
+    scene.type(QStringLiteral("9999-12-31 12:30"));
+    scene.key(Qt::Key_Return);
+    REQUIRE(changes.size() == 1);
+    REQUIRE(changes.at(0).has_value());
+    CHECK(changes.at(0)->value->toIso8601() == "9999-12-31T11:30:00.000Z");
+    CHECK(base(*input).shownText() == "9999-12-31 12:30");
 }
 
 TEST_CASE("qt_quick widgets: a date input offers a calendar unless it is read-only", "[qt_quick]") {

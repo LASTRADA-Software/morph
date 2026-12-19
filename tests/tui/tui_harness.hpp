@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
 #include <core/tui/InputEvent.hpp>
 #include <core/tui/KeyCode.hpp>
 #include <core/tui/MockTerminalOutput.hpp>
@@ -63,6 +65,25 @@ private:
     int _frames = 0;
 };
 
+/// How many of @p context's widgets keep a size or a content minimum that measuring afresh does not give. Every kept
+/// measure is dropped on the way.
+inline std::size_t staleMeasures(detail::Context& context) {
+    struct Measure {
+        detail::WidgetBase const* widget;
+        ::core::tui::Size natural;
+        int minimum;
+    };
+    std::vector<Measure> kept;
+    kept.reserve(context.owners.size());
+    for (auto const& [view, widget] : context.owners) {
+        kept.push_back({.widget = widget, .natural = widget->naturalSize(), .minimum = widget->contentMinimumWidth()});
+    }
+    context.sizesChanged();
+    return static_cast<std::size_t>(std::ranges::count_if(kept, [](Measure const& each) {
+        return each.widget->naturalSize() != each.natural || each.widget->contentMinimumWidth() != each.minimum;
+    }));
+}
+
 /// A headless screen and the widget context of one backend over it.
 class Harness {
 public:
@@ -80,7 +101,18 @@ public:
     }
 
     /// Fits the roots to the screen, draws a frame and returns its rows.
+    ///
+    /// Before and after it checks that no widget keeps a stale measure: what a test did to its widgets since the last
+    /// frame, and what drawing them recorded, must each have dropped the measures it changed.
     std::vector<std::string> draw() {
+        CHECK(staleMeasures(_context) == 0);
+        auto rows = drawOnly();
+        CHECK(staleMeasures(_context) == 0);
+        return rows;
+    }
+
+    /// Draws as `draw` does without its check, which measures every widget: for a test that counts measures.
+    std::vector<std::string> drawOnly() {
         detail::fit(_context);
         _screen.draw();
         return rowsOf(_screen);

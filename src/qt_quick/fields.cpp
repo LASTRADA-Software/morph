@@ -413,9 +413,7 @@ std::optional<morph::time::DateTime> parseDateTime(QString const& text, ui::Date
         }
         timeOfDay = std::chrono::hours{hours} + std::chrono::minutes{minutes};
     }
-    auto const local = std::chrono::sys_days{date} + timeOfDay;
-    return morph::time::DateTime{
-        std::chrono::time_point_cast<std::chrono::milliseconds>(local - std::chrono::minutes{offsetMinutes})};
+    return morph::time::DateTime{std::chrono::sys_days{date}, timeOfDay - std::chrono::minutes{offsetMinutes}};
 }
 
 DateTimeImpl::DateTimeImpl(Context& context, ui::ContainerWidget* parent, ui::DateMode mode, int offsetMinutes)
@@ -483,9 +481,7 @@ void DateTimeImpl::picked(QVariant const& day) {
             timeOfDay = std::chrono::floor<std::chrono::minutes>(local - std::chrono::floor<std::chrono::days>(local));
         }
     }
-    auto const local = std::chrono::sys_days{date} + timeOfDay;
-    morph::time::DateTime const instant{
-        std::chrono::time_point_cast<std::chrono::milliseconds>(local - std::chrono::minutes{_offsetMinutes})};
+    morph::time::DateTime const instant{std::chrono::sys_days{date}, timeOfDay - std::chrono::minutes{_offsetMinutes}};
     QString const text = formatDateTime(instant, _mode, _offsetMinutes, _pattern);
     _shown = text;
     show(text, true);
@@ -555,6 +551,8 @@ void SliderImpl::setValue(std::int64_t value) {
     }
 }
 
+void SliderImpl::setValueText(std::string_view text) { item()->setProperty("valueText", toQString(text)); }
+
 void SliderImpl::setOnChange(std::function<void(std::int64_t)> onChange) {
     relay().on(QStringLiteral("change"), [onChange = std::move(onChange)](QVariant const& payload) {
         if (onChange) {
@@ -574,6 +572,12 @@ void SliderImpl::setOnCommit(std::function<void(std::int64_t)> onCommit) {
 std::int64_t SliderImpl::value() const {
     QObject const* const control = part("control");
     return control != nullptr ? static_cast<std::int64_t>(std::round(control->property("value").toDouble())) : 0;
+}
+
+std::string SliderImpl::shownText() const {
+    QObject const* const label = part("valueLabel");
+    return label != nullptr && label->property("visible").toBool() ? toUtf8(label->property("text").toString())
+                                                                   : std::string{};
 }
 
 // ── FilePicker ────────────────────────────────────────────────────────────

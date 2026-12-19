@@ -1948,6 +1948,10 @@ struct Slider {
     std::int64_t maximum = 100;
     /// @brief The increment between neighbouring values; set once.
     std::int64_t step = 1;
+    /// @brief What the value means, for a track whose integers are not what the user chooses, such as the positions of
+    ///        a fractional range (`1.5`). Every backend shows it beside the track and announces it. Bind it to what
+    ///        `value` is bound to, so the two move together. Empty, the number itself is the value.
+    Prop<std::string> valueText;
     /// @brief Called with the value the user moved to.
     std::function<void(std::int64_t)> onChange;
     /// @brief Called with the value a finished move ended on: a release after a drag, a key step, or a wheel step.

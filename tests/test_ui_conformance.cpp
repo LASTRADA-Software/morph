@@ -80,7 +80,7 @@ std::set<std::string_view> failingCases(Fault fault) {
 
 TEST_CASE("ui conformance: RecordingBackend passes every case", "[ui][conformance]") {
     auto const cases = ui::testing::conformanceCases();
-    REQUIRE(cases.size() == 69);
+    REQUIRE(cases.size() == 70);
     std::set<std::string_view> names;
     for (auto const& testCase : cases) {
         CHECK(names.insert(testCase.name).second);
@@ -124,7 +124,7 @@ TEST_CASE("ui conformance: the suite flags a backend that breaks the contract", 
           "a Switch shows the selected case and nothing for a key without one",
           "a text field shows what the document makes of an edit",
           "a button-style menu reports the entry past a separator, and never the separator",
-          "a chart shows its current summary"}) {
+          "a chart shows its current summary", "a slider shows and announces its value text"}) {
         INFO(name);
         CHECK(wrongText.contains(name));
     }
@@ -155,7 +155,8 @@ TEST_CASE("ui conformance: the suite flags a backend that breaks the contract", 
           "table: the table's menu is the menu with no column",
           "table: Ctrl+C on a focused table reports a copy",
           "table: a filterable header's filter button reports its column",
-          "table: a group's filter button reports the group"}) {
+          "table: a group's filter button reports the group",
+          "a slider shows and announces its value text"}) {
         INFO(name);
         CHECK(deadInput.contains(name));
     }

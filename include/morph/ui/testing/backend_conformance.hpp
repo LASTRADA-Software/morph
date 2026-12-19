@@ -74,8 +74,8 @@ public:
     /// @brief Runs posted flushes and pending native events until nothing is left.
     virtual void settle() = 0;
 
-    /// @brief The text a widget shows: a Text's or TextInput's text, a Button's or Checkbox's label, and the label of
-    ///        the option a Select marks.
+    /// @brief The text a widget shows: a Text's or TextInput's text, a Button's or Checkbox's label, the label of the
+    ///        option a Select marks, and a Slider's value text.
     /// @param widget The widget.
     /// @return The text, UTF-8; empty for a Select that marks no option.
     [[nodiscard]] virtual std::string textOf(Widget const& widget) = 0;
@@ -203,8 +203,8 @@ public:
     /// @param paths The files' paths, in the order dropped; not empty.
     virtual void dropFiles(Widget& zone, std::vector<std::string> const& paths) = 0;
 
-    /// @brief What assistive technology reads as a widget's description: a field's messages and then its
-    ///        description, joined by line feeds; an overlay's description. A probe that reads none keeps the
+    /// @brief What assistive technology reads as a widget's description: a slider's value text, a field's messages and
+    ///        then its description, joined by line feeds; an overlay's description. A probe that reads none keeps the
     ///        default, and the cases that read one fail on it.
     /// @param widget The widget.
     /// @return The description; `nullopt` when the probe reads none.
@@ -3903,6 +3903,54 @@ struct MinColumnGridSpec {
     return checks.result();
 }
 
+/// @brief Case: a slider's value text is the text it shows and the first line it announces, and follows its binding
+///        while the value stands still and through a move the user makes; a setter reports nothing.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> sliderShowsAndAnnouncesValueText(ConformanceProbe& probe) {
+    reactive::Signal<std::int64_t> position{probe.runtime(), std::int64_t{1}};
+    reactive::Signal<std::string> unit{probe.runtime(), std::string{"mL"}};
+    reactive::Signal<std::vector<std::string>> errors{probe.runtime(), std::vector<std::string>{}};
+    int moves = 0;
+    Mounted const view{probe.runtime(), probe.backend(),
+                       ui::slider({.value = [&position] { return position.get(); },
+                                   .minimum = 0,
+                                   .maximum = 4,
+                                   .valueText =
+                                       [&position, &unit] {
+                                           // Position i is 0.5 + i * 0.5.
+                                           std::int64_t const halves = position.get() + 1;
+                                           return std::to_string(halves / 2) + (halves % 2 == 0 ? ".0 " : ".5 ") +
+                                                  unit.get();
+                                       },
+                                   .onChange =
+                                       [&position, &moves](std::int64_t value) {
+                                           ++moves;
+                                           position.set(value);
+                                       },
+                                   .field = {.errors = [&errors] { return errors.get(); }, .description = "Dose"}})};
+    Checks checks;
+    auto const both = [&](std::string_view when, std::string const& text, std::string const& rest) {
+        probe.settle();
+        checks.text(std::string{"the value text "} + std::string{when}, text, probe.textOf(view.root()));
+        checks.text(std::string{"the description "} + std::string{when}, text + "\n" + rest,
+                    probe.descriptionOf(view.root()).value_or("(none read)"));
+    };
+    both("at first", "1.0 mL", "Dose");
+    position.set(2);
+    both("after the value changed", "1.5 mL", "Dose");
+    unit.set("cL");
+    both("after the text alone changed", "1.5 cL", "Dose");
+    errors.set({"Too much"});
+    both("beside an error", "1.5 cL", "Too much\nDose");
+    errors.set({});
+    checks.that(moves == 0, "a value or a text set by the application was reported as a move");
+    probe.press(view.root(), "Right");
+    both("after the user moved", "2.0 cL", "Dose");
+    checks.that(moves == 1, "Right on the slider reported " + std::to_string(moves) + " moves");
+    return checks.result();
+}
+
 /// @brief Case: an open dialog's description is its accessible description, and follows its binding.
 /// @param probe The backend under test.
 /// @return `nullopt`, or what went wrong.
@@ -5104,7 +5152,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 69> const cases{{
+    static std::array<ConformanceCase, 70> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5206,6 +5254,7 @@ struct MinColumnGridSpec {
         {.name = "table: a filterable header's filter button reports its column",
          .run = detail::filterButtonReportsColumn},
         {.name = "table: a group's filter button reports the group", .run = detail::groupFilterButtonReportsGroup},
+        {.name = "a slider shows and announces its value text", .run = detail::sliderShowsAndAnnouncesValueText},
     }};
     return cases;
 }

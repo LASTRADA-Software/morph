@@ -155,6 +155,17 @@ TEST_CASE("DateTime: components past year 6053 compose without wrapping", "[date
     CHECK(last.toIso8601() == "9999-12-31T23:30:00.000Z");
 }
 
+// Mutation: add the minutes to the day before converting to milliseconds.
+TEST_CASE("DateTime: a day and the time since its midnight compose without wrapping", "[datetime]") {
+    std::chrono::sys_days const last{std::chrono::year{9999} / 12 / 31};
+    CHECK(DateTime{last, std::chrono::hours{23} + std::chrono::minutes{30}}.toIso8601() == "9999-12-31T23:30:00.000Z");
+    // A zone ahead of UTC takes the instant into the day before.
+    CHECK(DateTime{last, -std::chrono::minutes{60}}.toIso8601() == "9999-12-30T23:00:00.000Z");
+    CHECK(DateTime{std::chrono::sys_days{std::chrono::year{32767} / 12 / 31}, std::chrono::minutes{1}}
+              .value.time_since_epoch()
+              .count() == 971'890'876'860'000);
+}
+
 TEST_CASE("DateTime::ComparisonAndArithmetic", "[datetime]") {
     auto const earlier = sample();
     auto later = earlier + std::chrono::minutes{5};

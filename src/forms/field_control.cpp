@@ -64,6 +64,15 @@ struct SliderTrack {
         auto const value = along ? math::checkedAdd(minimum, *along) : along;
         return decimalText(value ? *value : minimum, places);
     }
+
+    /// The exact value @p draft holds: the one at its position, or the draft's own where it lies between positions or
+    /// off the track. A draft that is not a number reads as the value at position 0, where it is drawn.
+    [[nodiscard]] std::string valueOf(std::string_view draft) const {
+        auto const own = render::parseDecimal(trim(draft), render::NumericLocale{});
+        std::string const onTrack = valueAt(positionOf(draft));
+        return !own || own == render::parseDecimal(onTrack, render::NumericLocale{}) ? onTrack
+                                                                                     : std::string{trim(draft)};
+    }
 };
 
 /// The fraction digits canonical decimal text is written with.
@@ -342,6 +351,7 @@ ui::Node scalarControl(FormSession& session, FieldState& state) {
                 .minimum = 0,
                 .maximum = track->positions,
                 .step = 1,
+                .valueText = [field, drawn = *track] { return drawn.valueOf(field->text().get()); },
                 .onChange = [field,
                              drawn = *track](std::int64_t position) { field->text().set(drawn.valueAt(position)); },
                 .field = fieldState(field),

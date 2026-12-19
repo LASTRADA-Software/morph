@@ -448,7 +448,7 @@ modified one `+` at a cell's trailing edge, a modified row `+` in its selection 
 an open editor in its cell's slot, and reports focus leaving before the frame after the one that found it outside.
 The backend never reorders rows for a sort: it shows `setSort`, and what a click means is the lowering's |
 | `DateTimeInputWidget` | `setValue(optional<Timestamp>)` (`nullopt` or an empty `Timestamp` shows an empty field), `setCaption(label, shown)`; the calendar opens under the field, at the field's start when it fits in the window, else ending at the field's end, and always inside the window | `setOnChange(optional<Timestamp>)` (`nullopt` for a cleared field) |
-| `SliderWidget` | `setRange(minimum, maximum, step)`, `setValue` | `setOnChange(value)`, `setOnCommit(value)` (a finished move: a release after a drag, a key step, or a wheel step) |
+| `SliderWidget` | `setRange(minimum, maximum, step)`, `setValue`, `setValueText` (called only for a slider that has a value text, and on each change of it; see [A slider's value text](#a-sliders-value-text)) | `setOnChange(value)`, `setOnCommit(value)` (a finished move: a release after a drag, a key step, or a wheel step) |
 | `FilePickerWidget` | `setPath` | `setOnPicked(path)` |
 | `ColorInputWidget` | `setValue(text)` (`#rrggbb`, or empty for none), `setSwatches(swatches)` (each `{color, label}`), `setCaption(label, shown)` | `setOnChange(colour)`, `setOnCommit(colour)` (Enter or the field losing focus after an edit, or a swatch's press; it runs after `onChange` for the same colour). The hex field reads `#rrggbb` or `rrggbb` in either case (`parseHexColor`), shows the colour as `#rrggbb` in lower case and reports it; any other text reports nothing, stays in the field, and shows the message `notAColorMessage` gives ("not a colour: `#12`") under it until a colour is entered or the application sets a value. Qt Quick draws a preview square, the hex field and a row of swatch buttons, each named by its label, else its hex. The terminal draws the hex field with a `!` mark while its text is not a colour, the name of the swatch the colour matches after the text, and steps through the swatches with Up and Down |
 | `TreeWidget` (a container) | `setRows(vector<TreeRow>)` (one per child, in the children's order), `setSelected(optional<Key>)`, `setLabel`, `setMovable` | `setOnToggle(key, open)`, `setOnSelect(key)`, `setOnMove(key, target, position)`; see [Trees](#trees) |
@@ -493,6 +493,25 @@ so the initial value has one write path, before the first mount. Both are pure, 
 nothing. Every backend classes its width in units through `ui::widthClassOf(units)` (`compact` below 80, `medium` below
 108 (`kExpandedWidthUnits`), `expanded` otherwise), so the thresholds live in one place: the terminal its viewport's columns, Qt Quick its host
 item's width over `Theme.unitWidth`.
+
+### A slider's value text
+
+A slider holds an integer. Where that integer stands for something else (a position on a fractional range, an index
+into named levels), `setValueText` says what.
+
+- **Shown and announced agree.** A backend must draw the value text beside the track, and it must be the first line of
+  the slider's accessible description, before its messages and its description; the two are never different texts.
+- **It stands for the number.** A backend that draws the number (the terminal) must draw the value text in its place.
+  With no value text, or an empty one, the number is the value: the terminal draws it, Qt Quick draws the track alone,
+  and assistive technology reads the control's own numeric value.
+- **The text is the application's.** A backend never derives it from the value or changes it on a user's move: it
+  shows the text it was last told until the next one. A node binds `valueText` to what it binds `value` to, so both
+  follow in the same flush, and a refused move leaves both as they were.
+- **The number stays what is moved.** Range, step, `onChange` and `onCommit` are in the slider's integers. A toolkit
+  whose slider announces a number of its own (Qt Quick's value interface) goes on announcing it beside the text.
+- **Room.** The text never covers the track: the terminal's slider asks for a track of at least eight cells beside it,
+  and Qt Quick gives the text at most half the control, ends a longer one in an ellipsis, and keeps the room of the
+  widest text shown so far, so the track does not stretch under the pointer.
 
 ## Selection by key
 
@@ -698,7 +717,7 @@ The headless reference backend and the test double for everything above the cont
   `axis` (Scroll); `tabs`, `selected`, `barShown` (Tabs); `open`, `title`, `description` (Dialog); `active`, `label` (Busy);
   `columns` (each `label:width`, then `;align=` and `;valign=` for a place other than the default),
   `selectionMode`, `selection` (the requested keys it marks, in the order requested),
-  `rowKey`, and `rowSpans` on a row (`column:rows` pairs joined by commas in column order, as `0:2,3:2`, a span across columns as `column:rowsxcolumns`, as `0:2x3`, `none` after a call with an empty list, and absent until the first call; Table), `summary` (`true`) on a summary row, and `bands` on the table (each run `level:label|unit@first+count`, `;pinned` for a pinned run, `|unit` only with a unit); `mode`, `offset`, `value`, `pattern` (DateTimeInput); `range`, `value`
+  `rowKey`, and `rowSpans` on a row (`column:rows` pairs joined by commas in column order, as `0:2,3:2`, a span across columns as `column:rowsxcolumns`, as `0:2x3`, `none` after a call with an empty list, and absent until the first call; Table), `summary` (`true`) on a summary row, and `bands` on the table (each run `level:label|unit@first+count`, `;pinned` for a pinned run, `|unit` only with a unit); `mode`, `offset`, `value`, `pattern` (DateTimeInput); `range`, `value`, `valueText` (once told one)
   (Slider); `mode`, `path` (FilePicker); `value`, `swatches` (each `#rrggbb`, then `:label` when it has one), `caption`, `captionShown`, and `error` (the message shown, `none` after a colour replaced it, absent until the first refusal) (ColorInput); `tone`, `text`, `spans`, `actionLabel`, `dismissible` (Banner);
   `tone`, `text`, `icon`, `style`, and `removable` (the remove control's name) of a removable one (Badge); `value`, `label` (Progress); `steps`, `current` (Steps); `items`
   `captions` and `captionWidth` (KeyValue); `title`, `text`, `icon`, `actionLabel` (EmptyState); `side`, `open`, `title`, `description` (Drawer);
@@ -894,7 +913,7 @@ after it; its reading operations report what the widget shows now.
 | `backend()` | The backend under test |
 | `runtime()` | The runtime the cases' signals and mounts belong to |
 | `settle()` | Runs posted flushes and pending native events until nothing is left |
-| `textOf(widget)` | A Text's or TextInput's text, a Button's or Checkbox's label, a button-style menu's trigger label, the label of the option a Select marks (empty when it marks none), a Chart's summary |
+| `textOf(widget)` | A Text's or TextInput's text, a Button's or Checkbox's label, a button-style menu's trigger label, the label of the option a Select marks (empty when it marks none), a Slider's value text, a Chart's summary |
 | `visibleOf(widget)` | The widget's own flag as its last `setVisible` left it: a hidden ancestor, a collapsed panel or a closed dialog around it does not make it false |
 | `enabledOf(widget)` | The widget's own flag as its last `setEnabled` left it |
 | `childCount(container)` | How many children a container has |
@@ -1042,6 +1061,9 @@ Each case is named by the rule it checks:
 64. `copyText("a\tb")` answers true, and the clipboard then reads `a\tb`.
 65. Pressing the filter button of a filterable column reports that column once.
 66. Pressing a column group's filter button reports the group once.
+67. A slider whose value text is `1.0 mL` shows it, and reads it, a line feed and its description as its accessible
+    description. Both follow the text when the value changes, when the text alone changes and when Right moves the
+    slider; an error is read after the value text and before the description; only the user's move is reported.
 
 ### What the probe cannot reach
 

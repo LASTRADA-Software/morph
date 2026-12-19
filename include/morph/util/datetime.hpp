@@ -97,6 +97,16 @@ struct DateTime {
                     static_cast<std::chrono::sys_days>(std::chrono::year_month_day{year, month, day})} +
                 hour + minute + second + millisecond} {}
 
+    /// @brief Composes a UTC instant from a day and the time since its midnight.
+    ///
+    /// Adding minutes or hours to a `std::chrono::sys_days` computes in those units, which count in 32 bits on some
+    /// implementations, so the sum wraps after year 6053; this counts in milliseconds. A caller whose day is a local
+    /// one takes the zone's offset off @p sinceMidnight, which may therefore be negative or more than a day.
+    /// @param day           The day.
+    /// @param sinceMidnight The time since that day's midnight, UTC.
+    constexpr DateTime(std::chrono::sys_days day, std::chrono::milliseconds sinceMidnight) noexcept
+        : value{std::chrono::sys_time<std::chrono::milliseconds>{day} + sinceMidnight} {}
+
     /// @brief The current UTC instant, truncated to milliseconds.
     ///
     /// Consults the process-wide clock override installed via `setNowOverride`/

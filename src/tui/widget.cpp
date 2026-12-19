@@ -672,7 +672,41 @@ EventResult WidgetBase::release(::core::tui::MouseEvent const& mouse) {
     return EventResult::Handled;
 }
 
-void WidgetBase::refresh() const { _context->screen->invalidate(); }
+void WidgetBase::refresh() const {
+    _context->sizesChanged();
+    _context->screen->invalidate();
+}
+
+// The epoch is read before measuring: a change made meanwhile leaves the result unkept rather than kept stale.
+::core::tui::Size WidgetBase::naturalSize() const {
+    if (auto const epoch = _context->sizeEpoch; _natural.epoch != epoch) {
+        _natural = {.epoch = epoch, .value = measureNatural()};
+    }
+    return _natural.value;
+}
+
+int WidgetBase::contentMinimumWidth() const {
+    if (auto const epoch = _context->sizeEpoch; _contentMinimum.epoch != epoch) {
+        _contentMinimum = {.epoch = epoch, .value = measureContentMinimum()};
+    }
+    return _contentMinimum.value;
+}
+
+// A table's rows leave a lifted cell out of their height.
+void WidgetBase::setLifted(bool lifted) noexcept {
+    if (lifted != _lifted) {
+        _lifted = lifted;
+        _context->sizesChanged();
+    }
+}
+
+// A control with no label of its own draws its name.
+void WidgetBase::applyAccessibleName(std::string_view name) {
+    if (name != _accessibleName) {
+        _accessibleName = name;
+        refresh();
+    }
+}
 
 bool WidgetBase::blockedByDialog() const {
     auto* const dialog = activeDialog(*_context);

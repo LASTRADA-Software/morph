@@ -389,7 +389,11 @@ public:
     explicit ClickProbe(morph::tui::detail::Context& context) : TuiWidget{context} {
         adopt(morph::tui::detail::makeView(*this));
     }
-    [[nodiscard]] core::tui::Size naturalSize() const override { return {.width = 4, .height = 1}; }
+
+protected:
+    [[nodiscard]] core::tui::Size measureNatural() const override { return {.width = 4, .height = 1}; }
+
+public:
     [[nodiscard]] bool wantsFocus() const override { return true; }
     void click(core::tui::Point /*cell*/) override { ++_clicks; }
     [[nodiscard]] int clicks() const noexcept { return _clicks; }

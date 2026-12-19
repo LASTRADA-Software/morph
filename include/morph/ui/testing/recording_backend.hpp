@@ -1522,7 +1522,8 @@ public:
     }
 };
 
-/// @brief A fake `SliderWidget`: properties `range` (`minimum..maximum/step`), `value`.
+/// @brief A fake `SliderWidget`: properties `range` (`minimum..maximum/step`), `value`, and `valueText` once it is
+///        told one.
 class FakeSlider final : public FakeField<SliderWidget> {
 public:
     using FakeField<SliderWidget>::FakeField;
@@ -1530,6 +1531,7 @@ public:
         set("range", std::to_string(minimum) + ".." + std::to_string(maximum) + "/" + std::to_string(step));
     }
     void setValue(std::int64_t value) override { set("value", std::to_string(value)); }
+    void setValueText(std::string_view text) override { set("valueText", formatText(text)); }
     void setOnChange(std::function<void(std::int64_t)> onChange) override { callbacks().slide = std::move(onChange); }
     void setOnCommit(std::function<void(std::int64_t)> onCommit) override {
         callbacks().slideCommit = std::move(onCommit);

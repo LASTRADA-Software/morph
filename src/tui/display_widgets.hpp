@@ -33,7 +33,6 @@ public:
     void setDismissible(bool dismissible) override;
     void setOnDismiss(ui::Action onDismiss) override { _onDismiss = std::move(onDismiss); }
     void setActionStyle(ui::BannerActionStyle style, bool stretch) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override { return !_actionLabel.empty() || _dismissible; }
     [[nodiscard]] std::string probeText() const override { return _text; }
     void paint(::core::tui::Canvas& canvas) override;
@@ -42,6 +41,9 @@ public:
     void click(::core::tui::Point cell) override;
     /// Calls `onDismiss` when the banner is dismissible, as Esc does.
     void dismiss();
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     /// Where the action and the dismissal show: the action's first cell and width, or none, and the dismissal's
@@ -74,9 +76,11 @@ class ToastImpl final : public TuiWidget<ui::ToastWidget> {
 public:
     explicit ToastImpl(Context& context) : TuiWidget{context} { adopt(makeView(*this)); }
     void show(std::string_view text, ui::Tone tone) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::string probeText() const override { return _text; }
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     ui::Tone _tone = ui::Tone::Neutral;
@@ -106,10 +110,8 @@ public:
     void setShape(ui::ControlShape shape) override { static_cast<void>(shape); }
     /// Every face of a terminal is monospace, so a mono label draws nothing new.
     void setMono(bool mono) override { static_cast<void>(mono); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::string probeText() const override { return _text; }
     [[nodiscard]] bool placedAcrossColumn() const override { return true; }
-    [[nodiscard]] int contentMinimumWidth() const override { return naturalSize().width; }
     [[nodiscard]] bool wantsFocus() const override { return static_cast<bool>(_onRemove); }
     /// Whether the caption is cut with an ellipsis where the badge is narrower than its natural width, so that the
     /// closing bracket stays in its last cell; a table sets it on the badge cells it places.
@@ -118,6 +120,10 @@ public:
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
     void click(::core::tui::Point cell) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
+    [[nodiscard]] int measureContentMinimum() const override { return naturalSize().width; }
 
 private:
     [[nodiscard]] std::string caption() const;
@@ -154,7 +160,6 @@ public:
     void setSelectedRegion(std::string_view regionId) override;
     void setOnRegion(std::function<void(std::string)> onRegion) override { _onRegion = std::move(onRegion); }
     void setOnClick(ui::Action onClick) override { _onClick = std::move(onClick); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override {
         return static_cast<bool>(_onRegion) || static_cast<bool>(_onClick);
     }
@@ -163,6 +168,9 @@ public:
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
     void click(::core::tui::Point cell) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     /// The first row: what stands for the picture.
@@ -189,9 +197,11 @@ public:
     explicit ProgressImpl(Context& context) : TuiWidget{context} { adopt(makeView(*this)); }
     void setValue(std::optional<double> value) override;
     void setLabel(std::string_view label) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::string probeText() const override { return _label; }
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     std::optional<double> _value;
@@ -207,10 +217,12 @@ public:
     void setSteps(std::vector<ui::Step> const& steps) override;
     void setCurrent(std::optional<std::size_t> index) override;
     void setLabelled(bool labelled) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     /// The current step's label.
     [[nodiscard]] std::string probeText() const override;
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     std::vector<ui::Step> _steps;
@@ -230,9 +242,11 @@ class ChartImpl final : public TuiWidget<ui::ChartWidget> {
 public:
     explicit ChartImpl(Context& context) : TuiWidget{context} { adopt(makeView(*this)); }
     void setData(ui::ChartData const& data) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::string probeText() const override { return _data.summary; }
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     /// The plot area: where a value and a position land, in cells.
@@ -263,9 +277,11 @@ public:
     void setItems(std::vector<ui::KeyValueItem> const& items) override;
     void setCaptionPlacement(ui::CaptionPlacement placement) override;
     void setCaptionWidth(int units) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] std::string probeText() const override;
     void paint(::core::tui::Canvas& canvas) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     [[nodiscard]] int captionWidth() const;
@@ -285,13 +301,15 @@ public:
     void setIcon(std::string_view icon) override { _icon = std::string{icon}; }
     void setActionLabel(std::string_view label) override;
     void setOnAction(ui::Action onAction) override { _onAction = std::move(onAction); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override { return !_actionLabel.empty(); }
     [[nodiscard]] std::string probeText() const override { return _title; }
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
     void click(::core::tui::Point cell) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     [[nodiscard]] int actionRow() const;

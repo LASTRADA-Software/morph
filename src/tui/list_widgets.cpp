@@ -779,7 +779,7 @@ void MenuImpl::leave() {
     showLevel(from);
 }
 
-::core::tui::Size MenuImpl::naturalSize() const {
+::core::tui::Size MenuImpl::measureNatural() const {
     std::size_t tallest = _entries.size();
     for (auto const& entry : _entries) {
         tallest = std::max(tallest, entry.items.size());
@@ -1023,7 +1023,7 @@ std::string MenuButtonImpl::triggerText() const {
     return accessibleName().empty() ? std::string{"▾"} : accessibleName();
 }
 
-::core::tui::Size MenuButtonImpl::naturalSize() const {
+::core::tui::Size MenuButtonImpl::measureNatural() const {
     return {.width = displayWidth(triggerText()) + 2, .height = 1};
 }
 
@@ -1472,7 +1472,7 @@ std::string TabsImpl::labelText(std::size_t index) const {
     return index == _selected ? "[" + label + "]" : " " + label + " ";
 }
 
-::core::tui::Size TabsImpl::naturalSize() const {
+::core::tui::Size TabsImpl::measureNatural() const {
     int bar = 0;
     for (std::size_t index = 0; index < _labels.size(); ++index) {
         bar += displayWidth(labelText(index));

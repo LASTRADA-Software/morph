@@ -1342,6 +1342,10 @@ Widget& Mounter::mountKind(reactive::Scope& scope, Slider const& spec, Container
     widget.setOnChange(inputEvent(
         spec.onChange, controlled(scope, spec.value, [&widget](std::int64_t value) { widget.setValue(value); })));
     widget.setOnCommit(event(spec.onCommit));
+    // A slider whose number is its value is told no text.
+    if (spec.valueText.isBound() || !spec.valueText.constant().empty()) {
+        bind(scope, spec.valueText, [&widget](std::string const& text) { widget.setValueText(text); });
+    }
     return widget;
 }
 

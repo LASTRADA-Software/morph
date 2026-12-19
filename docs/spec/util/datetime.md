@@ -67,6 +67,7 @@ Unix time with leap seconds ignored.
 | default ctor | `constexpr DateTime() noexcept` | The Unix epoch (1970-01-01T00:00:00.000Z). |
 | sys_time ctor | `constexpr DateTime(sys_time<milliseconds>) noexcept` | Wraps an existing UTC instant. |
 | calendar ctor | `constexpr DateTime(std::chrono::year, std::chrono::month, std::chrono::day, std::chrono::hours, std::chrono::minutes, std::chrono::seconds, std::chrono::milliseconds = milliseconds{0}) noexcept` | Composes from calendar/clock components. Performs **no** validation (unlike `fromIso8601`): a valid `year_month_day` is a caller precondition, and out-of-range components yield an unspecified instant. |
+| day ctor | `constexpr DateTime(std::chrono::sys_days, std::chrono::milliseconds sinceMidnight) noexcept` | A day and the time since its midnight, UTC; a caller with a local day takes the zone's offset off the time, which may be negative. |
 | `now()` | `static DateTime now() noexcept` | The current UTC instant, truncated to milliseconds — or the installed override's instant, if one is active. See [The `now()` override seam](#the-now-override-seam). |
 | `fromIso8601(text)` | `static std::optional<DateTime> fromIso8601(string_view) noexcept` | Strict parser (see [Wire format](#wire-format)); returns `nullopt` when malformed. |
 
@@ -251,6 +252,12 @@ narrower than the value it carries:
   reads the negative value, and the separator lands exactly at offset 4, so it
   round-trips. A five-or-more-digit magnitude (year `10000`, year ≤ −1000)
   pushes the `-` separator past offset 4 and **fails the separator check**.
+
+**Arithmetic is in milliseconds.** `std::chrono::days`, `hours` and `minutes` may count in 32 bits (they do in the
+MSVC STL), and a sum of a `sys_days` and minutes computes in minutes, which wraps after year 6053. A day and a time
+must therefore be composed through one of `DateTime`'s constructors, never by adding hours or minutes to a
+`sys_days`, and an instant must be split into a day and a time in milliseconds, never by flooring it to minutes first.
+Both constructors compose every year −32767…32767 exactly on every platform.
 
 The consequence: **years −999…9999 round-trip.** (Year 0 is the astronomical
 year zero, emitted as `"0000"`; the Gregorian proleptic calendar `chrono`

@@ -100,7 +100,7 @@ public:
         }
         auto const action = processEvent(input);
         if (action == ::core::tui::InputFieldAction::Changed) {
-            invalidate();
+            owner().refresh();
             fields->edited();
             return EventResult::Handled;
         }
@@ -149,7 +149,7 @@ private:
             setCursor(cursorBefore);
         }
         if (action == ::core::tui::InputFieldAction::Changed) {
-            invalidate();
+            owner().refresh();
             return EventResult::Handled;
         }
         if (action == ::core::tui::InputFieldAction::Submit) {
@@ -211,15 +211,29 @@ void paintElidedField(::core::tui::InputField& field, FieldOwner const& fields, 
     }
 }
 
+namespace {
+
+/// The largest year a calendar date holds; the smallest is its negative.
+constexpr int kLastYear = static_cast<int>(std::chrono::year::max());
+
+}  // namespace
+
+// Split in milliseconds: a count of days or minutes may have 32 bits, which minutes since 1970 outgrow in year 6053
+// and days in far later ones.
 std::string formatLocal(morph::time::DateTime instant, ui::DateMode mode, int offsetMinutes) {
-    auto const local = std::chrono::floor<std::chrono::minutes>(instant.value + std::chrono::minutes{offsetMinutes});
+    using Instant = std::chrono::sys_time<std::chrono::milliseconds>;
+    auto const local = instant.value + std::chrono::minutes{offsetMinutes};
+    if (local < Instant{std::chrono::sys_days{std::chrono::year{-kLastYear} / 1 / 1}} ||
+        local >= Instant{std::chrono::sys_days{std::chrono::year{kLastYear} / 12 / 31} + std::chrono::days{1}}) {
+        return {};
+    }
     auto const days = std::chrono::floor<std::chrono::days>(local);
     std::chrono::year_month_day const date{days};
     int const year = static_cast<int>(date.year());
     auto text = std::format("{}{:04}-{:02}-{:02}", year < 0 ? "-" : "", std::abs(year),
                             static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()));
     if (mode == ui::DateMode::DateTime) {
-        std::chrono::hh_mm_ss const clock{local - days};
+        std::chrono::hh_mm_ss const clock{std::chrono::floor<std::chrono::minutes>(local - days)};
         text += std::format(" {:02}:{:02}", clock.hours().count(), clock.minutes().count());
     }
     return text;
@@ -243,7 +257,7 @@ std::optional<int> digitsValue(std::string_view text) {
 }
 
 /// The day @p text names as `formatLocal` writes it: at least four year digits, `-` before a year below zero, then
-/// `-MM-DD`; a date the calendar does not have is none.
+/// `-MM-DD`; a date the calendar does not have, or a year past the ones it holds, is none.
 std::optional<std::chrono::sys_days> parseDay(std::string_view text) {
     if (text.size() < 10 || text.at(text.size() - 3) != '-' || text.at(text.size() - 6) != '-') {
         return std::nullopt;
@@ -256,7 +270,7 @@ std::optional<std::chrono::sys_days> parseDay(std::string_view text) {
     auto const year = yearText.size() >= 4 ? digitsValue(yearText) : std::nullopt;
     auto const month = digitsValue(text.substr(text.size() - 5, 2));
     auto const day = digitsValue(text.substr(text.size() - 2));
-    if (!year || !month || !day) {
+    if (!year || *year > kLastYear || !month || !day) {
         return std::nullopt;
     }
     std::chrono::year_month_day const date{std::chrono::year{negative ? -*year : *year},
@@ -303,7 +317,7 @@ std::optional<morph::time::DateTime> parseLocal(std::string_view text, ui::DateM
     if (!day) {
         return std::nullopt;
     }
-    return morph::time::DateTime{*day + clock - std::chrono::minutes{offsetMinutes}};
+    return morph::time::DateTime{*day, clock - std::chrono::minutes{offsetMinutes}};
 }
 
 // The guard is what keeps a controlled input usable: a binding that writes back the text the user just typed must
@@ -607,7 +621,8 @@ std::optional<EventResult> DateTimeInputImpl::intercept(::core::tui::KeyEvent co
     return EventResult::Handled;
 }
 
-// An empty field steps from now; text that does not parse is left alone and marked.
+// An empty field steps from now; text that does not parse is left alone and marked. A step to a day the field
+// could write but not read back, or not write at all, does nothing: committing it would clear the field.
 void DateTimeInputImpl::step(std::chrono::minutes delta) {
     auto const text = _field->text();
     auto const current = text.empty() ? std::optional{morph::time::DateTime::now()} : instantOf(text);
@@ -616,7 +631,10 @@ void DateTimeInputImpl::step(std::chrono::minutes delta) {
         refresh();
         return;
     }
-    commit(*current + delta);
+    auto const next = *current + delta;
+    if (instantOf(shownOf(next))) {
+        commit(next);
+    }
 }
 
 // What is reported is read back from the text shown, so it is the instant the user sees: local midnight in Date

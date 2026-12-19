@@ -78,7 +78,8 @@ void paintField(::core::tui::InputField& field, FieldOwner const& fields, bool r
 void paintElidedField(::core::tui::InputField& field, FieldOwner const& fields, bool reachable,
                       ::core::tui::Canvas& canvas, bool strong, bool elidable, int reserved);
 
-/// @p instant as text in the display zone @p offsetMinutes east of UTC: `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`.
+/// @p instant as text in the display zone @p offsetMinutes east of UTC: `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`;
+/// empty for one outside the years -32767 to 32767, which no calendar date holds.
 [[nodiscard]] std::string formatLocal(morph::time::DateTime instant, ui::DateMode mode, int offsetMinutes);
 /// The instant @p text names in the display zone, or nullopt; DateTime mode accepts a space or a `T`.
 [[nodiscard]] std::optional<morph::time::DateTime> parseLocal(std::string_view text, ui::DateMode mode,

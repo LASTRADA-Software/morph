@@ -1361,6 +1361,12 @@ public:
     /// @param value The value.
     virtual void setValue(std::int64_t value) = 0;
 
+    /// @brief Sets the text that stands for the value: drawn beside the track, and the first line of the slider's
+    ///        accessible description, before its messages. The mount calls it only for a slider that has one, and
+    ///        again on each change; a user's move leaves it as it was until then. Never calls a handler.
+    /// @param text The text, UTF-8; empty shows and announces none.
+    virtual void setValueText(std::string_view text) = 0;
+
     /// @brief Sets what a user move calls, with the new value.
     /// @param onChange The handler; empty does nothing.
     virtual void setOnChange(std::function<void(std::int64_t)> onChange) = 0;

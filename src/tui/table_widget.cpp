@@ -900,7 +900,7 @@ std::vector<int> TableImpl::columnWidths(int width) const {
     return layout::planColumns(items, layout::Track{.length = std::max(0, width - gutter()), .gap = kColumnGap});
 }
 
-::core::tui::Size TableImpl::naturalSize() const {
+::core::tui::Size TableImpl::measureNatural() const {
     int width = gutter() + _totalWidth + menuRoom();
     if (!_arranged) {
         auto const widths = naturalWidths();

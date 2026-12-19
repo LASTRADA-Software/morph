@@ -338,7 +338,7 @@ void ButtonImpl::click(::core::tui::Point cell) {
     activate();
 }
 
-::core::tui::Size ButtonImpl::naturalSize() const {
+::core::tui::Size ButtonImpl::measureNatural() const {
     if (_content != nullptr) {
         ::core::tui::Size const inner = requestedSize(*_content);
         return {.width = inner.width + 1, .height = std::max(1, inner.height)};
@@ -484,7 +484,7 @@ void BusyImpl::setLabel(std::string_view label) {
     refresh();
 }
 
-::core::tui::Size BusyImpl::naturalSize() const {
+::core::tui::Size BusyImpl::measureNatural() const {
     if (!_active) {
         return {.width = 0, .height = 0};
     }
@@ -512,11 +512,29 @@ void SliderImpl::setValue(std::int64_t value) {
     refresh();
 }
 
+void SliderImpl::setValueText(std::string_view text) {
+    _valueText = text;
+    refresh();
+}
+
 void SliderImpl::setOnChange(std::function<void(std::int64_t)> onChange) { _onChange = std::move(onChange); }
 
 void SliderImpl::setOnCommit(std::function<void(std::int64_t)> onCommit) { _onCommit = std::move(onCommit); }
 
-std::string SliderImpl::probeText() const { return std::to_string(_value); }
+std::string SliderImpl::probeText() const { return _valueText.empty() ? std::to_string(_value) : _valueText; }
+
+std::string SliderImpl::accessibleDescription() const {
+    std::string const described = TuiField::accessibleDescription();
+    return _valueText.empty() || described.empty() ? _valueText + described : _valueText + "\n" + described;
+}
+
+::core::tui::Size SliderImpl::controlSize() const {
+    constexpr int kWidth = 24;
+    constexpr int kLeastTrack = 8;
+    // The track's two brackets and the space before the text.
+    constexpr int kAround = 3;
+    return {.width = std::max(kWidth, kLeastTrack + kAround + displayWidth(_valueText)), .height = 1};
+}
 
 std::int64_t SliderImpl::stepAbove() const {
     return distance(_value, _maximum) <= static_cast<std::uint64_t>(_step) ? _maximum : _value + _step;
@@ -545,8 +563,8 @@ int SliderImpl::knobCell(int cells) const {
 }
 
 void SliderImpl::paintControl(::core::tui::Canvas& canvas) {
-    auto const label = std::to_string(_value);
-    int const track = std::max(3, canvas.width() - static_cast<int>(label.size()) - 3);
+    auto const label = probeText();
+    int const track = std::max(3, canvas.width() - displayWidth(label) - 3);
     _track = track;
     int const knob = knobCell(track);
     std::string bar = "[";

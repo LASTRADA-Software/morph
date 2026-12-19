@@ -194,7 +194,6 @@ public:
     /// A bar-style menu has no trigger; the mount never calls it.
     void setTrigger(ui::MenuTrigger const& trigger) override;
     void setOnActivate(std::function<void(std::vector<std::size_t>)> onActivate) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
     /// The label of the highlighted entry.
     [[nodiscard]] std::string probeText() const override;
@@ -205,6 +204,9 @@ public:
     [[nodiscard]] std::vector<std::size_t> const& level() const noexcept { return _path; }
     /// Highlights the entry at @p index of the level shown, when there is one.
     void highlight(std::size_t index);
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     [[nodiscard]] std::optional<::core::tui::EventResult> listKey(::core::tui::KeyEvent const& key) override;
@@ -244,7 +246,6 @@ public:
     void setItems(std::vector<ui::MenuEntry> const& entries) override;
     void setTrigger(ui::MenuTrigger const& trigger) override;
     void setOnActivate(std::function<void(std::vector<std::size_t>)> onActivate) override;
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     [[nodiscard]] bool wantsFocus() const override { return true; }
     /// The trigger's label.
     [[nodiscard]] std::string probeText() const override { return _trigger.label; }
@@ -257,6 +258,9 @@ public:
     [[nodiscard]] bool isOpen() const noexcept { return _open; }
     /// The path of the level the list shows, an index per level from the top; empty at the top.
     [[nodiscard]] std::vector<std::size_t> const& level() const noexcept { return _path; }
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     class Popup;
@@ -378,7 +382,6 @@ public:
     void setPageInset(int inset) override;
     /// The terminal draws nothing for a surface: the strip's surface is not inverted.
     void setStripSurface(std::string_view surface) override { static_cast<void>(surface); }
-    [[nodiscard]] ::core::tui::Size naturalSize() const override;
     /// Each page pads its own content by the page inset's columns and rows.
     [[nodiscard]] ::core::tui::Size pageInsets() const override {
         return {.width = _pageColumns, .height = _pageRows};
@@ -391,6 +394,9 @@ public:
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void click(::core::tui::Point cell) override;
+
+protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
     [[nodiscard]] std::string labelText(std::size_t index) const;

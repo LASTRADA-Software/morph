@@ -451,7 +451,11 @@ public:
     CursorProbe(morph::tui::detail::Context& context, core::tui::Point cell) : TuiWidget{context}, _cell{cell} {
         adopt(morph::tui::detail::makeView(*this));
     }
-    [[nodiscard]] core::tui::Size naturalSize() const override { return {.width = 4, .height = 4}; }
+
+protected:
+    [[nodiscard]] core::tui::Size measureNatural() const override { return {.width = 4, .height = 4}; }
+
+public:
     void paint(core::tui::Canvas& canvas) override {
         canvas.putString(0, 0, "top", canvas.theme().textNormal);
         canvas.setCursor(_cell.y, _cell.x);

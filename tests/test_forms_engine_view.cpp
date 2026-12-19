@@ -620,6 +620,52 @@ TEST_CASE("formView: an inline cell under an override draws the help in a row of
     CHECK(mounted.backend.prop(help.at(1), "role") == "Muted");
 }
 
+// Mutation: pass the position (the text reads `2`), or the value at the position for a draft off it (`1.3` reads
+// `1.5`).
+TEST_CASE("formView: a fractional slider's value text is the exact value the draft holds", "[forms-engine][view]") {
+    constexpr std::string_view kSchema = R"({"properties":{
+      "ratio":{"type":["number","null"],"x-widget":"slider","x-min":0.5,"x-max":2.5,"x-step":0.5,"x-order":0},
+      "offset":{"type":["number","null"],"x-widget":"slider","x-min":-1,"x-max":1,"x-step":0.25,"x-order":1},
+      "level":{"type":["integer","null"],"x-widget":"slider","x-min":-4,"x-max":10,"x-step":2,"x-order":2}}})";
+    Mounted mounted{kSchema};
+    int const ratio = mounted.widget("Slider", "field_ratio");
+    auto const shown = [&mounted](int slider) {
+        mounted.harness.settle();
+        return mounted.backend.prop(slider, "valueText");
+    };
+    auto const load = [&mounted](std::string_view field, std::string text) {
+        mounted.form->field(field).text().set(std::move(text));
+    };
+    // Blank, it is drawn at position 0.
+    CHECK(shown(ratio) == "0.5");
+    mounted.backend.slide(ratio, 2);
+    CHECK(shown(ratio) == "1.5");
+    load("ratio", "2.0");
+    CHECK(shown(ratio) == "2.0");
+    load("ratio", "2");
+    CHECK(shown(ratio) == "2.0");
+    // Between positions and off the track, the text is the draft's own number, which the form submits.
+    load("ratio", "1.3");
+    CHECK(shown(ratio) == "1.3");
+    CHECK(mounted.backend.prop(ratio, "value") == "2");
+    CHECK(mounted.form->body() == R"({"ratio":1.3})");
+    load("ratio", "9");
+    CHECK(shown(ratio) == "9");
+    load("ratio", "no number");
+    CHECK(shown(ratio) == "0.5");
+    load("ratio", "");
+    CHECK(shown(ratio) == "0.5");
+
+    int const offset = mounted.widget("Slider", "field_offset");
+    mounted.backend.slide(offset, 1);
+    CHECK(shown(offset) == "-0.75");
+    mounted.backend.slide(offset, 4);
+    CHECK(shown(offset) == "0.00");
+
+    // A track of integers is drawn over its own values, so it is told no text.
+    CHECK(shown(mounted.widget("Slider", "field_level")).empty());
+}
+
 // A fractional track is drawn as its positions, min + i * step, because a slider control holds integers: the control
 // moves over 0..N and the draft is the exact value at the position. An integer track is drawn over its own values.
 TEST_CASE("formView: a fractional slider moves over its track's positions and writes the exact value",

@@ -188,14 +188,20 @@ public:
         if (kind == "Steps") {
             return currentStepLabel(widgetId);
         }
+        if (kind == "Slider") {
+            return unescape(_backend.prop(widgetId, "valueText"));
+        }
         return unescape(
             _backend.prop(widgetId, kind == "Button" || kind == "Checkbox" || kind == "Menu" ? "label" : "text"));
     }
-    // A field's messages, then its description, as assistive technology would read them.
+    // A slider's value text, a field's messages, then its description, as assistive technology would read them.
     [[nodiscard]] std::optional<std::string> descriptionOf(ui::Widget const& widget) override {
         int const widgetId = _backend.idOf(widget);
         // A field's messages, then its description; an overlay has only its description.
         std::vector<std::string> lines;
+        if (std::string const value = unescape(_backend.prop(widgetId, "valueText")); !value.empty()) {
+            lines.push_back(value);
+        }
         for (std::string const& error : listItems(_backend.prop(widgetId, "errors"))) {
             lines.push_back(unescape(error));
         }
@@ -363,9 +369,16 @@ public:
         return rows;
     }
     void press(ui::Widget& focused, std::string_view chord) override {
-        if (_fault != Fault::DeadInput) {
-            static_cast<void>(_backend.press(_backend.idOf(focused), std::string{chord}));
+        if (_fault == Fault::DeadInput) {
+            return;
         }
+        int const widgetId = _backend.idOf(focused);
+        // A recorded slider is moved to a value rather than by its keys.
+        if (chord == "Right" && _backend.kindOf(widgetId) == "Slider") {
+            _backend.slide(widgetId, std::stoll(_backend.prop(widgetId, "value")) + 1);
+            return;
+        }
+        static_cast<void>(_backend.press(widgetId, std::string{chord}));
     }
     [[nodiscard]] bool hasFocus(ui::Widget const& widget) override {
         return _backend.focused() == _backend.idOf(widget);

@@ -8,6 +8,7 @@
 #include <core/tui/Rect.hpp>
 #include <core/tui/Tooltip.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <morph/ui/backend.hpp>
@@ -63,7 +64,7 @@ public:
     /// cell's view is then a child of the table's, placed by the table, and its row neither places it nor counts it in
     /// its height.
     [[nodiscard]] bool lifted() const noexcept { return _lifted; }
-    void setLifted(bool lifted) noexcept { _lifted = lifted; }
+    void setLifted(bool lifted) noexcept;
     /// Whether a table hides this cell because a spanning cell above covers it.
     [[nodiscard]] bool spanCovered() const noexcept { return _spanCovered; }
     void setSpanCovered(bool covered) noexcept { _spanCovered = covered; }
@@ -97,7 +98,7 @@ public:
 
     /// Keeps the name, role and test id. A terminal has no assistive technology to tell them to; the test id is how
     /// a probe finds the widget.
-    void applyAccessibleName(std::string_view name) { _accessibleName = name; }
+    void applyAccessibleName(std::string_view name);
     void applyAccessibleRole(std::string_view role) { _accessibleRole = role; }
     void applyTestId(std::string_view testId);
     [[nodiscard]] std::string const& accessibleName() const noexcept { return _accessibleName; }
@@ -155,7 +156,11 @@ public:
     [[nodiscard]] virtual bool readOnly() const { return false; }
 
     /// The size this widget asks for, in cells.
-    [[nodiscard]] virtual ::core::tui::Size naturalSize() const = 0;
+    ///
+    /// Measured at most once between two changes: the result is kept until `Context::sizesChanged`, so a frame nothing
+    /// changed for measures nothing. Any widget's change drops every widget's measure, since a container's size is
+    /// made of its children's and some sizes reach outside the tree above them (a table's spans, a toggled panel).
+    [[nodiscard]] ::core::tui::Size naturalSize() const;
     /// Whether keyboard focus may land here (and, while actionable, does).
     [[nodiscard]] virtual bool wantsFocus() const { return false; }
     /// Whether this is a holder: a stack transparent to `bleed`, which its container lays out over the span its
@@ -169,8 +174,8 @@ public:
     [[nodiscard]] virtual bool expandsByDefault() const { return false; }
     /// The least width a stack gives this widget along a row, or across a column, even where it asked for less: a
     /// badge's natural width, so its closing bracket is never cut; a stack or panel holding one, the room that
-    /// content needs. Zero for every widget that takes its own overflow.
-    [[nodiscard]] virtual int contentMinimumWidth() const { return 0; }
+    /// content needs. Zero for every widget that takes its own overflow. Kept as `naturalSize` is.
+    [[nodiscard]] int contentMinimumWidth() const;
     /// Whether a table column places this widget at its natural width (a text, a badge, a check box, a push
     /// button) rather than filling the column with it.
     [[nodiscard]] virtual bool placedAcrossColumn() const { return false; }
@@ -241,10 +246,16 @@ public:
     [[nodiscard]] bool blockedByDialog() const;
     [[nodiscard]] bool focusable() const { return wantsFocus() && actionable(); }
     [[nodiscard]] bool hasFocus() const noexcept { return _view != nullptr && _view->focused(); }
-    /// Asks the screen for a full repaint on the next draw.
+    /// Asks the screen for a full repaint on the next draw, and drops every kept measure.
     void refresh() const;
 
 protected:
+    /// Works out `naturalSize`. Everything it reads that can change must end in `refresh` or `Context::sizesChanged`
+    /// when it does: what the widget was told, its children, and what its last drawing recorded (a wrapping row's
+    /// width). It never reads the animation frame, the focus or the viewport, which change with no such call.
+    [[nodiscard]] virtual ::core::tui::Size measureNatural() const = 0;
+    /// Works out `contentMinimumWidth`, under the same rule.
+    [[nodiscard]] virtual int measureContentMinimum() const { return 0; }
     /// Takes ownership of the widget's view and registers it; returns it typed.
     template <class ViewType>
     ViewType& adopt(std::unique_ptr<ViewType> view) {
@@ -290,6 +301,14 @@ private:
     std::vector<std::string> _chords;
     std::function<void(std::string)> _onChord;
     ::core::tui::Point _drawShift{};
+    /// A measure and the `Context::sizeEpoch` it was taken at.
+    template <class Value>
+    struct Kept {
+        std::uint64_t epoch = 0;
+        Value value{};
+    };
+    mutable Kept<::core::tui::Size> _natural;
+    mutable Kept<int> _contentMinimum;
     std::unique_ptr<::core::tui::Component> _view;
 };
 
@@ -509,16 +528,6 @@ public:
         }
         return text;
     }
-    [[nodiscard]] ::core::tui::Size naturalSize() const final {
-        ::core::tui::Size size = controlSize();
-        if (!_description.empty()) {
-            for (auto const line : splitLines(_description)) {
-                size.width = std::max(size.width, displayWidth(line));
-                ++size.height;
-            }
-        }
-        return size;
-    }
     void paint(::core::tui::Canvas& canvas) final {
         int const rows = descriptionRows();
         auto control =
@@ -534,6 +543,16 @@ public:
     }
 
 protected:
+    [[nodiscard]] ::core::tui::Size measureNatural() const final {
+        ::core::tui::Size size = controlSize();
+        if (!_description.empty()) {
+            for (auto const line : splitLines(_description)) {
+                size.width = std::max(size.width, displayWidth(line));
+                ++size.height;
+            }
+        }
+        return size;
+    }
     /// The size of the control the kind draws, its caption included, without the description.
     [[nodiscard]] virtual ::core::tui::Size controlSize() const = 0;
     /// Draws the control, its caption included, on the canvas left above the description.
@@ -630,6 +649,7 @@ public:
 struct CellPlace {
     ui::Align across = ui::Align::Start;  ///< Start, Center or End; Stretch reads as Start.
     ui::Align down = ui::Align::Center;   ///< Start, Center or End; Stretch fills the row's height.
+    [[nodiscard]] friend bool operator==(CellPlace const&, CellPlace const&) = default;
 };
 
 /// Where a table cell is drawn in its row when the table places each cell by its column: from @p x, @p width cells.
@@ -637,6 +657,7 @@ struct CellSlot {
     int x = 0;        ///< The slot's start, from the row's start.
     int width = 0;    ///< The cells it takes; 0 gives the child no area.
     CellPlace place;  ///< Where the cell sits in the slot.
+    [[nodiscard]] friend bool operator==(CellSlot const&, CellSlot const&) = default;
 };
 
 /// How `arrangeStack` places children.
