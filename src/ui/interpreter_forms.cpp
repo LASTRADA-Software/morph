@@ -143,7 +143,7 @@ void ScreenCore::wireForm(ElementState& element) {
                 bool const same = !followed->loaded || (key && current == followed->key);
                 followed->loaded = true;
                 followed->key = current;
-                std::string const json = glz::write_json(valueToJson(value)).value_or(std::string{});
+                std::string const json = canonicalJson(value);
                 if (same) {
                     form->refill(json);
                 } else {
@@ -387,7 +387,7 @@ void ScreenCore::gridParts(DocNode const& part, LowerCtx const& ctx, forms::Fiel
                 }
                 std::vector<std::string> kept;
                 for (Value const& item : *items) {
-                    kept.push_back(glz::write_json(valueToJson(item)).value_or(std::string{}));
+                    kept.push_back(canonicalJson(item));
                 }
                 return kept;
             };

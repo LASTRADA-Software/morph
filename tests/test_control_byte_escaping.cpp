@@ -186,6 +186,25 @@ std::string readString(std::string const& json) {
 
 }  // namespace
 
+// A value whose glaze writer always fails, as a custom writer does for a value it cannot represent. External linkage,
+// so the specialization below can name it.
+struct UnwritableJson {};
+
+template <>
+struct glz::to<glz::JSON, UnwritableJson> {
+    template <auto Opts>
+    static void op(auto&& /*value*/, glz::is_context auto&& ctx, auto&&... /*args*/) {
+        ctx.error = glz::error_code::syntax_error;
+    }
+};
+
+// Mutation: return the text whatever glaze reported in `json::write` (the call has a value).
+TEST_CASE("json::write reports the writer's error instead of text", "[control_byte_escaping][json_write]") {
+    auto const written = morph::json::write(UnwritableJson{});
+    REQUIRE_FALSE(written.has_value());
+    CHECK(written.error().ec == glz::error_code::syntax_error);
+}
+
 // Mutation: write the body with glz::write_json in `wire::makeEvent` (the topic does not read back).
 TEST_CASE("wire::makeEvent escapes a control byte in the topic so the body reads back",
           "[control_byte_escaping][wire]") {

@@ -11,6 +11,7 @@
 #include <exception>
 #include <expected>
 #include <functional>
+#include <map>
 #include <memory>
 #include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
@@ -1004,4 +1005,15 @@ TEST_CASE("interpreter: a switch case and a default take the gap of the vertical
             R"({ "kind": "switch", "on": 1, "cases": [{ "when": 1, "children": [)" + inner + "] }] }";
         CHECK(gapsOf(column(outer)) == Gaps{"gap=1"});
     }
+}
+
+// Mutation: write with glz::write_json in `ui::detail::canonicalJson` (the text does not read back).
+TEST_CASE("interpreter: canonicalJson escapes a control byte so the text reads back",
+          "[ui][interpreter][control_byte_escaping]") {
+    std::string const name{"line\vbreak"};
+    std::string const text = ui::detail::canonicalJson(Value{ValueRecord{{"name", Value{name}}}});
+    CHECK_FALSE(text.contains('\v'));
+    std::map<std::string, std::string> back;
+    REQUIRE_FALSE(glz::read_json(back, text));
+    CHECK(back["name"] == name);
 }

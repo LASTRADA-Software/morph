@@ -24,6 +24,7 @@
 #include <morph/core/remote.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/session/session.hpp>
+#include <morph/util/json_write.hpp>
 #include <mutex>
 #include <optional>
 #include <semaphore>
@@ -2130,4 +2131,22 @@ TEST_CASE("a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer
     CHECK(inProgressWhenReset == 0);
     CHECK(pool.postsAfterEnd() == 0);
     timedNextMs().store(0);
+}
+
+// Mutation: write the watch reply with glz::write_json in `RemoteServer` (the reply does not read back).
+TEST_CASE("a_refused_record_name_with_a_control_byte_reads_back_in_the_watch_reply",
+          "[push][watch][control_byte_escaping]") {
+    Rig const rig;
+    auto const cid = rig.server->openConnection();
+    std::string const name{"T_No\vSuchRow"};
+    ::morph::wire::Envelope env;
+    env.kind = std::string{::morph::wire::kWatchKind};
+    env.callId = 7;
+    env.session.token = "alice";
+    env.body = ::morph::json::write(records({name})).value_or(std::string{});
+    auto const reply = ::morph::wire::decode(rig.server->handleInline(::morph::wire::encode(env), cid));
+    REQUIRE(reply.kind == "ok");
+    auto const parsed = ::morph::wire::readWatchReply(reply.body);
+    REQUIRE(parsed);
+    CHECK(parsed->refusedRecords == std::vector<std::string>{name});
 }

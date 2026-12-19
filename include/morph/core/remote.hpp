@@ -34,6 +34,7 @@
 #include "../session/session.hpp"
 #include "../table/runtime.hpp"
 #include "../util/datetime.hpp"
+#include "../util/json_write.hpp"
 #include "changes.hpp"
 #include "completion.hpp"
 #include "connection_writer.hpp"
@@ -1756,9 +1757,8 @@ private:
     /// @param body The changes.
     /// @return The envelope.
     [[nodiscard]] static std::string changesEnvelope(::morph::wire::ChangesBody const& body) {
-        std::string payload;
-        (void)glz::write_json(body, payload);
-        return ::morph::wire::encode(::morph::wire::makeEvent(::morph::wire::kChangesTopic, std::move(payload)));
+        return ::morph::wire::encode(::morph::wire::makeEvent(::morph::wire::kChangesTopic,
+                                                              ::morph::json::write(body).value_or(std::string{})));
     }
 
     /// @brief Body of `post`. On the server strand.
@@ -1886,9 +1886,8 @@ private:
             std::ranges::move(overCap.refusedRecords, std::back_inserter(refused.refusedRecords));
             std::ranges::move(overCap.refusedInstances, std::back_inserter(refused.refusedInstances));
         }
-        std::string json;
-        (void)glz::write_json(refused, json);
-        reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, std::move(json))));
+        reply(::morph::wire::encode(
+            ::morph::wire::makeOk(env.callId, ::morph::json::write(refused).value_or(std::string{}))));
     }
 
     /// @brief Answers an admission question through the watch table's cache.
@@ -2446,9 +2445,8 @@ private:
     /// @param env   Decoded request; uses `typeId` and `callId`.
     /// @param reply Reply sink; always invoked exactly once.
     void handleInstances(const ::morph::wire::Envelope& env, const std::function<void(std::string)>& reply) {
-        std::string body;
-        (void)glz::write_json(_instances.keysOfType(env.typeId), body);
-        reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, std::move(body))));
+        reply(::morph::wire::encode(::morph::wire::makeOk(
+            env.callId, ::morph::json::write(_instances.keysOfType(env.typeId)).value_or(std::string{}))));
     }
 
     /// @brief Replies to an envelope that did not decode, and logs it. On the
@@ -2753,11 +2751,12 @@ private:
                 if (env.protocolVersion < minV || env.protocolVersion > maxV) {
                     reply(::morph::wire::encode(::morph::wire::makeErr("protocol version unsupported", env.callId)));
                 } else {
-                    std::string body;
-                    (void)glz::write_json(
-                        ::morph::wire::ProtocolRange{
-                            .min = minV, .max = maxV, .capabilities = {std::string{::morph::wire::kCapabilityCancel}}},
-                        body);
+                    std::string body =
+                        ::morph::json::write(::morph::wire::ProtocolRange{
+                                                 .min = minV,
+                                                 .max = maxV,
+                                                 .capabilities = {std::string{::morph::wire::kCapabilityCancel}}})
+                            .value_or(std::string{});
                     reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, std::move(body))));
                 }
             } else if (env.kind == ::morph::wire::kWatchKind || env.kind == ::morph::wire::kUnwatchKind) {
@@ -3494,7 +3493,7 @@ public:
         // Not covered by this file's own test suite: `_server` here is always
         // the same in-process `RemoteServer` this backend was constructed
         // against, and `handleInstances` (this file, above) only ever builds
-        // `reply.body` via `glz::write_json` of a `std::vector<std::string>`
+        // `reply.body` via `morph::json::write` of a `std::vector<std::string>`
         // populated straight from the instance directory's own keys -- themselves
         // `env.primary` values that already round-tripped through a
         // successful envelope decode, so they are valid UTF-8 by
