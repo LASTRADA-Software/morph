@@ -46,7 +46,7 @@ var searchData=
   ['bars_43',['Bars',['../d1/dc0/author_8hpp.html#a2ac4e466cceaf8b9536e8513cd8567c0a226bea4d132b81f15f1bda87c76c6706',1,'Barsmorph::ui::author'],['../d8/d11/view_8hpp.html#a00a2e35be6f5788bcc5e5599c9656a12a226bea4d132b81f15f1bda87c76c6706',1,'Barsmorph::ui']]],
   ['barslot_44',['barSlot',['../dd/dcc/structmorph_1_1ui_1_1ChartData.html#a1678029565e58abd038c47ed163c97eb',1,'morph::ui::ChartData']]],
   ['base_45',['Base',['../d1/d58/structmorph_1_1units_1_1NamedQuantity.html#af067a9bec5485a0e395856980ee0f598',1,'morph::units::NamedQuantity']]],
-  ['base_46',['base',['../d9/dcc/structmorph_1_1ui_1_1ThemeIndex.html#a387ba03b46b1f0271c6a5118ac108c5e',1,'morph::ui::ThemeIndex']]],
+  ['base_46',['base',['../d9/dcc/structmorph_1_1ui_1_1ThemeIndex.html#a387ba03b46b1f0271c6a5118ac108c5e',1,'morph::ui::ThemeIndex::base'],['../d4/d78/classmorph_1_1reactive_1_1detail_1_1TrackingFrame.html#a7a98f1631ab047d42900c948aa0a5fe9',1,'morph::reactive::detail::TrackingFrame::base()']]],
   ['base64_2ehpp_47',['base64.hpp',['../d1/da6/base64_8hpp.html',1,'']]],
   ['base64decode_48',['base64Decode',['../d1/da6/base64_8hpp.html#af546e71db9c60901f49cb90396e6a932',1,'morph::ui::detail']]],
   ['base64encode_49',['base64Encode',['../d1/da6/base64_8hpp.html#aefb5558c98d850c2927b91fb8a5a5b5a',1,'morph::ui::detail']]],

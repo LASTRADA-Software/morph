@@ -25,6 +25,7 @@ var namespaces_dup =
           [ "FlushBounds", "d3/d22/structmorph_1_1reactive_1_1detail_1_1FlushBounds.html", "d3/d22/structmorph_1_1reactive_1_1detail_1_1FlushBounds" ],
           [ "Node", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node" ],
           [ "RuntimeCore", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore" ],
+          [ "TrackedRead", "d9/dc5/structmorph_1_1reactive_1_1detail_1_1TrackedRead.html", "d9/dc5/structmorph_1_1reactive_1_1detail_1_1TrackedRead" ],
           [ "TrackingFrame", "d4/d78/classmorph_1_1reactive_1_1detail_1_1TrackingFrame.html", "d4/d78/classmorph_1_1reactive_1_1detail_1_1TrackingFrame" ],
           [ "UpdateCoversAll", "d1/db6/structmorph_1_1reactive_1_1detail_1_1UpdateCoversAll.html", null ],
           [ "UpdateCoversAll&lt; Update, ViewState, std::variant&lt; Alts... &gt; &gt;", "d6/d8c/structmorph_1_1reactive_1_1detail_1_1UpdateCoversAll_3_01Update_00_01ViewState_00_01std_1_1variant_3_01Alts_8_8_8_01_4_01_4.html", null ],
@@ -37,7 +38,6 @@ var namespaces_dup =
             [ "Dirty", "d9/de9/graph_8hpp.html#acbe9ee40590fbc2c7d377c3fe7937067a99feffc57dae9a01652065178fae5b19", null ]
           ] ],
           [ "checkHandlerExecutor", "dc/dfd/control_8hpp.html#acbc35d399786d13827cca34ec1de8f78", null ],
-          [ "runsLater", "d9/de9/graph_8hpp.html#ad6d4df10d406a62bc6d12bb310b0973a", null ],
           [ "kDefaultMaxEffectRunsPerFlush", "d9/de9/graph_8hpp.html#ab890fc2344753d11008b888473cfb6dc", null ],
           [ "kDefaultMaxThrowReposts", "d9/de9/graph_8hpp.html#ac942662b11422f43b1d9daa4d593abc3", null ],
           [ "kRecentMisuses", "d9/de9/graph_8hpp.html#a365428dd69063eae903b8c358eb36e88", null ]

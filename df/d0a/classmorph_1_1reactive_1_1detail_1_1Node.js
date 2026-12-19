@@ -15,6 +15,6 @@ var classmorph_1_1reactive_1_1detail_1_1Node =
     [ "forceDirty", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a850e7972bb6f6bd5829d724657c7a5ed", null ],
     [ "isPulling", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a86a9841fa1909b01f40b8bf3ff3144b8", null ],
     [ "markObserversStale", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#abd5f025f47d90e05537da12f08743f98", null ],
-    [ "adoptSources", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#ae0824c3815d577c3250542fe3116b38b", null ],
-    [ "mergeSources", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#abd38c2fe1792db24fe0c9f3be412aa64", null ]
+    [ "adoptSources", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#a35cc93b823776cbbedc43ca322b906d6", null ],
+    [ "mergeSources", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html#ae3c5aa11a078cb42bb8aa8f4e60b4ebd", null ]
 ];

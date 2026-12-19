@@ -1,5 +1,16 @@
 var NAVTREEINDEX26 =
 {
+"d6/d50/structmorph_1_1ui_1_1PageGeometry.html#ab22386ab45c1895a5d161bb6123462ce":[1,0,0,1,297,4],
+"d6/d50/structmorph_1_1ui_1_1PageGeometry.html#ab22386ab45c1895a5d161bb6123462ce":[3,0,0,29,298,4],
+"d6/d50/structmorph_1_1ui_1_1PageGeometry.html#afa161b45bda54298791f964972e5975a":[1,0,0,1,297,0],
+"d6/d50/structmorph_1_1ui_1_1PageGeometry.html#afa161b45bda54298791f964972e5975a":[3,0,0,29,298,0],
+"d6/d50/structmorph_1_1ui_1_1PrefStored.html":[1,0,0,1,320],
+"d6/d50/structmorph_1_1ui_1_1PrefStored.html":[3,0,0,29,321],
+"d6/d50/structmorph_1_1ui_1_1PrefStored.html#ac4bccfa5f8ca7cfed9c4b7bba6332ab1":[1,0,0,1,320,0],
+"d6/d50/structmorph_1_1ui_1_1PrefStored.html#ac4bccfa5f8ca7cfed9c4b7bba6332ab1":[3,0,0,29,321,0],
+"d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html":[3,0,0,25,0,2],
+"d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#a100a30972fd86135c703231b0d4ea0f1":[3,0,0,25,0,2,0],
+"d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#a6b23d53ebe44ec056d58bf77c30c6682":[3,0,0,25,0,2,2],
 "d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#ac038ddbb5f8d042035148defdf921d83":[3,0,0,25,0,2,5],
 "d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#ac155fc406f6d776de079288a8bea82ea":[3,0,0,25,0,2,1],
 "d6/d53/classmorph_1_1table_1_1detail_1_1CellCursor.html#adf4b5d3bcb6bf0e5440125ebd5cf4f5b":[3,0,0,25,0,2,4],
@@ -238,16 +249,5 @@ var NAVTREEINDEX26 =
 "d6/d77/classmorph_1_1ui_1_1Workspace.html#a587dff86a721be64596642d75484ef13":[1,0,0,1,526,16],
 "d6/d77/classmorph_1_1ui_1_1Workspace.html#a587dff86a721be64596642d75484ef13":[3,0,0,29,527,16],
 "d6/d77/classmorph_1_1ui_1_1Workspace.html#a5d77ac885f19e43986785df74f8bf255":[1,0,0,1,526,1],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a5d77ac885f19e43986785df74f8bf255":[3,0,0,29,527,1],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a5f8c8d3679a1ea7a1b8cb624eafd01a8":[1,0,0,1,526,31],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a5f8c8d3679a1ea7a1b8cb624eafd01a8":[3,0,0,29,527,31],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a6af0c6bc02f87671cfc40615d3cc6acb":[1,0,0,1,526,8],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a6af0c6bc02f87671cfc40615d3cc6acb":[3,0,0,29,527,8],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a743f6e9f8c00082f7da4847f32be84f9":[1,0,0,1,526,7],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a743f6e9f8c00082f7da4847f32be84f9":[3,0,0,29,527,7],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a75135439bb1348f256e6f7f06cafb725":[1,0,0,1,526,5],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a75135439bb1348f256e6f7f06cafb725":[3,0,0,29,527,5],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a7611398d3d5f52041ebb516038d673e7":[1,0,0,1,526,11],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a7611398d3d5f52041ebb516038d673e7":[3,0,0,29,527,11],
-"d6/d77/classmorph_1_1ui_1_1Workspace.html#a7e33472efabd86a9aa0c10513b0c8218":[1,0,0,1,526,3]
+"d6/d77/classmorph_1_1ui_1_1Workspace.html#a5d77ac885f19e43986785df74f8bf255":[3,0,0,29,527,1]
 };

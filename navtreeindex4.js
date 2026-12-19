@@ -248,6 +248,6 @@ var NAVTREEINDEX4 =
 "d1/d3e/owner__probe_8hpp_source.html":[4,0,0,1,0,6],
 "d1/d3e/structmorph_1_1ui_1_1ResetColumns.html":[1,0,0,1,337],
 "d1/d3e/structmorph_1_1ui_1_1ResetColumns.html":[3,0,0,29,338],
-"d1/d44/structmorph_1_1table_1_1FitReport.html":[3,0,0,25,44],
-"d1/d44/structmorph_1_1table_1_1FitReport.html#a8d47fde4c9f19f016bda5d6863f40a60":[3,0,0,25,44,0]
+"d1/d44/structmorph_1_1table_1_1FitReport.html":[3,0,0,25,45],
+"d1/d44/structmorph_1_1table_1_1FitReport.html#a8d47fde4c9f19f016bda5d6863f40a60":[3,0,0,25,45,0]
 };

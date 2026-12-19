@@ -23,6 +23,7 @@ var classmorph_1_1reactive_1_1detail_1_1RuntimeCore =
     [ "forget", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#a7daf158c65dfc0fc378bad8cdca03bf8", null ],
     [ "tracking", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#a31cddde50e375c112532542fb09fffea", null ],
     [ "setTracking", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#ad82e2b1ae9eb23f7fb903f3e091b73e9", null ],
+    [ "reads", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#ab78dc8d66e593f52d3b7a37d7ef3c12b", null ],
     [ "isComputing", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#aa2503f046d2a21fc4723b5c077948d2e", null ],
     [ "enterComputed", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#aa3696dc7bf4535de75da02ce96a9d604", null ],
     [ "leaveComputed", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html#abfc48c6677c15d1586bb1b603ccf7543", null ],

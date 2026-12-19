@@ -136,8 +136,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a7da4c8f27978c2d31b8f116826a7c258"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html" title="The services an engine sorts and filters with. A null member is replaced by its default.">Services</a> for this job alone (<span class="tt"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html#a5888b4d3798eceee3def77bff5702aa7" title="The services one task uses: collator and parser cloned when they are not safe to share,...">Services::forTask</a></span>).  <br /></td></tr>
 <tr class="memitem:afc6c014aa82a62982a562eee22ea88bc" id="r_afc6c014aa82a62982a562eee22ea88bc"><td class="memItemLeft">std::vector&lt; std::shared_ptr&lt; <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const  &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afc6c014aa82a62982a562eee22ea88bc">keys</a></td></tr>
 <tr class="memdesc:afc6c014aa82a62982a562eee22ea88bc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Key columns by column index; null when not built.  <br /></td></tr>
-<tr class="memitem:a64765c9f893726cb4c12f74f2d6717b1" id="r_a64765c9f893726cb4c12f74f2d6717b1"><td class="memItemLeft">std::vector&lt; std::size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a64765c9f893726cb4c12f74f2d6717b1">needed</a></td></tr>
-<tr class="memdesc:a64765c9f893726cb4c12f74f2d6717b1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Columns whose keys the job needs.  <br /></td></tr>
+<tr class="memitem:a22f1fd3deb57a8602e60abe6e3c97590" id="r_a22f1fd3deb57a8602e60abe6e3c97590"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../df/dec/structmorph_1_1table_1_1ColumnKeys.html">ColumnKeys</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a22f1fd3deb57a8602e60abe6e3c97590">needed</a></td></tr>
+<tr class="memdesc:a22f1fd3deb57a8602e60abe6e3c97590"><td class="mdescLeft">&#160;</td><td class="mdescRight">The keys the job needs.  <br /></td></tr>
 <tr class="memitem:afa909f58e078060099436e4413402662" id="r_afa909f58e078060099436e4413402662"><td class="memItemLeft"><a class="el" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a>&#160;</td><td class="memItemRight"><a class="el" href="#afa909f58e078060099436e4413402662">sort</a></td></tr>
 <tr class="memdesc:afa909f58e078060099436e4413402662"><td class="mdescLeft">&#160;</td><td class="mdescRight">The sort chain.  <br /></td></tr>
 <tr class="memitem:afbb477f3c7671629c0c7666a7e3295d8" id="r_afbb477f3c7671629c0c7666a7e3295d8"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="../../d8/d8b/classmorph_1_1table_1_1CompiledFilter.html">CompiledFilter</a> const  &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afbb477f3c7671629c0c7666a7e3295d8">filter</a></td></tr>
@@ -151,7 +151,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a00524fe431bd2d12bff902a3b3efc51d" id="r_a00524fe431bd2d12bff902a3b3efc51d"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a00524fe431bd2d12bff902a3b3efc51d">indicesStable</a> = true</td></tr>
 <tr class="memdesc:a00524fe431bd2d12bff902a3b3efc51d"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#a7d802868c139f5e7083357e673d5ab3d" title="The displayed view the change is computed against.">previousView</a></span>'s rows index <span class="tt"><a class="el" href="#ad6730ae7e51f8c684a683b275aae54ce" title="The rows.">snapshot</a></span> directly.  <br /></td></tr>
 <tr class="memitem:a57fe691f07d3edbbebfdcc692a9166bc" id="r_a57fe691f07d3edbbebfdcc692a9166bc"><td class="memItemLeft">std::vector&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a57fe691f07d3edbbebfdcc692a9166bc">dirty</a></td></tr>
-<tr class="memdesc:a57fe691f07d3edbbebfdcc692a9166bc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows whose cells changed since <span class="tt"><a class="el" href="#afc6c014aa82a62982a562eee22ea88bc" title="Key columns by column index; null when not built.">keys</a></span> were built: their keys are rebuilt on copies, a repair merges them back, and the change reports those in both views as <span class="tt">Changed</span>.  <br /></td></tr>
+<tr class="memdesc:a57fe691f07d3edbbebfdcc692a9166bc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Rows whose cells changed since <span class="tt"><a class="el" href="#afc6c014aa82a62982a562eee22ea88bc" title="Key columns by column index; null when not built.">keys</a></span> were built: their keys are rebuilt on later versions of them, a repair merges them back, and the change reports those in both views as <span class="tt">Changed</span>.  <br /></td></tr>
 <tr class="memitem:a48ea50fb1e530b47e833f1e5a2d624a3" id="r_a48ea50fb1e530b47e833f1e5a2d624a3"><td class="memItemLeft">std::vector&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a48ea50fb1e530b47e833f1e5a2d624a3">previousTrueView</a></td></tr>
 <tr class="memdesc:a48ea50fb1e530b47e833f1e5a2d624a3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Repair: the sorted, filtered order, without holds, that the dirty rows merge into.  <br /></td></tr>
 <tr class="memitem:acf5e38a708cc8acad97f43ab4ab42132" id="r_acf5e38a708cc8acad97f43ab4ab42132"><td class="memItemLeft">std::vector&lt; std::uint32_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#acf5e38a708cc8acad97f43ab4ab42132">previousUndecided</a></td></tr>
@@ -168,7 +168,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Everything one view job reads. Immutable once the job starts. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00541">541</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00563">563</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="ad6730ae7e51f8c684a683b275aae54ce" name="ad6730ae7e51f8c684a683b275aae54ce"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad6730ae7e51f8c684a683b275aae54ce">&#9670;&#160;</a></span>snapshot</h2>
@@ -184,7 +184,7 @@ Public Attributes</h2></td></tr>
 
 <p>The rows. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00543">543</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00565">565</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -202,7 +202,7 @@ Public Attributes</h2></td></tr>
 
 <p>The columns. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00545">545</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00567">567</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -220,7 +220,7 @@ Public Attributes</h2></td></tr>
 
 <p><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html" title="The services an engine sorts and filters with. A null member is replaced by its default.">Services</a> for this job alone (<span class="tt"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html#a5888b4d3798eceee3def77bff5702aa7" title="The services one task uses: collator and parser cloned when they are not safe to share,...">Services::forTask</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00547">547</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -238,25 +238,25 @@ Public Attributes</h2></td></tr>
 
 <p>Key columns by column index; null when not built. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00549">549</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00571">571</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
-<a id="a64765c9f893726cb4c12f74f2d6717b1" name="a64765c9f893726cb4c12f74f2d6717b1"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a64765c9f893726cb4c12f74f2d6717b1">&#9670;&#160;</a></span>needed</h2>
+<a id="a22f1fd3deb57a8602e60abe6e3c97590" name="a22f1fd3deb57a8602e60abe6e3c97590"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a22f1fd3deb57a8602e60abe6e3c97590">&#9670;&#160;</a></span>needed</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::vector&lt;std::size_t&gt; morph::table::detail::JobInput::needed</td>
+          <td class="memname">std::vector&lt;<a class="el" href="../../df/dec/structmorph_1_1table_1_1ColumnKeys.html">ColumnKeys</a>&gt; morph::table::detail::JobInput::needed</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Columns whose keys the job needs. </p>
+<p>The keys the job needs. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00551">551</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00573">573</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +274,7 @@ Public Attributes</h2></td></tr>
 
 <p>The sort chain. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00553">553</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00575">575</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +292,7 @@ Public Attributes</h2></td></tr>
 
 <p>The compiled filter, or null. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00555">555</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00577">577</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +310,7 @@ Public Attributes</h2></td></tr>
 
 <p>The full source's order for <span class="tt"><a class="el" href="#afa909f58e078060099436e4413402662" title="The sort chain.">sort</a></span> on <span class="tt"><a class="el" href="#ad6730ae7e51f8c684a683b275aae54ce" title="The rows.">snapshot</a></span>, or null. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00557">557</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00579">579</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -328,7 +328,7 @@ Public Attributes</h2></td></tr>
 
 <p>The displayed view the change is computed against. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00559">559</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00581">581</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -346,7 +346,7 @@ Public Attributes</h2></td></tr>
 
 <p>The snapshot <span class="tt"><a class="el" href="#a7d802868c139f5e7083357e673d5ab3d" title="The displayed view the change is computed against.">previousView</a></span>'s rows index. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00561">561</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00583">583</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -364,7 +364,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt"><a class="el" href="#a7d802868c139f5e7083357e673d5ab3d" title="The displayed view the change is computed against.">previousView</a></span>'s rows index <span class="tt"><a class="el" href="#ad6730ae7e51f8c684a683b275aae54ce" title="The rows.">snapshot</a></span> directly. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00563">563</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00585">585</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -380,9 +380,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Rows whose cells changed since <span class="tt"><a class="el" href="#afc6c014aa82a62982a562eee22ea88bc" title="Key columns by column index; null when not built.">keys</a></span> were built: their keys are rebuilt on copies, a repair merges them back, and the change reports those in both views as <span class="tt">Changed</span>. </p>
+<p>Rows whose cells changed since <span class="tt"><a class="el" href="#afc6c014aa82a62982a562eee22ea88bc" title="Key columns by column index; null when not built.">keys</a></span> were built: their keys are rebuilt on later versions of them, a repair merges them back, and the change reports those in both views as <span class="tt">Changed</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00567">567</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00589">589</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -400,7 +400,7 @@ Public Attributes</h2></td></tr>
 
 <p>Repair: the sorted, filtered order, without holds, that the dirty rows merge into. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00569">569</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00591">591</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -418,7 +418,7 @@ Public Attributes</h2></td></tr>
 
 <p>Repair: the rows the filter could not decide, source rows ascending. A dirty row may have been here or in the view, so a repair reads both. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00572">572</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00594">594</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -436,7 +436,7 @@ Public Attributes</h2></td></tr>
 
 <p>The job repairs updated rows rather than recomputing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00574">574</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00596">596</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -454,7 +454,7 @@ Public Attributes</h2></td></tr>
 
 <p>Every surviving row may have new content (a reset). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00576">576</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00598">598</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -472,7 +472,7 @@ Public Attributes</h2></td></tr>
 
 <p>More operations than this make the change a reset. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00578">578</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00600">600</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -490,7 +490,7 @@ Public Attributes</h2></td></tr>
 
 <p>Keys of rows the view keeps whatever the filter says of them; a key the snapshot lacks is ignored. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00580">580</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00602">602</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>

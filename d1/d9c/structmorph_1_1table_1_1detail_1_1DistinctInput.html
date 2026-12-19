@@ -132,8 +132,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a49de038463a422de2bdab250d257bf36"><td class="mdescLeft">&#160;</td><td class="mdescRight">The rows.  <br /></td></tr>
 <tr class="memitem:a5a59fc431db191677cbdf561b283dde2" id="r_a5a59fc431db191677cbdf561b283dde2"><td class="memItemLeft">std::span&lt; <a class="el" href="../../d3/d45/structmorph_1_1table_1_1ColumnInfo.html">ColumnInfo</a> const  &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5a59fc431db191677cbdf561b283dde2">columns</a></td></tr>
 <tr class="memdesc:a5a59fc431db191677cbdf561b283dde2"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns of <code class="param">snapshot</code>.  <br /></td></tr>
-<tr class="memitem:aa5bcad543101337bb5c5a5f949b30a3c" id="r_aa5bcad543101337bb5c5a5f949b30a3c"><td class="memItemLeft">std::span&lt; std::shared_ptr&lt; <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const  &gt; const  &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa5bcad543101337bb5c5a5f949b30a3c">keys</a></td></tr>
-<tr class="memdesc:aa5bcad543101337bb5c5a5f949b30a3c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Key columns by column index, built over <span class="tt"><a class="el" href="#a49de038463a422de2bdab250d257bf36" title="The rows.">snapshot</a></span>; null where not built, or empty for none.  <br /></td></tr>
+<tr class="memitem:ad6c899b2adc5f48520fccaa579f322cf" id="r_ad6c899b2adc5f48520fccaa579f322cf"><td class="memItemLeft">std::span&lt; std::shared_ptr&lt; <a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const  &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad6c899b2adc5f48520fccaa579f322cf">keys</a></td></tr>
+<tr class="memdesc:ad6c899b2adc5f48520fccaa579f322cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Key columns by column index, built over <span class="tt"><a class="el" href="#a49de038463a422de2bdab250d257bf36" title="The rows.">snapshot</a></span>; null where not built, or empty for none. A text column the answer reads a part of that its keys lack is replaced by a version that has the part, so the next answer over the same snapshot builds none.  <br /></td></tr>
 <tr class="memitem:a143392fb7778cfe33c0ceff6779b9022" id="r_a143392fb7778cfe33c0ceff6779b9022"><td class="memItemLeft"><a class="el" href="../../d0/d2f/structmorph_1_1table_1_1FilterSpec.html">FilterSpec</a>&#160;</td><td class="memItemRight"><a class="el" href="#a143392fb7778cfe33c0ceff6779b9022">filters</a></td></tr>
 <tr class="memdesc:a143392fb7778cfe33c0ceff6779b9022"><td class="mdescLeft">&#160;</td><td class="mdescRight">The filter, the listed column's own entry already erased.  <br /></td></tr>
 <tr class="memitem:a0834ff05d799e25f8eaf7a9431467521" id="r_a0834ff05d799e25f8eaf7a9431467521"><td class="memItemLeft"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html">Services</a>&#160;</td><td class="memItemRight"><a class="el" href="#a0834ff05d799e25f8eaf7a9431467521">services</a></td></tr>
@@ -184,21 +184,21 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="aa5bcad543101337bb5c5a5f949b30a3c" name="aa5bcad543101337bb5c5a5f949b30a3c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa5bcad543101337bb5c5a5f949b30a3c">&#9670;&#160;</a></span>keys</h2>
+<a id="ad6c899b2adc5f48520fccaa579f322cf" name="ad6c899b2adc5f48520fccaa579f322cf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad6c899b2adc5f48520fccaa579f322cf">&#9670;&#160;</a></span>keys</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::span&lt;std::shared_ptr&lt;<a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const&gt; const&gt; morph::table::detail::DistinctInput::keys</td>
+          <td class="memname">std::span&lt;std::shared_ptr&lt;<a class="el" href="../../d2/d92/structmorph_1_1table_1_1KeyColumn.html">KeyColumn</a> const&gt; &gt; morph::table::detail::DistinctInput::keys</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Key columns by column index, built over <span class="tt"><a class="el" href="#a49de038463a422de2bdab250d257bf36" title="The rows.">snapshot</a></span>; null where not built, or empty for none. </p>
+<p>Key columns by column index, built over <span class="tt"><a class="el" href="#a49de038463a422de2bdab250d257bf36" title="The rows.">snapshot</a></span>; null where not built, or empty for none. A text column the answer reads a part of that its keys lack is replaced by a version that has the part, so the next answer over the same snapshot builds none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00711">711</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00713">713</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -216,7 +216,7 @@ Public Attributes</h2></td></tr>
 
 <p>The filter, the listed column's own entry already erased. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00713">713</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00715">715</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -234,7 +234,7 @@ Public Attributes</h2></td></tr>
 
 <p>The services for this call alone (<span class="tt"><a class="el" href="../../d8/d47/structmorph_1_1table_1_1Services.html#a5888b4d3798eceee3def77bff5702aa7" title="The services one task uses: collator and parser cloned when they are not safe to share,...">Services::forTask</a></span>). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00715">715</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00717">717</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -252,7 +252,7 @@ Public Attributes</h2></td></tr>
 
 <p>The bounds; <span class="tt">totalCap</span> caps the <span class="tt">distinct</span> count. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00717">717</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00719">719</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>
@@ -270,7 +270,7 @@ Public Attributes</h2></td></tr>
 
 <p>The table's declared groups, which the filter's and the request's <span class="tt">group</span> name. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00719">719</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/def/query_8hpp_source.html#l00721">721</a> of file <a class="el" href="../../dd/def/query_8hpp_source.html">query.hpp</a>.</p>
 
 </div>
 </div>

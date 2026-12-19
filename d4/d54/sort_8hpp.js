@@ -1,6 +1,9 @@
 var sort_8hpp =
 [
     [ "morph::table::SortKey", "d3/d56/structmorph_1_1table_1_1SortKey.html", "d3/d56/structmorph_1_1table_1_1SortKey" ],
+    [ "morph::table::detail::PagedKeys&lt; T &gt;", "d1/dc0/classmorph_1_1table_1_1detail_1_1PagedKeys.html", "d1/dc0/classmorph_1_1table_1_1detail_1_1PagedKeys" ],
+    [ "morph::table::KeyParts", "d9/dc2/structmorph_1_1table_1_1KeyParts.html", "d9/dc2/structmorph_1_1table_1_1KeyParts" ],
+    [ "morph::table::ColumnKeys", "df/dec/structmorph_1_1table_1_1ColumnKeys.html", "df/dec/structmorph_1_1table_1_1ColumnKeys" ],
     [ "morph::table::KeyColumn", "d2/d92/structmorph_1_1table_1_1KeyColumn.html", "d2/d92/structmorph_1_1table_1_1KeyColumn" ],
     [ "morph::table::RowOrder", "d4/d45/classmorph_1_1table_1_1RowOrder.html", "d4/d45/classmorph_1_1table_1_1RowOrder" ],
     [ "morph::table::RowOrder::Key", "dc/d69/structmorph_1_1table_1_1RowOrder_1_1Key.html", "dc/d69/structmorph_1_1table_1_1RowOrder_1_1Key" ],

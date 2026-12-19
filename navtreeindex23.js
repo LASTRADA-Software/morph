@@ -1,5 +1,16 @@
 var NAVTREEINDEX23 =
 {
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a8266f577b6909d32595745c16c23622e":[1,0,0,1,97,12],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a8266f577b6909d32595745c16c23622e":[3,0,0,29,98,12],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a84f732a3df93e54cc5eabe459212e87d":[1,0,0,1,97,20],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a84f732a3df93e54cc5eabe459212e87d":[3,0,0,29,98,20],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a8d852001a0d6989ecd790e84af7fa340":[1,0,0,1,97,9],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a8d852001a0d6989ecd790e84af7fa340":[3,0,0,29,98,9],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a8ed006b4f4c1cb716bef0fe2c69ffa42":[1,0,0,1,97,8],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a8ed006b4f4c1cb716bef0fe2c69ffa42":[3,0,0,29,98,8],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a9782621cfafc20db935316e196091d56":[1,0,0,1,97,25],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a9782621cfafc20db935316e196091d56":[3,0,0,29,98,25],
+"d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a97a0236ad0a4c23d25dbb5ef9f5f3513":[1,0,0,1,97,11],
 "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#a97a0236ad0a4c23d25dbb5ef9f5f3513":[3,0,0,29,98,11],
 "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#ab5d605d1499267327889e70f852413f4":[1,0,0,1,97,15],
 "d5/d95/classmorph_1_1ui_1_1CustomScreenController.html#ab5d605d1499267327889e70f852413f4":[3,0,0,29,98,15],
@@ -137,7 +148,7 @@ var NAVTREEINDEX23 =
 "d5/db6/structmorph_1_1client_1_1RemoteTransport.html":[3,0,0,4,9],
 "d5/db6/structmorph_1_1client_1_1RemoteTransport.html#a0ea773c3a0e21c250aef80166edff9e9":[3,0,0,4,9,0],
 "d5/db6/structmorph_1_1client_1_1RemoteTransport.html#a7366cc1dd6a2923f48b2d12e44a444f2":[3,0,0,4,9,1],
-"d5/db6/structmorph_1_1table_1_1TableOf.html":[3,0,0,25,109],
+"d5/db6/structmorph_1_1table_1_1TableOf.html":[3,0,0,25,111],
 "d5/db9/classmorph_1_1ui_1_1testing_1_1detail_1_1FakePageRegion.html":[3,0,0,29,3,0,27],
 "d5/db9/classmorph_1_1ui_1_1testing_1_1detail_1_1FakePageRegion.html#a27a396b18c0896fac720b68b20dbb7c9":[3,0,0,29,3,0,27,4],
 "d5/db9/classmorph_1_1ui_1_1testing_1_1detail_1_1FakePageRegion.html#a3fed39b66e67bbb69cf43e02ec880fe4":[3,0,0,29,3,0,27,5],
@@ -238,16 +249,5 @@ var NAVTREEINDEX23 =
 "d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html#a8c974889b9d790f168817f9a3049b552":[1,0,0,1,0,8,2],
 "d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html#a8c974889b9d790f168817f9a3049b552":[3,0,0,29,2,10,2],
 "d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html#aaf867fd40d8bb478232941766e90d2c3":[1,0,0,1,0,8,4],
-"d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html#aaf867fd40d8bb478232941766e90d2c3":[3,0,0,29,2,10,4],
-"d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html#ab09716fc451775e930726682e5332b4b":[1,0,0,1,0,8,1],
-"d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html#ab09716fc451775e930726682e5332b4b":[3,0,0,29,2,10,1],
-"d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html":[3,0,0,29,0,5],
-"d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a1b86be9c6d87a239511b46d789a4178f":[3,0,0,29,0,5,3],
-"d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a32afb572c8c410bc439bc61b92d00179":[3,0,0,29,0,5,5],
-"d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a415a8f6a23614adee0757b62ab5b1c02":[3,0,0,29,0,5,7],
-"d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a67683c76680299f9da0908b4c13086ce":[3,0,0,29,0,5,1],
-"d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a89202627688ddb37ed0f62bd999aa775":[3,0,0,29,0,5,6],
-"d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#a8f558c736b861401f7db5b17a7eb200c":[3,0,0,29,0,5,4],
-"d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#ac7f4adba1dae42ddd4d5aaf1924074f1":[3,0,0,29,0,5,0],
-"d5/dd5/structmorph_1_1ui_1_1author_1_1CatalogFacts.html#afb949ba5345e5566e804e20f146215d5":[3,0,0,29,0,5,2]
+"d5/dd2/structmorph_1_1ui_1_1detail_1_1ChartRawPoint.html#aaf867fd40d8bb478232941766e90d2c3":[3,0,0,29,2,10,4]
 };

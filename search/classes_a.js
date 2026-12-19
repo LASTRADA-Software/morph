@@ -11,11 +11,12 @@ var searchData=
   ['keyless_8',['keyless',['../d8/dd2/structmorph_1_1record_1_1keyless.html',1,'morph::record']]],
   ['keymoves_9',['KeyMoves',['../d9/d5b/structmorph_1_1ui_1_1KeyMoves.html',1,'morph::ui']]],
   ['keyoption_10',['KeyOption',['../d5/d1b/structmorph_1_1record_1_1detail_1_1KeyOption.html',1,'morph::record::detail']]],
-  ['keyspec_11',['KeySpec',['../dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html',1,'morph::ui::detail']]],
-  ['keyvalue_12',['KeyValue',['../dc/df0/structmorph_1_1ui_1_1KeyValue.html',1,'morph::ui']]],
-  ['keyvalueitem_13',['KeyValueItem',['../d4/d73/structmorph_1_1ui_1_1KeyValueItem.html',1,'morph::ui']]],
-  ['keyvalueoptions_14',['KeyValueOptions',['../d5/daf/structmorph_1_1ui_1_1author_1_1KeyValueOptions.html',1,'morph::ui::author']]],
-  ['keyvaluewidget_15',['KeyValueWidget',['../dd/df9/classmorph_1_1ui_1_1KeyValueWidget.html',1,'morph::ui']]],
-  ['keywordspec_16',['KeywordSpec',['../de/dd1/structmorph_1_1ui_1_1detail_1_1KeywordSpec.html',1,'morph::ui::detail']]],
-  ['kindspec_17',['KindSpec',['../df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html',1,'morph::ui::detail']]]
+  ['keyparts_11',['KeyParts',['../d9/dc2/structmorph_1_1table_1_1KeyParts.html',1,'morph::table']]],
+  ['keyspec_12',['KeySpec',['../dc/d8d/structmorph_1_1ui_1_1detail_1_1KeySpec.html',1,'morph::ui::detail']]],
+  ['keyvalue_13',['KeyValue',['../dc/df0/structmorph_1_1ui_1_1KeyValue.html',1,'morph::ui']]],
+  ['keyvalueitem_14',['KeyValueItem',['../d4/d73/structmorph_1_1ui_1_1KeyValueItem.html',1,'morph::ui']]],
+  ['keyvalueoptions_15',['KeyValueOptions',['../d5/daf/structmorph_1_1ui_1_1author_1_1KeyValueOptions.html',1,'morph::ui::author']]],
+  ['keyvaluewidget_16',['KeyValueWidget',['../dd/df9/classmorph_1_1ui_1_1KeyValueWidget.html',1,'morph::ui']]],
+  ['keywordspec_17',['KeywordSpec',['../de/dd1/structmorph_1_1ui_1_1detail_1_1KeywordSpec.html',1,'morph::ui::detail']]],
+  ['kindspec_18',['KindSpec',['../df/d3b/structmorph_1_1ui_1_1detail_1_1KindSpec.html',1,'morph::ui::detail']]]
 ];

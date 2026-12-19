@@ -197,7 +197,7 @@ Inheritance diagram for morph::reactive::detail::Node:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a7104e358fff1a02ecc88863f74bf5bbf" id="r_a7104e358fff1a02ecc88863f74bf5bbf"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a7104e358fff1a02ecc88863f74bf5bbf">Node</a> (std::shared_ptr&lt; <a class="el" href="../../d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html">RuntimeCore</a> &gt; core, std::size_t depth=0)</td></tr>
+<tr class="memitem:a7104e358fff1a02ecc88863f74bf5bbf" id="r_a7104e358fff1a02ecc88863f74bf5bbf"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a7104e358fff1a02ecc88863f74bf5bbf">Node</a> (std::shared_ptr&lt; RuntimeCore &gt; core, std::size_t depth=0)</td></tr>
 <tr class="memdesc:a7104e358fff1a02ecc88863f74bf5bbf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructs a node. Off the owner this is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083" title="An operation ran off the Runtime&#39;s owner; it is dropped.">site::kOffOwner</a></span>) and the node is not counted towards the core's live nodes, whose counter belongs to the owner.  <br /></td></tr>
 <tr class="memitem:af8bc44509d94829c305a417b57bd6580" id="r_af8bc44509d94829c305a417b57bd6580"><td class="memItemLeft">virtual&#160;</td><td class="memItemRight"><a class="el" href="#af8bc44509d94829c305a417b57bd6580">~Node</a> ()</td></tr>
 <tr class="memdesc:af8bc44509d94829c305a417b57bd6580"><td class="mdescLeft">&#160;</td><td class="mdescRight">Unlinks this node from its sources and observers, drops every reference the core holds to it, and tells a pull running on it that it is gone.  <br /></td></tr>
@@ -226,7 +226,7 @@ Public Member Functions</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pro-methods" class="groupheader"><a id="pro-methods" name="pro-methods"></a>
 Protected Member Functions</h2></td></tr>
-<tr class="memitem:adb6969d9fbef11a0eda17c2352968953" id="r_adb6969d9fbef11a0eda17c2352968953"><td class="memItemLeft"><a class="el" href="../../d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html">RuntimeCore</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#adb6969d9fbef11a0eda17c2352968953">core</a> () const noexcept</td></tr>
+<tr class="memitem:adb6969d9fbef11a0eda17c2352968953" id="r_adb6969d9fbef11a0eda17c2352968953"><td class="memItemLeft">RuntimeCore &amp;&#160;</td><td class="memItemRight"><a class="el" href="#adb6969d9fbef11a0eda17c2352968953">core</a> () const noexcept</td></tr>
 <tr class="memdesc:adb6969d9fbef11a0eda17c2352968953"><td class="mdescLeft">&#160;</td><td class="mdescRight">The runtime core.  <br /></td></tr>
 <tr class="memitem:a5c4bffb66e40728175938e6afca1d850" id="r_a5c4bffb66e40728175938e6afca1d850"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a5c4bffb66e40728175938e6afca1d850">bornOnOwner</a> () const noexcept</td></tr>
 <tr class="memdesc:a5c4bffb66e40728175938e6afca1d850"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether this node was constructed on the owner; one that was not is refused its work.  <br /></td></tr>
@@ -238,17 +238,17 @@ Protected Member Functions</h2></td></tr>
 <tr class="memdesc:a86a9841fa1909b01f40b8bf3ff3144b8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a pull is bringing this node up to date right now. A read of the node from inside that pull can only come from its own run or from a source's run that reads it: a cycle.  <br /></td></tr>
 <tr class="memitem:abd5f025f47d90e05537da12f08743f98" id="r_abd5f025f47d90e05537da12f08743f98"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#abd5f025f47d90e05537da12f08743f98">markObserversStale</a> (<a class="el" href="../../d9/de9/graph_8hpp.html#acbe9ee40590fbc2c7d377c3fe7937067">Colour</a> colour)</td></tr>
 <tr class="memdesc:abd5f025f47d90e05537da12f08743f98"><td class="mdescLeft">&#160;</td><td class="mdescRight">Marks every observer of this node <code class="param">colour</code>.  <br /></td></tr>
-<tr class="memitem:ae0824c3815d577c3250542fe3116b38b" id="r_ae0824c3815d577c3250542fe3116b38b"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae0824c3815d577c3250542fe3116b38b">adoptSources</a> (std::vector&lt; <a class="el" href="#a7104e358fff1a02ecc88863f74bf5bbf">Node</a> * &gt; fresh)</td></tr>
-<tr class="memdesc:ae0824c3815d577c3250542fe3116b38b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces this node's sources with <code class="param">fresh</code>, unlinking the ones no longer read.  <br /></td></tr>
-<tr class="memitem:abd38c2fe1792db24fe0c9f3be412aa64" id="r_abd38c2fe1792db24fe0c9f3be412aa64"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#abd38c2fe1792db24fe0c9f3be412aa64">mergeSources</a> (std::vector&lt; <a class="el" href="#a7104e358fff1a02ecc88863f74bf5bbf">Node</a> * &gt; fresh)</td></tr>
-<tr class="memdesc:abd38c2fe1792db24fe0c9f3be412aa64"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds <code class="param">fresh</code> to this node's sources without dropping any: what a failed run keeps.  <br /></td></tr>
+<tr class="memitem:a35cc93b823776cbbedc43ca322b906d6" id="r_a35cc93b823776cbbedc43ca322b906d6"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a35cc93b823776cbbedc43ca322b906d6">adoptSources</a> (TrackingFrame const &amp;frame)</td></tr>
+<tr class="memdesc:a35cc93b823776cbbedc43ca322b906d6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Replaces this node's sources with those its run read, unlinking the ones no longer read.  <br /></td></tr>
+<tr class="memitem:ae3c5aa11a078cb42bb8aa8f4e60b4ebd" id="r_ae3c5aa11a078cb42bb8aa8f4e60b4ebd"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae3c5aa11a078cb42bb8aa8f4e60b4ebd">mergeSources</a> (TrackingFrame &amp;frame)</td></tr>
+<tr class="memdesc:ae3c5aa11a078cb42bb8aa8f4e60b4ebd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds what the run read to this node's sources without dropping any: what a failed run keeps. The run's come first, then the older ones it did not reach.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A graph node: a source (<a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html" title="A source value. Reading it with get() inside a tracked run subscribes that run.">Signal</a>), an observer (<a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a>), or both (<a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a>). </p>
-<p>Non-copyable and non-movable: other nodes hold raw pointers to it, and its destructor unlinks it in both directions. A derived node supplies <span class="tt">recompute()</span> and <span class="tt">isEffect()</span> as private overrides; only <span class="tt"><a class="el" href="../../df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html" title="A graph node: a source (Signal), an observer (Effect), or both (Computed).">Node</a></span> calls them.</p>
+<p>Non-copyable and non-movable: other nodes hold raw pointers to it, and its destructor unlinks it in both directions. Each end of a link knows its slot at the other end, so unlinking costs the same however many links either node has: an observer's slot is filled with the last one (the order of observers means nothing), and a source's is left null (the order of sources is the pull's). A derived node supplies <span class="tt">recompute()</span> and <span class="tt">isEffect()</span> as private overrides; only <span class="tt"><a class="el" href="../../df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html" title="A graph node: a source (Signal), an observer (Effect), or both (Computed).">Node</a></span> calls them.</p>
 <p>A node may be destroyed while it is being brought up to date (an <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> body that remounts the view owning it). The destructor tells the running pull and the running tracking frame, and neither touches the node again. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00444">444</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00474">474</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a7104e358fff1a02ecc88863f74bf5bbf" name="a7104e358fff1a02ecc88863f74bf5bbf"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a7104e358fff1a02ecc88863f74bf5bbf">&#9670;&#160;</a></span>Node()</h2>
@@ -262,7 +262,7 @@ Protected Member Functions</h2></td></tr>
         <tr>
           <td class="memname">morph::reactive::detail::Node::Node </td>
           <td>(</td>
-          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="../../d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html">RuntimeCore</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>core</em></span>, </td>
+          <td class="paramtype">std::shared_ptr&lt; RuntimeCore &gt;</td>          <td class="paramname"><span class="paramname"><em>core</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -286,7 +286,7 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00450">450</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00480">480</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -316,7 +316,7 @@ Protected Member Functions</h2></td></tr>
 <p>Unlinks this node from its sources and observers, drops every reference the core holds to it, and tells a pull running on it that it is gone. </p>
 <p>Destroying a node off the owner is a misuse. It is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083" title="An operation ran off the Runtime&#39;s owner; it is dropped.">site::kOffOwner</a></span>) but cannot be refused: the destructor still edits the owner's graph, queue and counters, and what that does beyond the report is undefined. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00463">463</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00493">493</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -352,7 +352,7 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00492">492</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00524">524</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -382,7 +382,7 @@ Protected Member Functions</h2></td></tr>
 <p>Pull phase: brings this node up to date, recomputing only if a source really changed. </p>
 <p>A pull that throws leaves the node Clean (so later changes still reach it) and rethrows. A pull during which the node is destroyed returns without touching it. </p><dl class="section return"><dt>Returns</dt><dd>False when the node was destroyed during the pull: the caller must not touch it either. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00532">532</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00564">564</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -418,7 +418,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>How many times it has run in that flush, this one included. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00561">561</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00593">593</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -448,7 +448,7 @@ Protected Member Functions</h2></td></tr>
 <p>How deeply the scope owning this node is nested; the flush runs shallower Effects first. </p>
 <dl class="section return"><dt>Returns</dt><dd>Zero for a node no scope owns. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00571">571</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00603">603</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -484,7 +484,7 @@ Protected Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The flush queue's ordering. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00576">576</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00608">608</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -514,7 +514,7 @@ Protected Member Functions</h2></td></tr>
 <p>Where this node stands in its runtime's creation order; among Effects of one depth, the flush runs older ones first. </p>
 <dl class="section return"><dt>Returns</dt><dd>Greater than that of every node made from the same runtime before it; zero for a node constructed off the owner, which is never queued. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00584">584</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00616">616</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -543,7 +543,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Marks this node Clean without running it (a dropped queue entry). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00587">587</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00619">619</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -557,7 +557,7 @@ Protected Member Functions</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="../../d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html">RuntimeCore</a> &amp; morph::reactive::detail::Node::core </td>
+          <td class="memname">RuntimeCore &amp; morph::reactive::detail::Node::core </td>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td> const</td>
@@ -573,7 +573,7 @@ Protected Member Functions</h2></td></tr>
 <p>The runtime core. </p>
 <dl class="section return"><dt>Returns</dt><dd>The core this node belongs to. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00595">595</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00627">627</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -603,7 +603,7 @@ Protected Member Functions</h2></td></tr>
 <p>Whether this node was constructed on the owner; one that was not is refused its work. </p>
 <dl class="section return"><dt>Returns</dt><dd>The owner check the constructor made. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00599">599</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00631">631</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -632,7 +632,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Registers this node as a source of the innermost tracked run, if any. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00602">602</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00634">634</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -661,7 +661,7 @@ Protected Member Functions</h2></td></tr>
 
 <p>Marks this node Dirty, so the next pull recomputes it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00610">610</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00642">642</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -691,7 +691,7 @@ Protected Member Functions</h2></td></tr>
 <p>Whether a pull is bringing this node up to date right now. A read of the node from inside that pull can only come from its own run or from a source's run that reads it: a cycle. </p>
 <dl class="section return"><dt>Returns</dt><dd>True between the start and the end of <span class="tt"><a class="el" href="#ac0bd97bb3a86586c4f29775c9d8b1e7b" title="Pull phase: brings this node up to date, recomputing only if a source really changed.">updateIfNecessary()</a></span> on this node. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00615">615</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00647">647</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -726,12 +726,12 @@ Protected Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00619">619</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00651">651</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
-<a id="ae0824c3815d577c3250542fe3116b38b" name="ae0824c3815d577c3250542fe3116b38b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae0824c3815d577c3250542fe3116b38b">&#9670;&#160;</a></span>adoptSources()</h2>
+<a id="a35cc93b823776cbbedc43ca322b906d6" name="a35cc93b823776cbbedc43ca322b906d6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a35cc93b823776cbbedc43ca322b906d6">&#9670;&#160;</a></span>adoptSources()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -742,7 +742,7 @@ Protected Member Functions</h2></td></tr>
         <tr>
           <td class="memname">void morph::reactive::detail::Node::adoptSources </td>
           <td>(</td>
-          <td class="paramtype">std::vector&lt; <a class="el" href="#a7104e358fff1a02ecc88863f74bf5bbf">Node</a> * &gt;</td>          <td class="paramname"><span class="paramname"><em>fresh</em></span></td><td>)</td>
+          <td class="paramtype">TrackingFrame const &amp;</td>          <td class="paramname"><span class="paramname"><em>frame</em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -753,20 +753,20 @@ Protected Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Replaces this node's sources with <code class="param">fresh</code>, unlinking the ones no longer read. </p>
-<p>Strong guarantee: linking the new sources is the only step that allocates, and it runs first; if it throws, the links it made are undone, so no source keeps a link this node does not list. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Replaces this node's sources with those its run read, unlinking the ones no longer read. </p>
+<p>Strong guarantee: building and linking the new sources are the only steps that allocate, and they run first; if one throws, the links made are undone, so no source keeps a link this node does not list. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">fresh</td><td>The sources the latest run read. </td></tr>
+    <tr><td class="paramname">frame</td><td>The run's frame, still open and innermost. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00630">630</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00662">662</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
-<a id="abd38c2fe1792db24fe0c9f3be412aa64" name="abd38c2fe1792db24fe0c9f3be412aa64"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#abd38c2fe1792db24fe0c9f3be412aa64">&#9670;&#160;</a></span>mergeSources()</h2>
+<a id="ae3c5aa11a078cb42bb8aa8f4e60b4ebd" name="ae3c5aa11a078cb42bb8aa8f4e60b4ebd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae3c5aa11a078cb42bb8aa8f4e60b4ebd">&#9670;&#160;</a></span>mergeSources()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -777,7 +777,7 @@ Protected Member Functions</h2></td></tr>
         <tr>
           <td class="memname">void morph::reactive::detail::Node::mergeSources </td>
           <td>(</td>
-          <td class="paramtype">std::vector&lt; <a class="el" href="#a7104e358fff1a02ecc88863f74bf5bbf">Node</a> * &gt;</td>          <td class="paramname"><span class="paramname"><em>fresh</em></span></td><td>)</td>
+          <td class="paramtype">TrackingFrame &amp;</td>          <td class="paramname"><span class="paramname"><em>frame</em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -788,15 +788,15 @@ Protected Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Adds <code class="param">fresh</code> to this node's sources without dropping any: what a failed run keeps. </p>
+<p>Adds what the run read to this node's sources without dropping any: what a failed run keeps. The run's come first, then the older ones it did not reach. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">fresh</td><td>The sources the failed run read before it threw. </td></tr>
+    <tr><td class="paramname">frame</td><td>The run's frame, still open and innermost. </td></tr>
   </table>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00657">657</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00688">688</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>

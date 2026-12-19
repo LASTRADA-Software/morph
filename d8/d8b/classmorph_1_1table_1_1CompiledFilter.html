@@ -166,6 +166,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:ab3e973bc36fb56856da6e47c02e400e1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the filter matches every row.  <br /></td></tr>
 <tr class="memitem:a990e5e4110777408d1a90056a3a83c0b" id="r_a990e5e4110777408d1a90056a3a83c0b"><td class="memItemLeft">std::vector&lt; std::size_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a990e5e4110777408d1a90056a3a83c0b">columnsUsed</a> () const</td></tr>
 <tr class="memdesc:a990e5e4110777408d1a90056a3a83c0b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The column indices whose keys evaluation reads.  <br /></td></tr>
+<tr class="memitem:afbee378c1659b56fd3a6d701b13e0e3a" id="r_afbee378c1659b56fd3a6d701b13e0e3a"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../df/dec/structmorph_1_1table_1_1ColumnKeys.html">ColumnKeys</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afbee378c1659b56fd3a6d701b13e0e3a">keysUsed</a> () const</td></tr>
+<tr class="memdesc:afbee378c1659b56fd3a6d701b13e0e3a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The columns whose keys evaluation reads, with the parts of them it reads: a text entry reads the fold, or the text itself when it is case-sensitive, and <span class="tt">isEmpty</span> and <span class="tt">notEmpty</span> read no part.  <br /></td></tr>
 <tr class="memitem:a80d9ae02c76809919405179b50d5ac9a" id="r_a80d9ae02c76809919405179b50d5ac9a"><td class="memItemLeft">std::span&lt; <a class="el" href="../../de/d62/structmorph_1_1table_1_1CompiledFilter_1_1Column.html">Column</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a80d9ae02c76809919405179b50d5ac9a">columns</a> () const noexcept</td></tr>
 <tr class="memdesc:a80d9ae02c76809919405179b50d5ac9a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The compiled column filters, in evaluation order.  <br /></td></tr>
 <tr class="memitem:a1f56ee560579b4fd370b9723f727fed2" id="r_a1f56ee560579b4fd370b9723f727fed2"><td class="memItemLeft">std::span&lt; <a class="el" href="../../dd/d3c/structmorph_1_1table_1_1CompiledFilter_1_1Group.html">Group</a> const &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1f56ee560579b4fd370b9723f727fed2">groups</a> () const noexcept</td></tr>
@@ -276,6 +278,36 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="afbee378c1659b56fd3a6d701b13e0e3a" name="afbee378c1659b56fd3a6d701b13e0e3a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afbee378c1659b56fd3a6d701b13e0e3a">&#9670;&#160;</a></span>keysUsed()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="../../df/dec/structmorph_1_1table_1_1ColumnKeys.html">ColumnKeys</a> &gt; morph::table::CompiledFilter::keysUsed </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The columns whose keys evaluation reads, with the parts of them it reads: a text entry reads the fold, or the text itself when it is case-sensitive, and <span class="tt">isEmpty</span> and <span class="tt">notEmpty</span> read no part. </p>
+<dl class="section return"><dt>Returns</dt><dd>One entry a column, ascending. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00635">635</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a80d9ae02c76809919405179b50d5ac9a" name="a80d9ae02c76809919405179b50d5ac9a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a80d9ae02c76809919405179b50d5ac9a">&#9670;&#160;</a></span>columns()</h2>
 
@@ -302,7 +334,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The compiled column filters, in evaluation order. </p>
 <dl class="section return"><dt>Returns</dt><dd>The filters. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00634">634</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00661">661</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -332,7 +364,7 @@ Static Public Member Functions</h2></td></tr>
 <p>The compiled groups, in evaluation order. </p>
 <dl class="section return"><dt>Returns</dt><dd>The groups. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00638">638</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00665">665</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -385,7 +417,7 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">Unknown</span> on an unloaded cell, else <span class="tt">Yes</span> when the row passes and <span class="tt">No</span> when it does not. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00649">649</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00676">676</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -432,7 +464,7 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when <span class="tt"><a class="el" href="#a16e19a48a6808e388fd3279acf7dd11a" title="What one column filter says of a row.">evaluate</a></span> says <span class="tt">Yes</span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00677">677</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00704">704</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -485,7 +517,7 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The group's answer. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00700">700</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00727">727</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -519,14 +551,14 @@ Static Public Member Functions</h2></td></tr>
 <p>What the whole filter says of a row: <span class="tt">No</span> when any column filter or group says <span class="tt">No</span>, otherwise <span class="tt">Unknown</span> when any says <span class="tt">Unknown</span>, otherwise <span class="tt">Yes</span>. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
-    <tr><td class="paramname">keys</td><td>Key columns by column index; every index in <span class="tt"><a class="el" href="#a990e5e4110777408d1a90056a3a83c0b" title="The column indices whose keys evaluation reads.">columnsUsed()</a></span> must be non-null. </td></tr>
+    <tr><td class="paramname">keys</td><td>Key columns by column index; every column <span class="tt"><a class="el" href="#afbee378c1659b56fd3a6d701b13e0e3a" title="The columns whose keys evaluation reads, with the parts of them it reads: a text entry reads the fold...">keysUsed()</a></span> names must be non-null and hold the parts it names. </td></tr>
     <tr><td class="paramname">row</td><td>The row. </td></tr>
   </table>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The row's answer. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00940">940</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00968">968</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>
@@ -579,7 +611,7 @@ Static Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> on a match. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00969">969</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dd2/filter_8hpp_source.html#l00997">997</a> of file <a class="el" href="../../d1/dd2/filter_8hpp_source.html">filter.hpp</a>.</p>
 
 </div>
 </div>

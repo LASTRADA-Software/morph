@@ -7,6 +7,7 @@ var graph_8hpp =
     [ "morph::reactive::detail::EqualityUsable&lt; std::tuple&lt; Ts... &gt; &gt;", "d3/d7f/structmorph_1_1reactive_1_1detail_1_1EqualityUsable_3_01std_1_1tuple_3_01Ts_8_8_8_01_4_01_4.html", null ],
     [ "morph::reactive::detail::EqualityUsable&lt; std::variant&lt; Ts... &gt; &gt;", "d9/d76/structmorph_1_1reactive_1_1detail_1_1EqualityUsable_3_01std_1_1variant_3_01Ts_8_8_8_01_4_01_4.html", null ],
     [ "morph::reactive::detail::FlushBounds", "d3/d22/structmorph_1_1reactive_1_1detail_1_1FlushBounds.html", "d3/d22/structmorph_1_1reactive_1_1detail_1_1FlushBounds" ],
+    [ "morph::reactive::detail::TrackedRead", "d9/dc5/structmorph_1_1reactive_1_1detail_1_1TrackedRead.html", "d9/dc5/structmorph_1_1reactive_1_1detail_1_1TrackedRead" ],
     [ "morph::reactive::detail::RuntimeCore", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore.html", "d7/d3a/classmorph_1_1reactive_1_1detail_1_1RuntimeCore" ],
     [ "morph::reactive::detail::TrackingFrame", "d4/d78/classmorph_1_1reactive_1_1detail_1_1TrackingFrame.html", "d4/d78/classmorph_1_1reactive_1_1detail_1_1TrackingFrame" ],
     [ "morph::reactive::detail::Node", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html", "df/d0a/classmorph_1_1reactive_1_1detail_1_1Node" ],
@@ -17,7 +18,6 @@ var graph_8hpp =
       [ "Check", "d9/de9/graph_8hpp.html#acbe9ee40590fbc2c7d377c3fe7937067a060bf2d587991d8f090a1309b285291c", null ],
       [ "Dirty", "d9/de9/graph_8hpp.html#acbe9ee40590fbc2c7d377c3fe7937067a99feffc57dae9a01652065178fae5b19", null ]
     ] ],
-    [ "morph::reactive::detail::runsLater", "d9/de9/graph_8hpp.html#ad6d4df10d406a62bc6d12bb310b0973a", null ],
     [ "morph::reactive::detail::site::kOffOwner", "d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083", null ],
     [ "morph::reactive::detail::site::kEffectThrew", "d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a84634e7a1b59db93ad865b775a9aa41c", null ],
     [ "morph::reactive::detail::site::kWriteCycle", "d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3fcf02c050c5d62effec2726b9e51700", null ],

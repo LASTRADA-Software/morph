@@ -181,6 +181,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a31cddde50e375c112532542fb09fffea"><td class="mdescLeft">&#160;</td><td class="mdescRight">The innermost tracking frame, or null outside every tracked run.  <br /></td></tr>
 <tr class="memitem:ad82e2b1ae9eb23f7fb903f3e091b73e9" id="r_ad82e2b1ae9eb23f7fb903f3e091b73e9"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ad82e2b1ae9eb23f7fb903f3e091b73e9">setTracking</a> (<a class="el" href="../../d4/d78/classmorph_1_1reactive_1_1detail_1_1TrackingFrame.html">TrackingFrame</a> *frame) noexcept</td></tr>
 <tr class="memdesc:ad82e2b1ae9eb23f7fb903f3e091b73e9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Installs the innermost tracking frame.  <br /></td></tr>
+<tr class="memitem:ab78dc8d66e593f52d3b7a37d7ef3c12b" id="r_ab78dc8d66e593f52d3b7a37d7ef3c12b"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d9/dc5/structmorph_1_1reactive_1_1detail_1_1TrackedRead.html">TrackedRead</a> &gt; &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ab78dc8d66e593f52d3b7a37d7ef3c12b">reads</a> () noexcept</td></tr>
+<tr class="memdesc:ab78dc8d66e593f52d3b7a37d7ef3c12b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The reads of every open tracked run, the innermost run's on top.  <br /></td></tr>
 <tr class="memitem:aa2503f046d2a21fc4723b5c077948d2e" id="r_aa2503f046d2a21fc4723b5c077948d2e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aa2503f046d2a21fc4723b5c077948d2e">isComputing</a> () const noexcept</td></tr>
 <tr class="memdesc:aa2503f046d2a21fc4723b5c077948d2e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a <a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a> is computing on this runtime.  <br /></td></tr>
 <tr class="memitem:aa3696dc7bf4535de75da02ce96a9d604" id="r_aa3696dc7bf4535de75da02ce96a9d604"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa3696dc7bf4535de75da02ce96a9d604">enterComputed</a> () noexcept</td></tr>
@@ -210,7 +212,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>State shared by one <span class="tt"><a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a></span> and every node made from it. </p>
 <p>Nodes hold it by <span class="tt">shared_ptr</span>, so a node that outlives its <span class="tt"><a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a></span> (a reported misuse) still has a valid core. The posted flush holds it weakly and checks <span class="tt"><a class="el" href="#a33654340525bc203018277e0e0b3288c" title="Marks the Runtime as gone: flushes do nothing from now on.">detach()</a></span>, so a flush after the <span class="tt"><a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a></span> is gone does nothing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00135">135</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00142">142</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="aa8dfbfbb23563274fac377e88935c46a" name="aa8dfbfbb23563274fac377e88935c46a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa8dfbfbb23563274fac377e88935c46a">&#9670;&#160;</a></span>RuntimeCore()</h2>
@@ -241,7 +243,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00140">140</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00147">147</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +274,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether the calling thread is on the owner, without reporting anything. </p>
 <dl class="section return"><dt>Returns</dt><dd>What <span class="tt"><a class="el" href="#a913d6a8016754b03d159b0a7df244af5" title="Whether the calling thread is on the owner, reporting site::kOffOwner when it is not.">checkOwner()</a></span> returns, minus the report. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00150">150</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00157">157</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -302,7 +304,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether the calling thread is on the owner, reporting <span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083" title="An operation ran off the Runtime&#39;s owner; it is dropped.">site::kOffOwner</a></span> when it is not. </p>
 <dl class="section return"><dt>Returns</dt><dd>True on the owner: inside one of its tasks, or anywhere on the thread that built the <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a> when that thread was running no executor's task at the time (a Qt slot, <span class="tt">main()</span>, a test body). That second half is a per-thread check: on that thread a task of another executor passes too, so running a different executor's tasks there is not detected. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00157">157</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00164">164</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -337,7 +339,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00167">167</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00174">174</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -367,7 +369,7 @@ Public Member Functions</h2></td></tr>
 <p>How many misuses have been reported. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00176">176</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00183">183</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -397,7 +399,7 @@ Public Member Functions</h2></td></tr>
 <p>The sites of the latest misuses, oldest first, at most <span class="tt"><a class="el" href="../../d9/de9/graph_8hpp.html#a365428dd69063eae903b8c358eb36e88" title="How many of the latest misuses a runtime keeps the site of.">kRecentMisuses</a></span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The <span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html" title="The site names a misuse is reported under through exec::detail::noteOwner.">site</a>::</span> constants. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00180">180</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00187">187</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -427,7 +429,7 @@ Public Member Functions</h2></td></tr>
 <p>The owner executor. </p>
 <dl class="section return"><dt>Returns</dt><dd>The executor passed at construction. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00195">195</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00202">202</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -467,7 +469,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00201">201</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00208">208</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -496,7 +498,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Opens a batch; batches nest. Opening the outermost one numbers it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00207">207</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00214">214</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -526,7 +528,7 @@ Public Member Functions</h2></td></tr>
 <p>The number of the batch open now: how many outermost batches had been opened when it was. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or 0 outside every batch. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00215">215</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00222">222</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -556,7 +558,7 @@ Public Member Functions</h2></td></tr>
 <p>How many outermost batches have been opened. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00219">219</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00226">226</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -586,7 +588,7 @@ Public Member Functions</h2></td></tr>
 <p>How many flushes ran at least one queued <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00223">223</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00230">230</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -616,7 +618,7 @@ Public Member Functions</h2></td></tr>
 <p>How many queued Effects the flushes processed, in all. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00227">227</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00234">234</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -646,7 +648,7 @@ Public Member Functions</h2></td></tr>
 <p>How many queued Effects the latest flush processed. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00231">231</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00238">238</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -676,7 +678,7 @@ Public Member Functions</h2></td></tr>
 <p>The most queued Effects one flush has processed. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00235">235</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00242">242</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -706,7 +708,7 @@ Public Member Functions</h2></td></tr>
 <p>Closes a batch; closing the outermost one requests a flush when effects are queued. </p>
 <p>An outermost batch that wrote a source and closed outside a flush is a write from outside the graph, which starts a new count of the re-posts after a throwing <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a>. A batch that only read &ndash; a <span class="tt"><a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a></span> read opens one &ndash; starts nothing: past the bound it does not post the queue either, which waits for that write. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00242">242</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00249">249</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -735,7 +737,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Notes that a source was written in the batch open now. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00256">256</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00263">263</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -770,7 +772,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00749">749</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00920">920</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -799,7 +801,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Posts one flush to the owner, unless one is already requested or running, nothing is queued, or the <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a> is gone. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00264">264</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00271">271</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -828,7 +830,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Runs every queued <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> that a source change really affects. Defined below <span class="tt"><a class="el" href="../../df/d0a/classmorph_1_1reactive_1_1detail_1_1Node.html" title="A graph node: a source (Signal), an observer (Effect), or both (Computed).">Node</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00759">759</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00968">968</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -863,7 +865,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00820">820</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l01028">1028</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -893,7 +895,7 @@ Public Member Functions</h2></td></tr>
 <p>The innermost tracking frame, or null outside every tracked run. </p>
 <dl class="section return"><dt>Returns</dt><dd>The frame reads register with. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00292">292</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00299">299</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -928,7 +930,37 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00296">296</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00303">303</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ab78dc8d66e593f52d3b7a37d7ef3c12b" name="ab78dc8d66e593f52d3b7a37d7ef3c12b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab78dc8d66e593f52d3b7a37d7ef3c12b">&#9670;&#160;</a></span>reads()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="../../d9/dc5/structmorph_1_1reactive_1_1detail_1_1TrackedRead.html">TrackedRead</a> &gt; &amp; morph::reactive::detail::RuntimeCore::reads </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The reads of every open tracked run, the innermost run's on top. </p>
+<p>One stack for all runs, so a run allocates nothing for its reads once the stack has grown to the largest number of reads open at once. </p><dl class="section return"><dt>Returns</dt><dd>The stack. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00310">310</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -958,7 +990,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether a <a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a> is computing on this runtime. </p>
 <dl class="section return"><dt>Returns</dt><dd>True between <span class="tt"><a class="el" href="#aa3696dc7bf4535de75da02ce96a9d604" title="Marks a Computed as computing.">enterComputed()</a></span> and the matching <span class="tt"><a class="el" href="#abfc48c6677c15d1586bb1b603ccf7543" title="Marks a Computed as done computing.">leaveComputed()</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00300">300</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00314">314</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -987,7 +1019,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Marks a <a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a> as computing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00303">303</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00317">317</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1016,7 +1048,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Marks a <a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a> as done computing. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00306">306</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00320">320</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1045,7 +1077,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Marks the start of a widget callback. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00309">309</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00323">323</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1074,7 +1106,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Marks the end of a widget callback. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00312">312</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00326">326</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1104,7 +1136,7 @@ Public Member Functions</h2></td></tr>
 <p>How deeply batches are nested on the owner. </p>
 <dl class="section return"><dt>Returns</dt><dd>Zero outside every batch. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00316">316</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00330">330</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1134,7 +1166,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether a widget callback is running on the owner. </p>
 <dl class="section return"><dt>Returns</dt><dd>True between <span class="tt"><a class="el" href="#aba1b30ccd756aa09bc98073dc9629842" title="Marks the start of a widget callback.">enterWidgetEvent()</a></span> and the matching <span class="tt"><a class="el" href="#a2fc1539eaa3d86f5c4da03001398dd24" title="Marks the end of a widget callback.">leaveWidgetEvent()</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00320">320</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00334">334</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1164,7 +1196,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether a flush is posted and has not run yet. </p>
 <dl class="section return"><dt>Returns</dt><dd>The coalescing flag. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00324">324</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00338">338</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1193,7 +1225,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Marks the <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a> as gone: flushes do nothing from now on. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00327">327</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00341">341</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1223,7 +1255,7 @@ Public Member Functions</h2></td></tr>
 <p>Counts a node made from this runtime. </p>
 <dl class="section return"><dt>Returns</dt><dd>The node's creation order: greater than that of every node made from this runtime before it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00331">331</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00345">345</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1252,7 +1284,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Counts a node destroyed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00337">337</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00351">351</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>
@@ -1282,7 +1314,7 @@ Public Member Functions</h2></td></tr>
 <p>How many nodes made from this runtime are alive. </p>
 <dl class="section return"><dt>Returns</dt><dd>The live-node count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00341">341</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/de9/graph_8hpp_source.html#l00355">355</a> of file <a class="el" href="../../d9/de9/graph_8hpp_source.html">graph.hpp</a>.</p>
 
 </div>
 </div>

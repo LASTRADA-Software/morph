@@ -40,7 +40,7 @@ var searchData=
   ['focusid_37',['focusId',['../d1/d68/structmorph_1_1ui_1_1Common.html#a1bf62c0e202f41d6346e18809d8cd1dd',1,'morph::ui::Common']]],
   ['focusout_38',['focusOut',['../dc/dfc/structmorph_1_1ui_1_1testing_1_1detail_1_1Callbacks.html#a35bb29176a96b19658e2866858756928',1,'morph::ui::testing::detail::Callbacks']]],
   ['focustargets_39',['focusTargets',['../d4/d02/structmorph_1_1ui_1_1Document.html#a665fee0bffc7a7a0b914a0023e8a9329',1,'morph::ui::Document']]],
-  ['folded_40',['folded',['../d2/d92/structmorph_1_1table_1_1KeyColumn.html#aba00ba5c70776ec65ebe63acae5f971f',1,'morph::table::KeyColumn']]],
+  ['folded_40',['folded',['../d9/dc2/structmorph_1_1table_1_1KeyParts.html#ae86f2d8aad56ce45f2600fb11542a64c',1,'morph::table::KeyParts::folded'],['../d2/d92/structmorph_1_1table_1_1KeyColumn.html#afa8714358e67d0bc63a44893af4660c0',1,'morph::table::KeyColumn::folded']]],
   ['footer_41',['footer',['../dd/de2/structmorph_1_1ui_1_1author_1_1StepperParts.html#a76e566762927f56a7cd700cd37fc4631',1,'morph::ui::author::StepperParts']]],
   ['footernote_42',['footerNote',['../db/d21/structmorph_1_1ui_1_1author_1_1DialogOptions.html#a0278d599a6a5c32a4ea7a49712a3d943',1,'morph::ui::author::DialogOptions::footerNote'],['../d2/dc0/structmorph_1_1ui_1_1Dialog.html#ad69218577e9cc7613101c3cc8ac0609a',1,'morph::ui::Dialog::footerNote'],['../d3/df7/structmorph_1_1ui_1_1Drawer.html#a4042a201a6b706de5976068aa12b270b',1,'morph::ui::Drawer::footerNote']]],
   ['fopen_43',['fopen',['../db/d00/structmorph_1_1core_1_1FileIoOps.html#acd327ebb97e9083cd5e322fc14a2aed9',1,'morph::core::FileIoOps']]],

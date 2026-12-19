@@ -135,7 +135,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a8c7634e2d97ff017cb94765147f69de2" id="r_a8c7634e2d97ff017cb94765147f69de2"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a8c7634e2d97ff017cb94765147f69de2">subsetSorts</a> = 0</td></tr>
 <tr class="memdesc:a8c7634e2d97ff017cb94765147f69de2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sorts of a filtered subset.  <br /></td></tr>
 <tr class="memitem:a429f75c0c9777c19a3e1b82a7e378100" id="r_a429f75c0c9777c19a3e1b82a7e378100"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a429f75c0c9777c19a3e1b82a7e378100">keyBuilds</a> = 0</td></tr>
-<tr class="memdesc:a429f75c0c9777c19a3e1b82a7e378100"><td class="mdescLeft">&#160;</td><td class="mdescRight">Key columns built from scratch.  <br /></td></tr>
+<tr class="memdesc:a429f75c0c9777c19a3e1b82a7e378100"><td class="mdescLeft">&#160;</td><td class="mdescRight">Key columns built over every row: a column new to the keys, or a part of a text column's that nothing read before.  <br /></td></tr>
 <tr class="memitem:a7ce94b667674a7f33869740ea298181d" id="r_a7ce94b667674a7f33869740ea298181d"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a7ce94b667674a7f33869740ea298181d">repairs</a> = 0</td></tr>
 <tr class="memdesc:a7ce94b667674a7f33869740ea298181d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Repairs of updated rows.  <br /></td></tr>
 <tr class="memitem:a36cdf31dbb971df616d37e7917230ae4" id="r_a36cdf31dbb971df616d37e7917230ae4"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a36cdf31dbb971df616d37e7917230ae4">filterRuns</a> = 0</td></tr>
@@ -218,9 +218,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Key columns built from scratch. </p>
+<p>Key columns built over every row: a column new to the keys, or a part of a text column's that nothing read before. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00113">113</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -238,7 +238,7 @@ Public Attributes</h2></td></tr>
 
 <p>Repairs of updated rows. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00115">115</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00116">116</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -256,7 +256,7 @@ Public Attributes</h2></td></tr>
 
 <p>Filter runs over a candidate list; a repair evaluates its dirty rows alone and runs none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00117">117</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00118">118</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +274,7 @@ Public Attributes</h2></td></tr>
 
 <p>Results dropped because a newer request superseded them. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00119">119</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00120">120</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +292,7 @@ Public Attributes</h2></td></tr>
 
 <p>Steps run on the owner thread (one-step runs included). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00121">121</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00122">122</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +310,7 @@ Public Attributes</h2></td></tr>
 
 <p>The longest single step on the owner thread, in microseconds. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00123">123</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/d46/engine_8hpp_source.html#l00124">124</a> of file <a class="el" href="../../de/d46/engine_8hpp_source.html">engine.hpp</a>.</p>
 
 </div>
 </div>
