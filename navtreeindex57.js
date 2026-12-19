@@ -1,5 +1,11 @@
 var NAVTREEINDEX57 =
 {
+"dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html":[3,0,0,29,1,14],
+"dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#a2d8538087f13802c563592d5462d8de9":[3,0,0,29,1,14,1],
+"dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#a4eb1e5e96a38e3f159b2c9ab37ea7117":[3,0,0,29,1,14,0],
+"dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#a6dd640407e3bf58a6fe809391fac560e":[3,0,0,29,1,14,2],
+"dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#aa45f40edbe459abc4d03d2ba643c36dd":[3,0,0,29,1,14,4],
+"dd/daa/classmorph_1_1ui_1_1chat_1_1ConversationStore.html#afd8ee7d04de931d37ef953566873db3b":[3,0,0,29,1,14,3],
 "dd/dab/classmorph_1_1ui_1_1VerdictCache.html":[1,0,0,1,513],
 "dd/dab/classmorph_1_1ui_1_1VerdictCache.html":[3,0,0,29,514],
 "dd/dab/classmorph_1_1ui_1_1VerdictCache.html#a8d1d265a7290064cf74daa2c70ff63ec":[1,0,0,1,513,0],
@@ -203,8 +209,8 @@ var NAVTREEINDEX57 =
 "dd/dbe/structmorph_1_1effects_1_1InstanceChange.html#a71b9aa067a5ecf621bf27dfec4ddf5c5":[3,0,0,7,8,2],
 "dd/dbe/structmorph_1_1effects_1_1InstanceChange.html#afe5fd729342327e918b35ecf4f4a8c08":[3,0,0,7,8,0],
 "dd/dc1/file__store_8hpp.html":[4,0,0,15,29],
-"dd/dc1/file__store_8hpp.html#a56429e2b515e068142bbe7f58aca9908":[1,0,0,1,753],
-"dd/dc1/file__store_8hpp.html#abd469f6aad771a850e44efaa6dea6ee4":[1,0,0,1,754],
+"dd/dc1/file__store_8hpp.html#a56429e2b515e068142bbe7f58aca9908":[1,0,0,1,754],
+"dd/dc1/file__store_8hpp.html#abd469f6aad771a850e44efaa6dea6ee4":[1,0,0,1,755],
 "dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793":[1,0,0,1,605],
 "dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793a38c300f4fc9ce8a77aad4a30de05cad8":[1,0,0,1,605,0],
 "dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793a38c300f4fc9ce8a77aad4a30de05cad8":[4,0,0,15,29,5,0],
@@ -243,11 +249,5 @@ var NAVTREEINDEX57 =
 "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html":[3,0,0,29,1,2],
 "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a013ef6aaaf9df7d7a7238db1a046100c":[3,0,0,29,1,2,3],
 "dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a168e9c0ed5215fea89a00af4caef1dc4":[3,0,0,29,1,2,4],
-"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a1cc1fdf88e17356142b53d17448389af":[3,0,0,29,1,2,7],
-"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a2056e37bf110dcd7792d46b45f02a7e9":[3,0,0,29,1,2,13],
-"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a4c445e46859b942fce2264933c5cf2cd":[3,0,0,29,1,2,2],
-"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a5da4f6ce56ca33cafe23491511bb8155":[3,0,0,29,1,2,11],
-"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a7defd0ab2bc1402114883df3430f9930":[3,0,0,29,1,2,6],
-"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a91cdf503dd21b1e84c644c9abb4b221d":[3,0,0,29,1,2,5],
-"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#ac0aa0145cf2c56293d9494020fcb5dad":[3,0,0,29,1,2,10]
+"dd/dc9/classmorph_1_1ui_1_1chat_1_1ChatClient.html#a1cc1fdf88e17356142b53d17448389af":[3,0,0,29,1,2,7]
 };

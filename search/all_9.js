@@ -30,7 +30,7 @@ var searchData=
   ['if_27',['If',['../dd/d39/document_8hpp.html#ac0d7e4d139a4fa323e9fb63d9428cf0ea786887572f6ef1c20f2d8177cb2f1639',1,'Ifmorph::ui'],['../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663a786887572f6ef1c20f2d8177cb2f1639',1,'Ifmorph::ui']]],
   ['ifilestore_28',['IFileStore',['../d6/d37/classmorph_1_1ui_1_1IFileStore.html',1,'morph::ui']]],
   ['ifthen_29',['ifThen',['../d1/dc0/author_8hpp.html#a20afbc4466a3837972466eeaf9a4ca29',1,'morph::ui::author']]],
-  ['ignore_30',['Ignore',['../de/d54/qt__quick_2frontend_8hpp.html#ac2acaa399408a4e69482d956cbb7c685afd038fc7f319e48f3115d92bf5bdbef9',1,'morph::qt_quick']]],
+  ['ignore_30',['Ignore',['../de/d54/qt__quick_2frontend_8hpp.html#ac2acaa399408a4e69482d956cbb7c685afd038fc7f319e48f3115d92bf5bdbef9',1,'Ignoremorph::qt_quick'],['../de/d77/qt__quick_2theme_8hpp.html#a150fb7934c418c628bcf55c5b9e4bc87afd038fc7f319e48f3115d92bf5bdbef9',1,'Ignoremorph::qt_quick']]],
   ['ignored_31',['Ignored',['../d8/d11/view_8hpp.html#afed2f34bf39fe2750f63cffe1927a750ad96143ba1b15645919cea00ec9d1be62',1,'morph::ui']]],
   ['ignored_32',['ignored',['../de/dea/structmorph_1_1ui_1_1PreferencesLoaded.html#ab75a08bb3486f5f50fc8fb82b7e85ce2',1,'morph::ui::PreferencesLoaded']]],
   ['ihistory_33',['IHistory',['../d6/d55/classmorph_1_1ui_1_1IHistory.html',1,'morph::ui']]],

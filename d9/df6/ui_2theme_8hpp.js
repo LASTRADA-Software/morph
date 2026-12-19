@@ -21,6 +21,10 @@ var ui_2theme_8hpp =
       [ "Stroke", "d9/df6/ui_2theme_8hpp.html#ae1f780f26df5f3839ead6402c330cf9aa8e763d9065582268c9ffa345a3f81f5f", null ],
       [ "Keyword", "d9/df6/ui_2theme_8hpp.html#ae1f780f26df5f3839ead6402c330cf9aa220f3d3750583b9db48568a0b5b9a5f1", null ]
     ] ],
+    [ "morph::ui::HighContrast", "d9/df6/ui_2theme_8hpp.html#a33b7b3acba1d0eeb68f7107e6ca4a6c9", [
+      [ "Light", "d9/df6/ui_2theme_8hpp.html#a33b7b3acba1d0eeb68f7107e6ca4a6c9a9914a0ce04a7b7b6a8e39bec55064b82", null ],
+      [ "Dark", "d9/df6/ui_2theme_8hpp.html#a33b7b3acba1d0eeb68f7107e6ca4a6c9aa18366b217ebf811ad1886e4f4f865b2", null ]
+    ] ],
     [ "morph::ui::isIconName", "d9/df6/ui_2theme_8hpp.html#abb7f899d13b4a19c51a76a2ed72b85d1", null ],
     [ "morph::ui::iconGlyph", "d9/df6/ui_2theme_8hpp.html#a1e3aee58a5eb0f86b7d14f726df4f104", null ],
     [ "morph::ui::detail::numberOf", "d9/df6/ui_2theme_8hpp.html#a45cff2720dd5d81e644026d01e3afe54", null ],
@@ -46,6 +50,7 @@ var ui_2theme_8hpp =
     [ "morph::ui::detail::familiesOf", "d9/df6/ui_2theme_8hpp.html#a7ace6bb3d2c9cebf39f1a5aece740f70", null ],
     [ "morph::ui::detail::typedValue", "d9/df6/ui_2theme_8hpp.html#aa852435732f9e10032d5df2e22874868", null ],
     [ "morph::ui::themeValues", "d9/df6/ui_2theme_8hpp.html#a54dabca67a4754aaf3aeeb6d2a75c264", null ],
+    [ "morph::ui::highContrastTheme", "d9/df6/ui_2theme_8hpp.html#a93a65a2d96ca341c28b696e502a973e9", null ],
     [ "morph::ui::unreadThemeTokens", "d9/df6/ui_2theme_8hpp.html#a2cd897b0d548d7d366753a9d375884d7", null ],
     [ "morph::ui::detail::luminance", "d9/df6/ui_2theme_8hpp.html#adb209e933aee63599e4fc3047aacd309", null ],
     [ "morph::ui::detail::contrastRatio", "d9/df6/ui_2theme_8hpp.html#a65bf302578ee760b20e4493e85534aa6", null ],

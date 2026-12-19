@@ -80,7 +80,7 @@ var NAVTREEINDEX17 =
 "d4/d90/structmorph_1_1ui_1_1PrefLoad.html#a89f347dc14ac19eaba5a1b619663e291":[1,0,0,1,316,1],
 "d4/d90/structmorph_1_1ui_1_1PrefLoad.html#a89f347dc14ac19eaba5a1b619663e291":[3,0,0,29,317,1],
 "d4/d95/stretch__columns_8hpp.html":[4,0,0,15,61],
-"d4/d95/stretch__columns_8hpp.html#a57b8510f922c5a45dafba5faa57455b6":[1,0,0,1,817],
+"d4/d95/stretch__columns_8hpp.html#a57b8510f922c5a45dafba5faa57455b6":[1,0,0,1,818],
 "d4/d95/stretch__columns_8hpp_source.html":[4,0,0,15,61],
 "d4/d9b/structmorph_1_1ui_1_1detail_1_1MissingSegment.html":[1,0,0,1,0,35],
 "d4/d9b/structmorph_1_1ui_1_1detail_1_1MissingSegment.html":[3,0,0,29,2,37],

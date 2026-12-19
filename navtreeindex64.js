@@ -1,5 +1,13 @@
 var NAVTREEINDEX64 =
 {
+"df/d1f/json__source_8hpp.html#ae73e16170406d9213f57a8a81c6f959e":[1,0,0,1,774],
+"df/d1f/json__source_8hpp_source.html":[4,0,0,15,41],
+"df/d20/classmorph_1_1ui_1_1Session.html":[1,0,0,1,369],
+"df/d20/classmorph_1_1ui_1_1Session.html":[3,0,0,29,370],
+"df/d20/classmorph_1_1ui_1_1Session.html#a00496e47156244dc93749a10466eea84":[1,0,0,1,369,33],
+"df/d20/classmorph_1_1ui_1_1Session.html#a00496e47156244dc93749a10466eea84":[3,0,0,29,370,33],
+"df/d20/classmorph_1_1ui_1_1Session.html#a013aacccafb20358185866ef6f691d90":[1,0,0,1,369,50],
+"df/d20/classmorph_1_1ui_1_1Session.html#a013aacccafb20358185866ef6f691d90":[3,0,0,29,370,50],
 "df/d20/classmorph_1_1ui_1_1Session.html#a0ab1329025f14862391be86c30ffb186":[1,0,0,1,369,31],
 "df/d20/classmorph_1_1ui_1_1Session.html#a0ab1329025f14862391be86c30ffb186":[3,0,0,29,370,31],
 "df/d20/classmorph_1_1ui_1_1Session.html#a0fad0d39daac3a67c81c510fa16f1b91":[1,0,0,1,369,17],
@@ -241,13 +249,5 @@ var NAVTREEINDEX64 =
 "df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a75a81df376f6ce54a8acc5e076881912":[3,0,0,18,13,8],
 "df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a764e65ca68cb0ab108d6e7bc83e8eaff":[3,0,0,18,13,16],
 "df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a7d84c59b8a7487daff9ae3d10b8ae868":[3,0,0,18,13,6],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a8886f60a053e48edebb040e260d947a8":[3,0,0,18,13,14],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a88bbf14621e61b7a11c6d390b80922e2":[3,0,0,18,13,4],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a8b6c7be58b3abd7d5a92d9059d481e19":[3,0,0,18,13,17],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#aa3342ce935ef2cae8b2c7390c00d9175":[3,0,0,18,13,5],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#ac68ad977c09782cdd23d3072b0389542":[3,0,0,18,13,0],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#ac68ad977c09782cdd23d3072b0389542ae9dc924f238fa6cc29465942875fe8f0":[3,0,0,18,13,0,1],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#ac68ad977c09782cdd23d3072b0389542afea087517c26fadd409bd4b9dc642555":[3,0,0,18,13,0,0],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#acf2c06305a38052b962b7fdd6d66b901":[3,0,0,18,13,3],
-"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#af7af4a3bd277014c911b0e3d4652a398":[3,0,0,18,13,7]
+"df/d53/classmorph_1_1offline_1_1SqliteOfflineQueue.html#a8886f60a053e48edebb040e260d947a8":[3,0,0,18,13,14]
 };

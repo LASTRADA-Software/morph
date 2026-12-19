@@ -1,5 +1,11 @@
 var NAVTREEINDEX49 =
 {
+"db/de0/classmorph_1_1ui_1_1TourShell.html#a9fb64045a58174cbe4f38a5de4cf8ef2":[1,0,0,1,484,5],
+"db/de0/classmorph_1_1ui_1_1TourShell.html#a9fb64045a58174cbe4f38a5de4cf8ef2":[3,0,0,29,485,5],
+"db/de0/classmorph_1_1ui_1_1TourShell.html#ab0d48cbe7426ea968c0be460e6dc2668":[1,0,0,1,484,4],
+"db/de0/classmorph_1_1ui_1_1TourShell.html#ab0d48cbe7426ea968c0be460e6dc2668":[3,0,0,29,485,4],
+"db/de0/classmorph_1_1ui_1_1TourShell.html#ac199e5bbd73575fbe85abde99499f6fc":[1,0,0,1,484,3],
+"db/de0/classmorph_1_1ui_1_1TourShell.html#ac199e5bbd73575fbe85abde99499f6fc":[3,0,0,29,485,3],
 "db/de0/classmorph_1_1ui_1_1TourShell.html#ae3954618b9c6c1ed442f55d6dca2b0d5":[1,0,0,1,484,2],
 "db/de0/classmorph_1_1ui_1_1TourShell.html#ae3954618b9c6c1ed442f55d6dca2b0d5":[3,0,0,29,485,2],
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html":[3,0,0,29,1,18],
@@ -243,11 +249,5 @@ var NAVTREEINDEX49 =
 "dc/d25/structmorph_1_1ui_1_1LayoutChoices.html#a2993d98f97452e602638d3db495b9153":[1,0,0,1,232,0],
 "dc/d25/structmorph_1_1ui_1_1LayoutChoices.html#a2993d98f97452e602638d3db495b9153":[3,0,0,29,233,0],
 "dc/d25/structmorph_1_1ui_1_1LayoutChoices.html#ac1f5deb95c44d2588637cd808ed7ada4":[1,0,0,1,232,1],
-"dc/d25/structmorph_1_1ui_1_1LayoutChoices.html#ac1f5deb95c44d2588637cd808ed7ada4":[3,0,0,29,233,1],
-"dc/d29/reactive_2runtime_8hpp.html":[4,0,0,9,3],
-"dc/d29/reactive_2runtime_8hpp_source.html":[4,0,0,9,3],
-"dc/d2a/structmorph_1_1ui_1_1TableInput.html":[1,0,0,1,432],
-"dc/d2a/structmorph_1_1ui_1_1TableInput.html":[3,0,0,29,433],
-"dc/d2a/structmorph_1_1ui_1_1TableInput.html#a1d95106062422046572127cecdcef6d5":[1,0,0,1,432,0],
-"dc/d2a/structmorph_1_1ui_1_1TableInput.html#a1d95106062422046572127cecdcef6d5":[3,0,0,29,433,0]
+"dc/d25/structmorph_1_1ui_1_1LayoutChoices.html#ac1f5deb95c44d2588637cd808ed7ada4":[3,0,0,29,233,1]
 };

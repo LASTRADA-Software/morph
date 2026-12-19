@@ -1391,6 +1391,10 @@ var namespaces_dup =
           [ "Stroke", "d9/df6/ui_2theme_8hpp.html#ae1f780f26df5f3839ead6402c330cf9aa8e763d9065582268c9ffa345a3f81f5f", null ],
           [ "Keyword", "d9/df6/ui_2theme_8hpp.html#ae1f780f26df5f3839ead6402c330cf9aa220f3d3750583b9db48568a0b5b9a5f1", null ]
         ] ],
+        [ "HighContrast", "d9/df6/ui_2theme_8hpp.html#a33b7b3acba1d0eeb68f7107e6ca4a6c9", [
+          [ "Light", "d9/df6/ui_2theme_8hpp.html#a33b7b3acba1d0eeb68f7107e6ca4a6c9a9914a0ce04a7b7b6a8e39bec55064b82", null ],
+          [ "Dark", "d9/df6/ui_2theme_8hpp.html#a33b7b3acba1d0eeb68f7107e6ca4a6c9aa18366b217ebf811ad1886e4f4f865b2", null ]
+        ] ],
         [ "ValueKind", "d6/dda/value_8hpp.html#a74142016692a252e33837a004cc227fb", [
           [ "Null", "d6/dda/value_8hpp.html#a74142016692a252e33837a004cc227fbabbb93ef26e3c101ff11cdd21cab08a94", null ],
           [ "Bool", "d6/dda/value_8hpp.html#a74142016692a252e33837a004cc227fbac26f15e86e3de4c398a8273272aba034", null ],
@@ -1753,6 +1757,7 @@ var namespaces_dup =
         [ "resolveTheme", "d9/df6/ui_2theme_8hpp.html#a1f01c88c614b698af9208c6197d0a611", null ],
         [ "checkTheme", "d9/df6/ui_2theme_8hpp.html#a1ce7229fb6a77b547ff1dea086de7e8d", null ],
         [ "themeValues", "d9/df6/ui_2theme_8hpp.html#a54dabca67a4754aaf3aeeb6d2a75c264", null ],
+        [ "highContrastTheme", "d9/df6/ui_2theme_8hpp.html#a93a65a2d96ca341c28b696e502a973e9", null ],
         [ "unreadThemeTokens", "d9/df6/ui_2theme_8hpp.html#a2cd897b0d548d7d366753a9d375884d7", null ],
         [ "themeContrastProblems", "d9/df6/ui_2theme_8hpp.html#af1cdf5b3b94fe6b56f24ed94cef28c4a", null ],
         [ "themeProblems", "d9/df6/ui_2theme_8hpp.html#aecbbe2d991aa86e91ed4572e451f8836", null ],

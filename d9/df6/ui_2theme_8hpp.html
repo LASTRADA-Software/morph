@@ -188,6 +188,10 @@ Enumerations</h2></td></tr>
 <br />
  }</td></tr>
 <tr class="memdesc:ae1f780f26df5f3839ead6402c330cf9a"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a <span class="tt">ui-theme/1</span> token is read as.  <a href="#ae1f780f26df5f3839ead6402c330cf9a">More...</a><br /></td></tr>
+<tr class="memitem:a33b7b3acba1d0eeb68f7107e6ca4a6c9" id="r_a33b7b3acba1d0eeb68f7107e6ca4a6c9"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a33b7b3acba1d0eeb68f7107e6ca4a6c9">morph::ui::HighContrast</a> : std::uint8_t { <a class="el" href="#a33b7b3acba1d0eeb68f7107e6ca4a6c9a9914a0ce04a7b7b6a8e39bec55064b82">Light</a>
+, <a class="el" href="#a33b7b3acba1d0eeb68f7107e6ca4a6c9aa18366b217ebf811ad1886e4f4f865b2">Dark</a>
+ }</td></tr>
+<tr class="memdesc:a33b7b3acba1d0eeb68f7107e6ca4a6c9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which of the two high-contrast themes morph ships.  <a href="#a33b7b3acba1d0eeb68f7107e6ca4a6c9">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -243,6 +247,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:aa852435732f9e10032d5df2e22874868"><td class="mdescLeft">&#160;</td><td class="mdescRight">What <code class="param">read</code> makes of a token's value, when the token is there and has the given type.  <br /></td></tr>
 <tr class="memitem:a54dabca67a4754aaf3aeeb6d2a75c264" id="r_a54dabca67a4754aaf3aeeb6d2a75c264"><td class="memItemLeft">MORPH_API <a class="el" href="../../da/d96/structmorph_1_1ui_1_1ThemeValues.html">ThemeValues</a>&#160;</td><td class="memItemRight"><a class="el" href="#a54dabca67a4754aaf3aeeb6d2a75c264">morph::ui::themeValues</a> (<a class="el" href="#a078e0deb3d43df9e845ab42446c3aa55">TokenSet</a> const &amp;resolved={})</td></tr>
 <tr class="memdesc:a54dabca67a4754aaf3aeeb6d2a75c264"><td class="mdescLeft">&#160;</td><td class="mdescRight">Fills the closed <span class="tt">ui-theme/1</span> set from a resolved theme.  <br /></td></tr>
+<tr class="memitem:a93a65a2d96ca341c28b696e502a973e9" id="r_a93a65a2d96ca341c28b696e502a973e9"><td class="memItemLeft">MORPH_API <a class="el" href="../../da/d96/structmorph_1_1ui_1_1ThemeValues.html">ThemeValues</a>&#160;</td><td class="memItemRight"><a class="el" href="#a93a65a2d96ca341c28b696e502a973e9">morph::ui::highContrastTheme</a> (<a class="el" href="#a33b7b3acba1d0eeb68f7107e6ca4a6c9">HighContrast</a> which)</td></tr>
+<tr class="memdesc:a93a65a2d96ca341c28b696e502a973e9"><td class="mdescLeft">&#160;</td><td class="mdescRight">A high-contrast theme morph ships: <span class="tt"><a class="el" href="#a54dabca67a4754aaf3aeeb6d2a75c264" title="Fills the closed ui-theme/1 set from a resolved theme.">themeValues()</a></span> with every colour of the set and the two opacities (<span class="tt">opacity.stale</span>, <span class="tt">opacity.muted</span>) replaced.  <br /></td></tr>
 <tr class="memitem:a2cd897b0d548d7d366753a9d375884d7" id="r_a2cd897b0d548d7d366753a9d375884d7"><td class="memItemLeft">MORPH_API std::vector&lt; <a class="el" href="../../d9/d8a/structmorph_1_1ui_1_1UnreadThemeToken.html">UnreadThemeToken</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2cd897b0d548d7d366753a9d375884d7">morph::ui::unreadThemeTokens</a> (<a class="el" href="../../d9/dcc/structmorph_1_1ui_1_1ThemeIndex.html">ThemeIndex</a> const &amp;index, <a class="el" href="#a9299a4c42ca59f4c30d103086a7f99e8">TokenFileLookup</a> const &amp;files)</td></tr>
 <tr class="memdesc:a2cd897b0d548d7d366753a9d375884d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">The tokens of a theme's files that nothing reads: neither a path of <span class="tt"><a class="el" href="#a4b7db3af5549b1cf35c185b36b7a62a4" title="The closed ui-theme/1 token set, with the MorphUi defaults: the colour roles, the opacity and the spa...">kThemeTokens</a></span> nor reachable from one through aliases, a plain alias or one inside a composite value, followed transitively.  <br /></td></tr>
 <tr class="memitem:adb209e933aee63599e4fc3047aacd309" id="r_adb209e933aee63599e4fc3047aacd309"><td class="memItemLeft">MORPH_API double&#160;</td><td class="memItemRight"><a class="el" href="#adb209e933aee63599e4fc3047aacd309">morph::ui::detail::luminance</a> (<a class="el" href="../../d9/d7c/structmorph_1_1ui_1_1Rgba.html">Rgba</a> color)</td></tr>
@@ -373,6 +379,38 @@ Variables</h2></td></tr>
 </table>
 
 <p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00313">313</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a33b7b3acba1d0eeb68f7107e6ca4a6c9" name="a33b7b3acba1d0eeb68f7107e6ca4a6c9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a33b7b3acba1d0eeb68f7107e6ca4a6c9">&#9670;&#160;</a></span>HighContrast</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a33b7b3acba1d0eeb68f7107e6ca4a6c9">morph::ui::HighContrast</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Which of the two high-contrast themes morph ships. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a33b7b3acba1d0eeb68f7107e6ca4a6c9a9914a0ce04a7b7b6a8e39bec55064b82" name="a33b7b3acba1d0eeb68f7107e6ca4a6c9a9914a0ce04a7b7b6a8e39bec55064b82"></a>Light&#160;</td><td class="fielddoc"><p>Black text on white. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a33b7b3acba1d0eeb68f7107e6ca4a6c9aa18366b217ebf811ad1886e4f4f865b2" name="a33b7b3acba1d0eeb68f7107e6ca4a6c9aa18366b217ebf811ad1886e4f4f865b2"></a>Dark&#160;</td><td class="fielddoc"><p>White text on black. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00640">640</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>
@@ -1294,6 +1332,40 @@ template&lt;typename Read&gt; </div>
 
 </div>
 </div>
+<a id="a93a65a2d96ca341c28b696e502a973e9" name="a93a65a2d96ca341c28b696e502a973e9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a93a65a2d96ca341c28b696e502a973e9">&#9670;&#160;</a></span>highContrastTheme()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API ThemeValues morph::ui::highContrastTheme </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a33b7b3acba1d0eeb68f7107e6ca4a6c9">HighContrast</a></td>          <td class="paramname"><span class="paramname"><em>which</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A high-contrast theme morph ships: <span class="tt">themeValues()</span> with every colour of the set and the two opacities (<span class="tt">opacity.stale</span>, <span class="tt">opacity.muted</span>) replaced. </p>
+<p>Text holds 7:1 (WCAG 2.1 AAA) on every fill it is drawn on, also at the two opacities, and a boundary or a mark 3:1 on the surface. The three colours that have no default (<span class="tt">color.selectionText</span>, <span class="tt">color.placeholder</span>, <span class="tt">color.dialogRule</span>) are set as well. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">which</td><td>The light or the dark one. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Its values. </dd></dl>
+
+</div>
+</div>
 <a id="a2cd897b0d548d7d366753a9d375884d7" name="a2cd897b0d548d7d366753a9d375884d7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2cd897b0d548d7d366753a9d375884d7">&#9670;&#160;</a></span>unreadThemeTokens()</h2>
 
@@ -1916,7 +1988,7 @@ template&lt;typename Read&gt; </div>
 </div><!-- fragment -->
 <p>The <span class="tt">$type</span>s the set's kinds are read as. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00642">642</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html#l00658">658</a> of file <a class="el" href="../../d9/df6/ui_2theme_8hpp_source.html">theme.hpp</a>.</p>
 
 </div>
 </div>

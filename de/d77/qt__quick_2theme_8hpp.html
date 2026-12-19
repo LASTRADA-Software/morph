@@ -121,9 +121,10 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d77/qt__qui
 </div><!--header-->
 <div class="contents">
 
-<p><span class="tt">applyTheme</span>: the <span class="tt">ui-theme/1</span> token values set on an engine's <span class="tt">MorphUi</span> <span class="tt">Theme</span> singleton, which every built-in component and every host component in that engine reads.  
+<p><span class="tt">applyTheme</span>: the <span class="tt">ui-theme/1</span> token values set on an engine's <span class="tt">MorphUi</span> <span class="tt">Theme</span> singleton, which every built-in component and every host component in that engine reads, and <span class="tt">setPlatformContrast</span>: whether the engine draws in high contrast while the platform asks for it.  
 <a href="#details">More...</a></p>
-<div class="textblock"><code>#include &lt;functional&gt;</code><br />
+<div class="textblock"><code>#include &lt;cstdint&gt;</code><br />
+<code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;map&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
@@ -131,19 +132,61 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d77/qt__qui
 </div>
 <p><a href="../../de/d77/qt__quick_2theme_8hpp_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
+Enumerations</h2></td></tr>
+<tr class="memitem:a150fb7934c418c628bcf55c5b9e4bc87" id="r_a150fb7934c418c628bcf55c5b9e4bc87"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a150fb7934c418c628bcf55c5b9e4bc87">morph::qt_quick::PlatformContrast</a> : std::uint8_t { <a class="el" href="#a150fb7934c418c628bcf55c5b9e4bc87a3903aab323863bd2e9b68218a7a65ebd">Follow</a>
+, <a class="el" href="#a150fb7934c418c628bcf55c5b9e4bc87afd038fc7f319e48f3115d92bf5bdbef9">Ignore</a>
+ }</td></tr>
+<tr class="memdesc:a150fb7934c418c628bcf55c5b9e4bc87"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether an engine draws in high contrast while the platform asks for it.  <a href="#a150fb7934c418c628bcf55c5b9e4bc87">More...</a><br /></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a1db984d3143d21d6d6ff92dd4161b54e" id="r_a1db984d3143d21d6d6ff92dd4161b54e"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1db984d3143d21d6d6ff92dd4161b54e">morph::qt_quick::applyTheme</a> (QQmlEngine &amp;engine, <a class="el" href="../../da/d96/structmorph_1_1ui_1_1ThemeValues.html">ui::ThemeValues</a> const &amp;values, std::map&lt; std::string, <a class="el" href="../../da/d96/structmorph_1_1ui_1_1ThemeValues.html">ui::ThemeValues</a>, std::less&lt;&gt; &gt; const &amp;surfaces={})</td></tr>
 <tr class="memdesc:a1db984d3143d21d6d6ff92dd4161b54e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets a theme's values on <code class="param">engine's</code> <span class="tt">Theme</span> singleton.  <br /></td></tr>
 <tr class="memitem:a251eacddca2dc2ca87c26b3db23d5837" id="r_a251eacddca2dc2ca87c26b3db23d5837"><td class="memItemLeft">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a251eacddca2dc2ca87c26b3db23d5837">morph::qt_quick::applyBundleTheme</a> (QQmlEngine &amp;engine, std::map&lt; std::string, std::string, std::less&lt;&gt; &gt; const &amp;themes, std::map&lt; std::string, std::string, std::less&lt;&gt; &gt; const &amp;icons={})</td></tr>
 <tr class="memdesc:a251eacddca2dc2ca87c26b3db23d5837"><td class="mdescLeft">&#160;</td><td class="mdescRight">Applies a bundle's theme to <code class="param">engine's</code> <span class="tt">Theme</span>: the theme index's base, each of its surfaces resolved with that surface's layer, and its icon set. A bundle with no theme index applies the defaults and no icon set, so a client that opens a second application does not keep the first one's look.  <br /></td></tr>
+<tr class="memitem:a8661d1baaff1116c78e50d36481a1ee5" id="r_a8661d1baaff1116c78e50d36481a1ee5"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a8661d1baaff1116c78e50d36481a1ee5">morph::qt_quick::setPlatformContrast</a> (QQmlEngine &amp;engine, <a class="el" href="#a150fb7934c418c628bcf55c5b9e4bc87">PlatformContrast</a> preference)</td></tr>
+<tr class="memdesc:a8661d1baaff1116c78e50d36481a1ee5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets whether <code class="param">engine</code> follows the platform's contrast preference; an engine does unless told otherwise.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p><span class="tt">applyTheme</span>: the <span class="tt">ui-theme/1</span> token values set on an engine's <span class="tt">MorphUi</span> <span class="tt">Theme</span> singleton, which every built-in component and every host component in that engine reads. </p>
-<p>Specified in <span class="tt">docs/spec/qt_quick/backend.md</span>, "Layout and theme". </p>
+<div class="textblock"><p><span class="tt">applyTheme</span>: the <span class="tt">ui-theme/1</span> token values set on an engine's <span class="tt">MorphUi</span> <span class="tt">Theme</span> singleton, which every built-in component and every host component in that engine reads, and <span class="tt">setPlatformContrast</span>: whether the engine draws in high contrast while the platform asks for it. </p>
+<p>Specified in <span class="tt">docs/spec/ui/theme.md</span>, "On Qt Quick" and "High contrast". </p>
 
 <p class="definition">Definition in file <a class="el" href="../../de/d77/qt__quick_2theme_8hpp_source.html">theme.hpp</a>.</p>
-</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+</div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
+<a id="a150fb7934c418c628bcf55c5b9e4bc87" name="a150fb7934c418c628bcf55c5b9e4bc87"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a150fb7934c418c628bcf55c5b9e4bc87">&#9670;&#160;</a></span>PlatformContrast</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="#a150fb7934c418c628bcf55c5b9e4bc87">morph::qt_quick::PlatformContrast</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel strong">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether an engine draws in high contrast while the platform asks for it. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a150fb7934c418c628bcf55c5b9e4bc87a3903aab323863bd2e9b68218a7a65ebd" name="a150fb7934c418c628bcf55c5b9e4bc87a3903aab323863bd2e9b68218a7a65ebd"></a>Follow&#160;</td><td class="fielddoc"><p>The colours are those of <span class="tt"><a class="el" href="../../d9/df6/ui_2theme_8hpp.html#a93a65a2d96ca341c28b696e502a973e9" title="A high-contrast theme morph ships: themeValues() with every colour of the set and the two opacities (...">ui::highContrastTheme</a></span> while the platform reports a high-contrast preference. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a150fb7934c418c628bcf55c5b9e4bc87afd038fc7f319e48f3115d92bf5bdbef9" name="a150fb7934c418c628bcf55c5b9e4bc87afd038fc7f319e48f3115d92bf5bdbef9"></a>Ignore&#160;</td><td class="fielddoc"><p>The host's colours are drawn whatever the platform reports. </p>
+</td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="../../de/d77/qt__quick_2theme_8hpp_source.html#l00054">54</a> of file <a class="el" href="../../de/d77/qt__quick_2theme_8hpp_source.html">theme.hpp</a>.</p>
+
+</div>
+</div>
+<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a1db984d3143d21d6d6ff92dd4161b54e" name="a1db984d3143d21d6d6ff92dd4161b54e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1db984d3143d21d6d6ff92dd4161b54e">&#9670;&#160;</a></span>applyTheme()</h2>
 
@@ -169,7 +212,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Sets a theme's values on <code class="param">engine's</code> <span class="tt">Theme</span> singleton. </p>
-<p>Every <span class="tt">MorphUi</span> component binds its colours to <span class="tt">Theme</span>, and a host component that imports <span class="tt">MorphUi</span> reads the same instance, so both update. A path of the set the theme lacks has its default in <code class="param">values</code> (<span class="tt">ui::themeValues</span>), which is the <span class="tt">Theme</span> property's own default, so applying <span class="tt">ui::themeValues()</span> restores the defaults. Call it on the engine's thread, before or after screens mount. A surface named in <code class="param">surfaces</code> gets every colour role from its values: the theme resolved with that surface's layer (<span class="tt">ui::resolveTheme</span>), so a role the surface does not set is the theme's. A built-in surface (<span class="tt">page</span>, <span class="tt">card</span>, <span class="tt">sidebar</span>, <span class="tt">toolbar</span>) the map does not name keeps its built-in colours. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>Every <span class="tt">MorphUi</span> component binds its colours to <span class="tt">Theme</span>, and a host component that imports <span class="tt">MorphUi</span> reads the same instance, so both update. A path of the set the theme lacks has its default in <code class="param">values</code> (<span class="tt">ui::themeValues</span>), which is the <span class="tt">Theme</span> property's own default, so applying <span class="tt">ui::themeValues()</span> restores the defaults. Call it on the engine's thread, before or after screens mount. A surface named in <code class="param">surfaces</code> gets every colour role from its values: the theme resolved with that surface's layer (<span class="tt">ui::resolveTheme</span>), so a role the surface does not set is the theme's. A built-in surface (<span class="tt">page</span>, <span class="tt">card</span>, <span class="tt">sidebar</span>, <span class="tt">toolbar</span>) the map does not name keeps its built-in colours. While <code class="param">engine</code> draws in high contrast, the colours and the two opacities are kept rather than drawn, and become the theme's when high contrast ends; everything else takes effect at once (<span class="tt">setPlatformContrast</span>). </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">engine</td><td>The engine the backend compiles its components in. </td></tr>
     <tr><td class="paramname">values</td><td>The values, from <span class="tt">ui::themeValues</span>. </td></tr>
@@ -215,6 +258,36 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Why the theme could not be applied, or the <span class="tt">Theme</span> properties that could not be set; empty when it was applied whole. </dd></dl>
+
+</div>
+</div>
+<a id="a8661d1baaff1116c78e50d36481a1ee5" name="a8661d1baaff1116c78e50d36481a1ee5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8661d1baaff1116c78e50d36481a1ee5">&#9670;&#160;</a></span>setPlatformContrast()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::qt_quick::setPlatformContrast </td>
+          <td>(</td>
+          <td class="paramtype">QQmlEngine &amp;</td>          <td class="paramname"><span class="paramname"><em>engine</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a150fb7934c418c628bcf55c5b9e4bc87">PlatformContrast</a></td>          <td class="paramname"><span class="paramname"><em>preference</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets whether <code class="param">engine</code> follows the platform's contrast preference; an engine does unless told otherwise. </p>
+<p>The preference is Qt's <span class="tt">QAccessibilityHints::contrastPreference</span>, which Qt reports from 6.10 on; with an older Qt there is none and the host's colours are always drawn. Following starts with the engine's first <span class="tt">Backend</span>, <span class="tt">applyTheme</span> or <span class="tt">applyBundleTheme</span>. While high contrast is drawn, only colours and the two opacities change, on every surface, <span class="tt">Theme.highContrast</span> is true, and the host's own colours come back when it ends. Call it on the engine's thread, before or after screens mount; a change shows at once. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">engine</td><td>The engine the backend compiles its components in. </td></tr>
+    <tr><td class="paramname">preference</td><td>Follow the platform, or ignore it. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
