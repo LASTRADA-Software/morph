@@ -103,19 +103,26 @@ async::Completion<std::string> SessionCore::sharedChoices(std::string const& act
             waiter.reject(error);
         }
     };
+    async::Completion<std::string> sent;
     try {
-        _choices(action, std::move(request))
-            .then([fetch](std::string const& reply) {
-                fetch->reply = reply;
-                for (auto& waiter : std::exchange(fetch->waiting, {})) {
-                    waiter.resolve(reply);
-                }
-            })
-            .onError(fail);
+        sent = _choices(action, std::move(request));
     } catch (...) {
         // The host's fetcher threw instead of returning a Completion, so no reply is coming.
         fail(std::current_exception());
+        return std::move(completion);
     }
+    if (sent.state() == nullptr) {
+        // An empty Completion attaches nothing and never settles, so no reply is coming either.
+        fail(std::make_exception_ptr(std::runtime_error{"a host's call returned an empty Completion"}));
+        return std::move(completion);
+    }
+    sent.then([fetch](std::string const& reply) {
+            fetch->reply = reply;
+            for (auto& waiter : std::exchange(fetch->waiting, {})) {
+                waiter.resolve(reply);
+            }
+        })
+        .onError(fail);
     return std::move(completion);
 }
 
