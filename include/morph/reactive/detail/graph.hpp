@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -126,6 +125,14 @@ enum class Colour : std::uint8_t {
 
 class Node;
 class TrackingFrame;
+
+/// @brief One entry of the runtime's read stack: a source the run that owns the entry read.
+struct TrackedRead {
+    /// @brief The source, or null once it was destroyed during the run.
+    Node* source = nullptr;
+    /// @brief The read mark the source had before this entry: the enclosing run's entry for it, or zero.
+    std::size_t outer = 0;
+};
 
 /// @brief State shared by one `Runtime` and every node made from it.
 ///
@@ -295,6 +302,13 @@ public:
     /// @param frame The frame, or null.
     void setTracking(TrackingFrame* frame) noexcept { _tracking = frame; }
 
+    /// @brief The reads of every open tracked run, the innermost run's on top.
+    ///
+    /// One stack for all runs, so a run allocates nothing for its reads once the stack has grown to the largest
+    /// number of reads open at once.
+    /// @return The stack.
+    [[nodiscard]] std::vector<TrackedRead>& reads() noexcept { return _reads; }
+
     /// @brief Whether a Computed is computing on this runtime.
     /// @return True between `enterComputed()` and the matching `leaveComputed()`.
     [[nodiscard]] bool isComputing() const noexcept { return _computing != 0; }
@@ -342,10 +356,14 @@ public:
 
 private:
     void dropQueue() noexcept;
+    void unqueue(Node& effect) noexcept;
+    void siftUp(std::size_t slot) noexcept;
 
     exec::detail::OwnerAffinity _affinity;
-    // A binary heap ordered by depth, then creation, the shallowest and oldest on top: see `flush()`.
+    // A binary heap ordered by depth, then creation, the shallowest and oldest on top: see `flush()`. Each queued
+    // node knows its place in it, so one that is destroyed leaves the queue without a search.
     std::vector<Node*> _queue;
+    std::vector<TrackedRead> _reads;
     std::function<void()> _afterFlush;
     TrackingFrame* _tracking = nullptr;
     FlushBounds _bounds;
@@ -376,35 +394,35 @@ private:
 /// @brief Collects the sources one tracked run reads, and restores the previous frame when it ends.
 ///
 /// A frame whose observer is null is an untracked region: reads inside it subscribe nothing.
+///
+/// Frames nest strictly, so the frames of one runtime share the core's read stack: a frame's reads are the entries
+/// from where it opened to the top. A source's read mark is one more than its topmost entry's index, which answers
+/// "has this run read it" without a search. An entry keeps the mark it replaced, so closing a nested run that read
+/// the same source gives the enclosing run its own mark back.
 class TrackingFrame {
 public:
     /// @param core The runtime core.
     /// @param observer The node whose run this is, or null for an untracked region.
     TrackingFrame(RuntimeCore& core, Node* observer) noexcept
-        : _core{&core}, _previous{core.tracking()}, _observer{observer} {
+        : _core{&core}, _previous{core.tracking()}, _observer{observer}, _base{core.reads().size()} {
         core.setTracking(this);
     }
 
-    /// @brief Reinstalls the enclosing frame.
-    ~TrackingFrame() { _core->setTracking(_previous); }
+    /// @brief Reinstalls the enclosing frame and takes this run's reads off the stack. Defined below `Node`.
+    ~TrackingFrame();
     TrackingFrame(TrackingFrame const&) = delete;
     TrackingFrame& operator=(TrackingFrame const&) = delete;
     TrackingFrame(TrackingFrame&&) = delete;
     TrackingFrame& operator=(TrackingFrame&&) = delete;
 
-    /// @brief Records that the run read @p source; a no-op in an untracked region.
+    /// @brief Records that the run read @p source; a no-op in an untracked region. Defined below `Node`.
     /// @param source The node read.
-    void add(Node& source) {
-        if (_observer != nullptr && std::ranges::find(_sources, &source) == _sources.end()) {
-            _sources.push_back(&source);
-        }
-    }
+    void add(Node& source);
 
-    /// @brief Drops @p node, which is being destroyed, from the recorded sources. When @p node is this
-    ///        frame's observer, the frame stops recording and remembers that its observer is gone.
+    /// @brief When @p node, which is being destroyed, is this frame's observer, the frame stops recording and
+    ///        remembers that its observer is gone.
     /// @param node The node.
-    void forget(Node& node) noexcept {
-        std::erase(_sources, &node);
+    void forgetObserver(Node const& node) noexcept {
         if (&node == _observer) {
             _observer = nullptr;
             _observerDestroyed = true;
@@ -416,9 +434,16 @@ public:
     /// @return True once the observer's destructor has run.
     [[nodiscard]] bool observerDestroyed() const noexcept { return _observerDestroyed; }
 
-    /// @brief Hands the recorded sources to the observer.
-    /// @return The sources, deduplicated, in first-read order.
-    [[nodiscard]] std::vector<Node*> takeSources() noexcept { return std::move(_sources); }
+    /// @brief The sources this run read, deduplicated, in first-read order; one destroyed since is null. Only the
+    ///        innermost frame's are the top of the stack, so only its run may ask.
+    /// @return The entries, valid until the next read or frame.
+    [[nodiscard]] std::span<TrackedRead const> reads() const noexcept {
+        return std::span<TrackedRead const>{_core->reads()}.subspan(_base);
+    }
+
+    /// @brief Where this run's reads start on the stack.
+    /// @return The index of its first entry.
+    [[nodiscard]] std::size_t base() const noexcept { return _base; }
 
     /// @brief The enclosing frame.
     /// @return The frame that was innermost when this one was opened, or null.
@@ -428,14 +453,19 @@ private:
     RuntimeCore* _core;
     TrackingFrame* _previous;
     Node* _observer;
-    std::vector<Node*> _sources;
+    std::size_t _base;
     bool _observerDestroyed = false;
 };
+
+// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access) -- every index here is a slot or mark the graph maintains for the container it indexes, read in destructors and noexcept walks where at() could only terminate
 
 /// @brief A graph node: a source (Signal), an observer (Effect), or both (Computed).
 ///
 /// Non-copyable and non-movable: other nodes hold raw pointers to it, and its
-/// destructor unlinks it in both directions. A derived node supplies `recompute()`
+/// destructor unlinks it in both directions. Each end of a link knows its slot at the
+/// other end, so unlinking costs the same however many links either node has: an
+/// observer's slot is filled with the last one (the order of observers means nothing),
+/// and a source's is left null (the order of sources is the pull's). A derived node supplies `recompute()`
 /// and `isEffect()` as private overrides; only `Node` calls them.
 ///
 /// A node may be destroyed while it is being brought up to date (an Effect body
@@ -465,11 +495,13 @@ public:
         if (_destroyedWatch != nullptr) {
             *_destroyedWatch = true;
         }
-        for (Node* const source : _sources) {
-            std::erase(source->_observers, this);
+        for (SourceLink const& link : _sources) {
+            if (link.source != nullptr) {
+                link.source->dropObserver(link.slot);
+            }
         }
-        for (Node* const observer : _observers) {
-            std::erase(observer->_sources, this);
+        for (ObserverLink const& link : _observers) {
+            link.observer->_sources[link.slot].source = nullptr;
         }
         _core->forget(*this);
         if (_bornOnOwner) {
@@ -507,8 +539,8 @@ public:
         // it whose enqueue failed is not reached again.
         bool const flagged = std::exchange(_staleAboveClean, false);
         try {
-            for (Node* const observer : _observers) {
-                observer->markStale(Colour::Check);
+            for (ObserverLink const& link : _observers) {
+                link.observer->markStale(Colour::Check);
             }
         } catch (...) {
             _staleAboveClean = flagged;
@@ -617,52 +649,182 @@ protected:
     /// @brief Marks every observer of this node @p colour.
     /// @param colour The colour to raise them to.
     void markObserversStale(Colour colour) {
-        for (Node* const observer : _observers) {
-            observer->markStale(colour);
+        for (ObserverLink const& link : _observers) {
+            link.observer->markStale(colour);
         }
     }
 
-    /// @brief Replaces this node's sources with @p fresh, unlinking the ones no longer read.
+    /// @brief Replaces this node's sources with those its run read, unlinking the ones no longer read.
     ///
-    /// Strong guarantee: linking the new sources is the only step that allocates, and it runs first;
-    /// if it throws, the links it made are undone, so no source keeps a link this node does not list.
-    /// @param fresh The sources the latest run read.
-    void adoptSources(std::vector<Node*> fresh) {
-        std::size_t linked = 0;
-        try {
-            for (Node* const source : fresh) {
-                if (std::ranges::find(_sources, source) == _sources.end()) {
-                    source->_observers.push_back(this);
-                }
-                ++linked;
-            }
-        } catch (...) {
-            for (Node* const source : std::span{fresh}.first(linked)) {
-                if (std::ranges::find(_sources, source) == _sources.end()) {
-                    std::erase(source->_observers, this);
-                }
-            }
-            throw;
+    /// Strong guarantee: building and linking the new sources are the only steps that allocate, and they run
+    /// first; if one throws, the links made are undone, so no source keeps a link this node does not list.
+    /// @param frame The run's frame, still open and innermost.
+    void adoptSources(TrackingFrame const& frame) {
+        if (_sources.empty()) {
+            adoptFirst(frame);
+            return;
         }
-        for (Node* const old : _sources) {
-            if (std::ranges::find(fresh, old) == fresh.end()) {
-                std::erase(old->_observers, this);
+        if (std::ranges::equal(frame.reads(), _sources, {}, &TrackedRead::source, &SourceLink::source)) {
+            return;
+        }
+        std::vector<SourceLink> fresh = linksTo(frame);
+        linkFresh(fresh, frame);
+        for (SourceLink const& old : _sources) {
+            if (old.source == nullptr) {
+                continue;
+            }
+            if (wasRead(frame, *old.source)) {
+                old.source->_observers[old.slot].slot = placeIn(frame, *old.source);
+            } else {
+                old.source->dropObserver(old.slot);
             }
         }
         _sources = std::move(fresh);
     }
 
-    /// @brief Adds @p fresh to this node's sources without dropping any: what a failed run keeps.
-    /// @param fresh The sources the failed run read before it threw.
-    void mergeSources(std::vector<Node*> fresh) {
-        std::vector<Node*> kept;
-        std::ranges::copy_if(_sources, std::back_inserter(kept),
-                             [&fresh](Node const* old) { return std::ranges::find(fresh, old) == fresh.end(); });
-        fresh.insert(fresh.end(), kept.begin(), kept.end());
-        adoptSources(std::move(fresh));
+    /// @brief Adds what the run read to this node's sources without dropping any: what a failed run keeps. The
+    ///        run's come first, then the older ones it did not reach.
+    /// @param frame The run's frame, still open and innermost.
+    void mergeSources(TrackingFrame& frame) {
+        for (SourceLink const& link : _sources) {
+            if (link.source != nullptr) {
+                frame.add(*link.source);
+            }
+        }
+        adoptSources(frame);
     }
 
 private:
+    friend class RuntimeCore;
+    friend class TrackingFrame;
+
+    // A slot not known yet, while `adoptSources` builds the new links.
+    static constexpr std::size_t kNotLinked = static_cast<std::size_t>(-1);
+
+    // `slot` is this link's other end: its index in `source->_observers`. A null source was destroyed.
+    struct SourceLink {
+        Node* source;
+        std::size_t slot;
+    };
+
+    // `slot` is this link's other end: its index in `observer->_sources`.
+    struct ObserverLink {
+        Node* observer;
+        std::size_t slot;
+    };
+
+    // Whether the run of `frame` read `source`.
+    [[nodiscard]] static bool wasRead(TrackingFrame const& frame, Node const& source) noexcept {
+        return source._readMark > frame.base();
+    }
+
+    // Where `source`, which the run of `frame` read, stands among that run's reads.
+    [[nodiscard]] static std::size_t placeIn(TrackingFrame const& frame, Node const& source) noexcept {
+        return source._readMark - 1 - frame.base();
+    }
+
+    // A link to each source the run read: with its slot when this node is linked to the source already, else
+    // `kNotLinked`.
+    [[nodiscard]] std::vector<SourceLink> linksTo(TrackingFrame const& frame) const {
+        auto const reads = frame.reads();
+        std::vector<SourceLink> fresh;
+        fresh.reserve(reads.size());
+        for (TrackedRead const& read : reads) {
+            fresh.push_back({.source = read.source, .slot = kNotLinked});
+        }
+        for (SourceLink const& old : _sources) {
+            if (old.source != nullptr && wasRead(frame, *old.source)) {
+                fresh[placeIn(frame, *old.source)].slot = old.slot;
+            }
+        }
+        return fresh;
+    }
+
+    // Links a run's reads when this node has no sources yet, as every node's first run does: with nothing to keep
+    // or re-slot, each read is linked straight into `_sources`, its source gets back the read mark it had before the
+    // run, and the reads leave the stack, so the frame's destructor has none to walk. A read after this, which no run
+    // adopts, is pushed and then popped by the destructor. If a link throws, every link made so far is the last of
+    // its source's observers, so popping them undoes it, and the reads leave the stack all the same.
+    void adoptFirst(TrackingFrame const& frame) {
+        std::vector<TrackedRead>& stack = _core->reads();
+        std::size_t const base = frame.base();
+        if (stack.size() == base) {
+            return;
+        }
+        auto const reads = std::span{stack}.subspan(base);
+        try {
+            _sources.reserve(reads.size());
+            for (TrackedRead const& read : reads) {
+                Node* const source = read.source;
+                std::size_t slot = kNotLinked;
+                if (source != nullptr) {
+                    slot = source->_observers.size();
+                    source->_observers.push_back({.observer = this, .slot = _sources.size()});
+                    source->_readMark = read.outer;
+                }
+                _sources.push_back({.source = source, .slot = slot});
+            }
+        } catch (...) {
+            for (SourceLink const& link : _sources) {
+                if (link.source != nullptr) {
+                    link.source->_observers.pop_back();
+                }
+            }
+            _sources.clear();
+            for (TrackedRead const& read : reads) {
+                if (read.source != nullptr) {
+                    read.source->_readMark = read.outer;
+                }
+            }
+            stack.resize(base);
+            throw;
+        }
+        stack.resize(base);
+    }
+
+    // Links the sources `fresh` has no slot for; if that throws, undoes the links it made.
+    void linkFresh(std::vector<SourceLink>& fresh, TrackingFrame const& frame) {
+        std::size_t linked = 0;
+        try {
+            for (; linked < fresh.size(); ++linked) {
+                SourceLink& link = fresh[linked];
+                if (link.source != nullptr && link.slot == kNotLinked) {
+                    link.source->_observers.push_back({.observer = this, .slot = linked});
+                    link.slot = link.source->_observers.size() - 1;
+                }
+            }
+        } catch (...) {
+            unlinkFresh(fresh, linked, frame);
+            throw;
+        }
+    }
+
+    // Undoes what `linkFresh` did for the first `count` of `fresh`. What is left after blanking the links kept is
+    // what was linked there, each the last of its source's observers.
+    void unlinkFresh(std::vector<SourceLink>& fresh, std::size_t count, TrackingFrame const& frame) const noexcept {
+        for (SourceLink const& old : _sources) {
+            if (old.source != nullptr && wasRead(frame, *old.source)) {
+                fresh[placeIn(frame, *old.source)].source = nullptr;
+            }
+        }
+        for (SourceLink const& link : std::span{fresh}.first(count)) {
+            if (link.source != nullptr) {
+                link.source->_observers.pop_back();
+            }
+        }
+    }
+
+    // Takes the observer at `slot` out by moving the last one there. The observers' order is not observable: a
+    // write marks all of them, and the flush queue orders the Effects itself.
+    void dropObserver(std::size_t slot) noexcept {
+        _observers[slot] = _observers.back();
+        _observers.pop_back();
+        if (slot < _observers.size()) {
+            ObserverLink const& moved = _observers[slot];
+            moved.observer->_sources[moved.slot].slot = slot;
+        }
+    }
+
     /// @brief Brings the node's value up to date.
     /// @return True when observers must treat the value as changed.
     virtual bool recompute() = 0;
@@ -675,18 +837,20 @@ private:
     // NOLINTNEXTLINE(misc-no-recursion) -- the recursion depth is the graph's depth
     void pull(bool const& destroyed) {
         if (_colour == Colour::Check) {
-            for (std::size_t i = 0; i < _sources.size();) {
-                Node* const source = _sources.at(i);
+            // By index: in a cycle that a refused self-read leaves linked, a source's pull can pull this node again,
+            // and that pull may replace `_sources` under this loop. A source destroyed by its own pull leaves a null.
+            // NOLINTNEXTLINE(modernize-loop-convert) -- a nested pull may reallocate `_sources`
+            for (std::size_t i = 0; i < _sources.size(); ++i) {
+                Node* const source = _sources[i].source;
+                if (source == nullptr) {
+                    continue;
+                }
                 source->updateIfNecessary();
                 if (destroyed) {
                     return;
                 }
                 if (_colour == Colour::Dirty) {
                     break;
-                }
-                // A source destroyed by its own pull has unlinked itself, and the next one now sits at i.
-                if (i < _sources.size() && _sources.at(i) == source) {
-                    ++i;
                 }
             }
         }
@@ -717,8 +881,9 @@ private:
     // was flagged. Colours are kept, so the next pull still recomputes exactly what changed.
     // NOLINTNEXTLINE(misc-no-recursion) -- the recursion depth is the graph's depth
     void exposeStaleSources() noexcept {
-        for (Node* const source : _sources) {
-            if (source->_colour != Colour::Clean && !source->_staleAboveClean) {
+        for (SourceLink const& link : _sources) {
+            Node* const source = link.source;
+            if (source != nullptr && source->_colour != Colour::Clean && !source->_staleAboveClean) {
                 source->_staleAboveClean = true;
                 source->exposeStaleSources();
             }
@@ -726,8 +891,14 @@ private:
     }
 
     std::shared_ptr<RuntimeCore> _core;
-    std::vector<Node*> _sources;
-    std::vector<Node*> _observers;
+    // In the order the last run first read them, which is the order a pull brings them up to date in.
+    std::vector<SourceLink> _sources;
+    std::vector<ObserverLink> _observers;
+    // One more than the index of this node's topmost entry on the core's read stack; zero while no open run has
+    // read it.
+    std::size_t _readMark = 0;
+    // One more than this node's index in the flush queue; zero while it is not queued.
+    std::size_t _queueMark = 0;
     // Points at the running pull's flag while one runs on this node.
     bool* _destroyedWatch = nullptr;
     std::uint64_t _epoch = 0;
@@ -740,15 +911,66 @@ private:
     bool _bornOnOwner;
 };
 
-/// @brief The flush queue's heap order: the node that runs first is on top.
-/// @param lhs A queued node.
-/// @param rhs Another queued node.
-/// @return Whether @p lhs runs after @p rhs.
-inline bool runsLater(Node const* lhs, Node const* rhs) noexcept { return lhs->runsAfter(*rhs); }
+inline TrackingFrame::~TrackingFrame() {
+    auto& stack = _core->reads();
+    for (; stack.size() > _base; stack.pop_back()) {
+        if (TrackedRead const& top = stack.back(); top.source != nullptr) {
+            top.source->_readMark = top.outer;
+        }
+    }
+    _core->setTracking(_previous);
+}
+
+inline void TrackingFrame::add(Node& source) {
+    if (_observer == nullptr || source._readMark > _base) {
+        return;
+    }
+    auto& stack = _core->reads();
+    stack.push_back({.source = &source, .outer = source._readMark});
+    source._readMark = stack.size();
+}
 
 inline void RuntimeCore::enqueue(Node& effect) {
     _queue.push_back(&effect);
-    std::ranges::push_heap(_queue, runsLater);
+    effect._queueMark = _queue.size();
+    siftUp(_queue.size() - 1);
+}
+
+inline void RuntimeCore::unqueue(Node& effect) noexcept {
+    std::size_t slot = std::exchange(effect._queueMark, 0) - 1;
+    Node* const last = _queue.back();
+    _queue.pop_back();
+    if (last == &effect) {
+        return;
+    }
+    // The gap moves down past the earlier child of each level, then the last node rises from it to its place: the
+    // last node nearly always belongs near the bottom, so this compares once a level instead of twice. It may also
+    // come from another branch and belong above the slot the gap started at, which rising covers too.
+    for (std::size_t child = (2 * slot) + 1; child < _queue.size(); child = (2 * slot) + 1) {
+        if (child + 1 < _queue.size() && _queue[child]->runsAfter(*_queue[child + 1])) {
+            ++child;
+        }
+        _queue[slot] = _queue[child];
+        _queue[slot]->_queueMark = slot + 1;
+        slot = child;
+    }
+    _queue[slot] = last;
+    siftUp(slot);
+}
+
+inline void RuntimeCore::siftUp(std::size_t slot) noexcept {
+    Node* const node = _queue[slot];
+    while (slot != 0) {
+        std::size_t const parent = (slot - 1) / 2;
+        if (!_queue[parent]->runsAfter(*node)) {
+            break;
+        }
+        _queue[slot] = _queue[parent];
+        _queue[slot]->_queueMark = slot + 1;
+        slot = parent;
+    }
+    _queue[slot] = node;
+    node->_queueMark = slot + 1;
 }
 
 // Queued Effects run shallowest scope first, then oldest first. An owner's Effects therefore run before those
@@ -774,9 +996,8 @@ inline void RuntimeCore::flush() {
     _lastFlushEffects = 0;
     bool stopped = false;
     while (!_queue.empty()) {
-        std::ranges::pop_heap(_queue, runsLater);
-        Node* const effect = _queue.back();
-        _queue.pop_back();
+        Node* const effect = _queue.front();
+        unqueue(*effect);
         ++_effectsRun;
         _maxFlushEffects = std::max(_maxFlushEffects, ++_lastFlushEffects);
         if (effect->countRun(_flushEpoch) > _bounds.maxEffectRunsPerFlush) {
@@ -818,20 +1039,26 @@ inline void RuntimeCore::flush() {
 }
 
 inline void RuntimeCore::forget(Node& node) noexcept {
-    if (std::erase(_queue, &node) != 0) {
-        std::ranges::make_heap(_queue, runsLater);
+    if (node._queueMark != 0) {
+        unqueue(node);
+    }
+    for (std::size_t mark = std::exchange(node._readMark, 0); mark != 0; mark = _reads[mark - 1].outer) {
+        _reads[mark - 1].source = nullptr;
     }
     for (TrackingFrame* frame = _tracking; frame != nullptr; frame = frame->previous()) {
-        frame->forget(node);
+        frame->forgetObserver(node);
     }
 }
 
 inline void RuntimeCore::dropQueue() noexcept {
     for (Node* const node : _queue) {
+        node->_queueMark = 0;
         node->settle();
     }
     _queue.clear();
 }
+
+// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 
 /// @brief Opens a batch for its lifetime.
 class BatchScope {
