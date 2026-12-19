@@ -140,18 +140,18 @@ MorphWidget {
             return -1
         // Asked before any implicit width is read: a stack without such a child then does not follow its children's
         // widths here.
-        if (!root.shownOnes().some(object => ((object as MorphWidget)?.widthFreeNatural ?? -1) >= 0))
+        if (!root.shownOnes().some(object => ((object as MorphItem)?.widthFreeNatural ?? -1) >= 0))
             return -1
         let across = 0
         for (const object of root.shownOnes()) {
-            const child = object as MorphWidget
+            const child = object as MorphItem
             if (!child)
                 continue
             const free = child.widthFreeNatural
             across = Math.max(across, free >= 0 ? free : child.implicitWidth)
         }
         return 2 * root.insetX + (root.axis === 1 ? root.naturalAlong(child => {
-                                                        const free = (child as MorphWidget)?.widthFreeNatural ?? -1
+                                                        const free = (child as MorphItem)?.widthFreeNatural ?? -1
                                                         return free >= 0 ? free : child.implicitWidth
                                                     }) : across)
     }
@@ -167,7 +167,7 @@ MorphWidget {
         let found = ""
         let widest = root.haveWidth
         for (const object of root.shownOnes()) {
-            const child = object as MorphWidget
+            const child = object as MorphItem
             if (!child)
                 continue
             const least = root.wrap ? root.minimumBasisOf(child) : child.Layout.minimumWidth
@@ -228,7 +228,7 @@ MorphWidget {
         if (root.axis !== 1 || root.wrap)
             return false
         for (const object of root.shownOnes()) {
-            const child = object as MorphWidget
+            const child = object as MorphItem
             if (child && child.widthKind === 3)
                 return true
         }
@@ -248,7 +248,7 @@ MorphWidget {
     // A shown child's length along the axis as the layout sizes it, within its bounds. A stretching child's
     // preferred length is its share, which follows this stack's length, so it is never read here.
     function lengthOf(child: Item, useShare: bool): real {
-        const widget = child as MorphWidget
+        const widget = child as MorphItem
         const shared = root.axis === 1 && widget && widget.widthKind === 3
         // A share's preferred width is not read for the natural length: it follows this stack's width, which a
         // parent may derive from the natural length.
@@ -398,7 +398,7 @@ MorphWidget {
     }
 
     function naturalWidth(cell: Item): real {
-        const widget = cell as MorphWidget
+        const widget = cell as MorphItem
         if (!widget)
             return cell.implicitWidth
         return root.extentOf(widget.widthKind, widget.widthAmount, cell.implicitWidth, widget.minWidthUnits,
@@ -406,7 +406,7 @@ MorphWidget {
     }
 
     function naturalHeight(cell: Item): real {
-        const widget = cell as MorphWidget
+        const widget = cell as MorphItem
         if (!widget)
             return cell.implicitHeight
         return root.extentOf(widget.heightKind, widget.heightAmount, cell.implicitHeight, widget.minHeightUnits,
@@ -416,7 +416,7 @@ MorphWidget {
     // A child's basis along a wrapping row, whatever the row's width: a stretch child's minimum width, no more than its
     // natural width when it has one (it needs no more room than it fills), else its natural width, within its bounds.
     function naturalBasisOf(cell: Item): real {
-        const widget = cell as MorphWidget
+        const widget = cell as MorphItem
         let basis = root.naturalWidth(cell)
         if (widget && widget.widthKind === 2) {
             const least = widget.minWidthUnits * Theme.unitWidth
@@ -431,7 +431,7 @@ MorphWidget {
     // A child's basis or, where it can be narrower, the narrowest it can be.
     function minimumBasisOf(cell: Item): real {
         const basis = root.naturalBasisOf(cell)
-        const widget = cell as MorphWidget
+        const widget = cell as MorphItem
         return widget && widget.shrinkWidth >= 0 ? Math.min(basis, widget.shrinkWidth) : basis
     }
 
@@ -482,16 +482,16 @@ MorphWidget {
             const members = lines[l].cells
             let spare = Math.max(0, lineWidth - lines[l].used)
             // The stretch children share the spare width; one that reaches its maximum leaves the rest to the others.
-            let open = members.filter(m => (m.item as MorphWidget) && (m.item as MorphWidget).widthKind === 2
+            let open = members.filter(m => (m.item as MorphItem) && (m.item as MorphItem).widthKind === 2
                                            && m.basis > 0)
             while (spare > 0 && open.length > 0) {
                 let weights = 0
                 for (const m of open)
-                    weights += Math.max(1, (m.item as MorphWidget).widthAmount)
+                    weights += Math.max(1, (m.item as MorphItem).widthAmount)
                 let given = 0
                 const stillOpen = []
                 for (const m of open) {
-                    const widget = m.item as MorphWidget
+                    const widget = m.item as MorphItem
                     const room = widget.maxWidthUnits >= 0 ? Math.max(0, widget.maxWidthUnits * Theme.unitWidth - m.width)
                                                            : Infinity
                     const share = Math.min(spare * Math.max(1, widget.widthAmount) / weights, room)
@@ -524,7 +524,7 @@ MorphWidget {
             }
             for (const m of members) {
                 const cell = m.item
-                const widget = cell as MorphWidget
+                const widget = cell as MorphItem
                 if (counted > 0 && m.basis > 0)
                     x += space + extra
                 const down = widget && widget.alignSelf >= 0 ? widget.alignSelf : root.align

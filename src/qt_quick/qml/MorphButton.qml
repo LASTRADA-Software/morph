@@ -44,7 +44,13 @@ MorphWidget {
     // selected item's content reads as its label does. Made with the content, since only an item with content has
     // anything to hand it.
     property MorphScheme contentSchemeMade: null
-    readonly property MorphScheme contentScheme: contentSchemeMade ?? root.scheme
+    // Two returns, not `??` or `?:`: Qt 6.8's qmllint types either of those over two MorphScheme values as QObject, and
+    // then refuses the binding.
+    readonly property MorphScheme contentScheme: {
+        if (contentSchemeMade !== null)
+            return contentSchemeMade
+        return root.scheme
+    }
     readonly property bool ghost: emphasis === 3
     readonly property color fill: emphasis === 1 ? root.scheme.accent
                                  : emphasis === 2 ? root.scheme.error

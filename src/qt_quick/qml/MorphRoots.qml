@@ -38,7 +38,7 @@ Item {
         let found = ""
         let widest = root.width
         for (const object of column.children) {
-            const child = object as MorphWidget
+            const child = object as MorphItem
             if (child && child.visible && child.Layout.minimumWidth > widest) {
                 widest = child.Layout.minimumWidth
                 found = child.objectName

@@ -5,23 +5,16 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // The root of every MorphUi component: what every widget kind shares. The C++ widget writes these properties and
-// hears the user through `host`, its relay.
-Item {
+// hears the user through `host`, its relay. The sizing, the bounds and the other properties a container reads from the
+// widgets in it are MorphItem's, declared in C++ (module_types.hpp).
+MorphItem {
     id: root
 
     // The relay user actions are reported through: `host.fire(event, payload)` and `host.ask(question, payload)`.
     property var host: null
-    // Sizing per dimension: 0 content, 1 fixed (amount units), 2 stretch (amount is the weight), 3 percent (amount is
-    // the share of the width inside the padding of the row or splitter the widget is in; a width only).
-    property int widthKind: 0
-    property int widthAmount: 0
-    property int heightKind: 0
-    property int heightAmount: 0
-    // The bounds the extent is clamped into, in units; -1 for none.
     // Where the widget sits across its container's axis: its own `alignSelf` (−1 none), else the container's
     // `crossAlign` (0 stretch, 1 start, 2 center, 3 end); `alignAcross` says which way the container places it (0 not
     // at all, 1 horizontally in a column, 2 vertically in a row or grid). The container writes the last two.
-    property int alignSelf: -1
     property int crossAlign: 0
     property int alignAcross: 0
     readonly property int placedAlign: alignSelf >= 0 ? alignSelf : crossAlign
@@ -43,15 +36,6 @@ Item {
     // False for a widget whose container places it at a width of its own choosing (a table's cell, at its column's),
     // which must not be pushed wider by its content.
     property bool honoursContentMinimum: true
-    // The narrowest the widget can be laid out without losing content, in pixels: a text that wraps can be as narrow as
-    // its widest word. -1 for a widget that cannot be narrower than its natural width (a button, a fixed-width input).
-    // A wrapping row counts each child by the lesser of its basis and this.
-    property real shrinkWidth: -1
-    // The width the widget asks for however wide it is laid out, in pixels; -1 when it has none apart from its
-    // `implicitWidth`. A widget whose `implicitWidth` follows the width it is given (a table, a text that wraps rich
-    // text) states here what it would ask for if it did not, so a table that sizes its columns by their cells'
-    // widths does not feed its own result back to itself.
-    property real widthFreeNatural: -1
     // The table that sizes its column by this widget when it is a cell, and the column; the table's cell reports
     // through them (`reportCell`) whenever the widget's widths change.
     property var measuredBy: null
@@ -62,17 +46,9 @@ Item {
     }
     onShrinkWidthChanged: root.reportMeasure()
     onWidthFreeNaturalChanged: root.reportMeasure()
-    property int minWidthUnits: -1
-    property int maxWidthUnits: -1
-    property int minHeightUnits: -1
-    property int maxHeightUnits: -1
-    property int columnSpan: 1
     // Whether a content-sized dimension fills the container: the container sets them, from its kind and axis.
     property bool fillsWidth: false
     property bool fillsHeight: false
-    // False for a kind whose width is its label (a button, a badge, a checkbox): it keeps that width at the start of
-    // the line it fills, as the terminal draws it.
-    property bool fillsAcross: true
     // Whether the widget is round: its corners are half its height, and so are its surface's.
     property bool round: false
     // Whether the widget is a square button for a glyph: the theme's corners, at least as wide as tall.
@@ -112,7 +88,6 @@ Item {
     // How deep the widget is in a tree, which its tree writes: -1 outside one. A widget in a tree is indented by its
     // depth and clears its row's disclosure mark.
     property int treeDepth: -1
-    property list<string> chords: []
     // The item keyboard focus goes to.
     property Item focusTarget: root
 
@@ -288,19 +263,21 @@ Item {
     // field calls it for Tab, which Qt's text input takes for itself before the key reaches an ancestor's handler.
     function takeAncestorChord(event: var): bool {
         for (let item = root.parent; item; item = item.parent) {
-            const widget = item as MorphWidget
+            const widget = item as MorphItem
             if (widget && widget.chords.length > 0)
-                return widget.takeOwnChord(event)
+                return root.ownChordOf(widget, event)
         }
         return false
+    }
+    // Runs @p widget's own chord for @p event. Untyped: `takeOwnChord` is MorphWidget's, and a check against a type
+    // declared in QML fails for an object of an engine other than the newest (module_types.hpp).
+    function ownChordOf(widget: var, event: var): bool {
+        return widget.takeOwnChord(event)
     }
 
     // A content child under an alignment other than stretch keeps its own extent across; a stretch child keeps its
     // fill, and its maximum with the alignment places it.
-    // Whether this widget hands the width it has to each widget in it, as a row of actions in a sheet's footer does:
-    // the widget's content item holds them, so each takes a share of the row's spare width, whatever its own sizing.
-    property bool sharesWidth: false
-    readonly property bool takesShare: parent !== null && ((parent.parent as MorphWidget)?.sharesWidth ?? false)
+    readonly property bool takesShare: parent !== null && ((parent.parent as MorphItem)?.sharesWidth ?? false)
     Layout.fillWidth: takesShare || widthKind === 2 ||
                       (widthKind === 0 && fillsWidth && fillsAcross && !(alignAcross === 1 && placedAlign !== 0))
     Layout.fillHeight: heightKind === 2 || (heightKind === 0 && fillsHeight && !(alignAcross === 2 && placedAlign !== 0))
@@ -335,7 +312,7 @@ Item {
         return maxWidthUnits >= 0 ? Math.min(shareWidth, maxWidthUnits * Theme.unitWidth) : shareWidth
     }
     // The least width without a share: the document's `minWidth`, else the content's minimum where it is honoured.
-    readonly property real baseMinimumWidth: minWidthUnits >= 0 ? minWidthUnits * Theme.unitWidth
+    baseMinimumWidth: minWidthUnits >= 0 ? minWidthUnits * Theme.unitWidth
                                                                : honoursContentMinimum ? contentMinimumWidth : -1
     // The length the stack this widget is in gives it along its row (`stretchWidth`) or column (`stretchHeight`) while it
     // stretches there, else -1. The stack shares its room among the stretching children by weight, so each one's
@@ -425,7 +402,7 @@ Item {
         if (root.objectName !== "")
             return root.overflowKind + " `" + root.objectName + "`"
         for (let up = root.parent as Item; up; up = up.parent) {
-            if ((up as MorphWidget) && up.objectName !== "")
+            if ((up as MorphItem) && up.objectName !== "")
                 return "a " + root.overflowKind + " inside `" + up.objectName + "`"
         }
         return "a " + root.overflowKind
@@ -530,18 +507,20 @@ Item {
         return "into"
     }
 
+    // The key a drag from a widget carries, or empty. Untyped, because a check against a type declared in QML, this
+    // file's DragSource among them, fails for an object of an engine other than the newest (module_types.hpp).
     function keyOf(source: var): string {
-        const dragged = source as DragSource
-        return dragged ? dragged.dragKey : ""
+        const key = source?.dragKey
+        return typeof key === "string" ? key : ""
     }
 
     // The items below serve a drag, a drop or a surface. Most widgets never have one and every widget would carry them
     // all, so each is made the first time its widget needs it, and kept.
-    property DragSource dragProxy: null
+    property Item dragProxy: null
     readonly property bool draggable: root.dragKey !== ""
     onDraggableChanged: {
         if (root.draggable && root.dragProxy === null)
-            root.dragProxy = dragProxyComponent.createObject(root) as DragSource
+            root.dragProxy = dragProxyComponent.createObject(root) as Item
     }
     Component {
         id: dragProxyComponent

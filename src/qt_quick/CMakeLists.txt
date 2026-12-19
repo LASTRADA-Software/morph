@@ -16,9 +16,12 @@ endif()
 # ── MorphUi: one QML component per widget kind ──────────────────────────────
 # Its own target because every source in it is generated (rcc, qmlcachegen),
 # and apply_warnings() would hold Qt's generated code to morph's -Werror set.
-# NO_PLUGIN: the module declares no C++ types. The backend loads each
-# component by URL from qrc:/qt/qml/MorphUi/, which the module's resource
-# object libraries carry into every executable that links morph_qt_quick.
+# NO_PLUGIN: the archive links into every executable that uses the backend,
+# and the backend names the module's type registration function
+# (keepModuleTypes), so its C++ types are registered when an engine imports
+# the module. The backend loads each component by URL from
+# qrc:/qt/qml/MorphUi/, which the module's resource object libraries carry
+# into every executable that links morph_qt_quick.
 qt_add_library(morph_qt_quick_qml STATIC)
 # The type registration qt_add_qml_module runs reads moc's metatype output.
 set_target_properties(morph_qt_quick_qml PROPERTIES AUTOMOC ON)
@@ -30,9 +33,13 @@ qt_add_qml_module(morph_qt_quick_qml
     # The output directory ends in the URI so the build tree is a valid QML
     # import path for this module, which qmllint relies on.
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/MorphUi"
+    # The C++ types' properties and bases are QtQuick's types (QColor, QQuickItem).
+    # The qmldir's `depends QtQuick` is what lets qmllint resolve them, and Qt 6.8
+    # does not infer it from the link.
+    DEPENDENCIES
+        QtQuick
     QML_FILES
         qml/Theme.qml
-        qml/MorphScheme.qml
         qml/MorphInputBackground.qml
         qml/MorphButtonBackground.qml
         qml/MorphPlainContent.qml
@@ -96,8 +103,15 @@ qt_add_qml_module(morph_qt_quick_qml
         qml/MorphCheckIndicator.qml
         qml/MorphChevron.qml
         qml/MorphCaret.qml
+    # The types QML checks objects against are C++ types: a type declared in a
+    # .qml file is resolved to one engine's compiled copy in the whole process,
+    # so a check fails for an object of any other engine (module_types.hpp).
+    SOURCES
+        module_types.hpp
+        module_types.cpp
     OUTPUT_TARGETS morph_qt_quick_qml_output_targets
 )
+target_include_directories(morph_qt_quick_qml PRIVATE ${PROJECT_SOURCE_DIR}/src)
 set(MORPH_QT_QUICK_QML_OUTPUT_TARGETS ${morph_qt_quick_qml_output_targets} PARENT_SCOPE)
 target_link_libraries(morph_qt_quick_qml PUBLIC Qt6::Quick Qt6::Qml)
 set(MORPH_QT_QUICK_QML_DIR "${CMAKE_CURRENT_SOURCE_DIR}/qml" PARENT_SCOPE)

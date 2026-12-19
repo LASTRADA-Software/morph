@@ -6,8 +6,10 @@
 #include <QByteArray>
 #include <QColor>
 #include <QCoreApplication>
+#include <QDir>
 #include <QEvent>
 #include <QFile>
+#include <QFileInfo>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFontInfo>
@@ -22,6 +24,8 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QRawFont>
+#include <QRegularExpression>
+#include <QSet>
 #include <QStringList>
 #include <QStyleHints>
 #include <QTemporaryDir>
@@ -3350,7 +3354,7 @@ TEST_CASE("qt_quick theme: what the platform reports is Qt's, and nothing before
     CHECK(theme->property("highContrast").toBool());
 }
 
-// Mutation: give `scheme` or `ownScheme` in Theme.qml the return type MorphScheme.
+// Mutation: declare MorphScheme in a .qml file, as a QML type, and give `scheme` in Theme.qml that return type.
 TEST_CASE("qt_quick theme: a surface takes its colours in an engine that is not the process's newest",
           "[qt_quick][contrast]") {
     Scene first;
@@ -3365,4 +3369,154 @@ TEST_CASE("qt_quick theme: a surface takes its colours in an engine that is not 
         REQUIRE(scheme != nullptr);
         CHECK(colorOf(*scheme, "text") == QColor{text});
     }
+}
+
+namespace {
+
+/// What a host's nested surfaces and a stretching row look like in one engine.
+struct NestedLook {
+    QColor outer;
+    QColor inner;
+    qreal narrow = 0;
+    qreal wide = 0;
+    qreal rowWidth = 0;
+    qreal innerHeight = 0;
+    qreal pane = 0;
+    qreal wrappedNarrow = 0;
+    qreal wrappedWide = 0;
+};
+
+/// Mounts a sidebar holding a text, a dashed well with a text, a row of two stretch texts of weight 1 and 3, a row of
+/// a 28% share and a stretch text, and a wrapping row of two stretch texts, on @p scene's engine with the host's
+/// theme, and reads what they show.
+NestedLook mountNestedSurfaces(Scene& scene) {
+    REQUIRE(applyHostTheme(scene.engine(), "#336699").empty());
+    auto sidebar = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    sidebar->setSurface("sidebar");
+    auto outer = scene.backend().createText(sidebar.get());
+    outer->setText("outer");
+    auto well = scene.backend().createStack(sidebar.get(), ui::Axis::Vertical);
+    well->setSurface("well");
+    auto inner = scene.backend().createText(well.get());
+    inner->setText("inner");
+    auto row = scene.backend().createStack(sidebar.get(), ui::Axis::Horizontal);
+    row->setLayout({.width = ui::Sizing::fixed(80)});
+    auto narrow = scene.backend().createText(row.get());
+    narrow->setText("a");
+    narrow->setLayout({.width = ui::Sizing::stretch(1)});
+    auto wide = scene.backend().createText(row.get());
+    wide->setText("aaaa aaaa aaaa aaaa aaaa");
+    wide->setLayout({.width = ui::Sizing::stretch(3)});
+    auto shares = scene.backend().createStack(sidebar.get(), ui::Axis::Horizontal);
+    shares->setLayout({.width = ui::Sizing::fixed(100)});
+    auto pane = scene.backend().createText(shares.get());
+    pane->setText("pane");
+    pane->setLayout({.width = ui::Sizing::percent(28)});
+    auto rest = scene.backend().createText(shares.get());
+    rest->setText("rest");
+    rest->setLayout({.width = ui::Sizing::stretch()});
+    auto wrapping = scene.backend().createStack(sidebar.get(), ui::Axis::Horizontal);
+    wrapping->setWrap(true);
+    wrapping->setLayout({.width = ui::Sizing::fixed(80)});
+    auto wrappedNarrow = scene.backend().createText(wrapping.get());
+    wrappedNarrow->setText("b");
+    wrappedNarrow->setLayout({.width = ui::Sizing::stretch(1)});
+    auto wrappedWide = scene.backend().createText(wrapping.get());
+    wrappedWide->setText("bbbb");
+    wrappedWide->setLayout({.width = ui::Sizing::stretch(3)});
+    scene.settle();
+    return {.outer = labelColor(Scene::itemOf(*outer), QStringLiteral("outer")),
+            .inner = labelColor(Scene::itemOf(*inner), QStringLiteral("inner")),
+            .narrow = Scene::itemOf(*narrow).width(),
+            .wide = Scene::itemOf(*wide).width(),
+            .rowWidth = Scene::itemOf(*row).width(),
+            .innerHeight = Scene::itemOf(*well).height(),
+            .pane = Scene::itemOf(*pane).width(),
+            .wrappedNarrow = Scene::itemOf(*wrappedNarrow).width(),
+            .wrappedWide = Scene::itemOf(*wrappedWide).width()};
+}
+
+}  // namespace
+
+// Mutation: declare MorphScheme in a .qml file (the older engine's texts keep the theme's colour), or cast to
+// MorphWidget in MorphStack's wrapping placement (the wrapped texts keep their natural widths).
+TEST_CASE("qt_quick theme: the older of two live engines draws nested surfaces and stretches as one engine does",
+          "[qt_quick][engines]") {
+    NestedLook alone;
+    {
+        Scene scene;
+        alone = mountNestedSurfaces(scene);
+    }
+    REQUIRE(alone.outer == QColor{"#f0e0d0"});
+    REQUIRE(alone.inner == QColor{"#203040"});
+    REQUIRE(alone.wide == Catch::Approx(3 * alone.narrow).margin(4.0));
+    REQUIRE(alone.wrappedWide > alone.wrappedNarrow);
+
+    // The first engine loads the module before the second does, so the second is the process's newest.
+    Scene first;
+    {
+        auto const loaded = first.backend().createText(nullptr);
+        first.settle();
+    }
+    Scene second;
+    {
+        auto const loaded = second.backend().createText(nullptr);
+        second.settle();
+    }
+    NestedLook const older = mountNestedSurfaces(first);
+    CHECK(older.outer.name() == alone.outer.name());
+    CHECK(older.inner.name() == alone.inner.name());
+    CHECK(older.narrow == Catch::Approx(alone.narrow).margin(1.0));
+    CHECK(older.wide == Catch::Approx(alone.wide).margin(1.0));
+    CHECK(older.rowWidth == Catch::Approx(alone.rowWidth).margin(1.0));
+    CHECK(older.innerHeight == Catch::Approx(alone.innerHeight).margin(1.0));
+    CHECK(older.pane == Catch::Approx(alone.pane).margin(1.0));
+    CHECK(older.wrappedNarrow == Catch::Approx(alone.wrappedNarrow).margin(1.0));
+    CHECK(older.wrappedWide == Catch::Approx(alone.wrappedWide).margin(1.0));
+    NestedLook const newer = mountNestedSurfaces(second);
+    CHECK(newer.outer.name() == alone.outer.name());
+    CHECK(newer.inner.name() == alone.inner.name());
+    CHECK(newer.wide == Catch::Approx(alone.wide).margin(1.0));
+}
+
+// Mutation: cast to a component's own type (`child as MorphFooter`), or type a property, a parameter or a return with
+// one (`property DragSource dragProxy`): the case names the file and the type.
+TEST_CASE("qt_quick theme: no component checks an object against a type declared in QML", "[qt_quick][engines]") {
+    // The module's resource holds each component's source under qml/, as the backend loads it.
+    QDir const module{QStringLiteral(":/qt/qml/MorphUi/qml")};
+    QStringList const files = module.entryList({QStringLiteral("*.qml")}, QDir::Files);
+    REQUIRE(files.size() > 50);
+    // What each file says, without its comments.
+    std::map<QString, QString> sources;
+    for (QString const& name : files) {
+        QFile file{module.filePath(name)};
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        static QRegularExpression const comment{QStringLiteral(R"(//[^\n]*)")};
+        sources[name] = QString::fromUtf8(file.readAll()).remove(comment);
+    }
+    // Every type a .qml file declares: the file's own, and its inline components.
+    QSet<QString> declared;
+    static QRegularExpression const inlineComponent{QStringLiteral(R"(\bcomponent\s+(\w+)\s*:)")};
+    for (auto const& [name, text] : sources) {
+        declared.insert(QFileInfo{name}.baseName());
+        for (auto const& match : inlineComponent.globalMatch(text)) {
+            declared.insert(match.captured(1));
+        }
+    }
+    REQUIRE(declared.contains(QStringLiteral("MorphWidget")));
+    // A cast, a typed property, and a typed parameter or return.
+    static QRegularExpression const checks{QStringLiteral(
+        R"(\bas\s+([A-Z]\w*)|\bproperty\s+(?:list<)?([A-Z]\w*)|\w\s*:\s*([A-Z]\w*)\s*[,)]|\)\s*:\s*([A-Z]\w*)\s*\{)")};
+    std::vector<std::string> found;
+    for (auto const& [name, text] : sources) {
+        for (auto const& match : checks.globalMatch(text)) {
+            for (int group = 1; group <= 4; ++group) {
+                if (declared.contains(match.captured(group))) {
+                    found.push_back(name.toStdString() + ": " + match.captured(0).simplified().toStdString());
+                }
+            }
+        }
+    }
+    CAPTURE(found);
+    CHECK(found.empty());
 }

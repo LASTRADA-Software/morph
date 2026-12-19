@@ -46,7 +46,7 @@ MorphWidget {
         let given = false
         let widest = header.visible ? header.implicitWidth : 0
         for (const object of column.children) {
-            const child = object as MorphWidget
+            const child = object as MorphItem
             if (!child || !child.visible)
                 continue
             const free = child.widthFreeNatural

@@ -33,6 +33,7 @@
 
 #include "qt_quick/context.hpp"
 #include "qt_quick/contrast.hpp"
+#include "qt_quick/module_types.hpp"
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
 #include <QAccessibilityHints>
@@ -535,6 +536,7 @@ private:
 
 // The engine's follower, made the first time it is asked for.
 ContrastFollower& contrastOf(QQmlEngine& engine) {
+    detail::keepModuleTypes();
     auto* found = engine.findChild<QObject*>(QLatin1StringView{kContrastFollowerName}, Qt::FindDirectChildrenOnly);
     if (found == nullptr) {
         // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): the engine is its QObject parent and deletes it.

@@ -60,7 +60,7 @@ MorphWidget {
     // overlay's `actions` are, hands its width on to the actions in it.
     function share() {
         for (const child of row.children) {
-            const widget = child as MorphWidget
+            const widget = child as MorphItem
             if (widget)
                 widget.sharesWidth = root.stretching
         }

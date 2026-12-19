@@ -117,7 +117,7 @@ ColumnLayout {
     // The height of a child that does not stretch, as the layout sizes it: its fixed height, else its implicit one,
     // within its bounds.
     function heightOf(child: Item): real {
-        const widget = child as MorphWidget
+        const widget = child as MorphItem
         const fixed = widget && widget.heightKind === 1
         const preferred = fixed ? child.Layout.preferredHeight : -1
         return Math.min(Math.max(preferred >= 0 ? preferred : child.implicitHeight, root.leastOf(child)),

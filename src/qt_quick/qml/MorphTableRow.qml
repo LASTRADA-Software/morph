@@ -383,7 +383,7 @@ MorphWidget {
             // A cell spanning columns is laid out across them; the columns after it keep their places.
             const room = Math.max(0, (root.isSpanning(i) ? root.spanWidth(i) : w) - 2 * inset)
             const across = i < root.columns.length ? root.columns[i].align : 1
-            if ((cell as MorphWidget)?.fillsAcross === false) {
+            if ((cell as MorphItem)?.fillsAcross === false) {
                 cell.width = Math.min(cell.implicitWidth, room)
                 const spare = room - cell.width
                 cell.x = x + inset + (across === 3 ? spare : across === 2 ? Math.floor(spare / 2) : 0)
@@ -441,7 +441,7 @@ MorphWidget {
             const room = Math.max(0, slot.width - 2 * inset)
             const spec = column < root.columns.length ? root.columns[column] : null
             const across = spec ? spec.align : 1
-            if ((cell as MorphWidget)?.fillsAcross === false) {
+            if ((cell as MorphItem)?.fillsAcross === false) {
                 cell.width = Math.min(cell.implicitWidth, room)
                 const spare = room - cell.width
                 cell.x = left + inset + (across === 3 ? spare : across === 2 ? Math.floor(spare / 2) : 0)
