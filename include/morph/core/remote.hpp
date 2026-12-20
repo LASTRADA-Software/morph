@@ -578,6 +578,7 @@ public:
     /// Closing waits for a task still running on another thread and returns at once from inside the server's own last
     /// task.
     ~RemoteServer() {
+        _executeTimeouts.reset();
         _strandTimer.reset();
         _strand.seal();
         _strand.close();
@@ -1198,12 +1199,12 @@ private:
         }
     }
 
-    /// @brief Posts @p work to the server strand from a `_strandTimer` callback, without taking a reference to the
-    ///        server on the timer thread.
+    /// @brief Posts @p work to the server strand from a timer callback (`_strandTimer`'s or `_executeTimeouts`'),
+    ///        without taking a reference to the server on the timer thread.
     ///
     /// A reference taken there would outlive a host's drop of its own: the host would destroy the worker pool, as the
     /// lifetime rule lets it, while the timer thread still posts to it. Without one, the host's last reference is the
-    /// last, its drop runs `~RemoteServer`, and that ends `_strandTimer` first, waiting for a callback still running,
+    /// last, its drop runs `~RemoteServer`, and that ends both timers first, waiting for a callback still running,
     /// so the server is whole for as long as a callback runs. The task takes the server when it runs; one still
     /// queued when the server goes is dropped by the strand's close.
     /// @tparam Work Callable `void(RemoteServer&)`, run on the server strand.
@@ -2932,11 +2933,21 @@ private:
             // `TimeoutScheduler::cancel` stops a callback that has not started
             // but returns without waiting for one that already has. A timeout
             // callback already mid-flight when the dispatch finishes therefore
-            // still calls `complete`, and `complete`'s reply-exactly-once flag
+            // still answers through the same once-flag as `complete`, which
             // drops it rather than double-answering the call.
-            timeoutHandle =
-                _executeTimeouts->schedule(limits.executeTimeout, [complete, callId, stopSource]() mutable {
-                    complete(::morph::wire::encode(::morph::wire::makeErr("timeout", callId)));
+            //
+            // It holds the server weakly, as every other timer does: a reference
+            // on the timeout thread would let a host's drop return with the
+            // server alive and the pool destroyed while this posts to it.
+            // `this` stays valid while it runs, because `~RemoteServer` ends
+            // `_executeTimeouts` first, waiting for a callback still running.
+            timeoutHandle = _executeTimeouts->schedule(
+                limits.executeTimeout,
+                [this, weak = weak_from_this(), finished, replySlot, tag, callId, stopSource]() mutable {
+                    if (!finished->test_and_set()) {
+                        postFromTimer(weak, [tag](RemoteServer& server) { server.callFinished(tag); });
+                        (*replySlot)(::morph::wire::encode(::morph::wire::makeErr("timeout", callId)));
+                    }
                     stopSource->request_stop();
                 });
         }
@@ -3195,9 +3206,10 @@ private:
     // without a lock because nothing writes it afterwards.
     ServerConfig const _config;
     // Arms `LimitPolicy::executeTimeout`; present only when one is configured.
-    // Fixed at construction, so a model strand's finish can cancel through it
-    // without a lock.
-    std::unique_ptr<::morph::async::detail::TimeoutScheduler> const _executeTimeouts;
+    // Set at construction and reset only by the destructor, which runs once no
+    // run holds the server, so a model strand's finish can cancel through it
+    // without a lock. Its callbacks hold the server weakly; see `postFromTimer`.
+    std::unique_ptr<::morph::async::detail::TimeoutScheduler> _executeTimeouts;
     // The server's one view cache, made from `ServerConfig::views`. Its type stays incomplete here.
     // The owner of a `resolve`'s completion: shared, so the work queued on `tableWork` keeps it alive.
     std::shared_ptr<::morph::exec::OwnerStrand> const _settle;
