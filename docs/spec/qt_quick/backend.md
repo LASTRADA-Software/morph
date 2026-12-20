@@ -13,6 +13,7 @@ the frontend around it is [`frontend.md`](frontend.md).
 
 - [Shape](#shape)
 - [Several mounts](#several-mounts)
+- [Several engines](#several-engines)
 - [Packaging](#packaging)
 - [Widgets](#widgets)
 - [User actions](#user-actions)
@@ -66,13 +67,37 @@ column it adds to that page.
 - A mutation on one page applies its effects through the shared session, so a query another page shows refreshes.
 - Nothing new is refused: a `DocumentScreenHost` already needs a backend and a document lookup.
 
+## Several engines
+
+One process may hold several `QQmlEngine`s with `MorphUi` at once — a host with two windows, a test with two
+scenes — each with its own `Theme`. Every engine draws as it would alone, whichever loaded the module first.
+
+- The module's QML never checks an object against a type declared in a `.qml` file, an inline `component` included:
+  no `as`, and no property, parameter or return typed with one. Qt gives such a type one `QMetaType` per URL for the
+  whole process and resolves it to the compiled copy of the engine that loaded the file last
+  (`QQmlMetaTypeData::compositeTypes` is a multi-hash of every engine's compilation unit, and the lookup takes the
+  last inserted; read in the Qt 6.11.1 sources), while each engine's type loader compiles a copy of its own. In
+  every other engine the check then fails: a cast gives null, a typed write is refused and a typed return is null.
+  Qt 6.12.1 compares `as` and an object declared in a binding against every engine's copy; morph supports Qt 6.5
+  on, so the rule holds on every version.
+- A type QML checks against is a C++ type, whose meta-object is one static object in every engine: `MorphScheme`,
+  `MorphItem` or a Qt type. A member only one QML type declares (a footer's `holding`, a row's `table`, a page's
+  `contentInset`, a widget's `takeOwnChord`, a drag source's `dragKey`) is read through a `var` parameter.
+- A test keeps two engines alive and mounts, in the older, nested surfaces, a stretching row, a share and a wrapping
+  row: they draw with the colours and sizes they have in one engine alone. A second test reads every component in
+  the module and fails on a check against a type declared in QML.
+
 ## Packaging
 
 `morph::qt_quick` is a compiled STATIC library behind `MORPH_BUILD_QT_QUICK` (default off). It needs `MORPH_BUILD_QT`,
 for `QtExecutor`, and Qt 6.5+ `Quick`, `QuickControls2` and `Qml`; configure fails naming the missing option. The QML
-is the static module `MorphUi` (`qt_add_qml_module`, no plugin, no C++ types) in a target of its own, so morph's
-warning set does not reach Qt's generated sources; its resource objects are linked into every executable that links
-`morph::qt_quick`, and the backend loads each component with `QQmlComponent::loadFromModule("MorphUi", …)`.
+is the static module `MorphUi` (`qt_add_qml_module`, no plugin) in a target of its own, so morph's warning set does
+not reach Qt's generated sources; its resource objects are linked into every executable that links
+`morph::qt_quick`, and the backend loads each component with `QQmlComponent::loadFromModule("MorphUi", …)`. Two of
+its types are C++ (`src/qt_quick/module_types.hpp`, see "Several engines"): `MorphScheme`, a surface's colour roles,
+and `MorphItem`, the root of `MorphWidget`, which declares the sizing, the bounds and the other properties a container
+reads from the widgets in it. Every path that gives an engine `MorphUi` (the backend's context, the theme functions)
+names the module's type registration function, so a static link keeps it.
 
 The public headers hold declarations only, so `include/morph/qt_quick` has no branch-coverage records and no floor
 in `scripts/check_branch_coverage.py`. It installs and exports as component `qt_quick`, with the module's object
@@ -912,6 +937,7 @@ software scene graph:
   when the column window moves and is forgotten when the row leaves the row window, and a table of one-line columns measures none; a row growing above the view keeps the rows in view
   where they are; a windowed fixed column is as wide as an unwindowed one; a tap keeps the focus on the table and the
   status line is announced (from Qt 6.8); Shift with an arrow, Ctrl+A and the select-all box select through the mount.
+- **Several engines:** the two cases under "Several engines" above.
 - **qmllint** over every `MorphUi` component, through the module's lint target, failing on any warning
   (`tests/qt_quick/run_qmllint.cmake`).
 

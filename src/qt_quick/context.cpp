@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "qt_quick/keys.hpp"
+#include "qt_quick/module_types.hpp"
 #include "qt_quick/relay.hpp"
 #include "qt_quick/settler.hpp"
 #include "qt_quick/table_accessible.hpp"
@@ -132,6 +133,7 @@ void WidgetIndex::changed() {
 
 Context::Context(QQmlEngine& engine, QQuickItem& host, BackendOptions options)
     : _engine{&engine}, _options{std::move(options)} {
+    keepModuleTypes();
     // Before any item exists: Qt keeps the first interface made for an object, and a table's must be the factory's.
     installTableAccessibility();
     QQmlComponent& roots = component(QStringLiteral("MorphRoots"));

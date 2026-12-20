@@ -87,7 +87,7 @@ MorphWidget {
     }
 
     function naturalWidth(cell: Item): real {
-        const widget = cell as MorphWidget
+        const widget = cell as MorphItem
         if (!widget)
             return cell.implicitWidth
         return root.extentOf(widget.widthKind, widget.widthAmount, cell.implicitWidth, widget.minWidthUnits,
@@ -95,7 +95,7 @@ MorphWidget {
     }
 
     function naturalHeight(cell: Item): real {
-        const widget = cell as MorphWidget
+        const widget = cell as MorphItem
         if (!widget)
             return cell.implicitHeight
         return root.extentOf(widget.heightKind, widget.heightAmount, cell.implicitHeight, widget.minHeightUnits,
@@ -133,7 +133,7 @@ MorphWidget {
             const cell = free.children[i]
             if (!cell.visible)
                 continue
-            const widget = cell as MorphWidget
+            const widget = cell as MorphItem
             const span = Math.min(Math.max(widget ? widget.columnSpan : 1, 1), count)
             if (span > count - column) {
                 ++row
@@ -196,7 +196,7 @@ MorphWidget {
 
         for (const placed of cells) {
             const cell = placed.item
-            const widget = cell as MorphWidget
+            const widget = cell as MorphItem
             const room = rights[placed.column + placed.span - 1] - xs[placed.column]
             const across = tracks[placed.column].align
             let width = room

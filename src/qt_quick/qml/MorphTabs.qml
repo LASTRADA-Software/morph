@@ -272,12 +272,16 @@ MorphWidget {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
+            // Binds a page's content inset to the tabs' page padding. Untyped, because a check against a type
+            // declared in QML fails for an object of an engine other than the newest (module_types.hpp); only a page
+            // declares `contentInset`. Declared here, not on the root, so it is not part of the restyle API.
+            function insetPage(child: var) {
+                if (child && child.contentInset !== undefined)
+                    child.contentInset = Qt.binding(() => root.pageInsetPx)
+            }
             onChildrenChanged: {
-                for (const child of children) {
-                    const page = child as MorphSlot
-                    if (page)
-                        page.contentInset = Qt.binding(() => root.pageInsetPx)
-                }
+                for (const child of children)
+                    pages.insetPage(child)
             }
         }
     }

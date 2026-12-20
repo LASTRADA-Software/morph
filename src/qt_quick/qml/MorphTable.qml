@@ -1047,7 +1047,7 @@ MorphWidget {
     // or clears them, in multiple mode only. Enter is the row's own key.
     function ownKey(event: var): bool {
         const focused = root.Window.activeFocusItem
-        if (focused !== root && (focused as MorphTableRow)?.table !== root)
+        if (focused !== root && flick.tableOfRow(focused) !== root)
             return false
         const held = event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
         if (root.copies && event.key === Qt.Key_C && held === Qt.ControlModifier) {
@@ -1541,6 +1541,12 @@ MorphWidget {
         Flickable {
             id: flick
             objectName: "flick"
+            // The table @p item is a row of, or undefined. Untyped, because a check against a type declared in QML
+            // fails for an object of an engine other than the newest (module_types.hpp); only a row declares `table`.
+            // Declared here, not on the root, so it is not part of the restyle API.
+            function tableOfRow(item: var): var {
+                return item?.table
+            }
             y: headerArea.height
             width: hflick.contentWidth
             height: root.virtualized ? Math.max(0, hflick.height - headerArea.height - root.barHeight)

@@ -344,6 +344,12 @@ MorphWidget {
             ColumnLayout {
                 id: footerArea
                 Layout.fillWidth: true
+                // Whether @p child is a footer with something in it. Untyped, because a check against a type declared
+                // in QML fails for an object of an engine other than the newest (module_types.hpp); only a footer
+                // declares `holding`. Declared here, not on the root, so it is not part of the restyle API.
+                function holdsFooter(child: var): bool {
+                    return child?.holding === true
+                }
                 // The footer reads the note from the area it sits in.
                 property string footerNote: root.footerNote
                 // A sheet's footer fills the sheet's width, so its action is as wide as a thumb needs; the footer
@@ -351,7 +357,7 @@ MorphWidget {
                 property bool stretchesFooter: root.sheet
                 visible: {
                     for (let i = 0; i < footerArea.children.length; ++i) {
-                        if ((footerArea.children[i] as MorphFooter)?.holding)
+                        if (footerArea.holdsFooter(footerArea.children[i]))
                             return true
                     }
                     return false
