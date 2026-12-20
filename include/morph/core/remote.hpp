@@ -952,11 +952,6 @@ public:
         ::morph::effects::Changes changes;
         ::morph::effects::detail::addRecordChange(changes, name, std::move(keys));
         ::morph::effects::detail::addDerivedChanges(resolved, name, changes);
-        for (auto& change : changes.records) {
-            if (change.keys && change.keys->size() > ::morph::effects::kMaxChangeKeys) {
-                change.keys.reset();
-            }
-        }
         _strand.postTask([self = shared_from_this(), changes = std::move(changes)]() mutable {
             self->fanOutEvents(std::move(changes), 0, std::string_view{});
         });
