@@ -35,7 +35,8 @@ later call waits for one that is not running.
 
 A host's synchronous throw and its rejected completion therefore have one
 meaning, decided in one place: the producer's `onError`. A channel that throws
-`DisconnectedError` is offline, as one that rejects with it is.
+`DisconnectedError` is offline, as one that rejects with it is; one that throws
+`DisconnectedAfterSendError` has failed, as one that rejects with it has.
 
 ## What it does not do
 

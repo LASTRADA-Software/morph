@@ -342,7 +342,11 @@ public:
     /// @param mid    Target model id on the server.
     /// @param call   Bundled action; `serializeAction` and `deserializeResult` are used.
     /// @param cbExec Executor for delivering the completion callbacks.
-    /// @return Completion resolved asynchronously when the server reply arrives.
+    /// @return Completion resolved asynchronously when the server reply arrives;
+    ///         rejected with `backend::DisconnectedError` when the socket is not
+    ///         connected, so nothing was sent, and with
+    ///         `backend::DisconnectedAfterSendError` when it drops, or the backend
+    ///         is destroyed, after the call was sent and before its reply.
     ::morph::async::Completion<std::shared_ptr<void>> execute(::morph::exec::detail::ModelId mid,
                                                               ::morph::backend::detail::ActionCall call,
                                                               ::morph::exec::IExecutor* cbExec) override;
@@ -449,6 +453,10 @@ private:
 
     /// @brief Attempts to reopen the socket using the saved URL/TLS config.
     void attemptReconnect();
+
+    /// @brief Rejects every execute already sent with `DisconnectedAfterSendError`,
+    ///        before a drop or the destructor sweeps the rest with `DisconnectedError`.
+    void failSentExecutes();
 
     /// @brief Assigns a call-id, files @p pending under it, and sends @p env.
     ///

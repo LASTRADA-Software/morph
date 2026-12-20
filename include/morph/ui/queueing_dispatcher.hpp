@@ -32,6 +32,10 @@ namespace morph::ui {
 /// cannot reach the server either stops the replay and stays held for the next one. A call without `queueOffline`, and
 /// an evaluation, are never held: offline, they fail at once.
 ///
+/// Only a call that was never sent is held. `backend::DisconnectedAfterSendError` says the call reached the transport
+/// before it dropped, so the server may have applied it: the caller's completion rejects with it, on the first send
+/// and on a replay alike, and a replay goes on with the calls behind it. Sending it again could apply it twice.
+///
 /// A wrapped channel that throws from `execute` has failed the call, as one whose completion rejects has: a queued
 /// call's caller is told through its completion, `backend::DisconnectedError` holds the call, and during a replay the
 /// calls behind it go on.
@@ -192,6 +196,9 @@ private:
     [[nodiscard]] static bool isOffline(std::exception_ptr const& error) {
         try {
             std::rethrow_exception(error);
+        } catch (backend::DisconnectedAfterSendError const&) {
+            // The server may have applied it: sending it again could apply it twice.
+            return false;
         } catch (backend::DisconnectedError const&) {
             return true;
         } catch (...) {

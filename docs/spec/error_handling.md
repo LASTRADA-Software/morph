@@ -161,7 +161,8 @@ with canned messages, thrown *into* in-flight completions (delivered via
 | `BackendChangedError` | `"backend changed before completion resolved"` | `Bridge::switchBackend()` calls `cancelPending()` on the outgoing backend; every still-pending completion resolves with this |
 | `BridgeDestroyedError` | `"bridge destroyed before completion resolved"` | `Bridge`'s destructor cancels pending completions |
 | `HandlerDestroyedError` | `"handler destroyed before its bind settled"` | A `BridgeHandler` is destroyed while calls it holds for its bind are still waiting |
-| `DisconnectedError` | `"transport disconnected before completion resolved"` | A transport (e.g. Qt WebSocket) drops mid-call; framework retries on reconnect if supported, else `.onError` runs |
+| `DisconnectedError` | `"transport disconnected before completion resolved"` | A transport (e.g. Qt WebSocket) is down or drops mid-call; nothing re-sends the call, `.onError` runs. To an `execute`, exactly this type means the call was never sent |
+| `DisconnectedAfterSendError` | `"transport disconnected after the call was sent; the server may have applied it"` | A `DisconnectedError`: the transport dropped after the call was sent and before its reply, so the server may have applied it; a retry may apply it twice |
 | `TimeoutError` | `"execute timed out on the server"` | The server replied that `LimitPolicy::executeTimeout` elapsed (its `"timeout"` `err`, below); the action itself keeps running on its strand |
 | `ClientTimeoutError` | `"execute timed out waiting for any reply"` | `Bridge::setExecuteDeadline`'s duration elapsed with no reply of any kind |
 

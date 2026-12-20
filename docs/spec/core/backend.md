@@ -464,7 +464,8 @@ backend's calls:
 | `BackendChangedError` | `Bridge::switchBackend()` runs | GUI can retry on the new backend or surface a "backend changed" message. |
 | `BridgeDestroyedError` | `Bridge` is destroyed | In-flight completions are cancelled because the bridge is gone. |
 | `HandlerDestroyedError` | A handler is destroyed while a call of its own is held for its bind | The held call is rejected rather than left pending. `what()`: `"handler destroyed before its bind settled"`. |
-| `DisconnectedError` | Transport drops mid-call (e.g. WebSocket disconnect) | Every call in flight on the dropped connection is rejected with it; no backend re-sends the call on reconnect, so retrying is the caller's decision in `.onError(...)`. |
+| `DisconnectedError` | The transport is not connected, or drops mid-call (e.g. WebSocket disconnect) | No backend re-sends the call on reconnect, so retrying is the caller's decision in `.onError(...)`. To an `execute`, thrown as exactly this type, it means the call was never sent, and sending it again cannot apply it twice. A bind, listing or `request` is rejected with it whether or not it was sent. |
+| `DisconnectedAfterSendError` | A `DisconnectedError` subtype: the transport drops, or the backend is destroyed, after an `execute` was sent and before its reply | The server may have received, applied or still be running the call; the outcome is unknown, as for `ClientTimeoutError`. A transport must never reject an `execute` it sent with plain `DisconnectedError`, and must never reject one it did not send with this subtype. A caller that would send the call again catches this type first: `ui::QueueingDispatcher` fails such a call and never replays it. |
 | `TimeoutError` | Server-side `LimitPolicy::executeTimeout` elapses | Distinguishes a bounded-wait timeout from any other `err` reply, so callers can retry or surface a specific "request timed out" message. |
 | `ClientTimeoutError` | Client-side `Bridge::setExecuteDeadline` elapses with *no* reply of any kind | Bounds the caller's wait when nothing comes back at all (a dropped frame, a hung server). Unlike `TimeoutError` it carries no evidence the server ever saw the request — see [`completion.md`](completion.md), "Client-side execute deadline". |
 
@@ -1691,8 +1692,9 @@ The state machine:
 - On **`disconnected`**: clears `_connected`, then fires `_disconnectHandler`
   (if installed) — **before** the reconnect scheduling below, so an observer
   sees the disconnected state even when a retry follows immediately. Then
-  immediately calls `cancelPending(DisconnectedError{})`, resolving every
-  in-flight execute with `DisconnectedError`. If not shutting down,
+  rejects every in-flight execute with `DisconnectedAfterSendError` (each was
+  sent, so the server may have applied it), then calls
+  `cancelPending(DisconnectedError{})` for the rest. If not shutting down,
   `reconnectEnabled`, and the socket had *ever* connected, it schedules a
   reconnect with the current backoff delay, then multiplies the delay by
   `backoffMultiplier` (capped at `maxReconnectDelay`) for the next attempt. A
@@ -2469,7 +2471,7 @@ apply, plus transport-level failures the in-process backends cannot hit:
 | Situation | `QtWebSocketBackend` |
 |---|---|
 | `execute` while the socket is disconnected | Completion resolves immediately with `DisconnectedError`. |
-| Socket drops with execute calls in flight | The `disconnected` slot calls `cancelPending(DisconnectedError{})`, resolving every pending completion with `DisconnectedError`. Nothing re-sends them: `Bridge` re-binds its handlers on reconnect, and retrying a call is the caller's decision. |
+| Socket drops with execute calls in flight | The `disconnected` slot rejects every execute already sent with `DisconnectedAfterSendError`, then calls `cancelPending(DisconnectedError{})` for the binds, requests and listings. Nothing re-sends them: `Bridge` re-binds its handlers on reconnect, and retrying a call is the caller's decision. |
 | Reply arrives for an unknown/cancelled `callId` | Dropped silently. |
 | `register` reply is `err` (e.g. unknown model type) | `bindModel`'s `Completion` rejects with `std::runtime_error(message)`. |
 | Malformed reply frame | Every pending request is rejected with a protocol error: the `callId` is unreadable, and the peer's framing can no longer be trusted. |
@@ -2480,7 +2482,7 @@ apply, plus transport-level failures the in-process backends cannot hit:
 | Situation | `SocketBackend` |
 |---|---|
 | `execute` while the socket is disconnected | Completion resolves immediately with `DisconnectedError`. |
-| Socket drops with execute calls in flight | The loop's disconnect handling sweeps both pending tables, resolving every pending completion with `DisconnectedError`. |
+| Socket drops with execute calls in flight | The loop's disconnect handling sweeps both pending tables, resolving every pending completion with `DisconnectedError`, the executes already sent included. That breaks the `DisconnectedAfterSendError` rule in [Error types](#error-types) — this transport does not split the two outcomes yet — so `ui::QueueingDispatcher` over a `SocketBackend` can replay a call the server applied. |
 | Reply arrives for an unknown/cancelled `callId` | Dropped silently. |
 | `register` reply is `err` (e.g. unknown model type) | `registerModel` throws `std::runtime_error("register failed: " + message)`. |
 | `register` reply never arrives (never connected, or disconnects mid-call) | The posted request is rejected with `DisconnectedError` when the connection drops or the backend closes; the waiting verb rethrows it as `std::runtime_error("register failed: disconnected")` — never hangs. Called where `IoLoop::runningHere()` holds (the loop's own thread, or a `Caller` loop's driving thread), or after the loop has stopped, it throws at once instead of waiting. |
@@ -2621,6 +2623,7 @@ server: each call is a loop task, so the loop serialises them.
 | `BridgeDestroyedError` | `std::runtime_error` | `"bridge destroyed before completion resolved"` |
 | `HandlerDestroyedError` | `std::runtime_error` | `"handler destroyed before its bind settled"` |
 | `DisconnectedError` | `std::runtime_error` | `"transport disconnected before completion resolved"` |
+| `DisconnectedAfterSendError` | `DisconnectedError` | `"transport disconnected after the call was sent; the server may have applied it"` |
 | `TimeoutError` | `std::runtime_error` | `"execute timed out on the server"` |
 | `ClientTimeoutError` | `std::runtime_error` | `"execute timed out waiting for any reply"` |
 

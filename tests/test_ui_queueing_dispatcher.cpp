@@ -200,6 +200,16 @@ struct QueuedScreen {
         h.dispatcher.calls.at(0).promise.reject(std::make_exception_ptr(morph::backend::DisconnectedError{}));
         h.settle();
     }
+
+    /// Runs the mutation, whose connection drops after it was sent.
+    void runDroppedAfterSend() {
+        h.backend.click(h.backend.find("Button", "testId", "attach").value());
+        h.settle();
+        REQUIRE(h.dispatcher.calls.size() == 1);
+        h.dispatcher.calls.at(0).answered = true;
+        h.dispatcher.calls.at(0).promise.reject(std::make_exception_ptr(morph::backend::DisconnectedAfterSendError{}));
+        h.settle();
+    }
 };
 
 }  // namespace
@@ -216,6 +226,19 @@ TEST_CASE("an offline-queued mutation stays pending until its replay, then runs 
     queued.h.reply(1, "{}");
     CHECK(queued.h.text("pending") == "false");
     CHECK(queued.h.text("outcome") == "saved");
+}
+
+// Mutation: hold a call whose connection dropped after it was sent (pending stays true, and a replay sends it again).
+TEST_CASE("an offline-queued mutation whose connection drops after it was sent runs onError and is not replayed",
+          "[ui][offline]") {
+    QueuedScreen queued;
+    queued.runDroppedAfterSend();
+    CHECK(queued.h.text("pending") == "false");
+    CHECK(queued.h.text("outcome") == "refused");
+    CHECK(queued.queueing.held() == 0);
+    queued.queueing.replay();
+    queued.h.settle();
+    CHECK(queued.h.dispatcher.calls.size() == 1);
 }
 
 // Mutation: resolve the caller of a refused replay (onError never runs).
@@ -259,6 +282,14 @@ public:
         return [owner = _owner](std::string const& /*action*/) {
             auto [completion, promise] = Reply::makeSettleable(owner);
             promise.reject(std::make_exception_ptr(morph::backend::DisconnectedError{}));
+            return std::move(completion);
+        };
+    }
+    /// A step whose completion fails after the call was sent: the server may have applied it.
+    [[nodiscard]] Step droppedAfterSend() const {
+        return [owner = _owner](std::string const& /*action*/) {
+            auto [completion, promise] = Reply::makeSettleable(owner);
+            promise.reject(std::make_exception_ptr(morph::backend::DisconnectedAfterSendError{}));
             return std::move(completion);
         };
     }
@@ -395,4 +426,44 @@ TEST_CASE("QueueingDispatcher settles and goes on when the held-count observer t
     CHECK(first->reply == "1");
     CHECK(second->reply == "2");
     CHECK(told == std::vector<std::size_t>{1, 2, 1, 0});
+}
+
+// Mutation: treat DisconnectedAfterSendError as offline (the call is held, and a replay sends it a second time).
+TEST_CASE("QueueingDispatcher fails, never holds, a queued call whose connection drops after it was sent",
+          "[ui][offline]") {
+    SteppedRig rig;
+    rig.inner.steps.push_back(rig.inner.droppedAfterSend());
+    auto const dropped = rig.send("MoveTaskPosition");
+    CHECK(dropped->failure == morph::backend::DisconnectedAfterSendError{}.what());
+    CHECK(rig.queueing.held() == 0);
+
+    // Thrown from the channel instead of rejected, it means the same.
+    rig.inner.steps.push_back(SteppedDispatcher::throws(morph::backend::DisconnectedAfterSendError{}));
+    auto const thrown = rig.send("AddComment");
+    CHECK(thrown->failure == morph::backend::DisconnectedAfterSendError{}.what());
+    CHECK(rig.queueing.held() == 0);
+
+    rig.replay();
+    CHECK(rig.inner.sent == std::vector<std::string>{"MoveTaskPosition", "AddComment"});
+}
+
+// Mutation: keep a replay whose connection drops after it was sent at the front (it is sent again on the next
+// replay, and the calls behind it wait).
+TEST_CASE("QueueingDispatcher fails a replay whose connection drops after it was sent, and replays the next",
+          "[ui][offline]") {
+    SteppedRig rig;
+    rig.inner.steps.push_back(rig.inner.unreachable());
+    auto const first = rig.send("MoveTaskPosition");
+    auto const second = rig.send("AddComment");
+    REQUIRE(rig.queueing.held() == 2);
+
+    rig.inner.steps.push_back(rig.inner.droppedAfterSend());
+    rig.inner.steps.push_back(rig.inner.answers("2"));
+    rig.replay();
+    CHECK(first->failure == morph::backend::DisconnectedAfterSendError{}.what());
+    CHECK(second->reply == "2");
+    CHECK(rig.queueing.held() == 0);
+
+    rig.replay();
+    CHECK(rig.inner.sent == std::vector<std::string>{"MoveTaskPosition", "MoveTaskPosition", "AddComment"});
 }
