@@ -805,7 +805,13 @@ hears, written as a warning of the `morph.layout` category (`reportOverflow`), s
 `QT_LOGGING_RULES` and every render smoke records it with its other Qt warnings. It names the container by its test id,
 else by its kind and the nearest ancestor that has one, then the need and the room, then the child whose minimum alone
 exceeds the room when there is one: `` column `page` needs 512 px and has 430 px: `footer` and its siblings neither wrap
-nor shrink``. A table says `` table `conditions` scrolls sideways: its columns need 612 px and it has 490 px ``.
+nor shrink``. A table says `` table `conditions` scrolls sideways: its columns need 612 px and it has 490 px ``. A tabs
+widget whose labels do not all fit in its bar and go to its More menu does not overflow: the More menu is how tabs fit
+(`tabsInMore`), and the tabs' content is its pages, each a slot that reports its own. `overflowing`, `needWidth`,
+`haveWidth` and `overflowCheckable` are `MorphWidget`'s and keep that meaning in every kind: a kind never redeclares a
+property of `MorphWidget` or `MorphItem`, since a QML property name is unique within the type's hierarchy, not within
+its file, and a redeclaration gives every reader of the widget the kind's meaning under the base's name (qmllint
+reports it as `property-override`).
 
 **Alignment.** `ContainerCore::adopt` also offers each child `alignAcross` (1 for a column's child, placed
 horizontally; 2 for a row's or a grid's, placed vertically; 0 elsewhere) and `crossAlign`, the container's

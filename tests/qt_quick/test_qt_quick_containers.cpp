@@ -3293,6 +3293,58 @@ TEST_CASE("qt_quick containers: a hidden tab page reports its overflow when it i
     CHECK(layoutWarnings().front().contains(QStringLiteral("page")));
 }
 
+// A property name is unique within a QML type's hierarchy, not within its file: the tabs' own state must not take a
+// name the base widget's overflow check owns, or a reader of the widget gets the tabs' meaning under the base's name.
+// Mutation: name the tabs' "some tabs are in More" property `overflowing`, the base widget's name.
+TEST_CASE(
+    "qt_quick containers: tabs whose labels spill into More report no overflow; a page that overflows still does",
+    "[qt_quick]") {
+    std::vector<std::string> const labels{"Overview", "Calibration", "Maintenance", "Bookings", "Audit trail"};
+
+    SECTION("labels in More, content that fits") {
+        LayoutWatch const watch;
+        Scene scene;
+        scene.window().resize(300, 300);
+        auto tabs = scene.backend().createTabs(nullptr);
+        tabs->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::stretch()});
+        tabs->setTabs(labels);
+        auto page = scene.backend().createSlot(tabs.get());
+        auto text = scene.backend().createText(page.get());
+        text->setText("short");
+        tabs->setSelected(0);
+        scene.settle();
+        QTest::qWait(150);
+        QTest::qWait(150);
+        auto const* const more = Scene::itemOf(*tabs).findChild<QQuickItem*>(QStringLiteral("more"));
+        REQUIRE(more != nullptr);
+        REQUIRE(more->isVisible());
+        // `overflowing` is the base widget's: whether the content is wider than the widget. Tabs in More are not that.
+        CHECK_FALSE(Scene::itemOf(*tabs).property("overflowing").toBool());
+        CHECK_FALSE(Scene::itemOf(*tabs).property("overflowCheckable").toBool());
+        CHECK(layoutWarnings().isEmpty());
+    }
+
+    SECTION("labels in More, a page whose content is too wide") {
+        LayoutWatch const watch;
+        Scene scene;
+        scene.window().resize(300, 300);
+        auto tabs = scene.backend().createTabs(nullptr);
+        tabs->setLayout({.width = ui::Sizing::stretch(), .height = ui::Sizing::stretch()});
+        tabs->setTabs(labels);
+        auto page = scene.backend().createSlot(tabs.get());
+        WideRow const wide{scene, page.get(), "wide-row"};
+        tabs->setSelected(0);
+        scene.settle();
+        QTest::qWait(150);
+        QTest::qWait(150);
+        auto const* const more = Scene::itemOf(*tabs).findChild<QQuickItem*>(QStringLiteral("more"));
+        REQUIRE(more != nullptr);
+        REQUIRE(more->isVisible());
+        REQUIRE(layoutWarnings().size() == 1);
+        CHECK(layoutWarnings().front().contains(QStringLiteral("page")));
+    }
+}
+
 // Mutation: lay the page's column out at the viewport's width whatever its minimum, or leave the bar off.
 TEST_CASE("qt_quick containers: a scrollable page whose content cannot be narrower scrolls sideways", "[qt_quick]") {
     LayoutWatch const watch;
