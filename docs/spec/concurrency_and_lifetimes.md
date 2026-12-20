@@ -191,7 +191,7 @@ guards against a real deadlock or use-after-free.
 | This… | must outlive / be destroyed after… | Consequence if violated |
 |---|---|---|
 | base `IExecutor` (e.g. `ThreadPoolExecutor`) | the strands built on it, and the backend that owns them | **Hang** in the backend's drain (see below) |
-| `Bridge` | its `BridgeHandler`s: handlers before the bridge, on the owner | A *call* on a handler whose bridge is gone is UB; a handler destroyed after its bridge, on the owner, deregisters nothing (see below) |
+| `Bridge` | its `BridgeHandler`s: handlers before the bridge, on the owner | A handler's `execute` (a `RawHandler`'s `execute` and `executeOn` too) after its bridge is gone is rejected with `BridgeDestroyedError` on the handler's callback executor, which must still be alive, and touches nothing of the bridge; any other call on such a handler is UB. A handler destroyed after its bridge, on the owner, deregisters nothing (see below) |
 | `RemoteServer` (heap, `make_shared`) | every `SimulatedRemoteBackend`/transport holding `RemoteServer&` | Dangling `RemoteServer&` → use-after-free |
 | `RemoteServer`'s server strand | closed first, in `~RemoteServer`'s body, before any member its tasks touch | Every task on it holds the server, so none is queued by then; the close waits for one still running on another thread |
 | worker pool | a `ReconnectCoordinator` and its offline strand; a `SyncWorker`'s owner | The offline strand's tasks never run, and a coordinator's `onOnline()` completion never settles |
@@ -246,7 +246,9 @@ whole of their teardown story:
   calls. The two destructors run on one thread, so they cannot overlap and
   need no gate. A handler that outlives its bridge on the owner checks the
   bridge's `CallbackToken` and deregisters nothing; on one thread that check
-  is exact.
+  is exact. Its `execute` checks the same token first and, the bridge gone,
+  rejects the call with `BridgeDestroyedError` on its callback executor —
+  which must still be alive — without touching the bridge.
 - **Nothing reaches the bridge from another thread.** A reply that settles on
   a backend's thread is delivered to the owner, because the bridge hands the
   owner to `IBackend::bindModel`/`promoteModel` as the executor to deliver on;

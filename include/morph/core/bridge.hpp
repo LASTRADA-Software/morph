@@ -2734,7 +2734,8 @@ public:
     /// bind settles is held and dispatched when it does.
     ///
     /// @param bridge   The bridge to register on. Borrowed: it must outlive
-    ///                 every call made on this handler.
+    ///                 every call made on this handler but `execute`, which,
+    ///                 made after it, is rejected with `BridgeDestroyedError`.
     /// @param guiExec  Executor used to deliver `Completion` callbacks: the
     ///                 bridge's owner, or an executor that runs its tasks on
     ///                 the owner's thread (a debug build checks it once).
@@ -2796,7 +2797,9 @@ public:
     ///
     /// @tparam Action Concrete action type registered with `BRIDGE_REGISTER_ACTION`.
     /// @param action Action to execute (moved into the dispatch).
-    /// @return Completion that resolves on the GUI executor. A payload- or
+    /// @return Completion that resolves on the GUI executor; rejected with
+    ///         `BridgeDestroyedError`, without touching the bridge, when the
+    ///         bridge has been destroyed. A payload- or
     ///         result-keyed action's attach/promote step never throws out of
     ///         this call, even when the backend refuses it (e.g. a remote
     ///         server at `LimitPolicy::maxLiveModels`, a transport error, or
@@ -2806,6 +2809,13 @@ public:
     template <typename Action>
     ::morph::async::Completion<typename ::morph::model::ActionTraits<Action>::Result> execute(Action action) {
         using R = ::morph::model::ActionTraits<Action>::Result;
+        if (!_liveness.active()) {
+            // The bridge is gone: nothing of it may be touched, so the call is
+            // refused here, on the GUI executor the caller still holds.
+            auto [failed, promise] = ::morph::async::Completion<R>::makeSettleable(_guiExec);
+            promise.reject(std::make_exception_ptr(::morph::backend::BridgeDestroyedError{}));
+            return std::move(failed);
+        }
         if constexpr (kShared && ::morph::model::detail::PayloadKeyed<Action>) {
             // The action names its instance: attach (or re-point) before
             // dispatching, so the call lands on the instance it asked for. Key
@@ -3072,8 +3082,9 @@ public:
 
 private:
     Bridge& _bridge;
-    // The bridge's liveness, checked by the destructor: a handler destroyed
-    // after its bridge, on the owner, deregisters nothing.
+    // The bridge's liveness, checked by the destructor and by `execute`: a
+    // handler destroyed after its bridge, on the owner, deregisters nothing, and
+    // a call made after it is rejected without touching the bridge.
     ::morph::async::CallbackToken _liveness;
     // The owner, kept by value so the destructor can check it without the bridge.
     ::morph::exec::detail::OwnerAffinity _affinity;
@@ -3091,7 +3102,9 @@ class RawHandler {
 public:
     /// @brief Binds the model registered as @p typeId.
     /// @param bridge      The bridge to bind on. Borrowed: it must outlive
-    ///                    every call made on this handler.
+    ///                    every call made on this handler but `execute` and
+    ///                    `executeOn`, which, made after it, are rejected with
+    ///                    `BridgeDestroyedError`.
     /// @param cbExec      Executor the `Completion` callbacks are posted on.
     ///                    Borrowed: it must outlive this handler.
     /// @param typeId      The model's registered type id.
@@ -3129,8 +3142,13 @@ public:
     /// @brief Dispatches the action registered as @p actionId with @p bodyJson.
     /// @param actionId The action's registered type id.
     /// @param bodyJson The action's JSON body.
-    /// @return Completion resolving with the reply's JSON text.
+    /// @return Completion resolving with the reply's JSON text; rejected with
+    ///         `BridgeDestroyedError`, without touching the bridge, when the
+    ///         bridge has been destroyed.
     [[nodiscard]] ::morph::async::Completion<std::string> execute(std::string actionId, std::string bodyJson) {
+        if (!_liveness.active()) {
+            return bridgeDestroyed();
+        }
         return _bridge.executeRaw(_binding, std::move(actionId), std::move(bodyJson), _cbExec);
     }
 
@@ -3143,9 +3161,13 @@ public:
     /// @param bodyJson The action's JSON body.
     /// @param stop     The caller's cancel.
     /// @return Completion resolving with the reply's JSON text, or rejected
-    ///         with `core::async::OperationCancelled`.
+    ///         with `core::async::OperationCancelled`, or with
+    ///         `BridgeDestroyedError` when the bridge has been destroyed.
     [[nodiscard]] ::morph::async::Completion<std::string> execute(std::string actionId, std::string bodyJson,
                                                                   ::core::async::StopToken stop) {
+        if (!_liveness.active()) {
+            return bridgeDestroyed();
+        }
         return _bridge.executeRaw(_binding, std::move(actionId), std::move(bodyJson), _cbExec, std::move(stop));
     }
 
@@ -3157,11 +3179,16 @@ public:
     /// @param instanceKey Canonical string encoding of the primary key.
     /// @param actionId    The action's registered type id.
     /// @param bodyJson    The action's JSON body.
-    /// @return Completion resolving with the reply's JSON text.
+    /// @return Completion resolving with the reply's JSON text; rejected with
+    ///         `BridgeDestroyedError`, without touching the bridge, when the
+    ///         bridge has been destroyed.
     /// @throws std::invalid_argument for an empty @p instanceKey.
     /// @throws std::logic_error on a private handler.
     [[nodiscard]] ::morph::async::Completion<std::string> executeOn(std::string instanceKey, std::string actionId,
                                                                     std::string bodyJson) {
+        if (!_liveness.active()) {
+            return bridgeDestroyed();
+        }
         return _bridge.executeRawOn(_binding, std::move(instanceKey), std::move(actionId), std::move(bodyJson),
                                     _cbExec);
     }
@@ -3189,7 +3216,16 @@ public:
     [[nodiscard]] const std::string& typeId() const noexcept MORPH_LIFETIMEBOUND { return _binding->typeId; }
 
 private:
+    // A call made after the bridge is gone: refused on the callback executor, touching nothing of the bridge.
+    [[nodiscard]] ::morph::async::Completion<std::string> bridgeDestroyed() const {
+        auto [failed, promise] = ::morph::async::Completion<std::string>::makeSettleable(_cbExec);
+        promise.reject(std::make_exception_ptr(::morph::backend::BridgeDestroyedError{}));
+        return std::move(failed);
+    }
+
     Bridge& _bridge;
+    // The bridge's liveness, checked by the destructor and before every call: a
+    // handler outliving its bridge deregisters nothing and refuses its calls.
     ::morph::async::CallbackToken _liveness;
     ::morph::exec::detail::OwnerAffinity _affinity;
     ::morph::exec::IExecutor* _cbExec;
