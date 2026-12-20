@@ -27,6 +27,7 @@
 #include <core/async/Task.hpp>
 #include <core/async/ThreadPoolExecutor.hpp>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
@@ -191,9 +192,14 @@ T awaitOn(morph::exec::MainThreadExecutor& cbExec, morph::async::Completion<T> c
     pumpUntil(
         [&] {
             cbExec.drain();
-            return done;
+            return done || std::chrono::steady_clock::now() >= deadline;
         },
-        300);
+        std::numeric_limits<int>::max());
+    // A wall-clock deadline, not a count of pump slices: a call filed before a refused open settles only when the OS
+    // reports the refusal: at once on Linux, after about 4 s on Windows loopback (seconds of SYN retries), later on a
+    // loaded machine.
+    // A call that settles sooner returns as soon as it does.
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
     REQUIRE(done);
     if (error) {
         std::rethrow_exception(error);
