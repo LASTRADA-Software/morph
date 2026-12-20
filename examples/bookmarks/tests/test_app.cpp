@@ -7,6 +7,7 @@
 #include <morph/journal/file_action_log.hpp>
 #include <morph/session/session.hpp>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "bookmarks/app/app.hpp"
@@ -495,5 +496,12 @@ TEST_CASE("App teardown survives fetch dispatches still outstanding (the member-
         // Deliberately no pumping: the App is destroyed with completions
         // outstanding.
     }
-    std::filesystem::remove(logPath);
+    // The tasks those dispatches posted to the dead executor are still in the
+    // Qt queue, and they hold the log file open until the loop delivers, and
+    // so drops, them. Windows will not remove an open file.
+    REQUIRE(pumpUntil([&logPath] {
+        std::error_code error;
+        std::filesystem::remove(logPath, error);
+        return !error;
+    }));
 }
