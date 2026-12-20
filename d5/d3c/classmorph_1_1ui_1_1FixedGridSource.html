@@ -178,7 +178,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a306f7ffe263b2d0dc0e0ab76f406a2a3" id="r_a306f7ffe263b2d0dc0e0ab76f406a2a3"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a306f7ffe263b2d0dc0e0ab76f406a2a3">readOnly</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const override</td></tr>
 <tr class="memdesc:a306f7ffe263b2d0dc0e0ab76f406a2a3"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="../../dc/d8a/grid_8hpp.html#a30dd2c016565f8125a991103fd5013f0" title="Whether a cell is read-only: what the walk skips, what refuses an edit, a paste and a fill,...">cellReadOnly</a></span> over the cell's field and its <span class="tt">readonly</span> overlay. Tracked.  <br /></td></tr>
 <tr class="memitem:a53bc24278bf2a21a9f1b35e2c9e46a4c" id="r_a53bc24278bf2a21a9f1b35e2c9e46a4c"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a53bc24278bf2a21a9f1b35e2c9e46a4c">covered</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key, std::string_view column) const override</td></tr>
-<tr class="memdesc:a53bc24278bf2a21a9f1b35e2c9e46a4c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a span of another cell covers a cell: the rows below the spanning cell's, up to its <span class="tt">rows</span>, and the columns <span class="tt"><a class="el" href="../../de/d26/mount_8hpp.html#a511c0501c74c26db8d0fe77664894f97" title="How many visible columns a span covers once the layout is applied: its column, then each next visible...">cutColumns</a></span> gives it over the layout. Untracked.  <br /></td></tr>
+<tr class="memdesc:a53bc24278bf2a21a9f1b35e2c9e46a4c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a span of another cell covers a cell: the rows below the spanning cell's, up to its <span class="tt">rows</span>, and the columns <span class="tt"><a class="el" href="../../de/d26/mount_8hpp.html#a511c0501c74c26db8d0fe77664894f97" title="How many visible columns a span covers once the layout is applied: its column, then each next visible...">cutColumns</a></span> gives it over the layout, only while the rows are not windowed (<span class="tt"><a class="el" href="../../de/d26/mount_8hpp.html#a534a41b278c70347d85e9515f89bf69c" title="Which dimensions of a table are windowed: rows from threshold rows on, or always in server mode; colu...">windowingOf</a></span> over the rows and the layout's columns), which is while the mount draws the spans. Untracked.  <br /></td></tr>
 <tr class="memitem:a76f615e17991d9f08f478dffa969c92c" id="r_a76f615e17991d9f08f478dffa969c92c"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d6/d49/structmorph_1_1ui_1_1CellSpan.html">CellSpan</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a76f615e17991d9f08f478dffa969c92c">spans</a> (<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> const &amp;key) const override</td></tr>
 <tr class="memdesc:a76f615e17991d9f08f478dffa969c92c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The spans a row's cells give, each cut over the layout.  <br /></td></tr>
 <tr class="memitem:ae7b5b4bf95ef92c6579ebf0840fcf32b" id="r_ae7b5b4bf95ef92c6579ebf0840fcf32b"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ae7b5b4bf95ef92c6579ebf0840fcf32b">spanning</a> () const override</td></tr>
@@ -265,9 +265,9 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A fixed grid: rows a standard or a specification fixes, each cell its own field of a form, of its own kind, places and editor. </p>
-<p>Every row is held, so <span class="tt"><a class="el" href="#a396f7fa73a031b8a183b25e2a01b20bd" title="The key at a position; the collections&#39; rows are taken in first.">keyAt</a></span> is never empty below <span class="tt"><a class="el" href="#abe63efea29f2145903e9306cdd9059dc" title="The rows; the collections&#39; rows are taken in first.">rowCount</a></span>. A fixed row's key is its <span class="tt"><a class="el" href="../../d7/d11/structmorph_1_1ui_1_1FixedRow.html#a073f34a1fe6e03fa2999bab0eee4cc3f" title="The row&#39;s key, unique among the grid&#39;s parts.">FixedRow::key</a></span>; a block row's is the collection row's key and the part's joined, <span class="tt">"&lt;<a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e" title="Children laid out left to right.">row</a> key&gt;/&lt;key&gt;"</span>, so it stays the same while rows of the collection are added and removed. The rows are in the parts' order, a block's in its collection's order, and are never sorted, filtered or rearranged; the columns may be hidden and resized. Spans always apply. A cell with no field is read-only. </p>
+<p>Every row is held, so <span class="tt"><a class="el" href="#a396f7fa73a031b8a183b25e2a01b20bd" title="The key at a position; the collections&#39; rows are taken in first.">keyAt</a></span> is never empty below <span class="tt"><a class="el" href="#abe63efea29f2145903e9306cdd9059dc" title="The rows; the collections&#39; rows are taken in first.">rowCount</a></span>. A fixed row's key is its <span class="tt"><a class="el" href="../../d7/d11/structmorph_1_1ui_1_1FixedRow.html#a073f34a1fe6e03fa2999bab0eee4cc3f" title="The row&#39;s key, unique among the grid&#39;s parts.">FixedRow::key</a></span>; a block row's is the collection row's key and the part's joined, <span class="tt">"&lt;<a class="el" href="../../d8/d11/view_8hpp.html#ac8be7e558ce139d1bfaaaeebc458bc9e" title="Children laid out left to right.">row</a> key&gt;/&lt;key&gt;"</span>, so it stays the same while rows of the collection are added and removed. The rows are in the parts' order, a block's in its collection's order, and are never sorted, filtered or rearranged; the columns may be hidden and resized. Spans cover cells while the mount realizes every row, as a grid of a form's do; once the rows are windowed the mount draws none and every cell is shown. A cell with no field is read-only. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00664">664</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00665">665</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="aa831daa3d1c9f51e2277769db00416f3" name="aa831daa3d1c9f51e2277769db00416f3"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa831daa3d1c9f51e2277769db00416f3">&#9670;&#160;</a></span>Part</h2>
@@ -283,7 +283,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>A part of a fixed grid: a row, or a block of rows. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00667">667</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00668">668</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -473,7 +473,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#aba74d748cea6a88b04027ac761caa1a6">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00706">706</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00707">707</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -750,7 +750,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 </table>
 </div><div class="memdoc">
 
-<p>Whether a span of another cell covers a cell: the rows below the spanning cell's, up to its <span class="tt">rows</span>, and the columns <span class="tt"><a class="el" href="../../de/d26/mount_8hpp.html#a511c0501c74c26db8d0fe77664894f97" title="How many visible columns a span covers once the layout is applied: its column, then each next visible...">cutColumns</a></span> gives it over the layout. Untracked. </p>
+<p>Whether a span of another cell covers a cell: the rows below the spanning cell's, up to its <span class="tt">rows</span>, and the columns <span class="tt"><a class="el" href="../../de/d26/mount_8hpp.html#a511c0501c74c26db8d0fe77664894f97" title="How many visible columns a span covers once the layout is applied: its column, then each next visible...">cutColumns</a></span> gives it over the layout, only while the rows are not windowed (<span class="tt"><a class="el" href="../../de/d26/mount_8hpp.html#a534a41b278c70347d85e9515f89bf69c" title="Which dimensions of a table are windowed: rows from threshold rows on, or always in server mode; colu...">windowingOf</a></span> over the rows and the layout's columns), which is while the mount draws the spans. Untracked. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">key</td><td>The row's key. </td></tr>
@@ -758,7 +758,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when covered; the spanning cell itself is not. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when covered; the spanning cell itself is not, and no cell is while the rows are windowed. </dd></dl>
 
 <p>Implements <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a69c73cd2c9d68541d3f1ee92623a7dfc">morph::ui::GridSource</a>.</p>
 
@@ -1096,7 +1096,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 
 <p>Reimplemented from <a class="el" href="../../d8/d79/classmorph_1_1ui_1_1GridSource.html#a72bbb4b8fb1f9609c8367bfb6ffc240a">morph::ui::GridSource</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00797">797</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00799">799</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>
@@ -1398,7 +1398,7 @@ GridSource &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (GridSource
 <p>How many field cells are modified. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00839">839</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html#l00841">841</a> of file <a class="el" href="../../d0/d01/grid__sources_8hpp_source.html">grid_sources.hpp</a>.</p>
 
 </div>
 </div>

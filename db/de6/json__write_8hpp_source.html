@@ -158,11 +158,17 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('db/de6/json__w
 <div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
 <div class="foldopen" id="foldopen00035" data-start="{" data-end="}">
 <div class="line"><a id="l00035" name="l00035"></a><span class="lineno"><a class="line" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">   35</a></span>[[nodiscard]] std::expected&lt;std::string, glz::error_ctx&gt; <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>(T <span class="keyword">const</span>&amp; value) {</div>
-<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span>    <span class="keywordflow">return</span> glz::write&lt;<a class="code hl_struct" href="../../dc/dac/structmorph_1_1json_1_1EscapingWriteOpts.html">EscapingWriteOpts</a>{}&gt;(value);</div>
-<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span>}</div>
+<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span>    <span class="comment">// Written into a local that is then moved out. glaze&#39;s own string-returning overload braces its buffer into the</span></div>
+<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span>    <span class="comment">// result, which copies it: one more allocation for every write.</span></div>
+<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span>    std::string text;</div>
+<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>    <span class="keywordflow">if</span> (glz::error_ctx <span class="keyword">const</span> error = glz::write&lt;<a class="code hl_struct" href="../../dc/dac/structmorph_1_1json_1_1EscapingWriteOpts.html">EscapingWriteOpts</a>{}&gt;(value, text)) {</div>
+<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span>        <span class="keywordflow">return</span> std::unexpected(error);</div>
+<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span>    }</div>
+<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>    <span class="keywordflow">return</span> text;</div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>}</div>
 </div>
-<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span> </div>
-<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>}  <span class="comment">// namespace morph::json</span></div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span> </div>
+<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>}  <span class="comment">// namespace morph::json</span></div>
 <div class="ttc" id="ajson__write_8hpp_html_a17c0b1e3e823b18a87bf9b23c271de87"><div class="ttname"><a href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">morph::json::write</a></div><div class="ttdeci">std::expected&lt; std::string, glz::error_ctx &gt; write(T const &amp;value)</div><div class="ttdoc">value as JSON text, with every control byte inside a string escaped.</div><div class="ttdef"><b>Definition</b> <a href="#l00035">json_write.hpp:35</a></div></div>
 <div class="ttc" id="astructmorph_1_1json_1_1EscapingWriteOpts_html"><div class="ttname"><a href="../../dc/dac/structmorph_1_1json_1_1EscapingWriteOpts.html">morph::json::EscapingWriteOpts</a></div><div class="ttdoc">glaze&#39;s write options with ASCII control bytes escaped.</div><div class="ttdef"><b>Definition</b> <a href="#l00021">json_write.hpp:21</a></div></div>
 <div class="ttc" id="astructmorph_1_1json_1_1EscapingWriteOpts_html_a4d3b32471ca35ff2af42efd57a8aa7ef"><div class="ttname"><a href="../../dc/dac/structmorph_1_1json_1_1EscapingWriteOpts.html#a4d3b32471ca35ff2af42efd57a8aa7ef">morph::json::EscapingWriteOpts::escape_control_characters</a></div><div class="ttdeci">bool escape_control_characters</div><div class="ttdoc">Emit control bytes as \\uXXXX rather than raw.</div><div class="ttdef"><b>Definition</b> <a href="#l00024">json_write.hpp:24</a></div></div>
