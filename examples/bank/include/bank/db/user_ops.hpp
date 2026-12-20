@@ -54,11 +54,11 @@ namespace bank::db {
 /// @param result The relation accessor's result.
 /// @param relation The relation's name, for the message.
 /// @return The loaded value.
-/// @throws BankError when the relation could not be loaded.
+/// @throws StoreError when the relation could not be loaded.
 template <typename T>
 [[nodiscard]] T requireLoaded(Lightweight::RelationResult<T> result, std::string_view relation) {
     if (!result.has_value()) {
-        throw BankError{std::format("{} could not be loaded: {}", relation, Lightweight::to_string(result.error()))};
+        throw StoreError{std::format("{} could not be loaded: {}", relation, Lightweight::to_string(result.error()))};
     }
     return std::move(*result);
 }
