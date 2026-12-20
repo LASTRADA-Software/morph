@@ -27,7 +27,9 @@ MorphWidget {
     property string stripSurface: ""
     // How many leading tabs the bar shows; the rest are the More menu's.
     property int shownCount: labels.length
-    readonly property bool overflowing: shownCount < labels.length
+    // Whether some tabs are in the More menu. Not `overflowing`: that name is the base widget's, and says whether the
+    // content is wider than the widget.
+    readonly property bool tabsInMore: shownCount < labels.length
     readonly property Item content: pages
     readonly property int highlighted: bar.currentIndex
 
@@ -217,7 +219,7 @@ MorphWidget {
                 AbstractButton {
                     id: more
                     objectName: "more"
-                    visible: root.barShown && root.overflowing
+                    visible: root.barShown && root.tabsInMore
                     // The hidden tab that is chosen, whose label More then shows.
                     readonly property int chosenHidden: bar.currentIndex >= root.shownCount ? bar.currentIndex : -1
                     text: (chosenHidden >= 0 ? root.labels[chosenHidden] : root.moreLabel) + " ▾"
@@ -304,7 +306,7 @@ MorphWidget {
             spacing: 0
 
             Repeater {
-                model: root.overflowing ? root.labels.length - root.shownCount : 0
+                model: root.tabsInMore ? root.labels.length - root.shownCount : 0
 
                 ItemDelegate {
                     id: entry
