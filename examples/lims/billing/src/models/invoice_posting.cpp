@@ -18,6 +18,15 @@
 #include "lims/org/models/org_model.hpp"
 #include "lims/posting/ledger_port.hpp"
 
+// Keeps a function with a `catch (T const&)` out of the coroutine that calls it. clang-cl, inlining one into a
+// coroutine, lets the coroutine's frame hold the handler's catch parameter, which the Windows unwinder does not fill:
+// the handler then reads an exception that is not there, and crashes.
+#if defined(_MSC_VER)
+#define LIMS_NOINLINE __declspec(noinline)
+#else
+#define LIMS_NOINLINE [[gnu::noinline]]
+#endif
+
 namespace lims {
 
 namespace {
@@ -39,8 +48,8 @@ namespace {
 /// @param author Who posts it.
 /// @return The posted invoice.
 /// @throws Conflict if the invoice was posted meanwhile or the database turned this posting away as busy.
-[[nodiscard]] InvoiceView numberAndCommit(std::int64_t invoiceId, PostingResult const& posted,
-                                          std::string const& author) {
+[[nodiscard]] LIMS_NOINLINE InvoiceView numberAndCommit(std::int64_t invoiceId, PostingResult const& posted,
+                                                        std::string const& author) {
     Lightweight::DataMapper mapper;
     faultPoint("post.afterLedger", mapper.Connection());
     try {
@@ -64,8 +73,8 @@ namespace {
 /// @param author Who posts it.
 /// @return The posted invoice.
 /// @throws Conflict if the invoice was posted meanwhile or the database turned this posting away as busy.
-[[nodiscard]] InvoiceView postInOneTransaction(LedgerPort const& port, PostingRequest const& request,
-                                               std::int64_t invoiceId, std::string const& author) {
+[[nodiscard]] LIMS_NOINLINE InvoiceView postInOneTransaction(LedgerPort const& port, PostingRequest const& request,
+                                                             std::int64_t invoiceId, std::string const& author) {
     Lightweight::DataMapper mapper;
     try {
         Lightweight::SqlTransaction sqlTxn{mapper.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
