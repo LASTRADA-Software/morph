@@ -18,6 +18,16 @@
 
 namespace morph::async {
 
+/// @brief The failure a host's call that returned an empty `Completion` (one
+///        with no state, which never settles) is reported as.
+///
+/// `callHost` rejects with it; a producer that fails such a call in place,
+/// without `callHost`, uses it too, so the two report it alike.
+/// @return A `std::runtime_error`.
+[[nodiscard]] inline std::exception_ptr emptyCompletionError() {
+    return std::make_exception_ptr(std::runtime_error{"a host's call returned an empty Completion"});
+}
+
 /// @brief Calls a host-supplied asynchronous producer so that its every
 ///        outcome arrives through the `Completion`.
 ///
@@ -42,7 +52,7 @@ template <std::invocable Call>
         if (made.state() != nullptr) {
             return made;
         }
-        failure = std::make_exception_ptr(std::runtime_error{"a host's call returned an empty Completion"});
+        failure = emptyCompletionError();
     } catch (...) {
         failure = std::current_exception();
     }

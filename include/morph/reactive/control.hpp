@@ -19,6 +19,7 @@
 #include "../core/bridge.hpp"
 #include "../core/callback_scope.hpp"
 #include "../core/completion.hpp"
+#include "../core/host_call.hpp"
 #include "../core/registry.hpp"
 #include "detail/graph.hpp"
 #include "runtime.hpp"
@@ -168,7 +169,8 @@ struct QueryOptions {
 /// `refetch()`, which also ends a wait. Destroying the query cancels the wait.
 ///
 /// A fetcher that throws instead of returning a `Completion` fails the request: the exception becomes
-/// `error()` and nothing is pending. A key that throws is an Effect that throws: reported
+/// `error()` and nothing is pending. A fetcher that returns an empty `Completion`, which would never settle,
+/// fails it the same way with `async::emptyCompletionError()`. A key that throws is an Effect that throws: reported
 /// (`detail::site::kEffectThrew`), and the query keeps its state. A delivery off the Runtime's owner is
 /// reported (`detail::site::kOffOwner`) and dropped.
 ///
@@ -361,6 +363,11 @@ private:
         if (alive.expired()) {
             return;
         }
+        // An empty completion never settles, so it fails here as a throw does, or `pending()` would stay set.
+        if (completion.state() == nullptr) {
+            fail(async::emptyCompletionError());
+            return;
+        }
         _pending.set(true);
         completion
             .then(_inflight,
@@ -496,11 +503,12 @@ struct MutationOptions {
 /// runner reads, so a change there cannot issue the write again.
 ///
 /// A runner that throws instead of returning a `Completion` fails that run: the exception becomes `error()`
-/// at once, and nothing is left pending for it. `run()` off the Runtime's owner, and a delivery off it, are
-/// reported (`detail::site::kOffOwner`) and dropped. A dropped delivery is never counted down, so `pending()`
-/// stays true for good and an `Exclusive` mutation refuses every later run: it is a wiring error, not a state
-/// to recover from. `run()` inside a Computed's computation is reported (`detail::site::kIssueInComputed`)
-/// and refused before anything is issued.
+/// at once, and nothing is left pending for it. A runner that returns an empty `Completion`, which would never
+/// settle, fails that run the same way with `async::emptyCompletionError()`. `run()` off the Runtime's owner, and a
+/// delivery off it, are reported (`detail::site::kOffOwner`) and dropped. A dropped delivery is never counted down, so
+/// `pending()` stays true for good and an `Exclusive` mutation refuses every later run: it is a wiring error, not a
+/// state to recover from. `run()` inside a Computed's computation is reported (`detail::site::kIssueInComputed`) and
+/// refused before anything is issued.
 ///
 /// The runner may destroy the mutation, and so may a query's fetcher during an invalidation, another handler
 /// of the reply, or an Effect the reply wakes; the mutation is not touched afterwards.
@@ -628,6 +636,12 @@ private:
             return;
         }
         if (alive.expired()) {
+            return;
+        }
+        // An empty completion never settles, so it fails the run here as a throw does, or the run would stay
+        // counted and its Serial lane active.
+        if (completion.state() == nullptr) {
+            settle(generation, lane, std::nullopt, async::emptyCompletionError(), counted);
             return;
         }
         if (!counted) {
