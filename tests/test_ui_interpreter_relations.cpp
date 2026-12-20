@@ -256,6 +256,104 @@ TEST_CASE("interpreter relations: a hidden container in a dialog's own scope hid
     CHECK(h.diagnostics.empty());
 }
 
+namespace {
+
+// A dialog holding a custom component whose fallback holds a required input, once inside a container of the case
+// that can be hidden and once nested in a second component; and a dialog of the component's own, which is its own
+// boundary.
+constexpr char const* kComponentReady = R"({
+  "vocab": "ui/1", "id": "component.ready",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "state": { "hideBox": { "init": false }, "which": { "init": "plain" } },
+  "components": {
+    "Entry": { "host": "Entry", "version": 1, "props": { "label": "string" },
+               "fallback": { "kind": "column", "children": [
+                 { "kind": "textInput", "id": "name", "testId": "name", "required": true },
+                 { "kind": "switch", "on": { "lit": "only" }, "cases": [
+                   { "when": "only", "scope": { "state": { "count": { "init": 0 } } }, "children": [
+                     { "kind": "text", "testId": "count", "text": { "fn": "format", "args": [ "{0}", { "ref": "count" } ] } },
+                     { "kind": "button", "testId": "bump", "label": "bump", "onClick": [ { "set": "count", "value": 5 } ] } ] } ] } ] } },
+    "Outer": { "host": "Outer", "version": 1,
+               "fallback": { "kind": "column", "children": [ { "kind": "custom", "name": "Entry" } ] } },
+    "Boxed": { "host": "Boxed", "version": 1,
+               "fallback": { "kind": "column", "children": [
+                 { "kind": "button", "testId": "openOwn", "label": "own", "onClick": { "open": "own" } },
+                 { "kind": "dialog", "id": "own", "children": [
+                   { "kind": "textInput", "id": "extra", "testId": "extra", "required": true } ] } ] } } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "open", "label": "open", "onClick": { "open": "dlg" } },
+    { "kind": "button", "testId": "hide", "label": "hide", "onClick": { "set": "hideBox", "value": true } },
+    { "kind": "button", "testId": "toNested", "label": "nested", "onClick": { "set": "which", "value": "nested" } },
+    { "kind": "button", "testId": "toBoxed", "label": "boxed", "onClick": { "set": "which", "value": "boxed" } },
+    { "kind": "text", "testId": "ready", "text": { "fn": "format", "args": [ "{0}", { "ref": "dlg.ready" } ] } },
+    { "kind": "dialog", "id": "dlg", "title": "Capture",
+      "scope": { "mutations": { "save": { "model": "sample", "action": "Lims_Save" } } },
+      "children": [
+        { "kind": "column", "children": [
+          { "kind": "switch", "on": { "ref": "which" }, "cases": [
+            { "when": "plain", "children": [
+              { "kind": "column", "visible": { "fn": "not", "args": [ { "ref": "hideBox" } ] }, "children": [
+                { "kind": "custom", "name": "Entry", "props": { "label": "Name" } } ] } ] },
+            { "when": "nested", "children": [ { "kind": "custom", "name": "Outer" } ] },
+            { "when": "boxed", "children": [ { "kind": "custom", "name": "Boxed" } ] } ] } ] },
+        { "kind": "button", "testId": "save", "label": "save", "onClick": { "run": "save" } },
+        { "kind": "button", "testId": "reset", "label": "reset", "onClick": [ { "reset": "dlg" } ] } ] } ] } })";
+
+}  // namespace
+
+// Mutation: leave a component fallback's scope out of its use site's nested scopes (the empty input in the fallback
+// leaves the dialog ready and a run from it is sent), or count it while the container around the `custom` node is
+// hidden.
+TEST_CASE("interpreter relations: a dialog's ready counts the inputs in a custom component's fallback",
+          "[ui][interpreter]") {
+    Harness h;
+    auto const screen = h.mount(kComponentReady);
+    INFO((h.diagnostics.empty() ? std::string{} : h.diagnostics.front().message()));
+    REQUIRE(screen);
+    press(h, "open");
+
+    SECTION("an empty required input in the fallback keeps it unready, and a run from it is refused") {
+        CHECK(h.text("ready") == "false");
+        press(h, "save");
+        CHECK(h.dispatcher.calls.empty());
+        h.backend.edit(h.byTestId("TextInput", "name"), "Ann");
+        h.settle();
+        CHECK(h.text("ready") == "true");
+        press(h, "save");
+        CHECK(h.dispatcher.count("Lims_Save") == 1);
+    }
+    SECTION("a hidden container around the custom node hides the fallback's inputs") {
+        press(h, "hide");
+        CHECK(h.text("ready") == "true");
+        press(h, "save");
+        CHECK(h.dispatcher.count("Lims_Save") == 1);
+    }
+    SECTION("a component nested in a component's fallback counts") {
+        press(h, "toNested");
+        CHECK(h.text("ready") == "false");
+        h.backend.edit(h.byTestId("TextInput", "name"), "Ann");
+        h.settle();
+        CHECK(h.text("ready") == "true");
+    }
+    SECTION("a dialog of the component's own is its own boundary") {
+        press(h, "toBoxed");
+        CHECK(h.text("ready") == "true");
+        press(h, "openOwn");
+        REQUIRE(h.backend.find("TextInput", "testId", "extra").has_value());
+        CHECK(h.text("ready") == "true");
+    }
+    SECTION("reset of the dialog reaches the fallback's inputs and state") {
+        h.backend.edit(h.byTestId("TextInput", "name"), "Ann");
+        press(h, "bump");
+        CHECK(h.text("count") == "5");
+        press(h, "reset");
+        CHECK(h.backend.prop(h.byTestId("TextInput", "name"), "text").empty());
+        CHECK(h.text("count") == "0");
+        CHECK(h.text("ready") == "false");
+    }
+    CHECK(h.diagnostics.empty());
+}
+
 TEST_CASE("interpreter relations: showErrors `touched` shows an element's errors once it is committed",
           "[ui][interpreter]") {
     Harness h;

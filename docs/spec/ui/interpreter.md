@@ -99,7 +99,10 @@ from their inits.
 
 One `RtScope` per document scope: the screen, each dialog's or drawer's content, each switch case, each
 row of a `forEach` or `table`, and a component fallback (a scope with no parent whose only name is
-`props`). A scope is declared in three phases, so that every name exists before anything reads it:
+`props`). A fallback's names are isolated from its use site's, but its content is still content of the
+scope its `custom` node sits in: `ready` and `reset` of a dialog around that node reach it, and it counts only
+while the `custom` node and every container around it in that scope are visible. A scope is declared in
+three phases, so that every name exists before anything reads it:
 
 1. its names: elements (every node with an `id`, and every input, dialog, drawer and table with or
    without one), the transfer ids of its `upload` commands, model aliases, `let`s (lazy `Computed`s),
@@ -323,11 +326,11 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
 - **`ready`** of a dialog or drawer holds when every visible element of its content is valid and no
   blocking check of it fails. A `run` from inside it marks it `submitted`, and is refused while it is
   not ready. Its content is every scope nested in it that is mounted: the case a `switch` shows, each
-  `forEach`, `tree` or `table` row, and what they nest in turn, with the blocking checks each of them
-  declares.
+  `forEach`, `tree` or `table` row, the fallback of each `custom` component, and what they nest in turn, with
+  the blocking checks each of them declares.
   - An element is visible only while its own `visible` and that of every node enclosing it in its scope
-    are `true`; a nested scope counts only while the node that holds it (the `switch`, the `forEach`) and
-    every container around that node are visible. A hidden container hides everything inside it.
+    are `true`; a nested scope counts only while the node that holds it (the `switch`, the `forEach`, the
+    `custom`) and every container around that node are visible. A hidden container hides everything inside it.
   - A nested dialog or drawer is its own boundary and is never walked: its invalid input, open or closed,
     does not make the dialog around it unready.
   - `ready` follows the content as it changes: a case swapped in or out, a row added or removed.
@@ -353,8 +356,8 @@ its target does not resolve, and when the host does not support it.
 - `if` with a condition that is not a `bool` (`null` included) runs neither branch.
 - `open` and `close` set a dialog's own `open`; a dialog whose `open` is an expression is refused and
   reported. `reset` of a dialog restores its content's state and inputs and clears `submitted`. Its content is
-  every scope mounted inside it, not only its own: a `switch` case, a `forEach` or table row and a nested overlay are
-  reset with it, and state a case declares returns to its `init`. A bound input
+  every scope mounted inside it, not only its own: a `switch` case, a `forEach` or table row, a `custom` component's
+  fallback and a nested overlay are reset with it, and state a case declares returns to its `init`. A bound input
   follows its binding again, and an unbound one holds what it held when it was mounted, `false` for a checkbox and no
   value for every other input.
 - `close: self` is resolved by scope. The command's scope and its parents are walked to the first one a dialog or

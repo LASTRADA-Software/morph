@@ -1695,8 +1695,13 @@ public:
     /// @brief The enclosing scope.
     std::shared_ptr<RtScope> parent;
     /// @brief The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds
-    ///        itself to its parent's list when it is made and takes itself out when it goes.
+    ///        itself to its parent's list when it is made and takes itself out when it goes. A component fallback's
+    ///        scope, which has no parent, is listed in its `contentOf`'s.
     std::vector<RtScope*> children;
+    /// @brief For a component fallback's scope, the scope its `custom` node sits in. The fallback's names are isolated
+    ///        from it, so it is not the parent, but the fallback is its content: `ready` and `reset` reach the
+    ///        fallback through it. `nullptr` for any other scope.
+    std::shared_ptr<RtScope> contentOf;
     /// @brief The row of a row scope.
     reactive::Signal<Value> const* row = nullptr;
     /// @brief The canonical key of a row scope's row; empty for any other scope.
@@ -1740,8 +1745,8 @@ public:
     /// @brief For the scope of a component's fallback, whose names are isolated from the use site's: the use site's
     ///        scope, which still decides the formatting.
     std::shared_ptr<RtScope> formatSource;
-    /// @brief The node that holds this scope: the switch of a case, the forEach, tree or table of a row; `nullptr`
-    ///        for any other scope.
+    /// @brief The node that holds this scope: the switch of a case, the forEach, tree or table of a row, the `custom`
+    ///        node of a component fallback; `nullptr` for any other scope.
     DocNode const* holder = nullptr;
     /// @brief For each node declared in this scope that holds scopes of its own, the nodes enclosing it here that
     ///        have a `visible`, outermost first, with the node itself last when it has one.
