@@ -491,7 +491,7 @@ TEST_CASE("morph::offline::ReconnectCoordinator: onOnline reconnects and shouldC
 // ── sync_worker.hpp:132-152 — dead-letter after kMaxAttempts (=5), no-sink branch ──
 
 TEST_CASE("morph::offline::SyncWorker: a payload is dead-lettered after kMaxAttempts", "[coverage][sync]") {
-    // Silence the "dropping payload" error log.
+    // Silence the dead-letter error log.
     LogGuard const guard{[](::morph::log::LogLevel, std::string_view) {}};
 
     ::morph::offline::InMemoryOfflineQueue queue{morph::testing::inlineOwner()};  // the worker below drains it there
