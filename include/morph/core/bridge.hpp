@@ -1254,9 +1254,12 @@ public:
     /// issues a bind on it for every live binding (a shared one holding
     /// neither a key nor an instance has nothing to re-create; an anonymous
     /// one, not yet promoted, re-binds anonymous). Binds the new backend settles before
-    /// returning decide the switch: if any of them failed, every instance
-    /// acquired so far is released, and the failure is rethrown with the old
-    /// backend and every binding untouched. Otherwise the switch commits: the
+    /// returning decide the switch, but only for what it would take away: if
+    /// one failed for a binding that holds an instance or has a bind in flight,
+    /// every instance acquired so far is released, and the failure is rethrown
+    /// with the old backend and every binding untouched. A binding whose last
+    /// bind failed loses nothing; its new failure, settled or thrown, is
+    /// recorded on it when the switch commits. Otherwise the switch commits: the
     /// settled ids are published, a bind still in flight leaves its binding
     /// unbound with its calls held until it settles, the backend is swapped,
     /// `notifyBackendChanged()` runs, the reconnect handler moves to the new
@@ -1302,14 +1305,27 @@ public:
                     untouched.push_back(binding);
                     continue;
                 }
-                auto completion = next->bindModel(rebindRequest(*binding), _affinity.owner());
-                auto settled = detail::takeSettled(completion);
+                // Whether the switch would take something away if this bind failed: only a binding whose last bind
+                // failed, with no instance and none in flight, has nothing to lose.
+                bool const hasNothingToLose =
+                    binding->bindFailure != nullptr && !binding->bindInFlight && binding->currentId.load() == 0U;
+                ::morph::async::Completion<::morph::exec::detail::ModelId> completion;
+                std::optional<detail::BindOutcome> settled;
+                try {
+                    completion = next->bindModel(rebindRequest(*binding), _affinity.owner());
+                    settled = detail::takeSettled(completion);
+                } catch (...) {
+                    if (!hasNothingToLose) {
+                        throw;
+                    }
+                    settled = detail::BindOutcome{.id = {}, .failure = std::current_exception()};
+                }
                 bool const failed = settled && settled->failure;
-                if (failed) {
+                if (failed && !hasNothingToLose) {
                     staging = settled->failure;
                 }
                 issued.push_back(Issued{.binding = binding, .completion = std::move(completion), .settled = settled});
-                if (failed) {
+                if (staging) {
                     break;
                 }
             }
@@ -1329,6 +1345,14 @@ public:
                 superseded.push_back(std::move(own));
             }
             binding.bindFailure = nullptr;
+            if (entry.settled && entry.settled->failure) {
+                // A binding that had nothing to lose: it keeps failing, now with the new backend's reason.
+                binding.currentId.store(0);
+                binding.bindInFlight = false;
+                binding.bindFailure = entry.settled->failure;
+                logBindFailure(binding, entry.settled->failure);
+                continue;
+            }
             if (entry.settled) {
                 binding.currentId.store(entry.settled->id.v);
                 binding.bindInFlight = false;
@@ -2138,11 +2162,7 @@ private:
         binding->bindInFlight = false;
         if (failure) {
             binding->bindFailure = failure;
-            auto const reason = detail::describeFailure(failure);
-            // `ends_with`: a backend may put its own words before the registry's.
-            if (!binding->probe || !reason.ends_with("unknown model type: " + binding->typeId)) {
-                ::morph::log::logError("[bridge] bind of '" + binding->typeId + "' failed: " + reason);
-            }
+            logBindFailure(*binding, failure);
         } else {
             binding->currentId.store(mid.v);
             if (identity) {
@@ -2154,6 +2174,17 @@ private:
             own(nullptr);
         }
         drainWaiting(*binding);
+    }
+
+    /// @brief Logs a failed bind of @p binding at error, except a probe's refusal of a model the far side lacks.
+    /// @param binding The binding.
+    /// @param failure The bind's failure.
+    static void logBindFailure(const detail::HandlerBinding& binding, const std::exception_ptr& failure) {
+        auto const reason = detail::describeFailure(failure);
+        // `ends_with`: a backend may put its own words before the registry's.
+        if (!binding.probe || !reason.ends_with("unknown model type: " + binding.typeId)) {
+            ::morph::log::logError("[bridge] bind of '" + binding.typeId + "' failed: " + reason);
+        }
     }
 
     /// @brief Applies a promote's outcome, on the owner.

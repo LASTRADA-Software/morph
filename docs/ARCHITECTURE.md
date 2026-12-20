@@ -258,7 +258,7 @@ Bridge            ──holds──►  weak_ptr<HandlerBinding>   (does NOT kee
 
 **`atomic<uint64_t> currentId`:** the backend-assigned `ModelId` the binding's calls go to; `0` means unbound. It is the one binding field read off the owner (by `isBound()`), which is why it is atomic. A call made while the binding is unbound or a bind is in flight is held and dispatched when the bind settles (`docs/spec/core/bridge.md`, "Registration readiness — the bind rule").
 
-**Backend switching:** `Bridge::switchBackend(newBackend)` issues a bind on the new backend for every live binding. If a bind that settles before `switchBackend` returns failed, every instance acquired so far is released and the failure is rethrown with the old backend and every binding untouched. Otherwise the switch commits: the new ids are published, the backend is swapped, `notifyBackendChanged()` runs, and the old backend's pending calls are cancelled with `BackendChangedError`. `LocalBackend` posts `onBackendChanged()` onto the strand of every live model that implements `IBackendChangedSink` (detected at compile time via the `BackendChangedNotifiable` concept); `SimulatedRemoteBackend` does nothing, because its models live inside `RemoteServer`.
+**Backend switching:** `Bridge::switchBackend(newBackend)` issues a bind on the new backend for every live binding. If a bind that settles before `switchBackend` returns failed for a binding that holds an instance or has a bind in flight, every instance acquired so far is released and the failure is rethrown with the old backend and every binding untouched; a binding whose last bind failed loses nothing, and its new failure is recorded on it. Otherwise the switch commits: the new ids are published, the backend is swapped, `notifyBackendChanged()` runs, and the old backend's pending calls are cancelled with `BackendChangedError`. `LocalBackend` posts `onBackendChanged()` onto the strand of every live model that implements `IBackendChangedSink` (detected at compile time via the `BackendChangedNotifiable` concept); `SimulatedRemoteBackend` does nothing, because its models live inside `RemoteServer`.
 
 ### Logger
 
@@ -395,7 +395,7 @@ Conflict resolution during offline-to-online sync belongs entirely in the model.
 | `Bridge`, `BridgeHandler` | One owner: every call on the bridge's executor, no lock. `pendingCalls()`, `isBound()` and `hasSubscribers()` may be read from any thread. |
 | Logger | Sink and level accesses protected by mutex. |
 | `ModelStrands` | core-cpp's `KeyedStrands`: a registry lock taken before each strand's own; safe from any thread. |
-| `Bridge::switchBackend` | On the owner. A bind failure the new backend reports before returning rolls the switch back and leaves the old backend and every binding untouched; calls made during the switch are held until their binding is bound. |
+| `Bridge::switchBackend` | On the owner. A bind failure the new backend reports before returning, for a binding that holds an instance or has a bind in flight, rolls the switch back and leaves the old backend and every binding untouched; calls made during the switch are held until their binding is bound. |
 
 ## Error propagation
 

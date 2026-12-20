@@ -201,6 +201,7 @@
 
 #include "../core/model_key.hpp"
 #include "../core/record_info.hpp"
+#include "../util/json_write.hpp"
 #include "../util/quantity.hpp"
 #include "../util/rational.hpp"
 #include "blank_as.hpp"
@@ -3852,7 +3853,7 @@ template <typename A>
     // value_or without a move: the copy is irrelevant (schemaJson memoises),
     // and keeping the fallback branch inside glaze's expected avoids an
     // untestable line here (write_json of a DOM we just built cannot fail).
-    return glz::write_json(dom).value_or(rawSchema);
+    return ::morph::json::write(dom).value_or(rawSchema);
 }
 // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 

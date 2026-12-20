@@ -2,6 +2,8 @@
 
 // The interpreter's core: sessions, scopes, queries and mutations, and mounting.
 
+#include <morph/util/json_write.hpp>
+
 #include "interpreter_detail.hpp"
 
 namespace morph::ui {
@@ -429,7 +431,7 @@ namespace {
 }
 
 [[nodiscard]] std::string canonicalJson(Value const& value) {
-    return glz::write_json(valueToJson(value)).value_or(std::string{});
+    return ::morph::json::write(valueToJson(value)).value_or(std::string{});
 }
 
 [[nodiscard]] std::optional<Value> admittedWrite(Type const& type, Value const& current,
@@ -1946,7 +1948,7 @@ void Session::sendWatch(std::string_view kind, wire::WatchBody const& body) cons
         std::ranges::copy_if(body.records, std::back_inserter(extras),
                              [this](std::string const& record) { return _extraWatch.contains(record); });
     }
-    auto completion = _options.watcher(std::string{kind}, glz::write_json(body).value_or(std::string{}));
+    auto completion = _options.watcher(std::string{kind}, ::morph::json::write(body).value_or(std::string{}));
     // A watch's records are in flight until its answer: a `watchRecord` for one of them resolves then.
     std::weak_ptr<detail::WatchRegistry> const weak = _watchRegistry;
     std::vector<std::string> records;

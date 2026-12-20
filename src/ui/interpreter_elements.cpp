@@ -2,12 +2,14 @@
 
 // Collecting a document's elements and their state: errors, table views and input values.
 
+#include <morph/util/json_write.hpp>
+
 #include "interpreter_grid_detail.hpp"
 
 namespace morph::ui::detail {
 
 [[nodiscard]] Value filtersValueOf(table::FilterSpec const& filters) {
-    auto const json = parseJson(glz::write_json(filters).value_or("null"));
+    auto const json = parseJson(::morph::json::write(filters).value_or("null"));
     auto read = json ? valueFromJson(*json) : std::expected<Value, std::string>{Value{}};
     ValueRecord const* const whole = read ? read->asRecord() : nullptr;
     if (whole == nullptr) {

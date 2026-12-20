@@ -1,9 +1,3 @@
 {
-  "files": {
-    "include/morph/core/remote.hpp": 4,
-    "include/morph/forms/forms.hpp": 1,
-    "src/ui/interpreter.cpp": 2,
-    "src/ui/interpreter_elements.cpp": 1,
-    "src/ui/interpreter_forms.cpp": 2
-  }
+  "files": {}
 }

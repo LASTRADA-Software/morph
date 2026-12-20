@@ -367,9 +367,8 @@ TEST_CASE("BackendRig: connect() opens a closable connection on the Socket-mode 
     CHECK_THROWS_AS(local.server(), std::logic_error);
 }
 
-// The server posts to its pool for as long as anything holds it: its timer thread does so on its own, every
-// `clockRecheck`, while a model's reported instant is ahead. So the pool must outlive the server's last holder, not
-// only the rig's own reference. Here another thread is that holder. It lets go once a worker has ended, which is the
+// A connection the rig handed out holds the server, so the pool must outlive the server's last holder, not only the
+// rig's own reference. Here another thread is that holder. It lets go once a worker has ended, which is the
 // fault, or after a wait that only a rig which keeps its pool sits out.
 // Mutation: in `~BackendRig`, reset `_workerPool` before `releaseServer(_server)`, or make `releaseServer` only reset.
 TEST_CASE("BackendRig::Socket ends its worker pool only after the last holder of the server has let go",

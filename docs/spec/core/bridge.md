@@ -296,13 +296,36 @@ nothing to re-create and is left as it is; an anonymous shared one re-binds
 anonymous, since its id belongs to the backend being replaced; an attached
 shared one re-binds with its `primary`.
 
-The binds the new backend settles **before returning** decide the switch. If
-any of them failed, every instance acquired so far is released — at once for
-the settled ones, when it settles for one still in flight — and the failure is
-rethrown with the old backend and every binding untouched: the call is a
-no-op. Otherwise the switch commits:
+The binds the new backend settles **before returning** decide the switch, and
+a switch rolls back only for what it would take away:
 
-- each settled id is published into its binding's `currentId`;
+- A binding **has something to lose** when it holds an instance
+  (`currentId != 0`) or has a bind in flight on the backend being replaced (that
+  bind has not failed, so the binding counts as one that works). If the new
+  backend's bind of such a binding fails before returning, settled or thrown,
+  the switch must roll back: every instance acquired so far is released — at
+  once for the settled ones, when it settles for one still in flight — and the
+  failure is rethrown with the old backend and every binding untouched. The
+  call is a no-op.
+- A binding **has nothing to lose** when its last bind failed and it has
+  neither an instance nor a bind in flight, such as a probe of a model the
+  server does not have. Its bind on the new backend never rolls the switch
+  back, whatever the reason it fails for. When the switch commits, the new
+  failure is recorded on the binding (and logged, as any bind failure is), and
+  its held calls are rejected with it. If its bind succeeds, the binding works
+  from the commit on.
+
+This holds for every kind of binding: private, shared, and probe. Measured by
+the `[switch]` cases of `tests/test_bridge_raw.cpp`: failed before and fails
+again (commits), failed before and succeeds now (commits, the binding works),
+worked before and fails now (rolls back), a failed binding beside a working one
+that the new backend refuses (rolls back), and a bind still in flight on the
+old backend that fails on the new one (rolls back).
+
+Otherwise the switch commits:
+
+- each settled id is published into its binding's `currentId`, and each
+  settled failure of a binding that had nothing to lose into its failure;
 - a binding whose bind is still in flight gets `currentId = 0` and holds its
   calls until the bind settles; a failure then cannot roll the switch back and
   is recorded on the binding, rejecting its held calls;

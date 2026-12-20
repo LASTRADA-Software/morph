@@ -34,6 +34,7 @@
 #include "../session/session.hpp"
 #include "../table/runtime.hpp"
 #include "../util/datetime.hpp"
+#include "../util/json_write.hpp"
 #include "changes.hpp"
 #include "completion.hpp"
 #include "connection_writer.hpp"
@@ -568,12 +569,16 @@ public:
     RemoteServer(RemoteServer&&) = delete;
     RemoteServer& operator=(RemoteServer&&) = delete;
 
-    /// @brief Closes the server strand before any other member goes.
+    /// @brief Ends the server's timers, then closes the server strand, before any other member goes.
     ///
-    /// Every task the server posts holds the server, so nothing of it is still
-    /// queued here; closing waits for a task still running on another thread
-    /// and returns at once from inside the server's own last task.
+    /// The timers come first: their thread holds no reference to the server, so it may be inside a callback that
+    /// posts to the strand. Ending them waits for that callback, and none starts afterwards, so once this returns the
+    /// timer thread posts nothing more to the worker pool. Every other task the server posts holds the server, so
+    /// nothing of it is still queued here; a timer's task, which holds the server weakly, is dropped by the close.
+    /// Closing waits for a task still running on another thread and returns at once from inside the server's own last
+    /// task.
     ~RemoteServer() {
+        _strandTimer.reset();
         _strand.seal();
         _strand.close();
         // A resolve still queued on an outside `tableWork` delivers to a closed strand, which drops it.
@@ -1193,6 +1198,26 @@ private:
         }
     }
 
+    /// @brief Posts @p work to the server strand from a `_strandTimer` callback, without taking a reference to the
+    ///        server on the timer thread.
+    ///
+    /// A reference taken there would outlive a host's drop of its own: the host would destroy the worker pool, as the
+    /// lifetime rule lets it, while the timer thread still posts to it. Without one, the host's last reference is the
+    /// last, its drop runs `~RemoteServer`, and that ends `_strandTimer` first, waiting for a callback still running,
+    /// so the server is whole for as long as a callback runs. The task takes the server when it runs; one still
+    /// queued when the server goes is dropped by the strand's close.
+    /// @tparam Work Callable `void(RemoteServer&)`, run on the server strand.
+    /// @param weak The server, held weakly.
+    /// @param work What to run.
+    template <typename Work>
+    void postFromTimer(std::weak_ptr<RemoteServer> weak, Work work) {
+        _strand.postTask([weak = std::move(weak), work = std::move(work)]() mutable {
+            if (auto const self = weak.lock()) {
+                work(*self);
+            }
+        });
+    }
+
     /// @brief Runs reporter @p index on a fresh instance of its model and takes its answer back to the strand.
     ///
     /// One ask runs at a time; a request made during one is remembered and asks once more when it ends. The ask
@@ -1265,11 +1290,9 @@ private:
             _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
         }
         std::uint64_t const wake = ++fact.wake;
-        fact.timer =
-            _strandTimer->schedule(std::min(remaining, _config.clockRecheck), [weak = weak_from_this(), index, wake] {
-                if (auto const self = weak.lock()) {
-                    self->_strand.postTask([self, index, wake] { self->timeFactWoke(index, wake); });
-                }
+        fact.timer = _strandTimer->schedule(
+            std::min(remaining, _config.clockRecheck), [this, weak = weak_from_this(), index, wake] {
+                postFromTimer(weak, [index, wake](RemoteServer& self) { self.timeFactWoke(index, wake); });
             });
     }
 
@@ -1651,14 +1674,10 @@ private:
         }
         std::uint64_t const window = ++_nextWindow;
         outbox.window = window;
-        // Weak, as a drain deadline is: the timer does not keep alive a server
-        // nothing else refers to, whose connections are gone with it. The
-        // strand task it posts holds the server, as every strand task does.
-        outbox.windowTimer = _strandTimer->schedule(_config.coalesceWindow, [weak = weak_from_this(), cid, window] {
-            if (auto self = weak.lock()) {
-                self->_strand.postTask([self, cid, window] { self->closeWindow(cid, window); });
-            }
-        });
+        outbox.windowTimer =
+            _strandTimer->schedule(_config.coalesceWindow, [this, weak = weak_from_this(), cid, window] {
+                postFromTimer(weak, [cid, window](RemoteServer& self) { self.closeWindow(cid, window); });
+            });
     }
 
     /// @brief Sends connection @p cid's queue when its window @p window
@@ -1738,9 +1757,8 @@ private:
     /// @param body The changes.
     /// @return The envelope.
     [[nodiscard]] static std::string changesEnvelope(::morph::wire::ChangesBody const& body) {
-        std::string payload;
-        (void)glz::write_json(body, payload);
-        return ::morph::wire::encode(::morph::wire::makeEvent(::morph::wire::kChangesTopic, std::move(payload)));
+        return ::morph::wire::encode(::morph::wire::makeEvent(::morph::wire::kChangesTopic,
+                                                              ::morph::json::write(body).value_or(std::string{})));
     }
 
     /// @brief Body of `post`. On the server strand.
@@ -1868,9 +1886,8 @@ private:
             std::ranges::move(overCap.refusedRecords, std::back_inserter(refused.refusedRecords));
             std::ranges::move(overCap.refusedInstances, std::back_inserter(refused.refusedInstances));
         }
-        std::string json;
-        (void)glz::write_json(refused, json);
-        reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, std::move(json))));
+        reply(::morph::wire::encode(
+            ::morph::wire::makeOk(env.callId, ::morph::json::write(refused).value_or(std::string{}))));
     }
 
     /// @brief Answers an admission question through the watch table's cache.
@@ -1972,13 +1989,9 @@ private:
         if (!_strandTimer) {
             _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
         }
-        // Weak: a pending deadline does not keep a server alive that nothing
-        // else refers to. The expiry is posted back, since the waiters are
-        // strand state and the timer fires on its I/O loop.
-        auto const handle = _strandTimer->schedule(deadline, [weak = weak_from_this(), waiterId] {
-            if (auto self = weak.lock()) {
-                self->_strand.postTask([self, waiterId] { self->expireDrainWaiter(waiterId); });
-            }
+        // The expiry is posted back, since the waiters are strand state and the timer fires on its I/O loop.
+        auto const handle = _strandTimer->schedule(deadline, [this, weak = weak_from_this(), waiterId] {
+            postFromTimer(weak, [waiterId](RemoteServer& self) { self.expireDrainWaiter(waiterId); });
         });
         _drainWaiters.push_back(DrainWaiter{.id = waiterId, .promise = promise, .timer = handle});
     }
@@ -2432,9 +2445,8 @@ private:
     /// @param env   Decoded request; uses `typeId` and `callId`.
     /// @param reply Reply sink; always invoked exactly once.
     void handleInstances(const ::morph::wire::Envelope& env, const std::function<void(std::string)>& reply) {
-        std::string body;
-        (void)glz::write_json(_instances.keysOfType(env.typeId), body);
-        reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, std::move(body))));
+        reply(::morph::wire::encode(::morph::wire::makeOk(
+            env.callId, ::morph::json::write(_instances.keysOfType(env.typeId)).value_or(std::string{}))));
     }
 
     /// @brief Replies to an envelope that did not decode, and logs it. On the
@@ -2739,11 +2751,12 @@ private:
                 if (env.protocolVersion < minV || env.protocolVersion > maxV) {
                     reply(::morph::wire::encode(::morph::wire::makeErr("protocol version unsupported", env.callId)));
                 } else {
-                    std::string body;
-                    (void)glz::write_json(
-                        ::morph::wire::ProtocolRange{
-                            .min = minV, .max = maxV, .capabilities = {std::string{::morph::wire::kCapabilityCancel}}},
-                        body);
+                    std::string body =
+                        ::morph::json::write(::morph::wire::ProtocolRange{
+                                                 .min = minV,
+                                                 .max = maxV,
+                                                 .capabilities = {std::string{::morph::wire::kCapabilityCancel}}})
+                            .value_or(std::string{});
                     reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, std::move(body))));
                 }
             } else if (env.kind == ::morph::wire::kWatchKind || env.kind == ::morph::wire::kUnwatchKind) {
@@ -3277,8 +3290,8 @@ private:
     };
     std::vector<DrainWaiter> _drainWaiters;
     std::uint64_t _nextDrainWaiter{0};
-    // Arms drain deadlines and coalescing windows; created by the first that
-    // needs one. Its callbacks only post back to the strand.
+    // Arms drain deadlines, coalescing windows and clock rechecks; created by the first that needs one. Its callbacks
+    // only post back to the strand, through postFromTimer, and the destructor ends it first.
     std::unique_ptr<::morph::async::detail::TimeoutScheduler> _strandTimer;
     // Numbers each coalescing window, so a window's late close cannot send a
     // queue a later window holds.
@@ -3480,7 +3493,7 @@ public:
         // Not covered by this file's own test suite: `_server` here is always
         // the same in-process `RemoteServer` this backend was constructed
         // against, and `handleInstances` (this file, above) only ever builds
-        // `reply.body` via `glz::write_json` of a `std::vector<std::string>`
+        // `reply.body` via `morph::json::write` of a `std::vector<std::string>`
         // populated straight from the instance directory's own keys -- themselves
         // `env.primary` values that already round-tripped through a
         // successful envelope decode, so they are valid UTF-8 by

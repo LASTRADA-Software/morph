@@ -33,7 +33,13 @@ struct EscapingWriteOpts : glz::opts {
 /// @return The text, or glaze's error when the value cannot be written.
 template <typename T>
 [[nodiscard]] std::expected<std::string, glz::error_ctx> write(T const& value) {
-    return glz::write<EscapingWriteOpts{}>(value);
+    // Written into a local that is then moved out. glaze's own string-returning overload braces its buffer into the
+    // result, which copies it: one more allocation for every write.
+    std::string text;
+    if (glz::error_ctx const error = glz::write<EscapingWriteOpts{}>(value, text)) {
+        return std::unexpected(error);
+    }
+    return text;
 }
 
 }  // namespace morph::json

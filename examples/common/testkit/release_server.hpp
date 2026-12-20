@@ -13,10 +13,9 @@ namespace morph::ladder::testkit {
 
 /// @brief Drops @p server and returns once nothing else holds it: from then on the server posts nothing to its pool.
 ///
-/// Dropping the fixture's own reference is not enough. A task on the pool holds the server, and so does the server's
-/// timer thread while one of its timers fires: a reported instant that is still ahead is checked again every
-/// `ServerConfig::clockRecheck`, for as long as the server lives. Either may post one more task, and posting to a
-/// destroyed pool writes to freed memory. Call this while the pool still runs.
+/// For a fixture that hands the server out: a `ServerConnection` from `BackendRig::connect()` holds it, and a test
+/// may keep one past the rig. The server's own threads hold no reference, so a fixture whose reference is the only
+/// one just resets it. Call this while the pool still runs.
 ///
 /// It waits without a bound. A server that never goes is one a test still holds, and going on would free the pool
 /// under it.

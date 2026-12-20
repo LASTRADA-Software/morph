@@ -297,11 +297,10 @@ public:
     /// @brief Ends the server and its clients, then the pool, then the client
     ///        executors.
     ///
-    /// The pool must outlive everything that posts to it. A `RemoteServer`
-    /// posts to it from a timer thread of its own, not only for work a client
-    /// asked for: a model that reports an instant still ahead has the server
-    /// wake every `clockRecheck` to read the clock. So the server is gone, not
-    /// merely let go, before the pool is destroyed (`releaseServer`).
+    /// The pool must outlive everything that posts to it, and so the server:
+    /// a `ServerConnection` from `connect()` holds the server, and a test may
+    /// keep one past the rig. So the server is gone, not merely let go, before
+    /// the pool is destroyed (`releaseServer`).
     ///
     /// Joining the pool then proves that every task it ran, and every `post()`
     /// such a task made to a client executor, has happened before that
