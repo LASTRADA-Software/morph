@@ -440,7 +440,10 @@ counted in `rowMeasures`, or the one-line height when every column keeps one lin
 `layoutRows`, once per event loop turn, sets each realized row's height to what it measures, but no lower than the
 height it had when the column window (`windowColumns`: its columns or their widths, counted in `windowEpoch`) last
 changed; a row measured again in the same window takes what it measures, so one measured while a pooled row still
-held another row's cells settles to its own height (a row that left is forgotten), takes their mean as the height of every row not realized, places each row
+held another row's cells settles to its own height (a row that left is forgotten). A height measured before the mount
+first lays the columns out (`arranged` false, the row's `measuredEpoch` -1) must never be kept as that floor: it was
+measured at widths worked out from the headers alone, where a wrapping cell can take a line a character, and the row
+takes what it measures in the first window. `layoutRows` takes the mean of the realized rows' heights as the height of every row not realized, places each row
 at `rowTop(viewRow)`, and moves `flick.contentY` so the first visible row keeps its place: a row above it that grows,
 or a mean that changes, moves the view by as much (the mount holds no row heights, so this anchoring is
 `MorphTable`'s). The rows in view (`rowAtY` over the top and bottom of the viewport) are what the table reports.

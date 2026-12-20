@@ -16,9 +16,11 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
+#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -38,6 +40,7 @@
 #include <vector>
 
 #include "qt_quick/kinds.hpp"
+#include "qt_quick/wide_rows_document.hpp"
 #include "qt_quick_harness.hpp"
 #include "ui_interpreter_support.hpp"
 
@@ -1101,4 +1104,62 @@ TEST_CASE("qt_quick interpreter: a rows table below its threshold draws its rows
         CHECK(at.y() >= 0);
         CHECK(at.y() + shown->height() <= table->height() + 0.5);
     }
+}
+
+// Mutation: keep a height measured before the column window is laid out as the row's floor (MorphTableRow.qml's
+// `measuredEpoch` the plain `windowEpoch`): every row then stays as tall as its cells wrapped at the header widths,
+// hundreds of pixels, and the viewport realizes a handful of rows.
+TEST_CASE("qt_quick interpreter: a document table windowed by its cells sizes its rows by the laid-out columns",
+          "[qt_quick][interpreter][table]") {
+    QtHarness h;
+    h.scene.window().resize(1280, 800);
+    h.scene.settle();
+    // 80 rows of 300 columns: past the cells a document's rows realize in full, so the rows are windowed and each
+    // places its cells in the column window the mount lays out.
+    bench::WideTableSource const source{{.rows = 80, .columns = 300, .seed = 7}};
+    auto const screen = h.mount(bench::wideRowsDocument(source));
+    QQuickItem const* const table = QtHarness::widget("wide").item();
+    REQUIRE(table != nullptr);
+    REQUIRE(table->property("arranged").toBool());
+    auto* const flick = table->findChild<QQuickItem*>(QStringLiteral("flick"));
+    REQUIRE(flick != nullptr);
+    auto const* const plane = table->property("content").value<QQuickItem*>();
+    REQUIRE(plane != nullptr);
+
+    // Every realized row is as tall as its cells measure in the window: none keeps a height from before it.
+    auto const checkRows = [&] {
+        std::size_t rows = 0;
+        for (QQuickItem const* const row : plane->childItems()) {
+            if (row->property("viewRow").toInt() < 0) {
+                continue;
+            }
+            ++rows;
+            INFO("view row " << row->property("viewRow").toInt());
+            double const measured = row->property("measuredHeight").toReal();
+            CHECK(measured > 0);
+            CHECK(row->height() == Catch::Approx(measured));
+        }
+        CHECK(rows > 0);
+    };
+    checkRows();
+
+    // A scroll of a pixel and back reports the rows in view, which the rows' real heights decide.
+    double const at = flick->property("contentY").toReal();
+    flick->setProperty("contentY", at + 1.0);
+    h.scene.settle();
+    flick->setProperty("contentY", at);
+    h.scene.settle();
+    checkRows();
+    // The rows in view, counted by the tallest a realized row measures, are realized.
+    double tallest = 0;
+    for (QQuickItem const* const row : plane->childItems()) {
+        if (row->property("viewRow").toInt() >= 0) {
+            tallest = std::max(tallest, row->property("measuredHeight").toReal());
+        }
+    }
+    REQUIRE(tallest > 0);
+    auto const inView = static_cast<int>(std::floor(flick->height() / tallest));
+    INFO("flick height " << flick->height() << ", tallest row " << tallest);
+    CHECK(inView >= 20);
+    CHECK(table->property("realizedCount").toInt() >= inView);
 }
