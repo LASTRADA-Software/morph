@@ -201,6 +201,9 @@ on the calling thread. It models time passing while the owner loop runs and is n
 - A fetcher that throws instead of returning a `Completion` fails the request: the exception becomes
   `error()`, and nothing is pending, since the call it replaced was already superseded. It is a
   failure like any other, so it clears `value()` when it was for a new key.
+- A fetcher that returns an empty `Completion` (one with no state, which never settles) fails the request the
+  same way, at once, with `std::runtime_error` (`async::emptyCompletionError()`, the error `async::callHost`
+  rejects with): nothing is left pending, and the next key change or `refetch()` issues a call.
 - A key function that throws is an Effect that threw (`kEffectThrew`); the query keeps its state.
 - A reply delivered off the runtime's owner is reported (`kOffOwner`) and dropped. `pending()` then
   stays true until the next call is issued, which supersedes the lost one.
@@ -260,7 +263,9 @@ is gone refetches nothing. An applied failure sets `error()` and invalidates not
 
 A runner that throws instead of returning a `Completion` fails that run at once: the exception becomes
 `error()` and nothing is left pending for it, so an `Exclusive` mutation accepts the next run. In a `Serial`
-queue the next queued run is sent.
+queue the next queued run is sent. A runner that returns an empty `Completion` (one with no state, which never
+settles) fails that run the same way, at once, with `std::runtime_error` (`async::emptyCompletionError()`), in
+every concurrency mode.
 
 **Misuse.** `run()` off the runtime's owner is reported (`kOffOwner`) and refused. `run()` inside a
 Computed's computation is reported (`kIssueInComputed`) and refused before anything is issued, as a
@@ -327,7 +332,7 @@ executor and a local bridge and no frontend mounted, and the same controller dri
 | Keep `value()` while refetching | A list does not blank between reloads; `pending()` says a reload is happening. |
 | Invalidate in the success batch | The result, the cleared error, the pending count and the refetches are one flush and one frame. |
 | A fetcher constructor beside the handler one | Any ordering of replies can be forced in a test with `Completion::makeSettleable`. |
-| A synchronous throw becomes `error()` | A fetcher or runner that throws before returning a `Completion` would otherwise leave `pending()` set with nothing in flight: a spinner that never clears. |
+| A synchronous throw, or an empty `Completion`, becomes `error()` at once | A fetcher or runner that throws before returning a `Completion`, or returns one with no state, would otherwise leave `pending()` set with nothing in flight: a spinner that never clears, and a `Serial` lane or an `Exclusive` mutation that refuses every later run. Both fail where the throw is caught rather than through `async::callHost`, whose posted rejection would make a throw fail later than it does; the empty case takes `callHost`'s error, `async::emptyCompletionError()`, so the two cannot drift. |
 | The refresh period restarts per issue, and a tick never supersedes | A timed refresh is a floor on freshness, not a deadline: it must not cancel a slow call it would only re-issue, and a user-driven refetch already made the data fresh. |
 | `Scheduler` is an interface the frontend implements | Each event loop owns its timers; the query only needs "call me on the owner later", and a test needs a clock it controls. |
 | `Subscription` is state | A view binds to the latest value; an event per publish is a refetch, which `refreshOn` provides. |

@@ -24,7 +24,9 @@ later call waits for one that is not running.
 - A throw must arrive as a rejection of the returned completion with that
   exception, whatever its type.
 - An empty `Completion` (one with no state, which attaches nothing and never
-  settles) must arrive as a rejection with `std::runtime_error`.
+  settles) must arrive as a rejection with `std::runtime_error`, the error
+  `emptyCompletionError()` makes. A producer that fails a host's call in place
+  rather than through `callHost` uses the same error.
 - A rejection `callHost` makes is delivered on the executor it is given, as a
   task of its own, and never inside the call. A caller may therefore set its
   mark before the call or after it, and is not re-entered.
@@ -59,6 +61,7 @@ keeps neither the callable nor anything it captured.
 | `ui::TableViews` | `ITableStateStore::load`, `save` and `publish` |
 | `ui::PreferencesTableStateStore` | the dispatcher's `bind` and the channel's `execute` |
 | `ui::EngineRows::distinctValues` (`settleWith`) | the `table::DataSource` the engine reads |
+| `reactive::Query`, `reactive::Mutation` (`emptyCompletionError` only) | the fetcher and the runner; a throw and an empty completion fail the call in place, before the call returns, as [`../reactive/control.md`](../reactive/control.md) requires |
 
 ## Cross-references
 
