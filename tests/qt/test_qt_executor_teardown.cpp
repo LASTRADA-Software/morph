@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // QtExecutor's teardown contract: a task still queued when the executor is
-// destroyed is dropped rather than delivered against freed memory.
+// destroyed is dropped rather than delivered against freed memory, and its
+// captures are released by the destruction, not by a later pump.
 //
-// The second case is a regression test for a use-after-free that segfaulted
+// The nested Completion chain case is a regression test for a use-after-free that segfaulted
 // plain, uninstrumented builds 5 runs out of 5 -- it is not a
 // sanitizer-only diagnostic.
 
@@ -47,6 +48,80 @@ TEST_CASE("QtExecutor drops a task still queued when it is destroyed", "[qt][exe
 
     // Not merely "did not crash": the body demonstrably never ran.
     CHECK(*ran == 0);
+}
+
+TEST_CASE("QtExecutor releases a queued task's captures when it is destroyed, without a pump",
+          "[qt][executor][teardown]") {
+    // A task's captures end with the executor, not with the next pass of the event loop: a host that destroys its
+    // executor and then reuses what the tasks held (removes a file they kept open, say) need not pump first.
+    auto released = std::make_shared<int>(0);
+    {
+        morph::qt::QtExecutor executor;
+        std::shared_ptr<int> const sentinel{new int{0}, [released](int const* value) {
+                                                ++*released;
+                                                delete value;
+                                            }};
+        executor.post([sentinel] { static_cast<void>(*sentinel); });
+        executor.post([sentinel] { static_cast<void>(*sentinel); });
+        // The two queued tasks hold the only references left once this scope's copy goes.
+    }
+    // No processEvents() between the destruction and this check.
+    CHECK(*released == 1);
+}
+
+TEST_CASE("A capture released by QtExecutor's destruction may post to it; that post is dropped",
+          "[qt][executor][teardown]") {
+    // A completion's destructor can post its owner a last message. During teardown that post finds the executor
+    // releasing its queue and must neither run, nor reach the queue being cleared, nor crash.
+    auto ran = std::make_shared<int>(0);
+    auto released = std::make_shared<int>(0);
+    {
+        morph::qt::QtExecutor executor;
+        auto* const target = &executor;
+        std::shared_ptr<int> const sentinel{new int{0}, [target, ran, released](int const* value) {
+                                                ++*released;
+                                                target->post([ran] { ++*ran; });
+                                                delete value;
+                                            }};
+        executor.post([sentinel] { static_cast<void>(*sentinel); });
+    }
+    // Required: were the capture still queued, pumping would run its deleter's post against a freed executor.
+    REQUIRE(*released == 1);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    CHECK(*ran == 0);
+}
+
+TEST_CASE("A QtExecutor destroyed by its own task finishes that task and drops the rest", "[qt][executor][teardown]") {
+    // The usual owner of a reply executor is the reply's own callback: the last reference goes inside a task the
+    // executor is delivering. The tasks still queued behind it are released by that destruction, before the task
+    // that destroyed it returns.
+    auto executor = std::make_unique<morph::qt::QtExecutor>();
+    auto laterRan = std::make_shared<int>(0);
+    auto laterReleased = std::make_shared<int>(0);
+    auto releasedWhenDestroyed = std::make_shared<int>(-1);
+    auto ranAfterDestroy = std::make_shared<int>(0);
+    {
+        std::shared_ptr<int> const sentinel{new int{0}, [laterReleased](int const* value) {
+                                                ++*laterReleased;
+                                                delete value;
+                                            }};
+        executor->post([&executor, laterReleased, releasedWhenDestroyed, ranAfterDestroy] {
+            executor.reset();
+            *releasedWhenDestroyed = *laterReleased;
+            ++*ranAfterDestroy;
+        });
+        executor->post([sentinel, laterRan] { ++*laterRan; });
+    }
+
+    for (int spin = 0; spin < 100 && executor != nullptr; ++spin) {
+        QCoreApplication::processEvents();
+    }
+    REQUIRE(executor == nullptr);
+    CHECK(*ranAfterDestroy == 1);
+    CHECK(*releasedWhenDestroyed == 1);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    CHECK(*laterRan == 0);
+    CHECK(*laterReleased == 1);
 }
 
 TEST_CASE("QtExecutor still runs a task posted and delivered while it is alive", "[qt][executor][teardown]") {
@@ -137,9 +212,9 @@ TEST_CASE("A nested Completion chain outliving its QtExecutor does not use it af
 // A rung app (bookmarks' `_fetchInFlight`, for one) tracks outstanding
 // dispatches with a `shared_ptr<atomic<int>>` that each completion callback
 // decrements. Because the decrement lives *inside* the
-// `.then`/`.onError` body, and the `_alive` guard returns before invoking that
-// body, a dropped completion never decrements -- the queued lambda simply
-// releases its `shared_ptr` copy. The counter is therefore only meaningful
+// `.then`/`.onError` body, and a dropped task's body never runs, a dropped
+// completion never decrements -- the queued lambda simply releases its
+// `shared_ptr` copy. The counter is therefore only meaningful
 // while its executor is alive, which is what those apps' "pump until false,
 // then destroy" contract already requires of callers.
 //

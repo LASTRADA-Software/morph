@@ -478,9 +478,9 @@ about how it sits in *this* threading model:
 
 Two framework types use it today: `Bridge` (as `_callbacks`, exposed to handlers
 and in-flight continuations through `liveness()`) and `morph::flows::FlowSession`.
-`morph::qt::QtExecutor`'s own `_alive` token is adjacent but distinct — it guards
-against *the executor* being destroyed with events still queued, not against the
-receiver going away.
+`morph::qt::QtExecutor`'s teardown is adjacent but distinct — it covers
+*the executor* being destroyed with events still queued (they are dropped, and
+their captures destroyed, by the destruction), not the receiver going away.
 
 ## Synchronisation specifics per subsystem
 

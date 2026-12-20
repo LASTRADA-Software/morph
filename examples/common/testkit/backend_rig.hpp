@@ -442,9 +442,9 @@ private:
     // first, so they are the last to go: a pool thread that finishes a model's
     // work resolves the caller's `Completion` by calling `post()` on
     // `_clientExecutor`, and destroying `_workerPool` joins those threads.
-    // `QtExecutor`'s own liveness token does not replace that order: it drops a
-    // queued event whose executor is gone, but `post()` on a destroyed executor
-    // is a call on freed memory, which no token catches.
+    // `QtExecutor`'s own teardown does not replace that order: it drops the
+    // events still queued when it is destroyed, but `post()` on a destroyed
+    // executor is a call on freed memory, which nothing catches.
     std::unique_ptr<::morph::qt::QtExecutor> _qtExecutor;                     // Local / Socket
     std::unique_ptr<detail::QtDrivenMainThreadExecutor> _mainThreadExecutor;  // LocalSingleThread
     std::unique_ptr<::morph::exec::ThreadPoolExecutor> _workerPool;           // Local / Socket

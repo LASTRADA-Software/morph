@@ -695,8 +695,8 @@ public:
         // Does not reject an unsettled state. A rejection is delivered by a
         // post to the completion's executor, and a promise is dropped where
         // that executor may no longer exist: a task still queued on a
-        // `QtExecutor` or a `LoopExecutor` is destroyed by its loop after the
-        // executor is.
+        // `LoopExecutor` is destroyed by its loop after the executor is, and
+        // one queued on a `QtExecutor` while that executor is being destroyed.
         ~Promise() = default;
 
         /// @brief Resolves the paired `Completion<T>` with @p val.

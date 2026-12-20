@@ -337,7 +337,7 @@ statement. `morph::flows::FlowSession` does exactly this.
   belongs to, and the self-join deadlock family the no-block-until-drained
   decision avoids.
 - [`executor.md`](executor.md) — `IExecutor`; `morph::qt::QtExecutor`'s own
-  `_alive` token is the adjacent-but-distinct case: *the executor* going away,
+  teardown is the adjacent-but-distinct case: *the executor* going away,
   rather than the receiver.
 - [`workflows_navigation.md`](../forms/workflows_navigation.md) —
   `morph::flows::FlowSession`, the second in-framework adopter and the worked
