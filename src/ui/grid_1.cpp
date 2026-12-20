@@ -36,6 +36,8 @@
 #include <variant>
 #include <vector>
 
+#include "row_windowing.hpp"
+
 namespace morph::ui {
 
 std::string pasteMessage(PasteResult const& result) {
@@ -1131,7 +1133,7 @@ FormGridSource::Coverage const& FormGridSource::coverageNow() const {
     Virtualization const limits{};
     auto const rows = static_cast<std::size_t>(std::max<std::int64_t>(_rows->total().rows, 0));
     // The mount draws the spans exactly while it realizes every row, so they cover cells exactly then.
-    bool const applies = !sorted && !windowingOf(limits, rows, _layout.size(), /*serverMode*/ false).rows;
+    bool const applies = !sorted && detail::realizesEveryRow(limits, rows, _layout.size());
     if (applies) {
         std::vector<std::string> declared;
         declared.reserve(_columns.size());

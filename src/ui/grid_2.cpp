@@ -37,6 +37,8 @@
 #include <variant>
 #include <vector>
 
+#include "row_windowing.hpp"
+
 namespace morph::ui {
 
 FixedGridSource::BlockRows FixedGridSource::blockRows() const {
@@ -191,6 +193,9 @@ FixedGridSource::Coverage const& FixedGridSource::coverageNow() const {
         return *_coverage;
     }
     Coverage next{.expansion = _expansion, .layout = _layout, .covered = {}, .given = {}};
+    // The spans are given either way; the mount draws them only while it realizes every row, so they cover cells
+    // only then. Once the rows are windowed it refuses them, and every cell is shown.
+    bool const drawn = detail::realizesEveryRow(Virtualization{}, _expanded.size(), _layout.size());
     std::vector<std::string> declared;
     declared.reserve(_columns.size());
     for (GridColumn const& column : _columns) {
@@ -211,7 +216,7 @@ FixedGridSource::Coverage const& FixedGridSource::coverageNow() const {
                 continue;
             }
             auto const first = static_cast<std::size_t>(place - _layout.begin());
-            for (std::size_t down = 0; down < span.rows; ++down) {
+            for (std::size_t down = 0; drawn && down < span.rows; ++down) {
                 for (std::size_t right = 0; right < span.columns; ++right) {
                     if (down != 0 || right != 0) {
                         next.covered[_expanded.at(at + down).key].push_back(_layout.at(first + right));

@@ -276,7 +276,9 @@ it. A view mounted on it is destroyed first.
   `retryOptions()` fetches again. For a shared fetch, the pair must leave the cache before anyone is told, and every
   ask waiting on it — the one that issued it and any that joined while the fetcher ran — must be rejected with that
   exception, on the runtime's owner. So the next ask of the pair always reaches the fetcher, an ask made from a
-  rejection handler included. The asking call itself never throws what the fetcher threw.
+  rejection handler included. The asking call itself never throws what the fetcher threw. A fetcher that returns an
+  empty `Completion` (no state: it attaches nothing and never settles) is a shared fetch that failed in the same way,
+  with `std::runtime_error`, as `async::callHost` treats one ([`../core/host_call.md`](../core/host_call.md)).
 - **Options narrowed per row.** `FieldState::narrowOptions(values)` keeps only the options whose JSON literal is
   listed (a grid column's `options` overlay); `options()` offers the narrowed list, and nothing restores every option.
   `overridePlaceholder(text)` replaces the placeholder the same way (a column's `placeholder` overlay).

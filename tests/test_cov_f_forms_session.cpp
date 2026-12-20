@@ -231,6 +231,41 @@ TEST_CASE("every waiter of a shared options fetch whose fetcher throws is reject
     CHECK(calls == 2);
 }
 
+// Mutation: chain onto the fetcher's completion without checking it holds a state (the empty one attaches nothing,
+// so the entry stays and every later ask joins a fetch that never settles).
+TEST_CASE("a fetcher that returns an empty completion fails its shared fetch, and the next ask fetches again",
+          "[covf][forms][session]") {
+    Harness harness;
+    harness.server.optionsWith([](auto const&) { return std::optional<std::string>{std::string{kMaterials}}; });
+    Ask asked;
+    Ask joined;
+    Ask later;
+    int calls = 0;
+    std::function<void()> whileFetching;
+    morph::forms::detail::engine::SessionCore core{
+        harness.rt,
+        morph::test::formsengine::modelOf("Lines", kLines),
+        [&, answer = harness.server.fetcher()](std::string_view action, std::string body) {
+            if (++calls == 1) {
+                whileFetching();
+                return morph::async::Completion<std::string>{};
+            }
+            return answer(action, std::move(body));
+        },
+        {}};
+    whileFetching = [&] { joined.of(core); };
+    asked.of(core);
+    harness.settle();
+    CHECK(asked.errors == std::vector<std::string>{"a host's call returned an empty Completion"});
+    CHECK(joined.errors == std::vector<std::string>{"a host's call returned an empty Completion"});
+    CHECK(asked.replies + joined.replies == 0);
+    later.of(core);
+    harness.settle();
+    CHECK(later.replies == 1);
+    CHECK(later.errors.empty());
+    CHECK(calls == 2);
+}
+
 namespace {
 
 constexpr std::string_view kNested = R"({"properties":{
