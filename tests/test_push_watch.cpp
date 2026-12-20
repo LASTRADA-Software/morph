@@ -2185,6 +2185,120 @@ TEST_CASE("a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_execu
     CHECK(replies->load() == 1);
 }
 
+namespace {
+
+/// Executes the gated `T_FanGatedTouch` on a fresh `T_FanModel` instance of @p server, counting its replies in
+/// @p replies. The action declares effects, so its end queues a fan-out that holds the server on the server strand.
+void startGatedTouch(RemoteServer& server, std::shared_ptr<std::atomic<int>> const& replies) {
+    auto const registered =
+        ::morph::wire::decode(server.handleInline(::morph::wire::encode(::morph::wire::makeRegister("T_FanModel"))));
+    REQUIRE(registered.kind == "ok");
+    ::morph::wire::Envelope env;
+    env.kind = "execute";
+    env.callId = 9;
+    env.modelId = registered.modelId;
+    env.modelType = "T_FanModel";
+    env.actionType = "T_FanGatedTouch";
+    env.body = R"({"by":1})";
+    server.handle(::morph::wire::encode(env), [replies](std::string const& /*msg*/) { replies->fetch_add(1); });
+}
+
+}  // namespace
+
+// Mutation: have `stopTimers()` leave the execute-timeout scheduler running.
+TEST_CASE("a_host_that_stops_the_timers_may_end_the_pool_at_once_while_an_execute_timeout_posts_ahead_of_a_fan_out",
+          "[push][watch][limits]") {
+    EndablePool pool{milliseconds{300}};
+    ::morph::backend::ServerConfig config;
+    config.limits.executeTimeout = milliseconds{20};
+    auto server = std::make_shared<RemoteServer>(pool, std::move(config));
+    std::weak_ptr<RemoteServer> const alive{server};
+    auto const replies = std::make_shared<std::atomic<int>>(0);
+    startGatedTouch(*server, replies);
+
+    // The action holds a worker; its timeout fired, and its post to the pool is in progress. When the action ends, its
+    // fan-out holds the server on the server strand, queued behind that post.
+    REQUIRE(within5s([&] { return pool.foreignPosts() > 0; }));
+    server->stopTimers();
+    server.reset();
+    fanGate().release();
+    // The action has finished and the workers are idle: a host's pool destructor would return now.
+    REQUIRE(within5s([&] { return pool.workerTasks() == 0; }));
+    pool.end();
+
+    REQUIRE(within5s([&] { return pool.foreignInProgress() == 0 && alive.expired(); }));
+    CHECK(pool.postsAfterEnd() == 0);
+    CHECK(replies->load() == 1);
+}
+
+// Mutation: have `stopTimers()` leave the strand timer (drain deadlines, coalescing windows, clock rechecks) running.
+TEST_CASE("a_host_that_stops_the_timers_may_end_the_pool_at_once_while_a_drain_deadline_posts_ahead_of_a_fan_out",
+          "[push][watch][limits]") {
+    // Where the drain's answer is delivered; outlives everything below.
+    ::morph::exec::ThreadPoolExecutor answerPool{1};
+    ::morph::exec::OwnerStrand answers{answerPool};
+    EndablePool pool{milliseconds{300}};
+    auto server = std::make_shared<RemoteServer>(pool, ::morph::backend::ServerConfig{});
+    std::weak_ptr<RemoteServer> const alive{server};
+    auto const replies = std::make_shared<std::atomic<int>>(0);
+    startGatedTouch(*server, replies);
+    auto const drained = server->drainedWithin(milliseconds{20}, answers);
+
+    // The drain deadline fired while the action holds a worker, and its post to the pool is in progress.
+    REQUIRE(within5s([&] { return pool.foreignPosts() > 0; }));
+    server->stopTimers();
+    server.reset();
+    fanGate().release();
+    REQUIRE(within5s([&] { return pool.workerTasks() == 0; }));
+    pool.end();
+
+    REQUIRE(within5s([&] { return pool.foreignInProgress() == 0 && alive.expired(); }));
+    CHECK(pool.postsAfterEnd() == 0);
+    CHECK(replies->load() == 1);
+}
+
+// Mutation: have `strandTimer()` leave a scheduler it makes after `stopTimers()` running, or have `stopTimers()` leave
+// the execute-timeout scheduler running.
+TEST_CASE("after_stop_timers_no_timer_fires_and_every_execute_still_answers", "[push][watch][limits]") {
+    ::morph::exec::ThreadPoolExecutor pool{2};
+    ::morph::backend::ServerConfig config;
+    config.limits.executeTimeout = milliseconds{20};
+    auto const server = std::make_shared<RemoteServer>(pool, std::move(config));
+    // Before any drain deadline has made the strand timer, and twice: the second is a no-op.
+    server->stopTimers();
+    server->stopTimers();
+    auto const registered =
+        ::morph::wire::decode(server->handleInline(::morph::wire::encode(::morph::wire::makeRegister("T_FanModel"))));
+    REQUIRE(registered.kind == "ok");
+    ::morph::wire::Envelope env;
+    env.kind = "execute";
+    env.callId = 9;
+    env.modelId = registered.modelId;
+    env.modelType = "T_FanModel";
+    env.actionType = "T_FanGatedTouch";
+    env.body = R"({"by":1})";
+    std::mutex mutex;
+    std::vector<std::string> replies;
+    server->handle(::morph::wire::encode(env), [&](std::string const& msg) {
+        std::scoped_lock const lock{mutex};
+        replies.push_back(::morph::wire::decode(msg).kind);
+    });
+    // Released well past both the execute timeout and the drain deadline, which would have answered first.
+    std::jthread const release{[] {
+        std::this_thread::sleep_for(milliseconds{200});
+        fanGate().release();
+    }};
+
+    CHECK(morph::testing::awaitAnswer([&](auto& owner) { return server->drainedWithin(milliseconds{50}, owner); }));
+    // The in-flight count drops just before the reply goes out, on another thread.
+    REQUIRE(within5s([&] {
+        std::scoped_lock const lock{mutex};
+        return !replies.empty();
+    }));
+    std::scoped_lock const lock{mutex};
+    CHECK(replies == std::vector<std::string>{"ok"});
+}
+
 // Mutation: write the watch reply with glz::write_json in `RemoteServer` (the reply does not read back).
 TEST_CASE("a_refused_record_name_with_a_control_byte_reads_back_in_the_watch_reply",
           "[push][watch][control_byte_escaping]") {

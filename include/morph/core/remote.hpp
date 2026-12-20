@@ -1111,6 +1111,32 @@ public:
         return std::move(settleable.first);
     }
 
+    /// @brief Ends the server's timer threads: what a host calls before it drops the server and destroys the pool.
+    ///
+    /// Waits for a timer callback still running, drops every timer still pending, and arms none afterwards, so once
+    /// this returns no thread outside the worker pool calls the pool's `post()` for this server. Without it, a task
+    /// holding the server can be queued on the server strand behind a timer's post that is still in progress, and the
+    /// pool can be destroyed under that post (see `docs/spec/core/backend.md`, "Lifetime & ownership").
+    ///
+    /// From then on no timer fires: an execute still running gets no `timeout` reply, a `drainedWithin()` deadline
+    /// does not elapse, a coalescing window does not close and a reported instant is not rechecked. Everything else
+    /// the server does is unchanged. Idempotent; callable from any thread.
+    void stopTimers() {
+        ::morph::async::detail::TimeoutScheduler* held = nullptr;
+        {
+            std::scoped_lock const lock{_timerMutex};
+            _timersStopped = true;
+            held = _strandTimer.get();
+        }
+        // Outside the lock, so the server strand arming a timer never waits for a running callback.
+        if (_executeTimeouts) {
+            _executeTimeouts->stop();
+        }
+        if (held != nullptr) {
+            held->stop();
+        }
+    }
+
 private:
     /// A settleable `bool` completion, held by a drain waiter.
     using DrainPromise = std::shared_ptr<::morph::async::Completion<bool>::Promise>;
@@ -1220,11 +1246,11 @@ private:
     /// @brief Posts @p work to the server strand from a timer callback (`_strandTimer`'s or `_executeTimeouts`'),
     ///        without taking a reference to the server on the timer thread.
     ///
-    /// A reference taken there would outlive a host's drop of its own: the host would destroy the worker pool, as the
-    /// lifetime rule lets it, while the timer thread still posts to it. Without one, the host's last reference is the
-    /// last, its drop runs `~RemoteServer`, and that ends both timers first, waiting for a callback still running,
-    /// so the server is whole for as long as a callback runs. The task takes the server when it runs; one still
-    /// queued when the server goes is dropped by the strand's close.
+    /// A reference taken there would keep the server past a host's drop of its own while the timer thread still posts
+    /// to the pool. Without one, `this` stays valid while a callback runs, because `stopTimers()` and `~RemoteServer`
+    /// both wait for a running callback. The post itself may still be in progress when the host drops the server;
+    /// `stopTimers()`, which a host calls first, is what waits for it. The task takes the server when it runs; one
+    /// still queued when the server goes is dropped by the strand's close.
     /// @tparam Work Callable `void(RemoteServer&)`, run on the server strand.
     /// @param weak The server, held weakly.
     /// @param work What to run.
@@ -1235,6 +1261,22 @@ private:
                 work(*self);
             }
         });
+    }
+
+    /// @brief The scheduler for drain deadlines, coalescing windows and clock rechecks, made by the first that needs
+    ///        one; a stopped one once `stopTimers()` has run, so nothing it is given fires.
+    ///
+    /// Made under `_timerMutex`, which `stopTimers()` reads it under from another thread. On the server strand.
+    /// @return It.
+    [[nodiscard]] ::morph::async::detail::TimeoutScheduler& strandTimer() {
+        std::scoped_lock const lock{_timerMutex};
+        if (!_strandTimer) {
+            _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
+            if (_timersStopped) {
+                _strandTimer->stop();
+            }
+        }
+        return *_strandTimer;
     }
 
     /// @brief The `err` envelope that answers @p callId for @p error.
@@ -1359,11 +1401,8 @@ private:
             fireTimeFact(index);
             return;
         }
-        if (!_strandTimer) {
-            _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
-        }
         std::uint64_t const wake = ++fact.wake;
-        fact.timer = _strandTimer->schedule(
+        fact.timer = strandTimer().schedule(
             std::min(remaining, _config.clockRecheck), [this, weak = weak_from_this(), index, wake] {
                 postFromTimer(weak, [index, wake](RemoteServer& self) { self.timeFactWoke(index, wake); });
             });
@@ -1742,13 +1781,10 @@ private:
         if (outbox.window != 0) {
             return;
         }
-        if (!_strandTimer) {
-            _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
-        }
         std::uint64_t const window = ++_nextWindow;
         outbox.window = window;
         outbox.windowTimer =
-            _strandTimer->schedule(_config.coalesceWindow, [this, weak = weak_from_this(), cid, window] {
+            strandTimer().schedule(_config.coalesceWindow, [this, weak = weak_from_this(), cid, window] {
                 postFromTimer(weak, [cid, window](RemoteServer& self) { self.closeWindow(cid, window); });
             });
     }
@@ -2059,11 +2095,8 @@ private:
             return;
         }
         std::uint64_t const waiterId = ++_nextDrainWaiter;
-        if (!_strandTimer) {
-            _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
-        }
         // The expiry is posted back, since the waiters are strand state and the timer fires on its I/O loop.
-        auto const handle = _strandTimer->schedule(deadline, [this, weak = weak_from_this(), waiterId] {
+        auto const handle = strandTimer().schedule(deadline, [this, weak = weak_from_this(), waiterId] {
             postFromTimer(weak, [waiterId](RemoteServer& self) { self.expireDrainWaiter(waiterId); });
         });
         _drainWaiters.push_back(DrainWaiter{.id = waiterId, .promise = promise, .timer = handle});
@@ -3367,9 +3400,14 @@ private:
     };
     std::vector<DrainWaiter> _drainWaiters;
     std::uint64_t _nextDrainWaiter{0};
-    // Arms drain deadlines, coalescing windows and clock rechecks; created by the first that needs one. Its callbacks
-    // only post back to the strand, through postFromTimer, and the destructor ends it first.
+    // Arms drain deadlines, coalescing windows and clock rechecks; created by the first that needs one, through
+    // `strandTimer()`. Its callbacks only post back to the strand, through postFromTimer, and `stopTimers()` and the
+    // destructor end it. Written on the strand under `_timerMutex`, which `stopTimers()` reads it under.
     std::unique_ptr<::morph::async::detail::TimeoutScheduler> _strandTimer;
+    // Guards the creation of `_strandTimer` and `_timersStopped` against `stopTimers()` on another thread.
+    std::mutex _timerMutex;
+    // Set by `stopTimers()` and never cleared: a `_strandTimer` made afterwards is made stopped.
+    bool _timersStopped{false};
     // Numbers each coalescing window, so a window's late close cannot send a
     // queue a later window holds.
     std::uint64_t _nextWindow{0};

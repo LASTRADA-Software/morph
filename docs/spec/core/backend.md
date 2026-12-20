@@ -2359,21 +2359,48 @@ are:
   into the task it posts. Constructing it on the stack and calling one throws
   `std::bad_weak_ptr` (see [ARCHITECTURE.md, "`RemoteServer` must be
   heap-allocated"](../../ARCHITECTURE.md#remoteserver-must-be-heap-allocated)).
-- **The host's last reference ends the server's posts from outside the pool.**
-  A host follows the rule above by dropping its `shared_ptr` to the server and
-  then destroying the pool. That is enough, because nothing but a worker task
-  holds the server on its own: the server's timer threads (clock rechecks of a
-  reported instant, `drainedWithin` deadlines, coalescing windows, and
-  `LimitPolicy::executeTimeout`) never take a reference to it. Their callbacks
-  post a task that holds the server weakly, and so a host's drop that leaves
-  no worker task holding the server runs `~RemoteServer` at once, which waits
-  for a callback still running before it returns. A worker task that holds the
-  server — an execute still running, for one — delays the destructor to the
-  end of that task, which `~ThreadPoolExecutor` joins, and the destructor
-  waits there for a timeout callback still posting. Measured by
-  `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer_posts`
-  and
-  `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_execute_timeout_posts`.
+- **A host stops the server's timers, drops the server, then destroys the
+  pool.** A host follows the rule above with `stopTimers()`, then the drop of
+  its `shared_ptr`, then the pool's destruction, in that order. The server's
+  timer threads (clock rechecks of a reported instant, `drainedWithin`
+  deadlines, coalescing windows, and `LimitPolicy::executeTimeout`) are not
+  the pool's: a callback that fires hands its work to the server strand, and
+  when the strand is idle that hand-off is a call to the pool's `post()` made
+  on the timer thread. A task that holds the server can be queued on the
+  strand behind that call — the fan-out of an execute that ends meanwhile, for
+  one — so the server outlives the host's drop while the pool sees no work of
+  its own and may be destroyed under the call. `stopTimers()` must return only
+  once no timer callback is running and none can start, so after it no thread
+  outside the pool calls the pool's `post()` for the server, and dropping the
+  server and destroying the pool is safe whatever is still queued.
+  - **Why a verb, and not timers that never post.** A timer that fires while
+    every worker is idle is the only running thread that knows the work is
+    due, so it must wake the pool itself; no callback shape removes that call.
+    Making the pool's end wait for it instead would need every post to the
+    server strand, from workers and host threads alike, to synchronise with a
+    timer's post in progress.
+  - **After `stopTimers()`** no timer fires again for the server's lifetime:
+    an execute still running gets no `timeout` reply (its own reply still
+    comes), a `drainedWithin` waiter is answered only when the in-flight count
+    reaches zero, a coalescing window's queue is sent only by the key limit,
+    and reported instants are no longer rechecked. It is idempotent and callable
+    from any thread, a reply callback that a `timeout` reply runs on the timer
+    thread included.
+  - **Without it**, dropping the server still ends its timers in
+    `~RemoteServer` (next rule), which is enough when nothing but a worker task
+    holds the server: a drop that leaves none runs the destructor at once, and
+    a worker task that holds it — an execute still running — delays the
+    destructor to the end of that task, which `~ThreadPoolExecutor` joins. It
+    is not enough when a task holding the server is queued behind a timer's
+    post.
+  - Measured by
+    `a_host_that_stops_the_timers_may_end_the_pool_at_once_while_an_execute_timeout_posts_ahead_of_a_fan_out`
+    and
+    `a_host_that_stops_the_timers_may_end_the_pool_at_once_while_a_drain_deadline_posts_ahead_of_a_fan_out`,
+    one per timer the server owns; the drop-only cases are
+    `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer_posts`
+    and
+    `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_execute_timeout_posts`.
 - **`~RemoteServer` ends its timers, then closes the server strand.** Ending
   the timers waits for a callback still running and starts none afterwards, so
   the timer thread posts nothing to the pool once the destructor returns.

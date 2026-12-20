@@ -36,9 +36,9 @@
 ///   everything it captured, is released on the loop, shortly after `cancel()`
 ///   returns — not before.
 /// - `cancel()` does not wait for a callback that has already started.
-/// - The destructor drops every pending callback without firing it, including one already due and queued behind
-///   a running callback, and
-///   returns only once no callback of this scheduler is running.
+/// - `stop()`, and the destructor, drop every pending callback without firing it, including one already due and
+///   queued behind a running callback, and return only once no callback of this scheduler is running. After
+///   `stop()` no callback starts again.
 /// - A callback that throws is logged through `morph::log` and swallowed.
 
 namespace morph::async::detail {
@@ -74,16 +74,21 @@ public:
           _loop{_ownedLoop.get()},
           _state{std::make_shared<State>(*_ownedLoop)} {}
 
-    /// @brief Drops every pending callback without firing it.
+    /// @brief Drops every pending callback without firing it, as `stop()` does.
+    ~TimeoutScheduler() { stop(); }
+
+    /// @brief Drops every pending callback without firing it, and refuses every later `schedule()`.
     ///
     /// The close runs on the loop — inline when this runs on the loop's own
     /// thread, posted and waited for otherwise — so no callback is running
-    /// once it returns. The dropped callbacks are destroyed here, afterwards,
-    /// with the scheduler still whole: a capture whose destructor calls
-    /// `cancel()` on it finds it usable.
-    ~TimeoutScheduler() {
+    /// once it returns and none starts afterwards. The dropped callbacks are
+    /// destroyed here, afterwards, with the scheduler still whole: a capture
+    /// whose destructor calls `cancel()` on it finds it usable. A `schedule()`
+    /// after this returns a handle whose callback is released on the loop
+    /// unrun; `cancel()` stays a no-op. Idempotent; callable from any thread.
+    void stop() {
         // Before the close is posted: the loop may be inside a callback, with other timers already due and queued
-        // behind it, and those must not start once destruction has begun.
+        // behind it, and those must not start once the stop has begun.
         _state->closing.store(true, std::memory_order_release);
         Pending dropped;
         _loop->runAndWait([state = _state, &dropped] { dropped = state->close(); });
@@ -129,7 +134,8 @@ public:
     ///   interrupted nor waited for.
     ///
     /// So `cancel()` returning does **not** mean "no callback is in flight".
-    /// The only thing in this class that means that is `~TimeoutScheduler`. A
+    /// The only things in this class that mean that are `stop()` and
+    /// `~TimeoutScheduler`. A
     /// caller must keep every scheduled callback safe to run *after* its
     /// `cancel()`: both callbacks in this repository (`Bridge::executeVia`'s
     /// deadline and `RemoteServer`'s `LimitPolicy::executeTimeout`) capture a
