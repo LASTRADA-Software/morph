@@ -175,7 +175,7 @@ TEST_CASE("interpreter calculation: a transport failure becomes the row's error 
     h.settle();
     h.advance(300ms);
     h.fail(h.dispatcher.last("Lims_EvaluateResult"), "offline");
-    CHECK(prop(h, "Text", "error", 0, "text") == "it failed");
+    CHECK(prop(h, "Text", "error", 0, "text") == "This could not be completed.");
     CHECK(prop(h, "Text", "result", 0, "text") == "1");
     CHECK(prop(h, "Text", "error", 1, "text").empty());
 }

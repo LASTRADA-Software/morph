@@ -385,6 +385,44 @@ void headCommandLists(Document const& doc, std::vector<Commands const*>& lists) 
 
 namespace {
 
+/// The catalogue key of the sentence a screen's `error` holds for a failure that is not an action refusal.
+constexpr std::string_view kFailureKey = "morph.failure.generic";
+
+/// That sentence when the catalogue has no `kFailureKey`.
+constexpr std::string_view kFailureSentence = "This could not be completed.";
+
+/// @brief What a screen's `error` holds for a failure that is internal: never its text, which is logged here.
+/// @param detail What went wrong, for the log.
+/// @param format The session's formatting, whose catalogue and locale word the sentence.
+/// @return The catalogue's message for `kFailureKey`, or `kFailureSentence`.
+[[nodiscard]] std::string shownInternalFailure(std::string_view detail, FormatContext const& format) {
+    ::morph::log::logWarn("[ui] a call failed: {}", detail);
+    if (format.translations) {
+        if (auto const pattern = format.translations(kFailureKey, format.locale)) {
+            if (auto parsed = parseMessage(*pattern)) {
+                return formatMessage(*parsed, ValueRecord{},
+                                     MessageLocale{.locale = format.locale, .numeric = format.numeric})
+                    .text;
+            }
+        }
+    }
+    return std::string{kFailureSentence};
+}
+
+/// @brief What a screen's `error` holds for @p error: a refusal's own text, or the sentence for an internal failure.
+/// @param error The failure.
+/// @param format The session's formatting.
+/// @return The refusal's `what()`, or `shownInternalFailure`'s sentence.
+[[nodiscard]] std::string shownFailureText(std::exception_ptr const& error, FormatContext const& format) {
+    try {
+        std::rethrow_exception(error);
+    } catch (model::ActionRefusal const& refusal) {
+        return refusal.what();
+    } catch (...) {
+        return shownInternalFailure(failureText(error), format);
+    }
+}
+
 /// @brief A failure's action refusal, as a document reads it.
 /// @param error The failure.
 /// @return `{"code": c, "args": [{"name": n, "value": v}, ...]}` when it is an `ActionRefusal`, else `null`.
@@ -1099,7 +1137,8 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
     flushWatches();
     std::uint64_t const generation = ++entry->generation;
     if (channel == nullptr) {
-        settleFailure(*entry, "the model alias has no instance", "error");
+        settleFailure(*entry, detail::shownInternalFailure("the model alias has no instance", formattingNow()),
+                      "error");
         return;
     }
     entry->pending.set(true);
@@ -1116,12 +1155,14 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
             .onError([this, weak, generation](std::exception_ptr const& error) {
                 auto const held = weak.lock();
                 if (held && held->generation == generation) {
-                    settleFailure(*held, detail::failureText(error), classify(error), detail::refusalValue(error));
+                    settleFailure(*held, detail::shownFailureText(error, formattingNow()), classify(error),
+                                  detail::refusalValue(error));
                 }
             });
     } catch (...) {
         std::exception_ptr const error = std::current_exception();
-        settleFailure(*entry, detail::failureText(error), classify(error), detail::refusalValue(error));
+        settleFailure(*entry, detail::shownFailureText(error, formattingNow()), classify(error),
+                      detail::refusalValue(error));
     }
 }
 
@@ -1177,7 +1218,10 @@ void Session::settleReply(detail::CacheEntry& entry, std::string const& reply) {
         // NOLINTNEXTLINE(readability-avoid-nested-conditional-operator): a three-way pick: the opaque rule, the strict rule or the parse error
         json ? (opaque ? detail::tableValueFromJson(*json) : valueFromJson(*json)) : std::unexpected(json.error());
     if (!value) {
-        settleFailure(entry, "the reply is not a document value: " + value.error(), "error");
+        settleFailure(
+            entry,
+            detail::shownInternalFailure("the reply is not a document value: " + value.error(), formattingNow()),
+            "error");
         return;
     }
     _runtime->batch([&] {
@@ -3014,7 +3058,7 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
         }
         std::string const kind = session.classify(error);
         if (applied) {
-            _error.set(Value{failureText(error)});
+            _error.set(Value{shownFailureText(error, session.formattingNow())});
             _errorKind.set(Value{kind});
             _refusal.set(detail::refusalValue(error));
             core.runList(_decl->onError, commandCtx(*run->bindings), {});

@@ -19,6 +19,7 @@ application's, in its catalogues.
 - [How a document reads it](#how-a-document-reads-it)
 - [The catalogue lookup by a run-time key](#the-catalogue-lookup-by-a-run-time-key)
 - [`refusalText`](#refusaltext)
+- [What `error` holds for a failure that is not a refusal](#what-error-holds-for-a-failure-that-is-not-a-refusal)
 - [Load-time checks](#load-time-checks)
 - [Wire compatibility](#wire-compatibility)
 - [Invariants](#invariants)
@@ -79,8 +80,8 @@ write it. The author API is `refusal()` on `MutationHandle` and `QueryHandle`.
 `errorKind` is unchanged: a refusal is kind `error` like any other failure of the model. A document that wants to
 branch on a refusal tests `engaged(refusal)`.
 
-`refusalText(refusal)` is the words: see [`refusalText`](#refusaltext). The `error` text is the exception's `what()`
-and a screen never shows it for a refusal.
+`refusalText(refusal)` is the words: see [`refusalText`](#refusaltext). For a refusal, the `error` text is the
+exception's `what()`, and a screen never shows it for a refusal.
 
 ## The catalogue lookup by a run-time key
 
@@ -136,6 +137,28 @@ says "Held by {$holder}" works for every code that carries `holder`.
 
 Resolution uses the session's locale and provider like `t`, so it re-evaluates when the locale changes.
 
+## What `error` holds for a failure that is not a refusal
+
+A failure that is not an `ActionRefusal` is internal: the person cannot act on its text, which names actions, ids and
+library internals in one language. So:
+
+- **`error` never holds the exception text of a failure that is not a refusal.** It holds the catalogue's message for
+  `morph.failure.generic` in the session's locale, or, without one, the built-in sentence
+  `This could not be completed.`. The sentence is worded when the failure settles, in the locale then in force.
+- **The exception text of such a failure is always logged where the failure is read**, at warning level through
+  `morph::log`, so a developer still finds it. A refusal is not logged there: it is an answer, not a fault.
+- **A refusal's `error` keeps its `what()`**, as above, beside the `refusal` state a screen words.
+
+This holds for a query's and a mutation's `error`, whichever path the failure took: a completion that fails, a call
+that throws, a reply that is not a document value, a model alias with no instance. It does not yet hold for a form's
+`onError` text or a table's status line, which still carry the exception's text. `errorKind` is unchanged:
+`offline`, `timeout` and the other kinds still tell a screen which failure it was, and a document words those itself.
+A failure that is not a `std::exception` is treated the same, and logged as `unknown error`.
+
+Over a remote backend the server already replaces an unexpected exception's text with a reference
+([`../core/backend.md`](../core/backend.md)); this rule covers the rest: an in-process backend, a transport's own
+failures, and the framework's own errors on the client.
+
 ## Load-time checks
 
 The expression checker checks the `fallback`'s syntax, for a literal key and a run-time key alike. Nothing at load or
@@ -166,6 +189,8 @@ An older client refuses, at load, a document that uses `refusal`, `refusalText` 
 - A thrown `ActionRefusal` reaches the client as an `ActionRefusal` with the same code and arguments, on every path.
 - A thrown exception that is not an `ActionRefusal` never produces a `refusal` member.
 - The message of a refusal is never an input to the sentence a screen shows.
+- A query's or a mutation's `error` never holds the exception text of a failure that is not an `ActionRefusal`; that
+  text is logged.
 - `refusalText` makes no catalogue lookup of its own beyond the code and its class keys, and invents no wording but the
   built-in sentence.
 

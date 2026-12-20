@@ -335,7 +335,7 @@ TEST_CASE("cache: an opaque entry keeps a fractional number", "[push][cache][tab
         auto const screen = h.mount(kPageList);
         h.reply(0, kReply);
         CHECK(queryJson(*screen, "page") == "null");
-        CHECK(ui::testing::readJson(*screen, R"({"error":"page"})").contains("the reply is not a document value"));
+        CHECK(ui::testing::readJson(*screen, R"({"error":"page"})") == R"("This could not be completed.")");
     }
 }
 

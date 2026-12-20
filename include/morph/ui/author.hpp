@@ -1609,6 +1609,9 @@ public:
     [[nodiscard]] Handle<bool> pending() const { return Handle<bool>::raw(detail::single("pending", _name)); }
 
     /// @brief The query's error text.
+    ///
+    /// For an action refusal, its message. For any other failure, never the exception's text, which is logged:
+    /// the catalogue's `morph.failure.generic` in the session's locale, or `This could not be completed.`.
     /// @return `{"error": name}`.
     [[nodiscard]] Handle<std::string> error() const {
         return Handle<std::string>::raw(detail::single("error", _name));
@@ -1661,6 +1664,9 @@ public:
     [[nodiscard]] Handle<bool> pending() const { return Handle<bool>::raw(detail::single("pending", _name)); }
 
     /// @brief The last run's error text.
+    ///
+    /// For an action refusal, its message. For any other failure, never the exception's text, which is logged:
+    /// the catalogue's `morph.failure.generic` in the session's locale, or `This could not be completed.`.
     /// @return `{"error": name}`.
     [[nodiscard]] Handle<std::string> error() const {
         return Handle<std::string>::raw(detail::single("error", _name));
