@@ -143,7 +143,13 @@ struct GatedTouchFan {
     int by{};
 };
 
-/// Released by a test to let one `GatedTouchFan` finish.
+/// Reads the instance once the test releases `fanGate()`; declares no effects, so nothing is posted to the server
+/// strand when it finishes.
+struct GatedReadFan {
+    int by{};
+};
+
+/// Released by a test to let one `GatedTouchFan` or `GatedReadFan` finish.
 inline std::binary_semaphore& fanGate() {
     static std::binary_semaphore gate{0};
     return gate;
@@ -209,6 +215,10 @@ struct FanModel {
         (void)fanGate().try_acquire_for(std::chrono::seconds{5});
         return touched += action.by;
     }
+    [[nodiscard]] int execute(GatedReadFan const& action) const {
+        (void)fanGate().try_acquire_for(std::chrono::seconds{5});
+        return touched + action.by;
+    }
 };
 
 }  // namespace push_watch_test
@@ -240,6 +250,7 @@ BRIDGE_REGISTER_ACTION(FanModel, EditFanPrivate, "T_FanEditPrivate")
 BRIDGE_REGISTER_EFFECTS(EditFanPrivate, morph::effects::updates<FanPrivate>)
 BRIDGE_REGISTER_ACTION(FanModel, GatedTouchFan, "T_FanGatedTouch")
 BRIDGE_REGISTER_EFFECTS(GatedTouchFan, morph::effects::changesInstance)
+BRIDGE_REGISTER_ACTION(FanModel, GatedReadFan, "T_FanGatedRead")
 
 BRIDGE_REGISTER_RECORD(TimedRow, "T_TimedRow")
 BRIDGE_REGISTER_MODEL(TimedModel, "T_TimedModel")
@@ -2061,6 +2072,8 @@ public:
     [[nodiscard]] int foreignPosts() const { return _foreignPosts.load(); }
     [[nodiscard]] int foreignInProgress() const { return _foreignInProgress.load(); }
     [[nodiscard]] int postsAfterEnd() const { return _postsAfterEnd.load(); }
+    /// Tasks forwarded to the workers that have not finished: zero is when a host's pool destructor would return.
+    [[nodiscard]] int workerTasks() const { return _workerTasks.load(); }
 
 private:
     static bool& inWorker() {
@@ -2069,10 +2082,12 @@ private:
     }
 
     void forward(std::function<void()> task) {
-        _workers.post([task = std::move(task)] {
+        _workerTasks.fetch_add(1);
+        _workers.post([this, task = std::move(task)] {
             inWorker() = true;
             task();
             inWorker() = false;
+            _workerTasks.fetch_sub(1);
         });
     }
 
@@ -2082,6 +2097,7 @@ private:
     std::atomic<int> _foreignPosts{0};
     std::atomic<int> _foreignInProgress{0};
     std::atomic<int> _postsAfterEnd{0};
+    std::atomic<int> _workerTasks{0};
     // Last: destroyed first, so its workers are joined while the counters above still exist.
     ::morph::exec::ThreadPoolExecutor _workers{2};
 };
@@ -2131,6 +2147,42 @@ TEST_CASE("a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer
     CHECK(inProgressWhenReset == 0);
     CHECK(pool.postsAfterEnd() == 0);
     timedNextMs().store(0);
+}
+
+// Mutation: have the execute-timeout callback hold the server (capture `complete`), and leave `~RemoteServer` without
+// ending the execute-timeout scheduler first.
+TEST_CASE("a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_execute_timeout_posts",
+          "[push][watch][limits]") {
+    EndablePool pool{milliseconds{300}};
+    ::morph::backend::ServerConfig config;
+    config.limits.executeTimeout = milliseconds{20};
+    auto server = std::make_shared<RemoteServer>(pool, std::move(config));
+    std::weak_ptr<RemoteServer> const alive{server};
+    auto const registered =
+        ::morph::wire::decode(server->handleInline(::morph::wire::encode(::morph::wire::makeRegister("T_FanModel"))));
+    REQUIRE(registered.kind == "ok");
+    ::morph::wire::Envelope env;
+    env.kind = "execute";
+    env.callId = 9;
+    env.modelId = registered.modelId;
+    env.modelType = "T_FanModel";
+    env.actionType = "T_FanGatedRead";
+    env.body = R"({"by":1})";
+    auto const replies = std::make_shared<std::atomic<int>>(0);
+    server->handle(::morph::wire::encode(env), [replies](std::string const& /*msg*/) { replies->fetch_add(1); });
+
+    // The action holds a worker; its timeout fired, and its post to the pool is in progress. The action declares no
+    // effects, so once it ends nothing but its own run holds the server.
+    REQUIRE(within5s([&] { return pool.foreignPosts() > 0; }));
+    server.reset();
+    fanGate().release();
+    // The action has finished and the workers are idle: a host's pool destructor would return now.
+    REQUIRE(within5s([&] { return pool.workerTasks() == 0; }));
+    pool.end();
+
+    REQUIRE(within5s([&] { return pool.foreignInProgress() == 0 && alive.expired(); }));
+    CHECK(pool.postsAfterEnd() == 0);
+    CHECK(replies->load() == 1);
 }
 
 // Mutation: write the watch reply with glz::write_json in `RemoteServer` (the reply does not read back).

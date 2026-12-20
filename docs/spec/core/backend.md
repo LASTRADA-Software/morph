@@ -1017,7 +1017,8 @@ The timer that enforces `executeTimeout` is
 one per `RemoteServer`, created by the constructor when `executeTimeout` is
 positive — so a server that does not use the feature pays nothing — on a
 private `exec::IoLoop`. Created once and never replaced, it is cancelled from
-the model strand's finish without a lock. The class lives in
+the model strand's finish without a lock, and `~RemoteServer` ends it before
+anything else (see [Lifetime & ownership](#lifetime--ownership)). The class lives in
 `morph::async::detail` rather than `morph::backend::detail` because `Bridge`
 uses the same primitive for the *client*-side `setExecuteDeadline` — see
 [`completion.md`](completion.md), "Client-side execute deadline".
@@ -2333,16 +2334,18 @@ are:
 - **The host's last reference ends the server's posts from outside the pool.**
   A host follows the rule above by dropping its `shared_ptr` to the server and
   then destroying the pool. That is enough, because nothing but a worker task
-  holds the server on its own: the server's timer thread (clock rechecks of a
-  reported instant, `drainedWithin` deadlines, coalescing windows) never takes
-  a reference to it. Its callbacks post a task that holds the server weakly,
-  and so a host's drop that leaves no worker task holding the server runs
-  `~RemoteServer` at once, which waits for a callback still running before it
-  returns. A worker task that holds the server delays the destructor to the
-  end of that task, which `~ThreadPoolExecutor` joins. Measured by
-  `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer_posts`.
-  The `LimitPolicy::executeTimeout` timer is not covered by this rule: its
-  callback holds the server while the execute it bounds is in flight.
+  holds the server on its own: the server's timer threads (clock rechecks of a
+  reported instant, `drainedWithin` deadlines, coalescing windows, and
+  `LimitPolicy::executeTimeout`) never take a reference to it. Their callbacks
+  post a task that holds the server weakly, and so a host's drop that leaves
+  no worker task holding the server runs `~RemoteServer` at once, which waits
+  for a callback still running before it returns. A worker task that holds the
+  server — an execute still running, for one — delays the destructor to the
+  end of that task, which `~ThreadPoolExecutor` joins, and the destructor
+  waits there for a timeout callback still posting. Measured by
+  `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer_posts`
+  and
+  `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_execute_timeout_posts`.
 - **`~RemoteServer` ends its timers, then closes the server strand.** Ending
   the timers waits for a callback still running and starts none afterwards, so
   the timer thread posts nothing to the pool once the destructor returns.
