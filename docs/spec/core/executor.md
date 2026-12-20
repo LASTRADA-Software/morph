@@ -378,66 +378,96 @@ is available; it is the GUI leg of the executor family and the counterpart the
 [bridge](bridge.md) hands to backends as their main-thread executor.
 
 The constructor takes an optional `QObject* context`, defaulting to
-`QCoreApplication::instance()`. `post()` forwards the callable to
-`QMetaObject::invokeMethod(context, fn, Qt::QueuedConnection)`. Because the
-connection is queued, the task always runs on the thread that owns `context`
-(the application/GUI thread by default), regardless of which thread called
-`post()`. `post()` is therefore thread-safe and returns immediately; the task
-runs later, once that thread's event loop processes the queued event. The
-caller does **not** need to be (or supply) a `QObject` — only the constructor
-optionally takes one, to pick the target thread.
+`QCoreApplication::instance()`, and makes a receiver `QObject` of its own on
+that context's thread. `post()` forwards the callable to
+`QMetaObject::invokeMethod(receiver, fn, Qt::QueuedConnection)`. Because the
+connection is queued, the task always runs on the thread that owns the
+receiver — the context's thread, the application/GUI thread by default —
+regardless of which thread called `post()`. `post()` is therefore thread-safe
+and returns immediately; the task runs later, once that thread's event loop
+processes the queued event. The caller does **not** need to be (or supply) a
+`QObject` — only the constructor optionally takes one, to pick the target
+thread.
 
-### Teardown: queued tasks are dropped, not delivered
+Which thread the receiver lives on:
+
+- Constructed on the context's thread (every owner in this repository), the
+  receiver is the context's child, so it moves with the context: tasks posted
+  after the context is `moveToThread()`'d run on its new thread.
+- Constructed on another thread, the receiver cannot be the context's child (Qt
+  makes a child on its parent's thread), so it is moved to the context's thread
+  at construction and stays there.
+- With a null `context`, there is no receiver and `post()` destroys the task
+  without running it.
+
+### Teardown: queued tasks are dropped, and their captures end with the executor
 
 `post()` enqueues and returns. The queued Qt event outlives that call, so
 joining the worker pool whose task made the call proves only that the
-`post()` **happened** — never that the event was **delivered**. A task still
-sitting on the Qt queue when its `QtExecutor` is destroyed would otherwise be
-delivered against a freed executor and read `_context` off freed memory.
+`post()` **happened** — never that the event was **delivered**.
 
-Each queued task therefore carries a weak observer of its executor's lifetime
-and does nothing if the executor is already gone.
+Rules:
 
-This is not a theoretical hazard. Wherever one `Completion` is settled from
+- A task still queued when its `QtExecutor` is destroyed **never runs**.
+- Its captures **must** be destroyed before `~QtExecutor` returns, without
+  any pump of the event loop. Owners therefore do **not** need to drain the
+  event loop before destroying an executor, nor before reusing what its queued
+  tasks held: a file a log's queued append kept open can be removed, on
+  Windows too, as soon as the executor is gone.
+- A capture's destructor that runs during that release may call `post()` on
+  the executor being destroyed; the task it posts is destroyed without running
+  and reaches no queue.
+- A `QtExecutor` may be destroyed inside one of its own tasks. That task
+  finishes; the tasks queued behind it are released before the destruction
+  returns.
+
+How: `~QtExecutor` deletes the receiver, and deleting a `QObject` removes and
+destroys every event still posted to it. The receiver's `QPointer` is cleared
+before those events are destroyed, which is what makes a post from a capture's
+destructor find no receiver. A context destroyed before its executor (outside
+the contract below, but survivable) takes its child receiver with it; the
+executor then drops every later post and its destructor has nothing to delete.
+
+Why a receiver and not a list of queued tasks kept under a lock and reached
+from each event through a weak reference: Qt already keeps the posted-event list
+per receiver and clears it on deletion, so the receiver adds no lock and no
+allocation to `post()` — each queued event carries `this` and the callable, and
+Qt's posted-event mutex is the only lock on the path. The receiver costs one
+`QObject` per executor, made in the constructor.
+
+Why a stale event must not run: wherever one `Completion` is settled from
 *inside* another's delivered callback, a caller waiting only on its own
 top-level completion can observe "done" while an intermediate post is still
-queued; when that stale event is finally pumped, its body calls `post()` for
-the next link. Without the guard this segfaults ordinary uninstrumented
-builds, not merely sanitizer runs.
+queued; were that stale event delivered after teardown, its body would call
+`post()` for the next link against a freed executor — a segfault on ordinary
+uninstrumented builds, not merely sanitizer runs.
 
 Dropping is the correct outcome rather than the lesser evil: a chain being
 torn down has nobody left to observe its result, and
 [`Completion`](completion.md)'s orphan logging already covers a completion
-that never resolves. Owners consequently do **not** need to drain the event
-loop before destroying an executor.
+that never resolves.
 
-**Boundary.** The check assumes the executor is destroyed on the same thread
-that runs its context's event loop, which holds for every owner in this
-repository. Destroying one from another thread while its loop is mid-delivery
-still needs external synchronisation: this closes the "torn down with events
-still queued" hole, not a genuine cross-thread race.
+**Boundary.** The executor is destroyed on the same thread that runs its
+context's event loop, which holds for every owner in this repository.
+Destroying one from another thread while its loop is mid-delivery needs
+external synchronisation, as deleting any `QObject` from a foreign thread does.
 
 Passing a non-default `context` — e.g. a plain `QObject` that has been
 `moveToThread()`'d onto a worker `QThread` with its own event loop — lets a
 `QtExecutor` dispatch to that worker thread instead of the GUI thread. This is
 the standard way to get a `QtExecutor`-compatible `IExecutor` for a non-main
 thread: give the worker thread a live `QObject` and construct the executor with
-a pointer to it. `QMetaObject::invokeMethod` reads `context->thread()` at
-dispatch time, so if `context` is reparented to a different thread after
-construction, subsequently posted tasks follow it to the new thread.
+a pointer to it.
 
 Unlike `MainThreadExecutor`, `QtExecutor` needs no explicit `runFor()` drain —
 the running Qt event loop *is* the dispatcher. It owns no queue and spawns no
 thread, but it is **not** stateless and does have a shutdown concern of its own:
-besides the `context` pointer it holds an `_alive` control block, and a task
-still queued when the executor is destroyed is dropped rather than run — see
-[Teardown: queued tasks are dropped, not delivered](#teardown-queued-tasks-are-dropped-not-delivered)
+it owns the receiver its tasks are queued on, and a task still queued when the
+executor is destroyed is dropped rather than run — see
+[Teardown: queued tasks are dropped, and their captures end with the executor](#teardown-queued-tasks-are-dropped-and-their-captures-end-with-the-executor)
 above.
-Because the context object is not owned by `QtExecutor`, Qt drops the queued
-invocation if **that object** (or the thread it lives on) is destroyed before
-the event is processed — for the default context this means application
-shutdown; for a custom worker-thread context, callers must keep the context
-`QObject` alive at least as long as tasks may still be posted. Qt has no
+The context object is not owned by `QtExecutor`; callers must keep it alive at
+least as long as the executor. Qt has no
 visibility into `QObject`s *captured inside* the opaque `std::function`: a task
 whose captured widget was deleted still runs and will dereference the dangling
 pointer. There is **no** per-task implicit cancellation — callers that capture a
@@ -591,11 +621,11 @@ Every executor's `post()` is safe to call from any thread concurrently.
   only while a handler is enrolled. The net guarantee: tasks with the same
   `ModelId` never overlap; tasks with different keys may run in parallel on the
   base pool.
-- `QtExecutor` holds a `QObject*` context pointer and its lifetime token; its
+- `QtExecutor` holds a `QPointer` to the receiver it owns; its
   thread safety is Qt's. `QMetaObject::invokeMethod` with `Qt::QueuedConnection` is
   documented as safe to call from any thread, and the queued event is
-  dispatched serially by the event loop of whichever thread owns the context
-  object (`QCoreApplication`'s thread by default).
+  dispatched serially by the event loop of whichever thread owns the receiver
+  (the context's, `QCoreApplication`'s thread by default).
 
 ## Current executor
 
@@ -621,7 +651,7 @@ Every executor here states a scope around each task it runs, except
 |---|---|
 | `ThreadPoolExecutor` | Around each task, in the worker loop, inside the `try` so a throwing task ends it too. Per task rather than per worker thread: the scope ends with the task, so a thread never carries the pool's identity into anything it runs later. |
 | `MainThreadExecutor` | Around each task in `runTask`, for the same reason. The pumping thread is the caller's, and it runs other code between pumps. |
-| `QtExecutor` | Around each delivered task, after the lifetime check. The queued event holds `this` beside the lifetime token: the check is sufficient because the executor is destroyed on the thread that delivers the event. |
+| `QtExecutor` | Around each delivered task. The queued event holds `this`: it is delivered only while the receiver exists, and the receiver ends with the executor on the thread that delivers the event. |
 | `InlineExecutor` | **None.** It runs the task on the posting thread, so whatever scope is in force there already says where the code is running. An inline task inside a pool task is still on the pool; one posted from a thread inside no task is on no executor. Stating a scope would make it claim an identity it does not have. |
 
 Two consequences follow for coroutines (see
@@ -900,8 +930,9 @@ and `IoLoop::post` catch `(...)` and so contain every exception type.
 
 | Member | Signature | Notes |
 |---|---|---|
-| ctor | `explicit QtExecutor(QObject* context = QCoreApplication::instance())` | Stores `context` as the `invokeMethod` target. Defaults to the application instance (GUI thread). With a null `context`, `QMetaObject::invokeMethod` delivers nothing, so `post()` drops the task. |
-| `post` | `void post(std::function<void()> fn) override` | Posts `fn` to `context`'s event loop via `QMetaObject::invokeMethod(context, ..., Qt::QueuedConnection)`; runs on whichever thread owns `context` at dispatch time, inside a scope naming this executor. Thread-safe; returns immediately. |
+| ctor | `explicit QtExecutor(QObject* context = QCoreApplication::instance())` | Makes the receiver tasks are queued on: `context`'s child when constructed on `context`'s thread, else an unparented object moved to `context`'s thread. Defaults to the application instance (GUI thread). With a null `context` there is no receiver and `post()` drops every task. |
+| dtor | `~QtExecutor() override` | Deletes the receiver: every still-queued task is destroyed, unrun, before the destructor returns. |
+| `post` | `void post(std::function<void()> fn) override` | Posts `fn` to the receiver via `QMetaObject::invokeMethod(receiver, ..., Qt::QueuedConnection)`; runs on whichever thread owns the receiver at dispatch time, inside a scope naming this executor. Thread-safe; returns immediately. |
 
 ### `ModelId` (`morph::exec::detail`)
 
@@ -950,7 +981,7 @@ and `IoLoop::post` catch `(...)` and so contain every exception type.
 | Closing drops, `drain` waits | **Seal, drain, close, in `teardown`** | core-cpp's strands drop queued work when closed, so that a strand can be destroyed from one of its own tasks. A backend whose queued work must run seals first, so that nothing arriving after the drain is queued only to be dropped, and drains before it closes. |
 | No `std::future` / return value | **Fire-and-forget only** | Executors schedule side-effect tasks. Callers that need results use shared state or futures externally. |
 | No `std::executor` conformance | **Custom interface, not `std::executor`** | C++26 `std::executor` is not yet widely available. This is a minimal in-house abstraction. |
-| `QtExecutor` via `invokeMethod`, not a `QObject` subclass | **Near-stateless free-standing `IExecutor`, target configurable via ctor** | Uses `QMetaObject::invokeMethod(context, fn, Qt::QueuedConnection)`, so callers need no custom `QObject`, event type, or slot — they only optionally supply a `QObject*` to pick the target thread. Defaults to `QCoreApplication::instance()`, the GUI thread most callers want. Keeps the type a drop-in `IExecutor` holding a context pointer and a lifetime token, with Qt's event loop as the sole dispatcher. |
+| `QtExecutor` via `invokeMethod`, not a `QObject` subclass | **Near-stateless free-standing `IExecutor`, target configurable via ctor** | Uses `QMetaObject::invokeMethod(context, fn, Qt::QueuedConnection)`, so callers need no custom `QObject`, event type, or slot — they only optionally supply a `QObject*` to pick the target thread. Defaults to `QCoreApplication::instance()`, the GUI thread most callers want. Keeps the type a drop-in `IExecutor` holding one receiver `QObject` of its own, with Qt's event loop as the sole dispatcher; deleting the receiver is what drops, and destroys, the tasks still queued. |
 | `QtExecutor` in a separate `morph::qt` header | **Isolate the Qt dependency** | The core executor family (`executor.hpp`, `strand.hpp`) stays Qt-free; only the GUI/bridge layer includes `qt/qt_executor.hpp`. Backends depend on `IExecutor`, never on Qt. |
 
 ## Limitations
