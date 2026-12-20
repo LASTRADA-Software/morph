@@ -41,6 +41,7 @@
 #include "lims/posting/ledger_port.hpp"
 #include "testkit/backend_rig.hpp"
 #include "testkit/db_fixture.hpp"
+#include "testkit/server_log.hpp"
 
 using lims::test::at;
 using lims::test::litres;
@@ -48,8 +49,10 @@ using lims::test::millilitres;
 using lims::test::ScopedPrincipal;
 using morph::ladder::ScopedClockOverride;
 using morph::ladder::testkit::DbFixture;
+using morph::ladder::testkit::failureOf;
 using morph::ladder::testkit::Mode;
 using morph::ladder::testkit::ServerConnection;
+using morph::ladder::testkit::ServerLog;
 using morph::math::DecimalPlaces;
 using morph::math::Denominator;
 using morph::math::Numerator;
@@ -618,8 +621,10 @@ TEST_CASE("Hypothesis 1: what a receipt in one shared transaction gives up", "[l
 
     // Authorization, first. With no role anywhere the edge's role table refuses the dispatched receipt's first call
     // before the ledger's rule can run; with the role at another company only, the edge lets the calls through and the
-    // ledger's own rule at this company refuses RecordPosting. The refusals cross the dispatch as messages, so each is
-    // matched by what it says. The shared receipt is refused by neither: inventory writes the entry itself.
+    // ledger's own rule at this company refuses RecordPosting. The ledger's rule is a refusal and reaches the stock
+    // keeper with its text. The edge's refusal answers the server's own call, not the stock keeper's, so the stock
+    // keeper reads a reference and the server's log holds the text. The shared receipt is refused by neither:
+    // inventory writes the entry itself.
     std::int64_t lotNumber = 1200;
     for (auto const& [role, refusal] :
          {std::pair{lims::test::PostingRole::Withheld, std::string_view{"unauthorized"}},
@@ -631,7 +636,13 @@ TEST_CASE("Hypothesis 1: what a receipt in one shared transaction gives up", "[l
                                {Delivered{"MK-" + std::to_string(++lotNumber), litres(500), lims::StockUnit::litre}});
         };
         if (dispatched) {
-            CHECK_THROWS_WITH(receiveHalfLitre(), Catch::Matchers::ContainsSubstring(std::string{refusal}));
+            ServerLog const serverLog;
+            auto const failure = failureOf(receiveHalfLitre);
+            if (role == lims::test::PostingRole::Withheld) {
+                CHECK(serverLog.redacted(failure, refusal));
+            } else {
+                CHECK_THAT(failure, Catch::Matchers::ContainsSubstring(std::string{refusal}));
+            }
             CHECK(entryCount() == entriesBefore);
             CHECK(lotCount() == 0);
         } else {

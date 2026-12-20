@@ -317,7 +317,11 @@ TEST_CASE("morph::backend::SimulatedRemoteBackend: empty err message surfaces as
     ::morph::exec::ThreadPoolExecutor pool{2};
     morph::exec::MainThreadExecutor cb;
     auto& env = emptyThrowEnv();
-    auto server = std::make_shared<::morph::backend::RemoteServer>(pool, env.dispatcher, env.registry);
+    // The server never sends a model's exception text, so the empty message comes from a host's wording of it.
+    ::morph::backend::ServerConfig config;
+    config.errorText = [](std::exception const& /*error*/, std::string_view /*reference*/) { return std::string{}; };
+    auto server =
+        std::make_shared<::morph::backend::RemoteServer>(pool, std::move(config), env.dispatcher, env.registry);
     ::morph::backend::SimulatedRemoteBackend backend{*server};
 
     auto mid = backend.registerModel("Cov_EmptyThrowModel", {});

@@ -21,19 +21,23 @@
 // against a real server rather than only unit-testing its policy.
 
 #include <Lightweight/DataMapper/DataMapper.hpp>
+#include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <exception>
 #include <memory>
 #include <morph/core/action_guard.hpp>
 #include <morph/core/backend.hpp>
 #include <morph/core/executor.hpp>
+#include <morph/core/logger.hpp>
 #include <morph/core/model.hpp>
 #include <morph/offline/offline_queue.hpp>
 #include <morph/session/session.hpp>
 #include <morph/session/session_auth.hpp>
 #include <morph/util/rational.hpp>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -295,10 +299,11 @@ TEST_CASE("OrgModel over the full backend-mode matrix: a supervisor sets a value
           morph::math::Rational{12345, morph::math::DecimalPlaces{2}});
 }
 
-// The server answers an exception from the authorizer with an error reply carrying its text. The authorizer's role
-// lookup is a lambda of its own, so a message only that lambda throws can only have come from authorize(): the model
-// reads roles through OrgModel::rolesAnywhere and never sees it. Mutation: authorize() catches the exception and
-// returns true (the request reaches the model, which refuses bob with its own message, and the check fails).
+// The server answers an exception from the authorizer with an error reply carrying a reference, and logs the text
+// under that reference. The authorizer's role lookup is a lambda of its own, so a message only that lambda throws can
+// only have come from authorize(): the model reads roles through OrgModel::rolesAnywhere and never sees it. Mutation:
+// authorize() catches the exception and returns true (the request reaches the model, which refuses bob with its own
+// reply, and nothing is logged under a reference with the lookup's text).
 TEST_CASE("A role lookup that throws inside authorize() fails the request cleanly and the server keeps serving",
           "[lims][matrix][org][roles][socket-only]") {
     lims::test::LabFixture fixture;
@@ -312,6 +317,14 @@ TEST_CASE("A role lookup that throws inside authorize() fails the request cleanl
             }
             return lims::OrgModel::rolesAnywhere(principal);
         });
+    std::mutex logMtx;
+    std::vector<std::string> logged;
+    morph::log::ScopedLoggerOverride const logCapture{
+        [&logMtx, &logged](morph::log::LogLevel /*level*/, std::string_view line) {
+            std::scoped_lock const lock{logMtx};
+            logged.emplace_back(line);
+        },
+        morph::log::LogLevel::debug};
     BackendRig rig{Mode::Socket, 2, authorizer};
     const morph::session::TokenIssuer issuer{std::string{kSecret}, morph::session::hmacSha256};
     rig.bridge(0).setDefaultSession(tokenContextFor(issuer, "bob"));
@@ -319,10 +332,25 @@ TEST_CASE("A role lookup that throws inside authorize() fails the request cleanl
 
     // bob's role-gated request makes the server run the lookup inside authorize().
     auto asBob = rig.client<lims::OrgModel>(0);
-    CHECK_THROWS_WITH(
-        awaitQt(asBob.execute(lims::AssignRole{
-            .principal = "bob", .role = lims::LimsRole::Analyst, .company = lims::test::seededCompany(), .site = {}})),
-        Catch::Matchers::ContainsSubstring("authorizer lookup failed for bob"));
+    std::string failure;
+    try {
+        static_cast<void>(awaitQt(asBob.execute(lims::AssignRole{.principal = "bob",
+                                                                 .role = lims::LimsRole::Analyst,
+                                                                 .company = lims::test::seededCompany(),
+                                                                 .site = {}})));
+    } catch (std::exception const& error) {
+        failure = error.what();
+    }
+    // The client reads a reference, never the lookup's text; the server's log holds the text under it.
+    REQUIRE(failure.starts_with("internal error (reference "));
+    CHECK_FALSE(failure.contains("lookup failed"));
+    std::string const reference = failure.substr(std::string_view{"internal error (reference "}.size(), 16);
+    {
+        std::scoped_lock const lock{logMtx};
+        CHECK(std::ranges::any_of(logged, [&reference](std::string const& line) {
+            return line.contains(reference) && line.contains("authorizer lookup failed for bob");
+        }));
+    }
 
     // The same connection and another one both keep being served.
     CHECK(awaitQt(asBob.execute(lims::ListCompanies{})).companies.size() == 1);

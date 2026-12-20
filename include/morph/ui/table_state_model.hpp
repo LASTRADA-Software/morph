@@ -436,11 +436,11 @@ public:
     /// envelope.
     /// @param request The keys.
     /// @return One head per key, in order.
-    /// @throws std::invalid_argument for more than `kMaxTableStateKeys` keys.
+    /// @throws model::detail::RequestError for more than `kMaxTableStateKeys` keys.
     ::core::async::Task<TableStateLoaded> execute(TableStateLoad request) {
         if (request.keys.size() > kMaxTableStateKeys) {
-            throw std::invalid_argument{"a table-state load names more than " + std::to_string(kMaxTableStateKeys) +
-                                        " keys"};
+            throw ::morph::model::detail::RequestError{"a table-state load names more than " +
+                                                       std::to_string(kMaxTableStateKeys) + " keys"};
         }
         TableStateLoaded reply;
         std::string const person = verifiedPerson();
@@ -491,7 +491,7 @@ public:
             co_return TableStateChunk{.revision = head.revision, .text = {}};
         }
         if (request.offset > head.size()) {
-            throw std::invalid_argument{"a table-state read starts past the document's end"};
+            throw ::morph::model::detail::RequestError{"a table-state read starts past the document's end"};
         }
         std::string text;
         std::string missing;
@@ -518,8 +518,8 @@ public:
     ::core::async::Task<TableStateSaved> execute(TableStateSave request) {
         checkKey(request.key);
         if (request.text.size() > _options.partBytes) {
-            throw std::invalid_argument{"a table-state save part is longer than " +
-                                        std::to_string(_options.partBytes) + " bytes"};
+            throw ::morph::model::detail::RequestError{"a table-state save part is longer than " +
+                                                       std::to_string(_options.partBytes) + " bytes"};
         }
         std::string const person = signedInPerson();
         if (request.key.part == kSharedPart) {
@@ -530,15 +530,15 @@ public:
         }
         if (request.upload.empty()) {
             if (request.offset != 0 || !request.last) {
-                throw std::invalid_argument{"a table-state save in parts names its upload"};
+                throw ::morph::model::detail::RequestError{"a table-state save in parts names its upload"};
             }
             auto const lease = co_await _shared->locks.lock(lockName(person, request.key));
             co_return TableStateSaved{
                 .result = co_await commit(person, request.key, std::move(request.expected), std::move(request.text))};
         }
         if (request.upload.size() > kMaxTableStateNameBytes) {
-            throw std::invalid_argument{"a table-state upload id is at most " +
-                                        std::to_string(kMaxTableStateNameBytes) + " bytes"};
+            throw ::morph::model::detail::RequestError{"a table-state upload id is at most " +
+                                                       std::to_string(kMaxTableStateNameBytes) + " bytes"};
         }
         std::optional<std::string> whole;
         bool busy = false;
@@ -563,12 +563,12 @@ public:
     /// @brief Forgets the caller's document.
     /// @param request The key.
     /// @return Whether a document was stored.
-    /// @throws std::invalid_argument for the `shared` part, which only `publish` writes.
+    /// @throws model::detail::RequestError for the `shared` part, which only `publish` writes.
     ::core::async::Task<TableStateRemoved> execute(TableStateRemove request) {
         checkKey(request.key);
         std::string const person = signedInPerson();
         if (request.key.part == kSharedPart) {
-            throw std::invalid_argument{"the shared views are written by publish"};
+            throw ::morph::model::detail::RequestError{"the shared views are written by publish"};
         }
         auto const lease = co_await _shared->locks.lock(lockName(person, request.key));
         co_await cleanUp(person, request.key);
@@ -600,17 +600,17 @@ public:
     /// @return `Saved` with the new revision; `Conflict` with the current one when `expected` does not hold;
     ///         `Refused` for a default, which the shared views do not have, an operation that does not apply, or a
     ///         stored document that does not read.
-    /// @throws std::invalid_argument for a key of another part or an operation that does not read;
-    ///         std::runtime_error for a caller with no verified person.
+    /// @throws model::detail::RequestError for a key of another part, an operation that does not read, or a caller
+    ///         with no verified person.
     ::core::async::Task<TableStateSaved> execute(TableStatePublish request) {
         checkKey(request.key);
         if (request.key.part != kSharedPart) {
-            throw std::invalid_argument{"a table-state publish names the part `shared`"};
+            throw ::morph::model::detail::RequestError{"a table-state publish names the part `shared`"};
         }
         static_cast<void>(signedInPerson());
         auto const operation = table::readViewOperation(request.operation);
         if (!operation) {
-            throw std::invalid_argument{operation.error().message};
+            throw ::morph::model::detail::RequestError{operation.error().message};
         }
         auto const refuse = [](std::string revision, std::string reason) {
             return TableStateSaved{.result = table::SaveResult{.outcome = table::SaveOutcome::Refused,
@@ -678,7 +678,7 @@ private:
 
     /// @brief The verified principal, for a call that writes.
     /// @return It.
-    /// @throws std::runtime_error when the server verified nobody.
+    /// @throws model::detail::RequestError when the server verified nobody.
     [[nodiscard]] static std::string signedInPerson();
 
     /// @brief What is wrong with a key: a member out of bounds (`model` is 0 to 256 bytes, the others 1 to 256), or
@@ -707,7 +707,8 @@ private:
     /// @param person  The caller.
     /// @param request The part.
     /// @return The whole text at the last part; nothing before it.
-    /// @throws std::invalid_argument for a part that does not continue its upload, or that takes it past the quota;
+    /// @throws model::detail::RequestError for a part that does not continue its upload, or that takes it past the
+    /// quota;
     ///         detail::UploadsBusy for a first part while the person has `kMaxTableStateUploads` open.
     [[nodiscard]] std::optional<std::string> takePart(std::string const& person, TableStateSave& request);
 
@@ -896,7 +897,8 @@ private:
     ::core::async::Task<table::SaveResult> commit(std::string person, table::TableStateKey key, std::string expected,
                                                   std::string text) {
         if (auto const error = glz::validate_json(text)) {
-            throw std::invalid_argument{"a table's state is JSON text: " + glz::format_error(error, text)};
+            throw ::morph::model::detail::RequestError{"a table's state is JSON text: " +
+                                                       glz::format_error(error, text)};
         }
         co_await cleanUp(person, key);
         Head const head = co_await readHead(person, key);

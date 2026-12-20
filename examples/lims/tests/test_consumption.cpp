@@ -38,6 +38,7 @@
 #include "lims/lab/models/sample_model.hpp"
 #include "lims/ledger/models/ledger_model.hpp"
 #include "testkit/backend_rig.hpp"
+#include "testkit/server_log.hpp"
 
 using lims::test::at;
 using lims::test::litres;
@@ -45,7 +46,9 @@ using lims::test::millilitres;
 using lims::test::ScopedPrincipal;
 using morph::ladder::ScopedClockOverride;
 using morph::ladder::testkit::BackendRig;
+using morph::ladder::testkit::failureOf;
 using morph::ladder::testkit::Mode;
+using morph::ladder::testkit::ServerLog;
 using morph::math::DecimalPlaces;
 using morph::math::Denominator;
 using morph::math::Numerator;
@@ -455,8 +458,10 @@ TEST_CASE("consumption: a dispatched cost posting that failed is posted when the
         }
     });
     if (mode == lims::PostingMode::Dispatched) {
-        CHECK_THROWS_WITH(lims::test::relayLabEvents(),
-                          Catch::Matchers::ContainsSubstring("server stopped between the consumption"));
+        // The relay reads a reference to the failure; the server's log holds its text under that reference.
+        ServerLog const serverLog;
+        CHECK(serverLog.redacted(failureOf([] { return lims::test::relayLabEvents(); }),
+                                 "server stopped between the consumption"));
         // The consumption committed; its cost is owed and the outbox still holds the event.
         CHECK(onHand().at("L-EARLY") == milli(15));
         CHECK(entries().empty());
@@ -490,8 +495,11 @@ TEST_CASE("consumption: a redelivery after a change of account codes records the
             throw std::runtime_error{"server stopped between the ledger's entry and its storage"};
         }
     });
-    CHECK_THROWS_WITH(lims::test::relayLabEvents(),
-                      Catch::Matchers::ContainsSubstring("server stopped between the ledger's entry"));
+    {
+        ServerLog const serverLog;
+        CHECK(serverLog.redacted(failureOf([] { return lims::test::relayLabEvents(); }),
+                                 "server stopped between the ledger's entry"));
+    }
     // The ledger holds the entry; the consumption does not refer to it yet.
     REQUIRE(entries().size() == 1);
     REQUIRE(consumedEntries().size() == 1);

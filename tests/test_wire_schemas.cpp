@@ -594,9 +594,13 @@ TEST_CASE("SimulatedRemoteBackend::fetchActionSchemas substitutes \"malformed re
     // RM13: fetchActionSchemas's `reply.message.empty() ? "malformed reply" :
     // reply.message` fallback. Every prior failure test's server-side err
     // carried a real message (e.g. "unauthorized"); this one is empty.
+    // The server never sends the authoriser's exception text, so the empty message comes from a host's wording of
+    // it.
     morph::exec::ThreadPoolExecutor pool{2};
     auto authz = std::make_shared<WireSchemasEmptyMessageAuthorizer>();
-    auto server = std::make_shared<RemoteServer>(pool, authz);
+    morph::backend::ServerConfig config;
+    config.errorText = [](std::exception const& /*error*/, std::string_view /*reference*/) { return std::string{}; };
+    auto server = std::make_shared<RemoteServer>(pool, authz, std::move(config));
     morph::backend::SimulatedRemoteBackend backend{*server};
 
     REQUIRE_THROWS_MATCHES(backend.fetchActionSchemas("WireSchemas_Ledger"), std::runtime_error,

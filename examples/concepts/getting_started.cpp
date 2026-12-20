@@ -30,6 +30,7 @@
 #include <exception>
 #include <map>
 #include <memory>
+#include <morph/core/action_refusal.hpp>
 #include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
@@ -91,9 +92,12 @@ public:
         const auto found = _pastes.find(action.id);
         if (found == _pastes.end()) {
             // Domain failures are thrown. morph captures the exception and
-            // delivers it to .onError() on the caller's executor; over a
-            // socket, what() travels back in the error envelope.
-            throw std::runtime_error{"no such paste: " + action.id};
+            // delivers it to .onError() on the caller's executor. A failure the
+            // caller is meant to read is an ActionRefusal: its code, arguments
+            // and text cross the wire, where any other exception's text stays
+            // on the server and the caller reads only a reference to it.
+            throw morph::model::ActionRefusal{
+                "paste.not_found", {{.name = "id", .value = action.id}}, "no such paste: " + action.id};
         }
         return found->second;
     }
@@ -196,7 +200,7 @@ TEST_CASE("getting started: the same call site works in-process and over the wir
     CHECK(view.syntax == "text");
 
     // ── a domain failure ───────────────────────────────────────────────────
-    // The model threw; the message survives both deployments unchanged.
+    // The model refused; the refusal's text survives both deployments unchanged.
     std::string errorText;
     bool failed = false;
     pastes.execute(GsGetPaste{.id = "nope"})

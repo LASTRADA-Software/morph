@@ -39,6 +39,7 @@ and react to backend changes.
 - [Error types](#error-types)
 - [`LocalBackend` — in-process execution](#localbackend--in-process-execution)
 - [`RemoteServer` — server-side message handler](#remoteserver--server-side-message-handler)
+  - [What an `err` reply's text holds](#what-an-err-replys-text-holds)
   - [Per-model execute ordering](#per-model-execute-ordering)
 - [Server-side observability](#server-side-observability)
 - [Serving action schemas](#serving-action-schemas)
@@ -707,7 +708,8 @@ action on the model's strand. Admission, in order:
    rewritten) `env.session`, calls `dispatch(modelType, actionType, *holder,
    body)` on the server's dispatcher, and replies `ok` with the serialised
    result. Any `std::exception` thrown by the dispatch is caught on the strand
-   and returned as `err exc.what()` with the `callId`. The task holds the
+   and returned as an `err` with the `callId`, its text as
+   [What an `err` reply's text holds](#what-an-err-replys-text-holds) says. The task holds the
    server (`shared_from_this()`) and the model's holder, so neither can go
    before the reply is delivered; it reads the dispatcher via
    `self->_dispatcher`, never a bare reference capture.
@@ -797,6 +799,7 @@ changes it.
 | `clock` | the system clock | The server's "now", read by [time-derived fan-out](#time-derived-fan-out). A test supplies one it advances by hand. |
 | `clockRecheck` | `1 s` | The longest the server sleeps before reading `clock` again; see [time-derived fan-out](#time-derived-fan-out). Not positive is refused by the constructor. |
 | `tableWork` | null (the worker pool) | Where a table's reply is built ([table.md, "A model's tables"](../table/table.md#a-models-tables)): a `Table.<id>` action runs its table's function on the model's strand and pins the source's snapshot there, then sorts, filters and pages on this executor, and resumes on the strand with the page. The server installs a `table::TableRuntimeScope` naming it around every dispatch, beside the session's. |
+| `errorText` | null (the default text) | `std::function<std::string(std::exception const&, std::string_view reference)>`: the text of the `err` reply for an exception the framework did not raise itself. See [What an `err` reply's text holds](#what-an-err-replys-text-holds). |
 
 ```cpp
 using LogProvider = std::function<std::shared_ptr<morph::journal::IActionLog>(
@@ -825,6 +828,29 @@ emits `executeLatencyMs`/`executeErrors` and calls `beginSpan`/`endSpan` around
 the `ActionDispatcher::dispatch` call. All are no-ops unless a sink is installed
 via `morph::observe::setMetricSink`/`setTraceSink` — see
 [observability.md](observability.md).
+
+### What an `err` reply's text holds
+
+When answering a call throws, the server's reply is decided by what was thrown, and one rule owns it
+(`RemoteServer::failureReply`), whichever of its three catches caught it: the server strand's (any envelope kind,
+including an execute's admission steps and an envelope service), `executeWithOrigin`'s, and the model strand's finish.
+
+- An `ActionRefusal` is sent with its code and arguments beside its message
+  ([wire.md, "A refused action's `refusal`"](wire.md#a-refused-actions-refusal)).
+- The framework's own errors about the request keep their text: `morph::model::detail::RequestError` (an
+  unregistered model type or action, a control request without its type id, or a request the framework's own
+  preferences, table-state and custom-screens models refuse), `ParseError` (a body that does not decode) and
+  `ValidationError` (an action its validator refused).
+- Any other `std::exception` — a model's, an authoriser's, a model constructor's, a service's — is never sent as it
+  is. The server draws a fresh 16-hex-digit reference, logs `[RemoteServer] error reference <reference>: <what()>`
+  at error level, and sends `ServerConfig::errorText(exc, reference)` or, without one,
+  `internal error (reference <reference>)` — `action executed but was not recorded (reference <reference>)` for an
+  `ActionRecordingError`, so a client still learns that its action ran. An `errorText` that throws is logged, and the
+  default is sent.
+- Anything else is sent as `unknown exception`.
+
+References are unique per server and are not derived from the call, the principal or the time, so one reference
+tells a client nothing about another. Measured by `tests/test_remote_error_text.cpp`.
 
 ### Per-model execute ordering
 
@@ -966,8 +992,10 @@ ships; it answers `ui-hello`, `ui-catalog` and `ui-fetch`.
     asserts it): it is read where fan-out runs, on the strand, and the map
     has no lock. It is `false` for `0`, an unknown `cid` or a closed one.
 - **Synchronous, on the server strand.** `handle` returns the encoded reply and
-  must not block. A throw becomes an `err` reply carrying its message, through
-  the same catch every other kind uses.
+  must not block. A throw becomes an `err` reply through the same catch every
+  other kind uses, its text redacted as
+  [What an `err` reply's text holds](#what-an-err-replys-text-holds) says; a
+  refusal the client should read is returned as an `err`, not thrown.
 - **Not shut down.** Like `deregister` and the read kinds, a service's kinds
   still flow after `beginShutdown()`; only `register`, `attach` and `execute`
   are refused early.
@@ -2404,7 +2432,7 @@ are:
 | `register` with an unregistered `typeId` | N/A — the local factory closure constructs the instance directly; there is no registry lookup and no type-id failure. | `ModelRegistryFactory::create(typeId)` fails → the catch in `dispatchEnvelope` replies `err "unknown model type: <typeId>"`. Remote registration therefore requires the model to have been macro-registered with `BRIDGE_REGISTER_MODEL`. `SimulatedRemoteBackend::registerModelWithContext` turns that `err` into a thrown `std::runtime_error("register failed: unknown model type: <typeId>")`. |
 | `register` with an empty `typeId` | N/A | `err "register requires a typeId"`. |
 | `execute` against an unknown model id | Completion resolves with an **untyped** `std::runtime_error("model not found: id=<n>")`. | `err "model not found"` (bare, no id); `SimulatedRemoteBackend` surfaces it as a thrown/`onError` `std::runtime_error("model not found")`. |
-| Action handler throws | Caught on the strand; completion resolves with the thrown exception. | Caught on the strand; `err exc.what()` reply, which the client re-throws into the completion. |
+| Action handler throws | Caught on the strand; completion resolves with the thrown exception. | Caught on the strand; the `err` reply's text is the one [What an `err` reply's text holds](#what-an-err-replys-text-holds) gives, which the client re-throws into the completion as a `std::runtime_error` (an `ActionRefusal` for a refusal). |
 | Envelope fails to decode | N/A | `err <decode exception message>` (no `callId` echoed — it couldn't be parsed). |
 | Unrecognised `kind` | N/A | `err "unknown envelope kind: <kind>"`. |
 
@@ -2625,6 +2653,7 @@ server: each call is a loop task, so the loop serialises them.
 | `clockRecheck` | `std::chrono::milliseconds`, default `1 s`: the longest sleep before `clock` is read again; not positive throws `std::invalid_argument`. |
 | `tableWork` | `std::shared_ptr<morph::exec::IExecutor>`, default null (the server's worker pool): where a `Table.<id>` reply is built, off the model's strand. |
 | `views` | `morph::table::ViewCacheOptions`, default `maxBytes` 64 MiB and no `onCompute`: the bound of the server's one view cache across its tables, and a hook called on the thread that computes a view. |
+| `errorText` | `std::function<std::string(std::exception const&, std::string_view)>`, default null: the `err` text for an exception the framework did not raise itself, given the reference it was logged under. See [What an `err` reply's text holds](#what-an-err-replys-text-holds). |
 
 ### `SimulatedRemoteBackend`
 

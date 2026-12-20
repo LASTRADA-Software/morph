@@ -385,10 +385,11 @@ void runThrowingHookStrandsNothing(ThrowingHook hook) {
     WaitReply replyB;
     server->handle(morph::wire::encode(reqB), std::ref(replyB));
 
-    // A's hook throws; dispatchEnvelope's catch turns it into an `err`...
+    // A's hook throws; dispatchEnvelope's catch turns it into an `err`, its text redacted...
     REQUIRE(replyA.await());
     CHECK(replyA.env.kind == "err");
-    CHECK(replyA.env.message == std::string{ArmedThrowingAuthorizer::kThrowMessage});
+    CHECK(replyA.env.message.starts_with("internal error (reference "));
+    CHECK_FALSE(replyA.env.message.contains(ArmedThrowingAuthorizer::kThrowMessage));
 
     // ...and B, behind it on the same model, still runs, on a counter A never
     // touched.

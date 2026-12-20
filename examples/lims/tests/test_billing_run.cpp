@@ -32,11 +32,14 @@
 #include "lims/billing/models/invoice_model.hpp"
 #include "testkit/backend_rig.hpp"
 #include "testkit/pump.hpp"
+#include "testkit/server_log.hpp"
 
 using lims::test::ScopedPrincipal;
 using morph::ladder::ScopedClockOverride;
 using morph::ladder::testkit::awaitQt;
+using morph::ladder::testkit::failureOf;
 using morph::ladder::testkit::Mode;
+using morph::ladder::testkit::ServerLog;
 using morph::math::DecimalPlaces;
 using morph::math::Rational;
 
@@ -313,7 +316,9 @@ TEST_CASE("Hypothesis 4: a run interrupted mid-way resumes and drafts each clien
     {
         ScheduleServer server;
         lims::app::BillingScheduler scheduler{server.client, batchOf(50)};
-        CHECK_THROWS_WITH(scheduler.tick(), Catch::Matchers::ContainsSubstring("server stopped"));
+        // The scheduler reads a reference to the failure; the server's log holds its text under that reference.
+        ServerLog const serverLog;
+        CHECK(serverLog.redacted(failureOf([&] { return scheduler.tick(); }), "server stopped"));
     }
     REQUIRE(runs().size() == 1U);
     CHECK(runs().front().state == lims::BillingRunState::Running);

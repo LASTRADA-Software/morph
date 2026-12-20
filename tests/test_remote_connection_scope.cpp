@@ -1826,12 +1826,12 @@ TEST_CASE(
     server->handle(morph::wire::encode(req), std::ref(reply));
 
     // The action throws immediately, well before the 500ms budget -- if this
-    // reply is "err" with the action's own message (not "timeout"), the
-    // catch block's cancel() ran and prevented the timeout from firing a
-    // second, stale reply later.
+    // reply is "err" for the action's own exception (its redacted text, not
+    // "timeout"), the catch block's cancel() ran and prevented the timeout
+    // from firing a second, stale reply later.
     REQUIRE(reply.await(std::chrono::milliseconds{2000}));
     REQUIRE(reply.env.kind == "err");
-    REQUIRE(reply.env.message == "square failed");
+    REQUIRE(reply.env.message.starts_with("internal error (reference "));
 
     // Waiting past the configured timeout confirms it was actually
     // cancelled, not merely that this reply beat it to the punch: a second,
