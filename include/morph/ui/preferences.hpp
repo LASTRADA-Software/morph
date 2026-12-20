@@ -229,7 +229,8 @@ public:
         checkName(request.scope, "scope");
         checkUnreserved(request.app, request.scope);
         if (request.points.size() > kMaxPrefPoints) {
-            throw std::invalid_argument{"a load names more than " + std::to_string(kMaxPrefPoints) + " points"};
+            throw ::morph::model::detail::RequestError{"a load names more than " + std::to_string(kMaxPrefPoints) +
+                                                       " points"};
         }
         for (std::string const& point : request.points) {
             checkName(point, "point");
@@ -256,11 +257,11 @@ public:
     ::core::async::Task<PrefStored> execute(PrefSet request) {
         PrefKey const key = keyOf(request.app, request.scope, request.point);
         if (request.value.size() > _options.maxValueBytes) {
-            throw std::invalid_argument{"a preference is longer than " + std::to_string(_options.maxValueBytes) +
-                                        " bytes"};
+            throw ::morph::model::detail::RequestError{"a preference is longer than " +
+                                                       std::to_string(_options.maxValueBytes) + " bytes"};
         }
         if (auto const parsed = parseJson(request.value); !parsed) {
-            throw std::invalid_argument{"a preference is JSON text: " + parsed.error()};
+            throw ::morph::model::detail::RequestError{"a preference is JSON text: " + parsed.error()};
         }
         bool const stored = co_await _store->set(key, std::move(request.value));
         co_return PrefStored{.stored = stored};
@@ -297,7 +298,7 @@ private:
         checkUnreserved(app, scope);
         std::string person = verifiedPerson();
         if (person.empty()) {
-            throw std::runtime_error{"preferences are stored for a signed-in person"};
+            throw ::morph::model::detail::RequestError{"preferences are stored for a signed-in person"};
         }
         return PrefKey{.person = std::move(person), .app = app, .scope = scope, .point = point};
     }
@@ -307,8 +308,8 @@ private:
     /// @param what What it names, for the refusal.
     static void checkName(std::string const& name, std::string_view what) {
         if (name.empty() || name.size() > kMaxPrefNameBytes) {
-            throw std::invalid_argument{"a preference's `" + std::string{what} + "` is 1 to " +
-                                        std::to_string(kMaxPrefNameBytes) + " bytes"};
+            throw ::morph::model::detail::RequestError{"a preference's `" + std::string{what} + "` is 1 to " +
+                                                       std::to_string(kMaxPrefNameBytes) + " bytes"};
         }
     }
 
@@ -318,10 +319,10 @@ private:
     /// @param scope The scope.
     static void checkUnreserved(std::string const& app, std::string const& scope) {
         if (app == kTableStateModel) {
-            throw std::invalid_argument{"`" + app + "` is kept for table state"};
+            throw ::morph::model::detail::RequestError{"`" + app + "` is kept for table state"};
         }
         if (scope.starts_with(kTableStateScopePrefix)) {
-            throw std::invalid_argument{"`" + scope + "` is kept for table state"};
+            throw ::morph::model::detail::RequestError{"`" + scope + "` is kept for table state"};
         }
     }
 

@@ -135,7 +135,7 @@ TEST_CASE("refusal: any other exception answers an err with no refusal, and the 
     auto const server = std::make_shared<morph::backend::RemoteServer>(pool);
     auto const reply = serverReply(*server, "T_RefusalBreak", "{}");
     CHECK(reply.kind == "err");
-    CHECK(reply.message == "broken");
+    CHECK(reply.message.starts_with("internal error (reference "));
     CHECK_FALSE(reply.refusal.has_value());
     CHECK(morph::wire::encode(reply).find("refusal") == std::string::npos);
 }

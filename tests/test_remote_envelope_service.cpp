@@ -141,11 +141,12 @@ TEST_CASE("RemoteServer: a service answers the kinds it serves", "[remote][servi
         REQUIRE(reply.message == "unauthorized");
     }
 
-    SECTION("a throw becomes an err reply") {
+    SECTION("a throw becomes an err reply, its text redacted") {
         Envelope const reply = decode(server->handleInline(encode(request("echo-throw", 10))));
         REQUIRE(reply.kind == "err");
         REQUIRE(reply.callId == 10U);
-        REQUIRE(reply.message == "echo refused");
+        REQUIRE(reply.message.starts_with("internal error (reference "));
+        REQUIRE_FALSE(reply.message.contains("echo refused"));
     }
 
     SECTION("a built-in kind is never handed to a service") {

@@ -687,6 +687,32 @@ what actually decides whether that targeting is allowed. A deployer relying on
 id opacity *instead of* an ownership-enforcing authorizer has not closed the
 cross-tenant gap, only made it more expensive to find.
 
+## What an error reply reveals
+
+An exception's text is written for whoever reads the server's log: a database driver's message names a table or
+quotes a statement, a file error names a path, an internal error names an id. The client on the other side of a
+`RemoteServer` is outside that trust boundary, so:
+
+- **An exception's text never crosses to the client unless the framework raised it about the request.** A
+  `RemoteServer` sends the text of an `ActionRefusal` (the application's answer, worded for the client) and of its own
+  errors about the request — an unregistered model type or action, a body that does not decode, an action its
+  validator refused, a request the framework's own preferences, table-state or custom-screens model refuses — and
+  nothing else as it is.
+- **Every other exception is redacted, and logged in full under a reference the reply carries.** The model's, an
+  authoriser's, a model constructor's or an envelope service's exception is answered `internal error (reference
+  <reference>)` by default; the server logs `[RemoteServer] error reference <reference>: <what()>` at error level
+  first, so the reference a user reports finds the full text.
+- **A host words the redacted text itself through `ServerConfig::errorText`**, which receives the exception and its
+  reference. Whatever it returns is sent, so a host that returns `what()` has chosen to publish it. A throw out of it
+  is logged and the default is sent.
+- **References tell a client nothing.** They are drawn from a keyed permutation of a per-server counter, as model ids
+  are ([Opaque model ids](#opaque-model-ids)): unique per server, and not derived from the call, the principal or the
+  time.
+
+The rule is enforced in one place, `RemoteServer::failureReply`, for every catch the server has; see
+[backend.md, "What an `err` reply's text holds"](core/backend.md#what-an-err-replys-text-holds). An `ActionRefusal`
+is how an application tells a user why an action was refused ([ui/refusals.md](ui/refusals.md)); an exception is not.
+
 ## The default is fail-open — change it in production
 
 `RemoteServer`'s ordinary constructor defaults to `allowAllAuthorizer()`, and the
@@ -912,6 +938,14 @@ two successive registers return non-adjacent ids, a 2000-round register churn
 produces zero collisions, and a returned id still round-trips through
 `execute`/`deregister` (the only contract ids ever guaranteed — no test
 asserts a literal id value).
+
+`tests/test_remote_error_text.cpp` covers what an error reply reveals: a model's
+`std::runtime_error{"secret"}` reaches a client over `SimulatedRemoteBackend`
+without `secret` and with a reference the server logged beside it; an
+authoriser's throw and a model constructor's are redacted the same way; two
+failures carry different references; an `ActionRefusal`, an unknown action and
+a body that does not decode keep their text; a host's `errorText` is used, and
+one that throws falls back to the default.
 
 The **test TLS material** in `tests/certs/` (`server.crt`/`server.key` and
 `mitm.crt`/`mitm.key`, used only by `tests/qt/test_qt_websocket.cpp`) is a pair

@@ -646,6 +646,16 @@ struct ParseError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+/// @brief Thrown when the framework refuses a request on its own terms: a model type or action that is not
+///        registered, a control request without the type id it needs, or a request one of the framework's own
+///        models (preferences, table state, custom screens) refuses, such as one past a bound or without a person.
+///
+/// Its text is the framework's own and names only what the request named, so `RemoteServer` sends it to the client
+/// as it is, where the text of an exception it did not raise itself is redacted (`ServerConfig::errorText`).
+struct RequestError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 /// @brief Write options for an action's/result's own JSON body: identical to
 ///        `morph::wire::detail::EscapingWriteOpts`, applied one layer down.
 ///
@@ -1148,7 +1158,7 @@ public:
             // The concatenation here is the one string cost left, and it is on
             // the error path only: a dispatch that is about to throw can pay
             // for its own diagnostic.
-            throw std::runtime_error("unknown action: " + std::string{modelId} + "/" + std::string{actionId});
+            throw RequestError("unknown action: " + std::string{modelId} + "/" + std::string{actionId});
         }
         return iter->second.runner(holder, payload);
     }
@@ -1170,7 +1180,7 @@ public:
         detail::noteRegistryRead(this == &defaultDispatcher());
         auto iter = _actions.find(detail::PairKeyView{modelId, actionId});
         if (iter == _actions.end()) {
-            throw std::runtime_error("unknown action: " + std::string{modelId} + "/" + std::string{actionId});
+            throw RequestError("unknown action: " + std::string{modelId} + "/" + std::string{actionId});
         }
         return iter->second.evaluator(payload);
     }
@@ -1198,7 +1208,7 @@ public:
             detail::noteRegistryRead(this == &defaultDispatcher());
             auto iter = _actions.find(detail::PairKeyView{modelId, actionId});
             if (iter == _actions.end()) {
-                throw std::runtime_error("unknown action: " + std::string{modelId} + "/" + std::string{actionId});
+                throw RequestError("unknown action: " + std::string{modelId} + "/" + std::string{actionId});
             }
             entry = &iter->second;
         } catch (...) {
@@ -1561,7 +1571,7 @@ public:
         detail::noteRegistryRead(this == &defaultRegistry());
         auto iter = _factories.find(std::string{modelId});
         if (iter == _factories.end()) {
-            throw std::runtime_error("unknown model type: " + std::string{modelId});
+            throw RequestError("unknown model type: " + std::string{modelId});
         }
         auto holder = iter->second();
         holder->attachIdentity(std::string{primary});

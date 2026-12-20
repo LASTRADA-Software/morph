@@ -272,8 +272,9 @@ TEST_CASE("action guard: the server runner refuses before execute, and runs an u
     guard_test::resetCounters();
     RemoteRig rig;
     morph::bridge::BridgeHandler<guard_test::Account> account{rig.bridge, &rig.owner};
+    // The guard's own text stays on the server; the client reads a reference to it.
     CHECK_THROWS_WITH(morph::testing::awaitValueOn(rig.owner, account.execute(guard_test::Withdraw{.amount = 500})),
-                      Catch::Matchers::ContainsSubstring("over the limit"));
+                      Catch::Matchers::ContainsSubstring("internal error (reference "));
     CHECK(guard_test::gExecuted == 0);
     CHECK(morph::testing::awaitValueOn(rig.owner, account.execute(guard_test::Withdraw{.amount = 50})).value == -50);
     CHECK(morph::testing::awaitValueOn(rig.owner, account.execute(guard_test::Deposit{.amount = 500})).value == 500);
@@ -419,7 +420,7 @@ TEST_CASE("action guard: a Task handler is guarded on both paths, before the Tas
     morph::bridge::BridgeHandler<guard_test::AsyncAccount> remoteAccount{remote.bridge, &remote.owner};
     CHECK_THROWS_WITH(
         morph::testing::awaitValueOn(remote.owner, remoteAccount.execute(guard_test::Transfer{.amount = 500})),
-        Catch::Matchers::ContainsSubstring("over the limit"));
+        Catch::Matchers::ContainsSubstring("internal error (reference "));
     LocalRig local;
     morph::bridge::BridgeHandler<guard_test::AsyncAccount> localAccount{local.bridge, &local.owner};
     CHECK_THROWS_WITH(
@@ -492,8 +493,9 @@ TEST_CASE("action guard: the model form reads the instance the action is address
         morph::bridge::BridgeHandler<guard_test::Account> account{bridge, &owner};
         CHECK(morph::testing::awaitValueOn(owner, account.execute(guard_test::Spend{.amount = 3})).value == -3);
         static_cast<void>(morph::testing::awaitValueOn(owner, account.execute(guard_test::Freeze{})));
+        // Over the wire the guard's own text stays on the server; the client reads a reference to it.
         CHECK_THROWS_WITH(morph::testing::awaitValueOn(owner, account.execute(guard_test::Spend{.amount = 3})),
-                          Catch::Matchers::ContainsSubstring("frozen"));
+                          Catch::Matchers::ContainsSubstring(remote ? "internal error (reference " : "frozen"));
     }
     guard_test::Account direct;
     direct.active = false;

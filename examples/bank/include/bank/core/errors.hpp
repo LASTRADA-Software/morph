@@ -7,7 +7,8 @@
 /// Domain exceptions. A model's `execute(...)` throws one of these; morph
 /// captures it as a `std::exception_ptr` and delivers it to the caller's
 /// `.onError(...)` callback on the GUI executor. On a remote backend the
-/// `what()` string travels back in the error envelope.
+/// `what()` string stays in the server's log, and the client's error carries
+/// only a reference to it: none of these is an `ActionRefusal`.
 
 namespace bank {
 

@@ -9,7 +9,9 @@
 #include <core/async/StopToken.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <expected>
+#include <format>
 #include <functional>
 #include <iterator>
 #include <latch>
@@ -258,8 +260,9 @@ public:
     /// Runs on the server strand, so it must not block. The server has already
     /// stamped the verified principal onto `request.session` (the client's
     /// claim is never seen here); authorising the request is the service's,
-    /// through @p authorizer. A throw becomes an `err` reply carrying its
-    /// message.
+    /// through @p authorizer. A throw becomes an `err` reply whose text is
+    /// redacted as `ServerConfig::errorText` says; a refusal the client should
+    /// read is returned as an `err` reply, not thrown.
     /// @param request    The decoded envelope.
     /// @param authorizer The server's authoriser.
     /// @return The encoded reply envelope (`wire::encode`), addressed to
@@ -388,6 +391,21 @@ struct ServerConfig {
     /// A table's computed views (its sort and filter over one snapshot) are kept and read by every page, keyed
     /// fetch and watcher of the same sort and filter, until the rows or an order level change.
     ::morph::table::ViewCacheOptions views;
+
+    /// @brief The text of the `err` reply sent for an exception the framework did not raise itself: one thrown by a
+    ///        model, an authoriser, a model's constructor or an envelope service.
+    ///
+    /// Such a text is written for whoever reads the server's log, and may name a table, a path or an internal id,
+    /// so it never crosses to the client as it is. The server logs it in full under a fresh reference, then calls
+    /// this with the exception and that reference, and sends what it returns. Empty: `internal error (reference
+    /// <reference>)`, or `action executed but was not recorded (reference <reference>)` for an
+    /// `ActionRecordingError`. An `ActionRefusal`, and the framework's own errors about the request
+    /// (`morph::model::detail::RequestError`, `ParseError`, `ValidationError`), keep their text and are not passed
+    /// here.
+    ///
+    /// Runs on the thread that caught the exception, the server strand or a model's strand, so it must not block.
+    /// A throw out of it is logged, and the default text is sent instead.
+    std::function<std::string(std::exception const& error, std::string_view reference)> errorText;
 };
 
 /// @brief Server-side message handler that owns model instances and dispatches actions.
@@ -639,8 +657,8 @@ public:
             auto const callId = env.callId;
             try {
                 self->dispatchExecute(std::move(env), reply, 0, std::move(origin));
-            } catch (const std::exception& exc) {
-                reply(::morph::wire::encode(::morph::wire::makeErr(exc.what(), callId)));
+            } catch (...) {
+                reply(::morph::wire::encode(self->failureReply(std::current_exception(), callId)));
             }
         });
     }
@@ -1217,6 +1235,60 @@ private:
                 work(*self);
             }
         });
+    }
+
+    /// @brief The `err` envelope that answers @p callId for @p error.
+    ///
+    /// An `ActionRefusal` carries its code and arguments, and the framework's own errors about the request keep
+    /// their text. Any other exception is redacted (`redactedText`); one that is not a `std::exception` answers
+    /// `unknown exception`. Callable from the server strand and from model strands.
+    /// @param error  What was thrown; never null.
+    /// @param callId The call the reply answers.
+    /// @return The reply envelope.
+    [[nodiscard]] ::morph::wire::Envelope failureReply(std::exception_ptr const& error, std::uint64_t callId) {
+        try {
+            std::rethrow_exception(error);
+        } catch (::morph::model::ActionRefusal const& refusal) {
+            // The code and arguments travel beside the message, so the client words the refusal itself.
+            return ::morph::wire::makeRefusalErr(refusal, callId);
+        } catch (::morph::model::detail::RequestError const& exc) {
+            return ::morph::wire::makeErr(exc.what(), callId);
+        } catch (::morph::model::detail::ParseError const& exc) {
+            return ::morph::wire::makeErr(exc.what(), callId);
+        } catch (::morph::model::ValidationError const& exc) {
+            return ::morph::wire::makeErr(exc.what(), callId);
+        } catch (std::exception const& exc) {
+            return ::morph::wire::makeErr(redactedText(exc), callId);
+        } catch (...) {
+            return ::morph::wire::makeErr("unknown exception", callId);
+        }
+    }
+
+    /// @brief The text sent to the client for @p error, an exception the framework did not raise itself.
+    ///
+    /// Logs the full text under a fresh reference first, so the reference a client reports finds it. Then asks
+    /// `ServerConfig::errorText`, and falls back to the default text when there is none or it throws.
+    /// @param error The exception.
+    /// @return The text, which never holds `error.what()` unless the host's `errorText` put it there.
+    [[nodiscard]] std::string redactedText(std::exception const& error) {
+        std::string const reference =
+            std::format("{:016x}", _errorReferences.permute(_errorCount.fetch_add(1, std::memory_order_relaxed) + 1));
+        ::morph::log::logError("[RemoteServer] error reference {}: {}", reference, error.what());
+        if (_config.errorText) {
+            try {
+                return _config.errorText(error, reference);
+            } catch (std::exception const& thrown) {
+                ::morph::log::logError("[RemoteServer] errorText threw for reference {}: {}", reference,
+                                       thrown.what());
+            } catch (...) {
+                ::morph::log::logError("[RemoteServer] errorText threw for reference {}", reference);
+            }
+        }
+        // An action that ran but whose journal append failed must not read as one that did not run: a retry would
+        // run it twice.
+        bool const unrecorded = dynamic_cast<::morph::model::ActionRecordingError const*>(&error) != nullptr;
+        return std::format("{} (reference {})", unrecorded ? "action executed but was not recorded" : "internal error",
+                           reference);
     }
 
     /// @brief Runs reporter @p index on a fresh instance of its model and takes its answer back to the strand.
@@ -2525,7 +2597,7 @@ private:
                 MORPH_ZONE_TEXT(env.typeId);
                 ::morph::observe::detail::emitMetric(::morph::observe::Metric::registerCount, 1.0);
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("register requires a typeId");
+                    throw ::morph::model::detail::RequestError("register requires a typeId");
                 }
                 LimitPolicy const& limits = _config.limits;
                 // Cheap early rejection, so a server already at its cap does not
@@ -2599,7 +2671,7 @@ private:
                 reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, {}, mid.v)));
             } else if (env.kind == "attach") {
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("attach requires a typeId");
+                    throw ::morph::model::detail::RequestError("attach requires a typeId");
                 }
                 stampVerifiedPrincipal(env, cid);
                 if (!_authorizer->authorizeRegister(env.session, env.typeId)) {
@@ -2610,7 +2682,7 @@ private:
                 acquireSharedInstance(env, reply, cid, ::morph::exec::detail::ModelId{env.modelId});
             } else if (env.kind == "assign") {
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("assign requires a typeId");
+                    throw ::morph::model::detail::RequestError("assign requires a typeId");
                 }
                 // Mirrors "attach"'s gate: filing an instance into the shared
                 // directory -- whether by creating it (register) or by
@@ -2663,7 +2735,7 @@ private:
                 reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, {}, env.modelId)));
             } else if (env.kind == "instances") {
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("instances requires a typeId");
+                    throw ::morph::model::detail::RequestError("instances requires a typeId");
                 }
                 stampVerifiedPrincipal(env, cid);
                 // Enumeration is a read channel over the directory: gate it with
@@ -2678,7 +2750,7 @@ private:
                 handleInstances(env, reply);
             } else if (env.kind == "schemas") {
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("schemas requires a typeId");
+                    throw ::morph::model::detail::RequestError("schemas requires a typeId");
                 }
                 stampVerifiedPrincipal(env, cid);
                 // Gated exactly like `instances`, and for the same reason: a
@@ -2775,14 +2847,14 @@ private:
             } else {
                 reply(::morph::wire::encode(::morph::wire::makeErr("unknown envelope kind: " + env.kind, env.callId)));
             }
-        } catch (const std::exception& exc) {
+        } catch (...) {
             // Any throw from the branches above — including one out of
             // `dispatchExecute`'s `authorize`/`authenticate`/`authorizeInstance`/
             // `missingRequiredFields` steps, all reachable, non-`noexcept` code
             // — becomes this call's `err` reply. Nothing is held across it: a
             // later execute for the same model is simply the next task on this
             // strand.
-            reply(::morph::wire::encode(::morph::wire::makeErr(exc.what(), env.callId)));
+            reply(::morph::wire::encode(failureReply(std::current_exception(), env.callId)));
         }
     }
 
@@ -3175,19 +3247,7 @@ private:
             run.complete(::morph::wire::encode(::morph::wire::makeOk(run.env.callId, std::move(result))));
         } else {
             ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeErrors, 1.0, tags);
-            ::morph::wire::Envelope failure = ::morph::wire::makeErr("unknown exception", run.env.callId);
-            try {
-                std::rethrow_exception(error);
-            } catch (const ::morph::model::ActionRefusal& refusal) {
-                // The code and arguments travel beside the message, so the client words the refusal itself.
-                failure = ::morph::wire::makeRefusalErr(refusal, run.env.callId);
-            } catch (const std::exception& exc) {
-                failure = ::morph::wire::makeErr(exc.what(), run.env.callId);
-            } catch (...) {  // NOLINT(bugprone-empty-catch): the message stays "unknown exception"
-                // Keeps "unknown exception": the reply still goes out, so the
-                // caller's completion does not wait for its deadline.
-            }
-            run.complete(::morph::wire::encode(failure));
+            run.complete(::morph::wire::encode(self.failureReply(error, run.env.callId)));
         }
         run.holder->actionGate().leave();
     }
@@ -3217,6 +3277,11 @@ private:
     // What a table's action reads during a dispatch: `tableWork`, or the worker pool, the view cache, and the owner of
     // a `resolve`'s completion. Fixed at construction.
     ::morph::table::TableRuntime const _tableRuntime;
+    // Turns a count into the reference a redacted error reply carries: unique per server, and not guessable from
+    // another reference. Fixed at construction; `permute` reads it from any thread.
+    detail::OpaqueIdGenerator const _errorReferences;
+    // References handed out so far. Atomic: the server strand and model strands draw from it at once.
+    std::atomic<std::uint64_t> _errorCount{0};
 
     // ── Server-strand state: touched only in the server strand's tasks ──────
     // Every live instance, private and shared alike, plus the shared-instance

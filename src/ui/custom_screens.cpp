@@ -87,17 +87,18 @@ constexpr std::string_view kNoPerson = "custom screens are stored for a signed-i
     return std::nullopt;
 }
 
-/// @brief Throws `std::invalid_argument` with @p problem, if there is one.
+/// @brief Throws `RequestError` with @p problem, if there is one: the text names only what the request named, so a
+/// remote caller reads it.
 void refuseProblem(std::optional<std::string> const& problem) {
     if (problem) {
-        throw std::invalid_argument{*problem};
+        throw ::morph::model::detail::RequestError{*problem};
     }
 }
 
 /// @brief The verified person of @p session, for an action that needs one.
 [[nodiscard]] std::string const& requirePerson(::morph::session::Context const& session) {
     if (session.principal.empty()) {
-        throw std::runtime_error{std::string{kNoPerson}};
+        throw ::morph::model::detail::RequestError{std::string{kNoPerson}};
     }
     return session.principal;
 }
@@ -414,7 +415,7 @@ namespace {
 [[nodiscard]] std::shared_ptr<ServedBundle const> served(
     std::expected<std::shared_ptr<ServedBundle const>, std::string> bundle) {
     if (!bundle) {
-        throw std::invalid_argument{bundle.error()};
+        throw ::morph::model::detail::RequestError{bundle.error()};
     }
     return *std::move(bundle);
 }
@@ -447,7 +448,7 @@ namespace {
     ::morph::session::Context const session = callerSession();
     auto found = co_await _context->getTask(session, std::move(request.app), std::move(request.id));
     if (!found) {
-        throw std::runtime_error{found.error().reason};
+        throw ::morph::model::detail::RequestError{found.error().reason};
     }
     co_return std::move(*found);
 }
@@ -473,7 +474,7 @@ namespace {
         auto existing = co_await _context->_store->get(
             CustomScreenKey{.person = person, .app = request.app, .id = *request.id, .session = session});
         if (!existing) {
-            throw std::runtime_error{existing.error().reason};
+            throw ::morph::model::detail::RequestError{existing.error().reason};
         }
     }
     std::string const screenId = request.id ? *request.id : newFileRef(kCustomScreenIdPrefix);
@@ -481,7 +482,7 @@ namespace {
     auto text =
         _context->rewrittenAndChecked(*bundle, session, request.basedOn, request.document, screenId, !request.id);
     if (!text) {
-        throw std::invalid_argument{text.error().message()};
+        throw ::morph::model::detail::RequestError{text.error().message()};
     }
     auto stored = co_await _context->_store->put(
         CustomScreenKey{.person = person, .app = request.app, .id = screenId, .session = session},
@@ -493,7 +494,7 @@ namespace {
                      .savedBy = person,
                      .attributes = std::move(request.attributes)});
     if (!stored) {
-        throw std::runtime_error{stored.error().reason};
+        throw ::morph::model::detail::RequestError{stored.error().reason};
     }
     co_return CustomScreenSaved{.id = screenId};
 }
@@ -506,7 +507,7 @@ namespace {
     auto removed = co_await _context->_store->remove(
         CustomScreenKey{.person = person, .app = request.app, .id = request.id, .session = session});
     if (!removed) {
-        throw std::runtime_error{removed.error().reason};
+        throw ::morph::model::detail::RequestError{removed.error().reason};
     }
     co_return CustomScreenRemoved{.removed = true};
 }

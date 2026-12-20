@@ -393,9 +393,10 @@ special-casing: `LocalBackend` settles the call's sink with it on the strand
 (`backend.hpp`), so the `Completion`'s `onError` receives the concrete type
 intact; `RemoteServer::dispatchExecute`'s strand `catch (const
 std::exception&)` (`remote.hpp`) turns it into an ordinary `err` reply carrying
-`exc.what()` and the `callId` — the client's `Completion` resolves through
-`onError` with a generic `std::runtime_error` carrying that message (the
-concrete type does not cross the wire).
+`exc.what()` (the framework's own text, so it is not redacted) and the
+`callId` — the client's `Completion` resolves through `onError` with a generic
+`std::runtime_error` carrying that message (the concrete type does not cross
+the wire).
 
 Actions with no validator are unaffected on both paths: `ActionValidator<A>::ready`
 defaults to `true` when neither a `bool validate() const` member nor a

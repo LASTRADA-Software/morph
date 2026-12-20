@@ -228,9 +228,11 @@ refusal.
 
 All five `requires a typeId` refusals are checked *before* authorization, so an
 unauthenticated caller sending an empty `typeId` learns only that the field is
-required. Each is a `throw std::runtime_error`, not a direct `makeErr` — the
-outer `catch` in `dispatchMessage` is what turns it into the `err` reply, which
-is why the message reaches the wire verbatim.
+required. Each is a `throw morph::model::detail::RequestError`, not a direct
+`makeErr` — the outer `catch` in `dispatchMessage` is what turns it into the
+`err` reply, and that type, the framework's own error about the request, is
+what lets the message reach the wire verbatim where any other exception's text
+is redacted.
 
 ### 2. The request is well-formed and refused on the merits
 
@@ -242,7 +244,8 @@ server's state or policy changes.
 | `"unauthorized"` | Nine sites: `dispatchExecute` (type-level `authorize`, then instance-level `authorizeInstance`); `dispatchMessage`'s `register`, `attach` and `assign` branches (`authorizeRegister`); its `instances` and `schemas` branches (`authorize` with an empty action id); and its `deregister` branch (type-level `authorize` with both ids empty, then `authorizeInstance` against the recorded owner) | An authorizer hook returned `false` — a bad, expired or absent token, a type/action policy denial, a caller who may not create or file an instance of this type, a caller who may not *describe* or *enumerate* it, or a caller whose principal does not own the target instance |
 | `"model not found"` | `dispatchExecute` | `execute` for a `modelId` the server does not hold (or no longer holds) |
 | `"unknown model type: <id>"` | `ModelRegistryFactory::create`, surfaced by `dispatchMessage`'s outer `catch` | `register` for a type-id with no registered factory |
-| any handler exception's `exc.what()` | The outer `try/catch` in `dispatchMessage`, and the strand lambda's `catch` in `dispatchExecute` | A throw from `ActionDispatcher::dispatch` or `Model::execute` — its `what()` becomes the `err` message verbatim. This is the channel every application-level refusal travels on |
+| an `ActionRefusal`'s message, with its `refusal` | The catches in `dispatchMessage`, `executeWithOrigin` and the model strand's finish, through `RemoteServer::failureReply` | A model or guard refused the action. This is the channel every application-level refusal travels on: the client words it from the code |
+| `"internal error (reference <ref>)"`, or the host's `ServerConfig::errorText` | The same catches | Any other exception from a model, an authoriser, a model's constructor or a service. Its `what()` is logged on the server under `<ref>` and never sent ([security.md, "What an error reply reveals"](security.md#what-an-error-reply-reveals)) |
 
 ### 3. Nothing is wrong with the request; the server's condition produced it
 

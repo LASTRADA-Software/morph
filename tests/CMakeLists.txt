@@ -211,6 +211,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_remote_cancel.cpp
     test_remote_step_interleaving.cpp
     test_remote_execute_ordering.cpp
+    test_remote_error_text.cpp
     test_action_wire_rejection.cpp
     test_async_registration.cpp
     test_network_monitor.cpp
