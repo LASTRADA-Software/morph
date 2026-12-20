@@ -2356,8 +2356,10 @@ bool RtScope::holderShown() const {
     if (holder == nullptr) {
         return true;
     }
-    // The holding node was declared in the nearest enclosing scope that declares anything.
-    for (RtScope const* at = parent.get(); at != nullptr; at = at->transparent ? at->parent.get() : nullptr) {
+    // The holding node was declared in the nearest enclosing scope that declares anything; a component fallback's
+    // `custom` node, in the scope the fallback is content of.
+    RtScope const* const lister = parent != nullptr ? parent.get() : contentOf.get();
+    for (RtScope const* at = lister; at != nullptr; at = at->transparent ? at->parent.get() : nullptr) {
         if (auto const found = at->holderChains.find(holder); found != at->holderChains.end()) {
             return chainShown(*at, found->second);
         }
