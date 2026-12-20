@@ -511,8 +511,11 @@ private:
         std::string payload{bytes.substr(headerLen + maskLen, payloadLen)};
         if (masked) {
             std::array<std::uint8_t, 4> key{};
-            std::ranges::transform(bytes.substr(headerLen, key.size()), key.begin(),
-                                   [](char byte) { return static_cast<std::uint8_t>(byte); });
+            // A fixed-size copy: the caller has already checked that the whole
+            // frame, key included, is in `bytes`. GCC cannot bound a copy whose
+            // length comes from substr() and, at -O3, reports it as overflowing
+            // the four-byte key.
+            std::memcpy(key.data(), bytes.substr(headerLen).data(), key.size());
             ws_frame_impl::applyMask(payload, key);
         }
         return payload;
