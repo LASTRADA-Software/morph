@@ -103,8 +103,19 @@ BRIDGE_REGISTER_ACTION(WsCounterModel, WsAddAction, "WsAddAction")
 struct WsSlowAction {
     int ms = 0;
 };
+namespace {
+/// How many `WsSlowAction`s have started running on the server. A shutdown case waits on it, not on a fixed window,
+/// so that the action is in flight when the shutdown begins: one that has not reached the server yet is refused by
+/// `beginShutdown`, and nothing is left to drain.
+std::atomic<int>& wsSlowStarted() {
+    static std::atomic<int> started{0};
+    return started;
+}
+}  // namespace
+
 struct WsSlowModel {
     int execute(WsSlowAction action) {
+        wsSlowStarted().fetch_add(1);
         std::this_thread::sleep_for(std::chrono::milliseconds(action.ms));
         return action.ms;
     }
@@ -189,17 +200,17 @@ T awaitOn(morph::exec::MainThreadExecutor& cbExec, morph::async::Completion<T> c
             error = err;
             done = true;
         });
+    // A wall-clock deadline, not a count of pump slices: a call filed before a refused open settles only when the OS
+    // reports the refusal: at once on Linux, after about 4 s on Windows loopback (seconds of SYN retries), later on a
+    // loaded machine.
+    // A call that settles sooner returns as soon as it does.
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
     pumpUntil(
         [&] {
             cbExec.drain();
             return done || std::chrono::steady_clock::now() >= deadline;
         },
         std::numeric_limits<int>::max());
-    // A wall-clock deadline, not a count of pump slices: a call filed before a refused open settles only when the OS
-    // reports the refusal: at once on Linux, after about 4 s on Windows loopback (seconds of SYN retries), later on a
-    // loaded machine.
-    // A call that settles sooner returns as soon as it does.
-    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
     REQUIRE(done);
     if (error) {
         std::rethrow_exception(error);
@@ -1528,6 +1539,7 @@ TEST_CASE("morph::qt::QtWebSocketServer::closeGracefully waits for an in-flight 
 
     std::atomic<bool> completed{false};
     std::atomic<int> result{-1};
+    int const startedBefore = wsSlowStarted().load();
     handler.execute(WsSlowAction{200})
         .then([&](int val) {
             result.store(val);
@@ -1535,9 +1547,9 @@ TEST_CASE("morph::qt::QtWebSocketServer::closeGracefully waits for an in-flight 
         })
         .onError([](const std::exception_ptr&) {});
 
-    // Give the execute a moment to actually reach the server and start
-    // running on its strand before beginning the graceful shutdown.
-    pumpUntil([] { return false; }, 5);
+    // The execute must be running on the server before the shutdown begins.
+    pumpUntil([&] { return wsSlowStarted().load() > startedBefore; }, 500);
+    REQUIRE(wsSlowStarted().load() > startedBefore);
 
     bool const drained = wsServer->closeGracefully(std::chrono::milliseconds{2000});
     REQUIRE(drained);
@@ -1560,9 +1572,12 @@ TEST_CASE("morph::qt::QtWebSocketServer::closeGracefully hard-stops once the dea
     morph::bridge::Bridge bridge{std::move(backendPtr), qtExec};
     morph::bridge::BridgeHandler<WsSlowModel> handler{bridge, &qtExec};
 
+    int const startedBefore = wsSlowStarted().load();
     handler.execute(WsSlowAction{2000}).onError([](const std::exception_ptr&) {});
 
-    pumpUntil([] { return false; }, 5);
+    // The execute must be running on the server before the shutdown begins.
+    pumpUntil([&] { return wsSlowStarted().load() > startedBefore; }, 500);
+    REQUIRE(wsSlowStarted().load() > startedBefore);
 
     bool const drained = wsServer->closeGracefully(std::chrono::milliseconds{100});
     REQUIRE_FALSE(drained);
