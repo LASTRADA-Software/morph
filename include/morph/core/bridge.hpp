@@ -32,6 +32,7 @@
 #include "../session/session.hpp"
 #include "callback_scope.hpp"
 #include "completion.hpp"
+#include "detail/client_only_mismatch.hpp"
 #include "detail/owner_affinity.hpp"
 #include "detail/subscription_registry.hpp"
 #include "model_key.hpp"

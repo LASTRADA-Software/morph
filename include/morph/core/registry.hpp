@@ -29,6 +29,7 @@
 #include "../forms/field_errors.hpp"
 #include "../forms/forms.hpp"
 #include "detail/action_guard_core.hpp"
+#include "detail/client_only_mismatch.hpp"
 #include "detail/result_walker.hpp"
 #include "model.hpp"
 #include "payload_schema.hpp"
@@ -1840,9 +1841,11 @@ void actionSourceRegistrationRequired() {}
 /// code, but it is suppressed too: it records facts only a process that hosts
 /// models serves, and a pure client takes them from the server's catalog.
 ///
-/// Defined on the `morph` target's INTERFACE via the `MORPH_CLIENT_ONLY`
-/// CMake option, never per translation unit: two TUs disagreeing on whether a
-/// model registers itself would violate ODR. See docs/spec/core/registry.md,
+/// Defined on the `morph` target's PUBLIC compile definitions via the
+/// `MORPH_CLIENT_ONLY` CMake option, never per translation unit: every TU of a
+/// program must agree on it, since two that disagree on whether a model
+/// registers itself violate ODR. MSVC and clang-cl refuse such a link
+/// (`core/detail/client_only_mismatch.hpp`). See docs/spec/core/registry.md,
 /// "MORPH_CLIENT_ONLY".
 ///
 /// @warning NEVER define this for a process that hosts models (a server, or
