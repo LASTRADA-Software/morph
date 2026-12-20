@@ -97,8 +97,9 @@ struct SyncResult {
 /// - Items that fail their 5th cumulative attempt are dropped from the queue.
 ///   If a `DeadLetterSink` is set, it is invoked with the exhausted item
 ///   instead of the default log line; if unset, the item is logged at
-///   `morph::log::LogLevel::error` (the payload appears in the log line) —
-///   today's behavior, unchanged.
+///   `morph::log::LogLevel::error`. Either log line, and the one for a sink
+///   that throws, names the item by its queue id and payload size only: the
+///   payload and the idempotency key never reach the log.
 /// - Items that succeed reset their attempt counter implicitly (they're removed).
 /// - There is no public knob on the retry cap — if your application needs
 ///   different retry math, wrap or replace `SyncWorker`. The framework's
@@ -337,12 +338,13 @@ private:
                     try {
                         _deadLetterSink(poisoned);
                     } catch (...) {
-                        ::morph::log::logError("[sync_worker] dead-letter sink threw while handling payload: " +
-                                               item.payload);
+                        // Neither the payload nor the sink's exception text, which may quote it, is logged.
+                        ::morph::log::logError("[sync_worker] dead-letter sink threw while handling " +
+                                               describeItem(item));
                     }
                 } else {
-                    ::morph::log::logError("[sync_worker] dropping payload after " + std::to_string(kMaxAttempts) +
-                                           " failed attempts: " + item.payload);
+                    ::morph::log::logError("[sync_worker] " + describeItem(item) + " dead-lettered after " +
+                                           std::to_string(kMaxAttempts) + " failed attempts");
                 }
                 _queue.markDone(item.id);
                 _attempts.erase(item.id);
@@ -357,6 +359,12 @@ private:
     /// @brief Cap on per-item cumulative retry attempts. Intentionally
     ///        hard-coded — see class docs.
     static constexpr uint32_t kMaxAttempts = 5;
+
+    // How a dead-letter log line names an item: its queue id and payload size, never the payload or its
+    // idempotency key. A queue holds what the user wrote, and a log is read more widely and kept longer.
+    [[nodiscard]] static std::string describeItem(const QueueItem& item) {
+        return "item " + std::to_string(item.id) + " (" + std::to_string(item.payload.size()) + " bytes)";
+    }
 
     ::morph::exec::IExecutor& _owner;
     IOfflineQueue& _queue;

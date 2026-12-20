@@ -2,7 +2,9 @@
 
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <morph/core/executor.hpp>
 #include <morph/core/logger.hpp>
@@ -14,7 +16,9 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "test_support.hpp"
@@ -309,12 +313,62 @@ TEST_CASE("morph::offline::SyncWorker: no DeadLetterSink set  -  default log-and
 
     bool foundDropLine = false;
     for (const auto& line : logged) {
-        if (line.find("dropping payload after 5 failed attempts") != std::string::npos &&
-            line.find("poison-payload") != std::string::npos) {
+        if (line.contains("dead-lettered after 5 failed attempts")) {
             foundDropLine = true;
         }
     }
     REQUIRE(foundDropLine);
+}
+
+// Mutation: log the item's payload in either dead-letter line, or leave out its id or size.
+TEST_CASE("morph::offline::SyncWorker: a dead-lettered item's log line names its id and size, never its payload",
+          "[sync][attempts][logger]") {
+    // The payload a user wrote offline, and its key; neither may reach a log line, whatever dead-letters it.
+    std::string const secret = "iban=DE00SECRET-MARKER";
+    bool const sinkThrows = GENERATE(false, true);
+    struct Line {
+        morph::log::LogLevel level{};
+        std::string text;
+    };
+    std::vector<Line> logged;  // declared first: it must outlive the guard's sink
+    morph::log::ScopedLoggerOverride const guard{[&](morph::log::LogLevel level, std::string_view msg) {
+        logged.push_back({.level = level, .text = std::string{msg}});
+    }};
+
+    morph::offline::InMemoryOfflineQueue queue{morph::testing::inlineOwner()};
+    (void)queue.enqueue("first");
+    auto const id = queue.enqueue(secret, "idem-KEY-MARKER");
+    morph::offline::SyncWorker::DeadLetterSink sink;
+    if (sinkThrows) {
+        // A sink may quote the payload in its exception, so that text is not logged either.
+        sink = [](const morph::offline::QueueItem& poisoned) -> void {
+            throw std::runtime_error("sink boom: " + poisoned.payload);
+        };
+    }
+    morph::offline::SyncWorker worker{morph::testing::inlineOwner(), queue,
+                                      [](const std::string& payload) { return payload == "first"; }, std::move(sink)};
+
+    morph::offline::SyncResult result;
+    for (int i = 0; i < 5; ++i) {
+        result = morph::testing::awaitAnswer([&](morph::exec::IExecutor& reply) { return worker.run(reply); });
+    }
+    REQUIRE(result.deadLettered == 1);
+    REQUIRE(queue.drain().empty());
+
+    std::string const expectedId = "item " + std::to_string(id);
+    std::string const expectedSize = std::to_string(secret.size()) + " bytes";
+    std::size_t deadLetterLines = 0;
+    for (const auto& line : logged) {
+        CHECK(!line.text.contains("SECRET-MARKER"));
+        CHECK(!line.text.contains("KEY-MARKER"));
+        if (line.text.contains("dead-letter")) {
+            ++deadLetterLines;
+            CHECK(line.level == morph::log::LogLevel::error);
+            CHECK(line.text.contains(expectedId));
+            CHECK(line.text.contains(expectedSize));
+        }
+    }
+    CHECK(deadLetterLines == 1);
 }
 
 TEST_CASE(
@@ -355,7 +409,7 @@ TEST_CASE(
     REQUIRE(queue.drain().empty());
 
     for (const auto& line : logged) {
-        REQUIRE(line.find("dropping payload after 5 failed attempts") == std::string::npos);
+        REQUIRE(!line.contains("dead-lettered after 5 failed attempts"));
     }
 }
 
@@ -393,7 +447,7 @@ TEST_CASE(
     "morph::offline::SyncWorker: a queue that persists attempts dead-letters cumulatively across a simulated "
     "restart",
     "[sync][attempts][durable]") {
-    // Silence the "dropping payload" error log.
+    // Silence the dead-letter error log.
     morph::log::ScopedLoggerOverride const guard{[](morph::log::LogLevel, std::string_view) {}};
 
     morph::offline::InMemoryOfflineQueue queue{
