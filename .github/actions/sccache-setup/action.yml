@@ -1,21 +1,31 @@
 name: Set up sccache
 description: >-
-  Restore the compiler cache that master's last run published, install
+  Restore a compiler cache (by default the one master's last run published), install
   sccache, and mark the build start so sccache-upload can tell which entries
   this job used.
+
+inputs:
+  scope:
+    description: >-
+      The cache to restore. `master` is the one ci.yml's sccache-publish job
+      writes. A scheduled job whose compiler and flags no master job uses
+      names its own scope and saves it itself, or it restores entries it can
+      never hit.
+    required: false
+    default: master
 
 runs:
   using: composite
   steps:
-    # Every job restores the same entry, read-only. Only the sccache-publish
-    # job in ci.yml writes it, from a push to master, so no pull request can
-    # evict or overwrite what the others read.
-    - name: Restore the master compiler cache
+    # Every pull-request job restores the master entry, read-only. Only the
+    # sccache-publish job in ci.yml writes it, from a push to master, so no
+    # pull request can evict or overwrite what the others read.
+    - name: Restore the compiler cache
       uses: actions/cache/restore@v4
       with:
         path: /home/runner/.cache/sccache
-        key: sccache-master-${{ github.sha }}
-        restore-keys: sccache-master-
+        key: sccache-${{ inputs.scope }}-${{ github.sha }}
+        restore-keys: sccache-${{ inputs.scope }}-
 
     - name: Install sccache
       shell: bash

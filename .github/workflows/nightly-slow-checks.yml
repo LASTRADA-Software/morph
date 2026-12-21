@@ -86,10 +86,19 @@ jobs:
           sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-15 15
           sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-15 15
 
+      # No master job builds gcc-15 debug with these options, so master's cache
+      # gives no hits here; this job keeps its own. sccache's size limit evicts
+      # its oldest entries, so the saved cache stays under 2 GB; the repository's
+      # cache store evicts the least recently used entry, which is an old night's,
+      # never master's, which every pull request reads.
       - name: Set up sccache
         uses: ./.github/actions/sccache-setup
+        with:
+          scope: nightly-valgrind
 
       - name: Configure
+        env:
+          SCCACHE_CACHE_SIZE: 2G
         run: |
           cmake --preset gcc-debug \
             -DMORPH_BUILD_NET=ON \
@@ -98,7 +107,18 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Build
+        env:
+          SCCACHE_CACHE_SIZE: 2G
         run: cmake --build --preset gcc-debug -- -j 4
+
+      # Saved right after the build, before the tests, so a test step that
+      # times out or loses its runner still leaves the next night a warm cache.
+      - name: Save the compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/.cache/sccache
+          key: sccache-nightly-valgrind-${{ github.sha }}-${{ github.run_id }}
 
       - name: Run tests under Valgrind
         env:
