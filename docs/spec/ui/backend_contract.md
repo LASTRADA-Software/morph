@@ -532,6 +532,11 @@ the list it refers to may arrive in either order.
     nothing.
   - A range (Shift+click, Shift with an arrow) covers the keyed rows from the anchor to the target, in
     row order, and never a passive one between them.
+  - A passive row is never the target of a range. A Shift+click on one changes nothing and reports
+    nothing. Shift with an arrow must pass over a passive row, as the current row always does, and end
+    the range on the next keyed row that way. When only passive rows lie that way, the current row stays
+    where it is and the selection is kept: Shift with an arrow never clears the selection or reports an
+    empty one because of a passive row.
   - Select-all (Ctrl+A, the select-all box) covers every keyed row but the passive ones, and with all of
     those selected already clears them.
   - Over a windowed table, a range and select-all run over the keys `setExistingKeys` told, and must

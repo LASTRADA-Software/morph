@@ -3162,6 +3162,71 @@ struct SelectionReport {
     return checks.result();
 }
 
+/// @brief Case: a table of rows `a`, a heading, `b` and a last heading, once with every row realized and once
+///        windowed. After a click on `a`, Shift+Down passes over the heading and selects `a` and `b`; Shift+Down
+///        again, with only a heading below `b`, keeps `a` and `b` selected and never reports an empty selection;
+///        Shift+Up passes back over the heading and selects `a` alone; a Shift-click on the heading then changes
+///        nothing and reports nothing. A range never ends on a heading row.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> shiftArrowPassesOverHeading(ConformanceProbe& probe) {
+    constexpr std::int64_t tailId = 9;
+    Checks checks;
+    for (bool const windowed : {false, true}) {
+        std::string const where = windowed ? " of a windowed table" : "";
+        reactive::Signal<std::vector<Entry>> const rows{probe.runtime(),
+                                                        {{.id = 1, .label = "a"},
+                                                         {.id = 0, .label = "group"},
+                                                         {.id = 2, .label = "b"},
+                                                         {.id = tailId, .label = "tail"}}};
+        std::vector<SelectionReport> reports;
+        TableOptions options{.selectionMode = SelectionMode::Multiple,
+                             .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                                 std::ranges::sort(keys);
+                                 reports.push_back({.keys = std::move(keys), .change = change});
+                             }};
+        if (windowed) {
+            options.virtualize.threshold = 1;
+        }
+        Mounted const view{
+            probe.runtime(), probe.backend(),
+            ui::table<Entry>(
+                {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+                std::function<TableRowView(reactive::Signal<Entry> const&)>{[](reactive::Signal<Entry> const& entry) {
+                    std::int64_t const rowId = entry.peek().id;
+                    return TableRowView{.cells = {ui::text({.text = [&entry] { return entry.get().label; }})},
+                                        .heading = rowId == 0 || rowId == tailId};
+                }},
+                std::move(options))};
+        probe.settle();
+        probe.clickRow(view.root(), 0, RowClick::Only);
+        probe.settle();
+        probe.press(view.root(), "Shift+Down");
+        probe.settle();
+        checks.text("the rows Shift+Down selects across the heading" + where, "0,2",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.text("Shift+Down's report across the heading" + where, "1,2/replace", lastReport(reports));
+        probe.press(view.root(), "Shift+Down");
+        probe.settle();
+        checks.text("the rows selected after Shift+Down toward only a heading" + where, "0,2",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.text("the last report after Shift+Down toward only a heading" + where, "1,2/replace",
+                    lastReport(reports));
+        probe.press(view.root(), "Shift+Up");
+        probe.settle();
+        checks.text("the rows Shift+Up selects back across the heading" + where, "0",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.text("Shift+Up's report back across the heading" + where, "1/replace", lastReport(reports));
+        std::size_t const before = reports.size();
+        probe.clickRow(view.root(), 1, RowClick::Range);
+        probe.settle();
+        checks.text("the rows selected after a Shift-click on the heading" + where, "0",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.that(reports.size() == before, "a Shift-click on the heading row reported a selection" + where);
+    }
+    return checks.result();
+}
+
 /// @brief Case: a windowed table of 500 data rows and then a heading, whose row lies far outside the realized window
 ///        and is never realized. Ctrl+A reports every data row in row order, realized or not, and never the heading's
 ///        key: select-all passes over a passive row the backend has not built. Then 500 more data rows go in front,
@@ -5437,7 +5502,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 75> const cases{{
+    static std::array<ConformanceCase, 76> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5550,6 +5615,8 @@ struct MinColumnGridSpec {
          .run = detail::toggleKeepsReleasedSelection},
         {.name = "Shift+Down ranges from an anchor whose row a windowed table released",
          .run = detail::keyboardRangeFromReleasedAnchor},
+        {.name = "Shift with an arrow passes over a heading row, also in a windowed table",
+         .run = detail::shiftArrowPassesOverHeading},
     }};
     return cases;
 }

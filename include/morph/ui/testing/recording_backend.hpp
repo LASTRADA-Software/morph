@@ -3505,11 +3505,12 @@ public:
     /// @return The key; none before any click or arrow.
     [[nodiscard]] std::optional<Key> const& current() const noexcept { return _current; }
 
-    /// @brief Moves the current row one row down or up, as Down and Up do, over every row in row order, heading rows
-    ///        included; while the table is windowed, over every key `setExistingKeys` told, realized or not. Without a
-    ///        current row in the table, the first row becomes current.
+    /// @brief Moves the current row to the next data row down or up, as Down and Up do, in row order, passing over
+    ///        every heading row; while the table is windowed, over every key `setExistingKeys` told, realized or not,
+    ///        and a key `setPassiveKeys` told is a heading's. With no data row that way, the current row stays.
+    ///        Without a current row in the table, the first data row becomes current.
     /// @param down Down rather than up.
-    /// @return The new current row's key; none for a table without rows.
+    /// @return The new current row's key; none for a table without data rows.
     std::optional<Key> step(bool down) {
         std::vector<Key> order = _existingOrder;
         if (order.empty()) {
@@ -3519,6 +3520,7 @@ public:
                 }
             }
         }
+        std::erase_if(order, [this](Key const& key) { return _passive.contains(key) || headingKey(key); });
         if (order.empty()) {
             return std::nullopt;
         }
@@ -5372,9 +5374,9 @@ private:
     }
 
     // Up and Down move a selecting table's current row; Space selects it as a Ctrl-click would; Shift with an arrow
-    // moves it and, in a `Multiple` table, selects as a Shift-click on the new current row would. A heading row may be
-    // current, and Space or a Shift with an arrow onto it selects nothing. Any other chord, or a table that selects
-    // nothing, is not taken.
+    // moves it and, in a `Multiple` table, selects as a Shift-click on the new current row would. The current row
+    // passes over a heading row, so a range never ends on one. Any other chord, or a table that selects nothing, is
+    // not taken.
     static bool selectionKey(detail::Record const& record, std::string const& chord) {
         auto* const table = dynamic_cast<detail::FakeTable*>(record.widget);
         bool const shifted = chord == "Shift+Up" || chord == "Shift+Down";
