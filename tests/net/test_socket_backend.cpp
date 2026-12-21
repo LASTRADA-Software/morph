@@ -36,8 +36,6 @@
 #include <morph/net/socket_server.hpp>
 #include <morph/session/session.hpp>
 #include <morph/testing/owner_probe_recorder.hpp>
-#include <morph/ui/interpreter.hpp>
-#include <morph/ui/queueing_dispatcher.hpp>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -49,6 +47,7 @@
 #include <vector>
 
 #include "../bind_support.hpp"
+#include "../disconnect_conformance.hpp"
 #include "../test_support.hpp"
 
 // Deliberately NOT in an anonymous namespace: glaze's reflection-based
@@ -111,36 +110,6 @@ struct SbSlowModel {
 BRIDGE_REGISTER_MODEL(SbSlowModel, "SbSlowModel")
 BRIDGE_REGISTER_ACTION(SbSlowModel, SbSlowAction, "SbSlowAction")
 
-struct SbApplyThenWait {
-    int value = 0;
-};
-
-// Applies its write at once, then holds its reply until the test opens the
-// gate, so the connection can end between the server applying a call and the
-// client receiving the reply.
-struct SbSlowReplyModel {
-    static std::atomic<int>& applied() {
-        static std::atomic<int> instance{0};
-        return instance;
-    }
-    static std::atomic<bool>& gateOpen() {
-        static std::atomic<bool> instance{true};
-        return instance;
-    }
-
-    int execute(SbApplyThenWait action) {
-        int const now = applied().fetch_add(1) + 1;
-        auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{20};
-        while (!gateOpen().load() && std::chrono::steady_clock::now() < deadline) {
-            std::this_thread::sleep_for(std::chrono::milliseconds{1});
-        }
-        return action.value + now;
-    }
-};
-
-BRIDGE_REGISTER_MODEL(SbSlowReplyModel, "SbSlowReplyModel")
-BRIDGE_REGISTER_ACTION(SbSlowReplyModel, SbApplyThenWait, "SbApplyThenWait")
-
 namespace {
 void spinUntil(const std::function<bool()>& done, int maxIterations = 200) {
     for (int i = 0; i < maxIterations && !done(); ++i) {
@@ -169,31 +138,8 @@ bool waitForDisconnect(morph::net::SocketBackend& backend, int maxIterations = 2
     return !backend.waitForConnected(std::chrono::milliseconds{0});
 }
 
-// Closes the slow-reply model's gate, and opens it again on the way out, so a
-// failing check cannot leave an action holding a server thread.
-struct SlowReplyGateClosed {
-    SlowReplyGateClosed() { SbSlowReplyModel::gateOpen().store(false); }
-    ~SlowReplyGateClosed() { SbSlowReplyModel::gateOpen().store(true); }
-    SlowReplyGateClosed(const SlowReplyGateClosed&) = delete;
-    SlowReplyGateClosed& operator=(const SlowReplyGateClosed&) = delete;
-    SlowReplyGateClosed(SlowReplyGateClosed&&) = delete;
-    SlowReplyGateClosed& operator=(SlowReplyGateClosed&&) = delete;
-};
-
-// How a call ended, as the disconnect rules tell the outcomes apart.
-enum class Ending : std::uint8_t { Pending, Replied, DisconnectedAfterSend, Disconnected, Other };
-
-Ending classify(const std::exception_ptr& exc) {
-    try {
-        std::rethrow_exception(exc);
-    } catch (const morph::backend::DisconnectedAfterSendError&) {
-        return Ending::DisconnectedAfterSend;
-    } catch (const morph::backend::DisconnectedError&) {
-        return Ending::Disconnected;
-    } catch (...) {
-        return Ending::Other;
-    }
-}
+using ::morph::testing::disconnect::detail::classify;
+using ::morph::testing::disconnect::detail::Ending;
 
 // Rejects every authorize()/authorizeRegister() call. Used to force the
 // server-side `err "unauthorized"` reply SocketBackend's control-call error
@@ -1351,160 +1297,46 @@ TEST_CASE("SocketBackend: server dropping mid-call resolves the pending completi
     REQUIRE(gotDisconnected.load());
 }
 
-TEST_CASE(
-    "SocketBackend: an execute the server applied before the connection dropped rejects with "
-    "DisconnectedAfterSendError",
-    "[net][socket_backend][disconnect]") {
-    SbSlowReplyModel::applied().store(0);
-    morph::exec::ThreadPoolExecutor serverPool{2};
-    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
-    auto wsServer = std::make_unique<morph::net::SocketServer>(*server, 0);
-    REQUIRE(wsServer->listen());
-
-    std::string const url = "ws://127.0.0.1:" + std::to_string(static_cast<unsigned>(wsServer->port()));
-    auto backendPtr = std::make_unique<morph::net::SocketBackend>(url);
-    REQUIRE(backendPtr->waitForConnected());
-    morph::exec::MainThreadExecutor bridgeOwner;
-    morph::bridge::Bridge bridge{std::move(backendPtr), bridgeOwner};
-    morph::bridge::BridgeHandler<SbSlowReplyModel> handler{bridge, &bridgeOwner};
-
-    std::atomic<Ending> ending{Ending::Pending};
-    {
-        SlowReplyGateClosed const gate;
-        handler.execute(SbApplyThenWait{10})
-            .then([&](int) { ending.store(Ending::Replied); })
-            .onError([&](const std::exception_ptr& exc) { ending.store(classify(exc)); });
-        // The server has applied the write and holds its reply.
-        spinUntil(bridgeOwner, [] { return SbSlowReplyModel::applied().load() == 1; });
-        REQUIRE(SbSlowReplyModel::applied().load() == 1);
-
-        wsServer->close();
-        wsServer.reset();
-        spinUntil(bridgeOwner, [&] { return ending.load() != Ending::Pending; });
-    }
-    REQUIRE(ending.load() == Ending::DisconnectedAfterSend);
-}
-
-TEST_CASE(
-    "SocketBackend: closing the backend with an execute the server applied rejects it with "
-    "DisconnectedAfterSendError",
-    "[net][socket_backend][disconnect]") {
-    SbSlowReplyModel::applied().store(0);
-    morph::exec::ThreadPoolExecutor serverPool{2};
-    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
-    morph::net::SocketServer wsServer{*server, 0};
-    REQUIRE(wsServer.listen());
-
-    std::string const url = "ws://127.0.0.1:" + std::to_string(static_cast<unsigned>(wsServer.port()));
-    auto backend = std::make_unique<morph::net::SocketBackend>(url);
-    REQUIRE(backend->waitForConnected());
-    auto const mid = backend->registerModel("SbSlowReplyModel", nullptr);
-    REQUIRE(mid.v != 0U);
-
-    morph::exec::MainThreadExecutor cbOwner;
-    std::atomic<Ending> ending{Ending::Pending};
-    {
-        SlowReplyGateClosed const gate;
-        morph::backend::detail::ActionCall call;
-        call.modelTypeId = "SbSlowReplyModel";
-        call.actionTypeId = "SbApplyThenWait";
-        call.serializeAction = [](const void*) { return std::string{"{}"}; };
-        call.deserializeResult = [](std::string_view) -> std::shared_ptr<void> { return nullptr; };
-        auto comp = backend->execute(mid, std::move(call), &cbOwner);
-        comp.then([&](const std::shared_ptr<void>&) { ending.store(Ending::Replied); })
-            .onError([&](const std::exception_ptr& exc) { ending.store(classify(exc)); });
-        spinUntil([] { return SbSlowReplyModel::applied().load() == 1; });
-        REQUIRE(SbSlowReplyModel::applied().load() == 1);
-
-        // No owner's cancelPending first: the close itself settles the call.
-        backend.reset();
-        spinUntil(cbOwner, [&] { return ending.load() != Ending::Pending; });
-    }
-    REQUIRE(ending.load() == Ending::DisconnectedAfterSend);
-}
-
-TEST_CASE(
-    "ui::QueueingDispatcher over SocketBackend: a queued call the server applied before the connection "
-    "dropped fails its caller and is never replayed",
-    "[net][socket_backend][disconnect][offline]") {
-    SbSlowReplyModel::applied().store(0);
-    morph::exec::ThreadPoolExecutor serverPool{2};
-    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
-    auto wsServer = std::make_unique<morph::net::SocketServer>(*server, 0);
-    REQUIRE(wsServer->listen());
-    std::uint16_t const port = wsServer->port();
-
-    morph::net::SocketBackend::Config cfg;
-    cfg.initialReconnectDelay = std::chrono::milliseconds{50};
-    cfg.maxReconnectDelay = std::chrono::milliseconds{200};
-    std::string const url = "ws://127.0.0.1:" + std::to_string(static_cast<unsigned>(port));
-    auto backendPtr = std::make_unique<morph::net::SocketBackend>(url, cfg);
-    REQUIRE(backendPtr->waitForConnected());
-    morph::exec::MainThreadExecutor owner;
-    morph::bridge::Bridge bridge{std::move(backendPtr), owner};
-
-    morph::ui::BridgeDispatcher inner{bridge, &owner};
-    morph::ui::QueueingDispatcher queue{inner, &owner};
-    auto const channel = queue.bind("SbSlowReplyModel", morph::bridge::BindSharing::Private, "");
-    morph::ui::CallOptions const queued{.queueOffline = true};
-
-    std::atomic<Ending> sent{Ending::Pending};
-    {
-        SlowReplyGateClosed const gate;
-        channel->execute("SbApplyThenWait", R"({"value":10})", queued)
-            .then([&](const std::string&) { sent.store(Ending::Replied); })
-            .onError([&](const std::exception_ptr& exc) { sent.store(classify(exc)); });
-        spinUntil(owner, [] { return SbSlowReplyModel::applied().load() == 1; });
-        REQUIRE(SbSlowReplyModel::applied().load() == 1);
-
-        // The connection drops before the reply is sent.
-        wsServer->close();
-        wsServer.reset();
-        spinUntil(owner, [&] { return sent.load() != Ending::Pending || queue.held() != 0U; });
-    }
-    // The action finishes; its reply has nowhere to go.
-    spinUntil(owner, [] { return false; }, 20);
-
-    REQUIRE(sent.load() == Ending::DisconnectedAfterSend);
-    CHECK(queue.held() == 0U);
-
-    // The server comes back on the same port: once a plain call gets through,
-    // the client is connected and re-bound.
-    std::this_thread::sleep_for(std::chrono::milliseconds{100});
-    wsServer = std::make_unique<morph::net::SocketServer>(*server, port);
-    REQUIRE(wsServer->listen());
-    // A probe is sent again only once the previous one has failed, so the
-    // probe that gets through is the only one the server applies.
-    struct Probe {
-        Ending ending = Ending::Pending;
-        std::string reply;
-    };
-    std::shared_ptr<Probe> probe;
-    for (int attempt = 0; attempt < 500; ++attempt) {
-        queue.replay();
-        if (!probe || (probe->ending != Ending::Pending && probe->ending != Ending::Replied)) {
-            probe = std::make_shared<Probe>();
-            channel->execute("SbApplyThenWait", R"({"value":100})", {})
-                .then([probe](const std::string& reply) {
-                    probe->reply = reply;
-                    probe->ending = Ending::Replied;
-                })
-                .onError([probe](const std::exception_ptr& exc) { probe->ending = classify(exc); });
-        }
-        if (probe->ending == Ending::Replied) {
-            break;
-        }
-        owner.runFor(std::chrono::milliseconds{10});
-    }
-    REQUIRE(probe != nullptr);
-    REQUIRE(probe->ending == Ending::Replied);
-    queue.replay();
-    spinUntil(owner, [] { return false; }, 20);
-
-    // The write was applied once, and the probe once: nothing replayed the first.
-    CHECK(SbSlowReplyModel::applied().load() == 2);
-    CHECK(probe->reply == "102");
-    CHECK(queue.held() == 0U);
+TEST_CASE("net_disconnect_conformance", "[net][socket_backend][disconnect][offline]") {
+    ::morph::testing::disconnect::disconnectConformance([](const auto& body) {
+        morph::exec::ThreadPoolExecutor serverPool{2};
+        auto const server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+        auto wsServer = std::make_unique<morph::net::SocketServer>(*server, 0);
+        REQUIRE(wsServer->listen());
+        std::uint16_t const port = wsServer->port();
+        morph::exec::MainThreadExecutor owner;
+        ::morph::testing::disconnect::Fixture fixture{
+            .connect = [port]() -> std::unique_ptr<morph::backend::detail::IBackend> {
+                morph::net::SocketBackend::Config cfg;
+                cfg.initialReconnectDelay = std::chrono::milliseconds{50};
+                cfg.maxReconnectDelay = std::chrono::milliseconds{200};
+                auto backend = std::make_unique<morph::net::SocketBackend>(
+                    "ws://127.0.0.1:" + std::to_string(static_cast<unsigned>(port)), cfg);
+                REQUIRE(backend->waitForConnected());
+                return backend;
+            },
+            .drop =
+                [&wsServer] {
+                    wsServer->close();
+                    wsServer.reset();
+                },
+            .restore =
+                [&wsServer, &server, port] {
+                    wsServer = std::make_unique<morph::net::SocketServer>(*server, port);
+                    REQUIRE(wsServer->listen());
+                },
+            .owner = &owner,
+            .waitFor =
+                [&owner](const std::function<bool()>& done) {
+                    return morph::testing::waitUntil(
+                        [&] {
+                            owner.drain();
+                            return done();
+                        },
+                        morph::testing::WaitBudget{std::chrono::seconds{20}});
+                }};
+        body(fixture);
+    });
 }
 
 TEST_CASE("SocketBackend: execute() racing a disconnect never leaves a Completion unresolved",

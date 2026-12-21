@@ -1591,6 +1591,20 @@ event carrying the `callId` of a call in flight reaches the handler and leaves
 that call to its real reply, and that 50 events on one connection arrive in
 the order they were posted.
 
+The disconnect rule of `DisconnectedAfterSendError` (Error types) has one
+conformance case too, `disconnectConformance` in
+`tests/disconnect_conformance.hpp`, run on `SocketBackend` and
+`QtWebSocketBackend` (`[disconnect]`). Each suite hands it a way to connect a
+backend, to drop and restore the server, and the owner its completions settle
+on. It checks that an `execute` the server applied is rejected with the
+subtype when the connection drops, and when the backend is destroyed with no
+`cancelPending` first; that one filed after the backend saw the drop is
+rejected with exactly `DisconnectedError` and never reaches the server; and
+that `ui::QueueingDispatcher` over the transport fails a queued call the server
+applied before a drop, holds nothing, and after the server returns has applied
+it once. A new remote transport runs it from its own suite. The simulated
+backend does not: it has no connection to lose.
+
 ## `QtWebSocketBackend` — client-side WebSocket transport
 
 `morph::qt::QtWebSocketBackend` is the concrete `IBackend` that talks to a
