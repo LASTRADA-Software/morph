@@ -3,13 +3,25 @@
 // The thread pool's queue, and what the pool builds on it: no task lost,
 // doubled or reordered, no worker asleep beside a queued task, and a pool that
 // may be destroyed as soon as its last task has run.
+//
+// The cases with threads run twice where the platform can pin threads: spread
+// over the machine, and on one processor. On one processor a thread that is
+// preempted between two steps keeps every other thread waiting for it, which is
+// the schedule Valgrind imposes on everything it runs.
+//
+// Every wait here ends in sleeps or blocks. A wait that only polls and yields
+// can keep the thread it waits for off a processor they share, wherever the
+// scheduler hands the processor straight back to the yielding thread.
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <latch>
 #include <memory>
@@ -18,6 +30,7 @@
 #include <morph/core/logger.hpp>
 #include <mutex>
 #include <new>
+#include <semaphore>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -26,16 +39,125 @@
 #include <vector>
 
 #include "oom_injector.hpp"
+#include "test_support.hpp"
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <Windows.h>
+#elifdef __linux__
+#include <sched.h>
+#endif
 
 namespace {
 
 using namespace std::chrono_literals;
 using morph::exec::PoolOptions;
 using morph::exec::ThreadPoolExecutor;
+using morph::exec::detail::Backoff;
 using morph::exec::detail::TaskQueue;
 
 // Long enough for a loaded machine under a sanitizer, and only ever spent by a failing case.
 constexpr auto kPatience = 60s;
+
+// Runs the threads a case starts from here on on one processor, and restores the affinity when it ends. On
+// Windows the affinity is the process's. On Linux it is the calling thread's, which every thread it starts
+// afterwards inherits: the pool's workers and the case's posters.
+class OneCore {
+public:
+#if defined(_WIN32) || defined(__linux__)
+    static constexpr bool kAvailable = true;
+#else
+    static constexpr bool kAvailable = false;
+#endif
+
+    explicit OneCore(bool wanted) {
+        if (!wanted) {
+            return;
+        }
+#ifdef _WIN32
+        DWORD_PTR system = 0;
+        if (GetProcessAffinityMask(GetCurrentProcess(), &_saved, &system) != 0 && _saved != 0) {
+            DWORD_PTR const lowest = _saved & (~_saved + 1);
+            _pinned = SetProcessAffinityMask(GetCurrentProcess(), lowest) != 0;
+        }
+#elifdef __linux__
+        if (sched_getaffinity(0, sizeof(_saved), &_saved) == 0) {
+            // size_t, not int: glibc's CPU_ISSET and CPU_SET take the index as size_t.
+            for (std::size_t cpu = 0; cpu < std::size_t{CPU_SETSIZE}; ++cpu) {
+                if (CPU_ISSET(cpu, &_saved)) {
+                    cpu_set_t one;
+                    CPU_ZERO(&one);
+                    CPU_SET(cpu, &one);
+                    _pinned = sched_setaffinity(0, sizeof(one), &one) == 0;
+                    break;
+                }
+            }
+        }
+#endif
+    }
+
+    ~OneCore() {
+        if (!_pinned) {
+            return;
+        }
+#ifdef _WIN32
+        SetProcessAffinityMask(GetCurrentProcess(), _saved);
+#elifdef __linux__
+        sched_setaffinity(0, sizeof(_saved), &_saved);
+#endif
+    }
+
+    OneCore(OneCore const&) = delete;
+    OneCore& operator=(OneCore const&) = delete;
+    OneCore(OneCore&&) = delete;
+    OneCore& operator=(OneCore&&) = delete;
+
+    [[nodiscard]] bool pinned() const noexcept { return _pinned; }
+
+    // Whether the calling thread may run on one processor only: on Linux, whether a thread started after the pin
+    // inherited it.
+    [[nodiscard]] static bool callerPinned() noexcept {
+#ifdef _WIN32
+        DWORD_PTR process = 0;
+        DWORD_PTR system = 0;
+        return GetProcessAffinityMask(GetCurrentProcess(), &process, &system) != 0 && std::has_single_bit(process);
+#elifdef __linux__
+        cpu_set_t set;
+        return sched_getaffinity(0, sizeof(set), &set) == 0 && CPU_COUNT(&set) == 1;
+#else
+        return false;
+#endif
+    }
+
+private:
+#ifdef _WIN32
+    DWORD_PTR _saved = 0;
+#elifdef __linux__
+    cpu_set_t _saved{};
+#endif
+    bool _pinned = false;
+};
+
+// Where a case's threads run: spread over the machine, or all on one processor.
+enum class Schedule : std::uint8_t { Spread, OneCore };
+
+// Both schedules where threads can be pinned, else only the spread one.
+std::vector<Schedule> schedules() {
+    if constexpr (OneCore::kAvailable) {
+        return {Schedule::Spread, Schedule::OneCore};
+    } else {
+        return {Schedule::Spread};
+    }
+}
+
+// How many rounds a threaded case makes: the native count, divided by MORPH_TEST_TIMEOUT_SCALE. Under a tool that
+// runs every step that many times slower (memcheck), a round costs that much more and explores the same interleavings.
+int rounds(int native) { return std::max(1, native / morph::testing::timeoutScale()); }
 
 bool waitFor(std::function<bool()> const& pred) {
     auto const begin = std::chrono::steady_clock::now();
@@ -146,11 +268,14 @@ TEST_CASE("TaskQueue: destruction releases the queued tasks without running them
 
 TEST_CASE("TaskQueue: many pushers and poppers move every task once, each pusher's in order",
           "[executor][task-queue][stress]") {
+    auto const schedule = GENERATE(from_range(schedules()));
+    OneCore const core{schedule == Schedule::OneCore};
+    REQUIRE(core.pinned() == (schedule == Schedule::OneCore));
     constexpr int kPushers = 4;
     constexpr int kPoppers = 4;
-    constexpr int kEach = 20000;
+    int const each = rounds(20000);
     TaskQueue queue;
-    std::vector<std::atomic<int>> runs(static_cast<std::size_t>(kPushers * kEach));
+    std::vector<std::atomic<int>> runs(static_cast<std::size_t>(kPushers * each));
     std::atomic<int> total{0};
     std::atomic<int> disorder{0};
     std::latch start{kPushers + kPoppers};
@@ -159,21 +284,23 @@ TEST_CASE("TaskQueue: many pushers and poppers move every task once, each pusher
     for (int p = 0; p < kPushers; ++p) {
         threads.emplace_back([&, p] {
             start.arrive_and_wait();
-            for (int i = 0; i < kEach; ++i) {
-                push(queue, [&, p, i] { runs[static_cast<std::size_t>((p * kEach) + i)].fetch_add(1); });
+            for (int i = 0; i < each; ++i) {
+                push(queue, [&, p, i] { runs[static_cast<std::size_t>((p * each) + i)].fetch_add(1); });
             }
         });
     }
     for (int c = 0; c < kPoppers; ++c) {
         threads.emplace_back([&] {
             start.arrive_and_wait();
-            while (total.load() < kPushers * kEach) {
+            Backoff backoff;
+            while (total.load() < kPushers * each) {
                 std::function<void()> task;
                 if (queue.tryPop(task)) {
                     task();
                     total.fetch_add(1);
+                    backoff = {};
                 } else {
-                    std::this_thread::yield();
+                    backoff.snooze();
                 }
             }
         });
@@ -192,7 +319,7 @@ TEST_CASE("TaskQueue: many pushers and poppers move every task once, each pusher
     for (int p = 0; p < kPushers; ++p) {
         pushers.emplace_back([&, p] {
             again.arrive_and_wait();
-            for (int i = 0; i < kEach; ++i) {
+            for (int i = 0; i < each; ++i) {
                 push(queue, [&, p, i] {
                     auto& seen = last[static_cast<std::size_t>(p)];
                     disorder.fetch_add(i == seen + 1 ? 0 : 1);
@@ -201,13 +328,15 @@ TEST_CASE("TaskQueue: many pushers and poppers move every task once, each pusher
             }
         });
     }
-    for (int taken = 0; taken < kPushers * kEach;) {
+    Backoff backoff;
+    for (int taken = 0; taken < kPushers * each;) {
         std::function<void()> task;
         if (queue.tryPop(task)) {
             task();
             ++taken;
+            backoff = {};
         } else {
-            std::this_thread::yield();
+            backoff.snooze();
         }
     }
     for (auto& thread : pushers) {
@@ -277,8 +406,12 @@ TEST_CASE(
 
 TEST_CASE("ThreadPoolExecutor: one worker runs each poster's tasks in the order they were posted",
           "[executor][task-queue]") {
+    // On one processor a poster is preempted between claiming its place and filling it, and the worker waits for it.
+    auto const schedule = GENERATE(from_range(schedules()));
+    OneCore const core{schedule == Schedule::OneCore};
+    REQUIRE(core.pinned() == (schedule == Schedule::OneCore));
     constexpr int kPosters = 4;
-    constexpr int kEach = 5000;
+    int const each = rounds(5000);
     std::vector<int> last(kPosters, -1);  // touched by the one worker only
     int disorder = 0;
     {
@@ -287,7 +420,7 @@ TEST_CASE("ThreadPoolExecutor: one worker runs each poster's tasks in the order 
         posters.reserve(kPosters);
         for (int p = 0; p < kPosters; ++p) {
             posters.emplace_back([&, p] {
-                for (int i = 0; i < kEach; ++i) {
+                for (int i = 0; i < each; ++i) {
                     pool.post([&, p, i] {
                         auto& seen = last[static_cast<std::size_t>(p)];
                         disorder += i == seen + 1 ? 0 : 1;
@@ -301,7 +434,7 @@ TEST_CASE("ThreadPoolExecutor: one worker runs each poster's tasks in the order 
         }
     }
     CHECK(disorder == 0);
-    CHECK(std::ranges::all_of(last, [](int seen) { return seen == kEach - 1; }));
+    CHECK(std::ranges::all_of(last, [each](int seen) { return seen == each - 1; }));
 }
 
 // Mutation: drop the look at the queue after a worker registers as idle, and a task stays queued beside a sleeping
@@ -311,7 +444,10 @@ TEST_CASE("ThreadPoolExecutor: no worker sleeps beside a queued task, whatever t
     auto const spin = GENERATE(0us, 5us, 25us);
     // One of each is the sharpest case: nobody else's post or wake can hide a lost one.
     auto const threads = GENERATE(1, 3);
-    constexpr int kRounds = 20000;
+    auto const schedule = GENERATE(from_range(schedules()));
+    OneCore const core{schedule == Schedule::OneCore};
+    REQUIRE(core.pinned() == (schedule == Schedule::OneCore));
+    int const roundCount = rounds(20000);
     std::atomic<int> stuck{0};
     {
         ThreadPoolExecutor pool{static_cast<std::size_t>(threads), spinning(spin)};
@@ -320,29 +456,18 @@ TEST_CASE("ThreadPoolExecutor: no worker sleeps beside a queued task, whatever t
         for (int p = 0; p < threads; ++p) {
             posters.emplace_back([&] {
                 std::atomic<int> delay{0};
-                for (int round = 0; round < kRounds && stuck.load() == 0; ++round) {
+                for (int round = 0; round < roundCount && stuck.load() == 0; ++round) {
                     // The poster waits its task out and posts the next one a varying few nanoseconds later, so the
                     // posts sweep over the worker's way from that task to its sleep.
                     for (int i = 0; i < round % 251; ++i) {
                         delay.fetch_add(1, std::memory_order_relaxed);
                     }
-                    std::atomic<bool> ran{false};
-                    pool.post([&ran] { ran.store(true); });
-                    auto const begin = std::chrono::steady_clock::now();
-                    for (int polls = 1; !ran.load(); ++polls) {
-                        if (polls % 4096 != 0) {
-                            continue;
-                        }
-                        std::this_thread::yield();
-                        if (std::chrono::steady_clock::now() - begin >= kPatience) {
-                            stuck.fetch_add(1);
-                            // The task refers to this frame, so it has to run before the frame ends; another post
-                            // gets the pool going again.
-                            pool.post([] {});
-                            while (!ran.load()) {
-                                std::this_thread::sleep_for(1ms);
-                            }
-                        }
+                    // Shared with the task, so that a poster that gives up on it may leave: the pool's destruction
+                    // runs it later.
+                    auto const ran = std::make_shared<std::atomic<bool>>(false);
+                    pool.post([ran] { ran->store(true); });
+                    if (!waitFor([&ran] { return ran->load(); })) {
+                        stuck.fetch_add(1);
                     }
                 }
             });
@@ -357,9 +482,13 @@ TEST_CASE("ThreadPoolExecutor: no worker sleeps beside a queued task, whatever t
 TEST_CASE("ThreadPoolExecutor: blocking tasks posted together each get a worker", "[executor][task-queue]") {
     auto const spin = GENERATE(0us, 25us);
     auto const posters = GENERATE(1, 4);
+    auto const schedule = GENERATE(from_range(schedules()));
+    OneCore const core{schedule == Schedule::OneCore};
+    REQUIRE(core.pinned() == (schedule == Schedule::OneCore));
     constexpr int kWorkers = 4;
     ThreadPoolExecutor pool{kWorkers, spinning(spin)};
-    for (int round = 0; round < 200; ++round) {
+    int const roundCount = rounds(200);
+    for (int round = 0; round < roundCount; ++round) {
         if (round % 2 == 0) {
             // Every other round starts with the whole pool asleep.
             REQUIRE(waitFor([&] { return pool.sleepingWorkers() == kWorkers; }));
@@ -367,7 +496,9 @@ TEST_CASE("ThreadPoolExecutor: blocking tasks posted together each get a worker"
         std::atomic<int> arrived{0};
         std::atomic<int> met{0};
         std::atomic<int> left{0};
+        std::atomic<int> unpinned{0};
         auto const task = [&] {
+            unpinned.fetch_add(core.pinned() && !OneCore::callerPinned() ? 1 : 0);
             // Each waits for all the others, so they finish only side by side.
             arrived.fetch_add(1);
             met.fetch_add(waitFor([&] { return arrived.load() == kWorkers; }) ? 1 : 0);
@@ -388,6 +519,7 @@ TEST_CASE("ThreadPoolExecutor: blocking tasks posted together each get a worker"
         bool const done = waitFor([&] { return left.load() == kWorkers; });
         REQUIRE(done);
         REQUIRE(met.load() == kWorkers);
+        REQUIRE(unpinned.load() == 0);
     }
 }
 
@@ -416,22 +548,30 @@ TEST_CASE("ThreadPoolExecutor: destruction runs what is queued and what those ta
 TEST_CASE("ThreadPoolExecutor: a task may end the pool while its poster is still inside post",
           "[executor][task-queue]") {
     auto const spin = GENERATE(0us, 25us);
+    auto const schedule = GENERATE(from_range(schedules()));
+    OneCore const core{schedule == Schedule::OneCore};
+    REQUIRE(core.pinned() == (schedule == Schedule::OneCore));
     int ran = 0;
-    constexpr int kPools = 300;
-    for (int i = 0; i < kPools; ++i) {
+    int unseen = 0;
+    int const pools = rounds(300);
+    for (int i = 0; i < pools; ++i) {
         auto pool = std::make_unique<ThreadPoolExecutor>(2, spinning(spin));
-        std::latch done{1};
+        std::binary_semaphore done{0};
         std::thread poster{[raw = pool.get(), &done, &ran] {
             raw->post([&done, &ran] {
                 ++ran;
-                done.count_down();
+                done.release();
             });
         }};
-        done.wait();
+        // A task that never runs fails the case here instead of stopping the run: the destruction below runs it.
+        if (!done.try_acquire_for(kPatience)) {
+            ++unseen;
+        }
         pool.reset();
         poster.join();
     }
-    CHECK(ran == kPools);
+    CHECK(unseen == 0);
+    CHECK(ran == pools);
 }
 
 TEST_CASE("ThreadPoolExecutor: a throwing task is logged and its worker goes on", "[executor][task-queue]") {

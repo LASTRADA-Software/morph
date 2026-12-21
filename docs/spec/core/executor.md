@@ -159,6 +159,16 @@ gets the processor. The queue is therefore free of locks but not "lock-free" in
 the strict sense: a preempted thread delays the one that needs its slot, and no
 other.
 
+**Platform: one processor.** Where every thread shares one processor (a
+container limited to one CPU, or Valgrind, which runs one thread at a time), a
+thread preempted between two steps keeps every thread that waits for it waiting
+until the scheduler runs it again. Every wait in the queue and the pool must
+therefore end in a sleep or a block, never in polling and yielding alone: a
+scheduler may hand the processor straight back to a thread that yields. The
+queue's threaded tests run each case a second time with all of its threads on
+one processor, on Windows and Linux; elsewhere they run only spread over the
+machine.
+
 **Freeing a block.** A thread may touch a block only after it has advanced an
 index over one of the block's slots. A thread that read a block's address and
 was then overtaken holds an index that has been passed; its compare-exchange
