@@ -663,19 +663,31 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
     return Justify::Start;
 }
 
-[[nodiscard]] Axis axisOf(Value const& value) {
+[[nodiscard]] Axis axisOf(Value const& value, bool* unknown) {
     std::string const* const text = value.asString();
-    return text != nullptr && *text == "horizontal" ? Axis::Horizontal : Axis::Vertical;
+    if (text != nullptr && *text == "horizontal") {
+        return Axis::Horizontal;
+    }
+    if ((text == nullptr || *text != "vertical") && unknown != nullptr) {
+        *unknown = true;
+    }
+    return Axis::Vertical;
 }
 
-[[nodiscard]] StepState stepStateOf(std::string_view name) {
+[[nodiscard]] StepState stepStateOf(std::string_view name, bool* unknown) {
     if (name == "active") {
         return StepState::Active;
     }
     if (name == "done") {
         return StepState::Done;
     }
-    return name == "failed" ? StepState::Failed : StepState::Pending;
+    if (name == "failed") {
+        return StepState::Failed;
+    }
+    if (!name.empty() && name != "pending" && unknown != nullptr) {
+        *unknown = true;
+    }
+    return StepState::Pending;
 }
 
 [[nodiscard]] std::vector<SelectOption> selectOptions(Value const& options, FormatContext const& format) {

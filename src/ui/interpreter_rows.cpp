@@ -152,7 +152,11 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
         ExprPtr const gap = node.prop("gap");
         Common common;
         commonOf(node, ctx, element, common);
-        Axis const along = axis ? axisOf(once(ctx, axis)) : Axis::Vertical;
+        bool unknownAxis = false;
+        Axis const along = axis ? axisOf(once(ctx, axis), &unknownAxis) : Axis::Vertical;
+        if (unknownAxis) {
+            report(axis->path, kAxisReason);
+        }
         bool wrap = node.flag("wrap");
         if (wrap && along != Axis::Horizontal) {
             // Only a computed axis gets here: the loader refuses a literal one that is not horizontal.
