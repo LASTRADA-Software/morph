@@ -498,6 +498,15 @@ public:
                                      ::morph::session::IAuthorizer const& authorizer,
                                      ::morph::backend::ConnectionFacts& facts) override;
 
+    /// @brief Answers one request as `handle` does, with no connection behind it, and returns the reply itself rather
+    ///        than its encoding: for a caller in the same process, which would otherwise decode at once what `handle`
+    ///        encoded.
+    /// @param request    The envelope, its principal verified.
+    /// @param authorizer The server's authoriser.
+    /// @return The reply; `wire::encode` of it is exactly what `handle` returns for the same request.
+    [[nodiscard]] ::morph::wire::Envelope reply(::morph::wire::Envelope const& request,
+                                                ::morph::session::IAuthorizer const& authorizer);
+
     /// @brief Ends the session @p cid held; when it was its principal's last, tells the file store
     ///        (`IFileStore::releasePrincipal`), logging and dropping anything the store throws.
     /// @param cid The connection that closed.
@@ -519,18 +528,27 @@ private:
         std::set<std::string, std::less<>> actions;
     };
 
-    [[nodiscard]] static std::string ok(::morph::wire::Envelope const& request, std::string body) {
-        return ::morph::wire::encode(::morph::wire::makeOk(request.callId, std::move(body)));
+    /// @brief Answers one request on the connection @p facts describes; `handle` encodes what it returns.
+    /// @param request    The envelope, its principal verified.
+    /// @param authorizer The server's authoriser.
+    /// @param facts      The facts of the connection the request arrived on.
+    /// @return The reply.
+    [[nodiscard]] ::morph::wire::Envelope answer(::morph::wire::Envelope const& request,
+                                                 ::morph::session::IAuthorizer const& authorizer,
+                                                 ::morph::backend::ConnectionFacts& facts);
+
+    [[nodiscard]] static ::morph::wire::Envelope ok(::morph::wire::Envelope const& request, std::string body) {
+        return ::morph::wire::makeOk(request.callId, std::move(body));
     }
 
-    [[nodiscard]] static std::string err(::morph::wire::Envelope const& request, std::string message) {
-        return ::morph::wire::encode(::morph::wire::makeErr(std::move(message), request.callId));
+    [[nodiscard]] static ::morph::wire::Envelope err(::morph::wire::Envelope const& request, std::string message) {
+        return ::morph::wire::makeErr(std::move(message), request.callId);
     }
 
-    /// @brief An encoded reply and the fields the service's log line carries: what was asked for, and the outcome.
+    /// @brief A reply and the fields the service's log line carries: what was asked for, and the outcome.
     struct Answer {
-        /// @brief The encoded reply.
-        std::string encoded;
+        /// @brief The reply.
+        ::morph::wire::Envelope reply;
         /// @brief The hash or application the request named.
         std::string subject;
         /// @brief `ok`, or the refusal the reply carries.
@@ -546,10 +564,10 @@ private:
     /// @param request    The envelope.
     /// @param authorizer The server's authoriser.
     /// @param facts      The facts of the connection the request arrived on.
-    /// @return The encoded reply.
-    [[nodiscard]] std::string hello(::morph::wire::Envelope const& request,
-                                    ::morph::session::IAuthorizer const& authorizer,
-                                    ::morph::backend::ConnectionFacts& facts) const;
+    /// @return The reply.
+    [[nodiscard]] ::morph::wire::Envelope hello(::morph::wire::Envelope const& request,
+                                                ::morph::session::IAuthorizer const& authorizer,
+                                                ::morph::backend::ConnectionFacts& facts) const;
 
     /// @brief Answers a `ui-hello` without logging it.
     /// @param request    The envelope.
@@ -564,9 +582,9 @@ private:
     ///        executed, and answered with its field errors. Synchronous on the server strand, like the other kinds.
     /// @param request    The envelope: `modelType`, `actionType` and the action's JSON `body`.
     /// @param authorizer The server's authoriser.
-    /// @return The encoded reply: an `EvaluateReply`, or `err` for a refusal or a body that does not decode.
-    [[nodiscard]] std::string evaluate(::morph::wire::Envelope const& request,
-                                       ::morph::session::IAuthorizer const& authorizer) const;
+    /// @return The reply: an `EvaluateReply`, or `err` for a refusal or a body that does not decode.
+    [[nodiscard]] ::morph::wire::Envelope evaluate(::morph::wire::Envelope const& request,
+                                                   ::morph::session::IAuthorizer const& authorizer) const;
 
     /// @brief One step of an upload or a download through the file side channel (spec 6 §18).
     ///
@@ -575,16 +593,16 @@ private:
     /// its text; an id or reference of another principal is `not found`, like one that does not exist.
     /// @param request    The envelope; its body is a `FileRequest`.
     /// @param authorizer The server's authoriser.
-    /// @return The encoded reply: a `FileReply`, or `err`.
-    [[nodiscard]] std::string file(::morph::wire::Envelope const& request,
-                                   ::morph::session::IAuthorizer const& authorizer) const;
+    /// @return The reply: a `FileReply`, or `err`.
+    [[nodiscard]] ::morph::wire::Envelope file(::morph::wire::Envelope const& request,
+                                               ::morph::session::IAuthorizer const& authorizer) const;
 
     /// @brief Answers a `ui-catalog` and logs the outcome at debug.
     /// @param request    The envelope.
     /// @param authorizer The server's authoriser.
-    /// @return The encoded reply.
-    [[nodiscard]] std::string catalog(::morph::wire::Envelope const& request,
-                                      ::morph::session::IAuthorizer const& authorizer) const;
+    /// @return The reply.
+    [[nodiscard]] ::morph::wire::Envelope catalog(::morph::wire::Envelope const& request,
+                                                  ::morph::session::IAuthorizer const& authorizer) const;
 
     /// @brief Answers a `ui-catalog` without logging it.
     /// @param request    The envelope.
@@ -605,16 +623,16 @@ private:
     ///        debug.
     /// @param request    The envelope; its session names the locale, and its body is ignored.
     /// @param authorizer The server's authoriser.
-    /// @return The encoded reply: a `TextsReply`, or `err` with why there is none.
-    [[nodiscard]] std::string texts(::morph::wire::Envelope const& request,
-                                    ::morph::session::IAuthorizer const& authorizer) const;
+    /// @return The reply: a `TextsReply`, or `err` with why there is none.
+    [[nodiscard]] ::morph::wire::Envelope texts(::morph::wire::Envelope const& request,
+                                                ::morph::session::IAuthorizer const& authorizer) const;
 
     /// @brief Answers a `ui-fetch` and logs the outcome at debug.
     /// @param request    The envelope; its body is a `FetchRequest`.
     /// @param authorizer The server's authoriser.
-    /// @return The encoded reply.
-    [[nodiscard]] std::string fetch(::morph::wire::Envelope const& request,
-                                    ::morph::session::IAuthorizer const& authorizer) const;
+    /// @return The reply.
+    [[nodiscard]] ::morph::wire::Envelope fetch(::morph::wire::Envelope const& request,
+                                                ::morph::session::IAuthorizer const& authorizer) const;
 
     /// @brief Answers a `ui-fetch` without logging it.
     /// @param request    The envelope; its body is a `FetchRequest`.

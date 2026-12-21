@@ -65,7 +65,8 @@ saw before, and an old client reading a new reply ignores the key.
 - A refused hello (`unauthorized`, `missing vocabulary`, a body it cannot read) negotiates nothing.
 - A hello handled with no connection behind it is still answered `events: true` when it offers them, and the
   acceptance is recorded nowhere: there is no connection to send events on.
-- `UiService` therefore overrides both `handle` overloads; the two-parameter one answers with throwaway facts.
+- `UiService` therefore overrides both `handle` overloads; the two-parameter one answers with throwaway facts, as
+  `reply` does.
 - The generic client (`morph::client`'s `clientHello()`, [`../client/client.md`](../client/client.md)) offers events on every `ui-hello` it sends. `UiClient`
   sends the `HelloRequest` it was given, unchanged.
 
@@ -262,7 +263,10 @@ a wire transport's `IEnvelopeTransport::request` (`SocketBackend`, `QtWebSocketB
 [`../core/backend.md`](../core/backend.md#envelope-requests--ienvelopetransport)): the reply, `ok` or `err`, is the
 exchange's reply, delivered on `cbExec`, and a failure to deliver is the error, as its message. The transport is
 borrowed, so a caller that may destroy it while a reply is still queued guards the exchange itself. A local client
-can answer the exchange in process with `UiService::handle`, which runs the same verification.
+answers the exchange in process with `UiService::reply`, which runs the same verification and hands back the reply
+envelope itself: `handle` is `wire::encode` of `reply`, so the two must agree byte for byte on every kind,
+answered or refused, and a test holds them to it. `LocalSource` uses `reply`, so a document it opens is neither
+escaped into an envelope nor parsed out of one.
 
 `open(session, done)`:
 

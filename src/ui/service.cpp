@@ -766,6 +766,18 @@ std::string UiService::handle(::morph::wire::Envelope const& request,
 
 std::string UiService::handle(::morph::wire::Envelope const& request, ::morph::session::IAuthorizer const& authorizer,
                               ::morph::backend::ConnectionFacts& facts) {
+    return ::morph::wire::encode(answer(request, authorizer, facts));
+}
+
+::morph::wire::Envelope UiService::reply(::morph::wire::Envelope const& request,
+                                         ::morph::session::IAuthorizer const& authorizer) {
+    ::morph::backend::ConnectionFacts facts;
+    return answer(request, authorizer, facts);
+}
+
+::morph::wire::Envelope UiService::answer(::morph::wire::Envelope const& request,
+                                          ::morph::session::IAuthorizer const& authorizer,
+                                          ::morph::backend::ConnectionFacts& facts) {
     if (_files != nullptr && facts.cid != 0) {
         noteSession(facts.cid, request.session.principal);
     }
@@ -826,11 +838,12 @@ void UiService::endSession(std::string const& principal) {
     }
 }
 
-std::string UiService::hello(::morph::wire::Envelope const& request, ::morph::session::IAuthorizer const& authorizer,
-                             ::morph::backend::ConnectionFacts& facts) const {
+::morph::wire::Envelope UiService::hello(::morph::wire::Envelope const& request,
+                                         ::morph::session::IAuthorizer const& authorizer,
+                                         ::morph::backend::ConnectionFacts& facts) const {
     Answer answer = helloAnswer(request, authorizer, facts);
     ::morph::log::logDebug("[ui-hello] `{}`: {}", answer.subject, answer.outcome);
-    return std::move(answer.encoded);
+    return std::move(answer.reply);
 }
 
 UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
@@ -839,7 +852,7 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
     std::string const application = _bundle->application.id;
     if (!gate(authorizer, request, kHelloAction)) {
         return Answer{
-            .encoded = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
+            .reply = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
             .subject = application,
             .outcome = "refused: unauthorized",
         };
@@ -847,7 +860,7 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
     auto client = parseHelloRequest(request.body);
     if (!client) {
         std::string const reason = std::move(client.error());
-        return Answer{.encoded = err(request, reason), .subject = application, .outcome = "refused: " + reason};
+        return Answer{.reply = err(request, reason), .subject = application, .outcome = "refused: " + reason};
     }
     std::string missing;
     for (std::string const& vocabulary : _bundle->vocabularies) {
@@ -857,26 +870,26 @@ UiService::Answer UiService::helloAnswer(::morph::wire::Envelope const& request,
     }
     if (!missing.empty()) {
         std::string const reason = "missing vocabulary: " + missing;
-        return Answer{.encoded = err(request, reason), .subject = application, .outcome = "refused: " + reason};
+        return Answer{.reply = err(request, reason), .subject = application, .outcome = "refused: " + reason};
     }
     if (client->events) {
         facts.events = true;
     }
     return Answer{
-        .encoded = ok(request, detail::writeMessage(HelloReply{
-                                   .application = _bundle->application.id,
-                                   .version = _bundle->application.version,
-                                   .vocabularies = _bundle->vocabularies,
-                                   .digest = _bundle->digest,
-                                   .events = client->events,
-                               })),
+        .reply = ok(request, detail::writeMessage(HelloReply{
+                                 .application = _bundle->application.id,
+                                 .version = _bundle->application.version,
+                                 .vocabularies = _bundle->vocabularies,
+                                 .digest = _bundle->digest,
+                                 .events = client->events,
+                             })),
         .subject = application,
         .outcome = "ok, digest " + _bundle->digest,
     };
 }
 
-std::string UiService::evaluate(::morph::wire::Envelope const& request,
-                                ::morph::session::IAuthorizer const& authorizer) const {
+::morph::wire::Envelope UiService::evaluate(::morph::wire::Envelope const& request,
+                                            ::morph::session::IAuthorizer const& authorizer) const {
     if (request.modelType.empty() || request.actionType.empty()) {
         return err(request, "ui-evaluate names no modelType and actionType");
     }
@@ -891,8 +904,8 @@ std::string UiService::evaluate(::morph::wire::Envelope const& request,
     return ok(request, detail::writeMessage(reply));
 }
 
-std::string UiService::file(::morph::wire::Envelope const& request,
-                            ::morph::session::IAuthorizer const& authorizer) const {
+::morph::wire::Envelope UiService::file(::morph::wire::Envelope const& request,
+                                        ::morph::session::IAuthorizer const& authorizer) const {
     auto parsed = parseFileRequest(request.body);
     if (!parsed) {
         return err(request, std::move(parsed.error()));
@@ -946,11 +959,11 @@ std::string UiService::file(::morph::wire::Envelope const& request,
     return ok(request, detail::writeMessage(reply));
 }
 
-std::string UiService::catalog(::morph::wire::Envelope const& request,
-                               ::morph::session::IAuthorizer const& authorizer) const {
+::morph::wire::Envelope UiService::catalog(::morph::wire::Envelope const& request,
+                                           ::morph::session::IAuthorizer const& authorizer) const {
     Answer answer = catalogAnswer(request, authorizer);
     ::morph::log::logDebug("[ui-catalog] `{}`: {}", answer.subject, answer.outcome);
-    return std::move(answer.encoded);
+    return std::move(answer.reply);
 }
 
 UiService::Answer UiService::catalogAnswer(::morph::wire::Envelope const& request,
@@ -958,7 +971,7 @@ UiService::Answer UiService::catalogAnswer(::morph::wire::Envelope const& reques
     std::string const application = _bundle->application.id;
     if (!gate(authorizer, request, kCatalogAction)) {
         return Answer{
-            .encoded = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
+            .reply = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
             .subject = application,
             .outcome = "refused: unauthorized",
         };
@@ -997,7 +1010,7 @@ UiService::Answer UiService::catalogAnswer(::morph::wire::Envelope const& reques
     documents(_bundle->views, reply.views);
     documents(_bundle->wizards, reply.wizards);
     return Answer{
-        .encoded = ok(request, detail::writeMessage(reply)),
+        .reply = ok(request, detail::writeMessage(reply)),
         .subject = application,
         .outcome = std::format("ok, {} entries", reply.entries.size()),
     };
@@ -1029,8 +1042,8 @@ UiService::Fetchable UiService::listEntries(CatalogReply& reply, ::morph::sessio
     return fetchable;
 }
 
-std::string UiService::texts(::morph::wire::Envelope const& request,
-                             ::morph::session::IAuthorizer const& authorizer) const {
+::morph::wire::Envelope UiService::texts(::morph::wire::Envelope const& request,
+                                         ::morph::session::IAuthorizer const& authorizer) const {
     std::string const& locale = request.session.locale;
     if (!gate(authorizer, request, kTextsAction)) {
         ::morph::log::logDebug("[ui-texts] refused: unauthorized");
@@ -1045,11 +1058,11 @@ std::string UiService::texts(::morph::wire::Envelope const& request,
     return ok(request, detail::writeMessage(*reply));
 }
 
-std::string UiService::fetch(::morph::wire::Envelope const& request,
-                             ::morph::session::IAuthorizer const& authorizer) const {
+::morph::wire::Envelope UiService::fetch(::morph::wire::Envelope const& request,
+                                         ::morph::session::IAuthorizer const& authorizer) const {
     Answer answer = fetchAnswer(request, authorizer);
     ::morph::log::logDebug("[ui-fetch] {}: {}", answer.subject, answer.outcome);
-    return std::move(answer.encoded);
+    return std::move(answer.reply);
 }
 
 UiService::Answer UiService::fetchAnswer(::morph::wire::Envelope const& request,
@@ -1057,7 +1070,7 @@ UiService::Answer UiService::fetchAnswer(::morph::wire::Envelope const& request,
     auto wanted = parseFetchRequest(request.body);
     if (!wanted) {
         std::string const reason = std::move(wanted.error());
-        return Answer{.encoded = err(request, reason), .subject = "<unreadable>", .outcome = "refused: " + reason};
+        return Answer{.reply = err(request, reason), .subject = "<unreadable>", .outcome = "refused: " + reason};
     }
     std::string const& hash = wanted->hash;
     auto const found = _bundle->files.find(hash);
@@ -1066,9 +1079,9 @@ UiService::Answer UiService::fetchAnswer(::morph::wire::Envelope const& request,
         std::ranges::any_of(found->second.holders, [](ServedFile::Holder const& holder) { return holder.isPublic; });
     if (isPublic) {
         return gate(authorizer, request, kHelloAction)
-                   ? Answer{.encoded = ok(request, found->second.bytes), .subject = hash, .outcome = "ok"}
+                   ? Answer{.reply = ok(request, found->second.bytes), .subject = hash, .outcome = "ok"}
                    : Answer{
-                         .encoded = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
+                         .reply = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
                          .subject = hash,
                          .outcome = "refused: unauthorized",
                      };
@@ -1076,20 +1089,20 @@ UiService::Answer UiService::fetchAnswer(::morph::wire::Envelope const& request,
     // The fetch gate comes before the lookup's answer, so a caller it refuses cannot learn which hashes exist.
     if (!gate(authorizer, request, kFetchAction)) {
         return Answer{
-            .encoded = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
+            .reply = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
             .subject = hash,
             .outcome = "refused: unauthorized",
         };
     }
     if (found == _bundle->files.end()) {
-        return Answer{.encoded = err(request, "not found"), .subject = hash, .outcome = "refused: not found"};
+        return Answer{.reply = err(request, "not found"), .subject = hash, .outcome = "refused: not found"};
     }
     bool const admitted = std::ranges::any_of(found->second.holders, [&](ServedFile::Holder const& holder) {
         return !holder.screen || screenAdmitted(_bundle->screens.at(*holder.screen), request.session, authorizer);
     });
-    return admitted ? Answer{.encoded = ok(request, found->second.bytes), .subject = hash, .outcome = "ok"}
+    return admitted ? Answer{.reply = ok(request, found->second.bytes), .subject = hash, .outcome = "ok"}
                     : Answer{
-                          .encoded = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
+                          .reply = err(request, std::string{::morph::wire::kUnauthorizedMessage}),
                           .subject = hash,
                           .outcome = "refused: unauthorized",
                       };

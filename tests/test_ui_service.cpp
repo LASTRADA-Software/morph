@@ -418,6 +418,36 @@ TEST_CASE("ui-hello names the application and the digest, and refuses a client m
     }
 }
 
+// Spec rule: `reply` and `handle` agree, byte for byte once encoded, on every kind, answered or refused: `handle` is
+// `reply` encoded, so an in-process caller that skips the envelope sees exactly what a remote one decodes. Mutation:
+// let `reply` keep the request's call id off its answer (every case disagrees).
+TEST_CASE("UiService::reply is the envelope handle encodes, for every kind", "[ui-service]") {
+    auto const bundle = uiservice::bundle();
+    UiService service{bundle};
+    auto const authorizer = uiservice::authorizer();
+    std::vector<Envelope> const requests{
+        request("ui-hello", "vera", helloBody({"ui/1", "expr/1", "ui-theme/1"})),
+        request("ui-hello", "vera", helloBody({"ui/1"})),
+        request("ui-hello", "", helloBody({"ui/1", "expr/1", "ui-theme/1"})),
+        request("ui-hello", "vera", "{"),
+        request("ui-catalog", "vera"),
+        request("ui-catalog", "tech"),
+        request("ui-catalog", ""),
+        request("ui-fetch", "vera", fetchBody(bundle->digest)),
+        request("ui-fetch", "vera", fetchBody(contentHash("missing"))),
+        request("ui-fetch", "vera", "not json"),
+        request("ui-evaluate", "vera"),
+        request("ui-texts", "vera"),
+        request("ui-file", "vera", R"({"op":"begin"})"),
+    };
+    for (Envelope const& asked : requests) {
+        CAPTURE(asked.kind, asked.session.principal, asked.body);
+        Envelope const answered = service.reply(asked, *authorizer);
+        CHECK(answered.callId == asked.callId);
+        CHECK(morph::wire::encode(answered) == service.handle(asked, *authorizer));
+    }
+}
+
 TEST_CASE("ui-catalog is filtered for the principal", "[ui-service][catalog]") {
     UiService service{uiservice::bundle()};
     auto const authorizer = uiservice::authorizer();
