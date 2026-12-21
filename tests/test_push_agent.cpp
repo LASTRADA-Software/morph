@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <morph/core/bridge.hpp>
@@ -189,12 +190,14 @@ struct Rig {
         return cid;
     }
 
-    std::unique_ptr<ui::McpAdapter> adapter(std::string token = "agent") {
+    std::unique_ptr<ui::McpAdapter> adapter(std::string token = "agent",
+                                            std::function<bool(std::string_view)> toolFilter = {}) {
         // `authorize` reads the session as sent, so it carries the principal its token proves.
         morph::session::Context session;
         session.principal = token;
         session.token = std::move(token);
-        return std::make_unique<ui::McpAdapter>(server, ui::McpOptions{.session = session, .callbacks = &callbacks});
+        return std::make_unique<ui::McpAdapter>(
+            server, ui::McpOptions{.session = session, .callbacks = &callbacks, .toolFilter = std::move(toolFilter)});
     }
 
     morph::exec::ThreadPoolExecutor pool{2};
@@ -520,4 +523,108 @@ TEST_CASE("evaluate without a body evaluates the empty one", "[push][agent]") {
     REQUIRE(reply.contains("result"));
     CHECK_FALSE(std::get<bool>(reply["result"]["isError"].data));
     CHECK(std::get<std::string>(reply["result"]["content"][0]["text"].data).contains("text"));
+}
+
+namespace {
+
+// What the adapter answers on each of the three paths that resolve a tool, all naming @p action.
+struct ThreePaths {
+    std::vector<std::string> listed;
+    ui::Json called;
+    ui::Json evaluated;
+};
+
+ThreePaths throughEveryPath(Rig& rig, ui::McpAdapter& adapter, std::string const& action) {
+    ThreePaths seen;
+    seen.listed = toolNames(json(ask(rig, adapter, R"({"jsonrpc":"2.0","id":1,"method":"tools/list"})")));
+    std::ranges::sort(seen.listed);
+    seen.called = json(ask(rig, adapter,
+                           R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":")" + action +
+                               R"(","arguments":{"text":"x"}}})"));
+    seen.evaluated = json(ask(rig, adapter,
+                              R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"evaluate",)"
+                              R"("arguments":{"action":")" +
+                                  action + R"(","body":{"text":"x"}}}})"));
+    return seen;
+}
+
+std::string errorMessage(ui::Json const& reply) {
+    REQUIRE(reply.contains("error"));
+    return std::get<std::string>(reply["error"]["message"].data);
+}
+
+std::size_t noteCount() {
+    std::scoped_lock const lock{agent_test::store().mutex};
+    return agent_test::store().notes.size();
+}
+
+}  // namespace
+
+// Spec rule: a hidden action is absent from `tools/list` and refused by `tools/call` and `evaluate` exactly as an
+// unknown one. Mutation: apply the filter to `tools/list` only (the call still runs and adds a note, and `evaluate`
+// still answers a result).
+TEST_CASE("a tool filter hides an action from tools/list, tools/call and evaluate like an unknown one",
+          "[push][agent]") {
+    Rig rig;
+    std::vector<std::string> asked;
+    auto adapter = rig.adapter("agent", [&asked](std::string_view action) {
+        asked.emplace_back(action);
+        return action != "Ag_Add";
+    });
+    auto const hidden = throughEveryPath(rig, *adapter, "Ag_Add");
+    CHECK(hidden.listed == std::vector<std::string>{"Ag_List", "Ag_Tally", "evaluate"});
+    CHECK(dump(hidden.called["error"]["code"]) == "-32602");
+    CHECK(dump(hidden.evaluated["error"]["code"]) == "-32602");
+    CHECK(noteCount() == 0);
+
+    // The same refusals, word for word, as for an id the catalog does not list.
+    auto const unknown = throughEveryPath(rig, *adapter, "Ag_Missing");
+    CHECK(errorMessage(hidden.called) == "no tool named Ag_Add");
+    CHECK(errorMessage(unknown.called) == "no tool named Ag_Missing");
+    CHECK(errorMessage(hidden.evaluated) == errorMessage(unknown.evaluated));
+
+    // The filter is asked about action ids only, never about `evaluate`, the adapter's own tool.
+    CHECK_FALSE(std::ranges::contains(asked, std::string{"evaluate"}));
+
+    // A tool the filter keeps still runs.
+    auto const listed = json(ask(rig, *adapter,
+                                 R"({"jsonrpc":"2.0","id":4,"method":"tools/call",)"
+                                 R"("params":{"name":"Ag_List","arguments":{}}})"));
+    CHECK_FALSE(std::get<bool>(listed["result"]["isError"].data));
+}
+
+// Spec rule: the filter only narrows what the catalog permits; it never widens it. Mutation: list every action the
+// catalog knows that the filter accepts (Ag_Wipe, which `agent` may not run, appears).
+TEST_CASE("a tool filter that accepts everything offers no action the catalog does not permit", "[push][agent]") {
+    Rig rig;
+    auto const gui = rig.gui();
+    static_cast<void>(gui);
+    auto adapter = rig.adapter("agent", [](std::string_view /*action*/) { return true; });
+    auto names = toolNames(json(ask(rig, *adapter, R"({"jsonrpc":"2.0","id":1,"method":"tools/list"})")));
+    std::ranges::sort(names);
+    CHECK(names == std::vector<std::string>{"Ag_Add", "Ag_List", "Ag_Tally", "evaluate"});
+    // A call to the unpermitted action still reaches the server, which refuses it: the authorizer stays the boundary.
+    auto const wipe = json(ask(rig, *adapter,
+                               R"({"jsonrpc":"2.0","id":2,"method":"tools/call",)"
+                               R"("params":{"name":"Ag_Wipe","arguments":{}}})"));
+    CHECK(std::get<bool>(wipe["result"]["isError"].data));
+    std::this_thread::sleep_for(200ms);
+    CHECK(rig.wire.count() == 0);
+}
+
+// Spec rule: a filter that throws hides the action it was asked about, and the request is answered as for an unknown
+// one. Mutation: let the throw escape the resolver (the reply never comes, or the call runs).
+TEST_CASE("a tool filter that throws hides the action it was asked about", "[push][agent]") {
+    Rig rig;
+    auto adapter = rig.adapter("agent", [](std::string_view action) -> bool {
+        if (action == "Ag_Add") {
+            throw std::runtime_error{"the host's filter failed"};
+        }
+        return true;
+    });
+    auto const seen = throughEveryPath(rig, *adapter, "Ag_Add");
+    CHECK(seen.listed == std::vector<std::string>{"Ag_List", "Ag_Tally", "evaluate"});
+    CHECK(errorMessage(seen.called) == "no tool named Ag_Add");
+    CHECK(dump(seen.evaluated["error"]["code"]) == "-32602");
+    CHECK(noteCount() == 0);
 }
