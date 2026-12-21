@@ -147,10 +147,12 @@ void TableViews::attempt(std::shared_ptr<Saving> const& saving, std::string expe
         return saving->part == table::ViewsPart::Own ? store.save(part.key, json, std::move(expected))
                                                      : store.publish(part.key, saving->operation, std::move(expected));
     });
-    sent.then([saving, document = std::move(*applied), json](table::SaveResult const& result) mutable {
+    saving->held->states->onAnswer(
+        std::move(sent),
+        [saving, document = std::move(*applied), json](table::SaveResult const& result) mutable {
             answered(saving, std::move(document), std::move(json), result);
-        })
-        .onError([saving](std::exception_ptr const& error) {
+        },
+        [saving](std::exception_ptr const& error) {
             saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(*saving->held, error)))});
         });
 }
@@ -191,8 +193,9 @@ void TableViews::answered(std::shared_ptr<Saving> const& saving, table::ViewsDoc
 
 void TableViews::reload(std::shared_ptr<Saving> const& saving) {
     Part const& part = partIn(*saving->held, saving->part);
-    async::callHost(*saving->held->owner, [&] { return saving->held->states->store().load(part.key); })
-        .then([saving](std::optional<table::StoredTableState> const& stored) {
+    saving->held->states->onAnswer(
+        async::callHost(*saving->held->owner, [&] { return saving->held->states->store().load(part.key); }),
+        [saving](std::optional<table::StoredTableState> const& stored) {
             Part& reread = partIn(*saving->held, saving->part);
             if (auto failure = take(reread, stored)) {
                 saving->promise.resolve(Result{std::unexpected(
@@ -207,8 +210,8 @@ void TableViews::reload(std::shared_ptr<Saving> const& saving) {
             } else {
                 attempt(saving, saving->fellBack ? std::string{} : std::string{table::kNoDocument});
             }
-        })
-        .onError([saving](std::exception_ptr const& error) {
+        },
+        [saving](std::exception_ptr const& error) {
             saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(*saving->held, error)))});
         });
 }

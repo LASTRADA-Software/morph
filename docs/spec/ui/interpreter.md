@@ -686,7 +686,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   literal `filters` object (`columns` and `groups` only) is likewise the default, an expression binds them. The
   headers of the columns the rows' filter names are marked filtered (`Table::filtered`). **Persisted state.** With a session store and `persist` not `false`,
   the state's key is `{application, model type, table, persist's name or the screen's id, "state"}`; its load
-  starts when the element is wired, and the rows wait for it at most `tableStateTimeout`. A state that comes in
+  starts when the element is wired. The store may deliver its answers on an executor of its own; the session's
+  table states and saved views take them on the session's owner ([table.md, "Persisted state"](../table/table.md#persisted-state)). The rows wait for it at most `tableStateTimeout`. A state that comes in
   time is read (`readState`), fitted to the description held, and its sort, filters and layout applied where the
   document binds none of them, before the first query; one that comes later is applied the same way, one more query,
   unless the user scrolled, selected or sorted the table meanwhile. A state that does not read is reported once

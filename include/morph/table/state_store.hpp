@@ -315,7 +315,9 @@ enum class Sharing : std::uint8_t {
     Shared,   ///< It does: `publish` applies operations to the `shared` part.
 };
 
-/// @brief Where every table stores and loads its state. Completions are delivered on an executor the store owns.
+/// @brief Where every table stores and loads its state. Completions are delivered on an executor the store owns,
+///        which need not be the session's owner: a session makes every call on its owner and takes every answer
+///        there.
 class MORPH_API ITableStateStore {
 public:
     ITableStateStore() = default;

@@ -7,6 +7,7 @@
 #include <chrono>
 #include <deque>
 #include <exception>
+#include <functional>
 #include <map>
 #include <memory>
 #include <morph/core/action_refusal.hpp>
@@ -14,7 +15,6 @@
 #include <morph/core/executor.hpp>
 #include <morph/table/sort.hpp>
 #include <morph/table/state_store.hpp>
-#include <morph/testing/owner_probe_recorder.hpp>
 #include <morph/ui/table_state.hpp>
 #include <morph/ui/table_views.hpp>
 #include <optional>
@@ -46,9 +46,6 @@ struct Reply {
 class ScriptStore final : public table::ITableStateStore {
 public:
     explicit ScriptStore(morph::exec::IExecutor& executor, bool sharing) : _executor{&executor}, _sharing{sharing} {}
-
-    /// Delivers every later answer on @p executor.
-    void deliverOn(morph::exec::IExecutor& executor) { _executor = &executor; }
 
     [[nodiscard]] morph::async::Completion<std::optional<table::StoredTableState>> load(
         table::TableStateKey const& key) override {
@@ -149,16 +146,12 @@ table::SavedView viewNamed(std::string name) {
 }
 
 /// A window of a session over a script store: its views go through the session's table states, which word a failure
-/// as the session's tables show it.
+/// as the session's tables show it. The store delivers on its own executor, not the session's owner.
 struct Window {
     explicit Window(bool sharing)
         : store{std::make_shared<ScriptStore>(storeExecutor(), sharing)},
           fixture{store},
-          views{*fixture.session.tableStates(), keyOfTable(), fixture.owner} {
-        // The session's table states and its views take the store's answers on the owner, as a session's store
-        // delivers them. The store is built before the session, and so before its owner, so it is pointed there now.
-        store->deliverOn(fixture.owner);
-    }
+          views{*fixture.session.tableStates(), keyOfTable(), fixture.owner} {}
 
     template <typename T>
     T settle(morph::async::Completion<T> completion) {
@@ -531,8 +524,9 @@ TEST_CASE("covi views: the default view a mount starts from", "[covi][ui][table]
 }
 
 // Mutation: call the store without `callHost` in `attempt` or `reload` (the save whose reply's handler it runs in
-// never settles; the first attempt throws to its caller). The owner probe makes a completion attached off the owner a
-// failed check in every build, where only a build with assertions would abort on it.
+// never settles; the first attempt throws to its caller). The store delivers off the owner, so a step that runs in the
+// store's executor's task and calls the store again attaches off the owner when that call throws: the fixture's owner
+// probe makes that a failed check in every build, where only a build with assertions would abort on it.
 TEST_CASE("covi views: a store that throws fails the save at whichever step it throws, and the next save lands",
           "[covi][ui][table][state]") {
     for (bool const shared : {false, true}) {
@@ -541,7 +535,6 @@ TEST_CASE("covi views: a store that throws fails the save at whichever step it t
             INFO(step << " shared=" << shared);
             LoggedLines const log;
             Window w{true};
-            morph::testing::OwnerProbeRecorder const probe{w.fixture.owner.coreExecutor()};
             REQUIRE(w.settle(w.views.load()).has_value());
             std::string thrown = "the store is full";
             if (std::string_view{step} == "the save") {
@@ -568,7 +561,7 @@ TEST_CASE("covi views: a store that throws fails the save at whichever step it t
             CHECK(save("B").has_value());
             REQUIRE(part.views.size() == 1);
             CHECK(part.views.front().name == "B");
-            CHECK(probe.count("Completion::attach") == 0);
+            CHECK(w.fixture.offOwner() == 0);
         }
     }
 }
@@ -581,4 +574,193 @@ TEST_CASE("covi views: a store that throws from load fails the views' load, and 
     CHECK(errorOf(w.settle(w.views.load())) == sentenceAfter("The saved views could not be loaded"));
     CHECK(log.hold("the store is closed"));
     CHECK(w.settle(w.views.load()).has_value());
+}
+
+namespace {
+
+using morph::ui::StateParts;
+using morph::ui::testing::RowsFixture;
+
+/// An executor that refuses every task, as one already shut down does.
+class RefusingExecutor final : public morph::exec::IExecutor {
+public:
+    void post(std::function<void()> /*task*/) override { throw std::runtime_error{"the store's executor is closed"}; }
+};
+
+/// A store whose calls are never answered, delivering on the executor it is given.
+class SilentStore final : public table::ITableStateStore {
+public:
+    explicit SilentStore(morph::exec::IExecutor& executor) : _executor{&executor} {}
+
+    [[nodiscard]] morph::async::Completion<std::optional<table::StoredTableState>> load(
+        table::TableStateKey const& /*key*/) override {
+        auto [completion, promise] =
+            morph::async::Completion<std::optional<table::StoredTableState>>::makeSettleable(_executor);
+        _loads.push_back(std::move(promise));
+        return std::move(completion);
+    }
+
+    [[nodiscard]] morph::async::Completion<table::SaveResult> save(table::TableStateKey const& /*key*/,
+                                                                   std::string /*json*/,
+                                                                   std::string /*expected*/ = {}) override {
+        return unanswered();
+    }
+
+    [[nodiscard]] morph::async::Completion<bool> remove(table::TableStateKey const& /*key*/) override {
+        auto [completion, promise] = morph::async::Completion<bool>::makeSettleable(_executor);
+        _removes.push_back(std::move(promise));
+        return std::move(completion);
+    }
+
+    [[nodiscard]] morph::async::Completion<table::SaveResult> publish(table::TableStateKey const& /*key*/,
+                                                                      table::ViewOperation const& /*operation*/,
+                                                                      std::string /*expected*/) override {
+        return unanswered();
+    }
+
+private:
+    morph::async::Completion<table::SaveResult> unanswered() {
+        auto [completion, promise] = morph::async::Completion<table::SaveResult>::makeSettleable(_executor);
+        _saves.push_back(std::move(promise));
+        return std::move(completion);
+    }
+
+    morph::exec::IExecutor* _executor;
+    std::vector<morph::async::Completion<std::optional<table::StoredTableState>>::Promise> _loads;
+    std::vector<morph::async::Completion<table::SaveResult>::Promise> _saves;
+    std::vector<morph::async::Completion<bool>::Promise> _removes;
+};
+
+table::StateDocument sortedBy(std::string column) {
+    table::StateDocument document;
+    document.sort =
+        table::SortChain{table::SortKey{.column = std::move(column), .dir = table::SortDirection::Ascending}};
+    return document;
+}
+
+/// Runs the owner and the store's executor until both are idle.
+void settleBoth(RowsFixture& h) {
+    for (int round = 0; round < 100; ++round) {
+        if (h.owner.runAll() + storeExecutor().runAll() == 0) {
+            return;
+        }
+    }
+    FAIL("the owner and the store did not settle");
+}
+
+}  // namespace
+
+// Spec rule (table.md, "Answers are taken on the owner"): the session's table states take every answer on the owner,
+// whatever executor the store delivers on. Mutation: attach to the store's completion where it is delivered, as
+// `TableStates` did before it moved answers to the owner: the save's handler runs in the store's executor's task, and
+// the save it starts there, which throws, is attached to from that task.
+TEST_CASE("covi table states: a store delivering on its own executor is answered on the owner",
+          "[covi][ui][table][state]") {
+    RowsFixture h;
+    auto const store = std::make_shared<ScriptStore>(storeExecutor(), false);
+    store->replies.push_back(
+        Reply{.result = {.outcome = table::SaveOutcome::Refused, .revision = {}, .reason = "the archive is read-only"},
+              .failure = {}});
+    store->answersBeforeThrow = 1;
+    TableStates states{store, h.owner, nullptr, 500ms};
+    std::vector<bool> onOwner;
+    std::vector<std::string> reasons;
+    states.onSaveFailed([&](table::TableStateKey const& /*key*/, table::SaveResult const& result) {
+        onOwner.push_back(morph::exec::runningOn(h.owner));
+        reasons.push_back(result.reason);
+    });
+
+    states.changed(keyOfTable(), sortedBy("name"), StateParts::Sort);
+    for (int step = 0; step < 100 && store->savedExpected.empty(); ++step) {
+        if (!h.owner.runOne()) {
+            static_cast<void>(storeExecutor().runOne());
+        }
+    }
+    REQUIRE(store->savedExpected.size() == 1);
+    // A change while the first save is in flight: its save goes out from the first save's answer, and throws.
+    states.changed(keyOfTable(), sortedBy("id"), StateParts::Sort);
+    settleBoth(h);
+
+    CHECK(store->savedExpected.size() == 2);
+    CHECK(reasons == std::vector<std::string>{"the archive is read-only", "the store is full"});
+    CHECK(onOwner == std::vector<bool>{true, true});
+    CHECK(h.offOwner() == 0);
+}
+
+// Spec rule (table.md, "Answers are taken on the owner"): an answer delivered on the owner never costs a task or a
+// turn more than attaching to it directly does. Mutation: pass every answer through a task, whatever executor
+// delivered it.
+TEST_CASE("covi table states: a store delivering on the owner is answered with no further turn",
+          "[covi][ui][table][state]") {
+    RowsFixture h;
+    auto const store = std::make_shared<ScriptStore>(h.owner, false);
+    store->stored["state"] = table::StoredTableState{.json = R"({"version":1})", .revision = "1"};
+    TableStates states{store, h.owner, nullptr, 500ms};
+
+    std::optional<std::optional<table::StoredTableState>> loaded;
+    states.load(keyOfTable()).then([&loaded](std::optional<table::StoredTableState> const& got) { loaded = got; });
+    // One turn delivers the store's answer to the states; one more delivers the states' answer to the caller.
+    int turns = 0;
+    while (!loaded && h.owner.runOne()) {
+        ++turns;
+    }
+    REQUIRE(loaded.has_value());
+    CHECK(turns == 2);
+
+    states.changed(keyOfTable(), sortedBy("name"), StateParts::Sort);
+    CHECK(h.owner.pending() == 1);  // the save's answer, and nothing in front of it
+    CHECK(h.owner.runOne());
+    REQUIRE(states.kept(keyOfTable()).has_value());
+    CHECK(states.kept(keyOfTable())->revision == "r");
+    CHECK(h.owner.pending() == 0);
+}
+
+// Spec rule (table.md, "Answers are taken on the owner"): an answer that arrives after the session's table states are
+// gone runs nothing, and posts no task to the owner; a saved views' change still in flight never completes. Mutation:
+// attach to the store's answer ungated (the views' save keeps the freed table states' copy), or post it to the owner
+// whether or not the states live.
+TEST_CASE("covi table states: a store's answers after the table states and views are gone run nothing",
+          "[covi][ui][table][state]") {
+    RowsFixture h;
+    auto const store = std::make_shared<ScriptStore>(storeExecutor(), true);
+    store->replies.push_back(
+        Reply{.result = {.outcome = table::SaveOutcome::Refused, .revision = {}, .reason = "refused"}, .failure = {}});
+    bool told = false;
+    std::optional<TableViews::Result> changed;
+    std::optional<TableViews::Result> published;
+    {
+        std::optional<TableStates> states;
+        states.emplace(store, h.owner, nullptr, 500ms);
+        states->onSaveFailed(
+            [&told](table::TableStateKey const& /*key*/, table::SaveResult const& /*result*/) { told = true; });
+        std::optional<TableViews> views;
+        views.emplace(*states, keyOfTable(), h.owner);
+        views->saveView(viewNamed("A")).then([&changed](TableViews::Result const& got) { changed = got; });
+        views->publishView(viewNamed("B")).then([&published](TableViews::Result const& got) { published = got; });
+        states->changed(keyOfTable(), sortedBy("name"), StateParts::Sort);
+        views.reset();
+        states.reset();
+    }
+    CHECK(storeExecutor().runAll() > 0);
+    CHECK(h.owner.pending() == 0);
+    settleBoth(h);
+    CHECK_FALSE(told);
+    CHECK_FALSE(changed.has_value());
+    CHECK_FALSE(published.has_value());
+}
+
+// Spec rule (table.md, "Answers are taken on the owner"): a task the store's executor refuses fails that answer with
+// what the post threw. Mutation: let the post's throw escape, or drop it, and the load waits for ever.
+TEST_CASE("covi table states: a store whose executor refuses the task fails the load with the refusal",
+          "[covi][ui][table][state]") {
+    RowsFixture h;
+    RefusingExecutor refusing;
+    auto const store = std::make_shared<SilentStore>(refusing);
+    TableStates states{store, h.owner, nullptr, 500ms};
+    std::optional<std::string> failure;
+    states.load(keyOfTable()).onError([&failure](std::exception_ptr const& error) {
+        failure = morph::ui::detail::failureText(error);
+    });
+    h.settle();
+    CHECK(failure == std::optional<std::string>{"the store's executor is closed"});
 }

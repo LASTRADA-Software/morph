@@ -261,6 +261,51 @@ void PreferencesTableStateStore::sendPart(std::shared_ptr<Upload> const& upload)
         .onError(_scope, [upload](std::exception_ptr const& error) { upload->promise.reject(error); });
 }  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the function object owns the callable it heap-allocates for the capture.
 
+namespace {
+
+// Attaches @p then and @p failed, gated on @p scope, to a store's answer on @p owner, as `TableStates::onAnswer`
+// specifies.
+template <typename T>
+void answerOnOwner(exec::IExecutor& owner, async::CallbackScope const& scope, async::Completion<T> answer,
+                   std::function<void(T const&)> then, std::function<void(std::exception_ptr)> failed) {
+    auto const state = answer.state();
+    // An answer delivered on the owner is attached to where it lands: the session's usual store answers there, and
+    // passing its answers through a task would cost each one a turn. One with no state or no executor never
+    // delivers, so it is attached to as it is too.
+    if (state == nullptr || state->cbExec == nullptr || state->cbExec == &owner) {
+        answer.then(scope, std::move(then)).onError(scope, std::move(failed));
+        return;
+    }
+    auto [onOwner, promise] = async::Completion<T>::makeSettleable(&owner);
+    onOwner.then(scope, std::move(then)).onError(scope, std::move(failed));
+    auto const settle = std::make_shared<typename async::Completion<T>::Promise>(std::move(promise));
+    // The answer's handler lists are its executor's, so it is attached to in a task there. The handlers hold the
+    // states' token, not the states: an answer after they are gone posts nothing to the owner, which may be gone too.
+    try {
+        state->cbExec->post(
+            [token = scope.token(), answer = std::make_shared<async::Completion<T>>(std::move(answer)), settle] {
+                answer->then(token, [settle](T const& value) { settle->resolve(value); })
+                    .onError(token, [settle](std::exception_ptr const& error) { settle->reject(error); });
+            });
+    } catch (...) {
+        settle->reject(std::current_exception());
+    }
+}
+
+}  // namespace
+
+void TableStates::onAnswer(async::Completion<std::optional<table::StoredTableState>> answer,
+                           std::function<void(std::optional<table::StoredTableState> const&)> then,
+                           std::function<void(std::exception_ptr)> failed) {
+    answerOnOwner(*_owner, _scope, std::move(answer), std::move(then), std::move(failed));
+}
+
+void TableStates::onAnswer(async::Completion<table::SaveResult> answer,
+                           std::function<void(table::SaveResult const&)> then,
+                           std::function<void(std::exception_ptr)> failed) {
+    answerOnOwner(*_owner, _scope, std::move(answer), std::move(then), std::move(failed));
+}
+
 TableStates::TableStates(std::shared_ptr<table::ITableStateStore> store, exec::IExecutor& owner MORPH_LIFETIMEBOUND,
                          reactive::Scheduler* scheduler, std::chrono::milliseconds debounce)
     : _store{std::move(store)}, _owner{&owner}, _scheduler{scheduler}, _debounce{debounce} {
@@ -357,9 +402,10 @@ void TableStates::take(table::StateDocument& into, table::StateDocument const& f
 
 void TableStates::startLoad(table::TableStateKey const& key, Entry& entry) {
     entry.loading = true;
-    auto answer = async::callHost(*_owner, [&] { return _store->load(key); });
-    answer.then(_scope, [this, key](std::optional<table::StoredTableState> const& stored) { loaded(key, stored); })
-        .onError(_scope, [this, key](std::exception_ptr const& error) { loadFailed(key, error); });
+    onAnswer(
+        async::callHost(*_owner, [&] { return _store->load(key); }),
+        [this, key](std::optional<table::StoredTableState> const& stored) { loaded(key, stored); },
+        [this, key](std::exception_ptr const& error) { loadFailed(key, error); });
 }  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the function object owns the callable it heap-allocates for the capture.
 
 void TableStates::loaded(table::TableStateKey const& key, std::optional<table::StoredTableState> const& stored) {
@@ -423,9 +469,10 @@ void TableStates::trySave(table::TableStateKey const& key) {
     std::string const json = table::writeState(entry.current);
     entry.dirty = false;
     entry.saving = true;
-    auto answer = async::callHost(*_owner, [&] { return _store->save(key, json); });
-    answer.then(_scope, [this, key, json](table::SaveResult const& result) { saved(key, json, result); })
-        .onError(_scope, [this, key](std::exception_ptr const& error) {
+    onAnswer(
+        async::callHost(*_owner, [&] { return _store->save(key, json); }),
+        [this, key, json](table::SaveResult const& result) { saved(key, json, result); },
+        [this, key](std::exception_ptr const& error) {
             saved(key, {},
                   table::SaveResult{.outcome = table::SaveOutcome::Refused,
                                     .revision = {},

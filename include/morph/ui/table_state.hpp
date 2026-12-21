@@ -206,7 +206,9 @@ enum class StateParts : std::uint8_t {
 /// never merged into, so the first save after a change replaces it with a `table::kStateVersion` document holding
 /// the changed parts, and nothing is written until a change.
 ///
-/// Everything runs on the owner, where the store delivers its completions.
+/// Every member is called on the owner, and every store answer is taken there. The store may deliver its completions
+/// on an executor of its own: an answer delivered elsewhere is passed to the owner, one delivered on the owner is
+/// taken where it lands, with no further turn. An answer that arrives after the states are gone runs nothing.
 class MORPH_API TableStates {
 public:
     /// @brief The kept states of a session.
@@ -279,8 +281,32 @@ public:
     }
 
     /// @brief The store it loads from and saves to, for a part this class does not debounce, such as saved views.
+    ///        Its completions are taken through `onAnswer`, since the store may deliver them off the owner.
     /// @return The store.
     [[nodiscard]] table::ITableStateStore& store() const noexcept { return *_store; }
+
+    /// @brief Takes a store's answer to a `load` on the owner, while these states live. Called on the owner.
+    ///
+    /// An answer delivered on the owner is attached to directly, so taking it costs no task, allocation or turn
+    /// more. One delivered on another executor is attached to there, by a task posted to that executor, and passed
+    /// to the owner; answers that executor delivers in order reach the owner in that order. Neither handler runs
+    /// once the states are gone, and an answer that arrives after they are gone posts nothing to the owner (on a
+    /// store executor of another thread, as far as a `CallbackScope` holds across threads). Destroying the states
+    /// stops the store's call when it can be stopped. A task the store's executor refuses fails the answer with
+    /// what the post threw.
+    /// @param answer What the store's `load` returned, through `async::callHost`. Consumed.
+    /// @param then   Called on the owner with the stored document, or nothing.
+    /// @param failed Called on the owner with the failure.
+    void onAnswer(async::Completion<std::optional<table::StoredTableState>> answer,
+                  std::function<void(std::optional<table::StoredTableState> const&)> then,
+                  std::function<void(std::exception_ptr)> failed);
+
+    /// @brief Takes a store's answer to a `save` or `publish` on the owner, as the `load` overload takes a load's.
+    /// @param answer What the store's `save` or `publish` returned, through `async::callHost`. Consumed.
+    /// @param then   Called on the owner with the result.
+    /// @param failed Called on the owner with the failure.
+    void onAnswer(async::Completion<table::SaveResult> answer, std::function<void(table::SaveResult const&)> then,
+                  std::function<void(std::exception_ptr)> failed);
 
     /// @brief Replaces the kept copy of @p key after a save made through `store()`, so a later mount restores it.
     ///        A debounced save of the key still goes out, with its own document.

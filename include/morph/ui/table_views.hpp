@@ -34,15 +34,18 @@ namespace morph::ui {
 /// `TableStates::worded` words it, which in a session is a refusal's own text or a sentence a person may read; over
 /// table states with no wording, with the exception's `what()`.
 ///
-/// Every member is called on the session's owner, where every completion it returns is delivered. The object may go
-/// before a change it started completes; the change still completes.
+/// Every member is called on the session's owner, where every completion it returns is delivered. The store may
+/// deliver its answers on an executor of its own; they are taken on the owner through `TableStates::onAnswer`. The
+/// object may go before a change it started completes; the change still completes, unless the table states go too,
+/// and then it never completes and touches nothing.
 class MORPH_API TableViews {
 public:
     /// @brief What a load or a change answers: nothing, or the words a status line shows.
     using Result = std::expected<void, std::string>;
 
     /// @brief The views of the table @p key names.
-    /// @param states The session's table states; must outlive the object and every change it starts.
+    /// @param states The session's table states; must outlive the object. A change in flight when they go never
+    ///               completes.
     /// @param key    The table's state key; its `part` is ignored.
     /// @param owner  The session's owner, where completions are delivered. Borrowed: it must outlive them.
     TableViews(TableStates& states, table::TableStateKey const& key, exec::IExecutor& owner)

@@ -2297,6 +2297,24 @@ empty `expected` cannot say that, because it means "replace whatever is stored".
   no store, a table keeps its state for as long as it is mounted.
 - **Asynchronous.** Every call returns a completion; nothing waits on the thread that paints. A store delivers
   its completions on an executor it owns, as a preferences store does.
+- **Answers are taken on the owner.** A store's executor need not be the session's owner: a
+  `MemoryTableStateStore` delivers on its own strand. The session's table states (`TableStates`) and saved views
+  (`TableViews`) must take every answer on the session's owner, whatever executor delivered it, and both go
+  through one rule, `TableStates::onAnswer`:
+  - an answer delivered on the owner is attached to where it lands: it never costs a task, an allocation or a
+    turn of the owner more than attaching to it directly does;
+  - an answer delivered on another executor is attached to on that executor, by a task posted there, and passed
+    to the owner. Answers a serial executor delivers in one order reach the owner in that order;
+  - a task the store's executor refuses fails that answer with what the post threw, as a throw from the call does;
+  - an answer that arrives after the session's table states are gone runs nothing: no handler of the table states
+    or of a saved views' change runs, and the answer posts no task to the owner. The handlers are gated on the
+    owner, so that holds always; the post is gated on the store's executor, which on another thread is as exact
+    as a `CallbackScope` is across threads ([callback_scope.md](../core/callback_scope.md)). Destroying the table
+    states stops a store call that can be stopped. A saved views' change still in flight then never completes.
+
+  A store is never asked to deliver on the session's owner, and a session never relies on it. The session makes
+  every call to its store on its owner, so a store that requires its calls on one executor, as
+  `PreferencesTableStateStore` does, is built over the session's owner.
 - **A throw is a rejection.** A store that throws from `load`, `save` or `publish`, or returns an empty
   completion, has failed that call exactly as one whose completion rejects has. A failed load must fail every
   load waiting for it, and the next load asks the store again; a failed save must be told as `Refused`, and the

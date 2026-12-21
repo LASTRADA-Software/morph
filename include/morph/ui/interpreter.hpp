@@ -436,7 +436,8 @@ struct SessionOptions {
     std::chrono::milliseconds tableAwaitedRefetch{250};
     /// @brief Where every table's persisted state is loaded from and saved to; with none, a table keeps its state
     ///        for as long as it is mounted. `PreferencesTableStateStore` keeps it in the application's preferences
-    ///        store.
+    ///        store. The store may deliver its completions on an executor of its own rather than the runtime's
+    ///        owner; the session's table states and saved views take every answer on the owner.
     std::shared_ptr<table::ITableStateStore> tableState;
     /// @brief How long a table waits for its stored state before its first query; past it the table starts from its
     ///        defaults.

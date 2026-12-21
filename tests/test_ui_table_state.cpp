@@ -1918,6 +1918,48 @@ TEST_CASE("views: a saved point naming a rows table edits its state's view", "[u
     CHECK(read->view == std::optional<std::string>{"Other"});
 }
 
+namespace {
+
+// A preferences-backed store built after the harness that uses it, so it calls and delivers on the harness's owner
+// as the store requires; until `build`, nothing may call it.
+class LateStore final : public table::ITableStateStore {
+public:
+    // Builds the store over @p server as @p person, on @p owner; returns its client, which records the calls.
+    ServerDispatcher& build(StateServer& server, morph::exec::IExecutor& owner, std::string person) {
+        _client.emplace(server, owner, std::move(person));
+        _store.emplace(*_client, owner);
+        return *_client;
+    }
+
+    [[nodiscard]] morph::async::Completion<std::optional<table::StoredTableState>> load(
+        table::TableStateKey const& key) override {
+        return _store->load(key);
+    }
+
+    [[nodiscard]] morph::async::Completion<table::SaveResult> save(table::TableStateKey const& key, std::string json,
+                                                                   std::string expected = {}) override {
+        return _store->save(key, std::move(json), std::move(expected));
+    }
+
+    [[nodiscard]] morph::async::Completion<bool> remove(table::TableStateKey const& key) override {
+        return _store->remove(key);
+    }
+
+    [[nodiscard]] bool shares() const override { return true; }
+
+    [[nodiscard]] morph::async::Completion<table::SaveResult> publish(table::TableStateKey const& key,
+                                                                      table::ViewOperation const& operation,
+                                                                      std::string expected) override {
+        return _store->publish(key, operation, std::move(expected));
+    }
+
+private:
+    std::optional<ServerDispatcher> _client;
+    std::optional<ui::PreferencesTableStateStore> _store;
+};
+
+}  // namespace
+
 // Mutation: the shared part saved through `save` instead of `publish` (an authoriser cannot tell it from own state).
 TEST_CASE(
     "shared views on a table: publish, read by another person, Save as my view; none over a store that does "
@@ -1938,8 +1980,9 @@ TEST_CASE(
         return (*got)->revision;
     };
 
-    ServerDispatcher aliceClient{server, storeExecutor(), "alice"};
-    TableHarness alice{std::make_shared<ui::PreferencesTableStateStore>(aliceClient, storeExecutor())};
+    auto const aliceStore = std::make_shared<LateStore>();
+    TableHarness alice{aliceStore};
+    ServerDispatcher& aliceClient = aliceStore->build(server, alice.owner, "alice");
     auto const aliceScreen = alice.mount(doc);
     int const aliceTable = alice.byTestId("Table", "list");
     alice.backend.clickHeader(aliceTable, 1, HeaderClick::Plain);  // name ascending
@@ -1956,8 +1999,9 @@ TEST_CASE(
     std::string const published = keptRevision(alice);
     CHECK(isRevision(published));
 
-    ServerDispatcher bobClient{server, storeExecutor(), "bob"};
-    TableHarness bob{std::make_shared<ui::PreferencesTableStateStore>(bobClient, storeExecutor())};
+    auto const bobStore = std::make_shared<LateStore>();
+    TableHarness bob{bobStore};
+    bobStore->build(server, bob.owner, "bob");
     auto const bobScreen = bob.mount(doc);
     int const bobTable = bob.byTestId("Table", "list");
     CHECK(keptRevision(bob) == published);
@@ -2065,13 +2109,13 @@ TEST_CASE("views: a change after the default view at mount saves on top of it", 
 
 namespace {
 
-// A harness whose store is the preferences-backed one over @p server, as @p person.
+// A harness whose store is the preferences-backed one over @p server, as @p person, calling on the harness's owner.
 struct PersonTable {
-    PersonTable(StateServer& server, std::string person)
-        : client{server, storeExecutor(), std::move(person)},
-          h{std::make_shared<ui::PreferencesTableStateStore>(client, storeExecutor())} {}
+    PersonTable(StateServer& server, std::string person) : store{std::make_shared<LateStore>()}, h{store} {
+        store->build(server, h.owner, std::move(person));
+    }
 
-    ServerDispatcher client;
+    std::shared_ptr<LateStore> store;
     TableHarness h;
 };
 
@@ -2141,4 +2185,28 @@ TEST_CASE("shared views on a table: publishing under a name published elsewhere 
     REQUIRE(shared.views.size() == 1);
     CHECK(shared.views.front().sort ==
           table::SortChain{table::SortKey{.column = "name", .dir = table::SortDirection::Ascending}});
+}
+
+// Spec rule (table.md, "Answers are taken on the owner"): an answer the preferences-backed store delivers on the owner
+// reaches the table states with no task or turn more than attaching to the store directly takes. Mutation: pass every
+// store answer through a task posted to the executor that delivered it.
+TEST_CASE("table state: a preferences-backed store on the owner answers the table states with no further turn",
+          "[ui][state]") {
+    StoreFixture h;
+    REQUIRE(save(h, kKey, R"({"version":1})").outcome == table::SaveOutcome::Saved);
+    auto const turnsOf = [&h](morph::async::Completion<std::optional<table::StoredTableState>> completion) {
+        bool done = false;
+        completion.then([&done](std::optional<table::StoredTableState> const& /*stored*/) { done = true; });
+        int turns = 0;
+        while (!done && h.owner.runOne()) {
+            ++turns;
+        }
+        REQUIRE(done);
+        return turns;
+    };
+    int const direct = turnsOf(h.store.load(kKey));
+    TableStates states{sharedOf(h.store), h.owner, nullptr, 500ms};
+    // One turn more: the table states' own answer to their caller.
+    CHECK(turnsOf(states.load(kKey)) == direct + 1);
+    CHECK(h.offOwner() == 0);
 }
