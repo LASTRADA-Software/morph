@@ -978,8 +978,9 @@ private:
     std::unordered_set<ui::Key> _existingKeys;
     // The same keys, in row order, for a range or Ctrl+A over rows that are not realized.
     std::vector<ui::Key> _existingOrder;
-    // The keys of the summary rows, which no selection, count or Ctrl+A takes in.
-    std::unordered_set<ui::Key> _summaryKeys;
+    // The keys of the heading and summary rows, realized now or before, which no range or Ctrl+A over the rows
+    // _existingOrder names takes in.
+    std::unordered_set<ui::Key> _passiveKeys;
     std::function<void(std::size_t, std::size_t)> _onVisibleRangeChanged;
     std::function<void()> _onRetry;
     std::function<void(std::string)> _onStatusEntry;

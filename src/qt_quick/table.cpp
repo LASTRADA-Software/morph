@@ -310,6 +310,9 @@ void TableImpl::setRowHeading(ui::Widget& row) {
         throw std::logic_error{"morph::qt_quick: setRowHeading of a widget that is not this table's row"};
     }
     tableRow->write("heading", true);
+    if (tableRow->key()) {
+        _passiveKeys.insert(*tableRow->key());
+    }
     mark(*tableRow);
 }
 
@@ -320,7 +323,7 @@ void TableImpl::setRowSummary(ui::Widget& row) {
     }
     tableRow->write("summary", true);
     if (tableRow->key()) {
-        _summaryKeys.insert(*tableRow->key());
+        _passiveKeys.insert(*tableRow->key());
     }
     mark(*tableRow);
 }
@@ -937,11 +940,12 @@ std::vector<ui::Key> TableImpl::existingSelection() const {
 }
 
 std::vector<ui::Key> TableImpl::rowKeys() const {
-    // Below a virtualized table's threshold every row is realized, in row order. A summary row is never selected.
+    // Below a virtualized table's threshold every row is realized, in row order. A heading or summary row is never
+    // selected, also once its row is released.
     if (!_existingOrder.empty()) {
         std::vector<ui::Key> keys;
         for (ui::Key const& key : _existingOrder) {
-            if (!_summaryKeys.contains(key)) {
+            if (!_passiveKeys.contains(key)) {
                 keys.push_back(key);
             }
         }

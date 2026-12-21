@@ -525,6 +525,23 @@ the list it refers to may arrive in either order.
   reorder keeps the marks. The selection mode limits what the user can select, not what
   `setSelection` marks. A heading row is never marked: a click on it does nothing, the current row
   skips it, and Ctrl+A, a range and the select-all box pass over it.
+- **The rows a selection covers.** A heading row and a summary row are *passive*. Every backend must
+  agree on these rules, which the conformance suite checks on a table that holds every row and on a
+  windowed one:
+  - A toggle (Ctrl+click, Space) or a click on a passive row never changes the selection and reports
+    nothing.
+  - A range (Shift+click, Shift with an arrow) covers the keyed rows from the anchor to the target, in
+    row order, and never a passive one between them.
+  - Select-all (Ctrl+A, the select-all box) covers every keyed row but the passive ones, and with all of
+    those selected already clears them.
+  - Over a windowed table, a range and select-all run over the keys `setExistingKeys` told, and must
+    leave out every key the backend was told is passive (`setRowHeading`, `setRowSummary`), whether
+    its row is realized now or was released. A key whose row the backend has never realized it cannot
+    know to be passive; a table that needs that guarantee gives `setOnSelectAll` and, over a
+    `TableSource`, `setOnSelectRange`, whose caller knows every row.
+  - None of the three acts on a table the user cannot reach: hidden or disabled, itself or a container
+    around it. The mount never hides or disables one row of a table, so a row is reachable exactly
+    when its table is, and a backend need not check each row of a range.
 - A Table shows the user's selection whether or not the application binds `selection`. A user's
   selection replaces the requested keys, and `onSelectionChange` then gets exactly the keys of the
   existing rows now selected, in any mode: a key still waiting for its row is dropped by a user's
@@ -1071,6 +1088,9 @@ Each case is named by the rule it checks:
 70. A tree reports what its keys and its drags do, and changes nothing itself.
 71. An unlabelled steps indicator still names its current step.
 72. A stack told it is the head bar, and then that it is not, keeps its children, their order and their visibility.
+73. In a `Multiple` table of rows `a`, a heading, `b` and `c`, once holding every row and once windowed (its
+    threshold below its row count), Ctrl+A selects `a`, `b` and `c`; a Ctrl-click on the heading changes nothing and
+    reports nothing; a click on `a` and a Shift-click on `c` select `a`, `b` and `c`, reported as `Replace`.
 
 Cases 55 and 56 read bounds, so they are among `layoutConformanceCases()`; every other one is in `conformanceCases()`.
 

@@ -3109,6 +3109,59 @@ struct SelectionReport {
     return checks.result();
 }
 
+/// @brief Case: a table of rows `a`, a heading, `b` and `c`, once with every row realized and once windowed (its
+///        `Virtualization::threshold` below its row count). In each, Ctrl+A selects the three data rows, a Ctrl-click
+///        on the heading changes nothing and reports nothing, and a click on `a` then a Shift-click on `c` selects
+///        `a`, `b` and `c`: a range, a toggle and select-all pass over the heading.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> selectionPassesOverHeading(ConformanceProbe& probe) {
+    Checks checks;
+    for (bool const windowed : {false, true}) {
+        std::string const where = windowed ? " of a windowed table" : "";
+        reactive::Signal<std::vector<Entry>> const rows{
+            probe.runtime(),
+            {{.id = 1, .label = "a"}, {.id = 0, .label = "group"}, {.id = 2, .label = "b"}, {.id = 3, .label = "c"}}};
+        std::vector<SelectionReport> reports;
+        TableOptions options{.selectionMode = SelectionMode::Multiple,
+                             .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                                 std::ranges::sort(keys);
+                                 reports.push_back({.keys = std::move(keys), .change = change});
+                             }};
+        if (windowed) {
+            options.virtualize.threshold = 1;
+        }
+        Mounted const view{
+            probe.runtime(), probe.backend(),
+            ui::table<Entry>(
+                {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+                std::function<TableRowView(reactive::Signal<Entry> const&)>{[](reactive::Signal<Entry> const& entry) {
+                    return TableRowView{.cells = {ui::text({.text = [&entry] { return entry.get().label; }})},
+                                        .heading = entry.peek().id == 0};
+                }},
+                std::move(options))};
+        probe.settle();
+        probe.press(view.root(), "Ctrl+A");
+        probe.settle();
+        checks.text("the rows Ctrl+A selects" + where, "0,2,3", rowTexts(probe.selectedRows(view.root())));
+        checks.text("Ctrl+A's report" + where, "1,2,3/extend", lastReport(reports));
+        std::size_t const before = reports.size();
+        probe.clickRow(view.root(), 1, RowClick::Toggle);
+        probe.settle();
+        checks.text("the rows selected after a Ctrl-click on the heading" + where, "0,2,3",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.that(reports.size() == before, "a Ctrl-click on the heading row reported a selection" + where);
+        probe.clickRow(view.root(), 0, RowClick::Only);
+        probe.settle();
+        probe.clickRow(view.root(), 3, RowClick::Range);
+        probe.settle();
+        checks.text("the rows a Shift-click selects across the heading" + where, "0,2,3",
+                    rowTexts(probe.selectedRows(view.root())));
+        checks.text("the Shift-click's report" + where, "1,2,3/replace", lastReport(reports));
+    }
+    return checks.result();
+}
+
 /// @brief Case: a click on a sortable column's header reports its index once, a click on another column's header
 ///        reports nothing, and showing a sort reports nothing.
 /// @param probe The backend under test.
@@ -5152,7 +5205,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 70> const cases{{
+    static std::array<ConformanceCase, 71> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5255,6 +5308,8 @@ struct MinColumnGridSpec {
          .run = detail::filterButtonReportsColumn},
         {.name = "table: a group's filter button reports the group", .run = detail::groupFilterButtonReportsGroup},
         {.name = "a slider shows and announces its value text", .run = detail::sliderShowsAndAnnouncesValueText},
+        {.name = "a range, a toggle and Ctrl+A pass over a heading row, also in a windowed table",
+         .run = detail::selectionPassesOverHeading},
     }};
     return cases;
 }
