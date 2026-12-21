@@ -267,6 +267,17 @@ public:
     /// @param word Called on the owner with the failure; returns the reason. Empty for the failure's own text.
     void wordFailures(std::function<std::string(std::exception_ptr const&)> word) { _wordFailure = std::move(word); }
 
+    /// @brief A store failure worded as `wordFailures` words it, for a part saved through `store()` whose messages a
+    ///        person reads, such as saved views.
+    /// @param error The failure.
+    /// @return The wording; nothing when no wording is set, and the caller words the failure itself.
+    [[nodiscard]] std::optional<std::string> worded(std::exception_ptr const& error) const {
+        if (!_wordFailure) {
+            return std::nullopt;
+        }
+        return _wordFailure(error);
+    }
+
     /// @brief The store it loads from and saves to, for a part this class does not debounce, such as saved views.
     /// @return The store.
     [[nodiscard]] table::ITableStateStore& store() const noexcept { return *_store; }

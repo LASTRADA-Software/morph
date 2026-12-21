@@ -167,12 +167,17 @@ failure. The surfaces, each with the same rule:
   `The table's arrangement could not be saved: …`. A `Refused` the store answers itself keeps the reason the store
   gave: that is the store's answer, not an exception. A `TableStates` built outside a session words such a failure
   with `failureText` unless given `wordFailures`, since its `onSaveFailed` handler is then host code, not a screen.
+- **A table's saved-views messages.** A `TableViews` load, save or publish whose store completion fails, or whose
+  store call throws, words the failure through its `TableStates` (`TableStates::worded`, the same `wordFailures`
+  wording): `The saved views could not be loaded: …`, `Views could not be saved: …` and
+  `This view could not be published: …` end with the refusal's text or the sentence. A `Refused` or `Conflict` the
+  store answers keeps its own words, and so does a document that does not read. Over a `TableStates` with no
+  `wordFailures`, built outside a session, the message carries the exception's `what()`, and nothing after the
+  prefix for a failure that is not a `std::exception`.
 
 Text that is not shown to a person keeps the exception's own text (`detail::failureText`): the problem a table
 reports when its stored state cannot be loaded, which goes to the diagnostics a client logs; the error a
-`PreferenceSync`, `TourSync` or `CustomScreenSync` hands its host callback; and every log line. The saved-views
-messages of `TableViews` (`The saved views could not be loaded: …`, `Views could not be saved: …`) do not yet follow
-the rule and still carry the exception's text.
+`PreferenceSync`, `TourSync` or `CustomScreenSync` hands its host callback; and every log line.
 
 `errorKind` is unchanged: `offline`, `timeout` and the other kinds still tell a screen which failure it was, and a
 document words those itself. A failure that is not a `std::exception` is treated the same, and logged as

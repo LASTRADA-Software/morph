@@ -45,7 +45,10 @@ std::string TableViews::failed(table::ViewsPart part, std::string const& reason)
     return reason.empty() ? std::string{"Views could not be saved"} : "Views could not be saved: " + reason;
 }
 
-std::string TableViews::reasonOf(std::exception_ptr const& error) {
+std::string TableViews::reasonOf(Held const& held, std::exception_ptr const& error) {
+    if (auto worded = held.states->worded(error)) {
+        return std::move(*worded);
+    }
     std::string reason;
     try {
         std::rethrow_exception(error);
@@ -96,9 +99,9 @@ void TableViews::loadPart(std::shared_ptr<Held> const& held, Part Held::* member
         .then([held, member, done](std::optional<table::StoredTableState> const& stored) {
             done(take((*held).*member, stored).value_or(std::string{}));
         })
-        .onError([done](std::exception_ptr const& error) {
+        .onError([held, done](std::exception_ptr const& error) {
             std::string text = "The saved views could not be loaded";
-            if (auto const cause = reasonOf(error); !cause.empty()) {
+            if (auto const cause = reasonOf(*held, error); !cause.empty()) {
                 text += ": " + cause;
             }
             done(std::move(text));
@@ -148,7 +151,7 @@ void TableViews::attempt(std::shared_ptr<Saving> const& saving, std::string expe
             answered(saving, std::move(document), std::move(json), result);
         })
         .onError([saving](std::exception_ptr const& error) {
-            saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(error)))});
+            saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(*saving->held, error)))});
         });
 }
 
@@ -206,7 +209,7 @@ void TableViews::reload(std::shared_ptr<Saving> const& saving) {
             }
         })
         .onError([saving](std::exception_ptr const& error) {
-            saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(error)))});
+            saving->promise.resolve(Result{std::unexpected(failed(saving->part, reasonOf(*saving->held, error)))});
         });
 }
 

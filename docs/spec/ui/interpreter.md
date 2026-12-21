@@ -614,7 +614,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   loaded, met as a `Conflict` and read again, is replaced too; done, the state's
   `view` is that name and the status line says "Saved view {name}". A rename onto a taken name is refused in the
   status line, "A view named {name} exists", and changes nothing. "Remove view" clears the state's `view`. Every
-  refusal or failure of a views change goes to the status line, and a change answering after the table is gone
+  refusal or failure of a views change goes to the status line, a store failure that is not an `ActionRefusal`
+  worded as [`refusals.md`](refusals.md) says, and a change answering after the table is gone
   reaches nothing. Every menu choice clears the status line's message first.
   **Shared views.** While the store's `shared` part holds views, `Views` adds the heading "Shared views" and each
   shared view, applied as an own view is; while the state's `view` is a shared view so applied, "Save as my view"
