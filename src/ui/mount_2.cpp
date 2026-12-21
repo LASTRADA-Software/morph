@@ -334,6 +334,11 @@ void Mounter::reconcileWindowed(std::size_t depth, ForEachSession& session, Keye
         if (windowed) {
             // Rows released while the table was windowed come back: below the threshold every row is realized.
             applyWindow(depth, rows.list, container, {.first = 0, .count = rows.list.size()}, 0, onRow);
+            // Every key has a realized row again: the keys and headings told while windowed would outlive their rows,
+            // and a range or select-all would still run over them. Only on the crossing, since below the threshold
+            // nothing is told and the lists stay empty.
+            table.setExistingKeys({});
+            table.setPassiveKeys({});
         }
         return;
     }
@@ -344,7 +349,7 @@ void Mounter::reconcileWindowed(std::size_t depth, ForEachSession& session, Keye
     applyWindow(depth, rows.list, container, window, setting.overscan, onRow);
     // Only above threshold: a backend's own selection-filtering logic may need to know a key still exists even
     // without a realized row for it right now (backend.hpp's setExistingKeys). Below threshold every key already
-    // has a realized row, so this would add nothing.
+    // has a realized row, so the list is emptied once when the table falls below it and not told again.
     table.setExistingKeys(keys);
     // Every key's row view is built, realized or not, so which keys are headings is known here: a backend that never
     // realized a heading's row still leaves it out of a range and select-all.

@@ -2833,3 +2833,48 @@ TEST_CASE("ui::table: a windowed table tells its backend every heading key, real
     owner.runAll();
     CHECK(backend.prop(table, "passiveKeys") == "1");
 }
+
+// Mutation: drop the clearing calls from the below-threshold branch of the windowed reconcile, or send them on every
+// pass below the threshold rather than on the crossing alone.
+TEST_CASE("ui::table: a windowed table that falls below its threshold clears its backend's keys once", "[ui][mount]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    struct Line {
+        std::int64_t id = 0;
+        bool operator==(Line const&) const = default;
+    };
+    std::vector<Line> ten;
+    ten.reserve(10);
+    for (std::int64_t id = 0; id < 10; ++id) {
+        ten.push_back({.id = id});
+    }
+    Signal<std::vector<Line>> lines{runtime, ten};
+    ui::Mounted const mounted{
+        runtime, backend,
+        ui::table<Line>(
+            {{.label = "Name"}}, [&lines] { return lines.get(); }, [](Line const& line) { return ui::Key{line.id}; },
+            std::function<ui::TableRowView(Signal<Line> const&)>{[](Signal<Line> const& line) {
+                return ui::TableRowView{.cells = {ui::text({.text = std::to_string(line.peek().id)})},
+                                        .heading = line.peek().id == 1};
+            }},
+            {.virtualize = {.threshold = 5, .overscan = 2}, .selectionMode = ui::SelectionMode::Multiple})};
+    int const table = backend.idOf(mounted.root());
+    owner.runAll();
+    REQUIRE(backend.prop(table, "passiveKeys") == "1");
+    auto const passiveCalls = [&backend] {
+        return std::ranges::count_if(backend.log(),
+                                     [](std::string const& line) { return line.contains(" passiveKeys="); });
+    };
+
+    // Three rows: below the threshold, so the backend holds no key that has no row and no heading told up front.
+    lines.set({{.id = 0}, {.id = 1}, {.id = 2}});
+    owner.runAll();
+    CHECK(backend.prop(table, "passiveKeys").empty());
+    auto const afterCrossing = passiveCalls();
+
+    // A change that stays below the threshold tells the backend nothing more.
+    lines.set({{.id = 0}, {.id = 2}});
+    owner.runAll();
+    CHECK(passiveCalls() == afterCrossing);
+}

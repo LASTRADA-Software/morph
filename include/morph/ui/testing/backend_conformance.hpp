@@ -3206,6 +3206,44 @@ struct SelectionReport {
     return checks.result();
 }
 
+/// @brief Case: a windowed table of five data rows (its `Virtualization::threshold` three) shrinks to two, below the
+///        threshold. Ctrl+A then reports exactly the two rows left, never a key of a row that went with the window.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> selectAllAfterWindowEnds(ConformanceProbe& probe) {
+    Checks checks;
+    reactive::Signal<std::vector<Entry>> rows{probe.runtime(),
+                                              {{.id = 1, .label = "a"},
+                                               {.id = 2, .label = "b"},
+                                               {.id = 3, .label = "c"},
+                                               {.id = 4, .label = "d"},
+                                               {.id = 5, .label = "e"}}};
+    std::vector<SelectionReport> reports;
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             std::ranges::sort(keys);
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.virtualize.threshold = 3;
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::table<Entry>(
+            {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+            [](reactive::Signal<Entry> const& entry) {
+                return std::vector<Node>{ui::text({.text = [&entry] { return entry.get().label; }})};
+            },
+            std::move(options))};
+    probe.settle();
+    rows.set({{.id = 1, .label = "a"}, {.id = 2, .label = "b"}});
+    probe.settle();
+    probe.press(view.root(), "Ctrl+A");
+    probe.settle();
+    checks.text("Ctrl+A's report once the table fell below its threshold", "1,2/extend", lastReport(reports));
+    checks.text("the rows Ctrl+A selects once the table fell below its threshold", "0,1",
+                rowTexts(probe.selectedRows(view.root())));
+    return checks.result();
+}
+
 /// @brief Case: a click on a sortable column's header reports its index once, a click on another column's header
 ///        reports nothing, and showing a sort reports nothing.
 /// @param probe The backend under test.
@@ -5249,7 +5287,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 72> const cases{{
+    static std::array<ConformanceCase, 73> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5356,6 +5394,8 @@ struct MinColumnGridSpec {
          .run = detail::selectionPassesOverHeading},
         {.name = "Ctrl+A passes over a heading row a windowed table never realized",
          .run = detail::selectAllPassesOverUnrealizedHeading},
+        {.name = "Ctrl+A covers only the rows left once a windowed table falls below its threshold",
+         .run = detail::selectAllAfterWindowEnds},
     }};
     return cases;
 }

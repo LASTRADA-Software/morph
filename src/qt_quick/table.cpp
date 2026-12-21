@@ -932,8 +932,8 @@ std::vector<ui::Key> TableImpl::existingSelection() const {
     }
     std::vector<ui::Key> keys;
     for (ui::Key const& key : _requested) {
-        // Below a virtualized table's threshold (_existingKeys empty: mount.hpp never calls setExistingKeys
-        // there), every key that exists already has a realized row, so the realized-children check alone is
+        // Below a virtualized table's threshold (_existingKeys empty: the mount empties it as the table falls below
+        // it), every key that exists already has a realized row, so the realized-children check alone is
         // exactly right. Above it, a key can exist in the data with no realized row right now -- it is merely
         // dewindowed, not gone -- and must not be dropped from the selection just because its row is off-screen;
         // _existingKeys (the full key set, realized or not) is what tells the two cases apart.

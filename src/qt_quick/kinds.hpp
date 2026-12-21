@@ -973,8 +973,8 @@ private:
     std::function<void(std::size_t)> _onFilter;
     std::function<void(std::size_t)> _onGroupFilter;
     std::function<void()> _onCopy;
-    // Every key the table's data has, realized or dewindowed; set only above a virtualized table's threshold
-    // (mount.hpp never calls setExistingKeys below it). Empty below threshold, where existingSelection() falls
+    // Every key the table's data has, realized or dewindowed; set only above a virtualized table's threshold, and
+    // emptied by the mount when the table falls back below it. Empty below threshold, where existingSelection() falls
     // back to realized children alone, which is already exactly every key that exists at that size.
     std::unordered_set<ui::Key> _existingKeys;
     // The same keys, in row order, for a range or Ctrl+A over rows that are not realized.
