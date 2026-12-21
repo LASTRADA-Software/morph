@@ -1311,7 +1311,15 @@ through `dispatchExecute`.
   reply, calls `effects::deriveChanges(actionType, result, ranOn)`. `ranOn` is
   the instance the action ran on: its model type, its id, and, for a keyed
   shared instance, the primary of the directory key it held when the execute
-  was admitted (`RemoteRun::sharedKey`; empty for a private instance). Changes
+  was admitted (`RemoteRun::sharedKey`; empty for a private instance). `ranOn`
+  is built only when a `changesInstance` effect reports it, and the declared
+  effects and the records a result holds are read in place from the resolved
+  registries, never copied: an action that declares no effect pays one lookup
+  and **no** allocation to ask, and an `updates<R>` effect copies `R`'s name
+  once, into the change it reports. Checked by
+  `tests/test_remote_execute_allocations.cpp`, which gives the model type and
+  the record names a size no other allocation of the call has and counts the
+  allocations of that size. Changes
   that are not empty are posted to the server strand as
   `fanOut(changes, caller, callerPrincipal)`, where `caller` is the execute's
   connection (`RemoteRun::cid`) and `callerPrincipal` its verified principal. The reply is written exactly as without fan-out. A failed

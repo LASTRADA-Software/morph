@@ -1334,6 +1334,25 @@ if(AF_COVERAGE)
 endif()
 catch_discover_tests(morph_action_codec_forms_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
 
+# What one remote execute allocates. Its own binary, because counting replaces the global allocation functions
+# (bench/bench_alloc_counter.hpp); not built under a sanitizer, whose runtime replaces them too. Nor with morph as a
+# Windows DLL: a replacement in the executable does not reach the DLL's own allocations, so the copies the library
+# makes go uncounted and every figure reads as the decode alone.
+if(NOT DEFINED AF_SANITIZER AND NOT (WIN32 AND MORPH_BUILD_SHARED))
+    add_executable(morph_remote_alloc_tests test_remote_execute_allocations.cpp)
+    target_link_libraries(morph_remote_alloc_tests PRIVATE morph::morph morph_test_main)
+    target_include_directories(morph_remote_alloc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    apply_warnings(morph_remote_alloc_tests)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        # The replaced operator delete forwards to std::free, which GCC's pairing check reads as a mismatch.
+        target_compile_options(morph_remote_alloc_tests PRIVATE -Wno-mismatched-new-delete)
+    endif()
+    if(AF_COVERAGE)
+        apply_coverage(morph_remote_alloc_tests)
+    endif()
+    catch_discover_tests(morph_remote_alloc_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+endif()
+
 
 # BRIDGE_REGISTER_ACTION_FOR_CLIENT lets a MORPH_CLIENT_ONLY client
 # register an action's ActionTraits (JSON codecs + an explicitly-named Result

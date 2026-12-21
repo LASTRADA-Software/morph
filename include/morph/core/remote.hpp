@@ -3226,11 +3226,15 @@ private:
     /// @param result Its result JSON.
     static void postChanges(RemoteRun const& run, std::string_view result) {
         try {
-            auto changes = ::morph::effects::deriveChanges(
-                run.env.actionType, result,
-                ::morph::effects::InstanceChange{.modelType = run.env.modelType,
-                                                 .instance = run.mid.v,
-                                                 .primary = run.sharedKey ? run.sharedKey->second : std::string{}});
+            // The instance is built only for a `changesInstance` effect, so an action that declares none, or only
+            // record effects, copies nothing of the run to ask.
+            auto changes = ::morph::effects::detail::deriveChangesWith(
+                ::morph::effects::detail::resolved(), run.env.actionType, result, [&run] {
+                    return ::morph::effects::InstanceChange{
+                        .modelType = run.env.modelType,
+                        .instance = run.mid.v,
+                        .primary = run.sharedKey ? run.sharedKey->second : std::string{}};
+                });
             if (changes.empty()) {
                 return;
             }

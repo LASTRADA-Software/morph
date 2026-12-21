@@ -11,6 +11,7 @@
 #include <morph/export.hpp>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -404,6 +405,23 @@ struct Resolved {
             return found->second;
         }
         return {};
+    }
+
+    /// @brief The effects @p actionId declared, read in place: what an execute asks, so it copies nothing.
+    /// @param actionId The action's id.
+    /// @return Its effects, valid as long as this object; null when it declared none.
+    [[nodiscard]] std::vector<Effect> const* effectsView(std::string_view actionId) const {
+        auto const found = effects.find(actionId);
+        return found != effects.end() ? &found->second : nullptr;
+    }
+
+    /// @brief The records @p actionId's result holds, read in place, as `effectsView` reads its effects.
+    /// @param actionId The action's id.
+    /// @return The records, valid as long as this object; empty for an unknown action.
+    [[nodiscard]] std::span<ActionRecord const> recordsView(std::string_view actionId) const {
+        auto const found = actionRecords.find(actionId);
+        return found != actionRecords.end() ? std::span<ActionRecord const>{found->second}
+                                            : std::span<ActionRecord const>{};
     }
 
     /// @brief See `morph::effects::recordNamed`.
