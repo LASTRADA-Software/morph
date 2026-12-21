@@ -180,14 +180,20 @@ inline void checkIdempotencyKeyContract(const std::string& name, KeyDedup declar
     }
 
     // ── The base default stamps a key nothing else holds ──
-    if (declared == KeyDedup::onPendingItems) {
+    //
+    // Every implementation here stores a key per item, so none may drop the
+    // one the base default stamps: the item comes back with it either way.
+    {
         auto queue = make();
         auto const itemId = queue->IOfflineQueue::enqueue("payload-A", "K1");
         auto const item = detail::itemById(*queue, itemId);
         REQUIRE(item.has_value());
+        INFO("the base default stamps the key onto the item it inserted");
         CHECK(item->idempotencyKey == "K1");
-        INFO("a key stamped by the base default deduplicates like one given to enqueue");
-        CHECK(queue->enqueue("payload-B", "K1") == itemId);
+        if (declared == KeyDedup::onPendingItems) {
+            INFO("a key stamped by the base default deduplicates like one given to enqueue");
+            CHECK(queue->enqueue("payload-B", "K1") == itemId);
+        }
     }
 
     // ── Pending items are presented in enqueue order ──

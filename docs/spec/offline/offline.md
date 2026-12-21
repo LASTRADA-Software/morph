@@ -311,7 +311,7 @@ while offline; `SyncWorker` drains and replays them on reconnect.
 | `setAttempts` | `void setAttempts(uint64_t itemId, Attempts attempts)` | Persists an updated attempt count for an item. **Public** (unlike `setIdempotencyKey`) because `SyncWorker` calls it from outside the queue after every failed replay. Default no-op; `InMemoryOfflineQueue` overrides it to update the in-deque item. A queue that overrides it to store the count durably makes `SyncWorker`'s retry budget survive a process restart. The count is an `Attempts`, not a bare `uint32_t` — see "`Attempts`: why the count has its own type" below. |
 | `size` | `std::size_t size() const` | Number of pending items, without removing them. Default calls `drain().size()` — correct but O(n) and allocates a full snapshot to answer a size query; every shipped implementation overrides it with a direct count. |
 | `maxDepth` | `std::optional<std::size_t> maxDepth() const` | The capacity `enqueue()` enforces, or `std::nullopt` if unbounded. Default: `std::nullopt`, so an implementation that does not override it is unbounded. |
-| `setIdempotencyKey` (protected) | `void setIdempotencyKey(uint64_t itemId, std::string key)` | Hook the default two-arg `enqueue` uses to stamp the key onto an already-enqueued item. Default no-op; `InMemoryOfflineQueue` records the key directly instead. **A conflicting non-empty key is skipped, never raised** — an implementation that deduplicates leaves the item unkeyed rather than failing, because the default `enqueue` has already inserted by the time it stamps, so the row exists either way and an exception could not undo it. That path therefore yields an extra *unkeyed* item, not a dedup hit; a caller wanting dedup uses the virtual two-arg `enqueue` (see below). |
+| `setIdempotencyKey` (protected) | `void setIdempotencyKey(uint64_t itemId, std::string key)` | Hook the default two-arg `enqueue` uses to stamp the key onto an already-enqueued item. Default no-op. Every shipped queue stores a key per item and so overrides it: a queue that stores keys **must** store the key the default `enqueue` stamps (conformance: "the base default stamps a key nothing else holds"). `InMemoryOfflineQueue`, which never deduplicates, stamps whatever it is given. **A conflicting non-empty key is skipped, never raised** — an implementation that deduplicates leaves the item unkeyed rather than failing, because the default `enqueue` has already inserted by the time it stamps, so the row exists either way and an exception could not undo it. That path therefore yields an extra *unkeyed* item, not a dedup hit; a caller wanting dedup uses the virtual two-arg `enqueue` (see below). |
 
 `drain()` is `const` — it takes a snapshot and mutates nothing, so `size()`'s
 default can call it (and so can an application) without needing a non-`const`
@@ -353,6 +353,16 @@ task — the GUI thread that built the queue.
 
 `enqueue` stays synchronous on the owner because it answers with the item's id
 and throws `OfflineQueueFullError`, which a posted call could not return.
+
+The three queues route every verb in this table through one base,
+`OwnedOfflineQueue<Queue, Name>` (`offline_queue.hpp`), so the table holds for
+all of them by construction. The queue keeps only its `State` and its
+constructor: the base forwards each verb to the `State` member of the same
+name, and names the access `"<Name>::<verb>"` (`"FileOfflineQueue::markDone"`),
+the site the owner check and a failed posted write report. The single-argument
+`enqueue` is the two-argument one with an empty key. The queue's `State`
+enforces `maxDepth`; the base keeps a copy for `maxDepth()`, which is read
+anywhere.
 
 **The queue's owner is its `SyncWorker`'s.** The drain calls `drain()`,
 `markDone()` and `setAttempts()` synchronously, so the queue belongs to the
