@@ -506,7 +506,8 @@ TEST_CASE("qt_quick interpreter: a failed calculation keeps the stale value and 
     h.dispatcher.fail(call, "offline", "no connection");
     h.scene.settle();
     CHECK(cell("result", 1).shownText() == "2");
-    CHECK(cell("error", 1).shownText() == "no connection");
+    // Not a refusal: the row shows the generic sentence, and the failure's own text goes to the log.
+    CHECK(cell("error", 1).shownText() == "This could not be completed.");
     CHECK(cell("error", 0).shownText().empty());
 }
 
