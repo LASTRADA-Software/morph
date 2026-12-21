@@ -329,6 +329,76 @@ TEST_CASE("action guard: a refusal is journaled as Failed whatever the principal
     CHECK(guard_test::gExecuted == 0);
 }
 
+// A refusal's entry carries the payload its path holds: the body as the server received it, the in-process action's
+// own JSON. Mutation: record toJson(action) for a refusal in runHandler (the spaced body comes back compacted).
+TEST_CASE("action guard: a refusal records the server's received body and the in-process action's JSON",
+          "[guard][journal]") {
+    guard_test::resetCounters();
+    std::string_view const spaced = R"({ "amount" : 500 })";
+    Dispatched const dispatched;
+    CHECK_THROWS(dispatched.dispatch("T_GuardWithdraw", spaced, "alice"));
+    auto const served = dispatched.log->entries();
+    REQUIRE(served.size() == 1U);
+    CHECK(served[0].payload == spaced);
+
+    auto const log = std::make_shared<morph::journal::InMemoryActionLog>(morph::testing::storageOwner());
+    {
+        morph::journal::ScopedActionLog const installed{log};
+        LocalRig local;
+        morph::bridge::BridgeHandler<guard_test::Account> account{local.bridge, &local.owner};
+        CHECK_THROWS(morph::testing::awaitValueOn(local.owner, account.execute(guard_test::Withdraw{.amount = 500})));
+    }
+    morph::testing::storageOwner().drain();
+    auto const entries = log->entries();
+    REQUIRE(entries.size() == 1U);
+    CHECK(entries[0].outcome == morph::journal::Outcome::Failed);
+    CHECK(entries[0].payload == R"({"amount":500})");
+    CHECK(guard_test::gExecuted == 0);
+}
+
+// A Task handler's entry carries the same payload as an ordinary one's: the body as the server received it, the
+// in-process action's own JSON. Mutations: record toJson(action) in runTaskHandler's completion (the spaced body comes
+// back compacted); record an empty payload in localTaskOp's completion.
+TEST_CASE("action guard: a Task handler's entry records the server's received body and the in-process action's JSON",
+          "[guard][coroutine][journal]") {
+    guard_test::resetCounters();
+    std::string_view const spaced = R"({ "amount" : 5 })";
+    auto const log = std::make_shared<morph::journal::InMemoryActionLog>(morph::testing::storageOwner());
+    {
+        morph::exec::ThreadPoolExecutor pool{2};
+        auto const strands = std::make_shared<morph::exec::detail::ModelStrands>(pool);
+        morph::exec::detail::ModelId const key{22};
+        auto executor = std::make_shared<morph::exec::detail::TaskResumer>(strands, key, morph::session::Context{});
+        auto holder = morph::model::detail::defaultRegistry().create("T_GuardAsyncAccount");
+        holder->attachActionLog(log, std::string{});
+        std::promise<std::exception_ptr> outcome;
+        auto settled = outcome.get_future();
+        strands->post(key, [&] {
+            morph::model::detail::defaultDispatcher().dispatchAsync(
+                "T_GuardAsyncAccount", "T_GuardTransfer", *holder, spaced, executor, core::async::StopToken{},
+                [&](std::string const&, std::exception_ptr const& error) { outcome.set_value(error); });
+        });
+        REQUIRE(settled.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+        CHECK(settled.get() == nullptr);
+        strands->close();
+    }
+    morph::testing::storageOwner().drain();
+    {
+        morph::journal::ScopedActionLog const installed{log};
+        LocalRig local;
+        morph::bridge::BridgeHandler<guard_test::AsyncAccount> account{local.bridge, &local.owner};
+        CHECK(morph::testing::awaitValueOn(local.owner, account.execute(guard_test::Transfer{.amount = 5})).value ==
+              -5);
+    }
+    morph::testing::storageOwner().drain();
+    auto const entries = log->entries();
+    REQUIRE(entries.size() == 2U);
+    CHECK(entries[0].outcome == morph::journal::Outcome::Succeeded);
+    CHECK(entries[0].payload == spaced);
+    CHECK(entries[1].outcome == morph::journal::Outcome::Succeeded);
+    CHECK(entries[1].payload == R"({"amount":5})");
+}
+
 // Mutation: widen runGuardJournaled's catch to catch (...) and record "unknown" (an entry appears).
 TEST_CASE("action guard: a refusal that is not a std::exception records nothing and reaches the caller",
           "[guard][journal]") {

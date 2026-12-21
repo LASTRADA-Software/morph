@@ -596,6 +596,7 @@ TEST_CASE("Bridge/LocalBackend: local-mode execution records loggable actions, s
     REQUIRE(entries.size() == 1);  // GetBalance opted out
     REQUIRE(entries[0].actionType == "AL_Deposit");
     REQUIRE(entries[0].entityKey == "acct-99");
+    REQUIRE(entries[0].payload == R"({"amount":20})");
 }
 
 TEST_CASE("Bridge/LocalBackend: local-mode execution records outcome=Failed when Model::execute throws",
@@ -624,9 +625,65 @@ TEST_CASE("Bridge/LocalBackend: local-mode execution records outcome=Failed when
     REQUIRE(entries.size() == 1);  // the rejected attempt is still journaled
     REQUIRE(entries[0].actionType == "AL_Withdraw");
     REQUIRE(entries[0].entityKey == "acct-fail-local");
+    REQUIRE(entries[0].payload == R"({"amount":50})");
     REQUIRE(entries[0].result.empty());
     REQUIRE(entries[0].outcome == morph::journal::Outcome::Failed);
     REQUIRE(entries[0].error == "insufficient funds");
+}
+
+// The journal's payload is the text each path holds: the server's runner records the body as it was received, the
+// in-process path the action's own JSON, also for a body it decoded from JSON itself.
+// Mutations: record toJson(action) in runHandler (the spaced body comes back compacted); record an empty payload in
+// localOp (the in-process entries are empty).
+TEST_CASE("journal payload: the server records the received body, the in-process path the action's JSON",
+          "[action_log][dispatch][bridge]") {
+    std::string_view const spacedDeposit = R"({ "amount" : 7 })";
+    std::string_view const spacedWithdraw = R"({ "amount" : 500 })";
+
+    morph::model::detail::ActionDispatcher dispatcher;
+    morph::model::detail::ModelRegistryFactory registry;
+    registry.registerModel<ALModel>("AL_Model");
+    dispatcher.registerAction<ALModel, ALDeposit>("AL_Model", "AL_Deposit");
+    dispatcher.registerAction<ALModel, ALWithdraw>("AL_Model", "AL_Withdraw");
+    auto holder = registry.create("AL_Model");
+    auto serverLog = std::make_shared<InMemoryActionLog>(morph::testing::storageOwner());
+    holder->attachActionLog(serverLog, "acct-server");
+    REQUIRE(dispatcher.dispatch("AL_Model", "AL_Deposit", *holder, spacedDeposit) == "7");
+    REQUIRE_THROWS_AS(dispatcher.dispatch("AL_Model", "AL_Withdraw", *holder, spacedWithdraw), std::runtime_error);
+    auto const served = serverLog->entries();
+    REQUIRE(served.size() == 2);
+    CHECK(served[0].payload == spacedDeposit);
+    CHECK(served[0].outcome == morph::journal::Outcome::Succeeded);
+    CHECK(served[1].payload == spacedWithdraw);
+    CHECK(served[1].outcome == morph::journal::Outcome::Failed);
+
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor cbExec;
+    morph::bridge::Bridge bridge{std::make_unique<morph::backend::LocalBackend>(pool), cbExec};
+    auto localLog = std::make_shared<InMemoryActionLog>(cbExec);
+    auto binding = std::make_shared<morph::bridge::detail::HandlerBinding>();
+    binding->typeId = "AL_Model";
+    binding->modelFactory = [localLog] {
+        auto local = morph::model::detail::ModelFactory::create<ALModel>();
+        local->attachActionLog(localLog, "acct-local");
+        return local;
+    };
+    morph::bridge::BridgeHandler<ALModel> handler{bridge, &cbExec, binding};
+    std::atomic<int> settled{0};
+    handler.executeJson("AL_Deposit", spacedDeposit)
+        .then([&](const std::string&) { ++settled; })
+        .onError([&](const std::exception_ptr&) { ++settled; });
+    REQUIRE(morph::testing::pumpOwnerUntil(cbExec, [&] { return settled.load() == 1; }));
+    handler.executeJson("AL_Withdraw", spacedWithdraw)
+        .then([&](const std::string&) { ++settled; })
+        .onError([&](const std::exception_ptr&) { ++settled; });
+    REQUIRE(morph::testing::pumpOwnerUntil(cbExec, [&] { return settled.load() == 2; }));
+    auto const local = localLog->entries();
+    REQUIRE(local.size() == 2);
+    CHECK(local[0].payload == R"({"amount":7})");
+    CHECK(local[0].outcome == morph::journal::Outcome::Succeeded);
+    CHECK(local[1].payload == R"({"amount":500})");
+    CHECK(local[1].outcome == morph::journal::Outcome::Failed);
 }
 
 // ── A refused recording is not an execution failure ──────────────────────────

@@ -600,6 +600,52 @@ inline void recordActionFailure(IModelHolder& holder, std::string modelType, std
     });
 }
 
+/// @brief Records @p failure as @p Action's `Outcome::Failed` entry when the action is loggable and @p holder has a
+///        log attached; otherwise does nothing, and never calls @p payloadOf.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @tparam PayloadOf A callable returning the action's JSON payload.
+/// @param holder The holder the action ran on.
+/// @param failure What the guard or `Model::execute` threw.
+/// @param payloadOf Produces the payload the entry records.
+template <typename Model, typename Action, typename PayloadOf>
+void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] const std::exception& failure,
+                    [[maybe_unused]] PayloadOf const& payloadOf) {
+    if constexpr (actionLoggable<Action>() == Loggable::Yes) {
+        if (holder.hasActionLog()) {
+            recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
+                                std::string{ActionTraits<Action>::typeId()}, payloadOf(),
+                                actionPayloadSchema<Action>(), failure.what());
+        }
+    }
+}
+
+/// @brief Records a Task handler's failure @p error as `journalFailure` does. Records nothing for an exception that
+///        is not a `std::exception`, and swallows a throw from the recording, so the caller reports @p error itself.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @tparam PayloadOf A callable returning the action's JSON payload.
+/// @param holder The holder the action ran on.
+/// @param error What the handler's Task failed with; not null.
+/// @param payloadOf Produces the payload the entry records.
+template <typename Model, typename Action, typename PayloadOf>
+void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] const std::exception_ptr& error,
+                    [[maybe_unused]] PayloadOf const& payloadOf) noexcept {
+    if constexpr (actionLoggable<Action>() == Loggable::Yes) {
+        try {
+            if (holder.hasActionLog()) {
+                try {
+                    std::rethrow_exception(error);
+                } catch (const std::exception& exc) {
+                    journalFailure<Model, Action>(holder, exc, payloadOf);
+                } catch (...) {  // NOLINT(bugprone-empty-catch): a throw that is not a std::exception is not recorded
+                }
+            }
+        } catch (...) {  // NOLINT(bugprone-empty-catch): the handler's own exception is the one reported
+        }
+    }
+}
+
 /// @brief The execution sites' guard step: runs @p Action's guard on @p model, and on a refusal journals it as
 ///        `Outcome::Failed` exactly as a throw from `Model::execute` is, tells the model, and rethrows.
 ///
@@ -622,13 +668,7 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
         try {
             guardAction(std::as_const(model), action);
         } catch (const std::exception& refusal) {
-            if constexpr (actionLoggable<Action>() == Loggable::Yes) {
-                if (holder.hasActionLog()) {
-                    recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
-                                        std::string{ActionTraits<Action>::typeId()}, payloadOf(),
-                                        actionPayloadSchema<Action>(), refusal.what());
-                }
-            }
+            journalFailure<Model, Action>(holder, refusal, payloadOf);
             if constexpr (GuardRefusalObserver<Model, Action>) {
                 model.onGuardRefused(action, refusal);
             }
@@ -640,6 +680,161 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
         static_cast<void>(action);
         static_cast<void>(payloadOf);
     }
+}
+
+/// @brief The gates every execution path applies to an action before its guard and `Model::execute`: clears its
+///        derived members, recomputes its computed fields, and enforces `ActionValidator<Action>::ready`.
+///
+/// Derived members are cleared before the recompute, so neither a computed field nor the model reads a value the
+/// caller sent for one. The recompute runs before the validator, so a validator reading a computed field sees the
+/// authoritative value. An action decoded from JSON passes `decodeAction`'s wire gates first.
+/// @tparam Model The model type; its id names the `ValidationError`.
+/// @tparam Action The action type.
+/// @param action The action, changed in place.
+/// @throws ValidationError if the recomputed action fails its validator.
+template <typename Model, typename Action>
+void prepareAction(Action& action) {
+    ::morph::forms::clearDerived(action);
+    ::morph::forms::recomputeAll(action);
+    if (!ActionValidator<Action>::ready(action)) {
+        throw ValidationError{ModelTraits<Model>::typeId(), ActionTraits<Action>::typeId()};
+    }
+}
+
+/// @brief Decodes @p payloadJson into an `Action` and applies every gate that runs before its guard: the wire gates
+///        of a decoded payload, then `prepareAction`.
+///
+/// The wire gates round each `Quantity` field to its declared precision, so a hand-built payload matches the
+/// schema's advertised `x-decimalPlaces`, and refuse an engaged `Quantity` outside its unit's declared bounds before
+/// the validator runs (see `docs/spec/forms/forms.md`, "Pre-decode wire validation"). An action built in process
+/// has no wire form and passes `prepareAction` alone.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @param payloadJson The action's JSON body.
+/// @return The decoded, reconciled, recomputed and validated action.
+/// @throws ValidationError if the action fails `ActionValidator<Action>::ready`.
+template <typename Model, typename Action>
+Action decodeAction(std::string_view payloadJson) {
+    MORPH_ZONE("decodeAction");
+    auto action = ActionTraits<Action>::fromJson(payloadJson);
+    ::morph::forms::reconcileDeclaredPrecision(action);
+    ::morph::forms::enforceQuantityBounds(action);
+    prepareAction<Model>(action);
+    return action;
+}
+
+/// @brief Selects `executeJournaled`'s plain form, which returns what `Model::execute` returned.
+struct KeepResult {};
+
+// MSVC's C4702 fires on the `return` below for any action whose handler never returns -- a test double whose body is
+// a bare `throw`, for instance. The warning is correct for that instantiation and wrong as a verdict on this
+// statement, which every other instantiation reaches. It is suppressed here rather than in each translation unit that
+// instantiates such a handler, because the set of those is open-ended.
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4702)
+#endif
+/// @brief Runs a prepared @p action's guard and `Model::execute` on @p model, journaling a refusal or a throw from
+///        either as `Outcome::Failed` and rethrowing it unchanged.
+///
+/// `Model::execute` is the only call inside the `try` that records a failure, because it is the only one whose throw
+/// means the action was rejected; the guard records its own refusal. Recording the success is the caller's, after
+/// this returns, through `journalSuccess`: the mutation has committed by then, so a throw is no longer a rejection.
+/// @tparam Model The model type.
+/// @tparam Action The action type; its handler is an ordinary one.
+/// @tparam PayloadOf A callable returning the action's JSON payload, called only to record an entry.
+/// @tparam Box `KeepResult`, or a callable applied to the result inside the `try`.
+/// @param holder The holder executing the action.
+/// @param model The holder's model.
+/// @param action The prepared action.
+/// @param payloadOf Produces the payload a `Failed` entry records.
+/// @param box Applied to `Model::execute`'s result; a throw from it is journaled as the execution's.
+/// @return What `Model::execute` returned, through @p box.
+template <typename Model, typename Action, typename PayloadOf, typename Box = KeepResult>
+auto executeJournaled(IModelHolder& holder, Model& model, Action& action, PayloadOf const& payloadOf, Box box = {}) {
+    runGuardJournaled(holder, model, std::as_const(action), payloadOf);
+    try {
+        if constexpr (std::is_same_v<Box, KeepResult>) {
+            static_cast<void>(box);
+            return invokeExecute(model, action);
+        } else {
+            return box(invokeExecute(model, action));
+        }
+    } catch (const std::exception& exc) {
+        journalFailure<Model, Action>(holder, exc, payloadOf);
+        throw;
+    }
+}
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+
+/// @brief Records a committed action's `Outcome::Succeeded` entry, serialising @p result for it.
+///
+/// The model's mutation has committed when this runs, so a failure here is never reported as a rejection: a throw
+/// from `resultToJson` or from the append becomes `ActionRecordingError`, carrying the result JSON when serialising
+/// it succeeded. A throw from `resultToJson` leaves no entry, because a `Succeeded` entry carries the result.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @tparam AlwaysSerialise Whether the caller needs the result JSON even when nothing is recorded.
+/// @tparam Result The result type.
+/// @tparam PayloadOf A callable returning the action's JSON payload.
+/// @param holder The holder the action ran on.
+/// @param result The committed result.
+/// @param payloadOf Produces the payload the entry records.
+/// @return The result JSON, or empty when @p AlwaysSerialise is false and nothing was recorded.
+/// @throws ActionRecordingError if serialising the result or appending the entry threw a `std::exception`.
+template <typename Model, typename Action, bool AlwaysSerialise, typename Result, typename PayloadOf>
+std::string journalSuccess([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] const Result& result,
+                           [[maybe_unused]] PayloadOf const& payloadOf) {
+    std::string resultJson;
+    try {
+        if constexpr (AlwaysSerialise) {
+            resultJson = ActionTraits<Action>::resultToJson(result);
+        }
+        if constexpr (actionLoggable<Action>() == Loggable::Yes) {
+            if (holder.hasActionLog()) {
+                if constexpr (!AlwaysSerialise) {
+                    resultJson = ActionTraits<Action>::resultToJson(result);
+                }
+                // entityKey/principal/timestampMs are filled in by recordIfAttached.
+                recordActionSuccess(holder, std::string{ModelTraits<Model>::typeId()},
+                                    std::string{ActionTraits<Action>::typeId()}, payloadOf(),
+                                    actionPayloadSchema<Action>(), resultJson);
+            }
+        }
+    } catch (const std::exception& exc) {
+        throw ActionRecordingError{std::move(resultJson), exc.what()};
+    }
+    return resultJson;
+}
+
+/// @brief Journals a Task handler's completion and says what its caller reports.
+/// @tparam Model The model type.
+/// @tparam Action The action type.
+/// @tparam AlwaysSerialise As `journalSuccess`.
+/// @tparam Result The handler's result type.
+/// @tparam PayloadOf A callable returning the action's JSON payload.
+/// @param holder The holder the action ran on.
+/// @param error What the Task failed with, or null.
+/// @param result The Task's result; read only when @p error is null.
+/// @param payloadOf Produces the payload the entry records.
+/// @param resultJson Receives `journalSuccess`'s result JSON.
+/// @return @p error for a failed Task, the recording's failure for a committed one that could not be recorded
+///         (`ActionRecordingError`, or a throw that is not a `std::exception`), else null.
+template <typename Model, typename Action, bool AlwaysSerialise, typename Result, typename PayloadOf>
+std::exception_ptr journalTaskOutcome(IModelHolder& holder, const std::exception_ptr& error, const Result* result,
+                                      PayloadOf const& payloadOf, std::string& resultJson) noexcept {
+    if (error) {
+        journalFailure<Model, Action>(holder, error, payloadOf);
+        return error;
+    }
+    try {
+        resultJson = journalSuccess<Model, Action, AlwaysSerialise>(holder, *result, payloadOf);
+    } catch (...) {
+        return std::current_exception();
+    }
+    return nullptr;
 }
 
 /// @brief Exception thrown when JSON serialisation or deserialisation fails.
@@ -901,60 +1096,7 @@ public:
     }
 
 private:
-    /// @brief Decodes @p payloadJson into an `Action` and applies every gate
-    ///        that must run before any handler sees it.
-    /// @tparam Model  Concrete model type.
-    /// @tparam Action Concrete action type.
-    /// @param payloadJson The action's JSON body.
-    /// @return The decoded, reconciled, recomputed and validated action.
-    /// @throws ValidationError if the action fails `ActionValidator<Action>::ready`.
-    template <typename Model, typename Action>
-    static Action prepareAction(std::string_view payloadJson) {
-        MORPH_ZONE("ActionDispatcher::prepareAction");
-        auto action = ActionTraits<Action>::fromJson(payloadJson);
-        // Round any Quantity fields to their declared precision so a
-        // hand-built wire payload matches the schema's advertised
-        // x-decimalPlaces, exactly as the client bridge dispatch path
-        // (ActionExecuteRegistry::registerAction, bridge.hpp) already does.
-        // No-op for actions with no Quantity members. See
-        // docs/spec/forms/forms.md.
-        ::morph::forms::reconcileDeclaredPrecision(action);
-        // Pre-decode wire validation seam: reject a Quantity field whose
-        // engaged value falls outside its unit's declared bounds
-        // (UnitTraits<E>::bounds), before the action's own validate()
-        // (a business-rule check) ever runs. No-op for actions with no
-        // Quantity members, or whose units declare no bounds(). See
-        // docs/spec/forms/forms.md, "Pre-decode wire validation".
-        ::morph::forms::enforceQuantityBounds(action);
-        // Overwrite any computed fields from their declared inputs. This is
-        // the true server-side execution site for every remote and Qt
-        // WebSocket topology (RemoteServer -> ActionDispatcher::dispatch) --
-        // the one path a hand-built wire envelope reaches directly,
-        // bypassing every client-side gate. A tampered computed value on
-        // the wire is discarded here, before the validator check and
-        // Model::execute run. No-op for actions with no computedFields. See
-        // docs/spec/forms/forms.md. A derived member is the model's to set: what the client sent for it is cleared
-        // first, so neither the model nor a computed field over it reads a forged value.
-        ::morph::forms::clearDerived(action);
-        ::morph::forms::recomputeAll(action);
-        // Enforce the action's validator on the server dispatch path — the
-        // one path an untrusted remote client can drive directly with a
-        // hand-built envelope, bypassing the client-side gates
-        // (morph::flows::FlowSession::set<> and
-        // ActionExecuteRegistry::registerAction). ActionValidator<Action>::ready
-        // auto-detects a `bool validate() const` member and defaults to
-        // `true` for actions with no validator, so this is a no-op for
-        // unvalidated actions (zero behavior change) and a hard gate for
-        // validated ones. The exception propagates out of this lambda to
-        // ActionDispatcher::dispatch's caller (RemoteServer::dispatchExecute's
-        // strand catch turns it into an `err` reply).
-        if (!ActionValidator<Action>::ready(action)) {
-            throw ValidationError{ModelTraits<Model>::typeId(), ActionTraits<Action>::typeId()};
-        }
-        return action;
-    }
-
-    /// @brief The evaluator of `(Model, Action)`: the gates `prepareAction` applies, made as checks rather than
+    /// @brief The evaluator of `(Model, Action)`: the gates `decodeAction` applies, made as checks rather than
     ///        refusals, with no `Model::execute`, no journal entry and no model instance.
     /// @tparam Model  Concrete model type.
     /// @tparam Action Concrete action type.
@@ -975,8 +1117,11 @@ private:
         return evaluation;
     }
 
-    /// @brief The runner of an ordinary handler: prepares the action, runs
-    ///        `Model::execute`, journals the outcome and returns the JSON result.
+    /// @brief The runner of an ordinary handler: decodes and prepares the action, runs `Model::execute`, journals
+    ///        the outcome and returns the JSON result.
+    ///
+    /// The journal records @p payloadJson as received, not the prepared action re-serialised: replay decodes and
+    /// prepares it again, and the runner then spends no serialisation on it.
     /// @tparam Model  Concrete model type.
     /// @tparam Action Concrete action type.
     /// @param holder      The model instance.
@@ -984,70 +1129,10 @@ private:
     /// @return The JSON-encoded result.
     template <typename Model, typename Action>
     static std::string runHandler(IModelHolder& holder, std::string_view payloadJson) {
-        auto action = prepareAction<Model, Action>(payloadJson);
-        auto& model = holder.template into<Model>();
-        // The guard ran just above, in its own try. Model::execute is the only call inside this try, because it is
-        // the only one whose failure means the action was rejected. A
-        // rejected or throwing execution -- a validation failure, a lost
-        // connection, a rejected write -- records Outcome::Failed (when a
-        // log is attached and Action is loggable) so it leaves an audit
-        // trail rather than silence, and the exception is rethrown
-        // unchanged. See docs/spec/journal/journal.md, "Outcome".
-// MSVC's C4702 fires on the `return` below for any action whose handler never
-// returns -- a test double whose body is a bare `throw`, for instance. The
-// warning is correct for that instantiation and wrong as a verdict on this
-// statement, which every other instantiation reaches. It is suppressed here
-// rather than in each translation unit that instantiates such a handler,
-// because the set of those is open-ended: eleven test files already qualify.
-#ifdef _MSC_VER
-#pragma warning(push)
-#pragma warning(disable : 4702)
-#endif
-        detail::runGuardJournaled(holder, model, action, [&] { return std::string{payloadJson}; });
-        auto result = [&] {
-            try {
-                return detail::invokeExecute(model, action);
-            } catch (const std::exception& exc [[maybe_unused]]) {
-                if constexpr (detail::actionLoggable<Action>() == Loggable::Yes) {
-                    if (holder.hasActionLog()) {
-                        detail::recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
-                                                    std::string{ActionTraits<Action>::typeId()},
-                                                    std::string{payloadJson}, detail::actionPayloadSchema<Action>(),
-                                                    exc.what());
-                    }
-                }
-                throw;
-            }
-        }();
-#ifdef _MSC_VER
-#pragma warning(pop)
-#endif
-        // Past this point the model's mutation has committed, so neither
-        // step below may be reported as an execution failure. Both can
-        // still throw -- resultToJson raises ParseError, and a sink that
-        // could not reach its backend is required to throw (see
-        // journal/action_log.hpp) -- and inside the try above that throw
-        // would tell the caller a durable write was rejected and file an
-        // Outcome::Failed entry naming the infrastructure fault as the
-        // action's own error. ActionRecordingError instead says what is
-        // true: the action ran, the reporting of it did not. A throw from
-        // resultToJson leaves no entry at all, because a Succeeded entry
-        // carries the result and there is none to carry.
-        std::string resultJson;
-        try {
-            resultJson = ActionTraits<Action>::resultToJson(result);
-            if constexpr (detail::actionLoggable<Action>() == Loggable::Yes) {
-                if (holder.hasActionLog()) {
-                    // entityKey/principal/timestampMs are filled in by recordIfAttached.
-                    detail::recordActionSuccess(holder, std::string{ModelTraits<Model>::typeId()},
-                                                std::string{ActionTraits<Action>::typeId()}, std::string{payloadJson},
-                                                detail::actionPayloadSchema<Action>(), resultJson);
-                }
-            }
-        } catch (const std::exception& exc) {
-            throw ActionRecordingError{std::move(resultJson), exc.what()};
-        }
-        return resultJson;
+        auto action = detail::decodeAction<Model, Action>(payloadJson);
+        auto const payloadOf = [&] { return std::string{payloadJson}; };
+        auto result = detail::executeJournaled(holder, holder.template into<Model>(), action, payloadOf);
+        return detail::journalSuccess<Model, Action, true>(holder, result, payloadOf);
     }
 
     /// @brief The runner of a Task handler: prepares the action, starts the
@@ -1063,9 +1148,6 @@ private:
     /// @param token       The stop token the handler observes.
     /// @param done        Called exactly once, on the strand.
     template <typename Model, typename Action>
-    // runHandler's decode, validation and journalling, around a Task instead of
-    // a call; kept in one piece for the same reason runHandler is.
-    // NOLINTNEXTLINE(readability-function-cognitive-complexity)
     static void runTaskHandler(IModelHolder& holder, std::string_view payloadJson,
                                const std::shared_ptr<::morph::exec::detail::TaskResumer>& executor,
                                ::core::async::StopToken token, DispatchDone done) {
@@ -1075,7 +1157,7 @@ private:
         std::shared_ptr<Action> action;
         ::core::async::Task<R> task;
         try {
-            action = std::make_shared<Action>(prepareAction<Model, Action>(payloadJson));
+            action = std::make_shared<Action>(detail::decodeAction<Model, Action>(payloadJson));
             auto& model = holder.template into<Model>();
             detail::runGuardJournaled(holder, model, *action, [&] { return std::string{payloadJson}; });
             task = detail::invokeExecute(model, *action);
@@ -1083,60 +1165,15 @@ private:
             done(std::string{}, std::current_exception());
             return;
         }
-        detail::startTaskHandler<R>(
-            executor, std::move(task), std::move(token),
-            [&holder, action, payload = std::string{payloadJson}, done = std::move(done)](
-                std::optional<R> result, const std::exception_ptr& error) mutable {
-                // `holder` is read only when the action is loggable; this keeps the capture used otherwise.
-                static_cast<void>(holder);
-                if (error) {
-                    // The handler failed, so the action was rejected: recorded
-                    // Outcome::Failed, as runHandler records a throw from
-                    // Model::execute. A journal write that throws here fails the
-                    // call with the handler's own exception still.
-                    try {
-                        if constexpr (detail::actionLoggable<Action>() == Loggable::Yes) {
-                            if (holder.hasActionLog()) {
-                                try {
-                                    std::rethrow_exception(error);
-                                } catch (const std::exception& exc) {
-                                    detail::recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
-                                                                std::string{ActionTraits<Action>::typeId()}, payload,
-                                                                detail::actionPayloadSchema<Action>(), exc.what());
-                                } catch (...) {  // NOLINT(bugprone-empty-catch): as runHandler
-                                    // Not a std::exception: recorded nowhere, as runHandler's
-                                    // rethrow leaves such a throw unrecorded.
-                                }
-                            }
-                        }
-                    } catch (...) {  // NOLINT(bugprone-empty-catch): the handler's exception is reported
-                    }
-                    done(std::string{}, error);
-                    return;
-                }
-                // The Task completed, so the model's mutation has committed: as in
-                // runHandler, failing to serialise the result or to record it is an
-                // ActionRecordingError, never a rejection.
-                std::string resultJson;
-                try {
-                    resultJson = ActionTraits<Action>::resultToJson(*result);
-                    if constexpr (detail::actionLoggable<Action>() == Loggable::Yes) {
-                        if (holder.hasActionLog()) {
-                            detail::recordActionSuccess(holder, std::string{ModelTraits<Model>::typeId()},
-                                                        std::string{ActionTraits<Action>::typeId()}, payload,
-                                                        detail::actionPayloadSchema<Action>(), resultJson);
-                        }
-                    }
-                } catch (const std::exception& exc) {
-                    done(std::string{},
-                         std::make_exception_ptr(ActionRecordingError{std::move(resultJson), exc.what()}));
-                    return;
-                } catch (...) {
-                    done(std::string{}, std::current_exception());
-                    return;
-                }
-                done(std::move(resultJson), nullptr);
-            });
+        detail::startTaskHandler<R>(executor, std::move(task), std::move(token),
+                                    [&holder, action, payload = std::string{payloadJson}, done = std::move(done)](
+                                        std::optional<R> result, const std::exception_ptr& error) mutable {
+                                        std::string resultJson;
+                                        auto const failure = detail::journalTaskOutcome<Model, Action, true>(
+                                            holder, error, result ? &*result : nullptr, [&] { return payload; },
+                                            resultJson);
+                                        done(failure ? std::string{} : std::move(resultJson), failure);
+                                    });
     }
 
 public:

@@ -692,6 +692,25 @@ class ActionDispatcher {
   failure — is stamped with `detail::actionPayloadSchema<Action>()` in
   `LogEntry::schema`, and the same value is filed under `(modelId, actionId)`
   for `schemaFor()`.
+- **One preparation, one journaling, for every path.** `detail::prepareAction`
+  owns the gates every execution path applies before the guard — both runners,
+  `Bridge`'s `localOp` and `localTaskOp`, `ActionExecuteRegistry`'s executor
+  and `executeChecked`: clear the derived members, recompute, then the
+  validator, always in that order. `detail::decodeAction` adds the wire gates
+  of a JSON body before it (decode, precision, bounds); an action built in
+  process passes `prepareAction` alone. An ordinary handler's guard, execute
+  and `Failed` entry run in `detail::executeJournaled`, its `Succeeded` entry
+  in `detail::journalSuccess`; a `Task` handler's completion is journaled by
+  `detail::journalTaskOutcome`. The entry's `payload` **must** be the text the
+  path holds, on every outcome and the guard's refusal alike: the server's
+  runners record the body byte for byte as received, and the in-process paths
+  record `ActionTraits<Action>::toJson` of the prepared action — also for a body
+  `executeJson` decoded. The two differ for a body that is not in `toJson`'s
+  form; replay decodes and prepares either again. Tests: `journal payload: the
+  server records the received body, the in-process path the action's JSON`,
+  `action guard: a refusal records the server's received body and the
+  in-process action's JSON` and `action guard: a Task handler's entry records
+  the server's received body and the in-process action's JSON`.
 - **Action guards.** Both runners — `runHandler` for an ordinary handler and
   `runTaskHandler` for a `Task` handler — run the action's guard (when the
   action declares one, `Action::guard`) after the validator and immediately
