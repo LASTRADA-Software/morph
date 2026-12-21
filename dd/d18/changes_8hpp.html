@@ -122,11 +122,13 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('dd/d18/changes
 <div class="contents">
 <div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
 <code>#include &lt;glaze/glaze.hpp&gt;</code><br />
+<code>#include &lt;iterator&gt;</code><br />
 <code>#include &lt;<a class="el" href="../../db/de6/json__write_8hpp_source.html">morph/util/json_write.hpp</a>&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;typeindex&gt;</code><br />
+<code>#include &lt;unordered_set&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
 <code>#include &quot;<a class="el" href="../../d3/da0/change__types_8hpp_source.html">change_types.hpp</a>&quot;</code><br />
@@ -147,6 +149,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a67e07b6497677c9fb6a630eb608cf914"><td class="mdescLeft">&#160;</td><td class="mdescRight">Appends the keys of the records held at a value that the path has reached.  <br /></td></tr>
 <tr class="memitem:af509c4713ad5913eacd6a0591164ca50" id="r_af509c4713ad5913eacd6a0591164ca50"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af509c4713ad5913eacd6a0591164ca50">morph::effects::detail::collectKeysAtPath</a> (<a class="el" href="#a37bab4c2ba01d709277209e7d68cf5ca">ResultJson</a> const &amp;value, std::string_view path, std::string_view keyField, std::vector&lt; glz::raw_json &gt; &amp;out)</td></tr>
 <tr class="memdesc:af509c4713ad5913eacd6a0591164ca50"><td class="mdescLeft">&#160;</td><td class="mdescRight">Walks the remaining path segments from <code class="param">value</code>, then collects the keys found there.  <br /></td></tr>
+<tr class="memitem:a49eced6e3b76ff7689834e43d1aa4158" id="r_a49eced6e3b76ff7689834e43d1aa4158"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a49eced6e3b76ff7689834e43d1aa4158">morph::effects::detail::dropRepeatedKeys</a> (std::vector&lt; glz::raw_json &gt; &amp;keys)</td></tr>
+<tr class="memdesc:a49eced6e3b76ff7689834e43d1aa4158"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the repeats from <code class="param">keys</code>, in place, keeping each key's first occurrence and their order.  <br /></td></tr>
 <tr class="memitem:af65576e641c40ece84681c3b0e486245" id="r_af65576e641c40ece84681c3b0e486245"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#af65576e641c40ece84681c3b0e486245">morph::effects::detail::addRecordChange</a> (<a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html">Changes</a> &amp;changes, std::string const &amp;record, std::optional&lt; std::vector&lt; glz::raw_json &gt; &gt; keys)</td></tr>
 <tr class="memdesc:af65576e641c40ece84681c3b0e486245"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds a change for a record, merging with one already there.  <br /></td></tr>
 <tr class="memitem:aa2e450477224521e04665a020e0ad224" id="r_aa2e450477224521e04665a020e0ad224"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa2e450477224521e04665a020e0ad224">morph::effects::detail::addDerivedChanges</a> (<a class="el" href="../../d3/d6b/structmorph_1_1effects_1_1detail_1_1Resolved.html">Resolved</a> const &amp;resolved, std::string const &amp;source, <a class="el" href="../../dc/d63/structmorph_1_1effects_1_1Changes.html">Changes</a> &amp;changes)</td></tr>
@@ -181,7 +185,7 @@ Functions</h2></td></tr>
 
 <p>The JSON tree a result is parsed into. It keeps integers exact, so a 64-bit key is copied as written. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00025">25</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00027">27</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -228,7 +232,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00031">31</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00033">33</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +278,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00053">53</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00055">55</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -326,7 +330,43 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00081">81</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00083">83</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a49eced6e3b76ff7689834e43d1aa4158" name="a49eced6e3b76ff7689834e43d1aa4158"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a49eced6e3b76ff7689834e43d1aa4158">&#9670;&#160;</a></span>dropRepeatedKeys()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::effects::detail::dropRepeatedKeys </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; glz::raw_json &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>keys</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Drops the repeats from <code class="param">keys</code>, in place, keeping each key's first occurrence and their order. </p>
+<p>Linear in the keys: past a short list, each is looked up once in a set of the ones kept. A short list, the common case of a change naming one row, is scanned instead, which allocates nothing. It stops once more than <span class="tt">kMaxChangeKeys</span> distinct keys are found, since such a list is reported as the whole type and the rest need not be looked at. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">keys</td><td>The keys, as raw JSON. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether at most <span class="tt">kMaxChangeKeys</span> distinct keys remain; when false, <code class="param">keys</code> is left partly filtered. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00118">118</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -363,7 +403,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Adds a change for a record, merging with one already there. </p>
-<p>A whole-type change absorbs keys, and keys are not repeated. </p><dl class="params"><dt>Parameters</dt><dd>
+<p>A whole-type change absorbs keys, keys are not repeated, and a record left with more than <span class="tt">kMaxChangeKeys</span> keys is reported as the whole type: it over-notifies, never misses. </p><dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">changes</td><td>The changes so far. </td></tr>
     <tr><td class="paramname">record</td><td>The record's wire name. </td></tr>
@@ -372,7 +412,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00114">114</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00160">160</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -418,7 +458,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00155">155</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00189">189</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -458,7 +498,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00179">179</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00213">213</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -516,7 +556,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00198">198</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00232">232</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -569,7 +609,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The changes. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00227">227</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00261">261</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -610,7 +650,7 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The changes. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00279">279</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00307">307</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>
@@ -663,7 +703,7 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00300">300</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d18/changes_8hpp_source.html#l00328">328</a> of file <a class="el" href="../../dd/d18/changes_8hpp_source.html">changes.hpp</a>.</p>
 
 </div>
 </div>

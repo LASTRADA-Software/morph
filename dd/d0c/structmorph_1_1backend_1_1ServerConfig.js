@@ -11,5 +11,6 @@ var structmorph_1_1backend_1_1ServerConfig =
     [ "clock", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a4698a11b840e667b5290edce7f0dcd74", null ],
     [ "clockRecheck", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#afdb64d7513a7e63c970e06d51d266c70", null ],
     [ "tableWork", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#aaff41afae5c428d9382f8fb97df45243", null ],
-    [ "views", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a4faed56d26f1e7162bebd2909250f984", null ]
+    [ "views", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a4faed56d26f1e7162bebd2909250f984", null ],
+    [ "errorText", "dd/d0c/structmorph_1_1backend_1_1ServerConfig.html#a746e958ac22a2a7c7a0bc0405b5f11d3", null ]
 ];

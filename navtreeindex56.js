@@ -1,5 +1,14 @@
 var NAVTREEINDEX56 =
 {
+"dd/d5b/structmorph_1_1ui_1_1Banner.html#a39bfb317c75d2faf9cac9ba4a80fd0d2":[1,0,0,1,22,4],
+"dd/d5b/structmorph_1_1ui_1_1Banner.html#a39bfb317c75d2faf9cac9ba4a80fd0d2":[3,0,0,29,23,4],
+"dd/d5b/structmorph_1_1ui_1_1Banner.html#aa02b1a1e68991abb0ead8703ed67bc22":[1,0,0,1,22,3],
+"dd/d5b/structmorph_1_1ui_1_1Banner.html#aa02b1a1e68991abb0ead8703ed67bc22":[3,0,0,29,23,3],
+"dd/d5b/structmorph_1_1ui_1_1Banner.html#ab3eee4ac027dddedad009294a5a8b590":[1,0,0,1,22,6],
+"dd/d5b/structmorph_1_1ui_1_1Banner.html#ab3eee4ac027dddedad009294a5a8b590":[3,0,0,29,23,6],
+"dd/d5b/structmorph_1_1ui_1_1Banner.html#ab9a7091dfee5f893c185230bc0472db2":[1,0,0,1,22,5],
+"dd/d5b/structmorph_1_1ui_1_1Banner.html#ab9a7091dfee5f893c185230bc0472db2":[3,0,0,29,23,5],
+"dd/d5b/structmorph_1_1ui_1_1Banner.html#ac8a69556068c77fa04142512f2d5bff4":[1,0,0,1,22,2],
 "dd/d5b/structmorph_1_1ui_1_1Banner.html#ac8a69556068c77fa04142512f2d5bff4":[3,0,0,29,23,2],
 "dd/d5b/structmorph_1_1ui_1_1Banner.html#ac9e3fee86bb010283e437de8c1f36b3c":[1,0,0,1,22,0],
 "dd/d5b/structmorph_1_1ui_1_1Banner.html#ac9e3fee86bb010283e437de8c1f36b3c":[3,0,0,29,23,0],
@@ -240,14 +249,5 @@ var NAVTREEINDEX56 =
 "dd/d95/structmorph_1_1ui_1_1ActionRef.html":[3,0,0,29,12],
 "dd/d95/structmorph_1_1ui_1_1ActionRef.html#a3f0b8c7b166e55e99e9b974c1b7ab0ec":[1,0,0,1,11,2],
 "dd/d95/structmorph_1_1ui_1_1ActionRef.html#a3f0b8c7b166e55e99e9b974c1b7ab0ec":[3,0,0,29,12,2],
-"dd/d95/structmorph_1_1ui_1_1ActionRef.html#a4ef331f7a373f8089c57395919835fe7":[1,0,0,1,11,0],
-"dd/d95/structmorph_1_1ui_1_1ActionRef.html#a4ef331f7a373f8089c57395919835fe7":[3,0,0,29,12,0],
-"dd/d95/structmorph_1_1ui_1_1ActionRef.html#afd23fc73a247522fb105c1dbb492e47a":[1,0,0,1,11,1],
-"dd/d95/structmorph_1_1ui_1_1ActionRef.html#afd23fc73a247522fb105c1dbb492e47a":[3,0,0,29,12,1],
-"dd/d95/structmorph_1_1ui_1_1CustomScreensList.html":[1,0,0,1,109],
-"dd/d95/structmorph_1_1ui_1_1CustomScreensList.html":[3,0,0,29,110],
-"dd/d95/structmorph_1_1ui_1_1CustomScreensList.html#a7778dfda86ef6268df71dac4ada648b3":[1,0,0,1,109,0],
-"dd/d95/structmorph_1_1ui_1_1CustomScreensList.html#a7778dfda86ef6268df71dac4ada648b3":[3,0,0,29,110,0],
-"dd/d96/button__style_8hpp.html":[4,0,0,15,12],
-"dd/d96/button__style_8hpp.html#a611665881c188e8252014fdf9c91d2e5":[1,0,0,1,583]
+"dd/d95/structmorph_1_1ui_1_1ActionRef.html#a4ef331f7a373f8089c57395919835fe7":[1,0,0,1,11,0]
 };

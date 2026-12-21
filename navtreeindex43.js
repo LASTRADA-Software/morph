@@ -1,5 +1,11 @@
 var NAVTREEINDEX43 =
 {
+"da/d40/structmorph_1_1table_1_1MeasureValue.html#ab9fa35310f994c4166ca434089992830":[3,0,0,25,62,2],
+"da/d40/structmorph_1_1table_1_1MeasureValue.html#af7ecf73e33798635fbf027b096e6cab1":[3,0,0,25,62,4],
+"da/d43/structmorph_1_1ui_1_1author_1_1ColorInputOptions.html":[3,0,0,29,0,67],
+"da/d43/structmorph_1_1ui_1_1author_1_1ColorInputOptions.html#a2606d27241f0efa54de2a68744fe53f6":[3,0,0,29,0,67,2],
+"da/d43/structmorph_1_1ui_1_1author_1_1ColorInputOptions.html#a613844b7c7f9f02a1c40f06ed45252c8":[3,0,0,29,0,67,3],
+"da/d43/structmorph_1_1ui_1_1author_1_1ColorInputOptions.html#a70c905b536837f68c94073bbd675da87":[3,0,0,29,0,67,1],
 "da/d43/structmorph_1_1ui_1_1author_1_1ColorInputOptions.html#aaae60d67577ed5fd68ae1763bb70d510":[3,0,0,29,0,67,4],
 "da/d43/structmorph_1_1ui_1_1author_1_1ColorInputOptions.html#ad93dbed70e5663e270dd6bf47f255e92":[3,0,0,29,0,67,0],
 "da/d44/structmorph_1_1ui_1_1ShellFrameOptions.html":[1,0,0,1,379],
@@ -243,11 +249,5 @@ var NAVTREEINDEX43 =
 "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a26352dc8319ff42f4023ecd372e1fe3f":[1,0,0,1,0,13,14],
 "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a26352dc8319ff42f4023ecd372e1fe3f":[3,0,0,29,2,15,14],
 "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a278b6bb20b0f0431db4f6df0b1b2ff4d":[1,0,0,1,0,13,4],
-"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a278b6bb20b0f0431db4f6df0b1b2ff4d":[3,0,0,29,2,15,4],
-"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a2863b8eda54d714a0bba9197c3c86071":[1,0,0,1,0,13,0],
-"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a2863b8eda54d714a0bba9197c3c86071":[3,0,0,29,2,15,0],
-"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a2f093daf50a0f2ee699368319ae7c7cf":[1,0,0,1,0,13,13],
-"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a2f093daf50a0f2ee699368319ae7c7cf":[3,0,0,29,2,15,13],
-"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a3d8dd92a51dcddfd587c672cd97bfc6f":[1,0,0,1,0,13,29],
-"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a3d8dd92a51dcddfd587c672cd97bfc6f":[3,0,0,29,2,15,29]
+"da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a278b6bb20b0f0431db4f6df0b1b2ff4d":[3,0,0,29,2,15,4]
 };

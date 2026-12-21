@@ -605,12 +605,12 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d9c/table__
 <div class="line"><a id="l00436" name="l00436"></a><span class="lineno">  436</span><span class="comment">    /// envelope.</span></div>
 <div class="line"><a id="l00437" name="l00437"></a><span class="lineno">  437</span><span class="comment">    /// @param request The keys.</span></div>
 <div class="line"><a id="l00438" name="l00438"></a><span class="lineno">  438</span><span class="comment">    /// @return One head per key, in order.</span></div>
-<div class="line"><a id="l00439" name="l00439"></a><span class="lineno">  439</span><span class="comment">    /// @throws std::invalid_argument for more than `kMaxTableStateKeys` keys.</span></div>
+<div class="line"><a id="l00439" name="l00439"></a><span class="lineno">  439</span><span class="comment">    /// @throws model::detail::RequestError for more than `kMaxTableStateKeys` keys.</span></div>
 <div class="foldopen" id="foldopen00440" data-start="{" data-end="}">
 <div class="line"><a id="l00440" name="l00440"></a><span class="lineno"><a class="line" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a08ef37d28c5a4171128b9b9667408c1a">  440</a></span>    ::core::async::Task&lt;TableStateLoaded&gt; <a class="code hl_function" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a08ef37d28c5a4171128b9b9667408c1a">execute</a>(<a class="code hl_struct" href="../../d1/df5/structmorph_1_1ui_1_1TableStateLoad.html">TableStateLoad</a> request) {</div>
 <div class="line"><a id="l00441" name="l00441"></a><span class="lineno">  441</span>        <span class="keywordflow">if</span> (request.keys.size() &gt; <a class="code hl_variable" href="../../d1/d9c/table__state__model_8hpp.html#a448c6e7a15c3a83f0d6c64c6a0517a0c">kMaxTableStateKeys</a>) {</div>
-<div class="line"><a id="l00442" name="l00442"></a><span class="lineno">  442</span>            <span class="keywordflow">throw</span> std::invalid_argument{<span class="stringliteral">&quot;a table-state load names more than &quot;</span> + std::to_string(<a class="code hl_variable" href="../../d1/d9c/table__state__model_8hpp.html#a448c6e7a15c3a83f0d6c64c6a0517a0c">kMaxTableStateKeys</a>) +</div>
-<div class="line"><a id="l00443" name="l00443"></a><span class="lineno">  443</span>                                        <span class="stringliteral">&quot; keys&quot;</span>};</div>
+<div class="line"><a id="l00442" name="l00442"></a><span class="lineno">  442</span>            throw ::morph::model::detail::RequestError{<span class="stringliteral">&quot;a table-state load names more than &quot;</span> +</div>
+<div class="line"><a id="l00443" name="l00443"></a><span class="lineno">  443</span>                                                       std::to_string(<a class="code hl_variable" href="../../d1/d9c/table__state__model_8hpp.html#a448c6e7a15c3a83f0d6c64c6a0517a0c">kMaxTableStateKeys</a>) + <span class="stringliteral">&quot; keys&quot;</span>};</div>
 <div class="line"><a id="l00444" name="l00444"></a><span class="lineno">  444</span>        }</div>
 <div class="line"><a id="l00445" name="l00445"></a><span class="lineno">  445</span>        <a class="code hl_struct" href="../../d2/d2f/structmorph_1_1ui_1_1TableStateLoaded.html">TableStateLoaded</a> reply;</div>
 <div class="line"><a id="l00446" name="l00446"></a><span class="lineno">  446</span>        std::string <span class="keyword">const</span> person = verifiedPerson();</div>
@@ -663,7 +663,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d9c/table__
 <div class="line"><a id="l00491" name="l00491"></a><span class="lineno">  491</span>            <span class="keyword">co_return</span> <a class="code hl_struct" href="../../d3/dde/structmorph_1_1ui_1_1TableStateChunk.html">TableStateChunk</a>{.revision = head.revision, .text = {}};</div>
 <div class="line"><a id="l00492" name="l00492"></a><span class="lineno">  492</span>        }</div>
 <div class="line"><a id="l00493" name="l00493"></a><span class="lineno">  493</span>        <span class="keywordflow">if</span> (request.offset &gt; head.size()) {</div>
-<div class="line"><a id="l00494" name="l00494"></a><span class="lineno">  494</span>            <span class="keywordflow">throw</span> std::invalid_argument{<span class="stringliteral">&quot;a table-state read starts past the document&#39;s end&quot;</span>};</div>
+<div class="line"><a id="l00494" name="l00494"></a><span class="lineno">  494</span>            throw ::morph::model::detail::RequestError{<span class="stringliteral">&quot;a table-state read starts past the document&#39;s end&quot;</span>};</div>
 <div class="line"><a id="l00495" name="l00495"></a><span class="lineno">  495</span>        }</div>
 <div class="line"><a id="l00496" name="l00496"></a><span class="lineno">  496</span>        std::string <a class="code hl_function" href="../../d8/d11/view_8hpp.html#aad8adfeaad75b31095ad25cdff3b0888">text</a>;</div>
 <div class="line"><a id="l00497" name="l00497"></a><span class="lineno">  497</span>        std::string missing;</div>
@@ -692,8 +692,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d9c/table__
 <div class="line"><a id="l00518" name="l00518"></a><span class="lineno"><a class="line" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a465ec8aae0d2a739cc771bdaacfab862">  518</a></span>    ::core::async::Task&lt;TableStateSaved&gt; <a class="code hl_function" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a465ec8aae0d2a739cc771bdaacfab862">execute</a>(<a class="code hl_struct" href="../../d2/d3f/structmorph_1_1ui_1_1TableStateSave.html">TableStateSave</a> request) {</div>
 <div class="line"><a id="l00519" name="l00519"></a><span class="lineno">  519</span>        checkKey(request.key);</div>
 <div class="line"><a id="l00520" name="l00520"></a><span class="lineno">  520</span>        <span class="keywordflow">if</span> (request.text.size() &gt; _options.partBytes) {</div>
-<div class="line"><a id="l00521" name="l00521"></a><span class="lineno">  521</span>            <span class="keywordflow">throw</span> std::invalid_argument{<span class="stringliteral">&quot;a table-state save part is longer than &quot;</span> +</div>
-<div class="line"><a id="l00522" name="l00522"></a><span class="lineno">  522</span>                                        std::to_string(_options.partBytes) + <span class="stringliteral">&quot; bytes&quot;</span>};</div>
+<div class="line"><a id="l00521" name="l00521"></a><span class="lineno">  521</span>            throw ::morph::model::detail::RequestError{<span class="stringliteral">&quot;a table-state save part is longer than &quot;</span> +</div>
+<div class="line"><a id="l00522" name="l00522"></a><span class="lineno">  522</span>                                                       std::to_string(_options.partBytes) + <span class="stringliteral">&quot; bytes&quot;</span>};</div>
 <div class="line"><a id="l00523" name="l00523"></a><span class="lineno">  523</span>        }</div>
 <div class="line"><a id="l00524" name="l00524"></a><span class="lineno">  524</span>        std::string <span class="keyword">const</span> person = signedInPerson();</div>
 <div class="line"><a id="l00525" name="l00525"></a><span class="lineno">  525</span>        <span class="keywordflow">if</span> (request.key.part == kSharedPart) {</div>
@@ -704,15 +704,15 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d9c/table__
 <div class="line"><a id="l00530" name="l00530"></a><span class="lineno">  530</span>        }</div>
 <div class="line"><a id="l00531" name="l00531"></a><span class="lineno">  531</span>        <span class="keywordflow">if</span> (request.upload.empty()) {</div>
 <div class="line"><a id="l00532" name="l00532"></a><span class="lineno">  532</span>            <span class="keywordflow">if</span> (request.offset != 0 || !request.last) {</div>
-<div class="line"><a id="l00533" name="l00533"></a><span class="lineno">  533</span>                <span class="keywordflow">throw</span> std::invalid_argument{<span class="stringliteral">&quot;a table-state save in parts names its upload&quot;</span>};</div>
+<div class="line"><a id="l00533" name="l00533"></a><span class="lineno">  533</span>                throw ::morph::model::detail::RequestError{<span class="stringliteral">&quot;a table-state save in parts names its upload&quot;</span>};</div>
 <div class="line"><a id="l00534" name="l00534"></a><span class="lineno">  534</span>            }</div>
 <div class="line"><a id="l00535" name="l00535"></a><span class="lineno">  535</span>            <span class="keyword">auto</span> <span class="keyword">const</span> lease = <span class="keyword">co_await</span> _shared-&gt;locks.lock(lockName(person, request.key));</div>
 <div class="line"><a id="l00536" name="l00536"></a><span class="lineno">  536</span>            <span class="keyword">co_return</span> <a class="code hl_struct" href="../../dd/d50/structmorph_1_1ui_1_1TableStateSaved.html">TableStateSaved</a>{</div>
 <div class="line"><a id="l00537" name="l00537"></a><span class="lineno">  537</span>                .result = <span class="keyword">co_await</span> commit(person, request.key, std::move(request.expected), std::move(request.text))};</div>
 <div class="line"><a id="l00538" name="l00538"></a><span class="lineno">  538</span>        }</div>
 <div class="line"><a id="l00539" name="l00539"></a><span class="lineno">  539</span>        <span class="keywordflow">if</span> (request.upload.size() &gt; <a class="code hl_variable" href="../../d1/d9c/table__state__model_8hpp.html#a6a52dd602a76f1328a951225629f8849">kMaxTableStateNameBytes</a>) {</div>
-<div class="line"><a id="l00540" name="l00540"></a><span class="lineno">  540</span>            <span class="keywordflow">throw</span> std::invalid_argument{<span class="stringliteral">&quot;a table-state upload id is at most &quot;</span> +</div>
-<div class="line"><a id="l00541" name="l00541"></a><span class="lineno">  541</span>                                        std::to_string(<a class="code hl_variable" href="../../d1/d9c/table__state__model_8hpp.html#a6a52dd602a76f1328a951225629f8849">kMaxTableStateNameBytes</a>) + <span class="stringliteral">&quot; bytes&quot;</span>};</div>
+<div class="line"><a id="l00540" name="l00540"></a><span class="lineno">  540</span>            throw ::morph::model::detail::RequestError{<span class="stringliteral">&quot;a table-state upload id is at most &quot;</span> +</div>
+<div class="line"><a id="l00541" name="l00541"></a><span class="lineno">  541</span>                                                       std::to_string(<a class="code hl_variable" href="../../d1/d9c/table__state__model_8hpp.html#a6a52dd602a76f1328a951225629f8849">kMaxTableStateNameBytes</a>) + <span class="stringliteral">&quot; bytes&quot;</span>};</div>
 <div class="line"><a id="l00542" name="l00542"></a><span class="lineno">  542</span>        }</div>
 <div class="line"><a id="l00543" name="l00543"></a><span class="lineno">  543</span>        std::optional&lt;std::string&gt; whole;</div>
 <div class="line"><a id="l00544" name="l00544"></a><span class="lineno">  544</span>        <span class="keywordtype">bool</span> <a class="code hl_function" href="../../d8/d11/view_8hpp.html#a7326bd262393a4ca783785918f744a02">busy</a> = <span class="keyword">false</span>;</div>
@@ -738,13 +738,13 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d9c/table__
 <div class="line"><a id="l00563" name="l00563"></a><span class="lineno">  563</span><span class="comment">    /// @brief Forgets the caller&#39;s document.</span></div>
 <div class="line"><a id="l00564" name="l00564"></a><span class="lineno">  564</span><span class="comment">    /// @param request The key.</span></div>
 <div class="line"><a id="l00565" name="l00565"></a><span class="lineno">  565</span><span class="comment">    /// @return Whether a document was stored.</span></div>
-<div class="line"><a id="l00566" name="l00566"></a><span class="lineno">  566</span><span class="comment">    /// @throws std::invalid_argument for the `shared` part, which only `publish` writes.</span></div>
+<div class="line"><a id="l00566" name="l00566"></a><span class="lineno">  566</span><span class="comment">    /// @throws model::detail::RequestError for the `shared` part, which only `publish` writes.</span></div>
 <div class="foldopen" id="foldopen00567" data-start="{" data-end="}">
 <div class="line"><a id="l00567" name="l00567"></a><span class="lineno"><a class="line" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a99b1d06425b81e2a6862ffea1a8dbb39">  567</a></span>    ::core::async::Task&lt;TableStateRemoved&gt; <a class="code hl_function" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a99b1d06425b81e2a6862ffea1a8dbb39">execute</a>(<a class="code hl_struct" href="../../d2/d14/structmorph_1_1ui_1_1TableStateRemove.html">TableStateRemove</a> request) {</div>
 <div class="line"><a id="l00568" name="l00568"></a><span class="lineno">  568</span>        checkKey(request.key);</div>
 <div class="line"><a id="l00569" name="l00569"></a><span class="lineno">  569</span>        std::string <span class="keyword">const</span> person = signedInPerson();</div>
 <div class="line"><a id="l00570" name="l00570"></a><span class="lineno">  570</span>        <span class="keywordflow">if</span> (request.key.part == kSharedPart) {</div>
-<div class="line"><a id="l00571" name="l00571"></a><span class="lineno">  571</span>            <span class="keywordflow">throw</span> std::invalid_argument{<span class="stringliteral">&quot;the shared views are written by publish&quot;</span>};</div>
+<div class="line"><a id="l00571" name="l00571"></a><span class="lineno">  571</span>            throw ::morph::model::detail::RequestError{<span class="stringliteral">&quot;the shared views are written by publish&quot;</span>};</div>
 <div class="line"><a id="l00572" name="l00572"></a><span class="lineno">  572</span>        }</div>
 <div class="line"><a id="l00573" name="l00573"></a><span class="lineno">  573</span>        <span class="keyword">auto</span> <span class="keyword">const</span> lease = <span class="keyword">co_await</span> _shared-&gt;locks.lock(lockName(person, request.key));</div>
 <div class="line"><a id="l00574" name="l00574"></a><span class="lineno">  574</span>        <span class="keyword">co_await</span> cleanUp(person, request.key);</div>
@@ -777,18 +777,18 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d9c/table__
 <div class="line"><a id="l00600" name="l00600"></a><span class="lineno">  600</span><span class="comment">    /// @return `Saved` with the new revision; `Conflict` with the current one when `expected` does not hold;</span></div>
 <div class="line"><a id="l00601" name="l00601"></a><span class="lineno">  601</span><span class="comment">    ///         `Refused` for a default, which the shared views do not have, an operation that does not apply, or a</span></div>
 <div class="line"><a id="l00602" name="l00602"></a><span class="lineno">  602</span><span class="comment">    ///         stored document that does not read.</span></div>
-<div class="line"><a id="l00603" name="l00603"></a><span class="lineno">  603</span><span class="comment">    /// @throws std::invalid_argument for a key of another part or an operation that does not read;</span></div>
-<div class="line"><a id="l00604" name="l00604"></a><span class="lineno">  604</span><span class="comment">    ///         std::runtime_error for a caller with no verified person.</span></div>
+<div class="line"><a id="l00603" name="l00603"></a><span class="lineno">  603</span><span class="comment">    /// @throws model::detail::RequestError for a key of another part, an operation that does not read, or a caller</span></div>
+<div class="line"><a id="l00604" name="l00604"></a><span class="lineno">  604</span><span class="comment">    ///         with no verified person.</span></div>
 <div class="foldopen" id="foldopen00605" data-start="{" data-end="}">
 <div class="line"><a id="l00605" name="l00605"></a><span class="lineno"><a class="line" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a4ff79f0f9693ba7a72629b8c53254082">  605</a></span>    ::core::async::Task&lt;TableStateSaved&gt; <a class="code hl_function" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a4ff79f0f9693ba7a72629b8c53254082">execute</a>(<a class="code hl_struct" href="../../dc/d02/structmorph_1_1ui_1_1TableStatePublish.html">TableStatePublish</a> request) {</div>
 <div class="line"><a id="l00606" name="l00606"></a><span class="lineno">  606</span>        checkKey(request.key);</div>
 <div class="line"><a id="l00607" name="l00607"></a><span class="lineno">  607</span>        <span class="keywordflow">if</span> (request.key.part != kSharedPart) {</div>
-<div class="line"><a id="l00608" name="l00608"></a><span class="lineno">  608</span>            <span class="keywordflow">throw</span> std::invalid_argument{<span class="stringliteral">&quot;a table-state publish names the part `shared`&quot;</span>};</div>
+<div class="line"><a id="l00608" name="l00608"></a><span class="lineno">  608</span>            throw ::morph::model::detail::RequestError{<span class="stringliteral">&quot;a table-state publish names the part `shared`&quot;</span>};</div>
 <div class="line"><a id="l00609" name="l00609"></a><span class="lineno">  609</span>        }</div>
 <div class="line"><a id="l00610" name="l00610"></a><span class="lineno">  610</span>        <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(signedInPerson());</div>
 <div class="line"><a id="l00611" name="l00611"></a><span class="lineno">  611</span>        <span class="keyword">auto</span> <span class="keyword">const</span> operation = <a class="code hl_function" href="../../d5/d36/state__store_8hpp.html#aea56522d43538bc44af430b9bbf63ded">table::readViewOperation</a>(request.operation);</div>
 <div class="line"><a id="l00612" name="l00612"></a><span class="lineno">  612</span>        <span class="keywordflow">if</span> (!operation) {</div>
-<div class="line"><a id="l00613" name="l00613"></a><span class="lineno">  613</span>            <span class="keywordflow">throw</span> std::invalid_argument{operation.error().message};</div>
+<div class="line"><a id="l00613" name="l00613"></a><span class="lineno">  613</span>            throw ::morph::model::detail::RequestError{operation.error().message};</div>
 <div class="line"><a id="l00614" name="l00614"></a><span class="lineno">  614</span>        }</div>
 <div class="line"><a id="l00615" name="l00615"></a><span class="lineno">  615</span>        <span class="keyword">auto</span> <span class="keyword">const</span> refuse = [](std::string revision, std::string reason) {</div>
 <div class="line"><a id="l00616" name="l00616"></a><span class="lineno">  616</span>            <span class="keywordflow">return</span> <a class="code hl_struct" href="../../dd/d50/structmorph_1_1ui_1_1TableStateSaved.html">TableStateSaved</a>{.result = <a class="code hl_struct" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a>{.outcome = <a class="code hl_enumvalue" href="../../d5/d36/state__store_8hpp.html#aa051e1d8af9a7bdccb7b679a2d1d68b7af48b206184b7442983452ea4c3e88a3a">table::SaveOutcome::Refused</a>,</div>
@@ -857,7 +857,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d9c/table__
 <div class="line"><a id="l00678" name="l00678"></a><span class="lineno">  678</span><span class="comment"></span> </div>
 <div class="line"><a id="l00679" name="l00679"></a><span class="lineno">  679</span><span class="comment">    /// @brief The verified principal, for a call that writes.</span></div>
 <div class="line"><a id="l00680" name="l00680"></a><span class="lineno">  680</span><span class="comment">    /// @return It.</span></div>
-<div class="line"><a id="l00681" name="l00681"></a><span class="lineno">  681</span><span class="comment">    /// @throws std::runtime_error when the server verified nobody.</span></div>
+<div class="line"><a id="l00681" name="l00681"></a><span class="lineno">  681</span><span class="comment">    /// @throws model::detail::RequestError when the server verified nobody.</span></div>
 <div class="line"><a id="l00682" name="l00682"></a><span class="lineno">  682</span>    [[nodiscard]] <span class="keyword">static</span> std::string signedInPerson();</div>
 <div class="line"><a id="l00683" name="l00683"></a><span class="lineno">  683</span><span class="comment"></span> </div>
 <div class="line"><a id="l00684" name="l00684"></a><span class="lineno">  684</span><span class="comment">    /// @brief What is wrong with a key: a member out of bounds (`model` is 0 to 256 bytes, the others 1 to 256), or</span></div>
@@ -886,311 +886,313 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d9c/table__
 <div class="line"><a id="l00707" name="l00707"></a><span class="lineno">  707</span><span class="comment">    /// @param person  The caller.</span></div>
 <div class="line"><a id="l00708" name="l00708"></a><span class="lineno">  708</span><span class="comment">    /// @param request The part.</span></div>
 <div class="line"><a id="l00709" name="l00709"></a><span class="lineno">  709</span><span class="comment">    /// @return The whole text at the last part; nothing before it.</span></div>
-<div class="line"><a id="l00710" name="l00710"></a><span class="lineno">  710</span><span class="comment">    /// @throws std::invalid_argument for a part that does not continue its upload, or that takes it past the quota;</span></div>
-<div class="line"><a id="l00711" name="l00711"></a><span class="lineno">  711</span><span class="comment">    ///         detail::UploadsBusy for a first part while the person has `kMaxTableStateUploads` open.</span></div>
-<div class="line"><a id="l00712" name="l00712"></a><span class="lineno">  712</span>    [[nodiscard]] std::optional&lt;std::string&gt; takePart(std::string <span class="keyword">const</span>&amp; person, TableStateSave&amp; request);</div>
-<div class="line"><a id="l00713" name="l00713"></a><span class="lineno">  713</span> </div>
-<div class="line"><a id="l00714" name="l00714"></a><span class="lineno">  714</span>    [[nodiscard]] <span class="keyword">static</span> std::string pendingPoint(table::TableStateKey <span class="keyword">const</span>&amp; key) { <span class="keywordflow">return</span> key.part + <span class="stringliteral">&quot;.pending&quot;</span>; }</div>
-<div class="line"><a id="l00715" name="l00715"></a><span class="lineno">  715</span> </div>
-<div class="line"><a id="l00716" name="l00716"></a><span class="lineno">  716</span>    [[nodiscard]] <span class="keyword">static</span> std::string segmentPoint(table::TableStateKey <span class="keyword">const</span>&amp; key, std::string <span class="keyword">const</span>&amp; revision,</div>
-<div class="line"><a id="l00717" name="l00717"></a><span class="lineno">  717</span>                                                  std::uint64_t index) {</div>
-<div class="line"><a id="l00718" name="l00718"></a><span class="lineno">  718</span>        <span class="keywordflow">return</span> key.part + <span class="stringliteral">&quot;.&quot;</span> + revision + <span class="stringliteral">&quot;.&quot;</span> + std::to_string(index);</div>
-<div class="line"><a id="l00719" name="l00719"></a><span class="lineno">  719</span>    }</div>
-<div class="line"><a id="l00720" name="l00720"></a><span class="lineno">  720</span> </div>
-<div class="line"><a id="l00721" name="l00721"></a><span class="lineno">  721</span>    [[nodiscard]] <span class="keyword">static</span> PrefKey pointKey(std::string <span class="keyword">const</span>&amp; person, table::TableStateKey <span class="keyword">const</span>&amp; key,</div>
-<div class="line"><a id="l00722" name="l00722"></a><span class="lineno">  722</span>                                          std::string point);</div>
-<div class="line"><a id="l00723" name="l00723"></a><span class="lineno">  723</span> </div>
-<div class="line"><a id="l00724" name="l00724"></a><span class="lineno">  724</span>    [[nodiscard]] <span class="keyword">static</span> PrefKey usageKey(std::string <span class="keyword">const</span>&amp; person);</div>
-<div class="line"><a id="l00725" name="l00725"></a><span class="lineno">  725</span> </div>
-<div class="line"><a id="l00726" name="l00726"></a><span class="lineno">  726</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
-<div class="line"><a id="l00727" name="l00727"></a><span class="lineno">  727</span>    [[nodiscard]] <span class="keyword">static</span> std::string <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>(T <span class="keyword">const</span>&amp; value) {</div>
-<div class="line"><a id="l00728" name="l00728"></a><span class="lineno">  728</span>        std::string out;</div>
-<div class="line"><a id="l00729" name="l00729"></a><span class="lineno">  729</span>        <span class="keywordflow">if</span> (<span class="keyword">auto</span> <span class="keyword">const</span> error = glz::write&lt;model::detail::EscapingWriteOpts{}&gt;(value, out)) {</div>
-<div class="line"><a id="l00730" name="l00730"></a><span class="lineno">  730</span>            <span class="keywordflow">throw</span> std::runtime_error{<span class="stringliteral">&quot;a table-state entry does not write: &quot;</span> + glz::format_error(error, out)};</div>
-<div class="line"><a id="l00731" name="l00731"></a><span class="lineno">  731</span>        }</div>
-<div class="line"><a id="l00732" name="l00732"></a><span class="lineno">  732</span>        <span class="keywordflow">return</span> out;</div>
-<div class="line"><a id="l00733" name="l00733"></a><span class="lineno">  733</span>    }</div>
-<div class="line"><a id="l00734" name="l00734"></a><span class="lineno">  734</span> </div>
-<div class="line"><a id="l00735" name="l00735"></a><span class="lineno">  735</span>    ::core::async::Task&lt;void&gt; setOrThrow(PrefKey key, std::string value) {</div>
-<div class="line"><a id="l00736" name="l00736"></a><span class="lineno">  736</span>        <span class="keywordflow">if</span> (!<span class="keyword">co_await</span> _store-&gt;set(key, std::move(value))) {</div>
-<div class="line"><a id="l00737" name="l00737"></a><span class="lineno">  737</span>            <span class="keywordflow">throw</span> std::runtime_error{<span class="stringliteral">&quot;the preferences store refused a table-state entry&quot;</span>};</div>
-<div class="line"><a id="l00738" name="l00738"></a><span class="lineno">  738</span>        }</div>
-<div class="line"><a id="l00739" name="l00739"></a><span class="lineno">  739</span>    }</div>
-<div class="line"><a id="l00740" name="l00740"></a><span class="lineno">  740</span><span class="comment"></span> </div>
-<div class="line"><a id="l00741" name="l00741"></a><span class="lineno">  741</span><span class="comment">    /// @brief Reads a key&#39;s head; one that does not read, or whose clear key is another&#39;s, is not found.</span></div>
-<div class="line"><a id="l00742" name="l00742"></a><span class="lineno">  742</span>    ::core::async::Task&lt;Head&gt; readHead(std::string person, table::TableStateKey key) {</div>
-<div class="line"><a id="l00743" name="l00743"></a><span class="lineno">  743</span>        std::optional&lt;std::string&gt; <span class="keyword">const</span> stored = <span class="keyword">co_await</span> _store-&gt;get(pointKey(person, key, key.part));</div>
-<div class="line"><a id="l00744" name="l00744"></a><span class="lineno">  744</span>        <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> head;</div>
-<div class="line"><a id="l00745" name="l00745"></a><span class="lineno">  745</span>        <span class="keywordflow">if</span> (!stored) {</div>
-<div class="line"><a id="l00746" name="l00746"></a><span class="lineno">  746</span>            <span class="keyword">co_return</span> head;</div>
-<div class="line"><a id="l00747" name="l00747"></a><span class="lineno">  747</span>        }</div>
-<div class="line"><a id="l00748" name="l00748"></a><span class="lineno">  748</span>        detail::StoredStateHead entry;</div>
-<div class="line"><a id="l00749" name="l00749"></a><span class="lineno">  749</span>        <span class="keywordflow">if</span> (glz::read&lt;detail::kStoredRead&gt;(entry, *stored) || !(entry.key == key) || entry.revision.empty()) {</div>
-<div class="line"><a id="l00750" name="l00750"></a><span class="lineno">  750</span>            <span class="keyword">co_return</span> head;</div>
-<div class="line"><a id="l00751" name="l00751"></a><span class="lineno">  751</span>        }</div>
-<div class="line"><a id="l00752" name="l00752"></a><span class="lineno">  752</span>        <span class="keywordflow">if</span> (entry.document) {</div>
-<div class="line"><a id="l00753" name="l00753"></a><span class="lineno">  753</span>            head.document = std::move(entry.document-&gt;str);</div>
-<div class="line"><a id="l00754" name="l00754"></a><span class="lineno">  754</span>            head.counted = entry.bytes.value_or(head.document.size());</div>
-<div class="line"><a id="l00755" name="l00755"></a><span class="lineno">  755</span>        } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (entry.segments &amp;&amp; *entry.segments &gt; 0 &amp;&amp; entry.bytes) {</div>
-<div class="line"><a id="l00756" name="l00756"></a><span class="lineno">  756</span>            head.segments = *entry.segments;</div>
-<div class="line"><a id="l00757" name="l00757"></a><span class="lineno">  757</span>            head.bytes = *entry.bytes;</div>
-<div class="line"><a id="l00758" name="l00758"></a><span class="lineno">  758</span>            head.counted = head.bytes;</div>
-<div class="line"><a id="l00759" name="l00759"></a><span class="lineno">  759</span>        } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l00760" name="l00760"></a><span class="lineno">  760</span>            <span class="keyword">co_return</span> head;</div>
-<div class="line"><a id="l00761" name="l00761"></a><span class="lineno">  761</span>        }</div>
-<div class="line"><a id="l00762" name="l00762"></a><span class="lineno">  762</span>        head.found = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00763" name="l00763"></a><span class="lineno">  763</span>        head.revision = std::move(entry.revision);</div>
-<div class="line"><a id="l00764" name="l00764"></a><span class="lineno">  764</span>        <span class="keyword">co_return</span> head;</div>
-<div class="line"><a id="l00765" name="l00765"></a><span class="lineno">  765</span>    }</div>
-<div class="line"><a id="l00766" name="l00766"></a><span class="lineno">  766</span><span class="comment"></span> </div>
-<div class="line"><a id="l00767" name="l00767"></a><span class="lineno">  767</span><span class="comment">    /// @brief A key&#39;s head and the document&#39;s first bytes. A segment missing because a save replaced the head</span></div>
-<div class="line"><a id="l00768" name="l00768"></a><span class="lineno">  768</span><span class="comment">    ///        meanwhile is read again from the head stored now, so a load answers the old document or the new one and</span></div>
-<div class="line"><a id="l00769" name="l00769"></a><span class="lineno">  769</span><span class="comment">    ///        never fails over a concurrent save; one missing under an unchanged head is the key&#39;s `error`.</span></div>
-<div class="line"><a id="l00770" name="l00770"></a><span class="lineno">  770</span>    ::core::async::Task&lt;TableStateHead&gt; readFirst(std::string owner, table::TableStateKey key) {</div>
-<div class="line"><a id="l00771" name="l00771"></a><span class="lineno">  771</span>        TableStateHead entry;</div>
-<div class="line"><a id="l00772" name="l00772"></a><span class="lineno">  772</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> attempt = 0; attempt &lt; kMaxRereads; ++attempt) {</div>
-<div class="line"><a id="l00773" name="l00773"></a><span class="lineno">  773</span>            <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> <span class="keyword">const</span> head = <span class="keyword">co_await</span> readHead(owner, key);</div>
-<div class="line"><a id="l00774" name="l00774"></a><span class="lineno">  774</span>            entry = TableStateHead{};</div>
-<div class="line"><a id="l00775" name="l00775"></a><span class="lineno">  775</span>            <span class="keywordflow">if</span> (!head.found) {</div>
-<div class="line"><a id="l00776" name="l00776"></a><span class="lineno">  776</span>                <span class="keyword">co_return</span> entry;</div>
-<div class="line"><a id="l00777" name="l00777"></a><span class="lineno">  777</span>            }</div>
-<div class="line"><a id="l00778" name="l00778"></a><span class="lineno">  778</span>            entry.found = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00779" name="l00779"></a><span class="lineno">  779</span>            entry.revision = head.revision;</div>
-<div class="line"><a id="l00780" name="l00780"></a><span class="lineno">  780</span>            entry.size = head.size();</div>
-<div class="line"><a id="l00781" name="l00781"></a><span class="lineno">  781</span>            std::string missing;</div>
-<div class="line"><a id="l00782" name="l00782"></a><span class="lineno">  782</span>            <span class="keywordflow">try</span> {</div>
-<div class="line"><a id="l00783" name="l00783"></a><span class="lineno">  783</span>                entry.text = <span class="keyword">co_await</span> readRange(owner, key, head, 0);</div>
-<div class="line"><a id="l00784" name="l00784"></a><span class="lineno">  784</span>                <span class="keyword">co_return</span> entry;</div>
-<div class="line"><a id="l00785" name="l00785"></a><span class="lineno">  785</span>            } <span class="keywordflow">catch</span> (detail::MissingSegment <span class="keyword">const</span>&amp; error) {</div>
-<div class="line"><a id="l00786" name="l00786"></a><span class="lineno">  786</span>                missing = error.what();</div>
-<div class="line"><a id="l00787" name="l00787"></a><span class="lineno">  787</span>            }</div>
-<div class="line"><a id="l00788" name="l00788"></a><span class="lineno">  788</span>            <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> <span class="keyword">const</span> now = <span class="keyword">co_await</span> readHead(owner, key);</div>
-<div class="line"><a id="l00789" name="l00789"></a><span class="lineno">  789</span>            <span class="keywordflow">if</span> (now.found &amp;&amp; now.revision == head.revision) {</div>
-<div class="line"><a id="l00790" name="l00790"></a><span class="lineno">  790</span>                <span class="keyword">co_return</span> TableStateHead{.found = <span class="keyword">false</span>, .revision = {}, .size = 0, .text = {}, .error = missing};</div>
-<div class="line"><a id="l00791" name="l00791"></a><span class="lineno">  791</span>            }</div>
-<div class="line"><a id="l00792" name="l00792"></a><span class="lineno">  792</span>        }</div>
-<div class="line"><a id="l00793" name="l00793"></a><span class="lineno">  793</span>        <span class="keyword">co_return</span> TableStateHead{.found = <span class="keyword">false</span>,</div>
-<div class="line"><a id="l00794" name="l00794"></a><span class="lineno">  794</span>                                 .revision = {},</div>
-<div class="line"><a id="l00795" name="l00795"></a><span class="lineno">  795</span>                                 .size = 0,</div>
-<div class="line"><a id="l00796" name="l00796"></a><span class="lineno">  796</span>                                 .text = {},</div>
-<div class="line"><a id="l00797" name="l00797"></a><span class="lineno">  797</span>                                 .error = <span class="stringliteral">&quot;a table&#39;s stored state kept changing while it was read&quot;</span>};</div>
-<div class="line"><a id="l00798" name="l00798"></a><span class="lineno">  798</span>    }</div>
-<div class="line"><a id="l00799" name="l00799"></a><span class="lineno">  799</span><span class="comment"></span> </div>
-<div class="line"><a id="l00800" name="l00800"></a><span class="lineno">  800</span><span class="comment">    /// @brief The document&#39;s bytes from @p offset, at most `partBytes`, cut at a UTF-8 boundary.</span></div>
-<div class="line"><a id="l00801" name="l00801"></a><span class="lineno">  801</span><span class="comment">    /// @throws detail::MissingSegment when a segment the head names is missing or does not read.</span></div>
-<div class="line"><a id="l00802" name="l00802"></a><span class="lineno">  802</span>    ::core::async::Task&lt;std::string&gt; readRange(std::string person, table::TableStateKey key, Head head,</div>
-<div class="line"><a id="l00803" name="l00803"></a><span class="lineno">  803</span>                                               std::uint64_t offset) {</div>
-<div class="line"><a id="l00804" name="l00804"></a><span class="lineno">  804</span>        std::string_view whole = head.document;</div>
-<div class="line"><a id="l00805" name="l00805"></a><span class="lineno">  805</span>        std::string gathered;</div>
-<div class="line"><a id="l00806" name="l00806"></a><span class="lineno">  806</span>        std::uint64_t skip = <a class="code hl_function" href="../../d3/d89/date__pattern_8hpp.html#a9724ae9077017cb7edc025ed9c946ac3">offset</a>;</div>
-<div class="line"><a id="l00807" name="l00807"></a><span class="lineno">  807</span>        <span class="keywordflow">if</span> (head.segments &gt; 0) {</div>
-<div class="line"><a id="l00808" name="l00808"></a><span class="lineno">  808</span>            <span class="comment">// Up to three more bytes than a part, so the cut can find a whole UTF-8 sequence.</span></div>
-<div class="line"><a id="l00809" name="l00809"></a><span class="lineno">  809</span>            std::size_t <span class="keyword">const</span> wanted = _options.partBytes + 3;</div>
-<div class="line"><a id="l00810" name="l00810"></a><span class="lineno">  810</span>            <span class="keywordflow">for</span> (std::uint64_t index = 0; index &lt; head.segments &amp;&amp; gathered.size() &lt; wanted; ++index) {</div>
-<div class="line"><a id="l00811" name="l00811"></a><span class="lineno">  811</span>                std::optional&lt;std::string&gt; <span class="keyword">const</span> stored =</div>
-<div class="line"><a id="l00812" name="l00812"></a><span class="lineno">  812</span>                    <span class="keyword">co_await</span> _store-&gt;get(pointKey(person, key, segmentPoint(key, head.revision, index)));</div>
-<div class="line"><a id="l00813" name="l00813"></a><span class="lineno">  813</span>                std::string segment;</div>
-<div class="line"><a id="l00814" name="l00814"></a><span class="lineno">  814</span>                <span class="keywordflow">if</span> (!stored || glz::read&lt;detail::kStoredRead&gt;(segment, *stored)) {</div>
-<div class="line"><a id="l00815" name="l00815"></a><span class="lineno">  815</span>                    <span class="keywordflow">throw</span> detail::MissingSegment{<span class="stringliteral">&quot;a table&#39;s stored state is missing segment &quot;</span> + std::to_string(index)};</div>
-<div class="line"><a id="l00816" name="l00816"></a><span class="lineno">  816</span>                }</div>
-<div class="line"><a id="l00817" name="l00817"></a><span class="lineno">  817</span>                <span class="keywordflow">if</span> (skip &gt;= segment.size()) {</div>
-<div class="line"><a id="l00818" name="l00818"></a><span class="lineno">  818</span>                    skip -= segment.size();</div>
-<div class="line"><a id="l00819" name="l00819"></a><span class="lineno">  819</span>                    <span class="keywordflow">continue</span>;</div>
-<div class="line"><a id="l00820" name="l00820"></a><span class="lineno">  820</span>                }</div>
-<div class="line"><a id="l00821" name="l00821"></a><span class="lineno">  821</span>                gathered.append(segment, <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>(skip));</div>
-<div class="line"><a id="l00822" name="l00822"></a><span class="lineno">  822</span>                skip = 0;</div>
-<div class="line"><a id="l00823" name="l00823"></a><span class="lineno">  823</span>            }</div>
-<div class="line"><a id="l00824" name="l00824"></a><span class="lineno">  824</span>            whole = gathered;</div>
-<div class="line"><a id="l00825" name="l00825"></a><span class="lineno">  825</span>            skip = 0;</div>
-<div class="line"><a id="l00826" name="l00826"></a><span class="lineno">  826</span>        }</div>
-<div class="line"><a id="l00827" name="l00827"></a><span class="lineno">  827</span>        std::string_view <span class="keyword">const</span> rest =</div>
-<div class="line"><a id="l00828" name="l00828"></a><span class="lineno">  828</span>            whole.substr(std::min&lt;std::size_t&gt;(<span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>(skip), whole.size()));</div>
-<div class="line"><a id="l00829" name="l00829"></a><span class="lineno">  829</span>        <span class="keyword">co_return</span> std::string{rest.substr(0, detail::utf8Prefix(rest, _options.partBytes))};</div>
-<div class="line"><a id="l00830" name="l00830"></a><span class="lineno">  830</span>    }</div>
-<div class="line"><a id="l00831" name="l00831"></a><span class="lineno">  831</span><span class="comment"></span> </div>
-<div class="line"><a id="l00832" name="l00832"></a><span class="lineno">  832</span><span class="comment">    /// @brief The whole document a head names.</span></div>
-<div class="line"><a id="l00833" name="l00833"></a><span class="lineno">  833</span><span class="comment">    /// @throws std::runtime_error when a segment the head names is missing or does not read.</span></div>
-<div class="line"><a id="l00834" name="l00834"></a><span class="lineno">  834</span>    ::core::async::Task&lt;std::string&gt; readWhole(std::string person, table::TableStateKey key, Head head) {</div>
-<div class="line"><a id="l00835" name="l00835"></a><span class="lineno">  835</span>        std::string <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>;</div>
-<div class="line"><a id="l00836" name="l00836"></a><span class="lineno">  836</span>        <span class="keywordflow">while</span> (<a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>.size() &lt; head.size()) {</div>
-<div class="line"><a id="l00837" name="l00837"></a><span class="lineno">  837</span>            std::string <span class="keyword">const</span> part = <span class="keyword">co_await</span> readRange(person, key, head, <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>.size());</div>
-<div class="line"><a id="l00838" name="l00838"></a><span class="lineno">  838</span>            <span class="keywordflow">if</span> (part.empty()) {</div>
-<div class="line"><a id="l00839" name="l00839"></a><span class="lineno">  839</span>                <span class="keywordflow">throw</span> std::runtime_error{<span class="stringliteral">&quot;a table&#39;s stored state ended before its size&quot;</span>};</div>
-<div class="line"><a id="l00840" name="l00840"></a><span class="lineno">  840</span>            }</div>
-<div class="line"><a id="l00841" name="l00841"></a><span class="lineno">  841</span>            <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a> += part;</div>
-<div class="line"><a id="l00842" name="l00842"></a><span class="lineno">  842</span>        }</div>
-<div class="line"><a id="l00843" name="l00843"></a><span class="lineno">  843</span>        <span class="keyword">co_return</span> <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>;</div>
-<div class="line"><a id="l00844" name="l00844"></a><span class="lineno">  844</span>    }</div>
-<div class="line"><a id="l00845" name="l00845"></a><span class="lineno">  845</span><span class="comment"></span> </div>
-<div class="line"><a id="l00846" name="l00846"></a><span class="lineno">  846</span><span class="comment">    /// @brief Whether @p expected holds over @p head: empty always; `kNoDocument` when nothing is stored; otherwise</span></div>
-<div class="line"><a id="l00847" name="l00847"></a><span class="lineno">  847</span><span class="comment">    ///        when the stored document has that revision.</span></div>
-<div class="line"><a id="l00848" name="l00848"></a><span class="lineno">  848</span>    [[nodiscard]] <span class="keyword">static</span> <span class="keywordtype">bool</span> <a class="code hl_function" href="../../d2/da3/table__state_8hpp.html#aebd37a02e1cb44084ed2bd65ad35d022">holds</a>(std::string <span class="keyword">const</span>&amp; expected, Head <span class="keyword">const</span>&amp; head);</div>
-<div class="line"><a id="l00849" name="l00849"></a><span class="lineno">  849</span><span class="comment"></span> </div>
-<div class="line"><a id="l00850" name="l00850"></a><span class="lineno">  850</span><span class="comment">    /// @brief Removes a revision&#39;s segments; a removal the store does not make is left to a later save.</span></div>
-<div class="line"><a id="l00851" name="l00851"></a><span class="lineno">  851</span>    ::core::async::Task&lt;void&gt; removeSegments(std::string person, table::TableStateKey key, std::string revision,</div>
-<div class="line"><a id="l00852" name="l00852"></a><span class="lineno">  852</span>                                             std::uint64_t segments) {</div>
-<div class="line"><a id="l00853" name="l00853"></a><span class="lineno">  853</span>        <span class="keywordflow">for</span> (std::uint64_t index = 0; index &lt; segments; ++index) {</div>
-<div class="line"><a id="l00854" name="l00854"></a><span class="lineno">  854</span>            <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(<span class="keyword">co_await</span> _store-&gt;remove(pointKey(person, key, segmentPoint(key, revision, index))));</div>
-<div class="line"><a id="l00855" name="l00855"></a><span class="lineno">  855</span>        }</div>
-<div class="line"><a id="l00856" name="l00856"></a><span class="lineno">  856</span>    }</div>
-<div class="line"><a id="l00857" name="l00857"></a><span class="lineno">  857</span><span class="comment"></span> </div>
-<div class="line"><a id="l00858" name="l00858"></a><span class="lineno">  858</span><span class="comment">    /// @brief Removes the segments a stopped save left: those its intent names and the head does not.</span></div>
-<div class="line"><a id="l00859" name="l00859"></a><span class="lineno">  859</span>    ::core::async::Task&lt;void&gt; cleanUp(std::string person, table::TableStateKey key) {</div>
-<div class="line"><a id="l00860" name="l00860"></a><span class="lineno">  860</span>        std::optional&lt;std::string&gt; <span class="keyword">const</span> stored = <span class="keyword">co_await</span> _store-&gt;get(pointKey(person, key, pendingPoint(key)));</div>
-<div class="line"><a id="l00861" name="l00861"></a><span class="lineno">  861</span>        <span class="keywordflow">if</span> (!stored) {</div>
-<div class="line"><a id="l00862" name="l00862"></a><span class="lineno">  862</span>            <span class="keyword">co_return</span>;</div>
-<div class="line"><a id="l00863" name="l00863"></a><span class="lineno">  863</span>        }</div>
-<div class="line"><a id="l00864" name="l00864"></a><span class="lineno">  864</span>        detail::StoredStateIntent intent;</div>
-<div class="line"><a id="l00865" name="l00865"></a><span class="lineno">  865</span>        <span class="keywordflow">if</span> (!glz::read&lt;detail::kStoredRead&gt;(intent, *stored)) {</div>
-<div class="line"><a id="l00866" name="l00866"></a><span class="lineno">  866</span>            <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> <span class="keyword">const</span> head = <span class="keyword">co_await</span> readHead(person, key);</div>
-<div class="line"><a id="l00867" name="l00867"></a><span class="lineno">  867</span>            std::string <span class="keyword">const</span> kept = head.found &amp;&amp; head.segments &gt; 0 ? head.revision : std::string{};</div>
-<div class="line"><a id="l00868" name="l00868"></a><span class="lineno">  868</span>            <span class="keywordflow">if</span> (!intent.revision.empty() &amp;&amp; intent.revision != kept) {</div>
-<div class="line"><a id="l00869" name="l00869"></a><span class="lineno">  869</span>                <span class="keyword">co_await</span> removeSegments(person, key, intent.revision, intent.segments);</div>
-<div class="line"><a id="l00870" name="l00870"></a><span class="lineno">  870</span>            }</div>
-<div class="line"><a id="l00871" name="l00871"></a><span class="lineno">  871</span>            <span class="keywordflow">if</span> (!intent.previous.empty() &amp;&amp; intent.previous != kept) {</div>
-<div class="line"><a id="l00872" name="l00872"></a><span class="lineno">  872</span>                <span class="keyword">co_await</span> removeSegments(person, key, intent.previous, intent.previousSegments);</div>
-<div class="line"><a id="l00873" name="l00873"></a><span class="lineno">  873</span>            }</div>
-<div class="line"><a id="l00874" name="l00874"></a><span class="lineno">  874</span>        }</div>
-<div class="line"><a id="l00875" name="l00875"></a><span class="lineno">  875</span>        <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(<span class="keyword">co_await</span> _store-&gt;remove(pointKey(person, key, pendingPoint(key))));</div>
-<div class="line"><a id="l00876" name="l00876"></a><span class="lineno">  876</span>    }</div>
-<div class="line"><a id="l00877" name="l00877"></a><span class="lineno">  877</span><span class="comment"></span> </div>
-<div class="line"><a id="l00878" name="l00878"></a><span class="lineno">  878</span><span class="comment">    /// @brief The person&#39;s usage; 0 when the entry is absent or does not read.</span></div>
-<div class="line"><a id="l00879" name="l00879"></a><span class="lineno">  879</span>    ::core::async::Task&lt;std::uint64_t&gt; usage(std::string person) {</div>
-<div class="line"><a id="l00880" name="l00880"></a><span class="lineno">  880</span>        std::optional&lt;std::string&gt; <span class="keyword">const</span> stored = <span class="keyword">co_await</span> _store-&gt;get(usageKey(person));</div>
-<div class="line"><a id="l00881" name="l00881"></a><span class="lineno">  881</span>        detail::StoredStateUsage entry;</div>
-<div class="line"><a id="l00882" name="l00882"></a><span class="lineno">  882</span>        <span class="keywordflow">if</span> (!stored || glz::read&lt;detail::kStoredRead&gt;(entry, *stored)) {</div>
-<div class="line"><a id="l00883" name="l00883"></a><span class="lineno">  883</span>            <span class="keyword">co_return</span> 0;</div>
-<div class="line"><a id="l00884" name="l00884"></a><span class="lineno">  884</span>        }</div>
-<div class="line"><a id="l00885" name="l00885"></a><span class="lineno">  885</span>        <span class="keyword">co_return</span> entry.bytes;</div>
-<div class="line"><a id="l00886" name="l00886"></a><span class="lineno">  886</span>    }</div>
-<div class="line"><a id="l00887" name="l00887"></a><span class="lineno">  887</span><span class="comment"></span> </div>
-<div class="line"><a id="l00888" name="l00888"></a><span class="lineno">  888</span><span class="comment">    /// @brief Writes the person&#39;s usage. A refused write leaves the old total; the document is stored either way.</span></div>
-<div class="line"><a id="l00889" name="l00889"></a><span class="lineno">  889</span>    ::core::async::Task&lt;void&gt; setUsage(std::string person, std::uint64_t bytes) {</div>
-<div class="line"><a id="l00890" name="l00890"></a><span class="lineno">  890</span>        <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(<span class="keyword">co_await</span> _store-&gt;set(usageKey(person), <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>(detail::StoredStateUsage{.bytes = bytes})));</div>
-<div class="line"><a id="l00891" name="l00891"></a><span class="lineno">  891</span>    }</div>
-<div class="line"><a id="l00892" name="l00892"></a><span class="lineno">  892</span><span class="comment"></span> </div>
-<div class="line"><a id="l00893" name="l00893"></a><span class="lineno">  893</span><span class="comment">    /// @brief Stores a whole document under the `expected` rule and the quota, in the order the class describes. The</span></div>
-<div class="line"><a id="l00894" name="l00894"></a><span class="lineno">  894</span><span class="comment">    ///        shared views, kept with no person, count as one more account.</span></div>
-<div class="line"><a id="l00895" name="l00895"></a><span class="lineno">  895</span>    <span class="comment">// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a revision token, then a document, at every call.</span></div>
-<div class="line"><a id="l00896" name="l00896"></a><span class="lineno">  896</span>    ::core::async::Task&lt;table::SaveResult&gt; commit(std::string person, table::TableStateKey key, std::string expected,</div>
-<div class="line"><a id="l00897" name="l00897"></a><span class="lineno">  897</span>                                                  std::string text) {</div>
-<div class="line"><a id="l00898" name="l00898"></a><span class="lineno">  898</span>        <span class="keywordflow">if</span> (<span class="keyword">auto</span> <span class="keyword">const</span> error = glz::validate_json(text)) {</div>
-<div class="line"><a id="l00899" name="l00899"></a><span class="lineno">  899</span>            <span class="keywordflow">throw</span> std::invalid_argument{<span class="stringliteral">&quot;a table&#39;s state is JSON text: &quot;</span> + glz::format_error(error, text)};</div>
-<div class="line"><a id="l00900" name="l00900"></a><span class="lineno">  900</span>        }</div>
-<div class="line"><a id="l00901" name="l00901"></a><span class="lineno">  901</span>        <span class="keyword">co_await</span> cleanUp(person, key);</div>
-<div class="line"><a id="l00902" name="l00902"></a><span class="lineno">  902</span>        <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> <span class="keyword">const</span> head = <span class="keyword">co_await</span> readHead(person, key);</div>
-<div class="line"><a id="l00903" name="l00903"></a><span class="lineno">  903</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="../../d2/da3/table__state_8hpp.html#aebd37a02e1cb44084ed2bd65ad35d022">holds</a>(expected, head)) {</div>
-<div class="line"><a id="l00904" name="l00904"></a><span class="lineno">  904</span>            <span class="keyword">co_return</span> table::SaveResult{</div>
-<div class="line"><a id="l00905" name="l00905"></a><span class="lineno">  905</span>                .outcome = table::SaveOutcome::Conflict, .revision = head.revision, .reason = {}};</div>
-<div class="line"><a id="l00906" name="l00906"></a><span class="lineno">  906</span>        }</div>
-<div class="line"><a id="l00907" name="l00907"></a><span class="lineno">  907</span>        <span class="comment">// The shared views, the person &quot;&quot;, are an account of their own under the same quota.</span></div>
-<div class="line"><a id="l00908" name="l00908"></a><span class="lineno">  908</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> counted = _options.maxBytesPerPerson.has_value();</div>
-<div class="line"><a id="l00909" name="l00909"></a><span class="lineno">  909</span>        std::uint64_t <span class="keyword">const</span> replaced = head.found ? head.counted : 0;</div>
-<div class="line"><a id="l00910" name="l00910"></a><span class="lineno">  910</span>        std::uint64_t <span class="keyword">const</span> added = <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>.size();</div>
-<div class="line"><a id="l00911" name="l00911"></a><span class="lineno">  911</span>        std::uint64_t used = 0;</div>
-<div class="line"><a id="l00912" name="l00912"></a><span class="lineno">  912</span>        <span class="keywordflow">if</span> (counted) {</div>
-<div class="line"><a id="l00913" name="l00913"></a><span class="lineno">  913</span>            used = <span class="keyword">co_await</span> usage(person);</div>
-<div class="line"><a id="l00914" name="l00914"></a><span class="lineno">  914</span>            <span class="comment">// used - replaced + added &gt; quota, written so that nothing wraps.</span></div>
-<div class="line"><a id="l00915" name="l00915"></a><span class="lineno">  915</span>            <span class="keywordflow">if</span> (used + added &gt; <span class="keyword">static_cast&lt;</span>std::uint64_t<span class="keyword">&gt;</span>(*_options.maxBytesPerPerson) + replaced) {</div>
-<div class="line"><a id="l00916" name="l00916"></a><span class="lineno">  916</span>                <span class="keyword">co_return</span> table::SaveResult{.outcome = table::SaveOutcome::Refused,</div>
-<div class="line"><a id="l00917" name="l00917"></a><span class="lineno">  917</span>                                            .revision = head.revision,</div>
-<div class="line"><a id="l00918" name="l00918"></a><span class="lineno">  918</span>                                            .reason = <span class="stringliteral">&quot;over the table-state quota&quot;</span>};</div>
-<div class="line"><a id="l00919" name="l00919"></a><span class="lineno">  919</span>            }</div>
-<div class="line"><a id="l00920" name="l00920"></a><span class="lineno">  920</span>        }</div>
-<div class="line"><a id="l00921" name="l00921"></a><span class="lineno">  921</span>        std::string <span class="keyword">const</span> revision = detail::tableStateRevision(head.revision, text);</div>
-<div class="line"><a id="l00922" name="l00922"></a><span class="lineno">  922</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> segmented = <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>.size() &gt; _options.segmentBytes;</div>
-<div class="line"><a id="l00923" name="l00923"></a><span class="lineno">  923</span>        std::vector&lt;std::string&gt; <span class="keyword">const</span> segments =</div>
-<div class="line"><a id="l00924" name="l00924"></a><span class="lineno">  924</span>            segmented ? detail::segmentText(text, _options.segmentBytes) : std::vector&lt;std::string&gt;{};</div>
-<div class="line"><a id="l00925" name="l00925"></a><span class="lineno">  925</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> replacesSegments = head.found &amp;&amp; head.segments &gt; 0;</div>
-<div class="line"><a id="l00926" name="l00926"></a><span class="lineno">  926</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> intent = segmented || replacesSegments;</div>
-<div class="line"><a id="l00927" name="l00927"></a><span class="lineno">  927</span>        <span class="keywordflow">if</span> (intent) {</div>
-<div class="line"><a id="l00928" name="l00928"></a><span class="lineno">  928</span>            <span class="keyword">co_await</span> setOrThrow(</div>
-<div class="line"><a id="l00929" name="l00929"></a><span class="lineno">  929</span>                pointKey(person, key, pendingPoint(key)),</div>
-<div class="line"><a id="l00930" name="l00930"></a><span class="lineno">  930</span>                <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>(<a class="code hl_struct" href="../../d5/ddd/structmorph_1_1ui_1_1detail_1_1StoredStateIntent.html">detail::StoredStateIntent</a>{.revision = revision,</div>
-<div class="line"><a id="l00931" name="l00931"></a><span class="lineno">  931</span>                                                .segments = segments.size(),</div>
-<div class="line"><a id="l00932" name="l00932"></a><span class="lineno">  932</span>                                                .previous = replacesSegments ? head.revision : std::string{},</div>
-<div class="line"><a id="l00933" name="l00933"></a><span class="lineno">  933</span>                                                .previousSegments = replacesSegments ? head.segments : 0}));</div>
-<div class="line"><a id="l00934" name="l00934"></a><span class="lineno">  934</span>        }</div>
-<div class="line"><a id="l00935" name="l00935"></a><span class="lineno">  935</span>        <span class="keywordflow">for</span> (std::size_t index = 0; index &lt; segments.size(); ++index) {</div>
-<div class="line"><a id="l00936" name="l00936"></a><span class="lineno">  936</span>            <span class="comment">// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): index &lt; segments.size() by the loop</span></div>
-<div class="line"><a id="l00937" name="l00937"></a><span class="lineno">  937</span>            <span class="keyword">co_await</span> setOrThrow(pointKey(person, key, segmentPoint(key, revision, index)), segments[index]);</div>
-<div class="line"><a id="l00938" name="l00938"></a><span class="lineno">  938</span>        }</div>
-<div class="line"><a id="l00939" name="l00939"></a><span class="lineno">  939</span>        <a class="code hl_struct" href="../../dc/d36/structmorph_1_1ui_1_1detail_1_1StoredStateHead.html">detail::StoredStateHead</a> entry{.key = key, .revision = revision, .document = {}, .segments = {}, .bytes = {}};</div>
-<div class="line"><a id="l00940" name="l00940"></a><span class="lineno">  940</span>        <span class="keywordflow">if</span> (segmented) {</div>
-<div class="line"><a id="l00941" name="l00941"></a><span class="lineno">  941</span>            entry.segments = segments.size();</div>
-<div class="line"><a id="l00942" name="l00942"></a><span class="lineno">  942</span>            entry.bytes = added;</div>
-<div class="line"><a id="l00943" name="l00943"></a><span class="lineno">  943</span>        } <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l00944" name="l00944"></a><span class="lineno">  944</span>            entry.document = glz::raw_json{<a class="code hl_function" href="../../d8/d11/view_8hpp.html#aad8adfeaad75b31095ad25cdff3b0888">text</a>};</div>
-<div class="line"><a id="l00945" name="l00945"></a><span class="lineno">  945</span>            entry.bytes = added;  <span class="comment">// the text&#39;s own length: reading the document back drops surrounding whitespace</span></div>
-<div class="line"><a id="l00946" name="l00946"></a><span class="lineno">  946</span>        }</div>
-<div class="line"><a id="l00947" name="l00947"></a><span class="lineno">  947</span>        <span class="keyword">co_await</span> setOrThrow(pointKey(person, key, key.part), <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>(entry));</div>
-<div class="line"><a id="l00948" name="l00948"></a><span class="lineno">  948</span>        <span class="keywordflow">if</span> (replacesSegments) {</div>
-<div class="line"><a id="l00949" name="l00949"></a><span class="lineno">  949</span>            <span class="keyword">co_await</span> removeSegments(person, key, head.revision, head.segments);</div>
-<div class="line"><a id="l00950" name="l00950"></a><span class="lineno">  950</span>        }</div>
-<div class="line"><a id="l00951" name="l00951"></a><span class="lineno">  951</span>        <span class="keywordflow">if</span> (intent) {</div>
-<div class="line"><a id="l00952" name="l00952"></a><span class="lineno">  952</span>            <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(<span class="keyword">co_await</span> _store-&gt;remove(pointKey(person, key, pendingPoint(key))));</div>
-<div class="line"><a id="l00953" name="l00953"></a><span class="lineno">  953</span>        }</div>
-<div class="line"><a id="l00954" name="l00954"></a><span class="lineno">  954</span>        <span class="keywordflow">if</span> (counted) {</div>
-<div class="line"><a id="l00955" name="l00955"></a><span class="lineno">  955</span>            <span class="comment">// A usage below the replaced size undercounts (a quota set over existing states, two instances racing, a</span></div>
-<div class="line"><a id="l00956" name="l00956"></a><span class="lineno">  956</span>            <span class="comment">// refused usage write): what remains of it is counted as nothing rather than wrapping.</span></div>
-<div class="line"><a id="l00957" name="l00957"></a><span class="lineno">  957</span>            <span class="keyword">co_await</span> setUsage(person, (used &gt; replaced ? used - replaced : 0) + added);</div>
-<div class="line"><a id="l00958" name="l00958"></a><span class="lineno">  958</span>        }</div>
-<div class="line"><a id="l00959" name="l00959"></a><span class="lineno">  959</span>        <span class="keyword">co_return</span> table::SaveResult{.outcome = table::SaveOutcome::Saved, .revision = revision, .reason = {}};</div>
-<div class="line"><a id="l00960" name="l00960"></a><span class="lineno">  960</span>    }</div>
-<div class="line"><a id="l00961" name="l00961"></a><span class="lineno">  961</span> </div>
-<div class="line"><a id="l00962" name="l00962"></a><span class="lineno">  962</span>    std::shared_ptr&lt;IPreferencesStore&gt; _store;</div>
-<div class="line"><a id="l00963" name="l00963"></a><span class="lineno">  963</span>    <a class="code hl_struct" href="../../d9/d06/structmorph_1_1ui_1_1TableStateOptions.html">TableStateOptions</a> _options;</div>
-<div class="line"><a id="l00964" name="l00964"></a><span class="lineno">  964</span>    std::shared_ptr&lt;detail::TableStateShared&gt; _shared;</div>
-<div class="line"><a id="l00965" name="l00965"></a><span class="lineno">  965</span>};</div>
+<div class="line"><a id="l00710" name="l00710"></a><span class="lineno">  710</span><span class="comment">    /// @throws model::detail::RequestError for a part that does not continue its upload, or that takes it past the</span></div>
+<div class="line"><a id="l00711" name="l00711"></a><span class="lineno">  711</span><span class="comment">    /// quota;</span></div>
+<div class="line"><a id="l00712" name="l00712"></a><span class="lineno">  712</span><span class="comment">    ///         detail::UploadsBusy for a first part while the person has `kMaxTableStateUploads` open.</span></div>
+<div class="line"><a id="l00713" name="l00713"></a><span class="lineno">  713</span>    [[nodiscard]] std::optional&lt;std::string&gt; takePart(std::string <span class="keyword">const</span>&amp; person, TableStateSave&amp; request);</div>
+<div class="line"><a id="l00714" name="l00714"></a><span class="lineno">  714</span> </div>
+<div class="line"><a id="l00715" name="l00715"></a><span class="lineno">  715</span>    [[nodiscard]] <span class="keyword">static</span> std::string pendingPoint(table::TableStateKey <span class="keyword">const</span>&amp; key) { <span class="keywordflow">return</span> key.part + <span class="stringliteral">&quot;.pending&quot;</span>; }</div>
+<div class="line"><a id="l00716" name="l00716"></a><span class="lineno">  716</span> </div>
+<div class="line"><a id="l00717" name="l00717"></a><span class="lineno">  717</span>    [[nodiscard]] <span class="keyword">static</span> std::string segmentPoint(table::TableStateKey <span class="keyword">const</span>&amp; key, std::string <span class="keyword">const</span>&amp; revision,</div>
+<div class="line"><a id="l00718" name="l00718"></a><span class="lineno">  718</span>                                                  std::uint64_t index) {</div>
+<div class="line"><a id="l00719" name="l00719"></a><span class="lineno">  719</span>        <span class="keywordflow">return</span> key.part + <span class="stringliteral">&quot;.&quot;</span> + revision + <span class="stringliteral">&quot;.&quot;</span> + std::to_string(index);</div>
+<div class="line"><a id="l00720" name="l00720"></a><span class="lineno">  720</span>    }</div>
+<div class="line"><a id="l00721" name="l00721"></a><span class="lineno">  721</span> </div>
+<div class="line"><a id="l00722" name="l00722"></a><span class="lineno">  722</span>    [[nodiscard]] <span class="keyword">static</span> PrefKey pointKey(std::string <span class="keyword">const</span>&amp; person, table::TableStateKey <span class="keyword">const</span>&amp; key,</div>
+<div class="line"><a id="l00723" name="l00723"></a><span class="lineno">  723</span>                                          std::string point);</div>
+<div class="line"><a id="l00724" name="l00724"></a><span class="lineno">  724</span> </div>
+<div class="line"><a id="l00725" name="l00725"></a><span class="lineno">  725</span>    [[nodiscard]] <span class="keyword">static</span> PrefKey usageKey(std::string <span class="keyword">const</span>&amp; person);</div>
+<div class="line"><a id="l00726" name="l00726"></a><span class="lineno">  726</span> </div>
+<div class="line"><a id="l00727" name="l00727"></a><span class="lineno">  727</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
+<div class="line"><a id="l00728" name="l00728"></a><span class="lineno">  728</span>    [[nodiscard]] <span class="keyword">static</span> std::string <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>(T <span class="keyword">const</span>&amp; value) {</div>
+<div class="line"><a id="l00729" name="l00729"></a><span class="lineno">  729</span>        std::string out;</div>
+<div class="line"><a id="l00730" name="l00730"></a><span class="lineno">  730</span>        <span class="keywordflow">if</span> (<span class="keyword">auto</span> <span class="keyword">const</span> error = glz::write&lt;model::detail::EscapingWriteOpts{}&gt;(value, out)) {</div>
+<div class="line"><a id="l00731" name="l00731"></a><span class="lineno">  731</span>            <span class="keywordflow">throw</span> std::runtime_error{<span class="stringliteral">&quot;a table-state entry does not write: &quot;</span> + glz::format_error(error, out)};</div>
+<div class="line"><a id="l00732" name="l00732"></a><span class="lineno">  732</span>        }</div>
+<div class="line"><a id="l00733" name="l00733"></a><span class="lineno">  733</span>        <span class="keywordflow">return</span> out;</div>
+<div class="line"><a id="l00734" name="l00734"></a><span class="lineno">  734</span>    }</div>
+<div class="line"><a id="l00735" name="l00735"></a><span class="lineno">  735</span> </div>
+<div class="line"><a id="l00736" name="l00736"></a><span class="lineno">  736</span>    ::core::async::Task&lt;void&gt; setOrThrow(PrefKey key, std::string value) {</div>
+<div class="line"><a id="l00737" name="l00737"></a><span class="lineno">  737</span>        <span class="keywordflow">if</span> (!<span class="keyword">co_await</span> _store-&gt;set(key, std::move(value))) {</div>
+<div class="line"><a id="l00738" name="l00738"></a><span class="lineno">  738</span>            <span class="keywordflow">throw</span> std::runtime_error{<span class="stringliteral">&quot;the preferences store refused a table-state entry&quot;</span>};</div>
+<div class="line"><a id="l00739" name="l00739"></a><span class="lineno">  739</span>        }</div>
+<div class="line"><a id="l00740" name="l00740"></a><span class="lineno">  740</span>    }</div>
+<div class="line"><a id="l00741" name="l00741"></a><span class="lineno">  741</span><span class="comment"></span> </div>
+<div class="line"><a id="l00742" name="l00742"></a><span class="lineno">  742</span><span class="comment">    /// @brief Reads a key&#39;s head; one that does not read, or whose clear key is another&#39;s, is not found.</span></div>
+<div class="line"><a id="l00743" name="l00743"></a><span class="lineno">  743</span>    ::core::async::Task&lt;Head&gt; readHead(std::string person, table::TableStateKey key) {</div>
+<div class="line"><a id="l00744" name="l00744"></a><span class="lineno">  744</span>        std::optional&lt;std::string&gt; <span class="keyword">const</span> stored = <span class="keyword">co_await</span> _store-&gt;get(pointKey(person, key, key.part));</div>
+<div class="line"><a id="l00745" name="l00745"></a><span class="lineno">  745</span>        <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> head;</div>
+<div class="line"><a id="l00746" name="l00746"></a><span class="lineno">  746</span>        <span class="keywordflow">if</span> (!stored) {</div>
+<div class="line"><a id="l00747" name="l00747"></a><span class="lineno">  747</span>            <span class="keyword">co_return</span> head;</div>
+<div class="line"><a id="l00748" name="l00748"></a><span class="lineno">  748</span>        }</div>
+<div class="line"><a id="l00749" name="l00749"></a><span class="lineno">  749</span>        detail::StoredStateHead entry;</div>
+<div class="line"><a id="l00750" name="l00750"></a><span class="lineno">  750</span>        <span class="keywordflow">if</span> (glz::read&lt;detail::kStoredRead&gt;(entry, *stored) || !(entry.key == key) || entry.revision.empty()) {</div>
+<div class="line"><a id="l00751" name="l00751"></a><span class="lineno">  751</span>            <span class="keyword">co_return</span> head;</div>
+<div class="line"><a id="l00752" name="l00752"></a><span class="lineno">  752</span>        }</div>
+<div class="line"><a id="l00753" name="l00753"></a><span class="lineno">  753</span>        <span class="keywordflow">if</span> (entry.document) {</div>
+<div class="line"><a id="l00754" name="l00754"></a><span class="lineno">  754</span>            head.document = std::move(entry.document-&gt;str);</div>
+<div class="line"><a id="l00755" name="l00755"></a><span class="lineno">  755</span>            head.counted = entry.bytes.value_or(head.document.size());</div>
+<div class="line"><a id="l00756" name="l00756"></a><span class="lineno">  756</span>        } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (entry.segments &amp;&amp; *entry.segments &gt; 0 &amp;&amp; entry.bytes) {</div>
+<div class="line"><a id="l00757" name="l00757"></a><span class="lineno">  757</span>            head.segments = *entry.segments;</div>
+<div class="line"><a id="l00758" name="l00758"></a><span class="lineno">  758</span>            head.bytes = *entry.bytes;</div>
+<div class="line"><a id="l00759" name="l00759"></a><span class="lineno">  759</span>            head.counted = head.bytes;</div>
+<div class="line"><a id="l00760" name="l00760"></a><span class="lineno">  760</span>        } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00761" name="l00761"></a><span class="lineno">  761</span>            <span class="keyword">co_return</span> head;</div>
+<div class="line"><a id="l00762" name="l00762"></a><span class="lineno">  762</span>        }</div>
+<div class="line"><a id="l00763" name="l00763"></a><span class="lineno">  763</span>        head.found = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00764" name="l00764"></a><span class="lineno">  764</span>        head.revision = std::move(entry.revision);</div>
+<div class="line"><a id="l00765" name="l00765"></a><span class="lineno">  765</span>        <span class="keyword">co_return</span> head;</div>
+<div class="line"><a id="l00766" name="l00766"></a><span class="lineno">  766</span>    }</div>
+<div class="line"><a id="l00767" name="l00767"></a><span class="lineno">  767</span><span class="comment"></span> </div>
+<div class="line"><a id="l00768" name="l00768"></a><span class="lineno">  768</span><span class="comment">    /// @brief A key&#39;s head and the document&#39;s first bytes. A segment missing because a save replaced the head</span></div>
+<div class="line"><a id="l00769" name="l00769"></a><span class="lineno">  769</span><span class="comment">    ///        meanwhile is read again from the head stored now, so a load answers the old document or the new one and</span></div>
+<div class="line"><a id="l00770" name="l00770"></a><span class="lineno">  770</span><span class="comment">    ///        never fails over a concurrent save; one missing under an unchanged head is the key&#39;s `error`.</span></div>
+<div class="line"><a id="l00771" name="l00771"></a><span class="lineno">  771</span>    ::core::async::Task&lt;TableStateHead&gt; readFirst(std::string owner, table::TableStateKey key) {</div>
+<div class="line"><a id="l00772" name="l00772"></a><span class="lineno">  772</span>        TableStateHead entry;</div>
+<div class="line"><a id="l00773" name="l00773"></a><span class="lineno">  773</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> attempt = 0; attempt &lt; kMaxRereads; ++attempt) {</div>
+<div class="line"><a id="l00774" name="l00774"></a><span class="lineno">  774</span>            <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> <span class="keyword">const</span> head = <span class="keyword">co_await</span> readHead(owner, key);</div>
+<div class="line"><a id="l00775" name="l00775"></a><span class="lineno">  775</span>            entry = TableStateHead{};</div>
+<div class="line"><a id="l00776" name="l00776"></a><span class="lineno">  776</span>            <span class="keywordflow">if</span> (!head.found) {</div>
+<div class="line"><a id="l00777" name="l00777"></a><span class="lineno">  777</span>                <span class="keyword">co_return</span> entry;</div>
+<div class="line"><a id="l00778" name="l00778"></a><span class="lineno">  778</span>            }</div>
+<div class="line"><a id="l00779" name="l00779"></a><span class="lineno">  779</span>            entry.found = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00780" name="l00780"></a><span class="lineno">  780</span>            entry.revision = head.revision;</div>
+<div class="line"><a id="l00781" name="l00781"></a><span class="lineno">  781</span>            entry.size = head.size();</div>
+<div class="line"><a id="l00782" name="l00782"></a><span class="lineno">  782</span>            std::string missing;</div>
+<div class="line"><a id="l00783" name="l00783"></a><span class="lineno">  783</span>            <span class="keywordflow">try</span> {</div>
+<div class="line"><a id="l00784" name="l00784"></a><span class="lineno">  784</span>                entry.text = <span class="keyword">co_await</span> readRange(owner, key, head, 0);</div>
+<div class="line"><a id="l00785" name="l00785"></a><span class="lineno">  785</span>                <span class="keyword">co_return</span> entry;</div>
+<div class="line"><a id="l00786" name="l00786"></a><span class="lineno">  786</span>            } <span class="keywordflow">catch</span> (detail::MissingSegment <span class="keyword">const</span>&amp; error) {</div>
+<div class="line"><a id="l00787" name="l00787"></a><span class="lineno">  787</span>                missing = error.what();</div>
+<div class="line"><a id="l00788" name="l00788"></a><span class="lineno">  788</span>            }</div>
+<div class="line"><a id="l00789" name="l00789"></a><span class="lineno">  789</span>            <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> <span class="keyword">const</span> now = <span class="keyword">co_await</span> readHead(owner, key);</div>
+<div class="line"><a id="l00790" name="l00790"></a><span class="lineno">  790</span>            <span class="keywordflow">if</span> (now.found &amp;&amp; now.revision == head.revision) {</div>
+<div class="line"><a id="l00791" name="l00791"></a><span class="lineno">  791</span>                <span class="keyword">co_return</span> TableStateHead{.found = <span class="keyword">false</span>, .revision = {}, .size = 0, .text = {}, .error = missing};</div>
+<div class="line"><a id="l00792" name="l00792"></a><span class="lineno">  792</span>            }</div>
+<div class="line"><a id="l00793" name="l00793"></a><span class="lineno">  793</span>        }</div>
+<div class="line"><a id="l00794" name="l00794"></a><span class="lineno">  794</span>        <span class="keyword">co_return</span> TableStateHead{.found = <span class="keyword">false</span>,</div>
+<div class="line"><a id="l00795" name="l00795"></a><span class="lineno">  795</span>                                 .revision = {},</div>
+<div class="line"><a id="l00796" name="l00796"></a><span class="lineno">  796</span>                                 .size = 0,</div>
+<div class="line"><a id="l00797" name="l00797"></a><span class="lineno">  797</span>                                 .text = {},</div>
+<div class="line"><a id="l00798" name="l00798"></a><span class="lineno">  798</span>                                 .error = <span class="stringliteral">&quot;a table&#39;s stored state kept changing while it was read&quot;</span>};</div>
+<div class="line"><a id="l00799" name="l00799"></a><span class="lineno">  799</span>    }</div>
+<div class="line"><a id="l00800" name="l00800"></a><span class="lineno">  800</span><span class="comment"></span> </div>
+<div class="line"><a id="l00801" name="l00801"></a><span class="lineno">  801</span><span class="comment">    /// @brief The document&#39;s bytes from @p offset, at most `partBytes`, cut at a UTF-8 boundary.</span></div>
+<div class="line"><a id="l00802" name="l00802"></a><span class="lineno">  802</span><span class="comment">    /// @throws detail::MissingSegment when a segment the head names is missing or does not read.</span></div>
+<div class="line"><a id="l00803" name="l00803"></a><span class="lineno">  803</span>    ::core::async::Task&lt;std::string&gt; readRange(std::string person, table::TableStateKey key, Head head,</div>
+<div class="line"><a id="l00804" name="l00804"></a><span class="lineno">  804</span>                                               std::uint64_t offset) {</div>
+<div class="line"><a id="l00805" name="l00805"></a><span class="lineno">  805</span>        std::string_view whole = head.document;</div>
+<div class="line"><a id="l00806" name="l00806"></a><span class="lineno">  806</span>        std::string gathered;</div>
+<div class="line"><a id="l00807" name="l00807"></a><span class="lineno">  807</span>        std::uint64_t skip = <a class="code hl_function" href="../../d3/d89/date__pattern_8hpp.html#a9724ae9077017cb7edc025ed9c946ac3">offset</a>;</div>
+<div class="line"><a id="l00808" name="l00808"></a><span class="lineno">  808</span>        <span class="keywordflow">if</span> (head.segments &gt; 0) {</div>
+<div class="line"><a id="l00809" name="l00809"></a><span class="lineno">  809</span>            <span class="comment">// Up to three more bytes than a part, so the cut can find a whole UTF-8 sequence.</span></div>
+<div class="line"><a id="l00810" name="l00810"></a><span class="lineno">  810</span>            std::size_t <span class="keyword">const</span> wanted = _options.partBytes + 3;</div>
+<div class="line"><a id="l00811" name="l00811"></a><span class="lineno">  811</span>            <span class="keywordflow">for</span> (std::uint64_t index = 0; index &lt; head.segments &amp;&amp; gathered.size() &lt; wanted; ++index) {</div>
+<div class="line"><a id="l00812" name="l00812"></a><span class="lineno">  812</span>                std::optional&lt;std::string&gt; <span class="keyword">const</span> stored =</div>
+<div class="line"><a id="l00813" name="l00813"></a><span class="lineno">  813</span>                    <span class="keyword">co_await</span> _store-&gt;get(pointKey(person, key, segmentPoint(key, head.revision, index)));</div>
+<div class="line"><a id="l00814" name="l00814"></a><span class="lineno">  814</span>                std::string segment;</div>
+<div class="line"><a id="l00815" name="l00815"></a><span class="lineno">  815</span>                <span class="keywordflow">if</span> (!stored || glz::read&lt;detail::kStoredRead&gt;(segment, *stored)) {</div>
+<div class="line"><a id="l00816" name="l00816"></a><span class="lineno">  816</span>                    <span class="keywordflow">throw</span> detail::MissingSegment{<span class="stringliteral">&quot;a table&#39;s stored state is missing segment &quot;</span> + std::to_string(index)};</div>
+<div class="line"><a id="l00817" name="l00817"></a><span class="lineno">  817</span>                }</div>
+<div class="line"><a id="l00818" name="l00818"></a><span class="lineno">  818</span>                <span class="keywordflow">if</span> (skip &gt;= segment.size()) {</div>
+<div class="line"><a id="l00819" name="l00819"></a><span class="lineno">  819</span>                    skip -= segment.size();</div>
+<div class="line"><a id="l00820" name="l00820"></a><span class="lineno">  820</span>                    <span class="keywordflow">continue</span>;</div>
+<div class="line"><a id="l00821" name="l00821"></a><span class="lineno">  821</span>                }</div>
+<div class="line"><a id="l00822" name="l00822"></a><span class="lineno">  822</span>                gathered.append(segment, <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>(skip));</div>
+<div class="line"><a id="l00823" name="l00823"></a><span class="lineno">  823</span>                skip = 0;</div>
+<div class="line"><a id="l00824" name="l00824"></a><span class="lineno">  824</span>            }</div>
+<div class="line"><a id="l00825" name="l00825"></a><span class="lineno">  825</span>            whole = gathered;</div>
+<div class="line"><a id="l00826" name="l00826"></a><span class="lineno">  826</span>            skip = 0;</div>
+<div class="line"><a id="l00827" name="l00827"></a><span class="lineno">  827</span>        }</div>
+<div class="line"><a id="l00828" name="l00828"></a><span class="lineno">  828</span>        std::string_view <span class="keyword">const</span> rest =</div>
+<div class="line"><a id="l00829" name="l00829"></a><span class="lineno">  829</span>            whole.substr(std::min&lt;std::size_t&gt;(<span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>(skip), whole.size()));</div>
+<div class="line"><a id="l00830" name="l00830"></a><span class="lineno">  830</span>        <span class="keyword">co_return</span> std::string{rest.substr(0, detail::utf8Prefix(rest, _options.partBytes))};</div>
+<div class="line"><a id="l00831" name="l00831"></a><span class="lineno">  831</span>    }</div>
+<div class="line"><a id="l00832" name="l00832"></a><span class="lineno">  832</span><span class="comment"></span> </div>
+<div class="line"><a id="l00833" name="l00833"></a><span class="lineno">  833</span><span class="comment">    /// @brief The whole document a head names.</span></div>
+<div class="line"><a id="l00834" name="l00834"></a><span class="lineno">  834</span><span class="comment">    /// @throws std::runtime_error when a segment the head names is missing or does not read.</span></div>
+<div class="line"><a id="l00835" name="l00835"></a><span class="lineno">  835</span>    ::core::async::Task&lt;std::string&gt; readWhole(std::string person, table::TableStateKey key, Head head) {</div>
+<div class="line"><a id="l00836" name="l00836"></a><span class="lineno">  836</span>        std::string <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>;</div>
+<div class="line"><a id="l00837" name="l00837"></a><span class="lineno">  837</span>        <span class="keywordflow">while</span> (<a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>.size() &lt; head.size()) {</div>
+<div class="line"><a id="l00838" name="l00838"></a><span class="lineno">  838</span>            std::string <span class="keyword">const</span> part = <span class="keyword">co_await</span> readRange(person, key, head, <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>.size());</div>
+<div class="line"><a id="l00839" name="l00839"></a><span class="lineno">  839</span>            <span class="keywordflow">if</span> (part.empty()) {</div>
+<div class="line"><a id="l00840" name="l00840"></a><span class="lineno">  840</span>                <span class="keywordflow">throw</span> std::runtime_error{<span class="stringliteral">&quot;a table&#39;s stored state ended before its size&quot;</span>};</div>
+<div class="line"><a id="l00841" name="l00841"></a><span class="lineno">  841</span>            }</div>
+<div class="line"><a id="l00842" name="l00842"></a><span class="lineno">  842</span>            <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a> += part;</div>
+<div class="line"><a id="l00843" name="l00843"></a><span class="lineno">  843</span>        }</div>
+<div class="line"><a id="l00844" name="l00844"></a><span class="lineno">  844</span>        <span class="keyword">co_return</span> <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>;</div>
+<div class="line"><a id="l00845" name="l00845"></a><span class="lineno">  845</span>    }</div>
+<div class="line"><a id="l00846" name="l00846"></a><span class="lineno">  846</span><span class="comment"></span> </div>
+<div class="line"><a id="l00847" name="l00847"></a><span class="lineno">  847</span><span class="comment">    /// @brief Whether @p expected holds over @p head: empty always; `kNoDocument` when nothing is stored; otherwise</span></div>
+<div class="line"><a id="l00848" name="l00848"></a><span class="lineno">  848</span><span class="comment">    ///        when the stored document has that revision.</span></div>
+<div class="line"><a id="l00849" name="l00849"></a><span class="lineno">  849</span>    [[nodiscard]] <span class="keyword">static</span> <span class="keywordtype">bool</span> <a class="code hl_function" href="../../d2/da3/table__state_8hpp.html#aebd37a02e1cb44084ed2bd65ad35d022">holds</a>(std::string <span class="keyword">const</span>&amp; expected, Head <span class="keyword">const</span>&amp; head);</div>
+<div class="line"><a id="l00850" name="l00850"></a><span class="lineno">  850</span><span class="comment"></span> </div>
+<div class="line"><a id="l00851" name="l00851"></a><span class="lineno">  851</span><span class="comment">    /// @brief Removes a revision&#39;s segments; a removal the store does not make is left to a later save.</span></div>
+<div class="line"><a id="l00852" name="l00852"></a><span class="lineno">  852</span>    ::core::async::Task&lt;void&gt; removeSegments(std::string person, table::TableStateKey key, std::string revision,</div>
+<div class="line"><a id="l00853" name="l00853"></a><span class="lineno">  853</span>                                             std::uint64_t segments) {</div>
+<div class="line"><a id="l00854" name="l00854"></a><span class="lineno">  854</span>        <span class="keywordflow">for</span> (std::uint64_t index = 0; index &lt; segments; ++index) {</div>
+<div class="line"><a id="l00855" name="l00855"></a><span class="lineno">  855</span>            <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(<span class="keyword">co_await</span> _store-&gt;remove(pointKey(person, key, segmentPoint(key, revision, index))));</div>
+<div class="line"><a id="l00856" name="l00856"></a><span class="lineno">  856</span>        }</div>
+<div class="line"><a id="l00857" name="l00857"></a><span class="lineno">  857</span>    }</div>
+<div class="line"><a id="l00858" name="l00858"></a><span class="lineno">  858</span><span class="comment"></span> </div>
+<div class="line"><a id="l00859" name="l00859"></a><span class="lineno">  859</span><span class="comment">    /// @brief Removes the segments a stopped save left: those its intent names and the head does not.</span></div>
+<div class="line"><a id="l00860" name="l00860"></a><span class="lineno">  860</span>    ::core::async::Task&lt;void&gt; cleanUp(std::string person, table::TableStateKey key) {</div>
+<div class="line"><a id="l00861" name="l00861"></a><span class="lineno">  861</span>        std::optional&lt;std::string&gt; <span class="keyword">const</span> stored = <span class="keyword">co_await</span> _store-&gt;get(pointKey(person, key, pendingPoint(key)));</div>
+<div class="line"><a id="l00862" name="l00862"></a><span class="lineno">  862</span>        <span class="keywordflow">if</span> (!stored) {</div>
+<div class="line"><a id="l00863" name="l00863"></a><span class="lineno">  863</span>            <span class="keyword">co_return</span>;</div>
+<div class="line"><a id="l00864" name="l00864"></a><span class="lineno">  864</span>        }</div>
+<div class="line"><a id="l00865" name="l00865"></a><span class="lineno">  865</span>        detail::StoredStateIntent intent;</div>
+<div class="line"><a id="l00866" name="l00866"></a><span class="lineno">  866</span>        <span class="keywordflow">if</span> (!glz::read&lt;detail::kStoredRead&gt;(intent, *stored)) {</div>
+<div class="line"><a id="l00867" name="l00867"></a><span class="lineno">  867</span>            <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> <span class="keyword">const</span> head = <span class="keyword">co_await</span> readHead(person, key);</div>
+<div class="line"><a id="l00868" name="l00868"></a><span class="lineno">  868</span>            std::string <span class="keyword">const</span> kept = head.found &amp;&amp; head.segments &gt; 0 ? head.revision : std::string{};</div>
+<div class="line"><a id="l00869" name="l00869"></a><span class="lineno">  869</span>            <span class="keywordflow">if</span> (!intent.revision.empty() &amp;&amp; intent.revision != kept) {</div>
+<div class="line"><a id="l00870" name="l00870"></a><span class="lineno">  870</span>                <span class="keyword">co_await</span> removeSegments(person, key, intent.revision, intent.segments);</div>
+<div class="line"><a id="l00871" name="l00871"></a><span class="lineno">  871</span>            }</div>
+<div class="line"><a id="l00872" name="l00872"></a><span class="lineno">  872</span>            <span class="keywordflow">if</span> (!intent.previous.empty() &amp;&amp; intent.previous != kept) {</div>
+<div class="line"><a id="l00873" name="l00873"></a><span class="lineno">  873</span>                <span class="keyword">co_await</span> removeSegments(person, key, intent.previous, intent.previousSegments);</div>
+<div class="line"><a id="l00874" name="l00874"></a><span class="lineno">  874</span>            }</div>
+<div class="line"><a id="l00875" name="l00875"></a><span class="lineno">  875</span>        }</div>
+<div class="line"><a id="l00876" name="l00876"></a><span class="lineno">  876</span>        <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(<span class="keyword">co_await</span> _store-&gt;remove(pointKey(person, key, pendingPoint(key))));</div>
+<div class="line"><a id="l00877" name="l00877"></a><span class="lineno">  877</span>    }</div>
+<div class="line"><a id="l00878" name="l00878"></a><span class="lineno">  878</span><span class="comment"></span> </div>
+<div class="line"><a id="l00879" name="l00879"></a><span class="lineno">  879</span><span class="comment">    /// @brief The person&#39;s usage; 0 when the entry is absent or does not read.</span></div>
+<div class="line"><a id="l00880" name="l00880"></a><span class="lineno">  880</span>    ::core::async::Task&lt;std::uint64_t&gt; usage(std::string person) {</div>
+<div class="line"><a id="l00881" name="l00881"></a><span class="lineno">  881</span>        std::optional&lt;std::string&gt; <span class="keyword">const</span> stored = <span class="keyword">co_await</span> _store-&gt;get(usageKey(person));</div>
+<div class="line"><a id="l00882" name="l00882"></a><span class="lineno">  882</span>        detail::StoredStateUsage entry;</div>
+<div class="line"><a id="l00883" name="l00883"></a><span class="lineno">  883</span>        <span class="keywordflow">if</span> (!stored || glz::read&lt;detail::kStoredRead&gt;(entry, *stored)) {</div>
+<div class="line"><a id="l00884" name="l00884"></a><span class="lineno">  884</span>            <span class="keyword">co_return</span> 0;</div>
+<div class="line"><a id="l00885" name="l00885"></a><span class="lineno">  885</span>        }</div>
+<div class="line"><a id="l00886" name="l00886"></a><span class="lineno">  886</span>        <span class="keyword">co_return</span> entry.bytes;</div>
+<div class="line"><a id="l00887" name="l00887"></a><span class="lineno">  887</span>    }</div>
+<div class="line"><a id="l00888" name="l00888"></a><span class="lineno">  888</span><span class="comment"></span> </div>
+<div class="line"><a id="l00889" name="l00889"></a><span class="lineno">  889</span><span class="comment">    /// @brief Writes the person&#39;s usage. A refused write leaves the old total; the document is stored either way.</span></div>
+<div class="line"><a id="l00890" name="l00890"></a><span class="lineno">  890</span>    ::core::async::Task&lt;void&gt; setUsage(std::string person, std::uint64_t bytes) {</div>
+<div class="line"><a id="l00891" name="l00891"></a><span class="lineno">  891</span>        <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(<span class="keyword">co_await</span> _store-&gt;set(usageKey(person), <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>(detail::StoredStateUsage{.bytes = bytes})));</div>
+<div class="line"><a id="l00892" name="l00892"></a><span class="lineno">  892</span>    }</div>
+<div class="line"><a id="l00893" name="l00893"></a><span class="lineno">  893</span><span class="comment"></span> </div>
+<div class="line"><a id="l00894" name="l00894"></a><span class="lineno">  894</span><span class="comment">    /// @brief Stores a whole document under the `expected` rule and the quota, in the order the class describes. The</span></div>
+<div class="line"><a id="l00895" name="l00895"></a><span class="lineno">  895</span><span class="comment">    ///        shared views, kept with no person, count as one more account.</span></div>
+<div class="line"><a id="l00896" name="l00896"></a><span class="lineno">  896</span>    <span class="comment">// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a revision token, then a document, at every call.</span></div>
+<div class="line"><a id="l00897" name="l00897"></a><span class="lineno">  897</span>    ::core::async::Task&lt;table::SaveResult&gt; commit(std::string person, table::TableStateKey key, std::string expected,</div>
+<div class="line"><a id="l00898" name="l00898"></a><span class="lineno">  898</span>                                                  std::string text) {</div>
+<div class="line"><a id="l00899" name="l00899"></a><span class="lineno">  899</span>        <span class="keywordflow">if</span> (<span class="keyword">auto</span> <span class="keyword">const</span> error = glz::validate_json(text)) {</div>
+<div class="line"><a id="l00900" name="l00900"></a><span class="lineno">  900</span>            throw ::morph::model::detail::RequestError{<span class="stringliteral">&quot;a table&#39;s state is JSON text: &quot;</span> +</div>
+<div class="line"><a id="l00901" name="l00901"></a><span class="lineno">  901</span>                                                       glz::format_error(error, text)};</div>
+<div class="line"><a id="l00902" name="l00902"></a><span class="lineno">  902</span>        }</div>
+<div class="line"><a id="l00903" name="l00903"></a><span class="lineno">  903</span>        <span class="keyword">co_await</span> cleanUp(person, key);</div>
+<div class="line"><a id="l00904" name="l00904"></a><span class="lineno">  904</span>        <a class="code hl_enumvalue" href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">Head</a> <span class="keyword">const</span> head = <span class="keyword">co_await</span> readHead(person, key);</div>
+<div class="line"><a id="l00905" name="l00905"></a><span class="lineno">  905</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="../../d2/da3/table__state_8hpp.html#aebd37a02e1cb44084ed2bd65ad35d022">holds</a>(expected, head)) {</div>
+<div class="line"><a id="l00906" name="l00906"></a><span class="lineno">  906</span>            <span class="keyword">co_return</span> table::SaveResult{</div>
+<div class="line"><a id="l00907" name="l00907"></a><span class="lineno">  907</span>                .outcome = table::SaveOutcome::Conflict, .revision = head.revision, .reason = {}};</div>
+<div class="line"><a id="l00908" name="l00908"></a><span class="lineno">  908</span>        }</div>
+<div class="line"><a id="l00909" name="l00909"></a><span class="lineno">  909</span>        <span class="comment">// The shared views, the person &quot;&quot;, are an account of their own under the same quota.</span></div>
+<div class="line"><a id="l00910" name="l00910"></a><span class="lineno">  910</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> counted = _options.maxBytesPerPerson.has_value();</div>
+<div class="line"><a id="l00911" name="l00911"></a><span class="lineno">  911</span>        std::uint64_t <span class="keyword">const</span> replaced = head.found ? head.counted : 0;</div>
+<div class="line"><a id="l00912" name="l00912"></a><span class="lineno">  912</span>        std::uint64_t <span class="keyword">const</span> added = <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>.size();</div>
+<div class="line"><a id="l00913" name="l00913"></a><span class="lineno">  913</span>        std::uint64_t used = 0;</div>
+<div class="line"><a id="l00914" name="l00914"></a><span class="lineno">  914</span>        <span class="keywordflow">if</span> (counted) {</div>
+<div class="line"><a id="l00915" name="l00915"></a><span class="lineno">  915</span>            used = <span class="keyword">co_await</span> usage(person);</div>
+<div class="line"><a id="l00916" name="l00916"></a><span class="lineno">  916</span>            <span class="comment">// used - replaced + added &gt; quota, written so that nothing wraps.</span></div>
+<div class="line"><a id="l00917" name="l00917"></a><span class="lineno">  917</span>            <span class="keywordflow">if</span> (used + added &gt; <span class="keyword">static_cast&lt;</span>std::uint64_t<span class="keyword">&gt;</span>(*_options.maxBytesPerPerson) + replaced) {</div>
+<div class="line"><a id="l00918" name="l00918"></a><span class="lineno">  918</span>                <span class="keyword">co_return</span> table::SaveResult{.outcome = table::SaveOutcome::Refused,</div>
+<div class="line"><a id="l00919" name="l00919"></a><span class="lineno">  919</span>                                            .revision = head.revision,</div>
+<div class="line"><a id="l00920" name="l00920"></a><span class="lineno">  920</span>                                            .reason = <span class="stringliteral">&quot;over the table-state quota&quot;</span>};</div>
+<div class="line"><a id="l00921" name="l00921"></a><span class="lineno">  921</span>            }</div>
+<div class="line"><a id="l00922" name="l00922"></a><span class="lineno">  922</span>        }</div>
+<div class="line"><a id="l00923" name="l00923"></a><span class="lineno">  923</span>        std::string <span class="keyword">const</span> revision = detail::tableStateRevision(head.revision, text);</div>
+<div class="line"><a id="l00924" name="l00924"></a><span class="lineno">  924</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> segmented = <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">text</a>.size() &gt; _options.segmentBytes;</div>
+<div class="line"><a id="l00925" name="l00925"></a><span class="lineno">  925</span>        std::vector&lt;std::string&gt; <span class="keyword">const</span> segments =</div>
+<div class="line"><a id="l00926" name="l00926"></a><span class="lineno">  926</span>            segmented ? detail::segmentText(text, _options.segmentBytes) : std::vector&lt;std::string&gt;{};</div>
+<div class="line"><a id="l00927" name="l00927"></a><span class="lineno">  927</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> replacesSegments = head.found &amp;&amp; head.segments &gt; 0;</div>
+<div class="line"><a id="l00928" name="l00928"></a><span class="lineno">  928</span>        <span class="keywordtype">bool</span> <span class="keyword">const</span> intent = segmented || replacesSegments;</div>
+<div class="line"><a id="l00929" name="l00929"></a><span class="lineno">  929</span>        <span class="keywordflow">if</span> (intent) {</div>
+<div class="line"><a id="l00930" name="l00930"></a><span class="lineno">  930</span>            <span class="keyword">co_await</span> setOrThrow(</div>
+<div class="line"><a id="l00931" name="l00931"></a><span class="lineno">  931</span>                pointKey(person, key, pendingPoint(key)),</div>
+<div class="line"><a id="l00932" name="l00932"></a><span class="lineno">  932</span>                <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>(<a class="code hl_struct" href="../../d5/ddd/structmorph_1_1ui_1_1detail_1_1StoredStateIntent.html">detail::StoredStateIntent</a>{.revision = revision,</div>
+<div class="line"><a id="l00933" name="l00933"></a><span class="lineno">  933</span>                                                .segments = segments.size(),</div>
+<div class="line"><a id="l00934" name="l00934"></a><span class="lineno">  934</span>                                                .previous = replacesSegments ? head.revision : std::string{},</div>
+<div class="line"><a id="l00935" name="l00935"></a><span class="lineno">  935</span>                                                .previousSegments = replacesSegments ? head.segments : 0}));</div>
+<div class="line"><a id="l00936" name="l00936"></a><span class="lineno">  936</span>        }</div>
+<div class="line"><a id="l00937" name="l00937"></a><span class="lineno">  937</span>        <span class="keywordflow">for</span> (std::size_t index = 0; index &lt; segments.size(); ++index) {</div>
+<div class="line"><a id="l00938" name="l00938"></a><span class="lineno">  938</span>            <span class="comment">// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): index &lt; segments.size() by the loop</span></div>
+<div class="line"><a id="l00939" name="l00939"></a><span class="lineno">  939</span>            <span class="keyword">co_await</span> setOrThrow(pointKey(person, key, segmentPoint(key, revision, index)), segments[index]);</div>
+<div class="line"><a id="l00940" name="l00940"></a><span class="lineno">  940</span>        }</div>
+<div class="line"><a id="l00941" name="l00941"></a><span class="lineno">  941</span>        <a class="code hl_struct" href="../../dc/d36/structmorph_1_1ui_1_1detail_1_1StoredStateHead.html">detail::StoredStateHead</a> entry{.key = key, .revision = revision, .document = {}, .segments = {}, .bytes = {}};</div>
+<div class="line"><a id="l00942" name="l00942"></a><span class="lineno">  942</span>        <span class="keywordflow">if</span> (segmented) {</div>
+<div class="line"><a id="l00943" name="l00943"></a><span class="lineno">  943</span>            entry.segments = segments.size();</div>
+<div class="line"><a id="l00944" name="l00944"></a><span class="lineno">  944</span>            entry.bytes = added;</div>
+<div class="line"><a id="l00945" name="l00945"></a><span class="lineno">  945</span>        } <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00946" name="l00946"></a><span class="lineno">  946</span>            entry.document = glz::raw_json{<a class="code hl_function" href="../../d8/d11/view_8hpp.html#aad8adfeaad75b31095ad25cdff3b0888">text</a>};</div>
+<div class="line"><a id="l00947" name="l00947"></a><span class="lineno">  947</span>            entry.bytes = added;  <span class="comment">// the text&#39;s own length: reading the document back drops surrounding whitespace</span></div>
+<div class="line"><a id="l00948" name="l00948"></a><span class="lineno">  948</span>        }</div>
+<div class="line"><a id="l00949" name="l00949"></a><span class="lineno">  949</span>        <span class="keyword">co_await</span> setOrThrow(pointKey(person, key, key.part), <a class="code hl_function" href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">write</a>(entry));</div>
+<div class="line"><a id="l00950" name="l00950"></a><span class="lineno">  950</span>        <span class="keywordflow">if</span> (replacesSegments) {</div>
+<div class="line"><a id="l00951" name="l00951"></a><span class="lineno">  951</span>            <span class="keyword">co_await</span> removeSegments(person, key, head.revision, head.segments);</div>
+<div class="line"><a id="l00952" name="l00952"></a><span class="lineno">  952</span>        }</div>
+<div class="line"><a id="l00953" name="l00953"></a><span class="lineno">  953</span>        <span class="keywordflow">if</span> (intent) {</div>
+<div class="line"><a id="l00954" name="l00954"></a><span class="lineno">  954</span>            <span class="keyword">static_cast&lt;</span><span class="keywordtype">void</span><span class="keyword">&gt;</span>(<span class="keyword">co_await</span> _store-&gt;remove(pointKey(person, key, pendingPoint(key))));</div>
+<div class="line"><a id="l00955" name="l00955"></a><span class="lineno">  955</span>        }</div>
+<div class="line"><a id="l00956" name="l00956"></a><span class="lineno">  956</span>        <span class="keywordflow">if</span> (counted) {</div>
+<div class="line"><a id="l00957" name="l00957"></a><span class="lineno">  957</span>            <span class="comment">// A usage below the replaced size undercounts (a quota set over existing states, two instances racing, a</span></div>
+<div class="line"><a id="l00958" name="l00958"></a><span class="lineno">  958</span>            <span class="comment">// refused usage write): what remains of it is counted as nothing rather than wrapping.</span></div>
+<div class="line"><a id="l00959" name="l00959"></a><span class="lineno">  959</span>            <span class="keyword">co_await</span> setUsage(person, (used &gt; replaced ? used - replaced : 0) + added);</div>
+<div class="line"><a id="l00960" name="l00960"></a><span class="lineno">  960</span>        }</div>
+<div class="line"><a id="l00961" name="l00961"></a><span class="lineno">  961</span>        <span class="keyword">co_return</span> table::SaveResult{.outcome = table::SaveOutcome::Saved, .revision = revision, .reason = {}};</div>
+<div class="line"><a id="l00962" name="l00962"></a><span class="lineno">  962</span>    }</div>
+<div class="line"><a id="l00963" name="l00963"></a><span class="lineno">  963</span> </div>
+<div class="line"><a id="l00964" name="l00964"></a><span class="lineno">  964</span>    std::shared_ptr&lt;IPreferencesStore&gt; _store;</div>
+<div class="line"><a id="l00965" name="l00965"></a><span class="lineno">  965</span>    <a class="code hl_struct" href="../../d9/d06/structmorph_1_1ui_1_1TableStateOptions.html">TableStateOptions</a> _options;</div>
+<div class="line"><a id="l00966" name="l00966"></a><span class="lineno">  966</span>    std::shared_ptr&lt;detail::TableStateShared&gt; _shared;</div>
+<div class="line"><a id="l00967" name="l00967"></a><span class="lineno">  967</span>};</div>
 </div>
-<div class="line"><a id="l00966" name="l00966"></a><span class="lineno">  966</span> </div>
-<div class="line"><a id="l00967" name="l00967"></a><span class="lineno">  967</span>}  <span class="comment">// namespace morph::ui</span></div>
-<div class="line"><a id="l00968" name="l00968"></a><span class="lineno">  968</span><span class="comment"></span> </div>
-<div class="line"><a id="l00969" name="l00969"></a><span class="lineno">  969</span><span class="comment">/// @cond detail</span></div>
-<div class="line"><a id="l00970" name="l00970"></a><span class="lineno">  970</span><span class="comment">// The traits the registration macros write, without their static-init registrars: registerTableState registers.</span></div>
-<div class="line"><a id="l00971" name="l00971"></a><span class="lineno">  971</span><span class="comment">// NOLINTBEGIN(misc-const-correctness): inside the macros&#39; codec bodies.</span></div>
-<div class="line"><a id="l00972" name="l00972"></a><span class="lineno">  972</span>BRIDGE_DETAIL_MODEL_TRAITS_ONLY_BODY(<a class="code hl_class" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html">morph::ui::TableStateModel</a>, <span class="stringliteral">&quot;morph.tableState&quot;</span>)</div>
-<div class="line"><a id="l00973" name="l00973"></a><span class="lineno">  973</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStateLoad,</div>
-<div class="line"><a id="l00974" name="l00974"></a><span class="lineno">  974</span>                                      morph::ui::TableStateLoaded, <span class="stringliteral">&quot;load&quot;</span>, ::morph::model::Loggable::No)</div>
-<div class="line"><a id="l00975" name="l00975"></a><span class="lineno">  975</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStateRead,</div>
-<div class="line"><a id="l00976" name="l00976"></a><span class="lineno">  976</span>                                      morph::ui::TableStateChunk, <span class="stringliteral">&quot;read&quot;</span>, ::morph::model::Loggable::No)</div>
-<div class="line"><a id="l00977" name="l00977"></a><span class="lineno">  977</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStateSave,</div>
-<div class="line"><a id="l00978" name="l00978"></a><span class="lineno">  978</span>                                      morph::ui::TableStateSaved, <span class="stringliteral">&quot;save&quot;</span>, ::morph::model::Loggable::No)</div>
-<div class="line"><a id="l00979" name="l00979"></a><span class="lineno">  979</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStateRemove,</div>
-<div class="line"><a id="l00980" name="l00980"></a><span class="lineno">  980</span>                                      morph::ui::TableStateRemoved, <span class="stringliteral">&quot;remove&quot;</span>, ::morph::model::Loggable::No)</div>
-<div class="line"><a id="l00981" name="l00981"></a><span class="lineno">  981</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStatePublish,</div>
-<div class="line"><a id="l00982" name="l00982"></a><span class="lineno">  982</span>                                      morph::ui::TableStateSaved, <span class="stringliteral">&quot;publish&quot;</span>, ::morph::model::Loggable::No)</div>
-<div class="line"><a id="l00983" name="l00983"></a><span class="lineno">  983</span><span class="comment">// NOLINTEND(misc-const-correctness)</span><span class="comment"></span></div>
-<div class="line"><a id="l00984" name="l00984"></a><span class="lineno">  984</span><span class="comment">/// @endcond</span></div>
-<div class="line"><a id="l00985" name="l00985"></a><span class="lineno">  985</span> </div>
-<div class="line"><a id="l00986" name="l00986"></a><span class="lineno">  986</span>namespace morph::ui {</div>
-<div class="line"><a id="l00987" name="l00987"></a><span class="lineno">  987</span><span class="comment"></span> </div>
-<div class="line"><a id="l00988" name="l00988"></a><span class="lineno">  988</span><span class="comment">/// @brief Registers the table-state model and its five actions, with a factory that gives every instance @p store.</span></div>
-<div class="line"><a id="l00989" name="l00989"></a><span class="lineno">  989</span><span class="comment">///</span></div>
-<div class="line"><a id="l00990" name="l00990"></a><span class="lineno">  990</span><span class="comment">/// Nothing registers it at static initialisation: a server that offers table state calls this once, before it serves,</span></div>
-<div class="line"><a id="l00991" name="l00991"></a><span class="lineno">  991</span><span class="comment">/// with the dispatcher and registry its `RemoteServer` uses. A deployment&#39;s authoriser then admits</span></div>
-<div class="line"><a id="l00992" name="l00992"></a><span class="lineno">  992</span><span class="comment">/// `morph.tableState` and its actions `load`, `read`, `save` and `remove` for every signed-in principal; the model</span></div>
-<div class="line"><a id="l00993" name="l00993"></a><span class="lineno">  993</span><span class="comment">/// keeps each person to their own entries. `publish` writes the views shared with everyone, so the authoriser admits</span></div>
-<div class="line"><a id="l00994" name="l00994"></a><span class="lineno">  994</span><span class="comment">/// it for those who may publish.</span></div>
-<div class="line"><a id="l00995" name="l00995"></a><span class="lineno">  995</span><span class="comment">///</span></div>
-<div class="line"><a id="l00996" name="l00996"></a><span class="lineno">  996</span><span class="comment">/// The actions declare no effects: what they change is no record a screen shows, and a mounted table reads its state</span></div>
-<div class="line"><a id="l00997" name="l00997"></a><span class="lineno">  997</span><span class="comment">/// when it mounts, not as it changes elsewhere.</span></div>
-<div class="line"><a id="l00998" name="l00998"></a><span class="lineno">  998</span><span class="comment">///</span></div>
-<div class="line"><a id="l00999" name="l00999"></a><span class="lineno">  999</span><span class="comment">/// Every instance it makes shares one set of per-key locks, so two writes of one key on this server run one after</span></div>
-<div class="line"><a id="l01000" name="l01000"></a><span class="lineno"> 1000</span><span class="comment">/// the other and the last wins whole; and one set of uploads in parts, at most `kMaxTableStateUploads` per person.</span></div>
-<div class="line"><a id="l01001" name="l01001"></a><span class="lineno"> 1001</span><span class="comment">/// Servers share nothing, and a preferences store has no conditional write, so two saves of one key that reach two</span></div>
-<div class="line"><a id="l01002" name="l01002"></a><span class="lineno"> 1002</span><span class="comment">/// servers in the same moment can interleave. Two saves of one person&#39;s different keys can both pass the quota: each</span></div>
-<div class="line"><a id="l01003" name="l01003"></a><span class="lineno"> 1003</span><span class="comment">/// such race can leave one document uncounted, so the quota is overshot by one document per race.</span></div>
-<div class="line"><a id="l01004" name="l01004"></a><span class="lineno"> 1004</span><span class="comment">/// @param store      Where states are kept: the application&#39;s preferences store.</span></div>
-<div class="line"><a id="l01005" name="l01005"></a><span class="lineno"> 1005</span><span class="comment">/// @param dispatcher The server&#39;s action dispatcher.</span></div>
-<div class="line"><a id="l01006" name="l01006"></a><span class="lineno"> 1006</span><span class="comment">/// @param registry   The server&#39;s model registry.</span></div>
-<div class="line"><a id="l01007" name="l01007"></a><span class="lineno"> 1007</span><span class="comment">/// @param options    The bounds and the quota.</span></div>
-<div class="line"><a id="l01008" name="l01008"></a><span class="lineno"><a class="line" href="../../d1/d9c/table__state__model_8hpp.html#ad7a13252932003dbcc0c1a921c224489"> 1008</a></span>MORPH_API <span class="keywordtype">void</span> <a class="code hl_function" href="../../d1/d9c/table__state__model_8hpp.html#ad7a13252932003dbcc0c1a921c224489">registerTableState</a>(std::shared_ptr&lt;IPreferencesStore&gt; store,</div>
-<div class="line"><a id="l01009" name="l01009"></a><span class="lineno"> 1009</span>                                  model::detail::ActionDispatcher&amp; dispatcher,</div>
-<div class="line"><a id="l01010" name="l01010"></a><span class="lineno"> 1010</span>                                  model::detail::ModelRegistryFactory&amp; registry, <a class="code hl_struct" href="../../d9/d06/structmorph_1_1ui_1_1TableStateOptions.html">TableStateOptions</a> options = {});</div>
-<div class="line"><a id="l01011" name="l01011"></a><span class="lineno"> 1011</span> </div>
-<div class="line"><a id="l01012" name="l01012"></a><span class="lineno"> 1012</span>}  <span class="comment">// namespace morph::ui</span></div>
-<div class="ttc" id="aauthor_8hpp_html_a0296dd157869e973729e6a091fab59a4"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">morph::ui::author::text</a></div><div class="ttdeci">Node text(TextOptions const &amp;options)</div><div class="ttdoc">A text node.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l03716">author.hpp:3716</a></div></div>
+<div class="line"><a id="l00968" name="l00968"></a><span class="lineno">  968</span> </div>
+<div class="line"><a id="l00969" name="l00969"></a><span class="lineno">  969</span>}  <span class="comment">// namespace morph::ui</span></div>
+<div class="line"><a id="l00970" name="l00970"></a><span class="lineno">  970</span><span class="comment"></span> </div>
+<div class="line"><a id="l00971" name="l00971"></a><span class="lineno">  971</span><span class="comment">/// @cond detail</span></div>
+<div class="line"><a id="l00972" name="l00972"></a><span class="lineno">  972</span><span class="comment">// The traits the registration macros write, without their static-init registrars: registerTableState registers.</span></div>
+<div class="line"><a id="l00973" name="l00973"></a><span class="lineno">  973</span><span class="comment">// NOLINTBEGIN(misc-const-correctness): inside the macros&#39; codec bodies.</span></div>
+<div class="line"><a id="l00974" name="l00974"></a><span class="lineno">  974</span>BRIDGE_DETAIL_MODEL_TRAITS_ONLY_BODY(<a class="code hl_class" href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html">morph::ui::TableStateModel</a>, <span class="stringliteral">&quot;morph.tableState&quot;</span>)</div>
+<div class="line"><a id="l00975" name="l00975"></a><span class="lineno">  975</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStateLoad,</div>
+<div class="line"><a id="l00976" name="l00976"></a><span class="lineno">  976</span>                                      morph::ui::TableStateLoaded, <span class="stringliteral">&quot;load&quot;</span>, ::morph::model::Loggable::No)</div>
+<div class="line"><a id="l00977" name="l00977"></a><span class="lineno">  977</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStateRead,</div>
+<div class="line"><a id="l00978" name="l00978"></a><span class="lineno">  978</span>                                      morph::ui::TableStateChunk, <span class="stringliteral">&quot;read&quot;</span>, ::morph::model::Loggable::No)</div>
+<div class="line"><a id="l00979" name="l00979"></a><span class="lineno">  979</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStateSave,</div>
+<div class="line"><a id="l00980" name="l00980"></a><span class="lineno">  980</span>                                      morph::ui::TableStateSaved, <span class="stringliteral">&quot;save&quot;</span>, ::morph::model::Loggable::No)</div>
+<div class="line"><a id="l00981" name="l00981"></a><span class="lineno">  981</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStateRemove,</div>
+<div class="line"><a id="l00982" name="l00982"></a><span class="lineno">  982</span>                                      morph::ui::TableStateRemoved, <span class="stringliteral">&quot;remove&quot;</span>, ::morph::model::Loggable::No)</div>
+<div class="line"><a id="l00983" name="l00983"></a><span class="lineno">  983</span>BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(morph::ui::TableStateModel, morph::ui::TableStatePublish,</div>
+<div class="line"><a id="l00984" name="l00984"></a><span class="lineno">  984</span>                                      morph::ui::TableStateSaved, <span class="stringliteral">&quot;publish&quot;</span>, ::morph::model::Loggable::No)</div>
+<div class="line"><a id="l00985" name="l00985"></a><span class="lineno">  985</span><span class="comment">// NOLINTEND(misc-const-correctness)</span><span class="comment"></span></div>
+<div class="line"><a id="l00986" name="l00986"></a><span class="lineno">  986</span><span class="comment">/// @endcond</span></div>
+<div class="line"><a id="l00987" name="l00987"></a><span class="lineno">  987</span> </div>
+<div class="line"><a id="l00988" name="l00988"></a><span class="lineno">  988</span>namespace morph::ui {</div>
+<div class="line"><a id="l00989" name="l00989"></a><span class="lineno">  989</span><span class="comment"></span> </div>
+<div class="line"><a id="l00990" name="l00990"></a><span class="lineno">  990</span><span class="comment">/// @brief Registers the table-state model and its five actions, with a factory that gives every instance @p store.</span></div>
+<div class="line"><a id="l00991" name="l00991"></a><span class="lineno">  991</span><span class="comment">///</span></div>
+<div class="line"><a id="l00992" name="l00992"></a><span class="lineno">  992</span><span class="comment">/// Nothing registers it at static initialisation: a server that offers table state calls this once, before it serves,</span></div>
+<div class="line"><a id="l00993" name="l00993"></a><span class="lineno">  993</span><span class="comment">/// with the dispatcher and registry its `RemoteServer` uses. A deployment&#39;s authoriser then admits</span></div>
+<div class="line"><a id="l00994" name="l00994"></a><span class="lineno">  994</span><span class="comment">/// `morph.tableState` and its actions `load`, `read`, `save` and `remove` for every signed-in principal; the model</span></div>
+<div class="line"><a id="l00995" name="l00995"></a><span class="lineno">  995</span><span class="comment">/// keeps each person to their own entries. `publish` writes the views shared with everyone, so the authoriser admits</span></div>
+<div class="line"><a id="l00996" name="l00996"></a><span class="lineno">  996</span><span class="comment">/// it for those who may publish.</span></div>
+<div class="line"><a id="l00997" name="l00997"></a><span class="lineno">  997</span><span class="comment">///</span></div>
+<div class="line"><a id="l00998" name="l00998"></a><span class="lineno">  998</span><span class="comment">/// The actions declare no effects: what they change is no record a screen shows, and a mounted table reads its state</span></div>
+<div class="line"><a id="l00999" name="l00999"></a><span class="lineno">  999</span><span class="comment">/// when it mounts, not as it changes elsewhere.</span></div>
+<div class="line"><a id="l01000" name="l01000"></a><span class="lineno"> 1000</span><span class="comment">///</span></div>
+<div class="line"><a id="l01001" name="l01001"></a><span class="lineno"> 1001</span><span class="comment">/// Every instance it makes shares one set of per-key locks, so two writes of one key on this server run one after</span></div>
+<div class="line"><a id="l01002" name="l01002"></a><span class="lineno"> 1002</span><span class="comment">/// the other and the last wins whole; and one set of uploads in parts, at most `kMaxTableStateUploads` per person.</span></div>
+<div class="line"><a id="l01003" name="l01003"></a><span class="lineno"> 1003</span><span class="comment">/// Servers share nothing, and a preferences store has no conditional write, so two saves of one key that reach two</span></div>
+<div class="line"><a id="l01004" name="l01004"></a><span class="lineno"> 1004</span><span class="comment">/// servers in the same moment can interleave. Two saves of one person&#39;s different keys can both pass the quota: each</span></div>
+<div class="line"><a id="l01005" name="l01005"></a><span class="lineno"> 1005</span><span class="comment">/// such race can leave one document uncounted, so the quota is overshot by one document per race.</span></div>
+<div class="line"><a id="l01006" name="l01006"></a><span class="lineno"> 1006</span><span class="comment">/// @param store      Where states are kept: the application&#39;s preferences store.</span></div>
+<div class="line"><a id="l01007" name="l01007"></a><span class="lineno"> 1007</span><span class="comment">/// @param dispatcher The server&#39;s action dispatcher.</span></div>
+<div class="line"><a id="l01008" name="l01008"></a><span class="lineno"> 1008</span><span class="comment">/// @param registry   The server&#39;s model registry.</span></div>
+<div class="line"><a id="l01009" name="l01009"></a><span class="lineno"> 1009</span><span class="comment">/// @param options    The bounds and the quota.</span></div>
+<div class="line"><a id="l01010" name="l01010"></a><span class="lineno"><a class="line" href="../../d1/d9c/table__state__model_8hpp.html#ad7a13252932003dbcc0c1a921c224489"> 1010</a></span>MORPH_API <span class="keywordtype">void</span> <a class="code hl_function" href="../../d1/d9c/table__state__model_8hpp.html#ad7a13252932003dbcc0c1a921c224489">registerTableState</a>(std::shared_ptr&lt;IPreferencesStore&gt; store,</div>
+<div class="line"><a id="l01011" name="l01011"></a><span class="lineno"> 1011</span>                                  model::detail::ActionDispatcher&amp; dispatcher,</div>
+<div class="line"><a id="l01012" name="l01012"></a><span class="lineno"> 1012</span>                                  model::detail::ModelRegistryFactory&amp; registry, <a class="code hl_struct" href="../../d9/d06/structmorph_1_1ui_1_1TableStateOptions.html">TableStateOptions</a> options = {});</div>
+<div class="line"><a id="l01013" name="l01013"></a><span class="lineno"> 1013</span> </div>
+<div class="line"><a id="l01014" name="l01014"></a><span class="lineno"> 1014</span>}  <span class="comment">// namespace morph::ui</span></div>
+<div class="ttc" id="aauthor_8hpp_html_a0296dd157869e973729e6a091fab59a4"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a0296dd157869e973729e6a091fab59a4">morph::ui::author::text</a></div><div class="ttdeci">Node text(TextOptions const &amp;options)</div><div class="ttdoc">A text node.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l03722">author.hpp:3722</a></div></div>
 <div class="ttc" id="aclassmorph_1_1ui_1_1TableStateModel_html"><div class="ttname"><a href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html">morph::ui::TableStateModel</a></div><div class="ttdoc">The server&#39;s table-state model: keeps each person&#39;s table states in the application&#39;s preferences sto...</div><div class="ttdef"><b>Definition</b> <a href="#l00420">table_state_model.hpp:420</a></div></div>
 <div class="ttc" id="aclassmorph_1_1ui_1_1TableStateModel_html_a08ef37d28c5a4171128b9b9667408c1a"><div class="ttname"><a href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a08ef37d28c5a4171128b9b9667408c1a">morph::ui::TableStateModel::execute</a></div><div class="ttdeci">::core::async::Task&lt; TableStateLoaded &gt; execute(TableStateLoad request)</div><div class="ttdoc">Reads the heads of the caller&#39;s documents.</div><div class="ttdef"><b>Definition</b> <a href="#l00440">table_state_model.hpp:440</a></div></div>
 <div class="ttc" id="aclassmorph_1_1ui_1_1TableStateModel_html_a2a13d1d3077f465b68b55e9d59739d6d"><div class="ttname"><a href="../../d1/d89/classmorph_1_1ui_1_1TableStateModel.html#a2a13d1d3077f465b68b55e9d59739d6d">morph::ui::TableStateModel::execute</a></div><div class="ttdeci">::core::async::Task&lt; TableStateChunk &gt; execute(TableStateRead request)</div><div class="ttdoc">Reads more of the caller&#39;s document.</div><div class="ttdef"><b>Definition</b> <a href="#l00482">table_state_model.hpp:482</a></div></div>
@@ -1211,7 +1213,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d9c/table__
 <div class="ttc" id="aclassmorph_1_1ui_1_1detail_1_1TableStateLocks_html"><div class="ttname"><a href="../../d8/d0e/classmorph_1_1ui_1_1detail_1_1TableStateLocks.html">morph::ui::detail::TableStateLocks</a></div><div class="ttdoc">A lock per name for coroutines: one holder at a time, the others waiting their turn in order and resu...</div><div class="ttdef"><b>Definition</b> <a href="#l00279">table_state_model.hpp:279</a></div></div>
 <div class="ttc" id="aclassmorph_1_1ui_1_1detail_1_1TableStateLocks_html_a26d562e970df557d5b5f53534a2e96cc"><div class="ttname"><a href="../../d8/d0e/classmorph_1_1ui_1_1detail_1_1TableStateLocks.html#a26d562e970df557d5b5f53534a2e96cc">morph::ui::detail::TableStateLocks::lock</a></div><div class="ttdeci">Acquire lock(std::string name)</div><div class="ttdoc">Waits for the lock of name.</div><div class="ttdef"><b>Definition</b> <a href="#l00345">table_state_model.hpp:345</a></div></div>
 <div class="ttc" id="adate__pattern_8hpp_html_a9724ae9077017cb7edc025ed9c946ac3"><div class="ttname"><a href="../../d3/d89/date__pattern_8hpp.html#a9724ae9077017cb7edc025ed9c946ac3">morph::ui::detail::dates::offset</a></div><div class="ttdeci">std::optional&lt; int &gt; offset(std::string_view text, std::size_t &amp;cursor)</div><div class="ttdoc">Reads xxx out of text cursor cursor: a sign, two hour digits, : and two minute digits.</div><div class="ttdef"><b>Definition</b> <a href="../../d3/d89/date__pattern_8hpp_source.html#l00175">date_pattern.hpp:175</a></div></div>
-<div class="ttc" id="ainterpreter_8hpp_html_ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe"><div class="ttname"><a href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">morph::ui::PrincipalPlacement::Head</a></div><div class="ttdeci">@ Head</div><div class="ttdoc">In the top bar, at its trailing end.</div><div class="ttdef"><b>Definition</b> <a href="../../db/d42/interpreter_8hpp_source.html#l02873">interpreter.hpp:2873</a></div></div>
+<div class="ttc" id="ainterpreter_8hpp_html_ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe"><div class="ttname"><a href="../../db/d42/interpreter_8hpp.html#ad1f86635e63aa55142345f7729ffd972a98921133d10fbdb0fb6dbb7b2648befe">morph::ui::PrincipalPlacement::Head</a></div><div class="ttdeci">@ Head</div><div class="ttdoc">In the top bar, at its trailing end.</div><div class="ttdef"><b>Definition</b> <a href="../../db/d42/interpreter_8hpp_source.html#l02884">interpreter.hpp:2884</a></div></div>
 <div class="ttc" id="ajson__write_8hpp_html_a17c0b1e3e823b18a87bf9b23c271de87"><div class="ttname"><a href="../../db/de6/json__write_8hpp.html#a17c0b1e3e823b18a87bf9b23c271de87">morph::json::write</a></div><div class="ttdeci">std::expected&lt; std::string, glz::error_ctx &gt; write(T const &amp;value)</div><div class="ttdoc">value as JSON text, with every control byte inside a string escaped.</div><div class="ttdef"><b>Definition</b> <a href="../../db/de6/json__write_8hpp_source.html#l00035">json_write.hpp:35</a></div></div>
 <div class="ttc" id="apreferences_8hpp_html"><div class="ttname"><a href="../../df/d07/preferences_8hpp.html">preferences.hpp</a></div><div class="ttdoc">Per-person storage of customization choices (spec 5 §12b, spec 6 §8): the IPreferencesStore seam,...</div></div>
 <div class="ttc" id="astate__store_8hpp_html"><div class="ttname"><a href="../../d5/d36/state__store_8hpp.html">state_store.hpp</a></div><div class="ttdoc">A table&#39;s persisted state: the store interface, the memory store, and the state document.</div></div>

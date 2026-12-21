@@ -225,7 +225,7 @@ Public Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>One head per key, in order. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>for more than <span class="tt"><a class="el" href="../../d1/d9c/table__state__model_8hpp.html#a448c6e7a15c3a83f0d6c64c6a0517a0c" title="The most keys one load may name.">kMaxTableStateKeys</a></span> keys. </td></tr>
+    <tr><td class="paramname">model::detail::RequestError</td><td>for more than <span class="tt"><a class="el" href="../../d1/d9c/table__state__model_8hpp.html#a448c6e7a15c3a83f0d6c64c6a0517a0c" title="The most keys one load may name.">kMaxTableStateKeys</a></span> keys. </td></tr>
   </table>
   </dd>
 </dl>
@@ -339,7 +339,7 @@ Public Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>Whether a document was stored. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>for the <span class="tt">shared</span> part, which only <span class="tt">publish</span> writes. </td></tr>
+    <tr><td class="paramname">model::detail::RequestError</td><td>for the <span class="tt">shared</span> part, which only <span class="tt">publish</span> writes. </td></tr>
   </table>
   </dd>
 </dl>
@@ -381,7 +381,7 @@ Public Member Functions</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">Saved</span> with the new revision; <span class="tt">Conflict</span> with the current one when <span class="tt">expected</span> does not hold; <span class="tt">Refused</span> for a default, which the shared views do not have, an operation that does not apply, or a stored document that does not read. </dd></dl>
 <dl class="exception"><dt>Exceptions</dt><dd>
   <table class="exception">
-    <tr><td class="paramname">std::invalid_argument</td><td>for a key of another part or an operation that does not read; std::runtime_error for a caller with no verified person. </td></tr>
+    <tr><td class="paramname">model::detail::RequestError</td><td>for a key of another part, an operation that does not read, or a caller with no verified person. </td></tr>
   </table>
   </dd>
 </dl>

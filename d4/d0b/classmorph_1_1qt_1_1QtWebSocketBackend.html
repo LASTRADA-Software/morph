@@ -436,7 +436,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with <span class="tt">Negotiated</span> if the server accepted <span class="tt">kProtocolVersion</span>, or <span class="tt">LegacyPeer</span> if it does not understand <span class="tt">"hello"</span>; rejected with a <span class="tt">std::runtime_error</span> if the server rejects the version or the socket is not connected, and with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to in-flight Completions when a transport drops mid-call (e.g. a Qt WebSocket disconnect)....">backend::DisconnectedError</a></span> if it drops before the reply. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with <span class="tt">Negotiated</span> if the server accepted <span class="tt">kProtocolVersion</span>, or <span class="tt">LegacyPeer</span> if it does not understand <span class="tt">"hello"</span>; rejected with a <span class="tt">std::runtime_error</span> if the server rejects the version or the socket is not connected, and with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span> if it drops before the reply. </dd></dl>
 
 </div>
 </div>
@@ -527,7 +527,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 <td class="markdownTableBodyNone">non-empty  </td><td class="markdownTableBodyNone">non-zero  </td><td class="markdownTableBodyNone"><span class="tt">attach</span>, naming <span class="tt">current</span>  </td></tr>
 </table>
 <p>Each carries a fresh <span class="tt">callId</span> from the counter <span class="tt"><a class="el" href="#a374300e019ee7e66a133f35c60dd8c74" title="Sends an execute message and returns a Completion that resolves on reply.">execute()</a></span> uses and the installed session; <span class="tt">request.contextKey</span> rides on every shape, since the server constructs the holder itself and the key is the only channel by which the instance's identity (and so its action log) reaches it.</p>
-<p>A <b>private</b> registration issued before the socket has finished connecting is queued rather than failed: exactly the ordering a single-threaded WASM client must use, since it can never wait for the connection to settle. The queued request is sent — with a call-id assigned at that point — the moment <span class="tt">connected</span> fires next, first connect included, in FIFO order. If the backend is torn down first, <span class="tt"><a class="el" href="#aaeeb1552d6d0d5601f9457d5bd3494cf" title="Rejects every in-flight request&#39;s Completion with exc — executes, binds (queued ones included),...">cancelPending</a></span> rejects each queued entry exactly once. Once a first open has been refused and <span class="tt">retryFirstConnect</span> is off, no connect is coming: a private bind then rejects at once with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to in-flight Completions when a transport drops mid-call (e.g. a Qt WebSocket disconnect)....">backend::DisconnectedError</a></span>. A keyed bind on a disconnected socket rejects immediately instead: it may re-point a live instance, and replaying that against a later connection would attach from a <span class="tt">current</span> that connection never issued.</p>
+<p>A <b>private</b> registration issued before the socket has finished connecting is queued rather than failed: exactly the ordering a single-threaded WASM client must use, since it can never wait for the connection to settle. The queued request is sent — with a call-id assigned at that point — the moment <span class="tt">connected</span> fires next, first connect included, in FIFO order. If the backend is torn down first, <span class="tt"><a class="el" href="#aaeeb1552d6d0d5601f9457d5bd3494cf" title="Rejects every in-flight request&#39;s Completion with exc — executes, binds (queued ones included),...">cancelPending</a></span> rejects each queued entry exactly once. Once a first open has been refused and <span class="tt">retryFirstConnect</span> is off, no connect is coming: a private bind then rejects at once with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span>. A keyed bind on a disconnected socket rejects immediately instead: it may re-point a live instance, and replaying that against a later connection would attach from a <span class="tt">current</span> that connection never issued.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">request</td><td>Owning bind request; moved from. <span class="tt">request.factory</span> is unused — the server instantiates the model from <span class="tt">request.typeId</span>. </td></tr>
@@ -704,7 +704,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with the canonical key strings of the live shared instances, or rejected with the server's error, a decode failure, or <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to in-flight Completions when a transport drops mid-call (e.g. a Qt WebSocket disconnect)....">backend::DisconnectedError</a></span>. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with the canonical key strings of the live shared instances, or rejected with the server's error, a decode failure, or <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span>. </dd></dl>
 
 </div>
 </div>
@@ -743,7 +743,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with the reply envelope, <span class="tt">ok</span> or <span class="tt">err</span>; rejected with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to in-flight Completions when a transport drops mid-call (e.g. a Qt WebSocket disconnect)....">backend::DisconnectedError</a></span> when the connection drops before the reply or the request is cancelled. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>A <span class="tt">Completion</span> resolved with the reply envelope, <span class="tt">ok</span> or <span class="tt">err</span>; rejected with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span> when the connection drops before the reply or the request is cancelled. </dd></dl>
 
 <p>Implements <a class="el" href="../../d8/df0/classmorph_1_1backend_1_1IEnvelopeTransport.html#a8673dbca04999ea369b2276f1bbda1d5">morph::backend::IEnvelopeTransport</a>.</p>
 
@@ -826,7 +826,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>Completion resolved asynchronously when the server reply arrives. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Completion resolved asynchronously when the server reply arrives; rejected with <span class="tt"><a class="el" href="../../d3/d73/structmorph_1_1backend_1_1DisconnectedError.html" title="Thrown to a Completion when its transport is not connected or drops mid-call (e.g....">backend::DisconnectedError</a></span> when the socket is not connected, so nothing was sent, and with <span class="tt"><a class="el" href="../../d9/d64/structmorph_1_1backend_1_1DisconnectedAfterSendError.html" title="Thrown to a call that was already sent when its transport dropped before the reply arrived: the serve...">backend::DisconnectedAfterSendError</a></span> when it drops, or the backend is destroyed, after the call was sent and before its reply. </dd></dl>
 
 </div>
 </div>
@@ -855,7 +855,7 @@ IEnvelopeTransport &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IE
 
 <p>No-op — this backend holds no local model objects. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00351">351</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html#l00355">355</a> of file <a class="el" href="../../d8/dc3/qt__websocket__backend_8hpp_source.html">qt_websocket_backend.hpp</a>.</p>
 
 </div>
 </div>

@@ -164,7 +164,9 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:aef597b0ad4517f5b83fe2c23512339dc" id="r_aef597b0ad4517f5b83fe2c23512339dc"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="#a1259864a49db9a2e21bae09aefbc75ff">RtScope</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aef597b0ad4517f5b83fe2c23512339dc">parent</a></td></tr>
 <tr class="memdesc:aef597b0ad4517f5b83fe2c23512339dc"><td class="mdescLeft">&#160;</td><td class="mdescRight">The enclosing scope.  <br /></td></tr>
 <tr class="memitem:a3b539d1bfcc61440b61b89a707531c11" id="r_a3b539d1bfcc61440b61b89a707531c11"><td class="memItemLeft">std::vector&lt; <a class="el" href="#a1259864a49db9a2e21bae09aefbc75ff">RtScope</a> * &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a3b539d1bfcc61440b61b89a707531c11">children</a></td></tr>
-<tr class="memdesc:a3b539d1bfcc61440b61b89a707531c11"><td class="mdescLeft">&#160;</td><td class="mdescRight">The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds itself to its parent's list when it is made and takes itself out when it goes.  <br /></td></tr>
+<tr class="memdesc:a3b539d1bfcc61440b61b89a707531c11"><td class="mdescLeft">&#160;</td><td class="mdescRight">The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds itself to its parent's list when it is made and takes itself out when it goes. A component fallback's scope, which has no parent, is listed in its <span class="tt"><a class="el" href="#a2d9999dcbf66fdc30055ac3f895d0683" title="For a component fallback&#39;s scope, the scope its custom node sits in. The fallback&#39;s names are isolate...">contentOf</a></span>'s.  <br /></td></tr>
+<tr class="memitem:a2d9999dcbf66fdc30055ac3f895d0683" id="r_a2d9999dcbf66fdc30055ac3f895d0683"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="#a1259864a49db9a2e21bae09aefbc75ff">RtScope</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2d9999dcbf66fdc30055ac3f895d0683">contentOf</a></td></tr>
+<tr class="memdesc:a2d9999dcbf66fdc30055ac3f895d0683"><td class="mdescLeft">&#160;</td><td class="mdescRight">For a component fallback's scope, the scope its <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a38e1fcd2ff70b109ff5556ac786c3df7" title="A component loaded by name, mounted by Mounted as its fallback.">custom</a></span> node sits in. The fallback's names are isolated from it, so it is not the parent, but the fallback is its content: <span class="tt"><a class="el" href="#ae1da950424c6f0711d42ea99409fe1a2" title="Whether every visible element of the scope and of the scopes nested in it is valid,...">ready</a></span> and <span class="tt">reset</span> reach the fallback through it. <span class="tt">nullptr</span> for any other scope.  <br /></td></tr>
 <tr class="memitem:a14c53f01c13f6d3477608668852e223c" id="r_a14c53f01c13f6d3477608668852e223c"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> &gt; const  *&#160;</td><td class="memItemRight"><a class="el" href="#a14c53f01c13f6d3477608668852e223c">row</a> = nullptr</td></tr>
 <tr class="memdesc:a14c53f01c13f6d3477608668852e223c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The row of a row scope.  <br /></td></tr>
 <tr class="memitem:a04eec58bcb467ca2a16df9b4b874be03" id="r_a04eec58bcb467ca2a16df9b4b874be03"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a04eec58bcb467ca2a16df9b4b874be03">rowKey</a></td></tr>
@@ -204,7 +206,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a41db27084c145bc180bc525cefa948ad" id="r_a41db27084c145bc180bc525cefa948ad"><td class="memItemLeft">std::shared_ptr&lt; <a class="el" href="#a1259864a49db9a2e21bae09aefbc75ff">RtScope</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a41db27084c145bc180bc525cefa948ad">formatSource</a></td></tr>
 <tr class="memdesc:a41db27084c145bc180bc525cefa948ad"><td class="mdescLeft">&#160;</td><td class="mdescRight">For the scope of a component's fallback, whose names are isolated from the use site's: the use site's scope, which still decides the formatting.  <br /></td></tr>
 <tr class="memitem:a6a06c3f96cea1ba001fb006ee1a639e8" id="r_a6a06c3f96cea1ba001fb006ee1a639e8"><td class="memItemLeft"><a class="el" href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html">DocNode</a> const  *&#160;</td><td class="memItemRight"><a class="el" href="#a6a06c3f96cea1ba001fb006ee1a639e8">holder</a> = nullptr</td></tr>
-<tr class="memdesc:a6a06c3f96cea1ba001fb006ee1a639e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The node that holds this scope: the switch of a case, the forEach, tree or table of a row; <span class="tt">nullptr</span> for any other scope.  <br /></td></tr>
+<tr class="memdesc:a6a06c3f96cea1ba001fb006ee1a639e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The node that holds this scope: the switch of a case, the forEach, tree or table of a row, the <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a38e1fcd2ff70b109ff5556ac786c3df7" title="A component loaded by name, mounted by Mounted as its fallback.">custom</a></span> node of a component fallback; <span class="tt">nullptr</span> for any other scope.  <br /></td></tr>
 <tr class="memitem:ab2731e021f97877868edbe8db879237e" id="r_ab2731e021f97877868edbe8db879237e"><td class="memItemLeft">std::map&lt; <a class="el" href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html">DocNode</a> const  *, std::vector&lt; <a class="el" href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html">DocNode</a> const  * &gt;, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab2731e021f97877868edbe8db879237e">holderChains</a></td></tr>
 <tr class="memdesc:ab2731e021f97877868edbe8db879237e"><td class="mdescLeft">&#160;</td><td class="mdescRight">For each node declared in this scope that holds scopes of its own, the nodes enclosing it here that have a <span class="tt">visible</span>, outermost first, with the node itself last when it has one.  <br /></td></tr>
 <tr class="memitem:aabf62a82dceed846fc1f6206afdb4615" id="r_aabf62a82dceed846fc1f6206afdb4615"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; std::uint64_t &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aabf62a82dceed846fc1f6206afdb4615">shape</a></td></tr>
@@ -484,9 +486,27 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds itself to its parent's list when it is made and takes itself out when it goes. </p>
+<p>The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds itself to its parent's list when it is made and takes itself out when it goes. A component fallback's scope, which has no parent, is listed in its <span class="tt"><a class="el" href="#a2d9999dcbf66fdc30055ac3f895d0683" title="For a component fallback&#39;s scope, the scope its custom node sits in. The fallback&#39;s names are isolate...">contentOf</a></span>'s. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01699">1699</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01700">1700</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2d9999dcbf66fdc30055ac3f895d0683" name="a2d9999dcbf66fdc30055ac3f895d0683"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2d9999dcbf66fdc30055ac3f895d0683">&#9670;&#160;</a></span>contentOf</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;<a class="el" href="#a1259864a49db9a2e21bae09aefbc75ff">RtScope</a>&gt; morph::ui::detail::RtScope::contentOf</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>For a component fallback's scope, the scope its <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a38e1fcd2ff70b109ff5556ac786c3df7" title="A component loaded by name, mounted by Mounted as its fallback.">custom</a></span> node sits in. The fallback's names are isolated from it, so it is not the parent, but the fallback is its content: <span class="tt"><a class="el" href="#ae1da950424c6f0711d42ea99409fe1a2" title="Whether every visible element of the scope and of the scopes nested in it is valid,...">ready</a></span> and <span class="tt">reset</span> reach the fallback through it. <span class="tt">nullptr</span> for any other scope. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01704">1704</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -504,7 +524,7 @@ Public Attributes</h2></td></tr>
 
 <p>The row of a row scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01701">1701</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01706">1706</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -522,7 +542,7 @@ Public Attributes</h2></td></tr>
 
 <p>The canonical key of a row scope's row; empty for any other scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01703">1703</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01708">1708</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -540,7 +560,7 @@ Public Attributes</h2></td></tr>
 
 <p>For a row scope whose row signal is set to other rows (a pooled table cell): the canonical key of the row it holds now, read in place of <span class="tt"><a class="el" href="#a04eec58bcb467ca2a16df9b4b874be03" title="The canonical key of a row scope&#39;s row; empty for any other scope.">rowKey</a></span>; empty for any other scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01706">1706</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01711">1711</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -558,7 +578,7 @@ Public Attributes</h2></td></tr>
 
 <p>For a component fallback's scope, the focus key of the <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a38e1fcd2ff70b109ff5556ac786c3df7" title="A component loaded by name, mounted by Mounted as its fallback.">custom</a></span> node it is lowered for, so one fallback lowered for two uses keys its elements apart; empty for any other scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01709">1709</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01714">1714</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -576,7 +596,7 @@ Public Attributes</h2></td></tr>
 
 <p>The dialog or drawer whose content it is. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01711">1711</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01716">1716</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -594,7 +614,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt">touched</span>, <span class="tt">submit</span> or <span class="tt">always</span>, for a scope that decides it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01713">1713</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01718">1718</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -612,7 +632,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt"><a class="el" href="#a674fc6c9aaa35a89df79b2ad2c840306" title="submitted of a scope that decides when errors show.">submitted</a></span> of a scope that decides when errors show. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01715">1715</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01720">1720</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -630,7 +650,7 @@ Public Attributes</h2></td></tr>
 
 <p>Its names. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01717">1717</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01722">1722</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -648,7 +668,7 @@ Public Attributes</h2></td></tr>
 
 <p>Its state. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01719">1719</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01724">1724</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -666,7 +686,7 @@ Public Attributes</h2></td></tr>
 
 <p>Its elements, in document order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01721">1721</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01726">1726</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -684,7 +704,7 @@ Public Attributes</h2></td></tr>
 
 <p>Its transfers. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01723">1723</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01728">1728</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -702,7 +722,7 @@ Public Attributes</h2></td></tr>
 
 <p>Its model aliases. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01725">1725</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01730">1730</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -720,7 +740,7 @@ Public Attributes</h2></td></tr>
 
 <p>Its queries. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01727">1727</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01732">1732</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -738,7 +758,7 @@ Public Attributes</h2></td></tr>
 
 <p>Its mutations. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01729">1729</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01734">1734</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -756,7 +776,7 @@ Public Attributes</h2></td></tr>
 
 <p>Its checks. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01731">1731</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01736">1736</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -774,7 +794,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called with a field a row expression read that the row's record does not hold; set on a server-mode row scope, whose record holds only the columns fetched. Called from inside a binding's evaluation, so it writes no signal. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01735">1735</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01740">1740</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -792,7 +812,7 @@ Public Attributes</h2></td></tr>
 
 <p>For a locale scope's scope, the formatting facts it writes in; <span class="tt">nullptr</span> for any other scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01737">1737</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01742">1742</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -810,7 +830,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the scope declares nothing: the elements of its nodes are the enclosing scope's. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01739">1739</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01744">1744</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -828,7 +848,7 @@ Public Attributes</h2></td></tr>
 
 <p>For the scope of a component's fallback, whose names are isolated from the use site's: the use site's scope, which still decides the formatting. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01742">1742</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01747">1747</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -844,9 +864,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The node that holds this scope: the switch of a case, the forEach, tree or table of a row; <span class="tt">nullptr</span> for any other scope. </p>
+<p>The node that holds this scope: the switch of a case, the forEach, tree or table of a row, the <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a38e1fcd2ff70b109ff5556ac786c3df7" title="A component loaded by name, mounted by Mounted as its fallback.">custom</a></span> node of a component fallback; <span class="tt">nullptr</span> for any other scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01745">1745</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01750">1750</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -864,7 +884,7 @@ Public Attributes</h2></td></tr>
 
 <p>For each node declared in this scope that holds scopes of its own, the nodes enclosing it here that have a <span class="tt">visible</span>, outermost first, with the node itself last when it has one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01748">1748</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01753">1753</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -882,7 +902,7 @@ Public Attributes</h2></td></tr>
 
 <p>Counts changes to <span class="tt"><a class="el" href="#a3b539d1bfcc61440b61b89a707531c11" title="The scopes this one encloses directly and that are alive now, in the order they were made: a scope ad...">children</a></span>, so a tracked <span class="tt"><a class="el" href="#ae1da950424c6f0711d42ea99409fe1a2" title="Whether every visible element of the scope and of the scopes nested in it is valid,...">ready</a></span> sees a nested scope come and go. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01750">1750</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01755">1755</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -900,7 +920,7 @@ Public Attributes</h2></td></tr>
 
 <p>The reactive nodes it owns; declared last, so they go first. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01760">1760</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01765">1765</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

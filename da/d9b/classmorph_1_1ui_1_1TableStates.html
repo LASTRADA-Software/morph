@@ -149,7 +149,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ae478cb8b5ce9860845bcb7fb20662ee5" id="r_ae478cb8b5ce9860845bcb7fb20662ee5"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae478cb8b5ce9860845bcb7fb20662ee5">flush</a> (<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;key)</td></tr>
 <tr class="memdesc:ae478cb8b5ce9860845bcb7fb20662ee5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Saves a key's unsaved change now, as a table does when it unmounts; held until its load settles.  <br /></td></tr>
 <tr class="memitem:ae36a1dd9a530ddac6e3fc0aad6d759db" id="r_ae36a1dd9a530ddac6e3fc0aad6d759db"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae36a1dd9a530ddac6e3fc0aad6d759db">onSaveFailed</a> (std::function&lt; void(<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;, <a class="el" href="../../dd/dd7/structmorph_1_1table_1_1SaveResult.html">table::SaveResult</a> const &amp;)&gt; handler)</td></tr>
-<tr class="memdesc:ae36a1dd9a530ddac6e3fc0aad6d759db"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the one handler told of every save that did not end <span class="tt">Saved</span>: the store's completion failed (as <span class="tt">Refused</span> with the failure's text as <span class="tt">reason</span>), or it answered <span class="tt">Refused</span> or <span class="tt">Conflict</span>.  <br /></td></tr>
+<tr class="memdesc:ae36a1dd9a530ddac6e3fc0aad6d759db"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the one handler told of every save that did not end <span class="tt">Saved</span>: the store's completion failed (as <span class="tt">Refused</span> with the failure worded by <span class="tt"><a class="el" href="#a734b15c2946694eccf8bb8ecff795bb4" title="Sets how a store completion that fails is worded as the reason onSaveFailed hears....">wordFailures</a></span> as <span class="tt">reason</span>), or it answered <span class="tt">Refused</span> or <span class="tt">Conflict</span>.  <br /></td></tr>
+<tr class="memitem:a734b15c2946694eccf8bb8ecff795bb4" id="r_a734b15c2946694eccf8bb8ecff795bb4"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a734b15c2946694eccf8bb8ecff795bb4">wordFailures</a> (std::function&lt; std::string(std::exception_ptr const &amp;)&gt; word)</td></tr>
+<tr class="memdesc:a734b15c2946694eccf8bb8ecff795bb4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how a store completion that fails is worded as the <span class="tt">reason</span> <span class="tt"><a class="el" href="#ae36a1dd9a530ddac6e3fc0aad6d759db" title="Sets the one handler told of every save that did not end Saved: the store&#39;s completion failed (as Ref...">onSaveFailed</a></span> hears. A session sets the wording a person reads, since its tables show the reason; without one, the reason is the failure's own text (<span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#a379c06074a98491c271bd093676fd85f" title="The text of a failure.">detail::failureText</a></span>), for a host that logs it.  <br /></td></tr>
 <tr class="memitem:a63ab7b68a05e256421bda22e23a24de4" id="r_a63ab7b68a05e256421bda22e23a24de4"><td class="memItemLeft"><a class="el" href="../../df/d0b/classmorph_1_1table_1_1ITableStateStore.html">table::ITableStateStore</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a63ab7b68a05e256421bda22e23a24de4">store</a> () const noexcept</td></tr>
 <tr class="memdesc:a63ab7b68a05e256421bda22e23a24de4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The store it loads from and saves to, for a part this class does not debounce, such as saved views.  <br /></td></tr>
 <tr class="memitem:a65d1342c09c69c2e8ae6c1337b922f3d" id="r_a65d1342c09c69c2e8ae6c1337b922f3d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a65d1342c09c69c2e8ae6c1337b922f3d">keep</a> (<a class="el" href="../../da/d47/structmorph_1_1table_1_1TableStateKey.html">table::TableStateKey</a> const &amp;key, <a class="el" href="../../da/d67/structmorph_1_1table_1_1StoredTableState.html">table::StoredTableState</a> state)</td></tr>
@@ -394,7 +396,7 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Sets the one handler told of every save that did not end <span class="tt">Saved</span>: the store's completion failed (as <span class="tt">Refused</span> with the failure's text as <span class="tt">reason</span>), or it answered <span class="tt">Refused</span> or <span class="tt">Conflict</span>. </p>
+<p>Sets the one handler told of every save that did not end <span class="tt">Saved</span>: the store's completion failed (as <span class="tt">Refused</span> with the failure worded by <span class="tt"><a class="el" href="#a734b15c2946694eccf8bb8ecff795bb4" title="Sets how a store completion that fails is worded as the reason onSaveFailed hears....">wordFailures</a></span> as <span class="tt">reason</span>), or it answered <span class="tt">Refused</span> or <span class="tt">Conflict</span>. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">handler</td><td>Called on the owner with the key and the result; empty to tell no one. </td></tr>
@@ -402,7 +404,42 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00259">259</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00260">260</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a734b15c2946694eccf8bb8ecff795bb4" name="a734b15c2946694eccf8bb8ecff795bb4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a734b15c2946694eccf8bb8ecff795bb4">&#9670;&#160;</a></span>wordFailures()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::TableStates::wordFailures </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; std::string(std::exception_ptr const &amp;)&gt;</td>          <td class="paramname"><span class="paramname"><em>word</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sets how a store completion that fails is worded as the <span class="tt">reason</span> <span class="tt"><a class="el" href="#ae36a1dd9a530ddac6e3fc0aad6d759db" title="Sets the one handler told of every save that did not end Saved: the store&#39;s completion failed (as Ref...">onSaveFailed</a></span> hears. A session sets the wording a person reads, since its tables show the reason; without one, the reason is the failure's own text (<span class="tt"><a class="el" href="../../db/d42/interpreter_8hpp.html#a379c06074a98491c271bd093676fd85f" title="The text of a failure.">detail::failureText</a></span>), for a host that logs it. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">word</td><td>Called on the owner with the failure; returns the reason. Empty for the failure's own text. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00268">268</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>
@@ -432,7 +469,7 @@ Public Member Functions</h2></td></tr>
 <p>The store it loads from and saves to, for a part this class does not debounce, such as saved views. </p>
 <dl class="section return"><dt>Returns</dt><dd>The store. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00265">265</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d2/da3/table__state_8hpp_source.html#l00272">272</a> of file <a class="el" href="../../d2/da3/table__state_8hpp_source.html">table_state.hpp</a>.</p>
 
 </div>
 </div>

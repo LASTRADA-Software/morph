@@ -20,6 +20,7 @@ var annotated_dup =
         [ "ClientTimeoutError", "d5/d8f/structmorph_1_1backend_1_1ClientTimeoutError.html", "d5/d8f/structmorph_1_1backend_1_1ClientTimeoutError" ],
         [ "ConnectionFacts", "d8/d2f/structmorph_1_1backend_1_1ConnectionFacts.html", "d8/d2f/structmorph_1_1backend_1_1ConnectionFacts" ],
         [ "ConnectionWriter", "dc/d5d/structmorph_1_1backend_1_1ConnectionWriter.html", "dc/d5d/structmorph_1_1backend_1_1ConnectionWriter" ],
+        [ "DisconnectedAfterSendError", "d9/d64/structmorph_1_1backend_1_1DisconnectedAfterSendError.html", "d9/d64/structmorph_1_1backend_1_1DisconnectedAfterSendError" ],
         [ "DisconnectedError", "d3/d73/structmorph_1_1backend_1_1DisconnectedError.html", "d3/d73/structmorph_1_1backend_1_1DisconnectedError" ],
         [ "HandlerDestroyedError", "db/de0/structmorph_1_1backend_1_1HandlerDestroyedError.html", "db/de0/structmorph_1_1backend_1_1HandlerDestroyedError" ],
         [ "HealthStatus", "d1/d59/structmorph_1_1backend_1_1HealthStatus.html", "d1/d59/structmorph_1_1backend_1_1HealthStatus" ],

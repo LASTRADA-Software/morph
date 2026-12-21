@@ -1,5 +1,13 @@
 var NAVTREEINDEX49 =
 {
+"db/ddd/structmorph_1_1ui_1_1Virtualization.html#a5cee682e925d6f7b320f5eae85c0491e":[1,0,0,1,518,5],
+"db/ddd/structmorph_1_1ui_1_1Virtualization.html#a5cee682e925d6f7b320f5eae85c0491e":[3,0,0,29,519,5],
+"db/ddd/structmorph_1_1ui_1_1Virtualization.html#abc2a767de62b6cb46520ea68858c4142":[1,0,0,1,518,1],
+"db/ddd/structmorph_1_1ui_1_1Virtualization.html#abc2a767de62b6cb46520ea68858c4142":[3,0,0,29,519,1],
+"db/ddd/structmorph_1_1ui_1_1Virtualization.html#ae4a626d58a451b0ccaf116350449c5cc":[1,0,0,1,518,0],
+"db/ddd/structmorph_1_1ui_1_1Virtualization.html#ae4a626d58a451b0ccaf116350449c5cc":[3,0,0,29,519,0],
+"db/ddf/structmorph_1_1ui_1_1ContextSwitch.html":[1,0,0,1,82],
+"db/ddf/structmorph_1_1ui_1_1ContextSwitch.html":[3,0,0,29,83],
 "db/ddf/structmorph_1_1ui_1_1ContextSwitch.html#a11b117a54a14f84f592beb97ecf443a1":[1,0,0,1,82,6],
 "db/ddf/structmorph_1_1ui_1_1ContextSwitch.html#a11b117a54a14f84f592beb97ecf443a1":[3,0,0,29,83,6],
 "db/ddf/structmorph_1_1ui_1_1ContextSwitch.html#a4f82fc5932a9b88a4645dc1ec5ca16ab":[1,0,0,1,82,3],
@@ -47,8 +55,8 @@ var NAVTREEINDEX49 =
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#ac93ea842505d291a4d3c11d6bd76d7ab":[3,0,0,29,1,18,3],
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#ae11933cb1f810ba222edfecb2dc664c4":[3,0,0,29,1,18,1],
 "db/de0/classmorph_1_1ui_1_1chat_1_1IDictationRecorder.html#afed65e6bcde0f1e55700cfea2bc5fa4b":[3,0,0,29,1,18,5],
-"db/de0/structmorph_1_1backend_1_1HandlerDestroyedError.html":[3,0,0,2,6],
-"db/de0/structmorph_1_1backend_1_1HandlerDestroyedError.html#aeb7ea3ec3ee7314334d129945e54e91e":[3,0,0,2,6,0],
+"db/de0/structmorph_1_1backend_1_1HandlerDestroyedError.html":[3,0,0,2,7],
+"db/de0/structmorph_1_1backend_1_1HandlerDestroyedError.html#aeb7ea3ec3ee7314334d129945e54e91e":[3,0,0,2,7,0],
 "db/de2/structmorph_1_1ui_1_1author_1_1TableColumn.html":[3,0,0,29,0,61],
 "db/de2/structmorph_1_1ui_1_1author_1_1TableColumn.html#a1ba73badce97f8000557a2de27178db2":[3,0,0,29,0,61,1],
 "db/de2/structmorph_1_1ui_1_1author_1_1TableColumn.html#a2996c9227088e9a96be532f243cdd574":[3,0,0,29,0,61,7],
@@ -240,14 +248,6 @@ var NAVTREEINDEX49 =
 "dc/d0f/structmorph_1_1table_1_1Page.html#ad46f69cf703523f6559bce4b8c39c648":[3,0,0,25,65,3],
 "dc/d0f/structmorph_1_1table_1_1Page.html#ad6be90c41b5329ca472a5ee146147bdf":[3,0,0,25,65,10],
 "dc/d11/structmorph_1_1app_1_1WizardScreen.html":[3,0,0,0,2],
-"dc/d12/watch__table_8hpp.html":[4,0,0,1,0,13],
-"dc/d12/watch__table_8hpp_source.html":[4,0,0,1,0,13],
-"dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html":[3,0,0,11,8],
-"dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html#a5421a5e6a5391901ac925fdf0c8962c6":[3,0,0,11,8,1],
-"dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html#a554f4b39d861af89bcbcffaf2a5f0aa7":[3,0,0,11,8,0],
-"dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html#aba691a255bf3f7dcd7806b86b335438c":[3,0,0,11,8,4],
-"dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html#acb374a40aeba96f91ae11c78ce3ca3e3":[3,0,0,11,8,2],
-"dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html#af8b7568011a79f3634fab4f96f38c457":[3,0,0,11,8,3],
-"dc/d19/structmorph_1_1table_1_1LevelCacheStats.html":[3,0,0,25,55],
-"dc/d19/structmorph_1_1table_1_1LevelCacheStats.html#a00a75147c53ca3f64e59c6d749dba5ad":[3,0,0,25,55,7]
+"dc/d12/watch__table_8hpp.html":[4,0,0,1,0,14],
+"dc/d12/watch__table_8hpp_source.html":[4,0,0,1,0,14]
 };

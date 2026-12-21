@@ -189,7 +189,7 @@ class morph::reactive::Query&lt; A, R &gt;</div><p>A derived async resource: the
 <p>With <span class="tt"><a class="el" href="../../d9/dc5/structmorph_1_1reactive_1_1QueryOptions.html#a3f08274998ac34d28868dbbe05914e34" title="Re-fetch the current key this long after each call is issued, unless a call is then in flight; zero m...">QueryOptions::refreshEvery</a></span>, the query re-fetches its current key one period after each call is issued, whatever issued it: a key change, <span class="tt"><a class="el" href="#a1682ae152095ef970860ebf894732563" title="Re-issues the current key under a new generation, ending a debounce wait; idle stays idle....">refetch()</a></span>, an invalidation, or the timer itself. A tick that finds a call in flight issues nothing and waits another period, so a timed refresh never supersedes a call and a fetch slower than the period still delivers. While idle no timer runs. A tick off the <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a>'s owner is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083" title="An operation ran off the Runtime&#39;s owner; it is dropped.">detail::site::kOffOwner</a></span>) and refused, and the timer then stays stopped until the next call is issued. Destroying the query cancels the timer, and a tick that arrives afterwards is dropped.</p>
 <p>The fetcher runs untracked, whoever issues the call: a <span class="tt"><a class="el" href="#a1682ae152095ef970860ebf894732563" title="Re-issues the current key under a new generation, ending a debounce wait; idle stays idle....">refetch()</a></span> from inside an <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> does not subscribe that <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> to what the fetcher reads. <span class="tt"><a class="el" href="#a1682ae152095ef970860ebf894732563" title="Re-issues the current key under a new generation, ending a debounce wait; idle stays idle....">refetch()</a></span> inside a <a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a>'s computation is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a567fdd83de93be3dd62cf06843758a31" title="Query::refetch or Mutation::run was called while a Computed was computing; nothing is issued.">detail::site::kIssueInComputed</a></span>) and refused before anything is issued.</p>
 <p>With <span class="tt"><a class="el" href="../../d9/dc5/structmorph_1_1reactive_1_1QueryOptions.html#a4218dcc9c19706318e5ebad81671d98b" title="Fetch a changed key only once it has been stable this long; zero fetches at once, and a negative valu...">QueryOptions::debounce</a></span>, a changed key is fetched only once it has stayed the same for that long: the call for the key it replaces is superseded at once (its reply is dropped), <span class="tt"><a class="el" href="#ac7c7d7ed406b4c052eb5e27577bac79a" title="Whether a request for the current key is in flight. Tracked.">pending()</a></span> is true while the query waits, and each further change restarts the wait. The first key, and a change to idle, apply at once; so does <span class="tt"><a class="el" href="#a1682ae152095ef970860ebf894732563" title="Re-issues the current key under a new generation, ending a debounce wait; idle stays idle....">refetch()</a></span>, which also ends a wait. Destroying the query cancels the wait.</p>
-<p>A fetcher that throws instead of returning a <span class="tt">Completion</span> fails the request: the exception becomes <span class="tt"><a class="el" href="#a86b925fec42c3c63a93582456c5caae2" title="The last failure. Tracked.">error()</a></span> and nothing is pending. A key that throws is an <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> that throws: reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a84634e7a1b59db93ad865b775a9aa41c" title="An exception escaped an Effect; the flush stops.">detail::site::kEffectThrew</a></span>), and the query keeps its state. A delivery off the <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a>'s owner is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083" title="An operation ran off the Runtime&#39;s owner; it is dropped.">detail::site::kOffOwner</a></span>) and dropped.</p>
+<p>A fetcher that throws instead of returning a <span class="tt">Completion</span> fails the request: the exception becomes <span class="tt"><a class="el" href="#a86b925fec42c3c63a93582456c5caae2" title="The last failure. Tracked.">error()</a></span> and nothing is pending. A fetcher that returns an empty <span class="tt">Completion</span>, which would never settle, fails it the same way with <span class="tt"><a class="el" href="../../d8/dc3/host__call_8hpp.html#acc7af6f2905e2ae963851716577128a9" title="The failure a host&#39;s call that returned an empty Completion (one with no state, which never settles) ...">async::emptyCompletionError()</a></span>. A key that throws is an <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> that throws: reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a84634e7a1b59db93ad865b775a9aa41c" title="An exception escaped an Effect; the flush stops.">detail::site::kEffectThrew</a></span>), and the query keeps its state. A delivery off the <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a>'s owner is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083" title="An operation ran off the Runtime&#39;s owner; it is dropped.">detail::site::kOffOwner</a></span>) and dropped.</p>
 <p>The key or the fetcher may destroy the query (a remount), and so may another handler of the reply or an <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> the reply wakes; the query is not touched afterwards. The action a fetcher receives belongs to the query, so a fetcher that destroys the query must not use it afterwards. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">A</td><td>The action (request) type. </td></tr>
@@ -198,7 +198,7 @@ class morph::reactive::Query&lt; A, R &gt;</div><p>A derived async resource: the
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00182">182</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00184">184</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="aa198444bad020302fa7ed275dbe8a808" name="aa198444bad020302fa7ed275dbe8a808"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa198444bad020302fa7ed275dbe8a808">&#9670;&#160;</a></span>Key</h2>
@@ -216,7 +216,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 
 <p>The tracked key: which request the query currently stands for, or <span class="tt">nullopt</span> for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00185">185</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00187">187</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,7 +236,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 
 <p>Issues one request. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00187">187</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00189">189</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -297,7 +297,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00196">196</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00198">198</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -366,7 +366,7 @@ template&lt;typename M, typename S&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00235">235</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00237">237</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -397,7 +397,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 
 <p>Clears the query's invalidation link, so no mutation refetches it any more, and cancels what it has in flight. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00243">243</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00245">245</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -430,7 +430,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 <p>Whether a request for the current key is in flight. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>True from issue to delivery. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00251">251</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00253">253</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -462,7 +462,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 <p>The last successful result. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The result, kept while a refetch or a new key is in flight and through a failed refetch of the same key; <span class="tt">nullopt</span> before the first, while idle, and after a failure for a different key. Valid until the next delivery. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00257">257</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00259">259</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -494,7 +494,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 <p>The last failure. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The exception, or null; cleared by the next success. After a key change, the previous key's failure remains until the new key settles. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00262">262</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00264">264</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -527,7 +527,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 
 <p>Implements <a class="el" href="../../dc/d50/classmorph_1_1reactive_1_1Refetchable.html#a0d9884330d56eb78b91aa46c64671079">morph::reactive::Refetchable</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00268">268</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00270">270</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -559,7 +559,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 <p>This query's link, for <span class="tt"><a class="el" href="../../d1/d37/structmorph_1_1reactive_1_1MutationOptions.html#a38be37023afd587d41a17c47cd57ba35" title="The queries refetched, in the same batch as the result, after every applied success....">MutationOptions::invalidates</a></span>. </p>
 <dl class="section return"><dt>Returns</dt><dd>The link; it refetches nothing once this query is destroyed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00286">286</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00288">288</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -606,7 +606,7 @@ template&lt;typename Pub, typename M, typename S&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00297">297</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00299">299</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>

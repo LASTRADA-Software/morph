@@ -1993,156 +1993,157 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('df/dca/table__
 <div class="line"><a id="l01794" name="l01794"></a><span class="lineno"> 1794</span> </div>
 <div class="line"><a id="l01795" name="l01795"></a><span class="lineno"> 1795</span>    [[nodiscard]] <span class="keyword">static</span> <span class="keywordtype">bool</span> wasCancelled(std::exception_ptr <span class="keyword">const</span>&amp; error);</div>
 <div class="line"><a id="l01796" name="l01796"></a><span class="lineno"> 1796</span> </div>
-<div class="line"><a id="l01797" name="l01797"></a><span class="lineno"> 1797</span>    [[nodiscard]] <span class="keyword">static</span> table::TableError failureOf(std::exception_ptr <span class="keyword">const</span>&amp; error);</div>
-<div class="line"><a id="l01798" name="l01798"></a><span class="lineno"> 1798</span> </div>
-<div class="line"><a id="l01799" name="l01799"></a><span class="lineno"> 1799</span>    [[nodiscard]] <span class="keyword">static</span> table::TableError unavailable();</div>
-<div class="line"><a id="l01800" name="l01800"></a><span class="lineno"> 1800</span> </div>
-<div class="line"><a id="l01801" name="l01801"></a><span class="lineno"> 1801</span>    <span class="keywordtype">void</span> heardRevision(std::string <span class="keyword">const</span>&amp; revision);</div>
-<div class="line"><a id="l01802" name="l01802"></a><span class="lineno"> 1802</span> </div>
-<div class="line"><a id="l01803" name="l01803"></a><span class="lineno"> 1803</span>    <span class="comment">// The key held at each place of a page, or nothing at a place not held.</span></div>
-<div class="line"><a id="l01804" name="l01804"></a><span class="lineno"> 1804</span>    [[nodiscard]] std::vector&lt;std::optional&lt;table::RowId&gt;&gt; slotsOfPage(std::int64_t page) <span class="keyword">const</span>;</div>
-<div class="line"><a id="l01805" name="l01805"></a><span class="lineno"> 1805</span> </div>
-<div class="line"><a id="l01806" name="l01806"></a><span class="lineno"> 1806</span>    <span class="comment">// The view&#39;s length as the mount holds it: the total, or nothing while none is known.</span></div>
-<div class="line"><a id="l01807" name="l01807"></a><span class="lineno"> 1807</span>    [[nodiscard]] std::int64_t shownRows()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> _window.total().value_or(0); }</div>
-<div class="line"><a id="l01808" name="l01808"></a><span class="lineno"> 1808</span> </div>
-<div class="line"><a id="l01809" name="l01809"></a><span class="lineno"> 1809</span>    <span class="comment">// The change a page reply made, by key, as operations each valid on the list the one before it leaves:</span></div>
-<div class="line"><a id="l01810" name="l01810"></a><span class="lineno"> 1810</span>    <span class="comment">// - a view that shrank loses its end first, so no row there is still held when the page&#39;s rows move in;</span></div>
-<div class="line"><a id="l01811" name="l01811"></a><span class="lineno"> 1811</span>    <span class="comment">// - the page&#39;s places both views have are diffed by key, so a row that moved keeps its identity, and a place</span></div>
-<div class="line"><a id="l01812" name="l01812"></a><span class="lineno"> 1812</span>    <span class="comment">//   held on one side only is the same row when that row is nowhere else on the other side (its cells arrived</span></div>
-<div class="line"><a id="l01813" name="l01813"></a><span class="lineno"> 1813</span>    <span class="comment">//   or left);</span></div>
-<div class="line"><a id="l01814" name="l01814"></a><span class="lineno"> 1814</span>    <span class="comment">// - a view that grew gains its end last, taken from the new view, once the rows that moved there have left</span></div>
-<div class="line"><a id="l01815" name="l01815"></a><span class="lineno"> 1815</span>    <span class="comment">//   their old places;</span></div>
-<div class="line"><a id="l01816" name="l01816"></a><span class="lineno"> 1816</span>    <span class="comment">// - the pages the reply evicted are changed places.</span></div>
-<div class="line"><a id="l01817" name="l01817"></a><span class="lineno"> 1817</span>    <span class="comment">// Rows of other pages do not move, since a page&#39;s places are fixed by its index.</span></div>
-<div class="line"><a id="l01818" name="l01818"></a><span class="lineno"> 1818</span>    <span class="comment">// NOLINTNEXTLINE(readability-function-cognitive-complexity,bugprone-easily-swappable-parameters): page, count</span></div>
-<div class="line"><a id="l01819" name="l01819"></a><span class="lineno"> 1819</span>    [[nodiscard]] table::ViewChange pageChange(std::int64_t page, std::int64_t rowsBefore,</div>
-<div class="line"><a id="l01820" name="l01820"></a><span class="lineno"> 1820</span>                                               std::vector&lt;std::optional&lt;table::RowId&gt;&gt; <span class="keyword">const</span>&amp; before,</div>
-<div class="line"><a id="l01821" name="l01821"></a><span class="lineno"> 1821</span>                                               std::set&lt;std::int64_t&gt; <span class="keyword">const</span>&amp; heldBefore) <span class="keyword">const</span>;</div>
-<div class="line"><a id="l01822" name="l01822"></a><span class="lineno"> 1822</span> </div>
-<div class="line"><a id="l01823" name="l01823"></a><span class="lineno"> 1823</span>    <span class="keywordtype">void</span> pageArrived(table::PageFetch <span class="keyword">const</span>&amp; fetch, std::string <span class="keyword">const</span>&amp; text);</div>
-<div class="line"><a id="l01824" name="l01824"></a><span class="lineno"> 1824</span> </div>
-<div class="line"><a id="l01825" name="l01825"></a><span class="lineno"> 1825</span>    <span class="keywordtype">void</span> pageFailed(table::PageFetch <span class="keyword">const</span>&amp; fetch, std::exception_ptr <span class="keyword">const</span>&amp; error);</div>
-<div class="line"><a id="l01826" name="l01826"></a><span class="lineno"> 1826</span> </div>
-<div class="line"><a id="l01827" name="l01827"></a><span class="lineno"> 1827</span>    <span class="keywordtype">void</span> rowsArrived(table::RowsFetch <span class="keyword">const</span>&amp; fetch, std::string <span class="keyword">const</span>&amp; text);</div>
-<div class="line"><a id="l01828" name="l01828"></a><span class="lineno"> 1828</span> </div>
-<div class="line"><a id="l01829" name="l01829"></a><span class="lineno"> 1829</span>    <span class="keywordtype">void</span> rowsFailed(table::RowsFetch <span class="keyword">const</span>&amp; fetch, std::exception_ptr <span class="keyword">const</span>&amp; error);</div>
-<div class="line"><a id="l01830" name="l01830"></a><span class="lineno"> 1830</span> </div>
-<div class="line"><a id="l01831" name="l01831"></a><span class="lineno"> 1831</span>    <span class="comment">// A keyed fetch that brought nothing: the rows stay as they were and may be out of date, so the pages are</span></div>
-<div class="line"><a id="l01832" name="l01832"></a><span class="lineno"> 1832</span>    <span class="comment">// fetched again.</span></div>
-<div class="line"><a id="l01833" name="l01833"></a><span class="lineno"> 1833</span>    <span class="keywordtype">void</span> keyedFailed(table::TableError error);</div>
-<div class="line"><a id="l01834" name="l01834"></a><span class="lineno"> 1834</span> </div>
-<div class="line"><a id="l01835" name="l01835"></a><span class="lineno"> 1835</span>    <span class="keywordtype">void</span> planned(table::RefreshPlan <span class="keyword">const</span>&amp; plan);</div>
-<div class="line"><a id="l01836" name="l01836"></a><span class="lineno"> 1836</span> </div>
-<div class="line"><a id="l01837" name="l01837"></a><span class="lineno"> 1837</span>    <span class="comment">// The values lists kept and in flight are bounded: a menu&#39;s pages and searches and an Apply&#39;s paging of every</span></div>
-<div class="line"><a id="l01838" name="l01838"></a><span class="lineno"> 1838</span>    <span class="comment">// value (up to `QueryLimits::maxLimit` values a reply) are what fill them, and the oldest is the least likely to</span></div>
-<div class="line"><a id="l01839" name="l01839"></a><span class="lineno"> 1839</span>    <span class="comment">// be asked for again.</span></div>
-<div class="line"><a id="l01840" name="l01840"></a><span class="lineno"> 1840</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> std::size_t kMaxDistinctReplies = 64;</div>
-<div class="line"><a id="l01841" name="l01841"></a><span class="lineno"> 1841</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> std::size_t kMaxDistinctFlights = 64;</div>
-<div class="line"><a id="l01842" name="l01842"></a><span class="lineno"> 1842</span> </div>
-<div class="line"><a id="l01843" name="l01843"></a><span class="lineno"> 1843</span>    <span class="comment">// Keeps a values list&#39;s reply by its query&#39;s body, the oldest going past the bound.</span></div>
-<div class="line"><a id="l01844" name="l01844"></a><span class="lineno"> 1844</span>    <span class="keywordtype">void</span> keepDistinct(std::string <span class="keyword">const</span>&amp; key, table::DistinctValues <span class="keyword">const</span>&amp; values);</div>
-<div class="line"><a id="l01845" name="l01845"></a><span class="lineno"> 1845</span> </div>
-<div class="line"><a id="l01846" name="l01846"></a><span class="lineno"> 1846</span>    <span class="comment">// Drops every values list kept, and marks the replies in flight as asked for before the change.</span></div>
-<div class="line"><a id="l01847" name="l01847"></a><span class="lineno"> 1847</span>    <span class="keywordtype">void</span> forgetDistinct();</div>
-<div class="line"><a id="l01848" name="l01848"></a><span class="lineno"> 1848</span> </div>
-<div class="line"><a id="l01849" name="l01849"></a><span class="lineno"> 1849</span>    <span class="comment">// A change of the table&#39;s record. While the order awaits a level every event invalidates; `pump` spaces the</span></div>
-<div class="line"><a id="l01850" name="l01850"></a><span class="lineno"> 1850</span>    <span class="comment">// refetches.</span></div>
-<div class="line"><a id="l01851" name="l01851"></a><span class="lineno"> 1851</span>    <span class="keywordtype">void</span> heard(effects::RecordChange <span class="keyword">const</span>&amp; change);</div>
-<div class="line"><a id="l01852" name="l01852"></a><span class="lineno"> 1852</span> </div>
-<div class="line"><a id="l01853" name="l01853"></a><span class="lineno"> 1853</span>    <span class="comment">// Fetches @p keys again, as a change event naming them does; marked instead while a run holds the refetches.</span></div>
-<div class="line"><a id="l01854" name="l01854"></a><span class="lineno"> 1854</span>    <span class="keywordtype">void</span> <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#ab80c3a348775ae093f0e7931b8692c24">refetch</a>(std::vector&lt;table::RowId&gt; <span class="keyword">const</span>&amp; keys);</div>
-<div class="line"><a id="l01855" name="l01855"></a><span class="lineno"> 1855</span> </div>
-<div class="line"><a id="l01856" name="l01856"></a><span class="lineno"> 1856</span>    <span class="comment">// Sends what the events marked while the refetches were held, as one refetch.</span></div>
-<div class="line"><a id="l01857" name="l01857"></a><span class="lineno"> 1857</span>    <span class="keywordtype">void</span> flushMarked();</div>
-<div class="line"><a id="l01858" name="l01858"></a><span class="lineno"> 1858</span> </div>
-<div class="line"><a id="l01859" name="l01859"></a><span class="lineno"> 1859</span>    <span class="comment">// Takes a reply&#39;s word on which of its rows are retained and unmatched.</span></div>
-<div class="line"><a id="l01860" name="l01860"></a><span class="lineno"> 1860</span>    <span class="keywordtype">void</span> heardUnmatched(table::GenericPage <span class="keyword">const</span>&amp; page);</div>
-<div class="line"><a id="l01861" name="l01861"></a><span class="lineno"> 1861</span> </div>
-<div class="line"><a id="l01862" name="l01862"></a><span class="lineno"> 1862</span>    <span class="comment">// The unmatched rows among those held now.</span></div>
-<div class="line"><a id="l01863" name="l01863"></a><span class="lineno"> 1863</span>    <span class="keywordtype">void</span> heldUnmatched();</div>
-<div class="line"><a id="l01864" name="l01864"></a><span class="lineno"> 1864</span> </div>
-<div class="line"><a id="l01865" name="l01865"></a><span class="lineno"> 1865</span>    <span class="keywordtype">void</span> status() <span class="keyword">const</span>;</div>
-<div class="line"><a id="l01866" name="l01866"></a><span class="lineno"> 1866</span> </div>
-<div class="line"><a id="l01867" name="l01867"></a><span class="lineno"> 1867</span>    <span class="keywordtype">void</span> announce(table::ViewChange <span class="keyword">const</span>&amp; change);</div>
-<div class="line"><a id="l01868" name="l01868"></a><span class="lineno"> 1868</span> </div>
-<div class="line"><a id="l01869" name="l01869"></a><span class="lineno"> 1869</span>    <a class="code hl_enumvalue" href="../../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663a71c7ae294b7abd866b3fb295b3b9e4a4">Session</a>* _session;</div>
-<div class="line"><a id="l01870" name="l01870"></a><span class="lineno"> 1870</span>    WindowRowsOptions _options;</div>
-<div class="line"><a id="l01871" name="l01871"></a><span class="lineno"> 1871</span>    table::PageWindow&lt;table::GenericRow&gt; _window;</div>
-<div class="line"><a id="l01872" name="l01872"></a><span class="lineno"> 1872</span>    std::optional&lt;table::TableDescription&gt; _description;</div>
-<div class="line"><a id="l01873" name="l01873"></a><span class="lineno"> 1873</span>    std::shared_ptr&lt;table::UnitRegistry const&gt; _units;</div>
-<div class="line"><a id="l01874" name="l01874"></a><span class="lineno"> 1874</span>    std::map&lt;std::string, table::ColumnInfo, std::less&lt;&gt;&gt; _infos;</div>
-<div class="line"><a id="l01875" name="l01875"></a><span class="lineno"> 1875</span>    <span class="keywordtype">bool</span> _descriptionError = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01876" name="l01876"></a><span class="lineno"> 1876</span>    <a class="code hl_typedef" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a> _sort;</div>
-<div class="line"><a id="l01877" name="l01877"></a><span class="lineno"> 1877</span>    table::FilterSpec _filter;</div>
-<div class="line"><a id="l01878" name="l01878"></a><span class="lineno"> 1878</span>    <span class="keywordtype">bool</span> _restoring;</div>
-<div class="line"><a id="l01879" name="l01879"></a><span class="lineno"> 1879</span>    <span class="keywordtype">bool</span> _watched = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01880" name="l01880"></a><span class="lineno"> 1880</span>    std::size_t _unanswered = 0;</div>
-<div class="line"><a id="l01881" name="l01881"></a><span class="lineno"> 1881</span>    <span class="keywordtype">bool</span> _inferring = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01882" name="l01882"></a><span class="lineno"> 1882</span>    <span class="keywordtype">bool</span> _retry = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01883" name="l01883"></a><span class="lineno"> 1883</span>    std::vector&lt;WatchHolder&gt; _watches;</div>
-<div class="line"><a id="l01884" name="l01884"></a><span class="lineno"> 1884</span>    std::shared_ptr&lt;void&gt; _reconnect;</div>
-<div class="line"><a id="l01885" name="l01885"></a><span class="lineno"> 1885</span>    std::size_t _unlisted = 0;</div>
-<div class="line"><a id="l01886" name="l01886"></a><span class="lineno"> 1886</span>    std::function&lt;void()&gt; _onInferred;</div>
-<div class="line"><a id="l01887" name="l01887"></a><span class="lineno"> 1887</span>    std::optional&lt;table::TableError&gt; _error;</div>
-<div class="line"><a id="l01888" name="l01888"></a><span class="lineno"> 1888</span>    std::int64_t _first = 0;</div>
-<div class="line"><a id="l01889" name="l01889"></a><span class="lineno"> 1889</span>    std::int64_t _count = 0;</div>
-<div class="line"><a id="l01890" name="l01890"></a><span class="lineno"> 1890</span>    std::vector&lt;std::string&gt; _columns;</div>
-<div class="line"><a id="l01891" name="l01891"></a><span class="lineno"> 1891</span>    <span class="keywordtype">bool</span> _hasVisible = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01892" name="l01892"></a><span class="lineno"> 1892</span>    std::uint64_t _columnsStamp = 1;</div>
-<div class="line"><a id="l01893" name="l01893"></a><span class="lineno"> 1893</span>    std::int64_t _anchor = -1;</div>
-<div class="line"><a id="l01894" name="l01894"></a><span class="lineno"> 1894</span>    std::chrono::milliseconds _anchorSince{0};</div>
-<div class="line"><a id="l01895" name="l01895"></a><span class="lineno"> 1895</span>    reactive::TimerHandle _settleTimer;</div>
-<div class="line"><a id="l01896" name="l01896"></a><span class="lineno"> 1896</span>    std::optional&lt;std::chrono::milliseconds&gt; _awaitedLast;</div>
-<div class="line"><a id="l01897" name="l01897"></a><span class="lineno"> 1897</span>    reactive::TimerHandle _awaitedTimer;</div>
-<div class="line"><a id="l01898" name="l01898"></a><span class="lineno"> 1898</span>    std::vector&lt;PageFlight&gt; _pageFlights;</div>
-<div class="line"><a id="l01899" name="l01899"></a><span class="lineno"> 1899</span>    <span class="comment">// The pages the mount has been told of, so one the window evicts is reported as changed places.</span></div>
-<div class="line"><a id="l01900" name="l01900"></a><span class="lineno"> 1900</span>    std::set&lt;std::int64_t&gt; _heldPages;</div>
-<div class="line"><a id="l01901" name="l01901"></a><span class="lineno"> 1901</span>    std::vector&lt;RowsFlight&gt; _rowsFlights;</div>
-<div class="line"><a id="l01902" name="l01902"></a><span class="lineno"> 1902</span>    <span class="comment">// The latest reply&#39;s `viewRevision`: the membership a selection of the view names.</span></div>
-<div class="line"><a id="l01903" name="l01903"></a><span class="lineno"> 1903</span>    std::string _viewRevision;</div>
-<div class="line"><a id="l01904" name="l01904"></a><span class="lineno"> 1904</span>    <span class="comment">// Keys a keyed reply asked for and left out of the view, until a reply holds them again or the filter changes.</span></div>
-<div class="line"><a id="l01905" name="l01905"></a><span class="lineno"> 1905</span>    std::unordered_set&lt;table::RowId&gt; _outOfView;</div>
-<div class="line"><a id="l01906" name="l01906"></a><span class="lineno"> 1906</span>    <span class="comment">// The retained rows, in the order they were added, and as a set; each change advances the stamp, by which a</span></div>
-<div class="line"><a id="l01907" name="l01907"></a><span class="lineno"> 1907</span>    <span class="comment">// reply to a query of another set is told apart.</span></div>
-<div class="line"><a id="l01908" name="l01908"></a><span class="lineno"> 1908</span>    std::vector&lt;table::RowId&gt; _retained;</div>
-<div class="line"><a id="l01909" name="l01909"></a><span class="lineno"> 1909</span>    std::unordered_set&lt;table::RowId&gt; _retainedSet;</div>
-<div class="line"><a id="l01910" name="l01910"></a><span class="lineno"> 1910</span>    std::uint64_t _retainStamp = 0;</div>
-<div class="line"><a id="l01911" name="l01911"></a><span class="lineno"> 1911</span>    <span class="comment">// The rows an action of this session works on, and those one could not change.</span></div>
-<div class="line"><a id="l01912" name="l01912"></a><span class="lineno"> 1912</span>    RowStates _states;</div>
-<div class="line"><a id="l01913" name="l01913"></a><span class="lineno"> 1913</span>    <span class="comment">// Keys the latest reply that supplied them listed as unmatched, and those of them held.</span></div>
-<div class="line"><a id="l01914" name="l01914"></a><span class="lineno"> 1914</span>    std::unordered_set&lt;table::RowId&gt; _unmatched;</div>
-<div class="line"><a id="l01915" name="l01915"></a><span class="lineno"> 1915</span>    std::unordered_set&lt;table::RowId&gt; _unmatchedHeld;</div>
-<div class="line"><a id="l01916" name="l01916"></a><span class="lineno"> 1916</span>    <span class="comment">// The runs holding the refetches, the hold&#39;s timer, and what events marked meanwhile.</span></div>
-<div class="line"><a id="l01917" name="l01917"></a><span class="lineno"> 1917</span>    std::set&lt;std::uint64_t&gt; _holding;</div>
-<div class="line"><a id="l01918" name="l01918"></a><span class="lineno"> 1918</span>    reactive::TimerHandle _holdTimer;</div>
-<div class="line"><a id="l01919" name="l01919"></a><span class="lineno"> 1919</span>    std::vector&lt;table::RowId&gt; _marked;</div>
-<div class="line"><a id="l01920" name="l01920"></a><span class="lineno"> 1920</span>    <span class="keywordtype">bool</span> _markedAll = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01921" name="l01921"></a><span class="lineno"> 1921</span>    std::set&lt;std::string, std::less&lt;&gt;&gt; _staleRevisions;</div>
-<div class="line"><a id="l01922" name="l01922"></a><span class="lineno"> 1922</span>    std::function&lt;void()&gt; _onStale;</div>
-<div class="line"><a id="l01923" name="l01923"></a><span class="lineno"> 1923</span>    std::function&lt;void(std::span&lt;table::RowId const&gt;)&gt; _onRowsAbsent;</div>
-<div class="line"><a id="l01924" name="l01924"></a><span class="lineno"> 1924</span>    std::function&lt;void(table::ViewChange <span class="keyword">const</span>&amp;)&gt; _onChange;</div>
-<div class="line"><a id="l01925" name="l01925"></a><span class="lineno"> 1925</span>    std::function&lt;void()&gt; _onStatus;</div>
-<div class="line"><a id="l01926" name="l01926"></a><span class="lineno"> 1926</span>    <span class="keyword">mutable</span> std::unordered_map&lt;table::RowId, Entry&gt; _memo;</div>
-<div class="line"><a id="l01927" name="l01927"></a><span class="lineno"> 1927</span>    <span class="keyword">mutable</span> WindowRowsStats _stats;</div>
-<div class="line"><a id="l01928" name="l01928"></a><span class="lineno"> 1928</span>    <span class="comment">// The stops of the key pages a range selection fetched, and of the fetch that locates a highlighted row.</span></div>
-<div class="line"><a id="l01929" name="l01929"></a><span class="lineno"> 1929</span>    std::vector&lt;std::weak_ptr&lt;KeysRequest&gt;&gt; _keyRequests;</div>
-<div class="line"><a id="l01930" name="l01930"></a><span class="lineno"> 1930</span>    <span class="comment">// The stops of the keyed fetches `fetchRows` sent.</span></div>
-<div class="line"><a id="l01931" name="l01931"></a><span class="lineno"> 1931</span>    std::vector&lt;std::weak_ptr&lt;RowsRequest&gt;&gt; _rowsRequests;</div>
-<div class="line"><a id="l01932" name="l01932"></a><span class="lineno"> 1932</span>    std::map&lt;std::string, table::DistinctValues, std::less&lt;&gt;&gt; _distinct;</div>
-<div class="line"><a id="l01933" name="l01933"></a><span class="lineno"> 1933</span>    std::deque&lt;std::string&gt; _distinctOrder;</div>
-<div class="line"><a id="l01934" name="l01934"></a><span class="lineno"> 1934</span>    std::uint64_t _distinctEpoch = 0;</div>
-<div class="line"><a id="l01935" name="l01935"></a><span class="lineno"> 1935</span>    std::map&lt;std::uint64_t, ::core::async::StopSource&gt; _distinctFlights;</div>
-<div class="line"><a id="l01936" name="l01936"></a><span class="lineno"> 1936</span>    std::uint64_t _distinctFlight = 0;</div>
-<div class="line"><a id="l01937" name="l01937"></a><span class="lineno"> 1937</span>    ::core::async::StopSource _locateStop;</div>
-<div class="line"><a id="l01938" name="l01938"></a><span class="lineno"> 1938</span>    <span class="comment">// Last, so it is the first to go: no reply or timer reaches a half-destroyed object.</span></div>
-<div class="line"><a id="l01939" name="l01939"></a><span class="lineno"> 1939</span>    async::CallbackScope _scope;</div>
-<div class="line"><a id="l01940" name="l01940"></a><span class="lineno"> 1940</span>};</div>
+<div class="line"><a id="l01797" name="l01797"></a><span class="lineno"> 1797</span>    <span class="comment">// A failed fetch as a person reads it: a refusal&#39;s text, or the session&#39;s sentence for an internal failure.</span></div>
+<div class="line"><a id="l01798" name="l01798"></a><span class="lineno"> 1798</span>    [[nodiscard]] table::TableError failureOf(std::exception_ptr <span class="keyword">const</span>&amp; error) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01799" name="l01799"></a><span class="lineno"> 1799</span> </div>
+<div class="line"><a id="l01800" name="l01800"></a><span class="lineno"> 1800</span>    [[nodiscard]] <span class="keyword">static</span> table::TableError unavailable();</div>
+<div class="line"><a id="l01801" name="l01801"></a><span class="lineno"> 1801</span> </div>
+<div class="line"><a id="l01802" name="l01802"></a><span class="lineno"> 1802</span>    <span class="keywordtype">void</span> heardRevision(std::string <span class="keyword">const</span>&amp; revision);</div>
+<div class="line"><a id="l01803" name="l01803"></a><span class="lineno"> 1803</span> </div>
+<div class="line"><a id="l01804" name="l01804"></a><span class="lineno"> 1804</span>    <span class="comment">// The key held at each place of a page, or nothing at a place not held.</span></div>
+<div class="line"><a id="l01805" name="l01805"></a><span class="lineno"> 1805</span>    [[nodiscard]] std::vector&lt;std::optional&lt;table::RowId&gt;&gt; slotsOfPage(std::int64_t page) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01806" name="l01806"></a><span class="lineno"> 1806</span> </div>
+<div class="line"><a id="l01807" name="l01807"></a><span class="lineno"> 1807</span>    <span class="comment">// The view&#39;s length as the mount holds it: the total, or nothing while none is known.</span></div>
+<div class="line"><a id="l01808" name="l01808"></a><span class="lineno"> 1808</span>    [[nodiscard]] std::int64_t shownRows()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> _window.total().value_or(0); }</div>
+<div class="line"><a id="l01809" name="l01809"></a><span class="lineno"> 1809</span> </div>
+<div class="line"><a id="l01810" name="l01810"></a><span class="lineno"> 1810</span>    <span class="comment">// The change a page reply made, by key, as operations each valid on the list the one before it leaves:</span></div>
+<div class="line"><a id="l01811" name="l01811"></a><span class="lineno"> 1811</span>    <span class="comment">// - a view that shrank loses its end first, so no row there is still held when the page&#39;s rows move in;</span></div>
+<div class="line"><a id="l01812" name="l01812"></a><span class="lineno"> 1812</span>    <span class="comment">// - the page&#39;s places both views have are diffed by key, so a row that moved keeps its identity, and a place</span></div>
+<div class="line"><a id="l01813" name="l01813"></a><span class="lineno"> 1813</span>    <span class="comment">//   held on one side only is the same row when that row is nowhere else on the other side (its cells arrived</span></div>
+<div class="line"><a id="l01814" name="l01814"></a><span class="lineno"> 1814</span>    <span class="comment">//   or left);</span></div>
+<div class="line"><a id="l01815" name="l01815"></a><span class="lineno"> 1815</span>    <span class="comment">// - a view that grew gains its end last, taken from the new view, once the rows that moved there have left</span></div>
+<div class="line"><a id="l01816" name="l01816"></a><span class="lineno"> 1816</span>    <span class="comment">//   their old places;</span></div>
+<div class="line"><a id="l01817" name="l01817"></a><span class="lineno"> 1817</span>    <span class="comment">// - the pages the reply evicted are changed places.</span></div>
+<div class="line"><a id="l01818" name="l01818"></a><span class="lineno"> 1818</span>    <span class="comment">// Rows of other pages do not move, since a page&#39;s places are fixed by its index.</span></div>
+<div class="line"><a id="l01819" name="l01819"></a><span class="lineno"> 1819</span>    <span class="comment">// NOLINTNEXTLINE(readability-function-cognitive-complexity,bugprone-easily-swappable-parameters): page, count</span></div>
+<div class="line"><a id="l01820" name="l01820"></a><span class="lineno"> 1820</span>    [[nodiscard]] table::ViewChange pageChange(std::int64_t page, std::int64_t rowsBefore,</div>
+<div class="line"><a id="l01821" name="l01821"></a><span class="lineno"> 1821</span>                                               std::vector&lt;std::optional&lt;table::RowId&gt;&gt; <span class="keyword">const</span>&amp; before,</div>
+<div class="line"><a id="l01822" name="l01822"></a><span class="lineno"> 1822</span>                                               std::set&lt;std::int64_t&gt; <span class="keyword">const</span>&amp; heldBefore) <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01823" name="l01823"></a><span class="lineno"> 1823</span> </div>
+<div class="line"><a id="l01824" name="l01824"></a><span class="lineno"> 1824</span>    <span class="keywordtype">void</span> pageArrived(table::PageFetch <span class="keyword">const</span>&amp; fetch, std::string <span class="keyword">const</span>&amp; text);</div>
+<div class="line"><a id="l01825" name="l01825"></a><span class="lineno"> 1825</span> </div>
+<div class="line"><a id="l01826" name="l01826"></a><span class="lineno"> 1826</span>    <span class="keywordtype">void</span> pageFailed(table::PageFetch <span class="keyword">const</span>&amp; fetch, std::exception_ptr <span class="keyword">const</span>&amp; error);</div>
+<div class="line"><a id="l01827" name="l01827"></a><span class="lineno"> 1827</span> </div>
+<div class="line"><a id="l01828" name="l01828"></a><span class="lineno"> 1828</span>    <span class="keywordtype">void</span> rowsArrived(table::RowsFetch <span class="keyword">const</span>&amp; fetch, std::string <span class="keyword">const</span>&amp; text);</div>
+<div class="line"><a id="l01829" name="l01829"></a><span class="lineno"> 1829</span> </div>
+<div class="line"><a id="l01830" name="l01830"></a><span class="lineno"> 1830</span>    <span class="keywordtype">void</span> rowsFailed(table::RowsFetch <span class="keyword">const</span>&amp; fetch, std::exception_ptr <span class="keyword">const</span>&amp; error);</div>
+<div class="line"><a id="l01831" name="l01831"></a><span class="lineno"> 1831</span> </div>
+<div class="line"><a id="l01832" name="l01832"></a><span class="lineno"> 1832</span>    <span class="comment">// A keyed fetch that brought nothing: the rows stay as they were and may be out of date, so the pages are</span></div>
+<div class="line"><a id="l01833" name="l01833"></a><span class="lineno"> 1833</span>    <span class="comment">// fetched again.</span></div>
+<div class="line"><a id="l01834" name="l01834"></a><span class="lineno"> 1834</span>    <span class="keywordtype">void</span> keyedFailed(table::TableError error);</div>
+<div class="line"><a id="l01835" name="l01835"></a><span class="lineno"> 1835</span> </div>
+<div class="line"><a id="l01836" name="l01836"></a><span class="lineno"> 1836</span>    <span class="keywordtype">void</span> planned(table::RefreshPlan <span class="keyword">const</span>&amp; plan);</div>
+<div class="line"><a id="l01837" name="l01837"></a><span class="lineno"> 1837</span> </div>
+<div class="line"><a id="l01838" name="l01838"></a><span class="lineno"> 1838</span>    <span class="comment">// The values lists kept and in flight are bounded: a menu&#39;s pages and searches and an Apply&#39;s paging of every</span></div>
+<div class="line"><a id="l01839" name="l01839"></a><span class="lineno"> 1839</span>    <span class="comment">// value (up to `QueryLimits::maxLimit` values a reply) are what fill them, and the oldest is the least likely to</span></div>
+<div class="line"><a id="l01840" name="l01840"></a><span class="lineno"> 1840</span>    <span class="comment">// be asked for again.</span></div>
+<div class="line"><a id="l01841" name="l01841"></a><span class="lineno"> 1841</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> std::size_t kMaxDistinctReplies = 64;</div>
+<div class="line"><a id="l01842" name="l01842"></a><span class="lineno"> 1842</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> std::size_t kMaxDistinctFlights = 64;</div>
+<div class="line"><a id="l01843" name="l01843"></a><span class="lineno"> 1843</span> </div>
+<div class="line"><a id="l01844" name="l01844"></a><span class="lineno"> 1844</span>    <span class="comment">// Keeps a values list&#39;s reply by its query&#39;s body, the oldest going past the bound.</span></div>
+<div class="line"><a id="l01845" name="l01845"></a><span class="lineno"> 1845</span>    <span class="keywordtype">void</span> keepDistinct(std::string <span class="keyword">const</span>&amp; key, table::DistinctValues <span class="keyword">const</span>&amp; values);</div>
+<div class="line"><a id="l01846" name="l01846"></a><span class="lineno"> 1846</span> </div>
+<div class="line"><a id="l01847" name="l01847"></a><span class="lineno"> 1847</span>    <span class="comment">// Drops every values list kept, and marks the replies in flight as asked for before the change.</span></div>
+<div class="line"><a id="l01848" name="l01848"></a><span class="lineno"> 1848</span>    <span class="keywordtype">void</span> forgetDistinct();</div>
+<div class="line"><a id="l01849" name="l01849"></a><span class="lineno"> 1849</span> </div>
+<div class="line"><a id="l01850" name="l01850"></a><span class="lineno"> 1850</span>    <span class="comment">// A change of the table&#39;s record. While the order awaits a level every event invalidates; `pump` spaces the</span></div>
+<div class="line"><a id="l01851" name="l01851"></a><span class="lineno"> 1851</span>    <span class="comment">// refetches.</span></div>
+<div class="line"><a id="l01852" name="l01852"></a><span class="lineno"> 1852</span>    <span class="keywordtype">void</span> heard(effects::RecordChange <span class="keyword">const</span>&amp; change);</div>
+<div class="line"><a id="l01853" name="l01853"></a><span class="lineno"> 1853</span> </div>
+<div class="line"><a id="l01854" name="l01854"></a><span class="lineno"> 1854</span>    <span class="comment">// Fetches @p keys again, as a change event naming them does; marked instead while a run holds the refetches.</span></div>
+<div class="line"><a id="l01855" name="l01855"></a><span class="lineno"> 1855</span>    <span class="keywordtype">void</span> <a class="code hl_function" href="../../d1/dc0/author_8hpp.html#ab80c3a348775ae093f0e7931b8692c24">refetch</a>(std::vector&lt;table::RowId&gt; <span class="keyword">const</span>&amp; keys);</div>
+<div class="line"><a id="l01856" name="l01856"></a><span class="lineno"> 1856</span> </div>
+<div class="line"><a id="l01857" name="l01857"></a><span class="lineno"> 1857</span>    <span class="comment">// Sends what the events marked while the refetches were held, as one refetch.</span></div>
+<div class="line"><a id="l01858" name="l01858"></a><span class="lineno"> 1858</span>    <span class="keywordtype">void</span> flushMarked();</div>
+<div class="line"><a id="l01859" name="l01859"></a><span class="lineno"> 1859</span> </div>
+<div class="line"><a id="l01860" name="l01860"></a><span class="lineno"> 1860</span>    <span class="comment">// Takes a reply&#39;s word on which of its rows are retained and unmatched.</span></div>
+<div class="line"><a id="l01861" name="l01861"></a><span class="lineno"> 1861</span>    <span class="keywordtype">void</span> heardUnmatched(table::GenericPage <span class="keyword">const</span>&amp; page);</div>
+<div class="line"><a id="l01862" name="l01862"></a><span class="lineno"> 1862</span> </div>
+<div class="line"><a id="l01863" name="l01863"></a><span class="lineno"> 1863</span>    <span class="comment">// The unmatched rows among those held now.</span></div>
+<div class="line"><a id="l01864" name="l01864"></a><span class="lineno"> 1864</span>    <span class="keywordtype">void</span> heldUnmatched();</div>
+<div class="line"><a id="l01865" name="l01865"></a><span class="lineno"> 1865</span> </div>
+<div class="line"><a id="l01866" name="l01866"></a><span class="lineno"> 1866</span>    <span class="keywordtype">void</span> status() <span class="keyword">const</span>;</div>
+<div class="line"><a id="l01867" name="l01867"></a><span class="lineno"> 1867</span> </div>
+<div class="line"><a id="l01868" name="l01868"></a><span class="lineno"> 1868</span>    <span class="keywordtype">void</span> announce(table::ViewChange <span class="keyword">const</span>&amp; change);</div>
+<div class="line"><a id="l01869" name="l01869"></a><span class="lineno"> 1869</span> </div>
+<div class="line"><a id="l01870" name="l01870"></a><span class="lineno"> 1870</span>    <a class="code hl_enumvalue" href="../../d8/d0e/expression_8hpp.html#aea78ed2130ba9860f8c92a691d34f663a71c7ae294b7abd866b3fb295b3b9e4a4">Session</a>* _session;</div>
+<div class="line"><a id="l01871" name="l01871"></a><span class="lineno"> 1871</span>    WindowRowsOptions _options;</div>
+<div class="line"><a id="l01872" name="l01872"></a><span class="lineno"> 1872</span>    table::PageWindow&lt;table::GenericRow&gt; _window;</div>
+<div class="line"><a id="l01873" name="l01873"></a><span class="lineno"> 1873</span>    std::optional&lt;table::TableDescription&gt; _description;</div>
+<div class="line"><a id="l01874" name="l01874"></a><span class="lineno"> 1874</span>    std::shared_ptr&lt;table::UnitRegistry const&gt; _units;</div>
+<div class="line"><a id="l01875" name="l01875"></a><span class="lineno"> 1875</span>    std::map&lt;std::string, table::ColumnInfo, std::less&lt;&gt;&gt; _infos;</div>
+<div class="line"><a id="l01876" name="l01876"></a><span class="lineno"> 1876</span>    <span class="keywordtype">bool</span> _descriptionError = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01877" name="l01877"></a><span class="lineno"> 1877</span>    <a class="code hl_typedef" href="../../d4/d54/sort_8hpp.html#a2a0c1b1eb86dfba26c696a0f2a60f0ff">SortChain</a> _sort;</div>
+<div class="line"><a id="l01878" name="l01878"></a><span class="lineno"> 1878</span>    table::FilterSpec _filter;</div>
+<div class="line"><a id="l01879" name="l01879"></a><span class="lineno"> 1879</span>    <span class="keywordtype">bool</span> _restoring;</div>
+<div class="line"><a id="l01880" name="l01880"></a><span class="lineno"> 1880</span>    <span class="keywordtype">bool</span> _watched = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01881" name="l01881"></a><span class="lineno"> 1881</span>    std::size_t _unanswered = 0;</div>
+<div class="line"><a id="l01882" name="l01882"></a><span class="lineno"> 1882</span>    <span class="keywordtype">bool</span> _inferring = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01883" name="l01883"></a><span class="lineno"> 1883</span>    <span class="keywordtype">bool</span> _retry = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01884" name="l01884"></a><span class="lineno"> 1884</span>    std::vector&lt;WatchHolder&gt; _watches;</div>
+<div class="line"><a id="l01885" name="l01885"></a><span class="lineno"> 1885</span>    std::shared_ptr&lt;void&gt; _reconnect;</div>
+<div class="line"><a id="l01886" name="l01886"></a><span class="lineno"> 1886</span>    std::size_t _unlisted = 0;</div>
+<div class="line"><a id="l01887" name="l01887"></a><span class="lineno"> 1887</span>    std::function&lt;void()&gt; _onInferred;</div>
+<div class="line"><a id="l01888" name="l01888"></a><span class="lineno"> 1888</span>    std::optional&lt;table::TableError&gt; _error;</div>
+<div class="line"><a id="l01889" name="l01889"></a><span class="lineno"> 1889</span>    std::int64_t _first = 0;</div>
+<div class="line"><a id="l01890" name="l01890"></a><span class="lineno"> 1890</span>    std::int64_t _count = 0;</div>
+<div class="line"><a id="l01891" name="l01891"></a><span class="lineno"> 1891</span>    std::vector&lt;std::string&gt; _columns;</div>
+<div class="line"><a id="l01892" name="l01892"></a><span class="lineno"> 1892</span>    <span class="keywordtype">bool</span> _hasVisible = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01893" name="l01893"></a><span class="lineno"> 1893</span>    std::uint64_t _columnsStamp = 1;</div>
+<div class="line"><a id="l01894" name="l01894"></a><span class="lineno"> 1894</span>    std::int64_t _anchor = -1;</div>
+<div class="line"><a id="l01895" name="l01895"></a><span class="lineno"> 1895</span>    std::chrono::milliseconds _anchorSince{0};</div>
+<div class="line"><a id="l01896" name="l01896"></a><span class="lineno"> 1896</span>    reactive::TimerHandle _settleTimer;</div>
+<div class="line"><a id="l01897" name="l01897"></a><span class="lineno"> 1897</span>    std::optional&lt;std::chrono::milliseconds&gt; _awaitedLast;</div>
+<div class="line"><a id="l01898" name="l01898"></a><span class="lineno"> 1898</span>    reactive::TimerHandle _awaitedTimer;</div>
+<div class="line"><a id="l01899" name="l01899"></a><span class="lineno"> 1899</span>    std::vector&lt;PageFlight&gt; _pageFlights;</div>
+<div class="line"><a id="l01900" name="l01900"></a><span class="lineno"> 1900</span>    <span class="comment">// The pages the mount has been told of, so one the window evicts is reported as changed places.</span></div>
+<div class="line"><a id="l01901" name="l01901"></a><span class="lineno"> 1901</span>    std::set&lt;std::int64_t&gt; _heldPages;</div>
+<div class="line"><a id="l01902" name="l01902"></a><span class="lineno"> 1902</span>    std::vector&lt;RowsFlight&gt; _rowsFlights;</div>
+<div class="line"><a id="l01903" name="l01903"></a><span class="lineno"> 1903</span>    <span class="comment">// The latest reply&#39;s `viewRevision`: the membership a selection of the view names.</span></div>
+<div class="line"><a id="l01904" name="l01904"></a><span class="lineno"> 1904</span>    std::string _viewRevision;</div>
+<div class="line"><a id="l01905" name="l01905"></a><span class="lineno"> 1905</span>    <span class="comment">// Keys a keyed reply asked for and left out of the view, until a reply holds them again or the filter changes.</span></div>
+<div class="line"><a id="l01906" name="l01906"></a><span class="lineno"> 1906</span>    std::unordered_set&lt;table::RowId&gt; _outOfView;</div>
+<div class="line"><a id="l01907" name="l01907"></a><span class="lineno"> 1907</span>    <span class="comment">// The retained rows, in the order they were added, and as a set; each change advances the stamp, by which a</span></div>
+<div class="line"><a id="l01908" name="l01908"></a><span class="lineno"> 1908</span>    <span class="comment">// reply to a query of another set is told apart.</span></div>
+<div class="line"><a id="l01909" name="l01909"></a><span class="lineno"> 1909</span>    std::vector&lt;table::RowId&gt; _retained;</div>
+<div class="line"><a id="l01910" name="l01910"></a><span class="lineno"> 1910</span>    std::unordered_set&lt;table::RowId&gt; _retainedSet;</div>
+<div class="line"><a id="l01911" name="l01911"></a><span class="lineno"> 1911</span>    std::uint64_t _retainStamp = 0;</div>
+<div class="line"><a id="l01912" name="l01912"></a><span class="lineno"> 1912</span>    <span class="comment">// The rows an action of this session works on, and those one could not change.</span></div>
+<div class="line"><a id="l01913" name="l01913"></a><span class="lineno"> 1913</span>    RowStates _states;</div>
+<div class="line"><a id="l01914" name="l01914"></a><span class="lineno"> 1914</span>    <span class="comment">// Keys the latest reply that supplied them listed as unmatched, and those of them held.</span></div>
+<div class="line"><a id="l01915" name="l01915"></a><span class="lineno"> 1915</span>    std::unordered_set&lt;table::RowId&gt; _unmatched;</div>
+<div class="line"><a id="l01916" name="l01916"></a><span class="lineno"> 1916</span>    std::unordered_set&lt;table::RowId&gt; _unmatchedHeld;</div>
+<div class="line"><a id="l01917" name="l01917"></a><span class="lineno"> 1917</span>    <span class="comment">// The runs holding the refetches, the hold&#39;s timer, and what events marked meanwhile.</span></div>
+<div class="line"><a id="l01918" name="l01918"></a><span class="lineno"> 1918</span>    std::set&lt;std::uint64_t&gt; _holding;</div>
+<div class="line"><a id="l01919" name="l01919"></a><span class="lineno"> 1919</span>    reactive::TimerHandle _holdTimer;</div>
+<div class="line"><a id="l01920" name="l01920"></a><span class="lineno"> 1920</span>    std::vector&lt;table::RowId&gt; _marked;</div>
+<div class="line"><a id="l01921" name="l01921"></a><span class="lineno"> 1921</span>    <span class="keywordtype">bool</span> _markedAll = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01922" name="l01922"></a><span class="lineno"> 1922</span>    std::set&lt;std::string, std::less&lt;&gt;&gt; _staleRevisions;</div>
+<div class="line"><a id="l01923" name="l01923"></a><span class="lineno"> 1923</span>    std::function&lt;void()&gt; _onStale;</div>
+<div class="line"><a id="l01924" name="l01924"></a><span class="lineno"> 1924</span>    std::function&lt;void(std::span&lt;table::RowId const&gt;)&gt; _onRowsAbsent;</div>
+<div class="line"><a id="l01925" name="l01925"></a><span class="lineno"> 1925</span>    std::function&lt;void(table::ViewChange <span class="keyword">const</span>&amp;)&gt; _onChange;</div>
+<div class="line"><a id="l01926" name="l01926"></a><span class="lineno"> 1926</span>    std::function&lt;void()&gt; _onStatus;</div>
+<div class="line"><a id="l01927" name="l01927"></a><span class="lineno"> 1927</span>    <span class="keyword">mutable</span> std::unordered_map&lt;table::RowId, Entry&gt; _memo;</div>
+<div class="line"><a id="l01928" name="l01928"></a><span class="lineno"> 1928</span>    <span class="keyword">mutable</span> WindowRowsStats _stats;</div>
+<div class="line"><a id="l01929" name="l01929"></a><span class="lineno"> 1929</span>    <span class="comment">// The stops of the key pages a range selection fetched, and of the fetch that locates a highlighted row.</span></div>
+<div class="line"><a id="l01930" name="l01930"></a><span class="lineno"> 1930</span>    std::vector&lt;std::weak_ptr&lt;KeysRequest&gt;&gt; _keyRequests;</div>
+<div class="line"><a id="l01931" name="l01931"></a><span class="lineno"> 1931</span>    <span class="comment">// The stops of the keyed fetches `fetchRows` sent.</span></div>
+<div class="line"><a id="l01932" name="l01932"></a><span class="lineno"> 1932</span>    std::vector&lt;std::weak_ptr&lt;RowsRequest&gt;&gt; _rowsRequests;</div>
+<div class="line"><a id="l01933" name="l01933"></a><span class="lineno"> 1933</span>    std::map&lt;std::string, table::DistinctValues, std::less&lt;&gt;&gt; _distinct;</div>
+<div class="line"><a id="l01934" name="l01934"></a><span class="lineno"> 1934</span>    std::deque&lt;std::string&gt; _distinctOrder;</div>
+<div class="line"><a id="l01935" name="l01935"></a><span class="lineno"> 1935</span>    std::uint64_t _distinctEpoch = 0;</div>
+<div class="line"><a id="l01936" name="l01936"></a><span class="lineno"> 1936</span>    std::map&lt;std::uint64_t, ::core::async::StopSource&gt; _distinctFlights;</div>
+<div class="line"><a id="l01937" name="l01937"></a><span class="lineno"> 1937</span>    std::uint64_t _distinctFlight = 0;</div>
+<div class="line"><a id="l01938" name="l01938"></a><span class="lineno"> 1938</span>    ::core::async::StopSource _locateStop;</div>
+<div class="line"><a id="l01939" name="l01939"></a><span class="lineno"> 1939</span>    <span class="comment">// Last, so it is the first to go: no reply or timer reaches a half-destroyed object.</span></div>
+<div class="line"><a id="l01940" name="l01940"></a><span class="lineno"> 1940</span>    async::CallbackScope _scope;</div>
+<div class="line"><a id="l01941" name="l01941"></a><span class="lineno"> 1941</span>};</div>
 </div>
-<div class="line"><a id="l01941" name="l01941"></a><span class="lineno"> 1941</span> </div>
-<div class="line"><a id="l01942" name="l01942"></a><span class="lineno"> 1942</span>}  <span class="comment">// namespace morph::ui</span></div>
-<div class="ttc" id="aauthor_8hpp_html_a16849c202c407331aca5048503f841a5"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a16849c202c407331aca5048503f841a5">morph::ui::author::notify</a></div><div class="ttdeci">Command notify(AnyHandle const &amp;message, Role role=Role::Info)</div><div class="ttdoc">notify: shows a notification.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l03422">author.hpp:3422</a></div></div>
+<div class="line"><a id="l01942" name="l01942"></a><span class="lineno"> 1942</span> </div>
+<div class="line"><a id="l01943" name="l01943"></a><span class="lineno"> 1943</span>}  <span class="comment">// namespace morph::ui</span></div>
+<div class="ttc" id="aauthor_8hpp_html_a16849c202c407331aca5048503f841a5"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a16849c202c407331aca5048503f841a5">morph::ui::author::notify</a></div><div class="ttdeci">Command notify(AnyHandle const &amp;message, Role role=Role::Info)</div><div class="ttdoc">notify: shows a notification.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l03428">author.hpp:3428</a></div></div>
 <div class="ttc" id="aauthor_8hpp_html_a490928abeac456e4824b7671726119ee"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#a490928abeac456e4824b7671726119ee">morph::ui::author::detail::fieldOf</a></div><div class="ttdeci">Json fieldOf(Json const &amp;json, std::string_view field)</div><div class="ttdoc">A field read out of a value: the named read&#39;s own path extended, a get&#39;s path extended,...</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l00613">author.hpp:613</a></div></div>
-<div class="ttc" id="aauthor_8hpp_html_ab80c3a348775ae093f0e7931b8692c24"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#ab80c3a348775ae093f0e7931b8692c24">morph::ui::author::refetch</a></div><div class="ttdeci">Command refetch(QueryRef const &amp;query)</div><div class="ttdoc">refetch: refetches a query.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l03279">author.hpp:3279</a></div></div>
+<div class="ttc" id="aauthor_8hpp_html_ab80c3a348775ae093f0e7931b8692c24"><div class="ttname"><a href="../../d1/dc0/author_8hpp.html#ab80c3a348775ae093f0e7931b8692c24">morph::ui::author::refetch</a></div><div class="ttdeci">Command refetch(QueryRef const &amp;query)</div><div class="ttdoc">refetch: refetches a query.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/dc0/author_8hpp_source.html#l03285">author.hpp:3285</a></div></div>
 <div class="ttc" id="aclassmorph_1_1async_1_1Completion_html"><div class="ttname"><a href="../../dd/de7/classmorph_1_1async_1_1Completion.html">morph::async::Completion</a></div><div class="ttdoc">Move-only handle representing the eventual result of an asynchronous operation.</div><div class="ttdef"><b>Definition</b> <a href="../../d1/d76/completion_8hpp_source.html#l00466">completion.hpp:466</a></div></div>
 <div class="ttc" id="aclassmorph_1_1reactive_1_1Runtime_html"><div class="ttname"><a href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html">morph::reactive::Runtime</a></div><div class="ttdoc">The owner of a signal graph: every node takes one, and every operation runs on its owner.</div><div class="ttdef"><b>Definition</b> <a href="../../dc/d29/reactive_2runtime_8hpp_source.html#l00070">runtime.hpp:70</a></div></div>
 <div class="ttc" id="aclassmorph_1_1table_1_1ChangeListener_html"><div class="ttname"><a href="../../de/d9e/classmorph_1_1table_1_1ChangeListener.html">morph::table::ChangeListener</a></div><div class="ttdoc">Receives a DataSource&#39;s change notifications, on the owner thread.</div><div class="ttdef"><b>Definition</b> <a href="../../dd/d57/data__source_8hpp_source.html#l01260">data_source.hpp:1260</a></div></div>

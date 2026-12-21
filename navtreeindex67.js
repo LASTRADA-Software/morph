@@ -1,5 +1,16 @@
 var NAVTREEINDEX67 =
 {
+"df/dd4/structmorph_1_1ui_1_1author_1_1detail_1_1ValueOf.html#afb0e96842a5a10df37c2434c56592d4a":[3,0,0,29,0,0,12,0],
+"df/dd5/structmorph_1_1record_1_1derivedFrom.html":[3,0,0,22,1],
+"df/dd5/structmorph_1_1ui_1_1MenuTrigger.html":[1,0,0,1,260],
+"df/dd5/structmorph_1_1ui_1_1MenuTrigger.html":[3,0,0,29,261],
+"df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#a1d7558251b47ea2df03f78904fac57eb":[1,0,0,1,260,6],
+"df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#a1d7558251b47ea2df03f78904fac57eb":[3,0,0,29,261,6],
+"df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#a5424c2201d76ede51130cb0ea07ce385":[1,0,0,1,260,0],
+"df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#a5424c2201d76ede51130cb0ea07ce385":[3,0,0,29,261,0],
+"df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#a8e258bf92bd084448b13ef1efdc8646a":[1,0,0,1,260,5],
+"df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#a8e258bf92bd084448b13ef1efdc8646a":[3,0,0,29,261,5],
+"df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#aac86bc7b22ee291d9f831bfeaf3cfe8c":[1,0,0,1,260,3],
 "df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#aac86bc7b22ee291d9f831bfeaf3cfe8c":[3,0,0,29,261,3],
 "df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#ad6c79c5ff001471e78458a22b4770a30":[1,0,0,1,260,1],
 "df/dd5/structmorph_1_1ui_1_1MenuTrigger.html#ad6c79c5ff001471e78458a22b4770a30":[3,0,0,29,261,1],
@@ -238,16 +249,5 @@ var NAVTREEINDEX67 =
 "functions_vars_h.html":[3,3,2,7],
 "functions_vars_i.html":[3,3,2,8],
 "functions_vars_j.html":[3,3,2,9],
-"functions_vars_k.html":[3,3,2,10],
-"functions_vars_l.html":[3,3,2,11],
-"functions_vars_m.html":[3,3,2,12],
-"functions_vars_n.html":[3,3,2,13],
-"functions_vars_o.html":[3,3,2,14],
-"functions_vars_p.html":[3,3,2,15],
-"functions_vars_q.html":[3,3,2,16],
-"functions_vars_r.html":[3,3,2,17],
-"functions_vars_s.html":[3,3,2,18],
-"functions_vars_t.html":[3,3,2,19],
-"functions_vars_u.html":[3,3,2,20],
-"functions_vars_v.html":[3,3,2,21]
+"functions_vars_k.html":[3,3,2,10]
 };

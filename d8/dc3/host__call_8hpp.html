@@ -136,6 +136,8 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d8/dc3/host__c
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:acc7af6f2905e2ae963851716577128a9" id="r_acc7af6f2905e2ae963851716577128a9"><td class="memItemLeft">std::exception_ptr&#160;</td><td class="memItemRight"><a class="el" href="#acc7af6f2905e2ae963851716577128a9">morph::async::emptyCompletionError</a> ()</td></tr>
+<tr class="memdesc:acc7af6f2905e2ae963851716577128a9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The failure a host's call that returned an empty <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html" title="Move-only handle representing the eventual result of an asynchronous operation.">Completion</a></span> (one with no state, which never settles) is reported as.  <br /></td></tr>
 <tr class="memitem:a122812aefaae1bd794e231130b66226d" id="r_a122812aefaae1bd794e231130b66226d"><td class="memTemplParams" colspan="2">template&lt;std::invocable Call&gt; </td></tr>
 <tr class="memitem:a122812aefaae1bd794e231130b66226d template"><td class="memItemLeft">std::invoke_result_t&lt; Call &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a122812aefaae1bd794e231130b66226d">morph::async::callHost</a> (<a class="el" href="../../d4/d49/structmorph_1_1exec_1_1IExecutor.html">::morph::exec::IExecutor</a> &amp;owner, Call &amp;&amp;call)</td></tr>
 <tr class="memdesc:a122812aefaae1bd794e231130b66226d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calls a host-supplied asynchronous producer so that its every outcome arrives through the <span class="tt"><a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html" title="Move-only handle representing the eventual result of an asynchronous operation.">Completion</a></span>.  <br /></td></tr>
@@ -148,6 +150,36 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition in file <a class="el" href="../../d8/dc3/host__call_8hpp_source.html">host_call.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="acc7af6f2905e2ae963851716577128a9" name="acc7af6f2905e2ae963851716577128a9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acc7af6f2905e2ae963851716577128a9">&#9670;&#160;</a></span>emptyCompletionError()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::exception_ptr morph::async::emptyCompletionError </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The failure a host's call that returned an empty <span class="tt">Completion</span> (one with no state, which never settles) is reported as. </p>
+<p><span class="tt">callHost</span> rejects with it; a producer that fails such a call in place, without <span class="tt">callHost</span>, uses it too, so the two report it alike. </p><dl class="section return"><dt>Returns</dt><dd>A <span class="tt">std::runtime_error</span>. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/host__call_8hpp_source.html#l00027">27</a> of file <a class="el" href="../../d8/dc3/host__call_8hpp_source.html">host_call.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a122812aefaae1bd794e231130b66226d" name="a122812aefaae1bd794e231130b66226d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a122812aefaae1bd794e231130b66226d">&#9670;&#160;</a></span>callHost()</h2>
 
@@ -194,7 +226,7 @@ template&lt;std::invocable Call&gt; </div>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>What <code class="param">call</code> returned, or a <span class="tt">Completion</span> rejected with what it threw, or with <span class="tt">std::runtime_error</span> when it returned an empty one. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/host__call_8hpp_source.html#l00037">37</a> of file <a class="el" href="../../d8/dc3/host__call_8hpp_source.html">host_call.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/host__call_8hpp_source.html#l00047">47</a> of file <a class="el" href="../../d8/dc3/host__call_8hpp_source.html">host_call.hpp</a>.</p>
 
 </div>
 </div>
@@ -235,7 +267,7 @@ template&lt;typename Promise, std::invocable Make&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dc3/host__call_8hpp_source.html#l00060">60</a> of file <a class="el" href="../../d8/dc3/host__call_8hpp_source.html">host_call.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dc3/host__call_8hpp_source.html#l00070">70</a> of file <a class="el" href="../../d8/dc3/host__call_8hpp_source.html">host_call.hpp</a>.</p>
 
 </div>
 </div>

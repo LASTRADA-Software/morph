@@ -26,5 +26,6 @@ var classmorph_1_1backend_1_1RemoteServer =
     [ "payloadCompleteness", "d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#ac422a872a1276a141e0354a27ad31618", null ],
     [ "health", "d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#a4e56d64c5c9a9044920337bb9b27a092", null ],
     [ "beginShutdown", "d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#a9ea8ed30f49ff089f677e09210ffc486", null ],
-    [ "drainedWithin", "d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#ad6574a0055fb8bf539dc525e68bac88e", null ]
+    [ "drainedWithin", "d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#ad6574a0055fb8bf539dc525e68bac88e", null ],
+    [ "stopTimers", "d4/dc1/classmorph_1_1backend_1_1RemoteServer.html#a51344823f08a990dce565c8640941698", null ]
 ];

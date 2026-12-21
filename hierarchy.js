@@ -1661,7 +1661,9 @@ var hierarchy =
         [ "morph::backend::BackendChangedError", "dd/ddc/structmorph_1_1backend_1_1BackendChangedError.html", null ],
         [ "morph::backend::BridgeDestroyedError", "db/d09/structmorph_1_1backend_1_1BridgeDestroyedError.html", null ],
         [ "morph::backend::ClientTimeoutError", "d5/d8f/structmorph_1_1backend_1_1ClientTimeoutError.html", null ],
-        [ "morph::backend::DisconnectedError", "d3/d73/structmorph_1_1backend_1_1DisconnectedError.html", null ],
+        [ "morph::backend::DisconnectedError", "d3/d73/structmorph_1_1backend_1_1DisconnectedError.html", [
+          [ "morph::backend::DisconnectedAfterSendError", "d9/d64/structmorph_1_1backend_1_1DisconnectedAfterSendError.html", null ]
+        ] ],
         [ "morph::backend::HandlerDestroyedError", "db/de0/structmorph_1_1backend_1_1HandlerDestroyedError.html", null ],
         [ "morph::backend::TimeoutError", "d5/d80/structmorph_1_1backend_1_1TimeoutError.html", null ],
         [ "morph::forms::QuantityDecodeError", "d9/d1c/structmorph_1_1forms_1_1QuantityDecodeError.html", null ],

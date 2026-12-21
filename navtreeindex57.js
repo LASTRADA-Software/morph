@@ -1,5 +1,14 @@
 var NAVTREEINDEX57 =
 {
+"dd/d95/structmorph_1_1ui_1_1ActionRef.html#a4ef331f7a373f8089c57395919835fe7":[3,0,0,29,12,0],
+"dd/d95/structmorph_1_1ui_1_1ActionRef.html#afd23fc73a247522fb105c1dbb492e47a":[1,0,0,1,11,1],
+"dd/d95/structmorph_1_1ui_1_1ActionRef.html#afd23fc73a247522fb105c1dbb492e47a":[3,0,0,29,12,1],
+"dd/d95/structmorph_1_1ui_1_1CustomScreensList.html":[1,0,0,1,109],
+"dd/d95/structmorph_1_1ui_1_1CustomScreensList.html":[3,0,0,29,110],
+"dd/d95/structmorph_1_1ui_1_1CustomScreensList.html#a7778dfda86ef6268df71dac4ada648b3":[1,0,0,1,109,0],
+"dd/d95/structmorph_1_1ui_1_1CustomScreensList.html#a7778dfda86ef6268df71dac4ada648b3":[3,0,0,29,110,0],
+"dd/d96/button__style_8hpp.html":[4,0,0,15,12],
+"dd/d96/button__style_8hpp.html#a611665881c188e8252014fdf9c91d2e5":[1,0,0,1,583],
 "dd/d96/button__style_8hpp.html#a611665881c188e8252014fdf9c91d2e5a7d74f3b92b19da5e606d737d339a9679":[1,0,0,1,583,1],
 "dd/d96/button__style_8hpp.html#a611665881c188e8252014fdf9c91d2e5a7d74f3b92b19da5e606d737d339a9679":[4,0,0,15,12,0,1],
 "dd/d96/button__style_8hpp.html#a611665881c188e8252014fdf9c91d2e5a9c6a9d9f033001a9b3104984d319563b":[1,0,0,1,583,0],
@@ -240,14 +249,5 @@ var NAVTREEINDEX57 =
 "dd/db8/classmorph_1_1ui_1_1AppContext.html#ad5f81914af3d8d186ee66d32c7b57d8e":[3,0,0,29,15,1],
 "dd/dbe/structmorph_1_1effects_1_1InstanceChange.html":[3,0,0,7,8],
 "dd/dbe/structmorph_1_1effects_1_1InstanceChange.html#a683d1a9d6fc141115a2c8fc745c2f97d":[3,0,0,7,8,1],
-"dd/dbe/structmorph_1_1effects_1_1InstanceChange.html#a71b9aa067a5ecf621bf27dfec4ddf5c5":[3,0,0,7,8,2],
-"dd/dbe/structmorph_1_1effects_1_1InstanceChange.html#afe5fd729342327e918b35ecf4f4a8c08":[3,0,0,7,8,0],
-"dd/dc1/file__store_8hpp.html":[4,0,0,15,29],
-"dd/dc1/file__store_8hpp.html#a56429e2b515e068142bbe7f58aca9908":[1,0,0,1,754],
-"dd/dc1/file__store_8hpp.html#abd469f6aad771a850e44efaa6dea6ee4":[1,0,0,1,755],
-"dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793":[1,0,0,1,605],
-"dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793a38c300f4fc9ce8a77aad4a30de05cad8":[1,0,0,1,605,0],
-"dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793a38c300f4fc9ce8a77aad4a30de05cad8":[4,0,0,15,29,5,0],
-"dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793a4121488bf0ad871d8b26921ad51825b5":[1,0,0,1,605,2],
-"dd/dc1/file__store_8hpp.html#ac80a275fac52b207267aa3440664b793a4121488bf0ad871d8b26921ad51825b5":[4,0,0,15,29,5,2]
+"dd/dbe/structmorph_1_1effects_1_1InstanceChange.html#a71b9aa067a5ecf621bf27dfec4ddf5c5":[3,0,0,7,8,2]
 };

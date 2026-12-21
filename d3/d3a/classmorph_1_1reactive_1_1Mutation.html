@@ -162,7 +162,7 @@ Public Member Functions</h2></td></tr>
 class morph::reactive::Mutation&lt; A, R &gt;</div><p>A command: issues a write and tracks it, then refetches what the write invalidates. </p>
 <p><span class="tt"><a class="el" href="../../d1/d37/structmorph_1_1reactive_1_1MutationOptions.html#a43dcb180360cb2ac2ad278c40214802c" title="What a run does while another is in flight.">MutationOptions::concurrency</a></span> decides what a run does while another is in flight (<span class="tt"><a class="el" href="../../dc/dfd/control_8hpp.html#ac9b5149b64e788db3c18d8c5be3d552c" title="What a Mutation does with a run while another is in flight.">Concurrency</a></span>). <span class="tt"><a class="el" href="#a294d63fa461effdf548d1533d3333b2a" title="Whether a run is in flight or queued. Tracked.">pending()</a></span> is true while a run is in flight or queued. An applied success records <span class="tt"><a class="el" href="#af4f43265381851e55d45128e5b269c3b" title="The most recent applied result. Tracked.">lastResult()</a></span>, clears <span class="tt"><a class="el" href="#aaec2b2ba1686c640bf6b9c201a01a838" title="The most recent applied failure. Tracked.">error()</a></span>, ticks <span class="tt"><a class="el" href="#a6b9e6bdc52c6eb4e4b3c3dd56dd0d37a" title="How many successes have been applied. Tracked; it ticks once per applied success, so an Effect can re...">successCount()</a></span> and refetches every live query in <span class="tt"><a class="el" href="../../d1/d37/structmorph_1_1reactive_1_1MutationOptions.html#a38be37023afd587d41a17c47cd57ba35" title="The queries refetched, in the same batch as the result, after every applied success....">MutationOptions::invalidates</a></span> — one batch, so one flush and one frame. An applied failure records <span class="tt"><a class="el" href="#aaec2b2ba1686c640bf6b9c201a01a838" title="The most recent applied failure. Tracked.">error()</a></span> and invalidates nothing. A reply <span class="tt">Latest</span> does not apply only stops counting as pending.</p>
 <p>The runner runs untracked: a <span class="tt"><a class="el" href="#a88ac6f55de93442e29732b97d4d6f56a" title="Issues, queues or refuses action, as MutationOptions::concurrency says. Refused, and reported,...">run()</a></span> from inside an <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> does not subscribe that <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> to what the runner reads, so a change there cannot issue the write again.</p>
-<p>A runner that throws instead of returning a <span class="tt">Completion</span> fails that run: the exception becomes <span class="tt"><a class="el" href="#aaec2b2ba1686c640bf6b9c201a01a838" title="The most recent applied failure. Tracked.">error()</a></span> at once, and nothing is left pending for it. <span class="tt"><a class="el" href="#a88ac6f55de93442e29732b97d4d6f56a" title="Issues, queues or refuses action, as MutationOptions::concurrency says. Refused, and reported,...">run()</a></span> off the <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a>'s owner, and a delivery off it, are reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083" title="An operation ran off the Runtime&#39;s owner; it is dropped.">detail::site::kOffOwner</a></span>) and dropped. A dropped delivery is never counted down, so <span class="tt"><a class="el" href="#a294d63fa461effdf548d1533d3333b2a" title="Whether a run is in flight or queued. Tracked.">pending()</a></span> stays true for good and an <span class="tt">Exclusive</span> mutation refuses every later run: it is a wiring error, not a state to recover from. <span class="tt"><a class="el" href="#a88ac6f55de93442e29732b97d4d6f56a" title="Issues, queues or refuses action, as MutationOptions::concurrency says. Refused, and reported,...">run()</a></span> inside a <a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a>'s computation is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a567fdd83de93be3dd62cf06843758a31" title="Query::refetch or Mutation::run was called while a Computed was computing; nothing is issued.">detail::site::kIssueInComputed</a></span>) and refused before anything is issued.</p>
+<p>A runner that throws instead of returning a <span class="tt">Completion</span> fails that run: the exception becomes <span class="tt"><a class="el" href="#aaec2b2ba1686c640bf6b9c201a01a838" title="The most recent applied failure. Tracked.">error()</a></span> at once, and nothing is left pending for it. A runner that returns an empty <span class="tt">Completion</span>, which would never settle, fails that run the same way with <span class="tt"><a class="el" href="../../d8/dc3/host__call_8hpp.html#acc7af6f2905e2ae963851716577128a9" title="The failure a host&#39;s call that returned an empty Completion (one with no state, which never settles) ...">async::emptyCompletionError()</a></span>. <span class="tt"><a class="el" href="#a88ac6f55de93442e29732b97d4d6f56a" title="Issues, queues or refuses action, as MutationOptions::concurrency says. Refused, and reported,...">run()</a></span> off the <a class="el" href="../../d5/dc1/classmorph_1_1reactive_1_1Runtime.html" title="The owner of a signal graph: every node takes one, and every operation runs on its owner.">Runtime</a>'s owner, and a delivery off it, are reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a3e2c9c3f1c2f2f1946a285102be90083" title="An operation ran off the Runtime&#39;s owner; it is dropped.">detail::site::kOffOwner</a></span>) and dropped. A dropped delivery is never counted down, so <span class="tt"><a class="el" href="#a294d63fa461effdf548d1533d3333b2a" title="Whether a run is in flight or queued. Tracked.">pending()</a></span> stays true for good and an <span class="tt">Exclusive</span> mutation refuses every later run: it is a wiring error, not a state to recover from. <span class="tt"><a class="el" href="#a88ac6f55de93442e29732b97d4d6f56a" title="Issues, queues or refuses action, as MutationOptions::concurrency says. Refused, and reported,...">run()</a></span> inside a <a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a>'s computation is reported (<span class="tt"><a class="el" href="../../d0/dd9/namespacemorph_1_1reactive_1_1detail_1_1site.html#a567fdd83de93be3dd62cf06843758a31" title="Query::refetch or Mutation::run was called while a Computed was computing; nothing is issued.">detail::site::kIssueInComputed</a></span>) and refused before anything is issued.</p>
 <p>The runner may destroy the mutation, and so may a query's fetcher during an invalidation, another handler of the reply, or an <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> the reply wakes; the mutation is not touched afterwards. </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">A</td><td>The action type. </td></tr>
@@ -171,7 +171,7 @@ class morph::reactive::Mutation&lt; A, R &gt;</div><p>A command: issues a write 
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00511">511</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00519">519</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
 <a id="a6b690a952ea65c66084945ebdc44d678" name="a6b690a952ea65c66084945ebdc44d678"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6b690a952ea65c66084945ebdc44d678">&#9670;&#160;</a></span>Run</h2>
@@ -189,7 +189,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 
 <p>Issues one call. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00514">514</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00522">522</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -238,7 +238,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00520">520</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00528">528</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -295,7 +295,7 @@ template&lt;typename M, typename S&gt; </div>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00538">538</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00546">546</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -334,7 +334,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>False when the run was refused: <span class="tt">Exclusive</span> with a run in flight, off the owner, or inside a <a class="el" href="../../d4/d6f/classmorph_1_1reactive_1_1Computed.html" title="A derived value: computed lazily on first read, cached, and recomputed only after a source it read re...">Computed</a>. A run that was sent or queued returns true, even when its runner threw. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00557">557</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00565">565</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -366,7 +366,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 <p>Whether a run is in flight or queued. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>True while any is. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00589">589</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00597">597</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -398,7 +398,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 <p>The most recent applied failure. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The exception, or null; cleared by the next applied success. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00593">593</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00601">601</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -430,7 +430,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 <p>The most recent applied result. Tracked. </p>
 <dl class="section return"><dt>Returns</dt><dd>The result, or <span class="tt">nullopt</span> before the first success. Valid until the next applied success. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00597">597</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00605">605</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>
@@ -462,7 +462,7 @@ template&lt;typename A, typename R = typename model::ActionTraits&lt;A&gt;::Resu
 <p>How many successes have been applied. Tracked; it ticks once per applied success, so an <a class="el" href="../../de/ddc/classmorph_1_1reactive_1_1Effect.html" title="A side effect: runs once on construction, then in a flush after any source it read changed.">Effect</a> can react to "it succeeded again" when the result is equal to the last one. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00602">602</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dc/dfd/control_8hpp_source.html#l00610">610</a> of file <a class="el" href="../../dc/dfd/control_8hpp_source.html">control.hpp</a>.</p>
 
 </div>
 </div>

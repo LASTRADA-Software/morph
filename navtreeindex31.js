@@ -1,5 +1,7 @@
 var NAVTREEINDEX31 =
 {
+"d7/d5d/structmorph_1_1ui_1_1DateTimeInput.html#ac4ce42130e5f69b59771ae80eb9e331b":[3,0,0,29,120,1],
+"d7/d5d/structmorph_1_1ui_1_1DateTimeInput.html#af74c093674b74bb462568732d520109c":[1,0,0,1,119,0],
 "d7/d5d/structmorph_1_1ui_1_1DateTimeInput.html#af74c093674b74bb462568732d520109c":[3,0,0,29,120,0],
 "d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html":[1,0,0,1,66],
 "d7/d62/classmorph_1_1ui_1_1CollapsibleWidget.html":[3,0,0,29,67],
@@ -247,7 +249,5 @@ var NAVTREEINDEX31 =
 "d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a51477f52730bd07b409695c091aa7e56":[3,0,0,29,99,4],
 "d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a52b493b12ba6f71c3e56ff5602127f55":[1,0,0,1,98,1],
 "d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a52b493b12ba6f71c3e56ff5602127f55":[3,0,0,29,99,1],
-"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a84529f82c75777fbd035f83f97cc44bd":[1,0,0,1,98,5],
-"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a84529f82c75777fbd035f83f97cc44bd":[3,0,0,29,99,5],
-"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a96286ddc64a2bf3250b8d9a4e18657b4":[1,0,0,1,98,6]
+"d7/d89/structmorph_1_1ui_1_1CustomScreenControllerOptions.html#a84529f82c75777fbd035f83f97cc44bd":[1,0,0,1,98,5]
 };

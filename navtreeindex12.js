@@ -202,8 +202,9 @@ var NAVTREEINDEX12 =
 "d3/d72/structmorph_1_1ui_1_1TableMenuInput.html#a895c675672d6af3c8bbebd2c72d71ec7":[3,0,0,29,436,1],
 "d3/d72/structmorph_1_1ui_1_1TableMenuInput.html#af74984282ab86f8397427537e6f13345":[1,0,0,1,435,3],
 "d3/d72/structmorph_1_1ui_1_1TableMenuInput.html#af74984282ab86f8397427537e6f13345":[3,0,0,29,436,3],
-"d3/d73/structmorph_1_1backend_1_1DisconnectedError.html":[3,0,0,2,5],
-"d3/d73/structmorph_1_1backend_1_1DisconnectedError.html#ae7fce013508e94a669a415cb669193e2":[3,0,0,2,5,0],
+"d3/d73/structmorph_1_1backend_1_1DisconnectedError.html":[3,0,0,2,6],
+"d3/d73/structmorph_1_1backend_1_1DisconnectedError.html#a1fb4e3f2517bb82377993e8dd2d9dd7f":[3,0,0,2,6,1],
+"d3/d73/structmorph_1_1backend_1_1DisconnectedError.html#ae7fce013508e94a669a415cb669193e2":[3,0,0,2,6,0],
 "d3/d76/classmorph_1_1ui_1_1author_1_1AuthoringError.html":[3,0,0,29,0,2],
 "d3/d7b/structmorph_1_1ui_1_1KeyBinding.html":[1,0,0,1,225],
 "d3/d7b/structmorph_1_1ui_1_1KeyBinding.html":[3,0,0,29,226],
@@ -248,6 +249,5 @@ var NAVTREEINDEX12 =
 "d3/d83/structmorph_1_1ui_1_1TableStateHead.html#affd2975ca3fc39f27b3eb83bb9f5456a":[1,0,0,1,445,2],
 "d3/d83/structmorph_1_1ui_1_1TableStateHead.html#affd2975ca3fc39f27b3eb83bb9f5456a":[3,0,0,29,446,2],
 "d3/d85/structmorph_1_1ui_1_1HelloReply.html":[1,0,0,1,197],
-"d3/d85/structmorph_1_1ui_1_1HelloReply.html":[3,0,0,29,198],
-"d3/d85/structmorph_1_1ui_1_1HelloReply.html#a084b691ef610faadd624ea8aa5f699e6":[1,0,0,1,197,0]
+"d3/d85/structmorph_1_1ui_1_1HelloReply.html":[3,0,0,29,198]
 };
