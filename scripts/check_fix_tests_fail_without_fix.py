@@ -297,12 +297,15 @@ def make_reverted_tree(repo, merge_base: str, head: str, tree: Path, with_base_c
 
 
 def configure(tree: Path, args) -> tuple[Path | None, str]:
+    # The reverted library is expected to fail a configure-time guard the pull request adds;
+    # tests/CMakeLists.txt turns such a guard into a warning under this flag, and the test cases decide.
+    lenient = "-DMORPH_CONFIGURE_CHECKS_FATAL=OFF"
     if args.preset:
-        cmd = ["cmake", "--preset", args.preset, *args.cmake_arg]
+        cmd = ["cmake", "--preset", args.preset, lenient, *args.cmake_arg]
         build = tree / "build" / args.preset
     else:
         build = tree / "build" / "fix-check"
-        cmd = ["cmake", "-S", str(tree), "-B", str(build), "-G", "Ninja", *args.cmake_arg]
+        cmd = ["cmake", "-S", str(tree), "-B", str(build), "-G", "Ninja", lenient, *args.cmake_arg]
     result = run(args.wrap + cmd, cwd=tree, check=False)
     if result.returncode != 0:
         return None, result.stdout

@@ -1773,8 +1773,14 @@ bool registerActionExecutorOnce(std::string_view modelId, std::string_view actio
 /// compiling clean and surfacing only as `ModelRegistryFactory::create`'s
 /// runtime `"unknown model type"`, far from the cause. The body does nothing;
 /// only whether an explicit instantiation for `Model` exists anywhere the
-/// linker looks is being tested.
-/// @tparam Model Concrete model type a `BRIDGE_DECLARE_MODEL` call named.
+/// linker looks is being tested. `Model` is the concrete model type a
+/// `BRIDGE_DECLARE_MODEL` call named.
+///
+/// The template parameters are described in prose, not with the Doxygen
+/// template-parameter command: the explicit instantiation
+/// `BRIDGE_REGISTER_MODEL_SOURCE` emits takes this comment along, and clang's
+/// `-Wdocumentation` rejects that command on a declaration that is not a
+/// template. Doxygen hides this namespace.
 template <typename Model>
 void modelSourceRegistrationRequired() {}
 
@@ -1782,9 +1788,9 @@ void modelSourceRegistrationRequired() {}
 ///
 /// Same mechanism as `modelSourceRegistrationRequired` above, keyed on the
 /// `(Model, Action)` pair `BRIDGE_DECLARE_ACTION` and
-/// `BRIDGE_REGISTER_ACTION_SOURCE` were each invoked with.
-/// @tparam Model  Model type the action belongs to.
-/// @tparam Action Concrete action type a `BRIDGE_DECLARE_ACTION` call named.
+/// `BRIDGE_REGISTER_ACTION_SOURCE` were each invoked with: `Model` is the
+/// model type the action belongs to, `Action` the concrete action type a
+/// `BRIDGE_DECLARE_ACTION` call named. Described in prose for the same reason.
 template <typename Model, typename Action>
 void actionSourceRegistrationRequired() {}
 
@@ -2072,86 +2078,153 @@ void actionSourceRegistrationRequired() {}
     BRIDGE_REGISTER_ACTION_FOR_CLIENT_5(M, A, RESULT, NAME, ::morph::model::Loggable::Yes)
 // clang-format on
 
-/// @brief `ActionTraits<A>`'s specialisation alone -- the type-only half
-///        `BRIDGE_DETAIL_ACTION_TRAITS_BODY` decomposes into, reused directly
-///        by `BRIDGE_DECLARE_ACTION` for the case that wants the trait
-///        specialisation in a header without registering anything there.
-///        Parameterised only on how `Result` is spelled, exactly like
-///        `BRIDGE_DETAIL_ACTION_TRAITS_BODY` below.
-/// @param M           Model type (see each public macro's own doc comment for
+/// @brief The four JSON codec functions of `ActionTraits<A>`, written once
+///        for both places they are defined.
+///
+/// Inside the trait specialisation (`SPEC` = `static`, `QUAL` empty) they are
+/// inline members, compiled in every translation unit that sees the
+/// specialisation: a class template's explicit specialisation is an ordinary
+/// class, so its inline member functions are compiled whether or not anything
+/// calls them. Out of line (`SPEC` empty, `QUAL` = the specialisation's
+/// qualified name followed by `::`) they are the one definition
+/// `BRIDGE_REGISTER_ACTION_SOURCE` emits for a `BRIDGE_DECLARE_ACTION`
+/// declaration. One body for both, so the two forms cannot write or read
+/// different bytes. The trailing return types are looked up in the class's
+/// scope in both forms, which is what lets `Result` stay unqualified.
+/// @param SPEC `static` in the class body, empty out of line.
+/// @param QUAL Empty in the class body, `morph::model::ActionTraits<A>::` out of line.
+/// @param A    Concrete action type.
+// clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
+#define BRIDGE_DETAIL_ACTION_CODECS(SPEC, QUAL, A)                                                         \
+    SPEC auto QUAL toJson(const A& action) -> std::string {                                                \
+        std::string out;                                                                                   \
+        /* EscapingWriteOpts, not write_json: a raw control byte in any     */                             \
+        /* caller-supplied string field would otherwise produce a body the  */                             \
+        /* peer's reader rejects, or be silently mangled by glaze's chunked */                             \
+        /* fast path — see its doc comment in registry.hpp.                 */                             \
+        if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(action, out)) {   \
+            throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
+        }                                                                                                  \
+        return out;                                                                                        \
+    }                                                                                                      \
+    SPEC auto QUAL fromJson(std::string_view jsonStr) -> A {                                               \
+        A action{};                                                                                        \
+        /* null_terminated=false: jsonStr is a caller-supplied view with no      */                        \
+        /* guaranteed trailing '\0' (e.g. an execute envelope's `body`) — see    */                        \
+        /* the identical rationale on morph::wire::decode (wire.hpp).            */                        \
+        static constexpr glz::opts kLenientRead{.null_terminated = false, .error_on_unknown_keys = false}; \
+        /* The codec boundary for an action payload: morph::wire carries `body` as                         \
+           an opaque string and never parses it, so this is the first and only                             \
+           place a Rational inside it is decoded. A Rational decode cannot fail --                         \
+           it clamps what it cannot represent -- so {"num":5,"den":0,"dp":2} would                         \
+           otherwise arrive as a plausible 5/1 that no model-level validate() could                        \
+           recognise as altered. Deciding that a silently-altered payload is a                             \
+           protocol violation belongs here, where we know the bytes came off a wire. */                    \
+        ::morph::math::WireClampScope const clampedRationals;                                              \
+        if (auto const errCode = glz::read<kLenientRead>(action, jsonStr)) {                               \
+            throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
+        }                                                                                                  \
+        if (clampedRationals.clamped() != 0) {                                                             \
+            throw morph::model::detail::ParseError{                                                        \
+                "action body contains a Rational that cannot be represented exactly"};                     \
+        }                                                                                                  \
+        return action;                                                                                     \
+    }                                                                                                      \
+    SPEC auto QUAL resultToJson(const Result& result) -> std::string {                                     \
+        std::string out;                                                                                   \
+        /* EscapingWriteOpts: see toJson() above — a result body carries    */                             \
+        /* caller data back (a paste's content, a fetched record) and needs */                             \
+        /* the identical treatment.                                          */                            \
+        if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(result, out)) {   \
+            throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
+        }                                                                                                  \
+        return out;                                                                                        \
+    }                                                                                                      \
+    SPEC auto QUAL resultFromJson(std::string_view jsonStr) -> Result {                                    \
+        Result result{};                                                                                   \
+        /* null_terminated=false: see fromJson() above. */                                                 \
+        static constexpr glz::opts kLenientRead{.null_terminated = false, .error_on_unknown_keys = false}; \
+        if (auto const errCode = glz::read<kLenientRead>(result, jsonStr)) {                               \
+            throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
+        }                                                                                                  \
+        return result;                                                                                     \
+    }
+// clang-format on
+
+/// @brief The four codec functions of `ActionTraits<A>` declared without a
+///        body, for a specialisation whose codecs are defined out of line by
+///        `BRIDGE_DETAIL_ACTION_CODECS`.
+/// @param A Concrete action type.
+// clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
+#define BRIDGE_DETAIL_ACTION_CODEC_DECLARATIONS(A)                 \
+    static auto toJson(const A& action) -> std::string;            \
+    static auto fromJson(std::string_view jsonStr) -> A;           \
+    static auto resultToJson(const Result& result) -> std::string; \
+    static auto resultFromJson(std::string_view jsonStr) -> Result;
+// clang-format on
+
+/// @brief `ActionTraits<A>`'s specialisation with the given codec members --
+///        the one class body every action macro emits.
+/// @param M            Model type (see each public macro's own doc comment for
 ///                     the completeness requirement `RESULT_ALIAS` differs on).
 /// @param A            Concrete action type.
 /// @param RESULT_ALIAS Expression naming the action's result type -- either
-///                      `RESULT` (named explicitly) or the `decltype(...)`
-///                      deduction from `M::execute(A)`.
+///                     `RESULT` (named explicitly) or the `decltype(...)`
+///                     deduction from `M::execute(A)`.
+/// @param NAME         String literal used as the action type-id.
+/// @param LOGGABLE     A `morph::model::Loggable` value.
+/// @param CODECS       The codec members: `BRIDGE_DETAIL_ACTION_CODECS(static, , A)`
+///                     (inline) or `BRIDGE_DETAIL_ACTION_CODEC_DECLARATIONS(A)`.
+// clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
+#define BRIDGE_DETAIL_ACTION_TRAITS_STRUCT(M, A, RESULT_ALIAS, NAME, LOGGABLE, CODECS)                \
+    template <>                                                                                       \
+    struct morph::model::ActionTraits<A> {                                                            \
+        using Result = RESULT_ALIAS;                                                                  \
+        static constexpr std::string_view typeId() { return NAME; }                                   \
+        static constexpr ::morph::model::Loggable loggable = (LOGGABLE);                              \
+        /* Structural fingerprint of the JSON shape the codecs read and write.        */              \
+        /* Stamped on every journal entry and checked on replay -- see                */              \
+        /* morph::model::payloadFingerprint and docs/spec/journal/journal.md.          */             \
+        static const std::string& payloadSchema() { return ::morph::model::payloadFingerprint<A>(); } \
+        CODECS                                                                                        \
+    };
+// clang-format on
+
+/// @brief `ActionTraits<A>`'s specialisation alone, its codecs defined inline
+///        -- the type-only half `BRIDGE_DETAIL_ACTION_TRAITS_BODY` decomposes
+///        into. Parameterised only on how `Result` is spelled, exactly like
+///        `BRIDGE_DETAIL_ACTION_TRAITS_BODY` below.
+/// @param M            Model type (see each public macro's own doc comment for
+///                     the completeness requirement `RESULT_ALIAS` differs on).
+/// @param A            Concrete action type.
+/// @param RESULT_ALIAS Expression naming the action's result type -- either
+///                     `RESULT` (named explicitly) or the `decltype(...)`
+///                     deduction from `M::execute(A)`.
 /// @param NAME         String literal used as the action type-id.
 /// @param LOGGABLE     A `morph::model::Loggable` value.
 // clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
-#define BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(M, A, RESULT_ALIAS, NAME, LOGGABLE)                              \
-    template <>                                                                                                \
-    struct morph::model::ActionTraits<A> {                                                                     \
-        using Result = RESULT_ALIAS;                                                                           \
-        static constexpr std::string_view typeId() { return NAME; }                                            \
-        static constexpr ::morph::model::Loggable loggable = (LOGGABLE);                                       \
-        /* Structural fingerprint of the JSON shape the codecs below read and write.  */                       \
-        /* Stamped on every journal entry and checked on replay -- see                */                       \
-        /* morph::model::payloadFingerprint and docs/spec/journal/journal.md.          */                      \
-        static const std::string& payloadSchema() { return ::morph::model::payloadFingerprint<A>(); }          \
-        static std::string toJson(const A& action) {                                                           \
-            std::string out;                                                                                   \
-            /* EscapingWriteOpts, not write_json: a raw control byte in any     */                             \
-            /* caller-supplied string field would otherwise produce a body the  */                             \
-            /* peer's reader rejects, or be silently mangled by glaze's chunked */                             \
-            /* fast path — see its doc comment in registry.hpp.                 */                             \
-            if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(action, out)) {   \
-                throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
-            }                                                                                                  \
-            return out;                                                                                        \
-        }                                                                                                      \
-        static A fromJson(std::string_view jsonStr) {                                                          \
-            A action{};                                                                                        \
-            /* null_terminated=false: jsonStr is a caller-supplied view with no      */                        \
-            /* guaranteed trailing '\0' (e.g. an execute envelope's `body`) — see    */                        \
-            /* the identical fix + rationale on morph::wire::decode (wire.hpp).      */                        \
-            static constexpr glz::opts kLenientRead{.null_terminated = false, .error_on_unknown_keys = false}; \
-            /* The codec boundary for an action payload: morph::wire carries `body` as                         \
-               an opaque string and never parses it, so this is the first and only                             \
-               place a Rational inside it is decoded. A Rational decode cannot fail --                         \
-               it clamps what it cannot represent -- so {"num":5,"den":0,"dp":2} would                         \
-               otherwise arrive as a plausible 5/1 that no model-level validate() could                        \
-               recognise as altered. Deciding that a silently-altered payload is a                             \
-               protocol violation belongs here, where we know the bytes came off a wire. */                    \
-            ::morph::math::WireClampScope const clampedRationals;                                              \
-            if (auto const errCode = glz::read<kLenientRead>(action, jsonStr)) {                               \
-                throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
-            }                                                                                                  \
-            if (clampedRationals.clamped() != 0) {                                                             \
-                throw morph::model::detail::ParseError{                                                        \
-                    "action body contains a Rational that cannot be represented exactly"};                     \
-            }                                                                                                  \
-            return action;                                                                                     \
-        }                                                                                                      \
-        static std::string resultToJson(const Result& result) {                                                \
-            std::string out;                                                                                   \
-            /* EscapingWriteOpts: see toJson() above — a result body carries    */                             \
-            /* caller data back (a paste's content, a fetched record) and needs */                             \
-            /* the identical treatment.                                          */                            \
-            if (auto const errCode = glz::write<::morph::model::detail::EscapingWriteOpts{}>(result, out)) {   \
-                throw morph::model::detail::ParseError{glz::format_error(errCode, out)};                       \
-            }                                                                                                  \
-            return out;                                                                                        \
-        }                                                                                                      \
-        static Result resultFromJson(std::string_view jsonStr) {                                               \
-            Result result{};                                                                                   \
-            /* null_terminated=false: see the identical fix on fromJson() above. */                            \
-            static constexpr glz::opts kLenientRead{.null_terminated = false, .error_on_unknown_keys = false}; \
-            if (auto const errCode = glz::read<kLenientRead>(result, jsonStr)) {                               \
-                throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
-            }                                                                                                  \
-            return result;                                                                                     \
-        }                                                                                                      \
-    };
+#define BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(M, A, RESULT_ALIAS, NAME, LOGGABLE) \
+    BRIDGE_DETAIL_ACTION_TRAITS_STRUCT(M, A, RESULT_ALIAS, NAME, LOGGABLE, BRIDGE_DETAIL_ACTION_CODECS(static, , A))
 // clang-format on
+
+/// @brief Where a `BRIDGE_DECLARE_ACTION`'s codecs are defined.
+///
+/// `BRIDGE_DETAIL_DECLARED_ACTION_CODECS` goes in the trait specialisation in
+/// the header, `BRIDGE_DETAIL_DECLARED_ACTION_CODEC_DEFINITIONS` in
+/// `BRIDGE_REGISTER_ACTION_SOURCE`'s `.cpp`. Normally the header only declares
+/// them and the `.cpp` holds the one definition, so a translation unit that
+/// includes the header instantiates no glaze codec for the action. Under
+/// `MORPH_CLIENT_ONLY` the header keeps them inline: a pure client has no
+/// registering `.cpp`, and `BRIDGE_REGISTER_ACTION_SOURCE` emits nothing there.
+/// @param A Concrete action type.
+#ifdef MORPH_CLIENT_ONLY
+#define BRIDGE_DETAIL_DECLARED_ACTION_CODECS(A) BRIDGE_DETAIL_ACTION_CODECS(static, , A)
+#define BRIDGE_DETAIL_DECLARED_ACTION_CODEC_DEFINITIONS(A)
+#else
+#define BRIDGE_DETAIL_DECLARED_ACTION_CODECS(A) BRIDGE_DETAIL_ACTION_CODEC_DECLARATIONS(A)
+#define BRIDGE_DETAIL_DECLARED_ACTION_CODEC_DEFINITIONS(A) \
+    BRIDGE_DETAIL_ACTION_CODECS(, morph::model::ActionTraits<A>::, A)
+#endif
 
 /// @brief The registrar blocks `BRIDGE_DETAIL_ACTION_TRAITS_BODY` appends
 ///        after `BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY`'s trait
@@ -2252,6 +2325,12 @@ void actionSourceRegistrationRequired() {}
 /// and docs/spec/core/registry.md, "Moving a registrar out of the header", for
 /// the measured cost this exists to move out of the header.
 ///
+/// The specialisation only *declares* `toJson`/`fromJson`/`resultToJson`/
+/// `resultFromJson`; `BRIDGE_REGISTER_ACTION_SOURCE` defines them, so a
+/// translation unit that includes the header instantiates no glaze codec for
+/// @p A. Under `MORPH_CLIENT_ONLY` they are defined inline here instead, since
+/// a pure client has no registering `.cpp`.
+///
 /// @param M    Concrete model type that handles the action.
 /// @param A    Concrete action type.
 /// @param NAME String literal used as the action type-id.
@@ -2272,9 +2351,10 @@ void actionSourceRegistrationRequired() {}
 #define BRIDGE_DECLARE_ACTION_3(M, A, NAME) BRIDGE_DECLARE_ACTION_4(M, A, NAME, ::morph::model::Loggable::Yes)
 
 // clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
-#define BRIDGE_DECLARE_ACTION_4(M, A, NAME, LOGGABLE)                                                      \
-    BRIDGE_DETAIL_ACTION_TRAITS_ONLY_BODY(M, A, BRIDGE_DETAIL_DEDUCED_ACTION_RESULT(M, A), NAME, LOGGABLE) \
-    MORPH_DETAIL_REQUIRE_SOURCE_LOCAL(bridge_action_src_req_,                                              \
+#define BRIDGE_DECLARE_ACTION_4(M, A, NAME, LOGGABLE)                                                   \
+    BRIDGE_DETAIL_ACTION_TRAITS_STRUCT(M, A, BRIDGE_DETAIL_DEDUCED_ACTION_RESULT(M, A), NAME, LOGGABLE, \
+                                       BRIDGE_DETAIL_DECLARED_ACTION_CODECS(A))                         \
+    MORPH_DETAIL_REQUIRE_SOURCE_LOCAL(bridge_action_src_req_,                                           \
                                       morph::model::detail::actionSourceRegistrationRequired<M, A>())
 // clang-format on
 /// @endcond
@@ -2283,15 +2363,19 @@ void actionSourceRegistrationRequired() {}
 ///        via `BRIDGE_DECLARE_ACTION(M, A, ...)` -- with the process-level
 ///        `ActionDispatcher` and `ActionExecuteRegistry` at static-init time.
 ///
-/// Call exactly once, in the one `.cpp` that owns @p M's registration.
-/// Requires `morph::model::ActionTraits<A>` already visible (from
-/// `BRIDGE_DECLARE_ACTION` or `BRIDGE_REGISTER_ACTION` in an included header)
-/// and, unlike `BRIDGE_DECLARE_ACTION`, requires @p M complete with
-/// `execute(A)` *defined* -- the registered runner calls it. Reads
+/// Call exactly once in the whole program, in the one `.cpp` that owns @p M's
+/// registration: it defines @p A's four codec functions, which
+/// `BRIDGE_DECLARE_ACTION` only declares, so a second call is a duplicate
+/// definition at link time. Requires `morph::model::ActionTraits<A>` already
+/// declared by `BRIDGE_DECLARE_ACTION` in an included header -- an action
+/// specialised by `BRIDGE_REGISTER_ACTION` already holds its codecs and its
+/// registrars -- and, unlike `BRIDGE_DECLARE_ACTION`, requires @p M complete
+/// with `execute(A)` *defined* -- the registered runner calls it. Reads
 /// `ActionTraits<A>::typeId()` rather than taking a `NAME` argument again, so
 /// the two cannot register under a different string than the one @p A's
-/// traits actually report. Suppressed under `MORPH_CLIENT_ONLY`, exactly like
-/// the two registrars `BRIDGE_REGISTER_ACTION` emits directly.
+/// traits actually report. Under `MORPH_CLIENT_ONLY` it emits neither the codec
+/// definitions (the header holds them inline) nor the registrars
+/// `BRIDGE_REGISTER_ACTION` suppresses there.
 ///
 /// HARD REQUIREMENT: this macro's expansion unconditionally calls
 /// `morph::model::detail::registerActionExecutorOnce<M, A>`, exactly as
@@ -2305,6 +2389,7 @@ void actionSourceRegistrationRequired() {}
 /// @param A Concrete action type, already declared via `BRIDGE_DECLARE_ACTION`.
 // clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
 #define BRIDGE_REGISTER_ACTION_SOURCE(M, A)                                                          \
+    BRIDGE_DETAIL_DECLARED_ACTION_CODEC_DEFINITIONS(A)                                               \
     MORPH_DETAIL_DEFINE_SOURCE_LOCAL(morph::model::detail::actionSourceRegistrationRequired<M, A>()) \
     BRIDGE_DETAIL_ACTION_REGISTRARS(M, A)
 // clang-format on

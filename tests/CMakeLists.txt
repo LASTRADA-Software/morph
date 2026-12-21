@@ -1211,6 +1211,15 @@ target_link_libraries(morph_client_only_schema_ref PRIVATE morph_guard_probe_dep
 morph_suppress_test_dialogs(morph_client_only_schema_ref)
 add_test(NAME morph_client_only_schema_ref COMMAND morph_client_only_schema_ref)
 set_tests_properties(morph_client_only_schema_ref PROPERTIES TIMEOUT 60)
+# A declared action's codecs under MORPH_CLIENT_ONLY: defined inline by the header, since a pure client has no
+# registering .cpp. compile_checks/client_only_declared_codecs.cpp links only while they are, and exits 0 when they
+# round-trip.
+add_executable(morph_client_only_declared_codecs compile_checks/client_only_declared_codecs.cpp)
+target_compile_definitions(morph_client_only_declared_codecs PRIVATE MORPH_CLIENT_ONLY)
+target_link_libraries(morph_client_only_declared_codecs PRIVATE morph_guard_probe_deps_client)
+morph_suppress_test_dialogs(morph_client_only_declared_codecs)
+add_test(NAME morph_client_only_declared_codecs COMMAND morph_client_only_declared_codecs)
+set_tests_properties(morph_client_only_declared_codecs PROPERTIES TIMEOUT 60)
 # ── BRIDGE_DECLARE_MODEL/BRIDGE_DECLARE_ACTION link-time canary ─────────────
 # Configure-time proof that a model/action declared via BRIDGE_DECLARE_MODEL/
 # BRIDGE_DECLARE_ACTION but never registered via BRIDGE_REGISTER_MODEL_SOURCE/
@@ -1261,6 +1270,71 @@ morph_suppress_test_dialogs(morph_declare_source_canary)
 add_test(NAME morph_declare_source_canary COMMAND morph_declare_source_canary)
 set_tests_properties(morph_declare_source_canary PROPERTIES TIMEOUT 60)
 
+# A configure-time guard of library behaviour stops configuration when it fails. The fix checker
+# (scripts/check_fix_tests_fail_without_fix.py) configures these tests over the merge-base's library, where a
+# guard the pull request adds is expected to fail, so it sets MORPH_CONFIGURE_CHECKS_FATAL=OFF and such a guard
+# warns instead.
+if(NOT DEFINED MORPH_CONFIGURE_CHECKS_FATAL)
+    set(MORPH_CONFIGURE_CHECKS_FATAL ON)
+endif()
+if(MORPH_CONFIGURE_CHECKS_FATAL)
+    set(_morph_check_severity FATAL_ERROR)
+else()
+    set(_morph_check_severity WARNING)
+endif()
+
+# A header written with BRIDGE_DECLARE_ACTION leaves the action's codecs to the .cpp that calls
+# BRIDGE_REGISTER_ACTION_SOURCE: compile_checks/declare_only_codec_not_instantiated.cpp includes such a header, and its
+# action holds a member whose glaze codec fails to compile, so it compiles only while the header instantiates no codec.
+# The same source with MORPH_PROBE_INSTANTIATE_CODEC writes the action through glaze and must fail, so the poisoned
+# member is shown to fire. Static libraries, because the declared action's link canary has no registering .cpp here.
+block()
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+    unset(MORPH_DECLARE_ACTION_NO_CODEC_COMPILES CACHE)
+    try_compile(MORPH_DECLARE_ACTION_NO_CODEC_COMPILES
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/declare_only_codec_not_instantiated.cpp"
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_VETTED_HMAC_GUARD_INCLUDE_DIRS}"
+        CXX_STANDARD 23
+        OUTPUT_VARIABLE _morph_declare_codec_output
+    )
+    if(NOT MORPH_DECLARE_ACTION_NO_CODEC_COMPILES)
+        message(${_morph_check_severity}
+            "BRIDGE_DECLARE_ACTION codec check failed: compile_checks/declare_only_codec_not_instantiated.cpp did not "
+            "compile, so a translation unit that only includes a declared action instantiates its codecs. They belong "
+            "to the .cpp that calls BRIDGE_REGISTER_ACTION_SOURCE -- see docs/spec/core/registry.md, \"Moving a "
+            "registrar out of the header\".\n--- compiler output ---\n${_morph_declare_codec_output}")
+    endif()
+    unset(MORPH_DECLARE_ACTION_POISON_FIRES CACHE)
+    try_compile(MORPH_DECLARE_ACTION_POISON_FIRES
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/declare_only_codec_not_instantiated.cpp"
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_VETTED_HMAC_GUARD_INCLUDE_DIRS}"
+        COMPILE_DEFINITIONS -DMORPH_PROBE_INSTANTIATE_CODEC
+        CXX_STANDARD 23
+        OUTPUT_VARIABLE _morph_declare_codec_output
+    )
+    if(MORPH_DECLARE_ACTION_POISON_FIRES)
+        message(${_morph_check_severity}
+            "BRIDGE_DECLARE_ACTION codec check is vacuous: compile_checks/declare_only_codec_not_instantiated.cpp "
+            "compiled with MORPH_PROBE_INSTANTIATE_CODEC, so its poisoned member does not fail when a codec over it is "
+            "instantiated.\n--- compiler output ---\n${_morph_declare_codec_output}")
+    endif()
+endblock()
+
+# The two places an action's codecs are defined -- inline in its trait specialisation, or in the .cpp that calls
+# BRIDGE_REGISTER_ACTION_SOURCE -- write and read the same bytes. Its own binary, so the declared action's codecs are
+# reached across translation units exactly as a consumer reaches them.
+add_executable(morph_action_codec_forms_tests test_action_codec_forms.cpp action_codec_forms_source.cpp)
+target_link_libraries(morph_action_codec_forms_tests PRIVATE morph::morph morph_test_main)
+apply_warnings(morph_action_codec_forms_tests)
+if(DEFINED AF_SANITIZER)
+    apply_sanitizers(morph_action_codec_forms_tests ${AF_SANITIZER})
+endif()
+if(AF_COVERAGE)
+    apply_coverage(morph_action_codec_forms_tests)
+endif()
+catch_discover_tests(morph_action_codec_forms_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
+
+
 # BRIDGE_REGISTER_ACTION_FOR_CLIENT lets a MORPH_CLIENT_ONLY client
 # register an action's ActionTraits (JSON codecs + an explicitly-named Result
 # type) without ever needing the real model's complete class body -- see
@@ -1302,7 +1376,7 @@ if(DEFINED AF_SANITIZER)
     foreach(_morph_guard_probe IN ITEMS morph_client_only_guard_links morph_client_only_runtime_throw
                                         morph_client_only_facade morph_declare_source_canary
                                         morph_effects_unseen_links morph_duplicate_model_id
-                                        morph_client_only_schema_ref)
+                                        morph_client_only_schema_ref morph_client_only_declared_codecs)
         apply_sanitizers(${_morph_guard_probe} ${AF_SANITIZER})
     endforeach()
     unset(_morph_guard_probe)
