@@ -539,7 +539,9 @@ built, or what a kept row's update touches, is not a dependency of the whole lis
    one longest run already in order stay; every other widget moves once, directly before its
    successor in the target order, which is n minus the length of a longest increasing run: the
    fewest moves possible. An append or a removal moves nothing; an insert at the front, or moving
-   one row, is one move; reversing three rows is two.
+   one row, is one move; reversing three rows is two. Finding the moves and their indices must take
+   O(n log n) steps for n rows, however many rows move, and bringing the focus chain into the new
+   order O(n): a reorder of one row never costs a search through the others per row.
 
 **Configuring a table.** The mount binds `filtered` and `columnGroups` as it binds `sort`, telling the widget only a
 value that is bound or not empty, wires each handler with `event(...)`, calls `setMenu` only when `menu` is set (the
