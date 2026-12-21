@@ -512,4 +512,46 @@ inline void putDirectly(ChromeRig& rig, morph::ui::CustomScreen screen) {
 /// A custom screen's id: `custom:` and 32 hexadecimal digits ending in @p last.
 inline std::string customId(char last) { return "custom:" + std::string(31, '0') + last; }
 
+/// A dispatcher whose every call answers the same reply text, delivered on @p owner, counting the calls: what a sync
+/// sees from a server that answers its list with something it cannot read.
+class FixedReplyDispatcher final : public morph::ui::Dispatcher {
+public:
+    FixedReplyDispatcher(morph::exec::IExecutor& owner, std::string reply)
+        : _owner{&owner}, _reply{std::move(reply)} {}
+
+    [[nodiscard]] std::shared_ptr<morph::ui::ModelChannel> bind(std::string const& typeId,
+                                                                morph::bridge::BindSharing sharing,
+                                                                std::string const& instanceKey) override {
+        static_cast<void>(typeId);
+        static_cast<void>(sharing);
+        static_cast<void>(instanceKey);
+        return std::make_shared<Channel>(*this);
+    }
+
+    /// How many calls the channels have answered.
+    [[nodiscard]] int calls() const noexcept { return _calls; }
+
+private:
+    class Channel final : public morph::ui::ModelChannel {
+    public:
+        explicit Channel(FixedReplyDispatcher& dispatcher) : _dispatcher{&dispatcher} {}
+
+        [[nodiscard]] morph::async::Completion<std::string> execute(std::string const& /*actionId*/,
+                                                                    std::string const& /*bodyJson*/,
+                                                                    morph::ui::CallOptions /*options*/) override {
+            ++_dispatcher->_calls;
+            auto [completion, promise] = morph::async::Completion<std::string>::makeSettleable(_dispatcher->_owner);
+            promise.resolve(_dispatcher->_reply);
+            return std::move(completion);
+        }
+
+    private:
+        FixedReplyDispatcher* _dispatcher;
+    };
+
+    morph::exec::IExecutor* _owner;
+    std::string _reply;
+    int _calls = 0;
+};
+
 }  // namespace custom_client

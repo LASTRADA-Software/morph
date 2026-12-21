@@ -207,8 +207,9 @@ public:
     void prefetchRoutes(std::vector<std::string> const& routes, std::function<void(std::vector<std::string>)> done);
 
     /// @brief The connection was made again: while offered, relists; while off for a cause other than the server
-    ///        lacking the model (a refusal, an unreadable reply, an outage), probes again. The watch on the record is
-    ///        the session's: its own `reconnected` sends it.
+    ///        lacking the model (a refusal, an unreadable reply, an outage), probes again; before the first probe,
+    ///        which the frame asks for, does nothing. The watch on the record is the session's: its own `reconnected`
+    ///        sends it.
     void reconnected();
 
     /// @brief A server event: a `changes` naming the record `morph.customScreens` relists, and a `resync` relists
