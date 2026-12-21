@@ -701,7 +701,9 @@ class ActionDispatcher {
   process passes `prepareAction` alone. An ordinary handler's guard, execute
   and `Failed` entry run in `detail::executeJournaled`, its `Succeeded` entry
   in `detail::journalSuccess`; a `Task` handler's completion is journaled by
-  `detail::journalTaskOutcome`. The entry's `payload` **must** be the text the
+  `detail::journalTaskOutcome`. `executeJournaled` returns the handler's
+  result without boxing it: the in-process paths box it afterwards, outside
+  the `Failed` path, so a throw from the box is an `ActionRecordingError`. The entry's `payload` **must** be the text the
   path holds, on every outcome and the guard's refusal alike: the server's
   runners record the body byte for byte as received, and the in-process paths
   record `ActionTraits<Action>::toJson` of the prepared action — also for a body

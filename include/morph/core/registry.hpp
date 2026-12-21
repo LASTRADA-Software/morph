@@ -723,9 +723,6 @@ Action decodeAction(std::string_view payloadJson) {
     return action;
 }
 
-/// @brief Selects `executeJournaled`'s plain form, which returns what `Model::execute` returned.
-struct KeepResult {};
-
 // MSVC's C4702 fires on the `return` below for any action whose handler never returns -- a test double whose body is
 // a bare `throw`, for instance. The warning is correct for that instantiation and wrong as a verdict on this
 // statement, which every other instantiation reaches. It is suppressed here rather than in each translation unit that
@@ -740,26 +737,20 @@ struct KeepResult {};
 /// `Model::execute` is the only call inside the `try` that records a failure, because it is the only one whose throw
 /// means the action was rejected; the guard records its own refusal. Recording the success is the caller's, after
 /// this returns, through `journalSuccess`: the mutation has committed by then, so a throw is no longer a rejection.
+/// Moving or boxing the result is likewise the caller's: a throw from either happens after the commit.
 /// @tparam Model The model type.
 /// @tparam Action The action type; its handler is an ordinary one.
 /// @tparam PayloadOf A callable returning the action's JSON payload, called only to record an entry.
-/// @tparam Box `KeepResult`, or a callable applied to the result inside the `try`.
 /// @param holder The holder executing the action.
 /// @param model The holder's model.
 /// @param action The prepared action.
 /// @param payloadOf Produces the payload a `Failed` entry records.
-/// @param box Applied to `Model::execute`'s result; a throw from it is journaled as the execution's.
-/// @return What `Model::execute` returned, through @p box.
-template <typename Model, typename Action, typename PayloadOf, typename Box = KeepResult>
-auto executeJournaled(IModelHolder& holder, Model& model, Action& action, PayloadOf const& payloadOf, Box box = {}) {
+/// @return What `Model::execute` returned.
+template <typename Model, typename Action, typename PayloadOf>
+auto executeJournaled(IModelHolder& holder, Model& model, Action& action, PayloadOf const& payloadOf) {
     runGuardJournaled(holder, model, std::as_const(action), payloadOf);
     try {
-        if constexpr (std::is_same_v<Box, KeepResult>) {
-            static_cast<void>(box);
-            return invokeExecute(model, action);
-        } else {
-            return box(invokeExecute(model, action));
-        }
+        return invokeExecute(model, action);
     } catch (const std::exception& exc) {
         journalFailure<Model, Action>(holder, exc, payloadOf);
         throw;

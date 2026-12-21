@@ -613,6 +613,26 @@ private:
     std::atomic_flag _settled = ATOMIC_FLAG_INIT;
 };
 
+/// @brief Boxes a committed action's result for its `Completion`.
+///
+/// Both in-process paths box the result after the handler has returned, when the model's mutation has committed,
+/// so a failure here -- an allocation, or a result whose move throws -- is a recording failure of a committed action
+/// and is never journaled as `Outcome::Failed`.
+/// @tparam R The action's result type.
+/// @tparam Value The type the handler produced.
+/// @param value The handler's result.
+/// @return The boxed result.
+/// @throws morph::model::ActionRecordingError, with an empty result, when boxing throws a `std::exception`; any
+///         other throw propagates unchanged.
+template <typename R, typename Value>
+std::shared_ptr<R> boxCommittedResult(Value&& value) {
+    try {
+        return std::make_shared<R>(std::forward<Value>(value));
+    } catch (const std::exception& exc) {
+        throw ::morph::model::ActionRecordingError{{}, exc.what()};
+    }
+}
+
 /// @brief `ActionCall::localOpAsync` for an action whose handler returns
 ///        `core::async::Task`: the local-path twin of `localOp`.
 ///
@@ -646,30 +666,26 @@ void localTaskOp(::morph::model::detail::IModelHolder& holder, std::shared_ptr<v
         done(nullptr, std::current_exception());
         return;
     }
-    md::startTaskHandler<R>(
-        executor, std::move(task), std::move(token),
-        [&holder, actionOwner = std::move(actionOwner), done = std::move(done)](std::optional<R> result,
-                                                                                const std::exception_ptr& error) {
-            const Action& action = *static_cast<const Action*>(actionOwner.get());
-            // Boxed before the journal is written, so a failure to box is a recording failure of a committed action.
-            std::shared_ptr<R> typed;
-            if (!error) {
-                try {
-                    typed = std::make_shared<R>(std::move(*result));
-                } catch (const std::exception& exc) {
-                    done(nullptr, std::make_exception_ptr(::morph::model::ActionRecordingError{{}, exc.what()}));
-                    return;
-                } catch (...) {
-                    done(nullptr, std::current_exception());
-                    return;
-                }
-            }
-            std::string resultJson;
-            auto const failure = md::journalTaskOutcome<Model, Action, false>(
-                holder, error, typed.get(), [&] { return ::morph::model::ActionTraits<Action>::toJson(action); },
-                resultJson);
-            done(failure ? nullptr : std::shared_ptr<void>{std::move(typed)}, failure);
-        });
+    md::startTaskHandler<R>(executor, std::move(task), std::move(token),
+                            [&holder, actionOwner = std::move(actionOwner), done = std::move(done)](
+                                std::optional<R> result, const std::exception_ptr& error) {
+                                const Action& action = *static_cast<const Action*>(actionOwner.get());
+                                // Boxed before the journal is written, so a failure to box leaves no entry.
+                                std::shared_ptr<R> typed;
+                                if (!error) {
+                                    try {
+                                        typed = boxCommittedResult<R>(std::move(*result));
+                                    } catch (...) {
+                                        done(nullptr, std::current_exception());
+                                        return;
+                                    }
+                                }
+                                std::string resultJson;
+                                auto const failure = md::journalTaskOutcome<Model, Action, false>(
+                                    holder, error, typed.get(),
+                                    [&] { return ::morph::model::ActionTraits<Action>::toJson(action); }, resultJson);
+                                done(failure ? nullptr : std::shared_ptr<void>{std::move(typed)}, failure);
+                            });
 }
 
 /// @brief The action of a call dispatched by id: both ids and the JSON body.
@@ -2421,9 +2437,10 @@ private:
                 // The same execution site ActionDispatcher's runner is for a server; the journal records the
                 // action's own JSON, since there is no received text.
                 auto const payloadOf = [&] { return ::morph::model::ActionTraits<Action>::toJson(actionRef); };
-                auto result = ::morph::model::detail::executeJournaled(
-                    holder, holder.template into<Model>(), actionRef, payloadOf,
-                    [](auto&& value) { return std::make_shared<R>(std::forward<decltype(value)>(value)); });
+                // Boxed outside executeJournaled's `try`, before the journal is written: the mutation has committed,
+                // so a failure to box is a recording failure, and it leaves no entry.
+                auto result = detail::boxCommittedResult<R>(::morph::model::detail::executeJournaled(
+                    holder, holder.template into<Model>(), actionRef, payloadOf));
                 static_cast<void>(
                     ::morph::model::detail::journalSuccess<Model, Action, false>(holder, *result, payloadOf));
                 return result;
