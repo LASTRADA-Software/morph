@@ -721,7 +721,12 @@ action on the model's strand. Admission, in order:
    `self->_dispatcher`, never a bare reference capture.
 
 The reply is sent exactly once, by whichever of the model strand's finish and
-the `executeTimeout` gets there first. Before sending it, that path posts the
+the `executeTimeout` gets there first; if the frame leaves by exception before
+the run reaches the model's strand, `dispatchEnvelope`'s catch answers and the
+reservation only claims the call, so an armed timeout stays silent. All three
+claim one once-flag, held with the reply and the call's tag in a single
+per-call `CallSettle`, so an execute allocates once for the three. Before
+sending the reply, the path that answers posts the
 in-flight decrement — and the call's withdrawal from the cancellable calls —
 back to the server strand, so a `health()` or
 `drainedWithin()` asked by someone who has seen the reply already counts it as

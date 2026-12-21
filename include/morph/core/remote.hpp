@@ -2141,6 +2141,22 @@ private:
         std::shared_ptr<::core::async::StopSource> stop;
     };
 
+    /// How one admitted execute is answered, exactly once: by whichever of the
+    /// model strand's finish, the `executeTimeout` and a failed hand-off to the
+    /// model's strand claims `finished` first. One allocation per call holds
+    /// the flag, the reply and the tag that all three need.
+    struct CallSettle {
+        /// Set by the path that answers; every other path then does nothing.
+        std::atomic_flag finished;
+        /// Sends the reply to the caller.
+        std::function<void(std::string)> reply;
+        /// What `callFinished` withdraws and counts.
+        CallTag tag;
+
+        CallSettle(std::function<void(std::string)> sender, CallTag call)
+            : reply{std::move(sender)}, tag{std::move(call)} {}
+    };
+
     /// Ends one admitted execute's bookkeeping once its reply has been sent:
     /// withdraws it from the cancellable calls, then counts it finished. On
     /// the server strand.
@@ -2966,9 +2982,9 @@ private:
             }
         }
         // Reserve the in-flight slot. From here the call is answered exactly
-        // once, by `complete`, whichever of the model strand's finish and the
-        // `executeTimeout` gets there first; `complete` posts the matching
-        // `executeFinished` back to this strand.
+        // once, through its `CallSettle`, by whichever of the model strand's
+        // finish and the `executeTimeout` gets there first; that path posts the
+        // matching `callFinished` back to this strand.
         _inFlight += 1;
         ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeInFlight,
                                              static_cast<double>(_inFlight));
@@ -2986,45 +3002,36 @@ private:
         if (_executeTimeouts || cancellable) {
             stopSource = std::make_shared<::core::async::StopSource>();
         }
-        CallTag const tag{.cid = cid, .callId = env.callId, .stop = cancellable ? stopSource : nullptr};
         auto self = shared_from_this();
-        auto finished = std::make_shared<std::atomic_flag>();
+        // This frame's reply is its own copy: dispatchEnvelope's catch answers
+        // through the original if this frame leaves by exception.
+        auto settle = std::make_shared<CallSettle>(
+            std::move(reply), CallTag{.cid = cid, .callId = env.callId, .stop = cancellable ? stopSource : nullptr});
         // Gives the slot back if this frame leaves by exception before the run
         // is handed to the model's strand: dispatchEnvelope's catch replies on
         // that path, so this only claims `finished` (making an armed timeout a
         // no-op) and decrements, here, on the strand.
         struct Reservation {
             RemoteServer& server;
-            std::shared_ptr<std::atomic_flag> finished;
-            CallTag tag;
+            CallSettle& settle;
             bool handedOff = false;
-            Reservation(RemoteServer& owner, std::shared_ptr<std::atomic_flag> flag, CallTag call)
-                : server{owner}, finished{std::move(flag)}, tag{std::move(call)} {}
+            Reservation(RemoteServer& owner, CallSettle& call) : server{owner}, settle{call} {}
             Reservation(const Reservation&) = delete;
             Reservation& operator=(const Reservation&) = delete;
             Reservation(Reservation&&) = delete;
             Reservation& operator=(Reservation&&) = delete;
             // NOLINTNEXTLINE(bugprone-exception-escape): callFinished runs the server's drain bookkeeping on its owner; a failure there has no recovery in a destructor.
             ~Reservation() {
-                if (!handedOff && !finished->test_and_set()) {
-                    server.callFinished(tag);
+                if (!handedOff && !settle.finished.test_and_set()) {
+                    server.callFinished(settle.tag);
                 }
             }
-        } reservation{*this, finished, tag};
+        } reservation{*this, *settle};
         if (cancellable) {
-            fileCancellable(tag, env, inst->owner);
+            fileCancellable(settle->tag, env, inst->owner);
         }
 
         std::uint64_t const callId = env.callId;
-        auto replySlot = std::make_shared<std::function<void(std::string)>>(std::move(reply));
-        // The decrement is posted before the reply goes out, so anything posted
-        // to the server strand by someone who has seen the reply runs after it.
-        auto const complete = [self, finished, replySlot, tag](std::string msg) {
-            if (!finished->test_and_set()) {
-                self->_strand.postTask([self, tag] { self->callFinished(tag); });
-                (*replySlot)(std::move(msg));
-            }
-        };
 
         ::morph::async::detail::TimeoutScheduler::Handle timeoutHandle{};
         if (_executeTimeouts) {
@@ -3033,8 +3040,8 @@ private:
             // `TimeoutScheduler::cancel` stops a callback that has not started
             // but returns without waiting for one that already has. A timeout
             // callback already mid-flight when the dispatch finishes therefore
-            // still answers through the same once-flag as `complete`, which
-            // drops it rather than double-answering the call.
+            // still answers through the same once-flag as `RemoteRun::complete`,
+            // which drops it rather than double-answering the call.
             //
             // It holds the server weakly, as every other timer does: a reference
             // on the timeout thread would let a host's drop return with the
@@ -3042,11 +3049,10 @@ private:
             // `this` stays valid while it runs, because `~RemoteServer` ends
             // `_executeTimeouts` first, waiting for a callback still running.
             timeoutHandle = _executeTimeouts->schedule(
-                limits.executeTimeout,
-                [this, weak = weak_from_this(), finished, replySlot, tag, callId, stopSource]() mutable {
-                    if (!finished->test_and_set()) {
-                        postFromTimer(weak, [tag](RemoteServer& server) { server.callFinished(tag); });
-                        (*replySlot)(::morph::wire::encode(::morph::wire::makeErr("timeout", callId)));
+                limits.executeTimeout, [this, weak = weak_from_this(), settle, callId, stopSource]() mutable {
+                    if (!settle->finished.test_and_set()) {
+                        postFromTimer(weak, [tag = settle->tag](RemoteServer& server) { server.callFinished(tag); });
+                        settle->reply(::morph::wire::encode(::morph::wire::makeErr("timeout", callId)));
                     }
                     stopSource->request_stop();
                 });
@@ -3057,7 +3063,7 @@ private:
         run.env = std::move(env);
         run.holder = std::move(holder);
         run.hydration = std::move(hydration);
-        run.complete = complete;
+        run.settle = std::move(settle);
         run.timeoutHandle = timeoutHandle;
         run.stopSource = std::move(stopSource);
         run.mid = mid;
@@ -3090,7 +3096,7 @@ private:
                 gate.enter([waiting = std::make_shared<RemoteRun>(std::move(run))] { startRemote(*waiting); });
             });
         }
-        // The model strand's task now owns `complete`, so the in-flight slot is
+        // The model strand's task now owns the settle, so the in-flight slot is
         // its responsibility rather than this frame's.
         reservation.handedOff = true;
     }
@@ -3125,7 +3131,8 @@ private:
         ::morph::wire::Envelope env;
         std::shared_ptr<::morph::model::detail::IModelHolder> holder;
         std::shared_ptr<detail::HydrationState> hydration;
-        std::function<void(std::string)> complete;
+        /// Shared with the `executeTimeout`, whichever answers first.
+        std::shared_ptr<CallSettle> settle;
         ::morph::async::detail::TimeoutScheduler::Handle timeoutHandle{};
         /// Null without an `executeTimeout`.
         std::shared_ptr<::core::async::StopSource> stopSource;
@@ -3138,6 +3145,16 @@ private:
         std::optional<detail::DirectoryKey> sharedKey;
         std::chrono::steady_clock::time_point start;
         ::morph::observe::SpanId spanId{};
+
+        /// Answers the call with @p msg unless the timeout already has. The
+        /// decrement is posted before the reply goes out, so anything posted
+        /// to the server strand by someone who has seen the reply runs after it.
+        void complete(std::string msg) const {
+            if (!settle->finished.test_and_set()) {
+                self->_strand.postTask([server = self, tag = settle->tag] { server->callFinished(tag); });
+                settle->reply(std::move(msg));
+            }
+        }
     };
 
     /// Stamps an execute's start once it holds its instance's action gate.
