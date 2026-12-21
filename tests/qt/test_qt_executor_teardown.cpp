@@ -10,6 +10,7 @@
 
 #include <QCoreApplication>
 #include <QEventLoop>
+#include <QObject>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
@@ -133,6 +134,32 @@ TEST_CASE("QtExecutor still runs a task posted and delivered while it is alive",
     QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
 
     CHECK(*ran == 1);
+}
+
+TEST_CASE("A QtExecutor without a context drops what is posted to it, captures included", "[qt][executor][teardown]") {
+    auto ran = std::make_shared<int>(0);
+    morph::qt::QtExecutor executor{nullptr};
+    executor.post([ran] { ++*ran; });
+
+    // The task was released by post() itself: nothing holds a copy of `ran` but this test.
+    CHECK(ran.use_count() == 1);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    CHECK(*ran == 0);
+}
+
+TEST_CASE("A QtExecutor whose context is destroyed first drops what is posted to it, and still ends cleanly",
+          "[qt][executor][teardown]") {
+    auto ran = std::make_shared<int>(0);
+    auto context = std::make_unique<QObject>();
+    morph::qt::QtExecutor executor{context.get()};
+
+    // The context deletes its child receiver with it.
+    context.reset();
+    executor.post([ran] { ++*ran; });
+
+    CHECK(ran.use_count() == 1);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    CHECK(*ran == 0);
 }
 
 TEST_CASE("A QtExecutor task runs inside a scope naming that executor", "[qt][executor][scope]") {
