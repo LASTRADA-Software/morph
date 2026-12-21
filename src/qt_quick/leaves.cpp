@@ -35,6 +35,24 @@ std::function<void(QVariant const&)> actionHandler(ui::Action action) {
     };
 }
 
+// MorphButton's `emphasis`: 0 normal, 1 primary, 2 danger, 3 ghost, 4 danger outlined.
+int emphasisIndex(ui::ButtonEmphasis emphasis) {
+    switch (emphasis) {
+        case ui::ButtonEmphasis::Normal:
+            return 0;
+        case ui::ButtonEmphasis::Primary:
+            return 1;
+        case ui::ButtonEmphasis::Danger:
+            return 2;
+        case ui::ButtonEmphasis::Ghost:
+            return 3;
+        case ui::ButtonEmphasis::DangerOutline:
+            return 4;
+        default:
+            return 0;
+    }
+}
+
 // A list entry's content: a slot that never scrolls, since the entry grows with what it holds.
 class EntryContent final : public ContainerItemWidget<ui::SlotWidget> {
 public:
@@ -98,20 +116,7 @@ void ButtonImpl::setIcon(std::string_view icon) {
     write("icon", toQString(icon));
 }
 
-void ButtonImpl::setEmphasis(ui::ButtonEmphasis emphasis) {
-    // MorphButton's `emphasis`: 0 normal, 1 primary, 2 danger, 3 ghost, 4 danger outlined.
-    int shown = 0;
-    if (emphasis == ui::ButtonEmphasis::Primary) {
-        shown = 1;
-    } else if (emphasis == ui::ButtonEmphasis::Danger) {
-        shown = 2;
-    } else if (emphasis == ui::ButtonEmphasis::Ghost) {
-        shown = 3;
-    } else if (emphasis == ui::ButtonEmphasis::DangerOutline) {
-        shown = 4;
-    }
-    write("emphasis", shown);
-}
+void ButtonImpl::setEmphasis(ui::ButtonEmphasis emphasis) { write("emphasis", emphasisIndex(emphasis)); }
 
 // MorphButton's `style`: 0 push, 1 item.
 void ButtonImpl::setStyle(ui::ButtonStyle style) { write("style", style == ui::ButtonStyle::Item ? 1 : 0); }
@@ -174,16 +179,10 @@ void MenuImpl::setTrigger(ui::MenuTrigger const& trigger) {
     write("triggerAvatar", toQString(trigger.avatar));
     // MorphMenu's `triggerCaret`: 0 none, 1 down, 2 up and down.
     write("triggerCaret", trigger.caret == ui::MenuCaret::Down ? 1 : trigger.caret == ui::MenuCaret::UpDown ? 2 : 0);
-    // MorphMenu's `triggerEmphasis`: 0 normal, 1 primary, 2 danger, 3 ghost.
-    int shown = 0;
-    if (trigger.emphasis == ui::ButtonEmphasis::Primary) {
-        shown = 1;
-    } else if (trigger.emphasis == ui::ButtonEmphasis::Danger) {
-        shown = 2;
-    } else if (trigger.emphasis == ui::ButtonEmphasis::Ghost) {
-        shown = 3;
-    }
-    write("triggerEmphasis", shown);
+    // MorphMenu's `triggerEmphasis` counts as MorphButton's `emphasis` up to 3, ghost; it has no outlined trigger, so
+    // a danger-outlined one draws as normal.
+    write("triggerEmphasis",
+          trigger.emphasis == ui::ButtonEmphasis::DangerOutline ? 0 : emphasisIndex(trigger.emphasis));
 }
 
 std::string MenuImpl::shownText() const {

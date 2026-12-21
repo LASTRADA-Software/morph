@@ -387,30 +387,12 @@ MorphWidget {
         return root.justify === 1 ? Math.max(0, spare) / 2 : root.justify === 2 ? Math.max(0, spare) : 0
     }
 
-    // A child's own extent along one dimension: its fixed amount, else its implicit extent, within its bounds.
-    function extentOf(kind: int, amount: int, implicit: real, minimum: int, maximum: int, unit: real): real {
-        let extent = kind === 1 ? amount * unit : implicit
-        if (minimum >= 0)
-            extent = Math.max(extent, minimum * unit)
-        if (maximum >= 0)
-            extent = Math.min(extent, maximum * unit)
-        return extent
-    }
-
     function naturalWidth(cell: Item): real {
-        const widget = cell as MorphItem
-        if (!widget)
-            return cell.implicitWidth
-        return root.extentOf(widget.widthKind, widget.widthAmount, cell.implicitWidth, widget.minWidthUnits,
-                             widget.maxWidthUnits, Theme.unitWidth)
+        return Shares.naturalWidth(cell, cell as MorphItem, Theme.unitWidth)
     }
 
     function naturalHeight(cell: Item): real {
-        const widget = cell as MorphItem
-        if (!widget)
-            return cell.implicitHeight
-        return root.extentOf(widget.heightKind, widget.heightAmount, cell.implicitHeight, widget.minHeightUnits,
-                             widget.maxHeightUnits, Theme.unitHeight)
+        return Shares.naturalHeight(cell, cell as MorphItem, Theme.unitHeight)
     }
 
     // A child's basis along a wrapping row, whatever the row's width: a stretch child's minimum width, no more than its

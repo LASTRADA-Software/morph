@@ -417,147 +417,61 @@ QtObject {
         return space[Math.max(0, Math.min(space.length - 1, step))]
     }
 
+    // A scheme whose every role is the theme's own; a built-in surface overrides the roles it draws differently.
+    component ThemeRoles: MorphScheme {
+        surface: theme.surface
+        text: theme.text
+        muted: theme.muted
+        accent: theme.accent
+        focus: theme.focus
+        selection: theme.selection
+        selectionText: theme.selectionText
+        hasSelectionText: theme.hasSelectionText
+        placeholder: theme.placeholder
+        hasPlaceholder: theme.hasPlaceholder
+        border: theme.border
+        neutral: theme.neutral
+        neutralBg: theme.neutralBg
+        neutralBorder: theme.neutralBorder
+        neutralDot: theme.neutralDot
+        hover: theme.hover
+        track: theme.track
+        controlSurface: theme.controlSurface
+        controlBorder: theme.controlBorder
+        divider: theme.divider
+        borderDashed: theme.borderDashed
+        listSelectionFill: theme.listSelectionFill
+        error: theme.error
+        success: theme.success
+        info: theme.info
+        warn: theme.warn
+        successBg: theme.successBg
+        successBorder: theme.successBorder
+        successDot: theme.successDot
+        warnBg: theme.warnBg
+        warnBorder: theme.warnBorder
+        warnDot: theme.warnDot
+        errorBg: theme.errorBg
+        errorBorder: theme.errorBorder
+        errorDot: theme.errorDot
+        infoBg: theme.infoBg
+        infoBorder: theme.infoBorder
+        infoDot: theme.infoDot
+        tableHeader: theme.tableHeader
+        tableHeaderRule: theme.tableHeaderRule
+        chart1: theme.chart1
+        chart2: theme.chart2
+        chart3: theme.chart3
+        chart4: theme.chart4
+    }
     // The theme's own scheme, and the built-in surfaces: the page screens sit on, a raised card, the dark navigator
     // column and the top bar. A role a built-in surface does not set follows the theme's. A theme index's surface of
     // the same name replaces one, and any other name gets a scheme of its own (`scheme`).
-    readonly property MorphScheme themeScheme: MorphScheme {
-        surface: theme.surface
-        text: theme.text
-        muted: theme.muted
-        accent: theme.accent
-        focus: theme.focus
-        selection: theme.selection
-        selectionText: theme.selectionText
-        hasSelectionText: theme.hasSelectionText
-        placeholder: theme.placeholder
-        hasPlaceholder: theme.hasPlaceholder
-        border: theme.border
-        neutral: theme.neutral
-        neutralBg: theme.neutralBg
-        neutralBorder: theme.neutralBorder
-        neutralDot: theme.neutralDot
-        hover: theme.hover
-        track: theme.track
-        controlSurface: theme.controlSurface
-        controlBorder: theme.controlBorder
-        divider: theme.divider
-        borderDashed: theme.borderDashed
-        listSelectionFill: theme.listSelectionFill
-        error: theme.error
-        success: theme.success
-        info: theme.info
-        warn: theme.warn
-        successBg: theme.successBg
-        successBorder: theme.successBorder
-        successDot: theme.successDot
-        warnBg: theme.warnBg
-        warnBorder: theme.warnBorder
-        warnDot: theme.warnDot
-        errorBg: theme.errorBg
-        errorBorder: theme.errorBorder
-        errorDot: theme.errorDot
-        infoBg: theme.infoBg
-        infoBorder: theme.infoBorder
-        infoDot: theme.infoDot
-        tableHeader: theme.tableHeader
-        tableHeaderRule: theme.tableHeaderRule
-        chart1: theme.chart1
-        chart2: theme.chart2
-        chart3: theme.chart3
-        chart4: theme.chart4
-    }
-    readonly property MorphScheme ownPageScheme: MorphScheme {
+    readonly property MorphScheme themeScheme: ThemeRoles {}
+    readonly property MorphScheme ownPageScheme: ThemeRoles {
         surface: theme.background
-        text: theme.text
-        muted: theme.muted
-        accent: theme.accent
-        focus: theme.focus
-        selection: theme.selection
-        selectionText: theme.selectionText
-        hasSelectionText: theme.hasSelectionText
-        placeholder: theme.placeholder
-        hasPlaceholder: theme.hasPlaceholder
-        border: theme.border
-        neutral: theme.neutral
-        neutralBg: theme.neutralBg
-        neutralBorder: theme.neutralBorder
-        neutralDot: theme.neutralDot
-        hover: theme.hover
-        track: theme.track
-        controlSurface: theme.controlSurface
-        controlBorder: theme.controlBorder
-        divider: theme.divider
-        borderDashed: theme.borderDashed
-        listSelectionFill: theme.listSelectionFill
-        error: theme.error
-        success: theme.success
-        info: theme.info
-        warn: theme.warn
-        successBg: theme.successBg
-        successBorder: theme.successBorder
-        successDot: theme.successDot
-        warnBg: theme.warnBg
-        warnBorder: theme.warnBorder
-        warnDot: theme.warnDot
-        errorBg: theme.errorBg
-        errorBorder: theme.errorBorder
-        errorDot: theme.errorDot
-        infoBg: theme.infoBg
-        infoBorder: theme.infoBorder
-        infoDot: theme.infoDot
-        tableHeader: theme.tableHeader
-        tableHeaderRule: theme.tableHeaderRule
-        chart1: theme.chart1
-        chart2: theme.chart2
-        chart3: theme.chart3
-        chart4: theme.chart4
     }
-    readonly property MorphScheme ownCardScheme: MorphScheme {
-        surface: theme.surface
-        text: theme.text
-        muted: theme.muted
-        accent: theme.accent
-        focus: theme.focus
-        selection: theme.selection
-        selectionText: theme.selectionText
-        hasSelectionText: theme.hasSelectionText
-        placeholder: theme.placeholder
-        hasPlaceholder: theme.hasPlaceholder
-        border: theme.border
-        neutral: theme.neutral
-        neutralBg: theme.neutralBg
-        neutralBorder: theme.neutralBorder
-        neutralDot: theme.neutralDot
-        hover: theme.hover
-        track: theme.track
-        controlSurface: theme.controlSurface
-        controlBorder: theme.controlBorder
-        divider: theme.divider
-        borderDashed: theme.borderDashed
-        listSelectionFill: theme.listSelectionFill
-        error: theme.error
-        success: theme.success
-        info: theme.info
-        warn: theme.warn
-        successBg: theme.successBg
-        successBorder: theme.successBorder
-        successDot: theme.successDot
-        warnBg: theme.warnBg
-        warnBorder: theme.warnBorder
-        warnDot: theme.warnDot
-        errorBg: theme.errorBg
-        errorBorder: theme.errorBorder
-        errorDot: theme.errorDot
-        infoBg: theme.infoBg
-        infoBorder: theme.infoBorder
-        infoDot: theme.infoDot
-        tableHeader: theme.tableHeader
-        tableHeaderRule: theme.tableHeaderRule
-        chart1: theme.chart1
-        chart2: theme.chart2
-        chart3: theme.chart3
-        chart4: theme.chart4
-    }
+    readonly property MorphScheme ownCardScheme: ThemeRoles {}
     readonly property MorphScheme ownSidebarScheme: MorphScheme {
         surface: "#1f2430"
         text: "#c9ccd6"
@@ -599,144 +513,19 @@ QtObject {
         chart3: theme.chart3
         chart4: theme.chart4
     }
-    readonly property MorphScheme ownToolbarScheme: MorphScheme {
-        surface: theme.surface
-        text: theme.text
-        muted: theme.muted
-        accent: theme.accent
-        focus: theme.focus
-        selection: theme.selection
-        selectionText: theme.selectionText
-        hasSelectionText: theme.hasSelectionText
-        placeholder: theme.placeholder
-        hasPlaceholder: theme.hasPlaceholder
+    readonly property MorphScheme ownToolbarScheme: ThemeRoles {
         border: "#e3e5ea"
-        neutral: theme.neutral
-        neutralBg: theme.neutralBg
-        neutralBorder: theme.neutralBorder
-        neutralDot: theme.neutralDot
-        hover: theme.hover
-        track: theme.track
-        controlSurface: theme.controlSurface
-        controlBorder: theme.controlBorder
-        divider: theme.divider
-        borderDashed: theme.borderDashed
-        listSelectionFill: theme.listSelectionFill
-        error: theme.error
-        success: theme.success
-        info: theme.info
-        warn: theme.warn
-        successBg: theme.successBg
-        successBorder: theme.successBorder
-        successDot: theme.successDot
-        warnBg: theme.warnBg
-        warnBorder: theme.warnBorder
-        warnDot: theme.warnDot
-        errorBg: theme.errorBg
-        errorBorder: theme.errorBorder
-        errorDot: theme.errorDot
-        infoBg: theme.infoBg
-        infoBorder: theme.infoBorder
-        infoDot: theme.infoDot
-        tableHeader: theme.tableHeader
-        tableHeaderRule: theme.tableHeaderRule
-        chart1: theme.chart1
-        chart2: theme.chart2
-        chart3: theme.chart3
-        chart4: theme.chart4
     }
-    readonly property MorphScheme ownBarScheme: MorphScheme {
-        surface: theme.surface
-        text: theme.text
-        muted: theme.muted
-        accent: theme.accent
-        focus: theme.focus
-        selection: theme.selection
-        selectionText: theme.selectionText
-        hasSelectionText: theme.hasSelectionText
-        placeholder: theme.placeholder
-        hasPlaceholder: theme.hasPlaceholder
-        border: theme.border
-        neutral: theme.neutral
-        neutralBg: theme.neutralBg
-        neutralBorder: theme.neutralBorder
-        neutralDot: theme.neutralDot
-        hover: theme.hover
-        track: theme.track
-        controlSurface: theme.controlSurface
-        controlBorder: theme.controlBorder
-        divider: theme.divider
-        listSelectionFill: theme.listSelectionFill
-        error: theme.error
-        success: theme.success
-        info: theme.info
-        warn: theme.warn
-        successBg: theme.successBg
-        successBorder: theme.successBorder
-        successDot: theme.successDot
-        warnBg: theme.warnBg
-        warnBorder: theme.warnBorder
-        warnDot: theme.warnDot
-        errorBg: theme.errorBg
-        errorBorder: theme.errorBorder
-        errorDot: theme.errorDot
-        infoBg: theme.infoBg
-        infoBorder: theme.infoBorder
-        infoDot: theme.infoDot
-        tableHeader: theme.tableHeader
-        tableHeaderRule: theme.tableHeaderRule
-        chart1: theme.chart1
-        chart2: theme.chart2
-        chart3: theme.chart3
-        chart4: theme.chart4
+    readonly property MorphScheme ownBarScheme: ThemeRoles {
+        // The bar strokes its outlines solid unless a `bar` surface dashes them.
+        borderDashed: false
     }
     // The shell's top bar while the page continues the head's block: the bar's roles, each bound to the bar's, so a
     // theme that restyles `bar` restyles it too and one that declares `toolbarJoined` replaces these alone.
-    readonly property MorphScheme ownToolbarJoinedScheme: MorphScheme {
-        surface: theme.ownBarScheme.surface
-        text: theme.ownBarScheme.text
-        muted: theme.ownBarScheme.muted
-        accent: theme.ownBarScheme.accent
-        focus: theme.ownBarScheme.focus
-        selection: theme.ownBarScheme.selection
-        selectionText: theme.ownBarScheme.selectionText
-        hasSelectionText: theme.ownBarScheme.hasSelectionText
-        placeholder: theme.ownBarScheme.placeholder
-        hasPlaceholder: theme.ownBarScheme.hasPlaceholder
-        border: theme.ownBarScheme.border
-        neutral: theme.ownBarScheme.neutral
-        neutralBg: theme.ownBarScheme.neutralBg
-        neutralBorder: theme.ownBarScheme.neutralBorder
-        neutralDot: theme.ownBarScheme.neutralDot
-        hover: theme.ownBarScheme.hover
-        track: theme.ownBarScheme.track
-        controlSurface: theme.ownBarScheme.controlSurface
-        controlBorder: theme.ownBarScheme.controlBorder
-        divider: theme.ownBarScheme.divider
-        borderDashed: theme.ownBarScheme.borderDashed
-        listSelectionFill: theme.ownBarScheme.listSelectionFill
-        error: theme.ownBarScheme.error
-        success: theme.ownBarScheme.success
-        info: theme.ownBarScheme.info
-        warn: theme.ownBarScheme.warn
-        successBg: theme.ownBarScheme.successBg
-        successBorder: theme.ownBarScheme.successBorder
-        successDot: theme.ownBarScheme.successDot
-        warnBg: theme.ownBarScheme.warnBg
-        warnBorder: theme.ownBarScheme.warnBorder
-        warnDot: theme.ownBarScheme.warnDot
-        errorBg: theme.ownBarScheme.errorBg
-        errorBorder: theme.ownBarScheme.errorBorder
-        errorDot: theme.ownBarScheme.errorDot
-        infoBg: theme.ownBarScheme.infoBg
-        infoBorder: theme.ownBarScheme.infoBorder
-        infoDot: theme.ownBarScheme.infoDot
-        tableHeader: theme.ownBarScheme.tableHeader
-        tableHeaderRule: theme.ownBarScheme.tableHeaderRule
-        chart1: theme.ownBarScheme.chart1
-        chart2: theme.ownBarScheme.chart2
-        chart3: theme.ownBarScheme.chart3
-        chart4: theme.ownBarScheme.chart4
+    readonly property MorphScheme ownToolbarJoinedScheme: ShownScheme {
+        high: false
+        contrast: theme.ownBarScheme
+        own: theme.ownBarScheme
     }
     // The sheet of a document page: every role a literal, so none comes from the theme and a dark theme does not put
     // light colours on white. A theme may replace it by name.
