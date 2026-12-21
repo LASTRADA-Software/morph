@@ -180,6 +180,21 @@ struct ServedBundle {
 [[nodiscard]] MORPH_API bool screenAdmitted(ServedScreen const& screen, ::morph::session::Context const& session,
                                             ::morph::session::IAuthorizer const& authorizer);
 
+namespace detail {
+
+/// @brief The size of the `ok` reply that carries @p body, exactly as `wire::encode` writes it for a request with the
+///        widest call id, computed without writing it: what decides whether a file fits one envelope.
+///
+/// The reply's frame is measured once by encoding a reply; the body is counted by the escaping `wire::encode`
+/// applies to a string: a quote, a backslash, backspace, form feed, newline, carriage return and tab take two bytes,
+/// every other byte below 0x20 six, and every other byte, non-ASCII and invalid UTF-8 included, one. An empty body is
+/// not written at all.
+/// @param body The reply's body.
+/// @return The reply's size in bytes.
+[[nodiscard]] MORPH_API std::size_t okReplyBytes(std::string_view body);
+
+}  // namespace detail
+
 /// @brief A file of the bundle that is not a screen, as `UiRegistry::addFile` takes it.
 struct BundleFile {
     /// @brief `app`, `theme`, `messages`, `component` or `icon`.

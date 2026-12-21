@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <compare>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <expected>
 #include <format>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <morph/core/logger.hpp>
@@ -39,14 +41,14 @@ namespace {
 using detail::DocumentActions;
 
 /// @brief Whether @p bytes can be served: within `kMaxFileBytes`, and within the envelope bound once escaped into
-///        an `ok` reply.
+///        an `ok` reply, whatever call id the request carries.
 /// @param bytes The file.
 /// @return Why it cannot, or nothing.
 [[nodiscard]] std::optional<std::string> checkServable(std::string const& bytes) {
     if (bytes.size() > kMaxFileBytes) {
         return "the file is larger than " + std::to_string(kMaxFileBytes) + " bytes";
     }
-    if (::morph::wire::encode(::morph::wire::makeOk(0, bytes)).size() > ::morph::wire::kMaxEnvelopeBytes) {
+    if (detail::okReplyBytes(bytes) > ::morph::wire::kMaxEnvelopeBytes) {
         return std::string{"the file does not fit one envelope once escaped"};
     }
     return std::nullopt;
@@ -87,6 +89,37 @@ using detail::DocumentActions;
 }  // namespace morph::ui
 
 namespace morph::ui {
+
+std::size_t detail::okReplyBytes(std::string_view body) {
+    // The frame is whatever `wire::encode` writes around a one-byte body that needs no escape; measuring it, rather
+    // than spelling it out, keeps the envelope's own layout with `encode`.
+    // An empty body is left out of the envelope altogether, so it has a frame of its own.
+    static std::size_t const frame =
+        ::morph::wire::encode(::morph::wire::makeOk(std::numeric_limits<std::uint64_t>::max(), "x")).size() - 1;
+    static std::size_t const bare =
+        ::morph::wire::encode(::morph::wire::makeOk(std::numeric_limits<std::uint64_t>::max())).size();
+    if (body.empty()) {
+        return bare;
+    }
+    std::size_t escaped = 0;
+    for (char const byte : body) {
+        switch (byte) {
+            case '"':
+            case '\\':
+            case '\b':
+            case '\f':
+            case '\n':
+            case '\r':
+            case '\t':
+                escaped += 2;
+                break;
+            default:
+                escaped += static_cast<unsigned char>(byte) < 0x20U ? 6 : 1;
+                break;
+        }
+    }
+    return frame + escaped;
+}
 
 std::vector<std::string> permittedActions(ServedBundle const& bundle, ::morph::session::Context const& session,
                                           ::morph::session::IAuthorizer const& authorizer) {

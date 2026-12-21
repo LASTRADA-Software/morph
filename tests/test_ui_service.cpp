@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <morph/core/logger.hpp>
 #include <morph/core/wire.hpp>
@@ -267,6 +269,60 @@ TEST_CASE("UiRegistry::addFile refuses what it cannot serve", "[ui-service][regi
     REQUIRE(refused(registry.addFile(uiservice::file(
                 morph::ui::kAppFile, "app", R"({"vocab":"ui/1","id":"t","view":{"kind":"text","text":"x"}})"))) ==
             "the app document's id is `app`");
+}
+
+// Spec rule: a file is admitted exactly when the `ok` reply carrying it fits `kMaxEnvelopeBytes` whatever call id the
+// request carries. The reply's size is measured here by encoding it with the widest call id. Mutation: measure the
+// reply with call id 0 (the file one byte over is admitted, and a reply to a request with a long call id overflows).
+TEST_CASE("UiRegistry admits a file exactly when its reply fits one envelope with any call id",
+          "[ui-service][registry]") {
+    auto const replyBytes = [](std::string const& body) {
+        return morph::wire::encode(morph::wire::makeOk(std::numeric_limits<std::uint64_t>::max(), body)).size();
+    };
+    // A control byte is six bytes on the wire, so a file inside kMaxFileBytes reaches the envelope bound.
+    std::size_t const frame = replyBytes("y") - 1;
+    std::size_t const room = morph::wire::kMaxEnvelopeBytes - frame;
+    std::string const atBound = std::string(room / 6, '\x01') + std::string(room % 6, 'y');
+    REQUIRE(atBound.size() <= morph::ui::kMaxFileBytes);
+    REQUIRE(replyBytes(atBound) == morph::wire::kMaxEnvelopeBytes);
+
+    UiRegistry registry = emptyRegistry();
+    REQUIRE(refused(registry.addFile(uiservice::file(morph::ui::kComponentFile, "fits", atBound))) == "<accepted>");
+    REQUIRE(refused(registry.addFile(uiservice::file(morph::ui::kComponentFile, "over", atBound + "y"))) ==
+            "the file does not fit one envelope once escaped");
+    REQUIRE(refused(registry.addFile(uiservice::file(morph::ui::kComponentFile, "quote", "\"" + atBound))) ==
+            "the file does not fit one envelope once escaped");
+}
+
+// Spec rule: the registry's computed reply size and `wire::encode`'s output agree on every body. `wire::encode` owns
+// the escaping; the arithmetic is a second copy of it, so this feeds both the same inputs. Mutation: count a control
+// byte as two bytes, or `"` as one (a single-byte body disagrees).
+TEST_CASE("okReplyBytes agrees with wire::encode on every byte and on awkward bodies", "[ui-service][registry]") {
+    auto const encoded = [](std::string const& body) {
+        return morph::wire::encode(morph::wire::makeOk(std::numeric_limits<std::uint64_t>::max(), body)).size();
+    };
+    for (int byte = 0; byte < 256; ++byte) {
+        std::string const body(1, static_cast<char>(byte));
+        CAPTURE(byte);
+        CHECK(morph::ui::detail::okReplyBytes(body) == encoded(body));
+    }
+    std::vector<std::string> const bodies{
+        "",
+        R"("\"\\)",
+        std::string("a\0b", 3),
+        "\xc3\xa9\xe4\xb8\xad\xf0\x9f\x98\x80",
+        "\xff\xfe\xc3\x80\x80",
+        "\x7f\x1f\x01\n\r\t\b\f\x0b",
+        "</script>\u2028",
+        R"({"vocab":"ui/1","text":"a \"quoted\" \\ path\n"})",
+        std::string(1000, '\x01') + "\"",
+        std::string(morph::ui::kMaxFileBytes, 'a'),
+        std::string(morph::ui::kMaxFileBytes, '\x01'),
+    };
+    for (std::string const& body : bodies) {
+        CAPTURE(body.size());
+        CHECK(morph::ui::detail::okReplyBytes(body) == encoded(body));
+    }
 }
 
 TEST_CASE("UiRegistry::build refuses a bundle it cannot serve", "[ui-service][registry]") {

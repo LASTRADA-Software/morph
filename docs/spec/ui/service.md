@@ -175,6 +175,15 @@ A file's escaped size matters because the reply carries it as a JSON string: a c
 wire, so a 4 MiB file of them would not fit an 8 MiB envelope. The registry refuses such a file, so a reply never
 exceeds what the client's `wire::decode` accepts.
 
+- **The bound holds for every call id.** A file is admitted exactly when its `ok` reply fits `kMaxEnvelopeBytes`
+  with the widest call id a request can carry, so no request's reply to it can overflow; a file at the bound is
+  admitted and one byte more is refused.
+- **The size is counted, not encoded.** `detail::okReplyBytes` measures the reply's frame once with `wire::encode`
+  and counts the body by `wire::encode`'s escaping, so registering a file costs no copy of it. `wire::encode` owns
+  the escaping: the count and `wire::encode(...).size()` must agree on every body, and a test feeds both every byte
+  value and awkward bodies (quotes, backslashes, control bytes, non-ASCII and invalid UTF-8, the empty body, a file
+  at `kMaxFileBytes`).
+
 ## Versions and must-understand keys
 
 Within a vocabulary version, changes are additive: every parser ignores a key it does not know. A key that begins
