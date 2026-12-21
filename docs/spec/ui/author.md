@@ -282,7 +282,8 @@ exception's text.
 3. loads that text with `loadDocumentText` and the registry's catalog (below), so the depth bound
    of 64 and every load-time rule of `document.md` apply to exactly what a client receives;
 4. runs `checkAccessibility` on the loaded document;
-5. keeps the text and the loaded `Document`, and adds the screen's catalog facts to the registry's.
+5. keeps the text, the loaded `Document` and the record of its load (`recordingCatalog`: what the load asked
+   of the catalog and what it was answered), and adds the screen's catalog facts to the registry's.
 
 The first failure is returned and nothing is kept. `enroll(screen)` does the same and keeps the
 refusal in `refusals()`; `MORPH_REGISTER_SCREEN(screen)` enrols into the process's

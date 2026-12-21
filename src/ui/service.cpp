@@ -175,13 +175,26 @@ bool screenAdmitted(ServedScreen const& screen, ::morph::session::Context const&
 std::expected<void, Refusal> UiRegistry::addScreen(CatalogEntry entry, std::string text) {
     std::string const screenId = entry.id;
     std::size_t const size = text.size();
-    auto added = addScreenImpl(std::move(entry), std::move(text));
+    auto added = addScreenImpl(std::move(entry), std::move(text), nullptr, nullptr);
+    logAdded(screenId, size, added);
+    return added;
+}
+
+std::expected<void, Refusal> UiRegistry::addScreen(CatalogEntry entry, std::string text, Document const& loaded,
+                                                   LoadRecord const& record) {
+    std::string const screenId = entry.id;
+    std::size_t const size = text.size();
+    auto added = addScreenImpl(std::move(entry), std::move(text), &loaded, &record);
+    logAdded(screenId, size, added);
+    return added;
+}
+
+void UiRegistry::logAdded(std::string const& screenId, std::size_t size, std::expected<void, Refusal> const& added) {
     if (added) {
         ::morph::log::logDebug("[ui-serve] added the screen `{}` ({} bytes)", screenId, size);
     } else {
         ::morph::log::logWarn("[ui-serve] refused a screen: {}", added.error().message());
     }
-    return added;
 }
 
 std::expected<void, Refusal> UiRegistry::addEntry(CatalogEntry entry) {
@@ -251,7 +264,8 @@ void UiRegistry::logThemeProblems() const {
     }
 }
 
-std::expected<void, Refusal> UiRegistry::addScreenImpl(CatalogEntry entry, std::string text) {
+std::expected<void, Refusal> UiRegistry::addScreenImpl(CatalogEntry entry, std::string text, Document const* loaded,
+                                                       LoadRecord const* record) {
     if (auto refusal = checkNewEntry(entry)) {
         return std::unexpected(std::move(*refusal));
     }
@@ -261,9 +275,15 @@ std::expected<void, Refusal> UiRegistry::addScreenImpl(CatalogEntry entry, std::
     if (auto reason = checkServable(text)) {
         return refuse(entry.id, std::move(*reason));
     }
-    auto loaded = loadDocumentText(text, LoadOptions{.catalog = _catalog});
-    if (!loaded) {
-        return std::unexpected(std::move(loaded.error()));
+    // A document loaded from this text against a catalog that answered every question as this registry's does is
+    // what loading it here would give, so it stands for that load.
+    std::optional<Document> own;
+    if (loaded == nullptr || record == nullptr || !loadRepeats(*record, text, _catalog)) {
+        auto fresh = loadDocumentText(text, LoadOptions{.catalog = _catalog});
+        if (!fresh) {
+            return std::unexpected(std::move(fresh.error()));
+        }
+        loaded = &own.emplace(std::move(*fresh));
     }
     if (loaded->id != entry.id) {
         return refuse(entry.id, "the entry's id is not the document's id `" + loaded->id + "`");

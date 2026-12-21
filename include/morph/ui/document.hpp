@@ -38,6 +38,12 @@ struct ModelInfo {
     bool stateless = false;
     /// @brief Whether the model can be shared by an instance key, so an alias may give `instance` an expression.
     bool keyed = false;
+
+    /// @brief Memberwise equality.
+    /// @param lhs One model's facts.
+    /// @param rhs The other's.
+    /// @return True when both facts match.
+    friend bool operator==(ModelInfo const& lhs, ModelInfo const& rhs) = default;
 };
 
 /// @brief One effect an action declares, as the catalog states it.
@@ -100,6 +106,12 @@ struct ActionInfo {
     /// @brief The records the action's result holds, with the paths to each. Empty when it holds none or the
     ///        catalog does not say.
     std::vector<ActionRecordInfo> records;
+
+    /// @brief Memberwise equality.
+    /// @param lhs One action's facts.
+    /// @param rhs The other's.
+    /// @return True when every fact matches.
+    friend bool operator==(ActionInfo const& lhs, ActionInfo const& rhs) = default;
 };
 
 /// @brief The facts load-time validation needs from the application's catalog. Local mode answers them from the
@@ -827,6 +839,58 @@ enum class NameCategory : std::uint8_t {
 /// @return The document, or the refusal; text that is not JSON is refused at the root.
 [[nodiscard]] MORPH_API std::expected<Document, Refusal> loadDocumentText(std::string_view text,
                                                                           LoadOptions const& options = {});
+
+/// @brief What one load of a document's text asked of its catalog, and what the catalog answered.
+///
+/// A load's outcome depends only on its text, its expression profile and these answers, so a record tells, without
+/// loading, whether the same text loaded with the same profile against another catalog would give the same document
+/// (`loadRepeats`). `recordingCatalog` fills one during a load; the caller sets `text`.
+struct LoadRecord {
+    /// @brief The text that was loaded.
+    std::string text;
+    /// @brief Whether the catalog had a `model` lookup.
+    bool hasModel = false;
+    /// @brief Whether the catalog had an `action` lookup.
+    bool hasAction = false;
+    /// @brief Whether the catalog had a `schema` lookup.
+    bool hasSchema = false;
+    /// @brief Whether the catalog had a `view` lookup.
+    bool hasView = false;
+    /// @brief Whether the catalog had a `wizard` lookup.
+    bool hasWizard = false;
+    /// @brief Each model type the load looked up, with the answer.
+    std::map<std::string, std::optional<ModelInfo>, std::less<>> models;
+    /// @brief Each action the load looked up, with the answer.
+    std::map<std::string, std::optional<ActionInfo>, std::less<>> actions;
+    /// @brief Each action whose schema the load looked up, with the answer.
+    std::map<std::string, std::optional<std::string>, std::less<>> schemas;
+    /// @brief Each action whose view document the load looked up, with the answer.
+    std::map<std::string, std::optional<std::string>, std::less<>> views;
+    /// @brief Each action whose wizard document the load looked up, with the answer.
+    std::map<std::string, std::optional<std::string>, std::less<>> wizards;
+};
+
+/// @brief A catalog that answers as @p catalog does and writes every question and its answer into @p record.
+///
+/// It has exactly the lookups @p catalog has, so a load through it behaves as through @p catalog. A question asked
+/// again is answered by @p catalog again; the record keeps the first answer, so the lookups must answer a question the
+/// same way each time, as a registration's catalog does.
+/// @param catalog The catalog that answers.
+/// @param record  Where the questions and answers go; its `has*` flags are set here. Shared with the catalog, which
+///                writes to it while a load runs.
+/// @return The recording catalog.
+[[nodiscard]] MORPH_API Catalog recordingCatalog(Catalog catalog, std::shared_ptr<LoadRecord> const& record);
+
+/// @brief Whether loading @p text against @p catalog would repeat the load @p record describes: the text is the one
+///        recorded, @p catalog has the same lookups, and it answers every recorded question the same way.
+///
+/// The record does not hold the expression profile: the caller compares loads made with the same one. Asks
+/// @p catalog each recorded question once, and nothing else.
+/// @param record  The earlier load's record.
+/// @param text    The text about to be loaded.
+/// @param catalog The catalog it would be loaded against.
+/// @return Whether the load would give the document the recorded load gave.
+[[nodiscard]] MORPH_API bool loadRepeats(LoadRecord const& record, std::string_view text, Catalog const& catalog);
 
 /// @brief Loads one tour's JSON text, as one entry of the app document's `tours` is read: what a client makes of a
 ///        runtime tour that `morph.tours.list` answers. Its shape is checked; its texts are parsed, not checked

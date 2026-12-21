@@ -25,6 +25,7 @@ Read this before changing what a document may say. The expression language insid
 - [The expression profile](#the-expression-profile)
 - [Refusals](#refusals)
 - [Warnings](#warnings)
+- [Recording a load](#recording-a-load)
 - [JSON Patch and structural diff](#json-patch-and-structural-diff)
 - [Design decisions](#design-decisions)
 - [Out of scope](#out-of-scope)
@@ -671,6 +672,16 @@ document loaded without it has none.
 
 `UiRegistry::addScreen`, `UiRegistry::addFile` for the app document, and `author::ScreenRegistry::add` log each warning at `warn`
 (`morph::log`) when they register a document; the document registers as it would without them.
+
+## Recording a load
+
+A load's outcome depends only on its text, its expression profile and what its catalog answers. `recordingCatalog(catalog,
+record)` is a catalog with exactly `catalog`'s lookups that writes into a `LoadRecord` which lookups it has and every
+question asked, with its first answer; the caller sets `record.text`. `loadRepeats(record, text, other)` holds when the
+text is the recorded one, `other` has the same lookups, and `other` answers every recorded question the same way,
+`ModelInfo` and `ActionInfo` compared memberwise: loading `text` against `other` with the same profile then gives the
+recorded document. It asks `other` each recorded question once and nothing else. It relies on a lookup answering a
+question the same way each time; a lookup whose answers change between the two loads is outside what it can see.
 
 ## JSON Patch and structural diff
 

@@ -14,6 +14,7 @@
 #include <morph/core/logger.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/session/session.hpp>
+#include <morph/ui/author.hpp>
 #include <morph/ui/bundle.hpp>
 #include <morph/ui/chat/panel.hpp>
 #include <morph/ui/service.hpp>
@@ -323,6 +324,147 @@ TEST_CASE("okReplyBytes agrees with wire::encode on every byte and on awkward bo
         CAPTURE(body.size());
         CHECK(morph::ui::detail::okReplyBytes(body) == encoded(body));
     }
+}
+
+namespace {
+
+// How many questions a catalog was asked: every validation of a document asks its catalog about the models and
+// actions it names, so a registration that asks none beyond a fixed set validated nothing more.
+struct Questions {
+    std::size_t asked = 0;
+};
+
+morph::ui::Catalog counted(morph::ui::Catalog const& inner, std::shared_ptr<Questions> const& questions) {
+    morph::ui::Catalog out;
+    out.model = [inner, questions](std::string_view typeId) {
+        ++questions->asked;
+        return inner.model(typeId);
+    };
+    out.action = [inner, questions](std::string_view actionId) {
+        ++questions->asked;
+        return inner.action(actionId);
+    };
+    return out;
+}
+
+std::size_t recordedQuestions(morph::ui::LoadRecord const& record) {
+    return record.models.size() + record.actions.size() + record.schemas.size() + record.views.size() +
+           record.wizards.size();
+}
+
+struct Recorded {
+    std::shared_ptr<morph::ui::LoadRecord> record = std::make_shared<morph::ui::LoadRecord>();
+    morph::ui::Document document;
+};
+
+Recorded recordedLoad(std::string const& text, morph::ui::Catalog catalog) {
+    Recorded out;
+    out.record->text = text;
+    auto loaded =
+        morph::ui::loadDocumentText(text, {.catalog = morph::ui::recordingCatalog(std::move(catalog), out.record)});
+    REQUIRE(loaded);
+    out.document = std::move(*loaded);
+    return out;
+}
+
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization,cert-err58-cpp): built from literals; a throw fails the run at load.
+morph::ui::ApplicationInfo const kApplication{.id = "lims", .version = "1.4.0"};
+
+}  // namespace
+
+// Spec rule: a screen added with the document an earlier load of the same text gave, against a catalog that answered
+// every question as the registry's does, is not loaded again; the registry asks each recorded question once and
+// nothing else. Mutation: always load the text in addScreenImpl (the registry asks the load's questions, more than
+// the record holds).
+TEST_CASE("UiRegistry adds an already loaded screen without loading it again", "[ui-service][registry]") {
+    std::string const text{uiservice::kVerify};
+    Recorded const earlier = recordedLoad(text, uiservice::facts());
+    REQUIRE(recordedQuestions(*earlier.record) > 0);
+
+    auto const loading = std::make_shared<Questions>();
+    UiRegistry plain{kApplication, counted(uiservice::facts(), loading)};
+    REQUIRE(plain.addScreen(entry("lims.verify"), text));
+
+    auto const sharing = std::make_shared<Questions>();
+    UiRegistry shared{kApplication, counted(uiservice::facts(), sharing)};
+    REQUIRE(shared.addScreen(entry("lims.verify"), text, earlier.document, *earlier.record));
+
+    CHECK(sharing->asked == recordedQuestions(*earlier.record));
+    CHECK(loading->asked > sharing->asked);
+    // The bundle is the same either way.
+    auto const fromLoad = plain.build();
+    auto const fromShare = shared.build();
+    REQUIRE(fromLoad);
+    REQUIRE(fromShare);
+    CHECK((*fromLoad)->digest == (*fromShare)->digest);
+    REQUIRE((*fromShare)->screens.size() == 1U);
+    CHECK((*fromShare)->screens.front().topQueries == (*fromLoad)->screens.front().topQueries);
+    CHECK((*fromShare)->screens.front().actions == (*fromLoad)->screens.front().actions);
+    CHECK((*fromShare)->screens.front().modelTypes == (*fromLoad)->screens.front().modelTypes);
+}
+
+// Spec rule: when the earlier load would not repeat, the registry loads the text itself, and the outcome is exactly
+// `addScreen(entry, text)`'s. Mutation: in loadRepeats, skip comparing the answers (the first section accepts what the
+// plain registration refuses), the text (the second refuses the report), or the lookups (the third's loadRepeats
+// holds).
+TEST_CASE("UiRegistry loads an already loaded screen again when its catalog answers differently",
+          "[ui-service][registry]") {
+    std::string const verify{uiservice::kVerify};
+    Recorded const earlier = recordedLoad(verify, uiservice::facts());
+
+    SECTION("a question answered differently") {
+        morph::ui::Catalog withoutTrail = uiservice::facts();
+        withoutTrail.action = [inner = withoutTrail.action](std::string_view actionId) {
+            return actionId == "Lims_Trail" ? std::nullopt : inner(actionId);
+        };
+        UiRegistry plain{kApplication, withoutTrail};
+        UiRegistry shared{kApplication, withoutTrail};
+        auto const loaded = plain.addScreen(entry("lims.verify"), verify);
+        auto const sharedOutcome = shared.addScreen(entry("lims.verify"), verify, earlier.document, *earlier.record);
+        REQUIRE_FALSE(loaded);
+        REQUIRE_FALSE(sharedOutcome);
+        CHECK(sharedOutcome.error().message() == loaded.error().message());
+    }
+    SECTION("another text") {
+        std::string const report{uiservice::kReport};
+        UiRegistry shared{kApplication, uiservice::facts()};
+        // Taken at its word, the earlier document's id would not be this entry's.
+        REQUIRE(shared.addScreen(entry("lims.report"), report, earlier.document, *earlier.record));
+        auto const built = shared.build();
+        REQUIRE(built);
+        CHECK((*built)->screens.front().hash == contentHash(report));
+        CHECK((*built)->screens.front().topQueries.front().action == "Lims_Report");
+    }
+    SECTION("a lookup on one side only") {
+        morph::ui::Catalog withSchemas = uiservice::facts();
+        withSchemas.schema = [](std::string_view /*actionId*/) { return std::optional<std::string>{}; };
+        REQUIRE_FALSE(morph::ui::loadRepeats(*earlier.record, verify, withSchemas));
+        // The form node needs a schema the catalog now says is missing.
+        UiRegistry plain{kApplication, withSchemas};
+        UiRegistry shared{kApplication, withSchemas};
+        auto const loaded = plain.addScreen(entry("lims.verify"), verify);
+        auto const sharedOutcome = shared.addScreen(entry("lims.verify"), verify, earlier.document, *earlier.record);
+        CHECK(sharedOutcome.has_value() == loaded.has_value());
+        if (!loaded) {
+            CHECK(sharedOutcome.error().message() == loaded.error().message());
+        }
+    }
+}
+
+// Spec rule: an authoring registration records its load, and against the catalog it gathered the record repeats, so a
+// `UiRegistry` built over that catalog takes the registered screen without loading it. Mutation: leave the record
+// unset in ScreenRegistry::add.
+TEST_CASE("ScreenRegistry records the load a UiRegistry over its catalog can take", "[ui-service][registry]") {
+    morph::ui::author::ScreenRegistry screens;
+    auto const added = screens.add(morph::ui::author::screen(
+        "plain", [](morph::ui::author::Scope&) { return morph::ui::author::text({.text = "x"}); }));
+    REQUIRE(added);
+    morph::ui::author::RegisteredScreen const& registered = **added;
+    REQUIRE(registered.record != nullptr);
+    CHECK(registered.record->text == registered.text);
+    CHECK(morph::ui::loadRepeats(*registered.record, registered.text, screens.catalog()));
+    UiRegistry served{kApplication, screens.catalog()};
+    CHECK(served.addScreen(entry("plain"), registered.text, registered.document, *registered.record));
 }
 
 TEST_CASE("UiRegistry::build refuses a bundle it cannot serve", "[ui-service][registry]") {

@@ -6605,6 +6605,61 @@ std::expected<Document, Refusal> loadDocumentText(std::string_view text, LoadOpt
     return loadDocument(*json, options);
 }
 
+namespace {
+
+// A lookup that answers as @p inner does and keeps the first answer to each question in @p answers.
+template <typename Answer>
+std::function<std::optional<Answer>(std::string_view)> recording(
+    std::function<std::optional<Answer>(std::string_view)> inner, std::shared_ptr<LoadRecord> const& record,
+    std::map<std::string, std::optional<Answer>, std::less<>> LoadRecord::* answers) {
+    if (!inner) {
+        return {};
+    }
+    return [inner = std::move(inner), record, answers](std::string_view key) -> std::optional<Answer> {
+        std::optional<Answer> answer = inner(key);
+        ((*record).*answers).try_emplace(std::string{key}, answer);
+        return answer;
+    };
+}
+
+// Whether @p lookup answers every question in @p answers as recorded.
+template <typename Answer>
+bool answersAgree(std::function<std::optional<Answer>(std::string_view)> const& lookup,
+                  std::map<std::string, std::optional<Answer>, std::less<>> const& answers) {
+    return std::ranges::all_of(answers, [&lookup](auto const& entry) { return lookup(entry.first) == entry.second; });
+}
+
+}  // namespace
+
+Catalog recordingCatalog(Catalog catalog, std::shared_ptr<LoadRecord> const& record) {
+    record->hasModel = static_cast<bool>(catalog.model);
+    record->hasAction = static_cast<bool>(catalog.action);
+    record->hasSchema = static_cast<bool>(catalog.schema);
+    record->hasView = static_cast<bool>(catalog.view);
+    record->hasWizard = static_cast<bool>(catalog.wizard);
+    return Catalog{
+        .model = recording(std::move(catalog.model), record, &LoadRecord::models),
+        .action = recording(std::move(catalog.action), record, &LoadRecord::actions),
+        .schema = recording(std::move(catalog.schema), record, &LoadRecord::schemas),
+        .view = recording(std::move(catalog.view), record, &LoadRecord::views),
+        .wizard = recording(std::move(catalog.wizard), record, &LoadRecord::wizards),
+    };
+}  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): each function object owns the callable it heap-allocates.
+
+bool loadRepeats(LoadRecord const& record, std::string_view text, Catalog const& catalog) {
+    // A lookup the catalog lacks skips the rules that need it, so a lookup present on one side only can change the
+    // outcome even where no question was recorded.
+    if (record.text != text || record.hasModel != static_cast<bool>(catalog.model) ||
+        record.hasAction != static_cast<bool>(catalog.action) ||
+        record.hasSchema != static_cast<bool>(catalog.schema) || record.hasView != static_cast<bool>(catalog.view) ||
+        record.hasWizard != static_cast<bool>(catalog.wizard)) {
+        return false;
+    }
+    return answersAgree(catalog.model, record.models) && answersAgree(catalog.action, record.actions) &&
+           answersAgree(catalog.schema, record.schemas) && answersAgree(catalog.view, record.views) &&
+           answersAgree(catalog.wizard, record.wizards);
+}
+
 std::expected<TourDecl, Refusal> loadTourText(std::string_view text) {
     auto json = parseJson(text);
     if (!json) {

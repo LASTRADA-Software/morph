@@ -6371,13 +6371,17 @@ struct RegisteredScreen {
     std::string text;
     /// @brief The loaded document.
     Document document;
+    /// @brief What its load asked of the registration's catalog: `UiRegistry::addScreen` takes it with `text` and
+    ///        `document` and loads the screen again only when its own catalog answers differently.
+    std::shared_ptr<LoadRecord const> record;
 };
 
 /// @brief The screens of an application, each validated once when it is registered.
 ///
 /// Registration emits a screen's JSON once, loads it with `loadDocumentText` and the registry's catalog — the facts
 /// of every model and action the registered screens name, the screen's own first — and then runs
-/// `checkAccessibility`. A screen that fails is not registered.
+/// `checkAccessibility`. A screen that fails is not registered. The load is recorded (`recordingCatalog`), so a
+/// `UiRegistry` given the registered screen need not load it again.
 class ScreenRegistry {
 public:
     /// @brief Registers a screen.
@@ -6395,7 +6399,10 @@ public:
         }
         CatalogFacts facts = emitted->facts;
         facts.merge(_facts);
-        auto loaded = loadDocumentText(emitted->text, LoadOptions{.catalog = facts.catalog()});
+        auto record = std::make_shared<LoadRecord>();
+        record->text = emitted->text;
+        auto loaded =
+            loadDocumentText(emitted->text, LoadOptions{.catalog = recordingCatalog(facts.catalog(), record)});
         if (!loaded) {
             return std::unexpected(std::move(loaded.error()));
         }
@@ -6406,8 +6413,10 @@ public:
             morph::log::logWarn(warning.message(loaded->id));
         }
         _facts = std::move(facts);
-        _screens.push_back(std::make_unique<RegisteredScreen>(
-            RegisteredScreen{.id = screen.id(), .text = std::move(emitted->text), .document = std::move(*loaded)}));
+        _screens.push_back(std::make_unique<RegisteredScreen>(RegisteredScreen{.id = screen.id(),
+                                                                               .text = std::move(emitted->text),
+                                                                               .document = std::move(*loaded),
+                                                                               .record = std::move(record)}));
         return _screens.back().get();
     }
 

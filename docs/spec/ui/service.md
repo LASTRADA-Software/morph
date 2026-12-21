@@ -251,8 +251,24 @@ server, never a surprise on a client.
 `UiService(bundle)` serves one built bundle and never changes it, so it needs no lock on the server strand.
 
 **Feeding it from authoring.** A screen written with the C++ builders is added by its emitted text: the
-authoring registry's `RegisteredScreen{id, text, document}` goes in as `addScreen(entry, registered.text)`, so
-neither registry depends on the other.
+authoring registry's `RegisteredScreen{id, text, document, record}` goes in as
+`addScreen(entry, registered.text, registered.document, *registered.record)`, or as `addScreen(entry, registered.text)`.
+Neither registry depends on the other: the record is `ui::LoadRecord` from `document.hpp`.
+
+- **A screen already loaded is not loaded again when that load would repeat.** The four-argument `addScreen` takes
+  the document an earlier load of the same text gave and that load's record. When `loadRepeats` holds for the text
+  and the registry's catalog, the document stands for the registry's own load; otherwise the text is loaded. The
+  outcome, a refusal included, is always the two-argument `addScreen`'s.
+- **Which load decides.** The registry's catalog is authoritative: an earlier load is taken only when the record shows
+  the registry's catalog would have given the same answers. A load depends on its text, its expression profile and the
+  catalog's answers, and nothing else: the record holds the text, which lookups the catalog had, and every question
+  asked with its first answer; both registries load with the default profile. A lookup present on one side only
+  refuses the shortcut even when no question was asked of it, because its absence skips rules. `loadRepeats` asks the
+  registry's catalog each recorded question once, so a registration that takes the shortcut asks no more questions
+  than the record holds, and a test counts them. The lookups must answer a question the same way each time.
+- **When the shortcut does not apply.** An authoring registration loads each screen against its own facts and the
+  earlier screens'; a question about a fact a later screen added, or a `view` or `wizard` lookup the registry's
+  catalog has and the screen's facts did not, makes the registry load the screen itself.
 
 ## The client
 

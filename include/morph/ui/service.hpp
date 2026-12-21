@@ -233,6 +233,20 @@ public:
     /// @return Nothing, or the refusal.
     std::expected<void, Refusal> addScreen(CatalogEntry entry, std::string text);
 
+    /// @brief Registers a screen whose text was already loaded, such as at an authoring registration, without loading
+    ///        it again when that load would repeat.
+    ///
+    /// When @p record is of @p text and the registry's catalog has the same lookups and answers every question
+    /// @p record holds the same way (`loadRepeats`), @p loaded stands for the registry's own load; otherwise @p text
+    /// is loaded as `addScreen(entry, text)` loads it. Either way the outcome, a refusal included, is that overload's.
+    /// @param entry  The catalog entry.
+    /// @param text   The document's JSON text, served byte for byte.
+    /// @param loaded The document @p record's load gave, with the default expression profile, as the registry loads.
+    /// @param record What that load asked of its catalog (`recordingCatalog`).
+    /// @return Nothing, or the refusal.
+    std::expected<void, Refusal> addScreen(CatalogEntry entry, std::string text, Document const& loaded,
+                                           LoadRecord const& record);
+
     /// @brief Lists an entry that has no document: a host screen (`host`), or one the application has not built
     ///        (`available: false`).
     ///
@@ -301,10 +315,19 @@ private:
     void logThemeProblems() const;
 
     /// @brief Registers a screen; the public `addScreen` logs its outcome.
-    /// @param entry The catalog entry.
-    /// @param text  The document's JSON text.
+    /// @param entry  The catalog entry.
+    /// @param text   The document's JSON text.
+    /// @param loaded A document already loaded from @p text, or `nullptr`.
+    /// @param record What the load of @p loaded asked of its catalog; `nullptr` exactly when @p loaded is.
     /// @return Nothing, or the refusal.
-    std::expected<void, Refusal> addScreenImpl(CatalogEntry entry, std::string text);
+    std::expected<void, Refusal> addScreenImpl(CatalogEntry entry, std::string text, Document const* loaded,
+                                               LoadRecord const* record);
+
+    /// @brief Logs the outcome of a screen's registration.
+    /// @param screenId The screen's id.
+    /// @param size     The size of its text.
+    /// @param added    The outcome.
+    static void logAdded(std::string const& screenId, std::size_t size, std::expected<void, Refusal> const& added);
 
     /// @brief Registers an entry that has no document; the public `addEntry` logs its outcome.
     /// @param entry The catalog entry.
