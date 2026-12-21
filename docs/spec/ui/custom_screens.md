@@ -426,7 +426,8 @@ turn.
   and a short reference to `ui/1`.
 - **The read tools** answer from the turn's current document, so they see a draft accepted earlier in the turn. Each
   answer is plain text capped at 12 KiB (or `ChatLimits::maxToolResultBytes` when smaller), and a pointer that names
-  nothing is a tool error. `screen_outline(pointer, depth)` is the outline of a part, the deepest levels that fit.
+  nothing is a tool error, as is one with a `~` not followed by `0` or `1` (RFC 6901 §4), whose error names the pointer
+  up to that token. `screen_outline(pointer, depth)` is the outline of a part, the deepest levels that fit.
   `screen_find(text)` lists up to 50 nodes (objects) whose `kind`, `id`, `testId`, `caption`, `ref`, `label` or `text`
   contains the text, ignoring case, with how many matched in all. `screen_node(pointer, depth)` is the JSON at a pointer,
   default depth 2, where every container deeper than `depth` (an array is a level) is the string `"[object, N keys]"` or

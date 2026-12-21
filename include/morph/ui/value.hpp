@@ -14,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <morph/export.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -61,14 +62,12 @@ struct Refusal {
     bool operator==(Refusal const& other) const = default;
 };
 
-/// @brief Appends one reference token to a JSON Pointer, escaping `~` and `/` as RFC 6901 requires.
-/// @param base  The pointer to extend, `""` for the root.
-/// @param token The object key to append.
-/// @return `base + "/" + escaped(token)`.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the pointer, then the token appended to it, as they read.
-[[nodiscard]] inline std::string pointerAppend(std::string_view base, std::string_view token) {
-    std::string out{base};
-    out += '/';
+/// @brief One object key written as a JSON Pointer reference token: `~` as `~0` and `/` as `~1`, as RFC 6901 requires.
+/// @param token The object key to escape.
+/// @return The reference token; `pointerUnescape` of it is @p token again.
+[[nodiscard]] inline std::string pointerEscape(std::string_view token) {
+    std::string out;
+    out.reserve(token.size());
     for (char const chr : token) {
         if (chr == '~') {
             out += "~0";
@@ -79,6 +78,63 @@ struct Refusal {
         }
     }
     return out;
+}
+
+/// @brief The object key a JSON Pointer reference token names: `~0` is `~` and `~1` is `/`.
+///
+/// Every JSON Pointer the UI layer reads is decoded here. RFC 6901 makes a `~` followed by anything but `0` or `1`, or
+/// ending the token, an error, so such a token names nothing rather than a key spelled with a literal `~`.
+/// @param token One reference token, without the `/` before it.
+/// @return The key, or nullopt when a `~` in @p token is not followed by `0` or `1`.
+[[nodiscard]] inline std::optional<std::string> pointerUnescape(std::string_view token) {
+    std::string out;
+    out.reserve(token.size());
+    for (std::size_t index = 0; index < token.size(); ++index) {
+        char const chr = token.at(index);
+        if (chr != '~') {
+            out += chr;
+            continue;
+        }
+        char const next = index + 1 < token.size() ? token.at(index + 1) : '\0';
+        if (next != '0' && next != '1') {
+            return std::nullopt;
+        }
+        out += next == '0' ? '~' : '/';
+        ++index;
+    }
+    return out;
+}
+
+/// @brief The reference tokens of a JSON Pointer, each decoded by `pointerUnescape`.
+/// @param pointer `""` for the root, or `/` followed by tokens separated by `/`.
+/// @return The decoded tokens, none for `""`; nullopt when @p pointer is neither, or a token is not valid.
+[[nodiscard]] inline std::optional<std::vector<std::string>> pointerTokens(std::string_view pointer) {
+    std::vector<std::string> tokens;
+    if (pointer.empty()) {
+        return tokens;
+    }
+    if (pointer.front() != '/') {
+        return std::nullopt;
+    }
+    for (std::size_t start = 1; start <= pointer.size();) {
+        std::size_t const end = std::min(pointer.find('/', start), pointer.size());
+        auto token = pointerUnescape(pointer.substr(start, end - start));
+        if (!token) {
+            return std::nullopt;
+        }
+        tokens.push_back(std::move(*token));
+        start = end + 1;
+    }
+    return tokens;
+}
+
+/// @brief Appends one reference token to a JSON Pointer, escaping `~` and `/` as RFC 6901 requires.
+/// @param base  The pointer to extend, `""` for the root.
+/// @param token The object key to append.
+/// @return `base + "/" + pointerEscape(token)`.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the pointer, then the token appended to it, as they read.
+[[nodiscard]] inline std::string pointerAppend(std::string_view base, std::string_view token) {
+    return std::string{base} + "/" + pointerEscape(token);
 }
 
 /// @brief Appends an array index to a JSON Pointer.

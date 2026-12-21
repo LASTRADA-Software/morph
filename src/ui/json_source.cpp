@@ -199,35 +199,6 @@ std::optional<std::size_t> skipValue(std::string_view text, std::size_t pos, std
     return end == pos ? std::nullopt : std::optional<std::size_t>{end};
 }
 
-// The pointer's reference tokens, unescaped; nothing for text that is not a pointer.
-std::optional<std::vector<std::string>> tokensOf(std::string_view pointer) {
-    std::vector<std::string> tokens;
-    if (pointer.empty()) {
-        return tokens;
-    }
-    if (pointer.front() != '/') {
-        return std::nullopt;
-    }
-    std::string token;
-    for (std::size_t pos = 1; pos <= pointer.size(); ++pos) {
-        if (pos == pointer.size() || pointer.at(pos) == '/') {
-            tokens.push_back(std::move(token));
-            token.clear();
-            continue;
-        }
-        if (pointer.at(pos) == '~') {
-            if (pos + 1 >= pointer.size() || (pointer.at(pos + 1) != '0' && pointer.at(pos + 1) != '1')) {
-                return std::nullopt;
-            }
-            token.push_back(pointer.at(pos + 1) == '0' ? '~' : '/');
-            ++pos;
-            continue;
-        }
-        token.push_back(pointer.at(pos));
-    }
-    return tokens;
-}
-
 // An array index token: digits, with no leading zero but for `0` itself.
 std::optional<std::size_t> indexOf(std::string const& token) {
     if (token.empty() || (token.size() > 1 && token.front() == '0')) {
@@ -400,7 +371,7 @@ std::string compactJson(std::string_view text) {
 // One walk over the document per pointer token, and the text and the pointer are two strings the caller names by role.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,bugprone-easily-swappable-parameters)
 std::optional<std::size_t> pointerOffset(std::string_view text, std::string_view pointer) {
-    std::optional<std::vector<std::string>> const tokens = tokensOf(pointer);
+    std::optional<std::vector<std::string>> const tokens = pointerTokens(pointer);
     if (!tokens) {
         return std::nullopt;
     }

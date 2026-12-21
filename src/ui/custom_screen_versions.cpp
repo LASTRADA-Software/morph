@@ -112,21 +112,12 @@ void walkNode(DocNode const& node, Element const& holder, Walked& walked) {
 
 /// @brief The value at @p pointer in @p json, or null.
 [[nodiscard]] Json* resolve(Json& json, std::string_view pointer) {
+    auto const tokens = pointerTokens(pointer);
+    if (!tokens) {
+        return nullptr;
+    }
     Json* current = &json;
-    while (!pointer.empty()) {
-        pointer.remove_prefix(1);
-        auto const slash = pointer.find('/');
-        std::string_view const raw = pointer.substr(0, slash);
-        pointer = slash == std::string_view::npos ? std::string_view{} : pointer.substr(slash);
-        std::string token;
-        for (std::size_t index = 0; index < raw.size(); ++index) {
-            if (raw.at(index) == '~' && index + 1 < raw.size()) {
-                token += raw.at(index + 1) == '1' ? '/' : '~';
-                ++index;
-            } else {
-                token += raw.at(index);
-            }
-        }
+    for (std::string const& token : *tokens) {
         if (auto* const object = std::get_if<Json::object_t>(&current->data)) {
             auto* const found = object->find(token);
             if (found == object->end()) {

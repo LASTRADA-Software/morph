@@ -112,6 +112,28 @@ TEST_CASE("a_diff_applied_to_its_before_gives_its_after", "[ui][json_patch]") {
     }
 }
 
+// Mutation: read a `~` followed by anything but 0 or 1, or ending a token, as a literal `~` in a member's name.
+TEST_CASE("a_pointer_whose_escape_is_not_0_or_1_is_refused", "[ui][json_patch]") {
+    Json const document = json(R"({"a~2b":1,"a~":2,"x":{"a~":3}})");
+    std::vector<std::string_view> const patches = {
+        R"([{"op":"test","path":"/a~2b","value":1}])", R"([{"op":"test","path":"/a~","value":2}])",
+        R"([{"op":"test","path":"/x/a~","value":3}])", R"([{"op":"replace","path":"/a~","value":0}])",
+        R"([{"op":"remove","path":"/a~2b"}])",         R"([{"op":"add","path":"/a~2c","value":0}])",
+        R"([{"op":"add","path":"/x~2/y","value":0}])", R"([{"op":"move","from":"/a~","path":"/a~"}])",
+        R"([{"op":"copy","from":"/a~","path":"/b"}])", R"([{"op":"copy","from":"/x","path":"/b~"}])",
+    };
+    for (std::string_view const patch : patches) {
+        INFO(patch);
+        auto const applied = morph::ui::applyJsonPatch(document, json(patch), std::size_t{1024});
+        REQUIRE_FALSE(applied.has_value());
+        CHECK(applied.error().contains("not a valid JSON Pointer"));
+    }
+    // The same names, escaped as RFC 6901 writes them, are found.
+    auto const escaped = morph::ui::applyJsonPatch(
+        document, json(R"([{"op":"test","path":"/a~02b","value":1},{"op":"test","path":"/x/a~0","value":3}])"));
+    CHECK(escaped.has_value());
+}
+
 // Mutation: report something for equal documents.
 TEST_CASE("equal_documents_diff_to_an_empty_patch", "[ui][json_patch]") {
     Json const document = json(R"({"a":[1,{"b":null}],"c":"x"})");

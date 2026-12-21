@@ -692,8 +692,12 @@ question the same way each time; a lookup whose answers change between the two l
   refused rather than made. The operations are checked for their shape first (`op N is not a JSON object`, `op N: `op`
   must be one of ...`, `op N: `path` must be a string ...`, `op N: `add` needs a `value``, `op N: `move` needs a
   `from``) and then applied one at a time, so a refusal names the operation that failed, counted from 0, with its name
-  and path (`op 1 (remove /missing): the path does not exist in the document`). Either every operation applies and the
-  patched document is returned, or none does. An optional `maxBytes` budget bounds the document while the patch
+  and path (`op 1 (remove /missing): the path does not exist in the document`). A `path` or `from` that is not an RFC
+  6901 pointer, including one whose `~` is followed by anything but `0` or `1` or ends a token, is refused before its
+  operation runs, as `op N (name path): the path is not a valid JSON Pointer` (or `` `from` is not ``); it never names
+  a member spelled with a literal `~`. Every pointer the UI layer reads is decoded by `pointerTokens` and
+  `pointerUnescape` (`value.hpp`), and every one it writes is encoded by `pointerAppend`. Either every operation
+  applies and the patched document is returned, or none does. An optional `maxBytes` budget bounds the document while the patch
   applies: before each operation runs, its effect on the length as compact JSON is estimated from the values it puts and
   takes away (a `copy` measured at its `from`, a `replace` or a `remove` credited with what it takes out), and the
   operation that would take the running estimate past the budget is refused as `op N (name path): the document would be

@@ -347,15 +347,14 @@ private:
 
     /// @brief The JSON at @p pointer, or `nullptr`.
     [[nodiscard]] Json const* at(std::string const& pointer) const {
+        auto const tokens = pointerTokens(pointer);
+        if (!tokens) {
+            return nullptr;
+        }
         Json const* json = _json;
-        std::size_t start = 0;
-        while (json != nullptr && start < pointer.size()) {
-            std::size_t const end = std::min(pointer.find('/', start + 1), pointer.size());
-            std::string token = pointer.substr(start + 1, end - start - 1);
-            for (std::size_t tilde = token.find('~'); tilde != std::string::npos; tilde = token.find('~', tilde + 1)) {
-                if (tilde + 1 < token.size()) {
-                    token.replace(tilde, 2, token.at(tilde + 1) == '1' ? "/" : "~");
-                }
+        for (std::string const& token : *tokens) {
+            if (json == nullptr) {
+                return nullptr;
             }
             if (auto const* const object = std::get_if<Json::object_t>(&json->data)) {
                 Json::object_t::const_iterator const found = object->find(token);
@@ -368,7 +367,6 @@ private:
             } else {
                 json = nullptr;
             }
-            start = end;
         }
         return json;
     }
