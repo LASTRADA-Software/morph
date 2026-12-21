@@ -567,6 +567,9 @@ struct MORPH_API CacheEntry {
     reactive::Signal<bool> hasValue;
     /// @brief The last failure's text; empty when none.
     reactive::Signal<std::string> error;
+    /// @brief The last failure's own text, which `error` words for a person: what a developer reads in the
+    ///        inspector; empty when none. Set and cleared with `error`, and never read by a document.
+    std::string errorDetail;
     /// @brief The last failure's kind; empty when none.
     reactive::Signal<std::string> errorKind;
     /// @brief The last failure's action refusal; `null` when none or when it was not a refusal.
@@ -1275,7 +1278,8 @@ private:
     /// @param marks    Where they go.
     void markInstanceChange(wire::InstanceTopic const& instance, detail::Marks& marks);
 
-    void settleFailure(detail::CacheEntry& entry, std::string text, std::string kind, Value refusal = Value{});
+    void settleFailure(detail::CacheEntry& entry, std::string text, std::string detail, std::string kind,
+                       Value refusal = Value{});
 
     static void detachQuery(detail::QueryRuntime& query);
 
@@ -1990,6 +1994,11 @@ public:
     /// @return It.
     [[nodiscard]] Value error() const { return _error.get(); }
 
+    /// @brief The last applied failure's own text, which `error` words for a person: what a developer reads in the
+    ///        inspector. Set and cleared with `error`; not a tracked read.
+    /// @return It; empty when none.
+    [[nodiscard]] std::string const& errorDetail() const noexcept { return _errorDetail; }
+
     /// @brief The last applied failure's kind, or `null`. A tracked read.
     /// @return It.
     [[nodiscard]] Value errorKind() const { return _errorKind.get(); }
@@ -2048,6 +2057,7 @@ private:
     reactive::Signal<Value> _error;
     reactive::Signal<Value> _errorKind;
     reactive::Signal<Value> _refusal;
+    std::string _errorDetail;
     std::uint64_t _runs = 0;
     std::uint64_t _latest = 0;
     std::map<std::string, std::deque<std::shared_ptr<Run>>, std::less<>> _queues;

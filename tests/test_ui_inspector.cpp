@@ -9,7 +9,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstdint>
+#include <exception>
 #include <iterator>
+#include <morph/core/action_refusal.hpp>
 #include <morph/ui/inspector.hpp>
 #include <optional>
 #include <string>
@@ -167,8 +169,26 @@ TEST_CASE("The inspector refetches through the document's refetch command, and l
     harness.settle();
     InspectedQuery const failed = named(inspector.queries(), "info");
     CHECK(failed.state == "error");
-    // The entry's error text, which for a failure that is not a refusal is the generic sentence.
-    CHECK(failed.lastError == "This could not be completed.");
+    // A developer reads the failure's own text; beside it, the sentence a person is shown for it.
+    CHECK(failed.lastError == "the server is down");
+    CHECK(failed.shownError == "This could not be completed.");
+
+    REQUIRE(inspector.refetch("info"));
+    harness.settle();
+    CHECK(named(inspector.queries(), "info").lastError == "the server is down");  // kept while the next is in flight
+    harness.failWith(2,
+                     std::make_exception_ptr(morph::model::ActionRefusal{"lims.sample.held", {}, "sample 7 is held"}));
+    InspectedQuery const refused = named(inspector.queries(), "info");
+    CHECK(refused.state == "error");
+    CHECK(refused.lastError == "sample 7 is held");
+    CHECK(refused.shownError == "sample 7 is held");
+
+    REQUIRE(inspector.refetch("info"));
+    harness.reply(3, R"({"name":"two"})");
+    InspectedQuery const recovered = named(inspector.queries(), "info");
+    CHECK(recovered.state == "fresh");
+    CHECK(recovered.lastError.empty());
+    CHECK(recovered.shownError.empty());
 }
 
 // Mutation: drop the flush counter's increment — flushes stays 0.
@@ -225,7 +245,25 @@ TEST_CASE("The inspector follows a mutation from pending to fresh or error, and 
     harness.fail(harness.dispatcher.last("Lims_Attach"));
     InspectedQuery const failed = named(inspector.queries(), "save");
     CHECK(failed.state == "error");
-    CHECK_FALSE(failed.lastError.empty());
+    CHECK(failed.lastError == "it failed");
+    CHECK(failed.shownError == "This could not be completed.");
+
+    harness.backend.click(harness.byTestId("Button", "save"));
+    harness.settle();
+    harness.failWith(harness.dispatcher.last("Lims_Attach"),
+                     std::make_exception_ptr(morph::model::ActionRefusal{"lims.sample.held", {}, "sample 7 is held"}));
+    InspectedQuery const refused = named(inspector.queries(), "save");
+    CHECK(refused.state == "error");
+    CHECK(refused.lastError == "sample 7 is held");
+    CHECK(refused.shownError == "sample 7 is held");
+
+    harness.backend.click(harness.byTestId("Button", "save"));
+    harness.settle();
+    harness.reply(harness.dispatcher.last("Lims_Attach"), R"({"ok":true})");
+    InspectedQuery const recovered = named(inspector.queries(), "save");
+    CHECK(recovered.state == "fresh");
+    CHECK(recovered.lastError.empty());
+    CHECK(recovered.shownError.empty());
 }
 
 TEST_CASE("A screen of a session not in development mode records nothing and gives no inspector", "[ui][inspector]") {

@@ -179,6 +179,15 @@ Text that is not shown to a person keeps the exception's own text (`detail::fail
 reports when its stored state cannot be loaded, which goes to the diagnostics a client logs; the error a
 `PreferenceSync`, `TourSync` or `CustomScreenSync` hands its host callback; and every log line.
 
+**The development inspector is a developer surface, not a person's.** The reason for hiding a failure's text is that
+the person cannot act on it; a developer can, and the inspector exists only in development mode
+([`inspector.md`](inspector.md)). So beside the `error` it shows, a query's cache entry and a mutation keep the
+failure's own text, and the inspector's `lastError` carries that text: `detail::failureText` for a failure that is an
+exception, a refusal's `what()`, and for a failure the framework raises without one (a reply that is not a document
+value, a model alias with no instance) the text it logs. Its `shownError` carries the `error` a person is shown. Both
+are set by the same failure and cleared by the same success, so they never describe two different failures. Nothing a
+document reads holds the kept text: `error`, `errorKind` and `refusal` are unchanged.
+
 `errorKind` is unchanged: `offline`, `timeout` and the other kinds still tell a screen which failure it was, and a
 document words those itself. A failure that is not a `std::exception` is treated the same, and logged as
 `unknown error`.

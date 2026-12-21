@@ -1143,8 +1143,8 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
     flushWatches();
     std::uint64_t const generation = ++entry->generation;
     if (channel == nullptr) {
-        settleFailure(*entry, detail::shownInternalFailure("the model alias has no instance", formattingNow()),
-                      "error");
+        std::string const why = "the model alias has no instance";
+        settleFailure(*entry, detail::shownInternalFailure(why, formattingNow()), why, "error");
         return;
     }
     entry->pending.set(true);
@@ -1161,14 +1161,14 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
             .onError([this, weak, generation](std::exception_ptr const& error) {
                 auto const held = weak.lock();
                 if (held && held->generation == generation) {
-                    settleFailure(*held, detail::shownFailureText(error, formattingNow()), classify(error),
-                                  detail::refusalValue(error));
+                    settleFailure(*held, detail::shownFailureText(error, formattingNow()), detail::failureText(error),
+                                  classify(error), detail::refusalValue(error));
                 }
             });
     } catch (...) {
         std::exception_ptr const error = std::current_exception();
-        settleFailure(*entry, detail::shownFailureText(error, formattingNow()), classify(error),
-                      detail::refusalValue(error));
+        settleFailure(*entry, detail::shownFailureText(error, formattingNow()), detail::failureText(error),
+                      classify(error), detail::refusalValue(error));
     }
 }
 
@@ -1224,16 +1224,16 @@ void Session::settleReply(detail::CacheEntry& entry, std::string const& reply) {
         // NOLINTNEXTLINE(readability-avoid-nested-conditional-operator): a three-way pick: the opaque rule, the strict rule or the parse error
         json ? (opaque ? detail::tableValueFromJson(*json) : valueFromJson(*json)) : std::unexpected(json.error());
     if (!value) {
-        settleFailure(
-            entry,
-            detail::shownInternalFailure("the reply is not a document value: " + value.error(), formattingNow()),
-            "error");
+        std::string why = "the reply is not a document value: " + value.error();
+        std::string shown = detail::shownInternalFailure(why, formattingNow());
+        settleFailure(entry, std::move(shown), std::move(why), "error");
         return;
     }
     _runtime->batch([&] {
         confirm(entry, *value);
         entry.hasValue.set(true);
         entry.error.set({});
+        entry.errorDetail.clear();
         entry.errorKind.set({});
         entry.refusal.set(Value{});
         entry.pending.set(false);
@@ -1246,9 +1246,11 @@ void Session::settleReply(detail::CacheEntry& entry, std::string const& reply) {
     });
 }
 
-void Session::settleFailure(detail::CacheEntry& entry, std::string text, std::string kind, Value refusal) {
+void Session::settleFailure(detail::CacheEntry& entry, std::string text, std::string detail, std::string kind,
+                            Value refusal) {
     _runtime->batch([&] {
         noteWrite();
+        entry.errorDetail = std::move(detail);
         entry.error.set(std::move(text));
         entry.errorKind.set(std::move(kind));
         entry.refusal.set(std::move(refusal));
@@ -3053,6 +3055,7 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
             }
             _result.set(*reply);
             _error.set(Value{});
+            _errorDetail.clear();
             _errorKind.set(Value{});
             _refusal.set(Value{});
             session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Applied, run->token);
@@ -3064,6 +3067,7 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
         }
         std::string const kind = session.classify(error);
         if (applied) {
+            _errorDetail = failureText(error);
             _error.set(Value{shownFailureText(error, session.formattingNow())});
             _errorKind.set(Value{kind});
             _refusal.set(detail::refusalValue(error));

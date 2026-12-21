@@ -57,8 +57,11 @@ struct InspectedQuery {
     /// @brief How long ago the shown value arrived, on the session's clock; empty before any reply and for a
     ///        mutation.
     std::optional<std::chrono::milliseconds> age;
-    /// @brief The last failure's text; empty when none.
+    /// @brief The last failure's own text, as the failure carries it; empty when none.
     std::string lastError;
+    /// @brief What a person is shown for the last failure: a refusal's text, or the sentence that stands for any
+    ///        other failure; empty when none.
+    std::string shownError;
 };
 
 /// @brief The development inspector over one mounted screen: its mounted nodes, its queries and mutations, the command
@@ -206,17 +209,19 @@ private:
                                      .key = {},
                                      .state = "idle",
                                      .age = std::nullopt,
-                                     .lastError = {}};
+                                     .lastError = {},
+                                     .shownError = {}};
             if (std::shared_ptr<detail::CacheEntry> const& entry = query->entry()) {
                 inspected.key = entry->key;
-                inspected.lastError = entry->error.peek();
+                inspected.shownError = entry->error.peek();
+                inspected.lastError = entry->errorDetail;
                 if (entry->fetchedAt) {
                     inspected.age = now - *entry->fetchedAt;
                 }
                 bool const old = inspected.age && *inspected.age >= std::chrono::milliseconds{query->decl().staleTime};
                 if (entry->pending.peek()) {
                     inspected.state = "pending";
-                } else if (!inspected.lastError.empty()) {
+                } else if (!inspected.shownError.empty()) {
                     inspected.state = "error";
                 } else if (!entry->hasValue.peek()) {
                     inspected.state = "idle";
@@ -235,10 +240,11 @@ private:
                                      .key = {},
                                      .state = "idle",
                                      .age = std::nullopt,
-                                     .lastError = text(mutation->error())};
+                                     .lastError = mutation->errorDetail(),
+                                     .shownError = text(mutation->error())};
             if (mutation->pending()) {
                 inspected.state = "pending";
-            } else if (!inspected.lastError.empty()) {
+            } else if (!inspected.shownError.empty()) {
                 inspected.state = "error";
             } else if (!mutation->result().isNull()) {
                 inspected.state = "fresh";
