@@ -1638,6 +1638,12 @@ jobs:
       - name: Check the library's JSON writers escape control bytes
         run: python3 scripts/test_check_json_writers.py
 
+      # The local test selector (AGENTS.md, "Running the tests") decides which tests a change runs before
+      # a push. Its self-test requires each selection to include the tests that can break and to leave out
+      # one that cannot.
+      - name: Self-test the affected-tests selector
+        run: python3 scripts/test_affected_tests.py
+
       # Catches a bug class this file's own layout invites: tests/.clang-tidy's
       # thirteen suppressions are argued as Catch2 and raw-syscall idiom, which
       # is true of test sources and says nothing about include/morph/** -- yet
