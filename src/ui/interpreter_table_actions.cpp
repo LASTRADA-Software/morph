@@ -1201,20 +1201,21 @@ void ScreenCore::wireModelTable(ElementState& element) {
     }
     model.views = std::make_unique<TableViews>(*model.states, *model.stateKey, runtime().owner());
     model.config.views = model.views.get();
-    loadStateAndViews(*model.states, *model.stateKey, *model.views, model.scope,
-                      [this, &element](std::optional<std::string> const& json, std::string const& failure) {
-                          storedTableState(element, json, failure);
-                      });
+    loadStateAndViews(
+        *model.states, *model.stateKey, *model.views, model.scope,
+        [this, &element](std::optional<std::string> const& json, std::optional<std::string> const& failure) {
+            storedTableState(element, json, failure);
+        });
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): applies a stored table state to a model table: layout, sort, filter and groups each fit to the description and report their own refusal
 void ScreenCore::storedTableState(ElementState& element, std::optional<std::string> const& json,
-                                  std::string const& failure) {
+                                  std::optional<std::string> const& failure) {
     ModelTable& model = *element.modelTable;
     DocNode const& node = *element.node;
     bool const late = !model.waiting;
-    if (!failure.empty()) {
-        report(node.path, "the stored state of table `" + node.id + "` could not be loaded: " + failure);
+    if (failure) {
+        report(node.path, "the stored state of table `" + node.id + "` could not be loaded" + reasonSuffix(*failure));
         model.release();
         return;
     }

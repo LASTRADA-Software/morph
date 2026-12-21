@@ -875,7 +875,9 @@ public:
             async::Completion<std::optional<table::StoredTableState>>::makeSettleable(_executor);
         ++_loads;
         _lastLoadKey = key;
-        if (_released) {
+        if (_loadFailure) {
+            promise.reject(_loadFailure);
+        } else if (_released) {
             promise.resolve(_stored);
         } else {
             _held.push_back(std::move(promise));
@@ -934,6 +936,15 @@ public:
         }
     }
 
+    /// @brief Fails every held load, and every later one, with @p error.
+    /// @param error The failure.
+    void fail(std::exception_ptr const& error) {
+        _loadFailure = error;
+        for (auto& promise : std::exchange(_held, {})) {
+            promise.reject(error);
+        }
+    }
+
     /// @brief Answers every later save `Refused` with @p reason.
     /// @param reason The reason.
     void refuseSaves(std::string reason) { _refusal = std::move(reason); }
@@ -978,6 +989,7 @@ private:
     bool _released = false;
     std::optional<std::string> _refusal;
     std::exception_ptr _saveFailure;
+    std::exception_ptr _loadFailure;
     std::size_t _loads = 0;
     std::size_t _saves = 0;
     std::uint64_t _revision = 1;

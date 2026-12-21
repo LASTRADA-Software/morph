@@ -687,8 +687,9 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   time is read (`readState`), fitted to the description held, and its sort, filters and layout applied where the
   document binds none of them, before the first query; one that comes later is applied the same way, one more query,
   unless the user scrolled, selected or sorted the table meanwhile. A state that does not read is reported once
-  (`the stored state of table <id> is not used: …`) and a failed load once (`… could not be loaded: …`); the
-  table starts from its defaults and changes still save. A sort or layout gesture saves its part
+  (`the stored state of table <id> is not used: …`) and a failed load once (`… could not be loaded: …`, with no
+  colon when the failure has no text): a load that fails is always reported, whatever its failure's text, the
+  empty text included. The table starts from its defaults and changes still save. A sort or layout gesture saves its part
   (`TableStates::changed`, debounced), and unmounting saves a pending change at once. **The status line** (`Table::status`) always takes
   space, unless `status` is `false`: its counts are `countsText` of the rows' counts and the selection's size; a
   failed level fills its state with "<Level> data could not be loaded." and a failed fetch with "The rows could

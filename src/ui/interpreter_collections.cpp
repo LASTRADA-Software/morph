@@ -431,10 +431,11 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
     }
     table.views = std::make_unique<TableViews>(*table.states, *table.stateKey, runtime().owner());
     table.config.views = table.views.get();
-    loadStateAndViews(*table.states, *table.stateKey, *table.views, table.scope,
-                      [this, &table](std::optional<std::string> const& json, std::string const& failure) {
-                          storedRowsState(table, json, failure);
-                      });
+    loadStateAndViews(
+        *table.states, *table.stateKey, *table.views, table.scope,
+        [this, &table](std::optional<std::string> const& json, std::optional<std::string> const& failure) {
+            storedRowsState(table, json, failure);
+        });
     return made;
 }
 
@@ -491,12 +492,12 @@ void ScreenCore::rowsTableChanged(RowsTable& table) {
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): applies a stored state: layout, sort, filters and groups each fit to the description and report their own refusal, in that order
 void ScreenCore::storedRowsState(RowsTable& table, std::optional<std::string> const& json,
-                                 std::string const& failure) {
+                                 std::optional<std::string> const& failure) {
     DocNode const& node = *table.node;
     ElementState& element = *table.element;
     bool const late = !table.waiting;
-    if (!failure.empty()) {
-        report(node.path, "the stored state of table `" + node.id + "` could not be loaded: " + failure);
+    if (failure) {
+        report(node.path, "the stored state of table `" + node.id + "` could not be loaded" + reasonSuffix(*failure));
         table.release();
         return;
     }
@@ -745,20 +746,22 @@ void ScreenCore::wireCollectionTable(ElementState& element, std::string modelTyp
     }
     table.views = std::make_unique<TableViews>(*table.states, *table.stateKey, runtime().owner());
     table.config.views = table.views.get();
-    loadStateAndViews(*table.states, *table.stateKey, *table.views, table.scope,
-                      [this, &table](std::optional<std::string> const& json, std::string const& failure) {
-                          storedCollectionState(table, json, failure);
-                      });
+    loadStateAndViews(
+        *table.states, *table.stateKey, *table.views, table.scope,
+        [this, &table](std::optional<std::string> const& json, std::optional<std::string> const& failure) {
+            storedCollectionState(table, json, failure);
+        });
 }
 
 void ScreenCore::storedCollectionState(RowsTable& table, std::optional<std::string> const& json,
-                                       std::string const& failure) {
+                                       std::optional<std::string> const& failure) {
     DocNode const& node = *table.node;
     ElementState& element = *table.element;
     std::string const action{node.name("action")};
     bool const late = !table.waiting;
-    if (!failure.empty()) {
-        report(node.path, "the stored state of collection `" + action + "` could not be loaded: " + failure);
+    if (failure) {
+        report(node.path,
+               "the stored state of collection `" + action + "` could not be loaded" + reasonSuffix(*failure));
         table.release();
         return;
     }

@@ -990,14 +990,16 @@ void useColumns(RowsTable& table, std::vector<std::string> next) {
     return digits;
 }
 
-void loadStateAndViews(TableStates& states, table::TableStateKey const& key, TableViews& views,
-                       async::CallbackScope const& scope,
-                       std::function<void(std::optional<std::string> const&, std::string const&)> done) {
+std::string reasonSuffix(std::string const& reason) { return reason.empty() ? std::string{} : ": " + reason; }
+
+void loadStateAndViews(
+    TableStates& states, table::TableStateKey const& key, TableViews& views, async::CallbackScope const& scope,
+    std::function<void(std::optional<std::string> const&, std::optional<std::string> const&)> done) {
     struct Joined {
         int waiting = 2;
         std::optional<std::string> json;
-        std::string failure;
-        std::function<void(std::optional<std::string> const&, std::string const&)> done;
+        std::optional<std::string> failure;
+        std::function<void(std::optional<std::string> const&, std::optional<std::string> const&)> done;
     };
     auto const joined =
         std::make_shared<Joined>(Joined{.waiting = 2, .json = {}, .failure = {}, .done = std::move(done)});

@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <memory>
+#include <morph/ui/mount.hpp>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -152,4 +154,33 @@ TEST_CASE("covi stored state: a stored sort over many rows holds the rows back u
     REQUIRE_FALSE(keys.empty());
     CHECK(keys.front() == "999");  // `n999` is the greatest name of the 6000
     CHECK(elementValue(*screen, "list", "sort") == R"([{"column":"name","direction":"desc"}])");
+}
+
+// Limits: whether a stored state's load failed never depends on the failure's text, the empty text included.
+// Mutation: a caller of `loadStateAndViews` reading an empty failure text as a load that succeeded.
+TEST_CASE("covi stored state: a load that fails with an empty message is reported, for every kind of table",
+          "[covi][ui][table][state]") {
+    auto const store = std::make_shared<GatedTableStateStore>(storeExecutor(), std::string{});
+    TableHarness h{store};
+    std::unique_ptr<morph::ui::Screen> screen;
+    std::string mentioned;
+    SECTION("a table over rows") {
+        screen = h.mount(kRowsTable);
+        mentioned = "the stored state of table `t` could not be loaded";
+    }
+    SECTION("a collection") {
+        h.extraViews.insert_or_assign("Lims_ListSamples", std::string{kMixedSamplesView});
+        screen = h.mount(kSamplesCollection);
+        h.reply(h.dispatcher.last("Lims_ListSamples"), std::string{kFourSamples});
+        mentioned = "the stored state of collection `Lims_ListSamples` could not be loaded";
+    }
+    SECTION("a model table") {
+        screen = h.mount(morph::ui::testing::kModelTable);
+        morph::ui::testing::replyDescribe(h);
+        mentioned = "the stored state of table `list` could not be loaded";
+    }
+    store->fail(std::make_exception_ptr(std::runtime_error{""}));
+    h.advance(1s);
+    CHECK(morph::ui::testing::diagnosticsMentioning(h, mentioned) == 1);
+    CHECK(morph::ui::testing::diagnosticsMentioning(h, "could not be loaded: ") == 0);  // no reason, so no colon
 }

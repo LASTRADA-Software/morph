@@ -2543,8 +2543,10 @@ private:
     void rowsTableChanged(RowsTable& table);
     /// Shows @p text in the status line of a table over `rows`, as `tableMessage` does for a table's element.
     void rowsTableMessage(RowsTable& rows, std::string text) const;
-    /// Applies a table over `rows`' stored state once its load completed, or reports why it could not.
-    void storedRowsState(RowsTable& table, std::optional<std::string> const& json, std::string const& failure);
+    /// Applies a table over `rows`' stored state once its load completed, or reports why it could not: @p failure is
+    /// the reason the load failed, whatever its text, and nothing when it did not.
+    void storedRowsState(RowsTable& table, std::optional<std::string> const& json,
+                         std::optional<std::string> const& failure);
     /// Registers the elements of @p node and what it encloses in @p scope, and the command lists to scan. @p hiders
     /// holds the enclosing nodes that have a `visible`, as the walk descends.
     void collect(DocNode const& node, RtScope& scope, std::vector<Commands const*>& commands,
@@ -2632,8 +2634,10 @@ private:
     /// Applies the filter a typed list action's table held while its kinds waited for the first reply: a stored
     /// one fitted to those kinds, each filter it drops reported; another set, or reported as refused.
     void inferredTable(ElementState& element);
-    /// Applies a model-backed table's stored state once its load completed, or reports why it could not.
-    void storedTableState(ElementState& element, std::optional<std::string> const& json, std::string const& failure);
+    /// Applies a model-backed table's stored state once its load completed, or reports why it could not: @p failure
+    /// is the reason the load failed, whatever its text, and nothing when it did not.
+    void storedTableState(ElementState& element, std::optional<std::string> const& json,
+                          std::optional<std::string> const& failure);
     /// A user's gesture on a model-backed table: the stored state no longer replaces the arrangement, and the
     /// status-line message goes.
     void tableGesture(ElementState& element);
@@ -2725,8 +2729,10 @@ private:
     /// table, with @p buttons, when set, drawing each row's trailing cell for its key text.
     Node lowerCollectionRows(ElementState& element, LowerCtx const& ctx,
                              std::function<Node(std::string const&)> const& buttons);
-    /// Applies a collection's stored state once its load completed, or reports why it could not.
-    void storedCollectionState(RowsTable& table, std::optional<std::string> const& json, std::string const& failure);
+    /// Applies a collection's stored state once its load completed, or reports why it could not: @p failure is the
+    /// reason the load failed, whatever its text, and nothing when it did not.
+    void storedCollectionState(RowsTable& table, std::optional<std::string> const& json,
+                               std::optional<std::string> const& failure);
     void presentForm(DocNode const& node, LowerCtx const& ctx, forms::FormViewOptions& options);
     Node lowerTabs(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     Prop<std::size_t> controlledTabSelection(DocNode const& node, LowerCtx const& ctx, ExprPtr const& selected,
