@@ -96,16 +96,10 @@ public:
     explicit BadgeImpl(Context& context) : TuiWidget{context} { adopt(makeView(*this)); }
     void setTone(ui::Tone tone) override;
     void setText(std::string_view text) override;
-    void setIcon(std::string_view icon) override {
-        _icon = std::string{icon};
-        refresh();
-    }
+    void setIcon(std::string_view icon) override { assign(_icon, icon); }
     void setOnRemove(ui::Action onRemove, std::string_view label) override;
     /// An outline badge is drawn in parentheses, a filled one in brackets.
-    void setStyle(ui::BadgeStyle style) override {
-        _style = style;
-        refresh();
-    }
+    void setStyle(ui::BadgeStyle style) override { assign(_style, style); }
     /// A cell has no corners, so a shape draws nothing.
     void setShape(ui::ControlShape shape) override { static_cast<void>(shape); }
     /// Every face of a terminal is monospace, so a mono label draws nothing new.

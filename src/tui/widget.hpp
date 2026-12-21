@@ -250,6 +250,12 @@ public:
     void refresh() const;
 
 protected:
+    /// Stores @p value in @p member and asks for a repaint: a setter whose only effect is what it stores.
+    template <typename Member, typename Value>
+    void assign(Member& member, Value&& value) {
+        member = std::forward<Value>(value);
+        refresh();
+    }
     /// Works out `naturalSize`. Everything it reads that can change must end in `refresh` or `Context::sizesChanged`
     /// when it does: what the widget was told, its children, and what its last drawing recorded (a wrapping row's
     /// width). It never reads the animation frame, the focus or the viewport, which change with no such call.

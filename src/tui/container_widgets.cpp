@@ -38,10 +38,7 @@ void StackImpl::setPadding(ui::Padding padding) {
     refresh();
 }
 
-void StackImpl::setPassesBleed(bool passes) {
-    _passesBleed = passes;
-    refresh();
-}
+void StackImpl::setPassesBleed(bool passes) { assign(_passesBleed, passes); }
 
 void StackImpl::setSelected(bool selected) {
     _selectable = true;
@@ -49,10 +46,7 @@ void StackImpl::setSelected(bool selected) {
     refresh();
 }
 
-void StackImpl::setWrap(bool wrap) {
-    _wrap = wrap;
-    refresh();
-}
+void StackImpl::setWrap(bool wrap) { assign(_wrap, wrap); }
 
 StackImpl::WrappedLines StackImpl::wrappedLines(int width) const {
     WrappedLines lines;
@@ -78,15 +72,9 @@ StackImpl::WrappedLines StackImpl::wrappedLines(int width) const {
     return lines;
 }
 
-void StackImpl::setAlign(ui::Align align) {
-    _align = align;
-    refresh();
-}
+void StackImpl::setAlign(ui::Align align) { assign(_align, align); }
 
-void StackImpl::setJustify(ui::Justify justify) {
-    _justify = justify;
-    refresh();
-}
+void StackImpl::setJustify(ui::Justify justify) { assign(_justify, justify); }
 
 void StackImpl::setColumnLayout(std::vector<int> extents, int gap, std::vector<CellPlace> places) {
     // The table sets this as it draws, every frame, so only another layout drops the kept measures.
@@ -384,20 +372,11 @@ bool SlotImpl::scrolls(int height) const {
     return !stretches && stackNaturalSize(children(), ui::Axis::Vertical, 0).height + padding > height;
 }
 
-void GridImpl::setColumns(int columns) {
-    _columns = columns;
-    refresh();
-}
+void GridImpl::setColumns(int columns) { assign(_columns, columns); }
 
-void GridImpl::setTracks(std::vector<ui::GridTrack> const& tracks) {
-    _tracks = tracks;
-    refresh();
-}
+void GridImpl::setTracks(std::vector<ui::GridTrack> const& tracks) { assign(_tracks, tracks); }
 
-void GridImpl::setMinColumnWidth(int units) {
-    _minColumnWidth = units;
-    refresh();
-}
+void GridImpl::setMinColumnWidth(int units) { assign(_minColumnWidth, units); }
 
 void GridImpl::setGap(int gap) {
     _columnGap = layout::stepCells(gap, ui::Axis::Horizontal);
@@ -405,10 +384,7 @@ void GridImpl::setGap(int gap) {
     refresh();
 }
 
-void GridImpl::setAlign(ui::Align align) {
-    _align = align;
-    refresh();
-}
+void GridImpl::setAlign(ui::Align align) { assign(_align, align); }
 
 void GridImpl::setSpan(ui::Widget& child, int span) {
     auto& cell = WidgetBase::of(child);
@@ -553,10 +529,7 @@ void GridImpl::paint(::core::tui::Canvas& canvas) {
     placeChildren(childAreas(canvas.size()));
 }
 
-void PanelImpl::setTitle(std::string_view title) {
-    _title = std::string{title};
-    refresh();
-}
+void PanelImpl::setTitle(std::string_view title) { assign(_title, title); }
 
 void PanelImpl::setHeader(ui::Widget& header) {
     _header = &WidgetBase::of(header);
@@ -569,10 +542,7 @@ void PanelImpl::setPadding(int padding) {
     refresh();
 }
 
-void PanelImpl::setCollapsible(bool collapsible) {
-    _collapsible = collapsible;
-    refresh();
-}
+void PanelImpl::setCollapsible(bool collapsible) { assign(_collapsible, collapsible); }
 
 void PanelImpl::setCollapsed(bool collapsed) {
     _collapsed = collapsed;
@@ -1489,10 +1459,7 @@ void TreeImpl::setRows(std::vector<ui::TreeRow> const& rows) {
     refresh();
 }
 
-void TreeImpl::setSelected(std::optional<ui::Key> const& key) {
-    _selected = key;
-    refresh();
-}
+void TreeImpl::setSelected(std::optional<ui::Key> const& key) { assign(_selected, key); }
 
 std::optional<std::size_t> TreeImpl::focusedIndex() const {
     return _focused ? ui::treeIndexOf(_rows, *_focused) : std::nullopt;

@@ -7,6 +7,7 @@
 #include <core/tui/Modifier.hpp>
 #include <core/tui/Screen.hpp>
 #include <core/tui/Theme.hpp>
+#include <cstdint>
 #include <iterator>
 #include <morph/ui/theme.hpp>
 #include <optional>
@@ -260,30 +261,32 @@ void RadioSelectImpl::choose(std::size_t index) {
     }
 }
 
-/// The dropdown's option list, shown as an overlay. It has no parent, so the keys it leaves go no further.
-class DropdownSelectImpl::Popup final : public ::core::tui::List {
+// ── Overlay list ──────────────────────────────────────────────────────────
+
+/// An `OverlayList`'s list. It has no parent, so the keys it leaves go no further.
+class OverlayList::View final : public ::core::tui::List {
 public:
-    explicit Popup(DropdownSelectImpl& owner) : _owner{&owner} {}
+    explicit View(OverlayList& host) : _host{&host} {}
 
     void render(::core::tui::Canvas& canvas) override {
-        _owner->_popupTop = scrolledTop(*this, {.top = _owner->_popupTop, .rows = canvas.height()});
-        paintRows(*this, _owner->_popupTop, {.reachable = true, .focused = true}, canvas);
+        _host->_top = scrolledTop(*this, {.top = _host->_top, .rows = canvas.height()});
+        paintRows(*this, _host->_top, {.reachable = true, .focused = true}, canvas);
     }
 
-    [[nodiscard]] ::core::tui::Size preferredSize() const override { return _owner->popupSize(); }
+    [[nodiscard]] ::core::tui::Size preferredSize() const override {
+        return {.width = _host->_client->overlayWidth(), .height = _host->_rows};
+    }
 
-    /// Not drawn, and not hit by the pointer, while the list cannot be used. Closing it here would change the overlay
-    /// list the screen is drawing from, so it closes at the next input that reaches it.
-    [[nodiscard]] bool visible() const noexcept override { return List::visible() && _owner->listUsable(); }
+    [[nodiscard]] bool visible() const noexcept override { return List::visible() && _host->usable(); }
 
-    /// Choosing may end in a handler that destroys the owner and this list with it, so nothing is touched after it.
+    /// Picking may end in a handler that destroys the owner and this list with it, so nothing is touched after it.
     [[nodiscard]] EventResult onEvent(::core::tui::InputEvent const& event) override {
-        auto* const owner = _owner;
-        if (escapeEndsDrag(owner->context(), event)) {
+        auto* const host = _host;
+        if (escapeEndsDrag(host->_owner->context(), event)) {
             return EventResult::Handled;
         }
-        if (!owner->listUsable()) {
-            owner->close();
+        if (!host->usable()) {
+            host->close();
             return EventResult::Ignored;
         }
         if (auto const* mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
@@ -291,27 +294,30 @@ public:
         }
         if (auto const* key = std::get_if<::core::tui::KeyEvent>(&event)) {
             if (isActivation(*key)) {
-                owner->choose(selectedIndex());
+                host->_client->overlayPick(selectedIndex());
                 return EventResult::Handled;
             }
             if (isKey(*key, KeyCode::Escape)) {
-                owner->close();
+                host->close();
                 return EventResult::Handled;
             }
             if (isKey(*key, KeyCode::Tab)) {
-                owner->close();
+                host->close();
                 return EventResult::Ignored;
+            }
+            if (auto const handled = host->_client->overlayKey(*key, selectedIndex())) {
+                return *handled;
             }
         }
         return List::onEvent(event);
     }
 
     /// The focus left for another place, which took it: the list closes and leaves the focus there.
-    void onBlur() override { _owner->close(); }
+    void onBlur() override { _host->close(); }
 
 private:
     // A press here ends a gesture elsewhere whose release never arrived; the release of a left press that started
-    // here chooses the option under it.
+    // here picks the row under it.
     [[nodiscard]] EventResult pointer(::core::tui::MouseEvent const& mouse) {
         using Type = ::core::tui::MouseEvent::Type;
         if (mouse.type == Type::ScrollUp || mouse.type == Type::ScrollDown) {
@@ -324,7 +330,7 @@ private:
             return EventResult::Handled;
         }
         if (mouse.type == Type::Press) {
-            _owner->context().endPress();
+            _host->_owner->context().endPress();
             _pressed = mouse.button == 0;
             return EventResult::Handled;
         }
@@ -334,27 +340,109 @@ private:
         auto const bounds = screenBounds();
         ::core::tui::Point const cell{.x = mouse.x - 1, .y = mouse.y - 1};
         if (cell.x >= 0 && cell.y >= 0 && cell.x < bounds.width && cell.y < bounds.height) {
-            _owner->choose(_owner->_popupTop + static_cast<std::size_t>(cell.y));
+            _host->_client->overlayPick(_host->_top + static_cast<std::size_t>(cell.y));
         }
         return EventResult::Handled;
     }
 
-    DropdownSelectImpl* _owner;
+    OverlayList* _host;
     bool _pressed = false;
 };
 
-std::unique_ptr<::core::tui::List> DropdownSelectImpl::makePopup() { return std::make_unique<Popup>(*this); }
+OverlayList::OverlayList(WidgetBase& owner, OverlayListClient& client)
+    : _owner{&owner}, _client{&client}, _list{std::make_unique<View>(*this)} {}
 
-DropdownSelectImpl::~DropdownSelectImpl() {
+OverlayList::~OverlayList() {
     if (!_open) {
         return;
     }
     _open = false;
-    std::erase(context().popups, this);
-    if (context().screen->focusedComponent() == _popup.get()) {
-        static_cast<void>(focusWidget(context(), nullptr));
+    auto& context = _owner->context();
+    std::erase(context.popups, _owner);
+    if (context.screen->focusedComponent() == _list.get()) {
+        static_cast<void>(focusWidget(context, nullptr));
     }
-    context().screen->hideOverlay(*_popup);
+    context.screen->hideOverlay(*_list);
+}
+
+// The list takes the focus last: the focus leaving its old place may run a handler, which may destroy the owner.
+bool OverlayList::open(::core::tui::Rect anchor) {
+    if (_open) {
+        return false;
+    }
+    _top = 0;
+    auto const where = placement(anchor);
+    if (where.rows == 0) {
+        return false;
+    }
+    _rows = where.rows;
+    _at = where.origin;
+    _open = true;
+    auto& context = _owner->context();
+    context.popups.push_back(_owner);
+    context.screen->showOverlay(*_list, where.origin);
+    _owner->refresh();
+    return focusPopup(context, *_owner, *_list);
+}
+
+// Nothing here runs a handler: the focus going back to the owner leaves only the list, whose blur ends here at once.
+void OverlayList::close() {
+    if (!_open) {
+        return;
+    }
+    _open = false;
+    _client->overlayClosed();
+    auto& context = _owner->context();
+    std::erase(context.popups, _owner);
+    auto& screen = *context.screen;
+    bool const hadFocus = screen.focusedComponent() == _list.get();
+    screen.hideOverlay(*_list);
+    _owner->refresh();
+    if (hadFocus) {
+        static_cast<void>(focusWidget(context, _owner->view().screen() != nullptr ? _owner : nullptr));
+    }
+}
+
+void OverlayList::place(::core::tui::Rect anchor, bool fromTop) {
+    if (fromTop) {
+        _top = 0;
+    }
+    auto& screen = *_owner->context().screen;
+    auto const where = placement(anchor);
+    _rows = where.rows;
+    if (where.origin != _at || !screen.isOverlayVisible(*_list)) {
+        _at = where.origin;
+        screen.showOverlay(*_list, where.origin);
+    }
+}
+
+bool OverlayList::usable() const { return _owner->actionable() && _client->overlayAnchored() && _rows > 0; }
+
+namespace {
+
+// The column a popup @p width wide opens at under a control spanning @p control: at the control's start when it fits
+// in @p viewport, else ending at the control's end, and always inside @p viewport.
+int popupColumn(::core::tui::Rect control, ::core::tui::Rect viewport, int width) {
+    int const last = viewport.x + viewport.width;
+    int const column = control.x + width <= last ? control.x : control.x + control.width - width;
+    return std::max(viewport.x, std::min(column, last - width));
+}
+
+}  // namespace
+
+OverlayList::Placement OverlayList::placement(::core::tui::Rect anchor) const {
+    auto const viewport = _owner->context().screen->viewportArea();
+    int const count = static_cast<int>(_list->items().size());
+    int const below = std::max(0, viewport.y + viewport.height - (anchor.y + anchor.height));
+    int const above = std::max(0, anchor.y - viewport.y);
+    int const width = _client->overlayWidth();
+    Placement where{.origin = {.x = popupColumn(anchor, viewport, width), .y = anchor.y + anchor.height},
+                    .rows = std::min(count, below)};
+    if (below < count && above > below) {
+        where.rows = std::min(count, above);
+        where.origin.y = anchor.y - where.rows;
+    }
+    return where;
 }
 
 // ── Segmented ─────────────────────────────────────────────────────────────
@@ -366,15 +454,9 @@ std::string segmentText(ui::SelectOption const& option) { return " " + option.la
 
 }  // namespace
 
-void SegmentedSelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
-    _options = options;
-    refresh();
-}
+void SegmentedSelectImpl::setOptions(std::vector<ui::SelectOption> const& options) { assign(_options, options); }
 
-void SegmentedSelectImpl::setSelected(std::optional<ui::Key> const& selected) {
-    _selected = selected;
-    refresh();
-}
+void SegmentedSelectImpl::setSelected(std::optional<ui::Key> const& selected) { assign(_selected, selected); }
 
 ::core::tui::Size SegmentedSelectImpl::controlSize() const {
     int width = 0;
@@ -453,9 +535,9 @@ void SegmentedSelectImpl::choose(std::size_t index) {
 
 void DropdownSelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
     _options = options;
-    if (_open && _options.empty()) {
-        close();
-    } else if (_open) {
+    if (_popup.isOpen() && _options.empty()) {
+        _popup.close();
+    } else if (_popup.isOpen()) {
         fillPopup();
     }
     refresh();
@@ -463,8 +545,8 @@ void DropdownSelectImpl::setOptions(std::vector<ui::SelectOption> const& options
 
 void DropdownSelectImpl::setSelected(std::optional<ui::Key> const& selected) {
     _selected = selected;
-    if (auto const index = indexOf(_options, _selected); index && _open) {
-        _popup->setSelectedIndex(*index);
+    if (auto const index = indexOf(_options, _selected); index && _popup.isOpen()) {
+        _popup.rows().setSelectedIndex(*index);
     }
     refresh();
 }
@@ -484,13 +566,13 @@ void DropdownSelectImpl::paintControl(::core::tui::Canvas& canvas) {
     auto const& theme = canvas.theme();
     auto const* style = &theme.buttonDisabled;
     if (actionable()) {
-        style = hasFocus() || _open ? &theme.buttonFocused : &theme.buttonNormal;
+        style = hasFocus() || _popup.isOpen() ? &theme.buttonFocused : &theme.buttonNormal;
     }
     auto control = paintCaption(canvas);
     control.putString(0, 0, "[" + labelOf(_options, _selected) + " ▾]", *style);
     paintMarks(control);
-    if (_open) {
-        placePopup();
+    if (_popup.isOpen()) {
+        _popup.place(anchor());
     }
 }
 
@@ -503,13 +585,11 @@ EventResult DropdownSelectImpl::key(::core::tui::KeyEvent const& key) {
 
 void DropdownSelectImpl::activate() { static_cast<void>(open()); }
 
-void DropdownSelectImpl::closePopup() { close(); }
-
 // The list takes the focus last: the focus leaving its old place may run a handler (a field committing what was
 // typed), which may destroy this select, or close the list by putting the select out of reach. `onOpen` runs last for
 // the same reason, from a copy, and nothing of this select is touched after it.
 bool DropdownSelectImpl::open() {
-    if (_open || !actionable() || readOnly() || !fieldDrawn()) {
+    if (_popup.isOpen() || !actionable() || readOnly() || !fieldDrawn()) {
         return false;
     }
     if (_options.empty()) {
@@ -520,51 +600,24 @@ bool DropdownSelectImpl::open() {
         }
         return false;
     }
-    auto const place = placement();
-    if (place.rows == 0) {
-        return false;
-    }
     fillPopup();
-    _popupTop = 0;
-    _popupRows = place.rows;
-    _popupAt = place.origin;
-    _open = true;
-    context().popups.push_back(this);
-    context().screen->showOverlay(*_popup, place.origin);
-    refresh();
     ui::Action const onOpen = _onOpen;
-    bool const focused = focusPopup(context(), *this, *_popup);
+    bool const focused = _popup.open(anchor());
     if (focused && onOpen) {
         onOpen();
     }
     return focused;
 }
 
-// Nothing here runs a handler: the focus going back to the field leaves only the list, whose blur ends here at once.
-void DropdownSelectImpl::close() {
-    if (!_open) {
-        return;
-    }
-    _open = false;
-    std::erase(context().popups, this);
-    auto& screen = *context().screen;
-    bool const hadFocus = screen.focusedComponent() == _popup.get();
-    screen.hideOverlay(*_popup);
-    refresh();
-    if (hadFocus) {
-        static_cast<void>(focusWidget(context(), view().screen() != nullptr ? this : nullptr));
-    }
-}
-
 // Optimistic, like the other choosers: the field shows the choice at once.
 void DropdownSelectImpl::choose(std::size_t index) {
     if (index >= _options.size() || !actionable() || readOnly()) {
-        close();
+        _popup.close();
         return;
     }
     auto picked = _options.at(index).key;
     _selected = picked;
-    close();
+    _popup.close();
     auto const handler = _onSelect;
     if (handler) {
         handler(std::move(picked));
@@ -577,60 +630,23 @@ void DropdownSelectImpl::fillPopup() {
     for (auto const& option : _options) {
         rows.push_back(::core::tui::ListItem{.label = option.label});
     }
-    replaceRows(*_popup, std::move(rows));
+    replaceRows(_popup.rows(), std::move(rows));
     if (auto const index = indexOf(_options, _selected)) {
-        _popup->setSelectedIndex(*index);
+        _popup.rows().setSelectedIndex(*index);
     }
 }
 
-namespace {
-
-// The column a popup @p width wide opens at under a control spanning @p control: at the control's start when it fits
-// in @p viewport, else ending at the control's end, and always inside @p viewport.
-int popupColumn(::core::tui::Rect control, ::core::tui::Rect viewport, int width) {
-    int const last = viewport.x + viewport.width;
-    int const column = control.x + width <= last ? control.x : control.x + control.width - width;
-    return std::max(viewport.x, std::min(column, last - width));
-}
-
-}  // namespace
-
-DropdownSelectImpl::Placement DropdownSelectImpl::placement() const {
+// The field draws on its first row below its caption, whatever height it was laid out at.
+::core::tui::Rect DropdownSelectImpl::anchor() const {
     auto const field = view().screenBounds();
-    auto const viewport = context().screen->viewportArea();
-    int const count = static_cast<int>(_options.size());
-    // The field draws on its first row below its caption, whatever height it was laid out at.
-    int const top = field.y + captionRows();
-    int const below = std::max(0, viewport.y + viewport.height - (top + 1));
-    int const above = std::max(0, top - viewport.y);
-    int const width = popupSize().width;
-    Placement place{.origin = {.x = popupColumn(field, viewport, width), .y = top + 1},
-                    .rows = std::min(count, below)};
-    if (below < count && above > below) {
-        place.rows = std::min(count, above);
-        place.origin.y = top - place.rows;
-    }
-    return place;
+    return {.x = field.x, .y = field.y + captionRows(), .width = field.width, .height = 1};
 }
 
-void DropdownSelectImpl::placePopup() {
-    auto& screen = *context().screen;
-    auto const place = placement();
-    _popupRows = place.rows;
-    if (place.origin != _popupAt || !screen.isOverlayVisible(*_popup)) {
-        _popupAt = place.origin;
-        screen.showOverlay(*_popup, place.origin);
-    }
-}
-
-// As wide as the field, or as the widest option and the marker before it.
-::core::tui::Size DropdownSelectImpl::popupSize() const {
-    return {.width = std::max(widestLabel(_options) + 2, view().screenBounds().width), .height = _popupRows};
+int DropdownSelectImpl::overlayWidth() const {
+    return std::max(widestLabel(_options) + 2, view().screenBounds().width);
 }
 
 bool DropdownSelectImpl::fieldDrawn() const { return view().screen() != nullptr && !view().screenBounds().empty(); }
-
-bool DropdownSelectImpl::listUsable() const { return actionable() && fieldDrawn() && _popupRows > 0; }
 
 namespace {
 
@@ -860,122 +876,43 @@ std::optional<EventResult> MenuImpl::listKey(::core::tui::KeyEvent const& key) {
     return std::nullopt;
 }
 
-/// The button-style menu's entry list, shown as an overlay. It has no parent, so the keys it leaves go no further.
-class MenuButtonImpl::Popup final : public ::core::tui::List {
-public:
-    explicit Popup(MenuButtonImpl& owner) : _owner{&owner} {}
+namespace {
 
-    void render(::core::tui::Canvas& canvas) override {
-        _owner->_popupTop = scrolledTop(*this, {.top = _owner->_popupTop, .rows = canvas.height()});
-        paintRows(*this, _owner->_popupTop, {.reachable = true, .focused = true}, canvas);
+// What a plain key does to a menu list's level: Right on an entry with a submenu opens it, Left or Backspace below the
+// top level goes up one.
+enum class LevelMove : std::uint8_t { None, Enter, Leave };
+
+LevelMove levelMove(::core::tui::KeyEvent const& key, std::vector<ui::MenuEntry> const& entries,
+                    std::vector<std::size_t> const& path, std::size_t highlighted) {
+    if (!isPlain(key)) {
+        return LevelMove::None;
     }
-
-    [[nodiscard]] ::core::tui::Size preferredSize() const override { return _owner->popupSize(); }
-
-    /// Not drawn, and not hit by the pointer, while the list cannot be used; it closes at the next input that
-    /// reaches it, as the dropdown select's does.
-    [[nodiscard]] bool visible() const noexcept override { return List::visible() && _owner->listUsable(); }
-
-    /// Choosing may end in a handler that destroys the owner and this list with it, so nothing is touched after it.
-    [[nodiscard]] EventResult onEvent(::core::tui::InputEvent const& event) override {
-        auto* const owner = _owner;
-        if (escapeEndsDrag(owner->context(), event)) {
-            return EventResult::Handled;
-        }
-        if (!owner->listUsable()) {
-            owner->close();
-            return EventResult::Ignored;
-        }
-        if (auto const* mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
-            return pointer(*mouse);
-        }
-        if (auto const* key = std::get_if<::core::tui::KeyEvent>(&event)) {
-            if (auto const handled = levelKey(*key)) {
-                return *handled;
-            }
-        }
-        return List::onEvent(event);
+    auto const& level = menuLevel(entries, path);
+    if (isKey(key, KeyCode::Right) && highlighted < level.size() && !level.at(highlighted).items.empty()) {
+        return LevelMove::Enter;
     }
-
-    /// The focus left for another place, which took it: the list closes and leaves the focus there.
-    void onBlur() override { _owner->close(); }
-
-private:
-    [[nodiscard]] std::optional<EventResult> levelKey(::core::tui::KeyEvent const& key) {
-        auto* const owner = _owner;
-        if (isActivation(key)) {
-            owner->pick(selectedIndex());
-            return EventResult::Handled;
-        }
-        if (isKey(key, KeyCode::Escape)) {
-            owner->close();
-            return EventResult::Handled;
-        }
-        if (isKey(key, KeyCode::Tab)) {
-            owner->close();
-            return EventResult::Ignored;
-        }
-        if (!isPlain(key)) {
-            return std::nullopt;
-        }
-        auto const& level = menuLevel(owner->_entries, owner->_path);
-        if (isKey(key, KeyCode::Right) && selectedIndex() < level.size() && !level.at(selectedIndex()).items.empty()) {
-            owner->enter(selectedIndex());
-            return EventResult::Handled;
-        }
-        if ((isKey(key, KeyCode::Left) || isKey(key, KeyCode::Backspace)) && !owner->_path.empty()) {
-            owner->leave();
-            return EventResult::Handled;
-        }
-        return std::nullopt;
+    if ((isKey(key, KeyCode::Left) || isKey(key, KeyCode::Backspace)) && !path.empty()) {
+        return LevelMove::Leave;
     }
-
-    // A press here ends a gesture elsewhere whose release never arrived; the release of a left press that started
-    // here picks the entry under it.
-    [[nodiscard]] EventResult pointer(::core::tui::MouseEvent const& mouse) {
-        using Type = ::core::tui::MouseEvent::Type;
-        if (mouse.type == Type::ScrollUp || mouse.type == Type::ScrollDown) {
-            if (mouse.type == Type::ScrollUp) {
-                selectPrevious();
-            } else {
-                selectNext();
-            }
-            invalidate();
-            return EventResult::Handled;
-        }
-        if (mouse.type == Type::Press) {
-            _owner->context().endPress();
-            _pressed = mouse.button == 0;
-            return EventResult::Handled;
-        }
-        if (mouse.type != Type::Release || !std::exchange(_pressed, false)) {
-            return EventResult::Handled;
-        }
-        auto const bounds = screenBounds();
-        ::core::tui::Point const cell{.x = mouse.x - 1, .y = mouse.y - 1};
-        if (cell.x >= 0 && cell.y >= 0 && cell.x < bounds.width && cell.y < bounds.height) {
-            _owner->pick(_owner->_popupTop + static_cast<std::size_t>(cell.y));
-        }
-        return EventResult::Handled;
-    }
-
-    MenuButtonImpl* _owner;
-    bool _pressed = false;
-};
-
-std::unique_ptr<::core::tui::List> MenuButtonImpl::makePopup() { return std::make_unique<Popup>(*this); }
-
-MenuButtonImpl::~MenuButtonImpl() {
-    if (!_open) {
-        return;
-    }
-    _open = false;
-    std::erase(context().popups, this);
-    if (context().screen->focusedComponent() == _popup.get()) {
-        static_cast<void>(focusWidget(context(), nullptr));
-    }
-    context().screen->hideOverlay(*_popup);
+    return LevelMove::None;
 }
+
+// Gives @p list the level of @p entries at @p path, the highlight on @p highlighted or the first entry after it the
+// cursor can rest on.
+void fillMenuLevel(::core::tui::List& list, std::vector<ui::MenuEntry> const& entries,
+                   std::vector<std::size_t> const& path, std::size_t highlighted) {
+    auto rows = menuRows(menuLevel(entries, path), menuPathEnabled(entries, path));
+    auto const count = rows.size();
+    list.setItems(std::move(rows));
+    if (count > 0) {
+        list.setSelectedIndex(std::min(highlighted, count - 1));
+        if (!list.items().at(list.selectedIndex()).enabled) {
+            list.selectNext();
+        }
+    }
+}
+
+}  // namespace
 
 // The level shown is kept while it still exists in the new tree, so a binding that relabels an entry does not throw
 // the user out of the submenu they are in.
@@ -989,18 +926,15 @@ void MenuButtonImpl::setItems(std::vector<ui::MenuEntry> const& entries) {
         level = &level->at(_path.at(depth)).items;
     }
     _path.resize(depth);
-    if (_open && _entries.empty()) {
-        close();
-    } else if (_open) {
-        fillPopup(_popup->selectedIndex());
+    if (_popup.isOpen() && _entries.empty()) {
+        _popup.close();
+    } else if (_popup.isOpen()) {
+        fillPopup(_popup.rows().selectedIndex());
     }
     refresh();
 }
 
-void MenuButtonImpl::setTrigger(ui::MenuTrigger const& trigger) {
-    _trigger = trigger;
-    refresh();
-}
+void MenuButtonImpl::setTrigger(ui::MenuTrigger const& trigger) { assign(_trigger, trigger); }
 
 void MenuButtonImpl::setOnActivate(std::function<void(std::vector<std::size_t>)> onActivate) {
     _onActivate = std::move(onActivate);
@@ -1032,7 +966,7 @@ void MenuButtonImpl::paint(::core::tui::Canvas& canvas) {
     auto const& theme = canvas.theme();
     ::core::tui::Style style = theme.buttonDisabled;
     if (actionable()) {
-        style = hasFocus() || _open ? theme.buttonFocused : theme.buttonNormal;
+        style = hasFocus() || _popup.isOpen() ? theme.buttonFocused : theme.buttonNormal;
         // As a push button: primary is bold, danger bold in the error colour, ghost plain.
         if (_trigger.emphasis == ui::ButtonEmphasis::Primary || _trigger.emphasis == ui::ButtonEmphasis::Danger) {
             style.bold = true;
@@ -1042,8 +976,8 @@ void MenuButtonImpl::paint(::core::tui::Canvas& canvas) {
         }
     }
     canvas.putString(0, 0, "[" + triggerText() + "]", style);
-    if (_open) {
-        placePopup();
+    if (_popup.isOpen()) {
+        _popup.place(anchor());
     }
 }
 
@@ -1056,44 +990,13 @@ EventResult MenuButtonImpl::key(::core::tui::KeyEvent const& key) {
 
 void MenuButtonImpl::activate() { static_cast<void>(open()); }
 
-void MenuButtonImpl::closePopup() { close(); }
-
-// The list takes the focus last: the focus leaving its old place may run a handler, which may destroy this menu.
 bool MenuButtonImpl::open() {
-    if (_open || !actionable() || !triggerDrawn() || _entries.empty()) {
+    if (_popup.isOpen() || !actionable() || !triggerDrawn() || _entries.empty()) {
         return false;
     }
     _path.clear();
-    _popupTop = 0;
-    auto const place = placement();
-    if (place.rows == 0) {
-        return false;
-    }
     fillPopup(0);
-    _popupRows = place.rows;
-    _popupAt = place.origin;
-    _open = true;
-    context().popups.push_back(this);
-    context().screen->showOverlay(*_popup, place.origin);
-    refresh();
-    return focusPopup(context(), *this, *_popup);
-}
-
-// Nothing here runs a handler: the focus going back to the trigger leaves only the list, whose blur ends here at once.
-void MenuButtonImpl::close() {
-    if (!_open) {
-        return;
-    }
-    _open = false;
-    _path.clear();
-    std::erase(context().popups, this);
-    auto& screen = *context().screen;
-    bool const hadFocus = screen.focusedComponent() == _popup.get();
-    screen.hideOverlay(*_popup);
-    refresh();
-    if (hadFocus) {
-        static_cast<void>(focusWidget(context(), view().screen() != nullptr ? this : nullptr));
-    }
+    return _popup.open(anchor());
 }
 
 void MenuButtonImpl::pick(std::size_t index) {
@@ -1111,7 +1014,7 @@ void MenuButtonImpl::pick(std::size_t index) {
     if (!choice) {
         return;
     }
-    close();
+    _popup.close();
     auto const handler = _onActivate;
     if (handler) {
         handler(std::move(*choice));
@@ -1120,9 +1023,8 @@ void MenuButtonImpl::pick(std::size_t index) {
 
 void MenuButtonImpl::enter(std::size_t index) {
     _path.push_back(index);
-    _popupTop = 0;
     fillPopup(0);
-    placePopup();
+    _popup.place(anchor(), true);
 }
 
 void MenuButtonImpl::leave() {
@@ -1131,217 +1033,50 @@ void MenuButtonImpl::leave() {
     }
     auto const from = _path.back();
     _path.pop_back();
-    _popupTop = 0;
     fillPopup(from);
-    placePopup();
+    _popup.place(anchor(), true);
 }
 
-// The highlight starts on @p highlighted, or the first entry after it the cursor can rest on.
 void MenuButtonImpl::fillPopup(std::size_t highlighted) {
-    auto rows = menuRows(menuLevel(_entries, _path), menuPathEnabled(_entries, _path));
-    auto const count = rows.size();
-    _popup->setItems(std::move(rows));
-    if (count > 0) {
-        _popup->setSelectedIndex(std::min(highlighted, count - 1));
-        if (!_popup->items().at(_popup->selectedIndex()).enabled) {
-            _popup->selectNext();
-        }
-    }
+    fillMenuLevel(_popup.rows(), _entries, _path, highlighted);
     refresh();
 }
 
-MenuButtonImpl::Placement MenuButtonImpl::placement() const {
+::core::tui::Rect MenuButtonImpl::anchor() const {
     auto const trigger = view().screenBounds();
-    auto const viewport = context().screen->viewportArea();
-    int const count = static_cast<int>(menuLevel(_entries, _path).size());
-    int const below = std::max(0, viewport.y + viewport.height - (trigger.y + 1));
-    int const above = std::max(0, trigger.y - viewport.y);
-    int const width = popupSize().width;
-    Placement place{.origin = {.x = popupColumn(trigger, viewport, width), .y = trigger.y + 1},
-                    .rows = std::min(count, below)};
-    if (below < count && above > below) {
-        place.rows = std::min(count, above);
-        place.origin.y = trigger.y - place.rows;
-    }
-    return place;
-}
-
-void MenuButtonImpl::placePopup() {
-    auto& screen = *context().screen;
-    auto const place = placement();
-    _popupRows = place.rows;
-    if (place.origin != _popupAt || !screen.isOverlayVisible(*_popup)) {
-        _popupAt = place.origin;
-        screen.showOverlay(*_popup, place.origin);
-    }
-}
-
-// As wide as the widest entry of any level and the marker before it, or as the trigger.
-::core::tui::Size MenuButtonImpl::popupSize() const {
-    return {.width = std::max(widestMenuRow(_entries) + 2, view().screenBounds().width), .height = _popupRows};
+    return {.x = trigger.x, .y = trigger.y, .width = trigger.width, .height = 1};
 }
 
 bool MenuButtonImpl::triggerDrawn() const { return view().screen() != nullptr && !view().screenBounds().empty(); }
 
-bool MenuButtonImpl::listUsable() const { return actionable() && triggerDrawn() && _popupRows > 0; }
-
-/// A `MenuPopup`'s list, shown as an overlay. It has no parent, so the keys it leaves go no further.
-class MenuPopup::Popup final : public ::core::tui::List {
-public:
-    explicit Popup(MenuPopup& owner) : _owner{&owner} {}
-
-    void render(::core::tui::Canvas& canvas) override {
-        _owner->_top = scrolledTop(*this, {.top = _owner->_top, .rows = canvas.height()});
-        paintRows(*this, _owner->_top, {.reachable = true, .focused = true}, canvas);
-    }
-
-    [[nodiscard]] ::core::tui::Size preferredSize() const override { return _owner->size(); }
-
-    [[nodiscard]] bool visible() const noexcept override { return List::visible() && _owner->usable(); }
-
-    /// Choosing may end in a handler that destroys the owner and this list with it, so nothing is touched after it.
-    [[nodiscard]] EventResult onEvent(::core::tui::InputEvent const& event) override {
-        auto* const owner = _owner;
-        if (escapeEndsDrag(owner->_owner->context(), event)) {
+std::optional<EventResult> MenuButtonImpl::overlayKey(::core::tui::KeyEvent const& key, std::size_t highlighted) {
+    switch (levelMove(key, _entries, _path, highlighted)) {
+        case LevelMove::Enter:
+            enter(highlighted);
             return EventResult::Handled;
-        }
-        if (!owner->usable()) {
-            owner->close();
-            return EventResult::Ignored;
-        }
-        if (auto const* mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
-            return pointer(*mouse);
-        }
-        if (auto const* key = std::get_if<::core::tui::KeyEvent>(&event)) {
-            if (auto const handled = levelKey(*key)) {
-                return *handled;
-            }
-        }
-        return List::onEvent(event);
-    }
-
-    void onBlur() override { _owner->close(); }
-
-private:
-    [[nodiscard]] std::optional<EventResult> levelKey(::core::tui::KeyEvent const& key) {
-        auto* const owner = _owner;
-        if (isActivation(key)) {
-            owner->pick(selectedIndex());
+        case LevelMove::Leave:
+            leave();
             return EventResult::Handled;
-        }
-        if (isKey(key, KeyCode::Escape)) {
-            owner->close();
-            return EventResult::Handled;
-        }
-        if (isKey(key, KeyCode::Tab)) {
-            owner->close();
-            return EventResult::Ignored;
-        }
-        if (!isPlain(key)) {
+        case LevelMove::None:
+        default:
             return std::nullopt;
-        }
-        auto const& level = menuLevel(owner->_entries, owner->_path);
-        if (isKey(key, KeyCode::Right) && selectedIndex() < level.size() && !level.at(selectedIndex()).items.empty()) {
-            owner->enter(selectedIndex());
-            return EventResult::Handled;
-        }
-        if ((isKey(key, KeyCode::Left) || isKey(key, KeyCode::Backspace)) && !owner->_path.empty()) {
-            owner->leave();
-            return EventResult::Handled;
-        }
-        return std::nullopt;
     }
-
-    [[nodiscard]] EventResult pointer(::core::tui::MouseEvent const& mouse) {
-        using Type = ::core::tui::MouseEvent::Type;
-        if (mouse.type == Type::ScrollUp || mouse.type == Type::ScrollDown) {
-            if (mouse.type == Type::ScrollUp) {
-                selectPrevious();
-            } else {
-                selectNext();
-            }
-            invalidate();
-            return EventResult::Handled;
-        }
-        if (mouse.type == Type::Press) {
-            _owner->_owner->context().endPress();
-            _pressed = mouse.button == 0;
-            return EventResult::Handled;
-        }
-        if (mouse.type != Type::Release || !std::exchange(_pressed, false)) {
-            return EventResult::Handled;
-        }
-        auto const bounds = screenBounds();
-        ::core::tui::Point const cell{.x = mouse.x - 1, .y = mouse.y - 1};
-        if (cell.x >= 0 && cell.y >= 0 && cell.x < bounds.width && cell.y < bounds.height) {
-            _owner->pick(_owner->_top + static_cast<std::size_t>(cell.y));
-        }
-        return EventResult::Handled;
-    }
-
-    MenuPopup* _owner;
-    bool _pressed = false;
-};
-
-MenuPopup::MenuPopup(WidgetBase& owner) : _owner{&owner}, _list{std::make_unique<Popup>(*this)} {}
-
-MenuPopup::~MenuPopup() {
-    if (!_open) {
-        return;
-    }
-    _open = false;
-    auto& context = _owner->context();
-    std::erase(context.popups, _owner);
-    if (context.screen->focusedComponent() == _list.get()) {
-        static_cast<void>(focusWidget(context, nullptr));
-    }
-    context.screen->hideOverlay(*_list);
 }
 
-::core::tui::Component const* MenuPopup::list() const noexcept { return _open ? _list.get() : nullptr; }
+int MenuButtonImpl::overlayWidth() const { return std::max(widestMenuRow(_entries) + 2, view().screenBounds().width); }
 
 // The list takes the focus last: the focus leaving its old place may run a handler, which may destroy the owner.
 bool MenuPopup::open(std::vector<ui::MenuEntry> entries, ::core::tui::Rect anchor,
                      std::function<void(std::vector<std::size_t>)> onChoose) {
-    if (_open || !_owner->actionable() || entries.empty()) {
+    if (_list.isOpen() || !_owner->actionable() || entries.empty()) {
         return false;
     }
     _entries = std::move(entries);
     _onChoose = std::move(onChoose);
     _anchor = anchor;
     _path.clear();
-    _top = 0;
-    auto const where = placement();
-    if (where.rows == 0) {
-        return false;
-    }
     fill(0);
-    _rows = where.rows;
-    _at = where.origin;
-    _open = true;
-    auto& context = _owner->context();
-    context.popups.push_back(_owner);
-    context.screen->showOverlay(*_list, where.origin);
-    _owner->refresh();
-    return focusPopup(context, *_owner, *_list);
-}
-
-// Nothing here runs a handler: the focus going back to the owner leaves only the list, whose blur ends here at once.
-void MenuPopup::close() {
-    if (!_open) {
-        return;
-    }
-    _open = false;
-    _path.clear();
-    auto& context = _owner->context();
-    std::erase(context.popups, _owner);
-    auto& screen = *context.screen;
-    bool const hadFocus = screen.focusedComponent() == _list.get();
-    screen.hideOverlay(*_list);
-    _owner->refresh();
-    if (hadFocus) {
-        static_cast<void>(focusWidget(context, _owner->view().screen() != nullptr ? _owner : nullptr));
-    }
+    return _list.open(_anchor);
 }
 
 void MenuPopup::pick(std::size_t index) {
@@ -1361,7 +1096,7 @@ void MenuPopup::pick(std::size_t index) {
     }
     // A copy: the handler may destroy the owner, and this popup with it.
     auto const handler = _onChoose;
-    close();
+    _list.close();
     if (handler) {
         handler(std::move(*choice));
     }
@@ -1369,9 +1104,8 @@ void MenuPopup::pick(std::size_t index) {
 
 void MenuPopup::enter(std::size_t index) {
     _path.push_back(index);
-    _top = 0;
     fill(0);
-    place();
+    _list.place(_anchor, true);
 }
 
 void MenuPopup::leave() {
@@ -1380,66 +1114,36 @@ void MenuPopup::leave() {
     }
     auto const from = _path.back();
     _path.pop_back();
-    _top = 0;
     fill(from);
-    place();
+    _list.place(_anchor, true);
 }
 
-// The highlight starts on @p highlighted, or the first entry after it the cursor can rest on.
 void MenuPopup::fill(std::size_t highlighted) {
-    auto rows = menuRows(menuLevel(_entries, _path), menuPathEnabled(_entries, _path));
-    auto const count = rows.size();
-    _list->setItems(std::move(rows));
-    if (count > 0) {
-        _list->setSelectedIndex(std::min(highlighted, count - 1));
-        if (!_list->items().at(_list->selectedIndex()).enabled) {
-            _list->selectNext();
-        }
-    }
+    fillMenuLevel(_list.rows(), _entries, _path, highlighted);
     _owner->refresh();
 }
 
-MenuPopup::Placement MenuPopup::placement() const {
-    auto const viewport = _owner->context().screen->viewportArea();
-    int const count = static_cast<int>(menuLevel(_entries, _path).size());
-    int const below = std::max(0, viewport.y + viewport.height - (_anchor.y + _anchor.height));
-    int const above = std::max(0, _anchor.y - viewport.y);
-    int const width = size().width;
-    Placement where{.origin = {.x = popupColumn(_anchor, viewport, width), .y = _anchor.y + _anchor.height},
-                    .rows = std::min(count, below)};
-    if (below < count && above > below) {
-        where.rows = std::min(count, above);
-        where.origin.y = _anchor.y - where.rows;
-    }
-    return where;
-}
-
-void MenuPopup::place() {
-    auto& screen = *_owner->context().screen;
-    auto const where = placement();
-    _rows = where.rows;
-    if (where.origin != _at || !screen.isOverlayVisible(*_list)) {
-        _at = where.origin;
-        screen.showOverlay(*_list, where.origin);
+std::optional<EventResult> MenuPopup::overlayKey(::core::tui::KeyEvent const& key, std::size_t highlighted) {
+    switch (levelMove(key, _entries, _path, highlighted)) {
+        case LevelMove::Enter:
+            enter(highlighted);
+            return EventResult::Handled;
+        case LevelMove::Leave:
+            leave();
+            return EventResult::Handled;
+        case LevelMove::None:
+        default:
+            return std::nullopt;
     }
 }
 
-// As wide as the widest entry of any level and the marker before it.
-::core::tui::Size MenuPopup::size() const { return {.width = widestMenuRow(_entries) + 2, .height = _rows}; }
+int MenuPopup::overlayWidth() const { return widestMenuRow(_entries) + 2; }
 
-bool MenuPopup::usable() const { return _owner->actionable() && _owner->view().screen() != nullptr && _rows > 0; }
-
-void TabsImpl::setTabs(std::vector<std::string> const& tabs) {
-    _labels = tabs;
-    refresh();
-}
+void TabsImpl::setTabs(std::vector<std::string> const& tabs) { assign(_labels, tabs); }
 
 // The highlight only: which page shows is the mount's, through each page slot's own visible flag. A child's
 // position says nothing about its tab, because the pages arrive in the order their tabs were first shown.
-void TabsImpl::setSelected(std::size_t index) {
-    _selected = index;
-    refresh();
-}
+void TabsImpl::setSelected(std::size_t index) { assign(_selected, index); }
 
 void TabsImpl::setOnSelect(std::function<void(std::size_t)> onSelect) { _onSelect = std::move(onSelect); }
 

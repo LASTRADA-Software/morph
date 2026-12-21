@@ -68,10 +68,7 @@ bool isPlainKey(::core::tui::KeyEvent const& key, KeyCode code) noexcept {
     return theme.textNormal;
 }
 
-void BannerImpl::setTone(ui::Tone tone) {
-    _tone = tone;
-    refresh();
-}
+void BannerImpl::setTone(ui::Tone tone) { assign(_tone, tone); }
 
 void BannerImpl::setText(std::string_view text) {
     _text = std::string{text};
@@ -85,15 +82,9 @@ void BannerImpl::setSpans(std::vector<ui::TextSpan> const& spans) {
     refresh();
 }
 
-void BannerImpl::setActionLabel(std::string_view label) {
-    _actionLabel = std::string{label};
-    refresh();
-}
+void BannerImpl::setActionLabel(std::string_view label) { assign(_actionLabel, label); }
 
-void BannerImpl::setDismissible(bool dismissible) {
-    _dismissible = dismissible;
-    refresh();
-}
+void BannerImpl::setDismissible(bool dismissible) { assign(_dismissible, dismissible); }
 
 void BannerImpl::setActionStyle(ui::BannerActionStyle style, bool stretch) {
     _actionStyle = style;
@@ -236,15 +227,9 @@ void ToastImpl::paint(::core::tui::Canvas& canvas) {
     canvas.putString(0, 0, _text, style);
 }
 
-void BadgeImpl::setTone(ui::Tone tone) {
-    _tone = tone;
-    refresh();
-}
+void BadgeImpl::setTone(ui::Tone tone) { assign(_tone, tone); }
 
-void BadgeImpl::setText(std::string_view text) {
-    _text = std::string{text};
-    refresh();
-}
+void BadgeImpl::setText(std::string_view text) { assign(_text, text); }
 
 // A framework icon's glyph before the text; any other icon stays undrawn, as text.
 std::string BadgeImpl::caption() const {
@@ -317,15 +302,9 @@ void BadgeImpl::remove() {
     handler();
 }
 
-void ImageImpl::setSource(ui::ImageSource const& source) {
-    _source = source;
-    refresh();
-}
+void ImageImpl::setSource(ui::ImageSource const& source) { assign(_source, source); }
 
-void ImageImpl::setAlt(std::string_view alt) {
-    _alt = std::string{alt};
-    refresh();
-}
+void ImageImpl::setAlt(std::string_view alt) { assign(_alt, alt); }
 
 void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
     _regions = regions;
@@ -333,10 +312,7 @@ void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
     refresh();
 }
 
-void ImageImpl::setSelectedRegion(std::string_view regionId) {
-    _selected = std::string{regionId};
-    refresh();
-}
+void ImageImpl::setSelectedRegion(std::string_view regionId) { assign(_selected, regionId); }
 
 std::string ImageImpl::headline() const {
     switch (_source.state) {
@@ -450,15 +426,9 @@ void ImageImpl::report(std::size_t index) {
     }
 }
 
-void ProgressImpl::setValue(std::optional<double> value) {
-    _value = value;
-    refresh();
-}
+void ProgressImpl::setValue(std::optional<double> value) { assign(_value, value); }
 
-void ProgressImpl::setLabel(std::string_view label) {
-    _label = std::string{label};
-    refresh();
-}
+void ProgressImpl::setLabel(std::string_view label) { assign(_label, label); }
 
 // The bar, the percentage after it (`100%` at the widest), and the label.
 ::core::tui::Size ProgressImpl::measureNatural() const {
@@ -491,20 +461,11 @@ void ProgressImpl::paint(::core::tui::Canvas& canvas) {
     }
 }
 
-void StepsImpl::setSteps(std::vector<ui::Step> const& steps) {
-    _steps = steps;
-    refresh();
-}
+void StepsImpl::setSteps(std::vector<ui::Step> const& steps) { assign(_steps, steps); }
 
-void StepsImpl::setCurrent(std::optional<std::size_t> index) {
-    _current = index;
-    refresh();
-}
+void StepsImpl::setCurrent(std::optional<std::size_t> index) { assign(_current, index); }
 
-void StepsImpl::setLabelled(bool labelled) {
-    _labelled = labelled;
-    refresh();
-}
+void StepsImpl::setLabelled(bool labelled) { assign(_labelled, labelled); }
 
 namespace {
 
@@ -615,20 +576,11 @@ std::string shownValue(ui::KeyValueItem const& item) {
 
 }  // namespace
 
-void KeyValueImpl::setItems(std::vector<ui::KeyValueItem> const& items) {
-    _items = items;
-    refresh();
-}
+void KeyValueImpl::setItems(std::vector<ui::KeyValueItem> const& items) { assign(_items, items); }
 
-void KeyValueImpl::setCaptionPlacement(ui::CaptionPlacement placement) {
-    _captions = placement;
-    refresh();
-}
+void KeyValueImpl::setCaptionPlacement(ui::CaptionPlacement placement) { assign(_captions, placement); }
 
-void KeyValueImpl::setCaptionWidth(int units) {
-    _captionWidth = units;
-    refresh();
-}
+void KeyValueImpl::setCaptionWidth(int units) { assign(_captionWidth, units); }
 
 // The caption column's width: the one the node sets, else the widest caption.
 int KeyValueImpl::captionWidth() const {
@@ -690,20 +642,11 @@ void KeyValueImpl::paint(::core::tui::Canvas& canvas) {
     }
 }
 
-void EmptyStateImpl::setTitle(std::string_view title) {
-    _title = std::string{title};
-    refresh();
-}
+void EmptyStateImpl::setTitle(std::string_view title) { assign(_title, title); }
 
-void EmptyStateImpl::setText(std::string_view text) {
-    _text = std::string{text};
-    refresh();
-}
+void EmptyStateImpl::setText(std::string_view text) { assign(_text, text); }
 
-void EmptyStateImpl::setActionLabel(std::string_view label) {
-    _actionLabel = std::string{label};
-    refresh();
-}
+void EmptyStateImpl::setActionLabel(std::string_view label) { assign(_actionLabel, label); }
 
 int EmptyStateImpl::actionRow() const { return (_title.empty() ? 0 : 1) + static_cast<int>(splitLines(_text).size()); }
 
@@ -855,10 +798,7 @@ std::vector<std::string> wrapped(std::string_view text, int width) {
 
 }  // namespace
 
-void ChartImpl::setData(ui::ChartData const& data) {
-    _data = data;
-    refresh();
-}
+void ChartImpl::setData(ui::ChartData const& data) { assign(_data, data); }
 
 ::core::tui::Size ChartImpl::measureNatural() const { return {.width = 40, .height = 8}; }
 

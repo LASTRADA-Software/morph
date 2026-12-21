@@ -40,6 +40,81 @@ public:
 /// cancel. Its class lives in list_widgets.cpp, for the reason `makeView` gives.
 [[nodiscard]] std::unique_ptr<::core::tui::List> makeListView(WidgetBase& owner, ListOwner& lists);
 
+/// What an `OverlayList` asks of the widget it serves.
+class OverlayListClient {
+public:
+    OverlayListClient() = default;
+    virtual ~OverlayListClient() = default;
+    OverlayListClient(OverlayListClient const&) = delete;
+    OverlayListClient& operator=(OverlayListClient const&) = delete;
+    OverlayListClient(OverlayListClient&&) = delete;
+    OverlayListClient& operator=(OverlayListClient&&) = delete;
+
+    /// Chooses, or opens the submenu of, the row at @p index: activation or a click on it. It may end in a handler
+    /// that destroys the client and its list: the list touches nothing after it.
+    virtual void overlayPick(std::size_t index) = 0;
+    /// A key the list leaves after activation, Esc and Tab, with the row it highlights; nullopt lets the list have it.
+    [[nodiscard]] virtual std::optional<::core::tui::EventResult> overlayKey(::core::tui::KeyEvent const& key,
+                                                                             std::size_t highlighted) = 0;
+    /// The list's width, in cells.
+    [[nodiscard]] virtual int overlayWidth() const = 0;
+    /// Whether what the list hangs from is on the screen, so the list can be used.
+    [[nodiscard]] virtual bool overlayAnchored() const = 0;
+    /// The open list is closing; it runs no handler.
+    virtual void overlayClosed() = 0;
+};
+
+/// The rows of a dropdown or a menu shown as an overlay list for @p owner: below an anchor (above it when there is
+/// more room there), moved left as far as it takes to fit the screen. While open it holds the focus, the owner is in
+/// `Context::popups`, and Enter, Space or the release of a left press on a row picks it, the wheel moves the
+/// highlight, Esc closes it, and Tab closes it and leaves the key to the frontend. Losing the focus closes it. While
+/// it cannot be used (the owner out of reach, its anchor off the screen, no room for a row) it is not drawn and takes
+/// no input, and the next input that reaches it closes it: closing while the screen draws would change the overlay
+/// list it draws from. Destroying it closes it without moving the focus back.
+class OverlayList {
+public:
+    OverlayList(WidgetBase& owner, OverlayListClient& client);
+    ~OverlayList();
+    OverlayList(OverlayList const&) = delete;
+    OverlayList& operator=(OverlayList const&) = delete;
+    OverlayList(OverlayList&&) = delete;
+    OverlayList& operator=(OverlayList&&) = delete;
+
+    /// The list, open or not, to fill with rows before `open` and while open.
+    [[nodiscard]] ::core::tui::List& rows() noexcept { return *_list; }
+    /// The open list, or null.
+    [[nodiscard]] ::core::tui::Component const* openList() const noexcept { return _open ? _list.get() : nullptr; }
+    [[nodiscard]] bool isOpen() const noexcept { return _open; }
+    /// Shows the rows it holds below @p anchor, in screen cells, from the first, and gives the list the focus. Whether
+    /// it is open and focused afterwards; it does not open where there is no room for a row. The focus leaving its old
+    /// place may run a handler that destroys the owner, so the caller touches nothing of it after a false return.
+    bool open(::core::tui::Rect anchor);
+    /// Hides the list and gives the focus back to the owner when the list had it.
+    void close();
+    /// Moves the open list to hang from @p anchor and shows it when it is not shown: after its anchor moved, or its
+    /// rows changed in number. From the first row when @p fromTop.
+    void place(::core::tui::Rect anchor, bool fromTop = false);
+    /// Whether the list can be used: the owner is actionable, the client anchored, and there is room for a row.
+    [[nodiscard]] bool usable() const;
+
+private:
+    class View;
+    /// Where the list goes: its top left corner, in screen cells, and how many rows it may take there.
+    struct Placement {
+        ::core::tui::Point origin{};  ///< The top left corner.
+        int rows = 0;                 ///< The rows it may take; none when there is no room.
+    };
+    [[nodiscard]] Placement placement(::core::tui::Rect anchor) const;
+
+    WidgetBase* _owner;
+    OverlayListClient* _client;
+    std::unique_ptr<::core::tui::List> _list;  ///< A View, shown as an overlay while open.
+    ::core::tui::Point _at{};                  ///< Where the open list is shown, in screen cells.
+    int _rows = 0;                             ///< How many rows the open list may take where it is shown.
+    std::size_t _top = 0;                      ///< The first row the open list shows, as of the last frame.
+    bool _open = false;
+};
+
 /// Select, radio style: every option on its own row, `(•)` marking the selected one; Space, Enter or a click on a
 /// row selects. A list with fewer rows than options scrolls to keep the highlighted one in view.
 ///
@@ -113,15 +188,9 @@ private:
 /// no input. While its field is not drawn (scrolled out of view, squeezed, taken off the screen) the list is not shown
 /// and takes no input, and the next input that reaches it closes it. Like the radio style it keeps the key requested
 /// apart from the option it marks.
-class DropdownSelectImpl final : public TuiField<ui::SelectWidget> {
+class DropdownSelectImpl final : public TuiField<ui::SelectWidget>, private OverlayListClient {
 public:
-    explicit DropdownSelectImpl(Context& context) : TuiField{context}, _popup{makePopup()} { adopt(makeView(*this)); }
-    /// @brief Closes the list, if open, taking the focus off it first.
-    ~DropdownSelectImpl() override;
-    DropdownSelectImpl(DropdownSelectImpl const&) = delete;
-    DropdownSelectImpl& operator=(DropdownSelectImpl const&) = delete;
-    DropdownSelectImpl(DropdownSelectImpl&&) = delete;
-    DropdownSelectImpl& operator=(DropdownSelectImpl&&) = delete;
+    explicit DropdownSelectImpl(Context& context) : TuiField{context}, _popup{*this, *this} { adopt(makeView(*this)); }
 
     /// Replaces the options; an open list shows the new ones, and closes when there are none.
     void setOptions(std::vector<ui::SelectOption> const& options) override;
@@ -136,49 +205,44 @@ public:
     [[nodiscard]] std::string probeText() const override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
-    void closePopup() override;
-    [[nodiscard]] ::core::tui::Component const* openPopup() const override { return _open ? _popup.get() : nullptr; }
+    void closePopup() override { _popup.close(); }
+    [[nodiscard]] ::core::tui::Component const* openPopup() const override { return _popup.openList(); }
     /// Whether the option list is open.
-    [[nodiscard]] bool isOpen() const noexcept { return _open; }
+    [[nodiscard]] bool isOpen() const noexcept { return _popup.isOpen(); }
 
 protected:
     [[nodiscard]] ::core::tui::Size controlSize() const override;
     void paintControl(::core::tui::Canvas& canvas) override;
 
 private:
-    class Popup;
-    /// Where the list goes: its top left corner, in screen cells, and how many rows it may take there.
-    struct Placement {
-        ::core::tui::Point origin{};  ///< The top left corner.
-        int rows = 0;                 ///< The rows it may take; none when there is no room.
-    };
-    [[nodiscard]] std::unique_ptr<::core::tui::List> makePopup();
     /// Opens the list; whether it is open and has the focus afterwards. When it is not, this select may be gone.
     bool open();
-    void close();
     void choose(std::size_t index);
     /// Gives the list the options and highlights the marked one.
     void fillPopup();
-    /// Below the field, or above it where there is more room; moved left as far as it takes to fit the screen.
-    [[nodiscard]] Placement placement() const;
-    /// Moves the open list to `placement()`, and shows it when it is not shown yet.
-    void placePopup();
-    [[nodiscard]] ::core::tui::Size popupSize() const;
+    /// The field's first row below its caption, which the list hangs from.
+    [[nodiscard]] ::core::tui::Rect anchor() const;
     /// Whether the field was drawn in the last frame, on the screen.
     [[nodiscard]] bool fieldDrawn() const;
-    /// Whether the open list can be used: the user can reach the select, its field was drawn in the last frame, and
-    /// the list has room for a row.
-    [[nodiscard]] bool listUsable() const;
+
+    void overlayPick(std::size_t index) override { choose(index); }
+    /// As wide as the field, or as the widest option and the marker before it.
+    [[nodiscard]] int overlayWidth() const override;
+    [[nodiscard]] bool overlayAnchored() const override { return fieldDrawn(); }
+    /// Leaves every key to the list: a select has no submenus to step into or out of.
+    [[nodiscard]] std::optional<::core::tui::EventResult> overlayKey(::core::tui::KeyEvent const& /*key*/,
+                                                                     std::size_t /*highlighted*/) override {
+        return std::nullopt;
+    }
+    /// A select keeps nothing per open list.
+    void overlayClosed() override {}
 
     std::vector<ui::SelectOption> _options;
     std::optional<ui::Key> _selected;
     std::function<void(ui::Key)> _onSelect;
     ui::Action _onOpen;
-    std::unique_ptr<::core::tui::List> _popup;  ///< A Popup, shown as an overlay while open.
-    ::core::tui::Point _popupAt{};              ///< Where the open list is shown, in screen cells.
-    int _popupRows = 0;                         ///< How many rows the open list may take where it is shown.
-    std::size_t _popupTop = 0;                  ///< The first option the open list shows, as of the last frame.
-    bool _open = false;
+    /// Last, so the list closes while the rest of the select still stands.
+    OverlayList _popup;
 };
 
 /// Menu: the entries of one level as a list, which drills down into submenus. Enter, Space, Right or a click on an
@@ -232,15 +296,9 @@ private:
 /// closes the list and hands the focus back to the trigger; Tab closes it and leaves the key to the frontend. A
 /// separator is a `─` row the cursor skips. Like the dropdown select, the list opens only from a trigger drawn in the
 /// last frame, and closes when the user can no longer reach the menu.
-class MenuButtonImpl final : public TuiWidget<ui::MenuWidget> {
+class MenuButtonImpl final : public TuiWidget<ui::MenuWidget>, private OverlayListClient {
 public:
-    explicit MenuButtonImpl(Context& context) : TuiWidget{context}, _popup{makePopup()} { adopt(makeView(*this)); }
-    /// @brief Closes the list, if open, taking the focus off it first.
-    ~MenuButtonImpl() override;
-    MenuButtonImpl(MenuButtonImpl const&) = delete;
-    MenuButtonImpl& operator=(MenuButtonImpl const&) = delete;
-    MenuButtonImpl(MenuButtonImpl&&) = delete;
-    MenuButtonImpl& operator=(MenuButtonImpl&&) = delete;
+    explicit MenuButtonImpl(Context& context) : TuiWidget{context}, _popup{*this, *this} { adopt(makeView(*this)); }
 
     /// Replaces the entries; an open list keeps the level shown while it still exists, and closes when there are none.
     void setItems(std::vector<ui::MenuEntry> const& entries) override;
@@ -252,10 +310,10 @@ public:
     void paint(::core::tui::Canvas& canvas) override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
-    void closePopup() override;
-    [[nodiscard]] ::core::tui::Component const* openPopup() const override { return _open ? _popup.get() : nullptr; }
+    void closePopup() override { _popup.close(); }
+    [[nodiscard]] ::core::tui::Component const* openPopup() const override { return _popup.openList(); }
     /// Whether the entry list is open.
-    [[nodiscard]] bool isOpen() const noexcept { return _open; }
+    [[nodiscard]] bool isOpen() const noexcept { return _popup.isOpen(); }
     /// The path of the level the list shows, an index per level from the top; empty at the top.
     [[nodiscard]] std::vector<std::size_t> const& level() const noexcept { return _path; }
 
@@ -263,39 +321,35 @@ protected:
     [[nodiscard]] ::core::tui::Size measureNatural() const override;
 
 private:
-    class Popup;
-    /// Where the list goes: its top left corner, in screen cells, and how many rows it may take there.
-    struct Placement {
-        ::core::tui::Point origin{};  ///< The top left corner.
-        int rows = 0;                 ///< The rows it may take; none when there is no room.
-    };
-    [[nodiscard]] std::unique_ptr<::core::tui::List> makePopup();
     /// What the trigger shows between its brackets.
     [[nodiscard]] std::string triggerText() const;
     /// Opens the list at the top level; whether it is open and has the focus afterwards.
     bool open();
-    void close();
     /// Opens the submenu of, or chooses, the entry at @p index of the level shown. Choosing may destroy this menu.
     void pick(std::size_t index);
     void enter(std::size_t index);
     void leave();
     /// Gives the list the level shown, highlighting @p highlighted.
     void fillPopup(std::size_t highlighted);
-    [[nodiscard]] Placement placement() const;
-    void placePopup();
-    [[nodiscard]] ::core::tui::Size popupSize() const;
+    /// The trigger's row, which the list hangs from.
+    [[nodiscard]] ::core::tui::Rect anchor() const;
     [[nodiscard]] bool triggerDrawn() const;
-    [[nodiscard]] bool listUsable() const;
+
+    void overlayPick(std::size_t index) override { pick(index); }
+    /// Right opens the highlighted entry's submenu; Left or Backspace goes up a level.
+    [[nodiscard]] std::optional<::core::tui::EventResult> overlayKey(::core::tui::KeyEvent const& key,
+                                                                     std::size_t highlighted) override;
+    /// As wide as the widest entry of any level and the marker before it, or as the trigger.
+    [[nodiscard]] int overlayWidth() const override;
+    [[nodiscard]] bool overlayAnchored() const override { return triggerDrawn(); }
+    void overlayClosed() override { _path.clear(); }
 
     std::vector<ui::MenuEntry> _entries;
     std::vector<std::size_t> _path;
     std::function<void(std::vector<std::size_t>)> _onActivate;
     ui::MenuTrigger _trigger;
-    std::unique_ptr<::core::tui::List> _popup;  ///< A Popup, shown as an overlay while open.
-    ::core::tui::Point _popupAt{};              ///< Where the open list is shown, in screen cells.
-    int _popupRows = 0;                         ///< How many rows the open list may take where it is shown.
-    std::size_t _popupTop = 0;                  ///< The first entry the open list shows, as of the last frame.
-    bool _open = false;
+    /// Last, so the list closes while the rest of the menu still stands.
+    OverlayList _popup;
 };
 
 /// A menu's entries shown as an overlay list for a widget that is not a menu (a table's header): it opens below an
@@ -303,54 +357,45 @@ private:
 /// button-style menu's list does. Choosing an entry, Esc, or the focus leaving closes it and hands the focus back to
 /// the owner; Tab closes it and leaves the key to the frontend. While open, the owner is in `Context::popups`, and
 /// answers `closePopup` and `openPopup` from `close` and `list`.
-class MenuPopup {
+class MenuPopup final : private OverlayListClient {
 public:
-    explicit MenuPopup(WidgetBase& owner);
-    /// Closes the list, if open, taking the focus off it first.
-    ~MenuPopup();
-    MenuPopup(MenuPopup const&) = delete;
-    MenuPopup& operator=(MenuPopup const&) = delete;
-    MenuPopup(MenuPopup&&) = delete;
-    MenuPopup& operator=(MenuPopup&&) = delete;
+    explicit MenuPopup(WidgetBase& owner) : _owner{&owner}, _list{owner, *this} {}
 
     /// Opens @p entries at the top level below @p anchor, in screen cells; @p onChoose gets the chosen entry's path.
     /// Whether the list is open and has the focus afterwards: none opens without entries, or without room.
     bool open(std::vector<ui::MenuEntry> entries, ::core::tui::Rect anchor,
               std::function<void(std::vector<std::size_t>)> onChoose);
     /// Closes the list, running no handler.
-    void close();
-    [[nodiscard]] bool isOpen() const noexcept { return _open; }
+    void close() { _list.close(); }
+    [[nodiscard]] bool isOpen() const noexcept { return _list.isOpen(); }
     /// The open list, or null.
-    [[nodiscard]] ::core::tui::Component const* list() const noexcept;
+    [[nodiscard]] ::core::tui::Component const* list() const noexcept { return _list.openList(); }
     /// The entries the list was opened with.
     [[nodiscard]] std::vector<ui::MenuEntry> const& entries() const noexcept { return _entries; }
 
 private:
-    class Popup;
-    struct Placement {
-        ::core::tui::Point origin{};
-        int rows = 0;
-    };
     /// Opens the submenu of, or chooses, the entry at @p index of the level shown. Choosing may destroy the owner.
     void pick(std::size_t index);
     void enter(std::size_t index);
     void leave();
     void fill(std::size_t highlighted);
-    [[nodiscard]] Placement placement() const;
-    void place();
-    [[nodiscard]] ::core::tui::Size size() const;
-    [[nodiscard]] bool usable() const;
+
+    void overlayPick(std::size_t index) override { pick(index); }
+    /// Right opens the highlighted entry's submenu; Left or Backspace goes up a level.
+    [[nodiscard]] std::optional<::core::tui::EventResult> overlayKey(::core::tui::KeyEvent const& key,
+                                                                     std::size_t highlighted) override;
+    /// As wide as the widest entry of any level and the marker before it.
+    [[nodiscard]] int overlayWidth() const override;
+    [[nodiscard]] bool overlayAnchored() const override { return _owner->view().screen() != nullptr; }
+    void overlayClosed() override { _path.clear(); }
 
     WidgetBase* _owner;
     std::vector<ui::MenuEntry> _entries;
     std::vector<std::size_t> _path;
     std::function<void(std::vector<std::size_t>)> _onChoose;
-    std::unique_ptr<::core::tui::List> _list;
     ::core::tui::Rect _anchor{};
-    ::core::tui::Point _at{};
-    int _rows = 0;
-    std::size_t _top = 0;
-    bool _open = false;
+    /// Last, so the list closes while the rest of the popup still stands.
+    OverlayList _list;
 };
 
 /// Tabs: a bar above the body. Left and Right while the tabs hold the focus select the previous and the next tab,

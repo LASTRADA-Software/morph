@@ -154,10 +154,7 @@ void TextImpl::setCaptionHint(std::string_view hint) {
     throw std::logic_error{"morph::tui: a text has no caption to hint after"};
 }
 
-void TextImpl::setTone(ui::Tone tone) {
-    _tone = tone;
-    refresh();
-}
+void TextImpl::setTone(ui::Tone tone) { assign(_tone, tone); }
 
 void TextImpl::setElided(Elision elision) {
     if (_elision != elision) {
@@ -187,15 +184,9 @@ int TextImpl::leastWidth() const {
     return widest + (required() ? displayWidth(kRequiredMark) : 0);
 }
 
-void TextImpl::setAlign(ui::TextAlign align) {
-    _align = align;
-    refresh();
-}
+void TextImpl::setAlign(ui::TextAlign align) { assign(_align, align); }
 
-void TextImpl::setRole(ui::TextRole role) {
-    _role = role;
-    refresh();
-}
+void TextImpl::setRole(ui::TextRole role) { assign(_role, role); }
 
 ::core::tui::Size TextImpl::controlSize() const {
     auto const lines = splitLines(_text);
@@ -252,52 +243,28 @@ void TextImpl::paintControl(::core::tui::Canvas& canvas) {
     }
 }
 
-void ButtonImpl::setLabel(std::string_view label) {
-    _label = std::string{label};
-    refresh();
-}
+void ButtonImpl::setLabel(std::string_view label) { assign(_label, label); }
 
 void ButtonImpl::setOnClick(ui::Action onClick) { _onClick = std::move(onClick); }
 
-void ButtonImpl::setEmphasis(ui::ButtonEmphasis emphasis) {
-    _emphasis = emphasis;
-    refresh();
-}
+void ButtonImpl::setEmphasis(ui::ButtonEmphasis emphasis) { assign(_emphasis, emphasis); }
 
-void ButtonImpl::setIcon(std::string_view icon) {
-    _icon = std::string{icon};
-    refresh();
-}
+void ButtonImpl::setIcon(std::string_view icon) { assign(_icon, icon); }
 
 void ButtonImpl::setAccessibleName(std::string_view name) {
     applyAccessibleName(name);
     refresh();
 }
 
-void ButtonImpl::setStyle(ui::ButtonStyle style) {
-    _style = style;
-    refresh();
-}
+void ButtonImpl::setStyle(ui::ButtonStyle style) { assign(_style, style); }
 
-void ButtonImpl::setShape(ui::ControlShape shape) {
-    _square = shape == ui::ControlShape::Square;
-    refresh();
-}
+void ButtonImpl::setShape(ui::ControlShape shape) { assign(_square, shape == ui::ControlShape::Square); }
 
-void ButtonImpl::setSize(ui::ButtonSize size) {
-    _size = size;
-    refresh();
-}
+void ButtonImpl::setSize(ui::ButtonSize size) { assign(_size, size); }
 
-void ButtonImpl::setWeight(int weight) {
-    _bold = weight >= 600;
-    refresh();
-}
+void ButtonImpl::setWeight(int weight) { assign(_bold, weight >= 600); }
 
-void ButtonImpl::setSelected(bool selected) {
-    _selected = selected;
-    refresh();
-}
+void ButtonImpl::setSelected(bool selected) { assign(_selected, selected); }
 
 std::string ButtonImpl::caption() const {
     std::string_view const glyph = ui::iconGlyph(_icon);
@@ -404,15 +371,9 @@ void ButtonImpl::activate() {
     }
 }
 
-void CheckboxImpl::setLabel(std::string_view label) {
-    _label = std::string{label};
-    refresh();
-}
+void CheckboxImpl::setLabel(std::string_view label) { assign(_label, label); }
 
-void CheckboxImpl::setChecked(bool checked) {
-    _checked = checked;
-    refresh();
-}
+void CheckboxImpl::setChecked(bool checked) { assign(_checked, checked); }
 
 void CheckboxImpl::setOnToggle(std::function<void(bool)> onToggle) { _onToggle = std::move(onToggle); }
 
@@ -479,10 +440,7 @@ void BusyImpl::setActive(bool active) {
     refresh();
 }
 
-void BusyImpl::setLabel(std::string_view label) {
-    _label = std::string{label};
-    refresh();
-}
+void BusyImpl::setLabel(std::string_view label) { assign(_label, label); }
 
 ::core::tui::Size BusyImpl::measureNatural() const {
     if (!_active) {
@@ -507,15 +465,9 @@ void SliderImpl::setRange(std::int64_t minimum, std::int64_t maximum, std::int64
     refresh();
 }
 
-void SliderImpl::setValue(std::int64_t value) {
-    _value = std::clamp(value, _minimum, _maximum);
-    refresh();
-}
+void SliderImpl::setValue(std::int64_t value) { assign(_value, std::clamp(value, _minimum, _maximum)); }
 
-void SliderImpl::setValueText(std::string_view text) {
-    _valueText = text;
-    refresh();
-}
+void SliderImpl::setValueText(std::string_view text) { assign(_valueText, text); }
 
 void SliderImpl::setOnChange(std::function<void(std::int64_t)> onChange) { _onChange = std::move(onChange); }
 
