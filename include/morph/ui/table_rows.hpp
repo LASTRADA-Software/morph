@@ -1794,7 +1794,8 @@ private:
 
     [[nodiscard]] static bool wasCancelled(std::exception_ptr const& error);
 
-    [[nodiscard]] static table::TableError failureOf(std::exception_ptr const& error);
+    // A failed fetch as a person reads it: a refusal's text, or the session's sentence for an internal failure.
+    [[nodiscard]] table::TableError failureOf(std::exception_ptr const& error) const;
 
     [[nodiscard]] static table::TableError unavailable();
 

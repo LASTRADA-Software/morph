@@ -144,16 +144,39 @@ library internals in one language. So:
 
 - **`error` never holds the exception text of a failure that is not a refusal.** It holds the catalogue's message for
   `morph.failure.generic` in the session's locale, or, without one, the built-in sentence
-  `This could not be completed.`. The sentence is worded when the failure settles, in the locale then in force.
+  `This could not be completed.`. The sentence is worded when the failure settles, in the locale then in force. A
+  catalogue that throws on `morph.failure.generic` gives the built-in sentence, and its own failure is logged: the
+  wording never throws out of the failure it words.
 - **The exception text of such a failure is always logged where the failure is read**, at warning level through
   `morph::log`, so a developer still finds it. A refusal is not logged there: it is an answer, not a fault.
 - **A refusal's `error` keeps its `what()`**, as above, beside the `refusal` state a screen words.
 
-This holds for a query's and a mutation's `error`, whichever path the failure took: a completion that fails, a call
-that throws, a reply that is not a document value, a model alias with no instance. It does not yet hold for a form's
-`onError` text or a table's status line, which still carry the exception's text. `errorKind` is unchanged:
-`offline`, `timeout` and the other kinds still tell a screen which failure it was, and a document words those itself.
-A failure that is not a `std::exception` is treated the same, and logged as `unknown error`.
+The same wording, a refusal's `what()` or the sentence above, is what every surface a person reads carries for a
+failure. The surfaces, each with the same rule:
+
+- **A query's and a mutation's `error`**, whichever path the failure took: a completion that fails, a call that
+  throws, a reply that is not a document value, a model alias with no instance.
+- **A form's `onError` event value.** The `event` a form's `onError` commands read is that text, never the
+  exception's, so a document that shows it (`"Failed: " + event`) shows the sentence.
+- **A table's status line and messages for a failed row fetch.** Every fetch a `WindowRows` makes (a page, keyed
+  rows, a row's position, a column's distinct values) that fails other than by being stopped carries that text as its
+  `TableError` message, so `The rows could not be loaded: …`, `The rows could not be copied: …` and
+  `The range could not be selected: …` end with the refusal's text or the sentence.
+- **A table's status line for an arrangement save that fails.** A `TableStates` save whose store completion fails
+  reaches the session's tables as `Refused` with that text as its reason:
+  `The table's arrangement could not be saved: …`. A `Refused` the store answers itself keeps the reason the store
+  gave: that is the store's answer, not an exception. A `TableStates` built outside a session words such a failure
+  with `failureText` unless given `wordFailures`, since its `onSaveFailed` handler is then host code, not a screen.
+
+Text that is not shown to a person keeps the exception's own text (`detail::failureText`): the problem a table
+reports when its stored state cannot be loaded, which goes to the diagnostics a client logs; the error a
+`PreferenceSync`, `TourSync` or `CustomScreenSync` hands its host callback; and every log line. The saved-views
+messages of `TableViews` (`The saved views could not be loaded: …`, `Views could not be saved: …`) do not yet follow
+the rule and still carry the exception's text.
+
+`errorKind` is unchanged: `offline`, `timeout` and the other kinds still tell a screen which failure it was, and a
+document words those itself. A failure that is not a `std::exception` is treated the same, and logged as
+`unknown error`.
 
 Over a remote backend the server already replaces an unexpected exception's text with a reference
 ([`../core/backend.md`](../core/backend.md)); this rule covers the rest: an in-process backend, a transport's own

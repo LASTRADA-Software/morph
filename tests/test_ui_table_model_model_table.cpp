@@ -8,12 +8,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstdint>
+#include <exception>
 #include <format>
 #include <functional>
 #include <initializer_list>
 #include <iterator>
 #include <map>
 #include <memory>
+#include <morph/core/action_refusal.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/forms/forms.hpp>
 #include <morph/reactive/signal.hpp>
@@ -30,6 +32,7 @@
 #include <optional>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -586,17 +589,73 @@ TEST_CASE("model table: a failed level offers Retry, which sends `retry`", "[ui]
     CHECK(lastQuery(h).retry);
 }
 
-// Mutation: `WindowRows` not telling of a failed page fetch (no view change follows a failure, so the status line
-// keeps its empty state).
+// Mutations: `WindowRows` not telling of a failed page fetch (no view change follows a failure, so the status line
+// keeps its empty state); its failure worded by `failureText` (the exception's own text) again.
 
-TEST_CASE("model table: a failed page fetch is said in the status line", "[ui][table]") {
+TEST_CASE("model table: a failed page fetch is said in the status line, an internal failure's text logged",
+          "[ui][table]") {
+    std::string const internal = "Table.samples: deadlock on page_cache";
+    morph::ui::testing::LoggedLines const log;
     TableHarness h;
     auto const screen = mountShown(h);
     CHECK(statusOf(h).state.empty());
     change(h, std::vector<std::int64_t>{});  // the pages again
-    h.fail(oldestOpen(h, "Table.samples"));
-    CHECK(statusOf(h).state == "The rows could not be loaded: it failed");
+    SECTION("an internal failure: the built-in sentence, the text logged") {
+        h.failWith(oldestOpen(h, "Table.samples"), std::make_exception_ptr(std::runtime_error{internal}));
+        CHECK(statusOf(h).state == "The rows could not be loaded: This could not be completed.");
+        CHECK(log.hold(internal));
+    }
+    SECTION("an internal failure with a catalogue entry: the catalogue's sentence") {
+        h.session.setTranslations([](std::string_view key, std::string_view locale) -> std::optional<std::string> {
+            if (key == "morph.failure.generic" && locale == "en") {
+                return "Loading did not work.";
+            }
+            return std::nullopt;
+        });
+        h.failWith(oldestOpen(h, "Table.samples"), std::make_exception_ptr(std::runtime_error{internal}));
+        CHECK(statusOf(h).state == "The rows could not be loaded: Loading did not work.");
+        CHECK(log.hold(internal));
+    }
+    SECTION("a refusal keeps its text, and is not logged as a failure") {
+        h.failWith(oldestOpen(h, "Table.samples"), std::make_exception_ptr(morph::model::ActionRefusal{
+                                                       "lims.samples.closed", {}, "the lab is closed"}));
+        CHECK(statusOf(h).state == "The rows could not be loaded: the lab is closed");
+        CHECK_FALSE(log.hold("the lab is closed"));
+    }
     CHECK(statusOf(h).retry);
+}
+
+// Mutation: a save that fails with an exception said with `failureText` (the exception's own text) again.
+
+TEST_CASE(
+    "model table: an arrangement save that fails says what a person may read, an internal failure's text "
+    "logged",
+    "[ui][table][state]") {
+    std::string const internal = "table_state: disk quota exceeded on /var/lib/prefs";
+    morph::ui::testing::LoggedLines const log;
+    auto const store = std::make_shared<GatedTableStateStore>(storeExecutor(), R"({"version":1})");
+    TableHarness h{store};
+    auto const screen = h.mount(kModelTable);
+    replyDescribe(h);
+    store->release();
+    h.settle();
+    answerPages(h, 9093);
+    auto const saveFailing = [&](std::exception_ptr error) {
+        store->failSaves(std::move(error));
+        h.backend.clickHeader(tableOf(h), 1);
+        h.advance(500ms);
+    };
+    SECTION("an internal failure: the built-in sentence, the text logged") {
+        saveFailing(std::make_exception_ptr(std::runtime_error{internal}));
+        CHECK(statusOf(h).message == "The table's arrangement could not be saved: This could not be completed.");
+        CHECK(log.hold(internal));
+    }
+    SECTION("a refusal keeps its text, and is not logged as a failure") {
+        saveFailing(std::make_exception_ptr(
+            morph::model::ActionRefusal{"lims.prefs.readOnly", {}, "your preferences are read-only"}));
+        CHECK(statusOf(h).message == "The table's arrangement could not be saved: your preferences are read-only");
+        CHECK_FALSE(log.hold("your preferences are read-only"));
+    }
 }
 
 // Mutation: a page refetch per event (the call names no `keys`, or twenty calls go out).  Gate E3 on a screen.

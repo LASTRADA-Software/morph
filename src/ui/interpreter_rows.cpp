@@ -3,6 +3,7 @@
 // Lowering tables over rows and collections.
 
 #include "interpreter_grid_detail.hpp"
+#include "shown_failure.hpp"
 
 namespace morph::ui {
 
@@ -21,6 +22,10 @@ std::shared_ptr<TableStates> detail::makeTableStates(Session& session, reactive:
                                                 options.tableStateDebounce);
     states->onSaveFailed([&session](table::TableStateKey const& key, table::SaveResult const& result) {
         session.tableSaveFailed(key, result);
+    });
+    // The reason is shown in the status line of the session's tables, so it is worded for a person.
+    states->wordFailures([&session](std::exception_ptr const& error) {
+        return detail::shownFailureText(error, session.formattingNow());
     });
     return states;
 }

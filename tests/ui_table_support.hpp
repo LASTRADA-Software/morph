@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <expected>
 #include <format>
 #include <functional>
@@ -891,6 +892,10 @@ public:
             _heldSaves.push_back(HeldSave{.json = std::move(json), .promise = std::move(promise)});
             return std::move(completion);
         }
+        if (_saveFailure) {
+            promise.reject(_saveFailure);
+            return std::move(completion);
+        }
         if (_refusal) {
             promise.resolve(
                 table::SaveResult{.outcome = table::SaveOutcome::Refused, .revision = {}, .reason = *_refusal});
@@ -933,6 +938,10 @@ public:
     /// @param reason The reason.
     void refuseSaves(std::string reason) { _refusal = std::move(reason); }
 
+    /// @brief Fails every later save with @p error.
+    /// @param error The failure.
+    void failSaves(std::exception_ptr error) { _saveFailure = std::move(error); }
+
     /// @brief Holds every later save, unanswered and unstored, until `releaseSave`.
     void holdSaves() { _holdingSaves = true; }
 
@@ -968,6 +977,7 @@ private:
     std::vector<async::Completion<std::optional<table::StoredTableState>>::Promise> _held;
     bool _released = false;
     std::optional<std::string> _refusal;
+    std::exception_ptr _saveFailure;
     std::size_t _loads = 0;
     std::size_t _saves = 0;
     std::uint64_t _revision = 1;
@@ -1145,6 +1155,14 @@ struct TableHarness : ExtraActions, RowsFixture {
     /// @param kind  The error kind.
     void fail(std::size_t index, std::string kind = "error") {
         dispatcher.fail(index, std::move(kind));
+        settle();
+    }
+
+    /// @brief Fails a call with @p error as it is, then settles.
+    /// @param index The call.
+    /// @param error The failure.
+    void failWith(std::size_t index, std::exception_ptr error) {
+        dispatcher.failWith(index, std::move(error));
         settle();
     }
 

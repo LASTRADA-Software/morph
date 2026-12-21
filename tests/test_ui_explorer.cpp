@@ -257,7 +257,7 @@ TEST_CASE("tryItDocument: the form mounts, submits from its button, and shows th
     h.backend.click(h.byTestId("Button", "form_submit"));
     h.settle();
     h.fail(h.dispatcher.last("Lims_CaptureConcentration"));
-    CHECK(h.text("tryit_error") == "Failed: it failed");
+    CHECK(h.text("tryit_error") == "Failed: This could not be completed.");
     CHECK(h.text("tryit_result").empty());
 }
 

@@ -59,6 +59,8 @@
 #include <variant>
 #include <vector>
 
+#include "shown_failure.hpp"
+
 namespace morph::ui::detail {
 
 JsonVote jsonVoteOf(glz::generic_u64 const& member) {
@@ -656,7 +658,7 @@ void WindowRows::locateRow(table::RowId key, ::core::async::StopToken stop,
             done(std::optional<std::int64_t>{read->indices.front()});
         }
     });
-    reply.onError(_scope, [done, stop](std::exception_ptr const& error) {
+    reply.onError(_scope, [this, done, stop](std::exception_ptr const& error) {
         if (!stop.stop_requested() && !wasCancelled(error)) {
             done(std::unexpected(failureOf(error)));
         }
@@ -708,7 +710,7 @@ async::Completion<std::expected<std::vector<FetchedRow>, table::TableError>> Win
             }
             rowsAnswered(*state, fetchedOf(*read, *named));
         });
-        reply.onError(_scope, [state](std::exception_ptr const& error) {
+        reply.onError(_scope, [this, state](std::exception_ptr const& error) {
             // A stopped fetch is the window going: the rows are never answered.
             if (!wasCancelled(error)) {
                 rowsAnswered(*state, std::unexpected(failureOf(error)));
@@ -1034,7 +1036,7 @@ async::Completion<std::expected<std::vector<FetchedRow>, table::TableError>> Win
             }
             rowsAnswered(*state, fetchedOf(*read, *named));
         });
-        reply.onError(_scope, [state](std::exception_ptr const& error) {
+        reply.onError(_scope, [this, state](std::exception_ptr const& error) {
             if (!wasCancelled(error)) {
                 rowsAnswered(*state, std::unexpected(failureOf(error)));
             }
@@ -1466,9 +1468,10 @@ bool WindowRows::wasCancelled(std::exception_ptr const& error) {
     }
 }
 
-table::TableError WindowRows::failureOf(std::exception_ptr const& error) {
-    return table::TableError{
-        .code = table::TableErrorCode::Unavailable, .column = {}, .message = ui::detail::failureText(error)};
+table::TableError WindowRows::failureOf(std::exception_ptr const& error) const {
+    return table::TableError{.code = table::TableErrorCode::Unavailable,
+                             .column = {},
+                             .message = ui::detail::shownFailureText(error, _session->formattingNow())};
 }
 
 table::TableError WindowRows::unavailable() {

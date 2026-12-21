@@ -16,6 +16,7 @@
 
 namespace ui = morph::ui;
 using ui::testing::Harness;
+using ui::testing::LoggedLines;
 using ui::testing::readJson;
 using namespace std::chrono_literals;
 
@@ -1466,18 +1467,6 @@ TEST_CASE("interpreter control: setLocale updates env locale and the facts in on
 }
 
 namespace {
-
-/// Every line logged while it lives.
-struct LoggedLines {
-    std::vector<std::string> lines;
-    morph::log::ScopedLoggerOverride guard{
-        [this](morph::log::LogLevel /*level*/, std::string_view line) { lines.emplace_back(line); },
-        morph::log::LogLevel::debug};
-
-    [[nodiscard]] bool hold(std::string_view text) const {
-        return std::ranges::any_of(lines, [text](std::string const& line) { return line.contains(text); });
-    }
-};
 
 /// A screen with one mutation, run by the button `go`, whose error the text `error` shows.
 constexpr std::string_view kFailingMutation = R"({

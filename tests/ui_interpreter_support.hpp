@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstddef>
@@ -12,6 +13,7 @@
 #include <memory>
 #include <morph/core/bridge.hpp>
 #include <morph/core/completion.hpp>
+#include <morph/core/logger.hpp>
 #include <morph/reactive/runtime.hpp>
 #include <morph/reactive/testing/manual_scheduler.hpp>
 #include <morph/testing/step_executor.hpp>
@@ -43,6 +45,23 @@ struct KindedError : std::runtime_error {
         : std::runtime_error{text}, kind{std::move(errorKind)} {}
     /// @brief The error kind.
     std::string kind;
+};
+
+/// @brief Every line `morph::log` writes while it lives, at every level.
+struct LoggedLines {
+    /// @brief The lines, oldest first.
+    std::vector<std::string> lines;
+    /// @brief The override that collects them.
+    morph::log::ScopedLoggerOverride guard{
+        [this](morph::log::LogLevel /*level*/, std::string_view line) { lines.emplace_back(line); },
+        morph::log::LogLevel::debug};
+
+    /// @brief Whether a line holds @p text.
+    /// @param text The text.
+    /// @return True when some line contains it.
+    [[nodiscard]] bool hold(std::string_view text) const {
+        return std::ranges::any_of(lines, [text](std::string const& line) { return line.contains(text); });
+    }
 };
 
 /// @brief A dispatcher whose calls wait until the test answers them.
@@ -141,6 +160,16 @@ public:
         REQUIRE_FALSE(call.answered);
         call.answered = true;
         call.promise.reject(std::make_exception_ptr(std::runtime_error{text}));
+    }
+
+    /// @brief Fails a call with @p error as it is.
+    /// @param index The call.
+    /// @param error The failure.
+    void failWith(std::size_t index, std::exception_ptr error) {
+        Call& call = calls.at(index);
+        REQUIRE_FALSE(call.answered);
+        call.answered = true;
+        call.promise.reject(std::move(error));
     }
 
 private:
@@ -628,6 +657,14 @@ struct Harness {
     /// @param text  The message.
     void failWithMessage(std::size_t index, std::string const& text) {
         dispatcher.failWithMessage(index, text);
+        settle();
+    }
+
+    /// @brief Fails a call with @p error as it is, then settles.
+    /// @param index The call.
+    /// @param error The failure.
+    void failWith(std::size_t index, std::exception_ptr error) {
+        dispatcher.failWith(index, std::move(error));
         settle();
     }
 

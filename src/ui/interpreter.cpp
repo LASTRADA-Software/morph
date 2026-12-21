@@ -5,6 +5,7 @@
 #include <morph/util/json_write.hpp>
 
 #include "interpreter_detail.hpp"
+#include "shown_failure.hpp"
 
 namespace morph::ui {
 
@@ -385,19 +386,22 @@ void headCommandLists(Document const& doc, std::vector<Commands const*>& lists) 
 
 namespace {
 
-/// The catalogue key of the sentence a screen's `error` holds for a failure that is not an action refusal.
+/// The catalogue key of the sentence a person reads for a failure that is not an action refusal.
 constexpr std::string_view kFailureKey = "morph.failure.generic";
 
 /// That sentence when the catalogue has no `kFailureKey`.
 constexpr std::string_view kFailureSentence = "This could not be completed.";
 
-/// @brief What a screen's `error` holds for a failure that is internal: never its text, which is logged here.
-/// @param detail What went wrong, for the log.
-/// @param format The session's formatting, whose catalogue and locale word the sentence.
-/// @return The catalogue's message for `kFailureKey`, or `kFailureSentence`.
-[[nodiscard]] std::string shownInternalFailure(std::string_view detail, FormatContext const& format) {
+}  // namespace
+
+std::string shownInternalFailure(std::string_view detail, FormatContext const& format) {
     ::morph::log::logWarn("[ui] a call failed: {}", detail);
-    if (format.translations) {
+    if (!format.translations) {
+        return std::string{kFailureSentence};
+    }
+    // The catalogue is host code and this runs inside a completion's failure path, which must not throw: a lookup
+    // that throws falls back to the built-in sentence.
+    try {
         if (auto const pattern = format.translations(kFailureKey, format.locale)) {
             if (auto parsed = parseMessage(*pattern)) {
                 return formatMessage(*parsed, ValueRecord{},
@@ -405,15 +409,15 @@ constexpr std::string_view kFailureSentence = "This could not be completed.";
                     .text;
             }
         }
+    } catch (std::exception const& failure) {
+        ::morph::log::logWarn("[ui] the catalogue failed on `{}`: {}", kFailureKey, failure.what());
+    } catch (...) {
+        ::morph::log::logWarn("[ui] the catalogue failed on `{}`", kFailureKey);
     }
     return std::string{kFailureSentence};
 }
 
-/// @brief What a screen's `error` holds for @p error: a refusal's own text, or the sentence for an internal failure.
-/// @param error The failure.
-/// @param format The session's formatting.
-/// @return The refusal's `what()`, or `shownInternalFailure`'s sentence.
-[[nodiscard]] std::string shownFailureText(std::exception_ptr const& error, FormatContext const& format) {
+std::string shownFailureText(std::exception_ptr const& error, FormatContext const& format) {
     try {
         std::rethrow_exception(error);
     } catch (model::ActionRefusal const& refusal) {
@@ -422,6 +426,8 @@ constexpr std::string_view kFailureSentence = "This could not be completed.";
         return shownInternalFailure(failureText(error), format);
     }
 }
+
+namespace {
 
 /// @brief A failure's action refusal, as a document reads it.
 /// @param error The failure.
