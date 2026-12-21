@@ -21,10 +21,13 @@
 #include <cstdint>
 #include <memory>
 #include <morph/reactive/runtime.hpp>
+#include <morph/reactive/signal.hpp>
 #include <morph/testing/step_executor.hpp>
 #include <morph/tui/backend.hpp>
 #include <morph/ui/backend.hpp>
+#include <morph/ui/mount.hpp>
 #include <morph/ui/testing/backend_conformance.hpp>
+#include <morph/ui/view.hpp>
 #include <optional>
 #include <set>
 #include <string>
@@ -703,4 +706,101 @@ TEST_CASE("tui conformance: the suite flags a probe that drops input or misreads
         INFO(name);
         CHECK(wrongText.contains(name));
     }
+}
+
+namespace {
+
+using morph::ui::testing::detail::Entry;
+
+// One report of a table's selection: the keys in the order reported, and the kind of change.
+struct Reported {
+    std::vector<ui::Key> keys;
+    ui::SelectionChange change = ui::SelectionChange::Replace;
+};
+
+// Data rows keyed @p first to @p last, in that order.
+std::vector<Entry> keyedRows(std::int64_t first, std::int64_t last) {
+    std::vector<Entry> entries;
+    for (std::int64_t id = first; id <= last; ++id) {
+        entries.push_back({.id = id, .label = "row " + std::to_string(id)});
+    }
+    return entries;
+}
+
+// The keys @p first to @p last, in that order.
+std::vector<ui::Key> keyRange(std::int64_t first, std::int64_t last) {
+    std::vector<ui::Key> keys;
+    for (std::int64_t id = first; id <= last; ++id) {
+        keys.emplace_back(id);
+    }
+    return keys;
+}
+
+// A `Multiple` table over @p rows, windowed from its first row on, whose user's selection goes to @p reports.
+ui::Node windowedTable(morph::reactive::Signal<std::vector<Entry>> const& rows, std::vector<Reported>& reports) {
+    ui::TableOptions options{.selectionMode = ui::SelectionMode::Multiple,
+                             .onSelectionChange = [&reports](std::vector<ui::Key> keys, ui::SelectionChange change) {
+                                 reports.push_back({.keys = std::move(keys), .change = change});
+                             }};
+    options.virtualize.threshold = 1;
+    options.virtualize.overscan = 2;
+    return ui::table<Entry>(
+        {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return ui::Key{entry.id}; },
+        [](morph::reactive::Signal<Entry> const& entry) {
+            return std::vector<ui::Node>{ui::text({.text = [&entry] { return entry.get().label; }})};
+        },
+        std::move(options));
+}
+
+// Rows @p first to @p last go in front of the rows held, which moves those far below the window.
+void prependRows(morph::reactive::Signal<std::vector<Entry>>& rows, std::int64_t first, std::int64_t last) {
+    std::vector<Entry> moved = keyedRows(first, last);
+    std::vector<Entry> const before = rows.peek();
+    moved.insert(moved.end(), before.begin(), before.end());
+    rows.set(std::move(moved));
+}
+
+// The keys of the last report, sorted; empty when there is none.
+std::vector<ui::Key> sortedLast(std::vector<Reported> const& reports) {
+    if (reports.empty()) {
+        return {};
+    }
+    std::vector<ui::Key> keys = reports.back().keys;
+    std::ranges::sort(keys);
+    return keys;
+}
+
+}  // namespace
+
+// A windowed table realizes a few of its 500 rows; Ctrl+A and a Shift-click still run over every data key, in row
+// order. Mutation: make the table run select-all and a range over the rows it holds (it then reports a handful).
+TEST_CASE("tui conformance: Ctrl+A and a Shift-click on a windowed table cover every data row, realized or not",
+          "[tui][conformance][table][selection]") {
+    constexpr std::int64_t dataRows = 500;
+    TuiProbe probe;
+    morph::reactive::Signal<std::vector<Entry>> rows{probe.runtime(), keyedRows(1, dataRows)};
+    std::vector<Reported> reports;
+    ui::Mounted const view{probe.runtime(), probe.backend(), windowedTable(rows, reports)};
+    probe.settle();
+    auto const& table = dynamic_cast<ui::ContainerWidget const&>(view.root());
+    REQUIRE(probe.childCount(table) < static_cast<std::size_t>(dataRows));
+
+    probe.press(view.root(), "Ctrl+A");
+    probe.settle();
+    REQUIRE_FALSE(reports.empty());
+    CHECK(reports.back().keys.size() == static_cast<std::size_t>(dataRows));
+    CHECK(reports.back().keys == keyRange(1, dataRows));
+
+    // Row 1 becomes the anchor, then goes far below the window: a Shift-click on the new first row covers every row
+    // from there down to the anchor.
+    probe.clickRow(view.root(), 0, ui::RowClick::Only);
+    prependRows(rows, dataRows + 1, 2 * dataRows);
+    probe.settle();
+    probe.clickRow(view.root(), 0, ui::RowClick::Range);
+    std::vector<ui::Key> range = keyRange(dataRows + 1, 2 * dataRows);
+    range.emplace_back(std::int64_t{1});
+    REQUIRE_FALSE(reports.empty());
+    CHECK(reports.back().keys.size() == range.size());
+    CHECK(reports.back().keys == range);
+    CHECK(reports.back().change == ui::SelectionChange::Replace);
 }

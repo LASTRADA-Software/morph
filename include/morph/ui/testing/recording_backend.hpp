@@ -2710,12 +2710,15 @@ public:
     /// @param keys Every key currently in the data.
     void setExistingKeys(std::vector<Key> const& keys) override {
         _existing = std::unordered_set<Key>{keys.begin(), keys.end()};
+        _existingOrder = keys;
         remark();
     }
 
-    /// @brief Records property `passiveKeys`: the keys told, sorted and joined by commas.
+    /// @brief Remembers the heading keys among the existing ones, which a range and Ctrl+A leave out, and records
+    ///        property `passiveKeys`: the keys told, sorted and joined by commas.
     /// @param keys The heading keys among the existing ones.
     void setPassiveKeys(std::vector<Key> const& keys) override {
+        _passive = std::unordered_set<Key>{keys.begin(), keys.end()};
         std::vector<Key> sorted = keys;
         std::ranges::sort(sorted);
         std::string text;
@@ -3488,8 +3491,8 @@ public:
             }
             return {next, SelectionChange::Extend};
         }
-        std::vector<Key> const rows = rowKeys();
-        Key const from = _anchor.has_value() && rowOf(*_anchor).has_value() ? *_anchor : key;
+        std::vector<Key> const rows = selectableKeys();
+        Key const from = _anchor.has_value() && std::ranges::contains(rows, *_anchor) ? *_anchor : key;
         auto const first = std::ranges::find(rows, from);
         auto const last = std::ranges::find(rows, key);
         auto const [low, high] = std::minmax(first, last);
@@ -3499,7 +3502,7 @@ public:
     /// @brief What Ctrl+A selects in a `Multiple` table: every row, or none when every row is selected already.
     /// @return The keys, in row order.
     [[nodiscard]] std::vector<Key> allOrNone() const {
-        std::vector<Key> const rows = rowKeys();
+        std::vector<Key> const rows = selectableKeys();
         std::vector<Key> const marked = markedKeys();
         bool const every =
             std::ranges::all_of(rows, [&marked](Key const& key) { return std::ranges::contains(marked, key); });
@@ -3513,6 +3516,23 @@ public:
         for (int const child : store().at(id()).children) {
             if (auto const found = _rowKeys.find(child); found != _rowKeys.end() && !_headings.contains(child)) {
                 keys.push_back(found->second);
+            }
+        }
+        return keys;
+    }
+
+    /// @brief The keys a range and Ctrl+A run over, in row order: while the table is windowed, every key
+    ///        `setExistingKeys` told but the passive ones (`setPassiveKeys`, or a realized heading row); otherwise the
+    ///        current data rows' keys.
+    /// @return The keys.
+    [[nodiscard]] std::vector<Key> selectableKeys() const {
+        if (_existingOrder.empty()) {
+            return rowKeys();
+        }
+        std::vector<Key> keys;
+        for (Key const& key : _existingOrder) {
+            if (!_passive.contains(key) && !headingKey(key)) {
+                keys.push_back(key);
             }
         }
         return keys;
@@ -3556,6 +3576,10 @@ private:
     std::map<int, Key> _rowKeys;  // row id -> key, as setRowKey told it
     // Every key in the data, realized or not; empty below a windowed table's threshold.
     std::unordered_set<Key> _existing;
+    // The same keys, in row order, which a range and Ctrl+A run over.
+    std::vector<Key> _existingOrder;
+    // The heading keys among them, as `setPassiveKeys` told them.
+    std::unordered_set<Key> _passive;
     // Engaged once `setSelection` ran or the user selected.
     std::optional<std::vector<Key>> _requested;
     // Engaged while the selection is of the view: every row but these keys is marked.

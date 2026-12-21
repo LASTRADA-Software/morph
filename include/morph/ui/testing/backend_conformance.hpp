@@ -3163,8 +3163,10 @@ struct SelectionReport {
 }
 
 /// @brief Case: a windowed table of 500 data rows and then a heading, whose row lies far outside the realized window
-///        and is never realized. Ctrl+A reports the first data row and never the heading's key: select-all passes
-///        over a passive row the backend has not built.
+///        and is never realized. Ctrl+A reports every data row in row order, realized or not, and never the heading's
+///        key: select-all passes over a passive row the backend has not built. Then 500 more data rows go in front,
+///        so the anchor (the first data row, clicked) lies far outside the window, and a Shift-click on the new first
+///        row reports every data row from there to the anchor, in row order.
 /// @param probe The backend under test.
 /// @return `nullopt`, or what went wrong.
 [[nodiscard]] inline std::optional<std::string> selectAllPassesOverUnrealizedHeading(ConformanceProbe& probe) {
@@ -3176,7 +3178,7 @@ struct SelectionReport {
         entries.push_back({.id = id, .label = "row " + std::to_string(id)});
     }
     entries.push_back({.id = headingId, .label = "group"});
-    reactive::Signal<std::vector<Entry>> const rows{probe.runtime(), std::move(entries)};
+    reactive::Signal<std::vector<Entry>> rows{probe.runtime(), std::move(entries)};
     std::vector<SelectionReport> reports;
     TableOptions options{.selectionMode = SelectionMode::Multiple,
                          .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
@@ -3199,10 +3201,36 @@ struct SelectionReport {
                 "the windowed table realized every row, so its heading was built");
     probe.press(view.root(), "Ctrl+A");
     probe.settle();
-    checks.that(!reports.empty() && std::ranges::contains(reports.back().keys, Key{std::int64_t{1}}),
-                "Ctrl+A did not report the first data row");
+    std::vector<Key> expected;
+    for (std::int64_t id = 1; id <= dataRows; ++id) {
+        expected.emplace_back(id);
+    }
+    checks.that(!reports.empty() && reports.back().keys == expected,
+                "Ctrl+A did not report every data row in row order, realized or not; it reported " +
+                    std::to_string(reports.empty() ? 0 : reports.back().keys.size()) + " keys");
     checks.that(reports.empty() || !std::ranges::contains(reports.back().keys, Key{headingId}),
                 "Ctrl+A reported the key of a heading row that was never realized");
+    // The anchor, row 1, then moves far below the window: a Shift-click on the new first row covers every data row
+    // from there to the anchor, none of them realized but the first.
+    probe.clickRow(view.root(), 0, RowClick::Only);
+    probe.settle();
+    std::vector<Entry> moved;
+    std::vector<Key> range;
+    for (std::int64_t id = dataRows + 1; id <= 2 * dataRows; ++id) {
+        moved.push_back({.id = id, .label = "row " + std::to_string(id)});
+        range.emplace_back(id);
+    }
+    range.emplace_back(std::int64_t{1});
+    std::vector<Entry> const before = rows.peek();
+    moved.insert(moved.end(), before.begin(), before.end());
+    rows.set(std::move(moved));
+    probe.settle();
+    probe.clickRow(view.root(), 0, RowClick::Range);
+    probe.settle();
+    checks.that(!reports.empty() && reports.back().keys == range,
+                "a Shift-click to an anchor outside the window did not report every data row between them in row "
+                "order; it reported " +
+                    std::to_string(reports.empty() ? 0 : reports.back().keys.size()) + " keys");
     return checks.result();
 }
 
@@ -5392,7 +5420,7 @@ struct MinColumnGridSpec {
         {.name = "a slider shows and announces its value text", .run = detail::sliderShowsAndAnnouncesValueText},
         {.name = "a range, a toggle and Ctrl+A pass over a heading row, also in a windowed table",
          .run = detail::selectionPassesOverHeading},
-        {.name = "Ctrl+A passes over a heading row a windowed table never realized",
+        {.name = "Ctrl+A and a range cover every data row of a windowed table, never a heading it never realized",
          .run = detail::selectAllPassesOverUnrealizedHeading},
         {.name = "Ctrl+A covers only the rows left once a windowed table falls below its threshold",
          .run = detail::selectAllAfterWindowEnds},
