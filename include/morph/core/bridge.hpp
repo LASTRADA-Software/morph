@@ -668,9 +668,10 @@ void localTaskOp(::morph::model::detail::IModelHolder& holder, std::shared_ptr<v
     }
     md::startTaskHandler<R>(executor, std::move(task), std::move(token),
                             [&holder, actionOwner = std::move(actionOwner), done = std::move(done)](
-                                std::optional<R> result, const std::exception_ptr& error) {
+                                R* result, const std::exception_ptr& error) {
                                 const Action& action = *static_cast<const Action*>(actionOwner.get());
-                                // Boxed before the journal is written, so a failure to box leaves no entry.
+                                // Boxed before the journal is written, so a failure to box leaves no entry. The
+                                // move into the box is the only one the result takes on this path.
                                 std::shared_ptr<R> typed;
                                 if (!error) {
                                     try {

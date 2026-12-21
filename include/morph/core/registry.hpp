@@ -1158,11 +1158,11 @@ private:
         }
         detail::startTaskHandler<R>(executor, std::move(task), std::move(token),
                                     [&holder, action, payload = std::string{payloadJson}, done = std::move(done)](
-                                        std::optional<R> result, const std::exception_ptr& error) mutable {
+                                        const R* result, const std::exception_ptr& error) mutable {
+                                        // Serialised where the handler left it: the result is never moved.
                                         std::string resultJson;
                                         auto const failure = detail::journalTaskOutcome<Model, Action, true>(
-                                            holder, error, result ? &*result : nullptr, [&] { return payload; },
-                                            resultJson);
+                                            holder, error, result, [&] { return payload; }, resultJson);
                                         done(failure ? std::string{} : std::move(resultJson), failure);
                                     });
     }

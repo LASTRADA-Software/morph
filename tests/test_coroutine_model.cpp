@@ -1668,6 +1668,10 @@ namespace coro_test {
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): a handler sets it, the result's moves read it.
 inline std::atomic<bool> fragileMovesThrow{false};
 
+/// How many times a `FragileResult` has been move-constructed, a throwing move included.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): each move counts here; the test reads it.
+inline std::atomic<int> fragileMoves{0};
+
 /// A result type whose move constructor throws on demand.
 struct FragileResult {
     int value = 0;
@@ -1680,6 +1684,7 @@ struct FragileResult {
     FragileResult(const FragileResult&) = default;
     // NOLINTNEXTLINE(performance-noexcept-move-constructor,bugprone-exception-escape,cppcoreguidelines-noexcept-move-operations)
     FragileResult(FragileResult&& other) : value{other.value} {
+        fragileMoves.fetch_add(1);
         if (fragileMovesThrow.load()) {
             throw std::runtime_error{"result move failed"};
         }
@@ -1886,13 +1891,95 @@ TEST_CASE("an ordinary handler's result that fails to move after the commit is a
     coro_test::requireRecordingFailure(run);
 }
 
-// The Task path takes its result out of the handler's coroutine with moves of
-// its own before it boxes it, and a throw from one of those is still reported
-// as the handler's. Tagged to fail until that path agrees with the ordinary one.
 TEST_CASE("a Task handler's result that fails to move after the commit is a recording failure, not a rejection",
-          "[coroutine][model][action_log][!shouldfail]") {
+          "[coroutine][model][action_log]") {
     auto const run = coro_test::runFragile(coro_test::FragileTask{.amount = 5});
 
+    // The Task completed: the model keeps the mutation, and the one move the
+    // in-process path makes -- into the Completion's box -- is what failed.
     REQUIRE(run.committed == 5);
     coro_test::requireRecordingFailure(run);
+}
+
+TEST_CASE("the server's Task runner records a result that cannot move, because it never moves it",
+          "[coroutine][model][action_log][remote]") {
+    coro_test::SchedulerScope const timers;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto const strands = std::make_shared<morph::exec::detail::ModelStrands>(pool);
+    morph::exec::detail::ModelId const key{11};
+    auto executor = std::make_shared<morph::exec::detail::TaskResumer>(strands, key, morph::session::Context{});
+    morph::model::detail::ActionDispatcher dispatcher;
+    dispatcher.registerAction<coro_test::FragileModel, coro_test::FragileTask>("Coro_FragileModel",
+                                                                               "Coro_FragileTask");
+    auto holder = morph::model::detail::ModelFactory::create<coro_test::FragileModel>();
+    auto log = std::make_shared<coro_test::KeepingLog>();
+    holder->attachActionLog(log, "fragile-remote");
+
+    // The wire payload decodes to a default action: amount 0, and every move of
+    // the result throws once the handler has committed.
+    std::promise<std::pair<std::string, std::exception_ptr>> outcome;
+    auto settled = outcome.get_future();
+    coro_test::fragileMoves = 0;
+    strands->post(key, [&] {
+        dispatcher.dispatchAsync("Coro_FragileModel", "Coro_FragileTask", *holder, "{}", executor,
+                                 core::async::StopToken{},
+                                 [&](const std::string& resultJson, const std::exception_ptr& error) {
+                                     outcome.set_value({resultJson, error});
+                                 });
+    });
+    REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+    auto const [resultJson, error] = settled.get();
+    auto const moves = coro_test::fragileMoves.load();
+    coro_test::fragileMovesThrow = false;
+    strands->close();
+
+    // The result is serialised where the handler left it: the reply carries it,
+    // and the journal records the committed action as a success, never as Failed.
+    REQUIRE(error == nullptr);
+    REQUIRE(resultJson == "0");
+    REQUIRE(moves == 0);
+    auto const entries = log->entries();
+    REQUIRE_FALSE(coro_test::anyFailed(entries));
+    REQUIRE(entries.size() == 1);
+    REQUIRE(entries.front().outcome == morph::journal::Outcome::Succeeded);
+    REQUIRE(entries.front().result == "0");
+}
+
+TEST_CASE("the Task driver hands its handler's result to done in place, and frees the handler after done",
+          "[coroutine][model]") {
+    coro_test::SchedulerScope const timers;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto const strands = std::make_shared<morph::exec::detail::ModelStrands>(pool);
+    morph::exec::detail::ModelId const key{12};
+    auto executor = std::make_shared<morph::exec::detail::TaskResumer>(strands, key, morph::session::Context{});
+    coro_test::FragileModel model;
+
+    struct Seen {
+        int value = -1;
+        int movesBeforeDone = -1;
+        bool error = true;
+    };
+    std::promise<Seen> outcome;
+    auto settled = outcome.get_future();
+    coro_test::fragileMoves = 0;
+    strands->post(key, [&] {
+        morph::model::detail::startTaskHandler<coro_test::FragileResult>(
+            executor, model.execute(coro_test::FragileTask{.amount = 9}), core::async::StopToken{},
+            [&](coro_test::FragileResult* result, const std::exception_ptr& error) {
+                outcome.set_value(Seen{.value = result != nullptr ? result->value : -1,
+                                       .movesBeforeDone = coro_test::fragileMoves.load(),
+                                       .error = error != nullptr});
+            });
+    });
+    REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+    auto const seen = settled.get();
+    coro_test::fragileMovesThrow = false;
+    strands->close();
+
+    // Every move of the result would throw; the driver makes none, before done
+    // or after it, so done sees the committed value and nothing terminates.
+    REQUIRE_FALSE(seen.error);
+    REQUIRE(seen.value == 9);
+    REQUIRE(seen.movesBeforeDone == 0);
+    REQUIRE(coro_test::fragileMoves.load() == 0);
 }

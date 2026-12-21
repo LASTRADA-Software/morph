@@ -262,6 +262,17 @@ A model's `execute(Action)` may return `core::async::Task<R>`.
   resumer, and every later resumption goes through that resumer. When
   it finishes, the result — or the exception — settles the call exactly where
   an ordinary handler's return value or throw would.
+- **The result is read where the handler left it.** The driver awaits the
+  handler's completion without taking its value, so the handler's exception is
+  the only throw that can come out of that await. It then hands the settling
+  code a pointer to `R` inside the handler's Task promise, and frees the
+  handler's frame only after the call has settled. `RemoteServer`'s runner
+  serialises `R` there and never moves it; `localOp` moves it once, into the
+  `Completion`'s box. That move happens after the commit, so a throw from it is
+  `ActionRecordingError` and leaves no journal entry, as a failure to box an
+  ordinary handler's result does. The handler's own `co_return`, which builds
+  `R` in the promise, is part of the handler: a throw there is the handler's
+  exception.
 
 ### The handler's resumer
 
@@ -403,7 +414,8 @@ refused and unwinds inline, and closing them drops only what was queued before
 | Situation | Outcome |
 |---|---|
 | A Task handler throws, before or after a suspension | The exception settles the call: `onError` on the caller's `Completion`, an `err` reply remotely. The failure is journalled and the gate is left. |
-| A Task handler is abandoned (the frame destroyed unfinished) | Never: the driver owns the frame and frees it when the Task completes. A handler whose await never completes is leaked instead. See Limitations. |
+| A Task handler is abandoned (the frame destroyed unfinished) | Never: the driver owns the frame and frees it once the completed Task has settled the call. A handler whose await never completes is leaked instead. See Limitations. |
+| A Task handler's result throws when moved | Only `localOp` moves it, once, into the `Completion`'s box, after the commit: the caller gets `ActionRecordingError` with an empty result, and nothing is journalled. `RemoteServer` serialises the result in place and records it as a success. |
 | A stop arrives while the handler is not suspended | Seen at its next stop-aware `co_await`. A handler that never awaits again finishes normally. |
 | The awaited completion settles after a stop | Its handlers find the await cancelled and do nothing. |
 | `spawn`'s task throws | Logged and swallowed. |
