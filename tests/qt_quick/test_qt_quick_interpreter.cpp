@@ -1109,8 +1109,12 @@ TEST_CASE("qt_quick interpreter: a rows table below its threshold draws its rows
 // Mutation: keep a height measured before the column window is laid out as the row's floor (MorphTableRow.qml's
 // `measuredEpoch` the plain `windowEpoch`): every row then stays as tall as its cells wrapped at the header widths,
 // hundreds of pixels, and the viewport realizes a handful of rows.
-TEST_CASE("qt_quick interpreter: a document table windowed by its cells sizes its rows by the laid-out columns",
-          "[qt_quick][interpreter][table]") {
+// Mutation: drop the report `layoutRows` makes after it changes the rows' heights (MorphTable.qml): the table keeps
+// the rows its first report asked for, from heights measured at the header widths, until it is scrolled.
+TEST_CASE(
+    "qt_quick interpreter: a document table windowed by its cells sizes its rows by the laid-out columns, and "
+    "realizes its viewport at mount",
+    "[qt_quick][interpreter][table]") {
     QtHarness h;
     h.scene.window().resize(1280, 800);
     h.scene.settle();
@@ -1143,14 +1147,9 @@ TEST_CASE("qt_quick interpreter: a document table windowed by its cells sizes it
     };
     checkRows();
 
-    // A scroll of a pixel and back reports the rows in view, which the rows' real heights decide.
-    double const at = flick->property("contentY").toReal();
-    flick->setProperty("contentY", at + 1.0);
-    h.scene.settle();
-    flick->setProperty("contentY", at);
-    h.scene.settle();
-    checkRows();
-    // The rows in view, counted by the tallest a realized row measures, are realized.
+    // The rows in view, counted by the tallest a realized row measures, are realized at the mount, without a scroll:
+    // the table reports its range again once its rows' real heights replace the estimate. A table over its own rows
+    // keeps the same rule ("a virtualized table realizes its viewport at mount" in test_qt_quick_table.cpp).
     double tallest = 0;
     for (QQuickItem const* const row : plane->childItems()) {
         if (row->property("viewRow").toInt() >= 0) {

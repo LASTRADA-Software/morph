@@ -1955,12 +1955,16 @@ MorphWidget {
         const epochs = {}
         const floors = {}
         let sum = 0
+        let changed = rows.length !== Object.keys(root.rowHeights).length
         for (const row of rows) {
             const epoch = root.rowHeightEpochs[row.viewRow]
             const floor = epoch === undefined || epoch < 0 ? 0
                         : epoch !== row.measuredEpoch ? root.rowHeights[row.viewRow]
                         : root.rowHeightFloors[row.viewRow]
             const height = Math.max(floor, row.measuredHeight)
+            const known = root.rowHeights[row.viewRow]
+            if (known === undefined || Math.abs(known - height) > 0.01)
+                changed = true
             heights[row.viewRow] = height
             epochs[row.viewRow] = row.measuredEpoch
             floors[row.viewRow] = floor
@@ -1977,6 +1981,10 @@ MorphWidget {
         const target = root.rowTop(anchor) + into
         if (Math.abs(target - flick.contentY) >= 0.5)
             flick.contentY = target
+        // The realized range was worked out from the heights known then. Rows measured since move where the viewport
+        // ends, so the range is reported again from these; once the heights stop changing, so do the reports.
+        if (changed)
+            Qt.callLater(root.reportVisibleRange)
     }
 
     // Reports the sideways scroll and the viewport, in pixels from the first column's start.

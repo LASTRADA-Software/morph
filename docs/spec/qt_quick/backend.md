@@ -446,7 +446,12 @@ measured at widths worked out from the headers alone, where a wrapping cell can 
 takes what it measures in the first window. `layoutRows` takes the mean of the realized rows' heights as the height of every row not realized, places each row
 at `rowTop(viewRow)`, and moves `flick.contentY` so the first visible row keeps its place: a row above it that grows,
 or a mean that changes, moves the view by as much (the mount holds no row heights, so this anchoring is
-`MorphTable`'s). The rows in view (`rowAtY` over the top and bottom of the viewport) are what the table reports.
+`MorphTable`'s). The rows in view (`rowAtY` over the top and bottom of the viewport) are what the table reports. A
+`layoutRows` that changes any realized row's height, or which rows are realized, must report the range again, as
+`remeasureRowHeight` does over the table's own rows: the range reported before was worked out from the heights known
+then, so without it a table over a source would keep the rows its first report asked for until a scroll or a resize.
+The reports stop once the heights stop changing. A table over a source and one over its own rows therefore agree:
+each realizes its viewport at mount, without a scroll.
 **Focus** is the table's own: over a source, `activeFocus` stays on `MorphTable`, never on a row, which a recycled
 slot would take away, and a tap gives it to the table; the arrows, Home, End, PageUp, PageDown, Ctrl+Home and Ctrl+End
 fire `focusMove` with the `FocusMove`, Space and Enter act on the focused row when it is realized, and `setFocusCell`
