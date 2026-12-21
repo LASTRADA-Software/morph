@@ -159,11 +159,11 @@ std::vector<Schedule> schedules() {
 // runs every step that many times slower (memcheck), a round costs that much more and explores the same interleavings.
 int rounds(int native) { return std::max(1, native / morph::testing::timeoutScale()); }
 
-bool waitFor(std::function<bool()> const& pred) {
+bool waitFor(std::function<bool()> const& pred, std::chrono::steady_clock::duration patience = kPatience) {
     auto const begin = std::chrono::steady_clock::now();
     while (!pred()) {
         auto const waited = std::chrono::steady_clock::now() - begin;
-        if (waited >= kPatience) {
+        if (waited >= patience) {
             return false;
         }
         // Yields at first: where the sleep clock is coarse, a sleep is a thousand times longer than the waits here.
@@ -592,4 +592,40 @@ TEST_CASE("ThreadPoolExecutor: a throwing task is logged and its worker goes on"
     CHECK(ran.load() == 2);
     CHECK(std::ranges::count(logged, "[thread-pool] task threw: boom") == 1);
     CHECK(std::ranges::count(logged, "[thread-pool] task threw unknown exception") == 1);
+}
+
+// Mutation: let a pool spin on one processor as it does on many, and the worker that ran a task holds the processor
+// for the whole spin, while the thread that would post the next task, or destroy the pool, waits for it.
+TEST_CASE("ThreadPoolExecutor: on one processor no worker spins whatever spin it is given",
+          "[executor][task-queue][pool-spin]") {
+    if constexpr (!OneCore::kAvailable) {
+        SKIP("threads cannot be pinned on this platform");
+    }
+    OneCore const core{true};
+    REQUIRE(core.pinned());
+    REQUIRE(morph::exec::detail::usableProcessors() == 1);
+    constexpr int kWorkers = 2;
+    // Far longer than the case may take, so that a spin shows as a worker that is not asleep.
+    constexpr auto kSettle = 5s;
+    std::atomic<int> spins{0};
+    PoolOptions options = spinning(std::chrono::hours{1});
+    options.maxSpinners = kWorkers;
+    options.afterSpin = [&spins] { spins.fetch_add(1); };
+    std::atomic<int> ran{0};
+    auto const begin = std::chrono::steady_clock::now();
+    {
+        ThreadPoolExecutor pool{kWorkers, options};
+        for (int round = 0; round < 20; ++round) {
+            pool.post([&ran] { ran.fetch_add(1); });
+            REQUIRE(waitFor([&] { return ran.load() == round + 1; }, kSettle));
+            // The worker that ran it went to sleep: it did not spin.
+            REQUIRE(waitFor([&] { return pool.sleepingWorkers() == kWorkers; }, kSettle));
+        }
+        for (int i = 0; i < 200; ++i) {
+            pool.post([&ran] { ran.fetch_add(1); });
+        }
+    }
+    CHECK(ran.load() == 220);
+    CHECK(spins.load() == 0);
+    CHECK(std::chrono::steady_clock::now() - begin < kSettle);
 }
