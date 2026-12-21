@@ -282,13 +282,45 @@ template <typename T, typename F>
 /// @brief A button style's name.
 /// @param style The style.
 /// @return The enumerator's name.
-[[nodiscard]] inline std::string enumName(ButtonStyle style) { return style == ButtonStyle::Item ? "Item" : "Push"; }
+[[nodiscard]] inline std::string enumName(ButtonStyle style) {
+    switch (style) {
+        case ButtonStyle::Push:
+            return "Push";
+        case ButtonStyle::Item:
+            return "Item";
+        default:
+            return "unknown";
+    }
+}
 
 /// @brief A menu trigger's marker name.
 /// @param caret The marker.
 /// @return The enumerator's name.
 [[nodiscard]] inline std::string enumName(MenuCaret caret) {
-    return caret == MenuCaret::Down ? "Down" : caret == MenuCaret::UpDown ? "UpDown" : "None";
+    switch (caret) {
+        case MenuCaret::None:
+            return "None";
+        case MenuCaret::Down:
+            return "Down";
+        case MenuCaret::UpDown:
+            return "UpDown";
+        default:
+            return "unknown";
+    }
+}
+
+/// @brief A sort direction's name.
+/// @param direction The direction.
+/// @return The enumerator's name.
+[[nodiscard]] inline std::string enumName(SortDirection direction) {
+    switch (direction) {
+        case SortDirection::Ascending:
+            return "Ascending";
+        case SortDirection::Descending:
+            return "Descending";
+        default:
+            return "unknown";
+    }
 }
 
 /// @brief A table's sort chain as the dump shows it: each key's column index and direction, most significant first,
@@ -301,8 +333,7 @@ template <typename T, typename F>
     }
     std::string text;
     for (TableSort const& key : chain) {
-        text += (text.empty() ? "" : ",") + std::to_string(key.column) +
-                (key.direction == SortDirection::Ascending ? ":Ascending" : ":Descending");
+        text += (text.empty() ? "" : ",") + std::to_string(key.column) + ":" + enumName(key.direction);
     }
     return text;
 }
