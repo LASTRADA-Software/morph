@@ -118,7 +118,10 @@ Each widget class (`src/qt_quick/kinds.hpp`) owns one item made from its kind's 
   or on `std::cerr` for a backend without components. It is reported rather than thrown because writes also run from
   Qt signal handlers and from a table restriping its rows while one is destroyed, where an exception cannot pass. The
   placement and scheme a container writes into each child (`fillsWidth`, `fillsHeight`, `inheritedScheme`) are
-  offered instead: every `MorphUi` item declares them, and a custom component takes part only if it does.
+  offered instead: every `MorphUi` item declares them, and a custom component takes part only if it does. A write or
+  an offer must search the item's meta-object for the name once, and reads and writes the property through what that
+  search found: a search by name walks the whole chain of the item's type, and a write runs for every setter. A
+  property the item declares read-only is the exception: it is written by name, so Qt warns, and keeps its value.
 - **is reached through an `ItemBase`.** The common properties of `ui::Widget` (visibility, enablement, layout hints,
   drag key, drop target, accessible name and role, test id as the item's `objectName`, tooltip, surface, chords,
   focus) are one implementation for every kind; a drop target splits itself in QML (`positionAt`, along the `listAxis` its
