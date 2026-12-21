@@ -1367,6 +1367,93 @@ TEST_CASE("qt_quick dialog: a body taller than the window keeps its vertical bar
     CHECK(bars.at(Qt::Vertical)->property("policy").toInt() == Qt::ScrollBarAsNeeded);
 }
 
+// A drawer whose body fits holds a scroll that is taller inside than it shows, across the drawer's whole width: its
+// own vertical bar lies at the drawer's trailing edge, where the body's bar would be. A press on it reaches it.
+TEST_CASE("qt_quick drawer: a press on a scrollable child's own bar at the drawer's edge reaches that bar",
+          "[qt_quick]") {
+    Scene scene;
+    auto drawer = scene.backend().createDrawer(nullptr, ui::Side::End);
+    drawer->setTitle("Edge");
+    auto scroll = scene.backend().createScroll(drawer.get(), ui::Axis::Vertical);
+    scroll->setLayout({.width = ui::Sizing::stretch()});
+    std::vector<std::unique_ptr<ui::TextWidget>> lines;
+    for (int i = 0; i < 80; ++i) {
+        lines.push_back(scene.backend().createText(scroll.get()));
+        lines.back()->setText("line " + std::to_string(i));
+    }
+    drawer->setOpen(true);
+    scene.settle();
+
+    QQuickItem& scrollItem = Scene::itemOf(static_cast<ui::Widget&>(*scroll));
+    auto* const flick = scrollItem.findChild<QQuickItem*>(u"flick"_s);
+    REQUIRE(flick != nullptr);
+    REQUIRE(flick->property("contentHeight").toReal() > flick->height());
+    QQuickItem* bar = nullptr;
+    for (QQuickItem* const candidate : Scene::itemsOf(scrollItem, "QQuickScrollBar")) {
+        if (candidate->property("orientation").toInt() == Qt::Vertical) {
+            bar = candidate;
+        }
+    }
+    REQUIRE(bar != nullptr);
+    // The body's own vertical bar, a direct child of the drawer's scroll view, over the same edge.
+    QObject const* const popup = popupOf(Scene::itemOf(static_cast<ui::Widget&>(*drawer)));
+    REQUIRE(popup != nullptr);
+    auto* const contentItem = popup->property("contentItem").value<QQuickItem*>();
+    REQUIRE(contentItem != nullptr);
+    QList<QQuickItem*> const views = Scene::itemsOf(*contentItem, "QQuickScrollView");
+    REQUIRE_FALSE(views.isEmpty());
+    QQuickItem const* bodyBar = nullptr;
+    for (QQuickItem const* const child : views.front()->childItems()) {
+        if (child->inherits("QQuickScrollBar") && child->property("orientation").toInt() == Qt::Vertical) {
+            bodyBar = child;
+        }
+    }
+    REQUIRE(bodyBar != nullptr);
+    QPointF const barLeft = bar->mapToScene(QPointF{0, 0});
+    QPointF const bodyBarLeft = bodyBar->mapToScene(QPointF{0, 0});
+    INFO("child bar x " << barLeft.x() << " to " << barLeft.x() + bar->width() << ", y " << barLeft.y() << " to "
+                        << barLeft.y() + bar->height());
+    INFO("body bar x " << bodyBarLeft.x() << " to " << bodyBarLeft.x() + bodyBar->width() << ", y " << bodyBarLeft.y()
+                       << " to " << bodyBarLeft.y() + bodyBar->height() << ", policy "
+                       << bodyBar->property("policy").toInt() << ", visible " << bodyBar->isVisible() << ", opacity "
+                       << bodyBar->opacity() << ", size " << bodyBar->property("size").toReal());
+    // The experiment is meaningful only while the two bars overlap.
+    REQUIRE(barLeft.x() < bodyBarLeft.x() + bodyBar->width());
+    REQUIRE(bodyBarLeft.x() < barLeft.x() + bar->width());
+
+    QPoint const at = bar->mapToScene(QPointF{bar->width() / 2, bar->height() * 3 / 4}).toPoint();
+    QTest::mousePress(&scene.window(), Qt::LeftButton, {}, at);
+    CHECK(bar->property("pressed").toBool());
+    QTest::mouseRelease(&scene.window(), Qt::LeftButton, {}, at);
+    scene.settle();
+    CHECK(flick->property("contentY").toReal() > 0);
+}
+
+// Mutation: turn the drawer body's vertical bar off whatever the content, which leaves a tall body nothing to drag.
+TEST_CASE("qt_quick drawer: a body taller than the window keeps its vertical bar, and the column stands beside it",
+          "[qt_quick]") {
+    Scene scene;
+    auto drawer = scene.backend().createDrawer(nullptr, ui::Side::End);
+    drawer->setTitle("Tall");
+    std::vector<std::unique_ptr<ui::TextWidget>> lines;
+    for (int i = 0; i < 80; ++i) {
+        lines.push_back(scene.backend().createText(drawer.get()));
+        lines.back()->setText("line " + std::to_string(i));
+    }
+    // As wide as the column, so its trailing edge is the column's.
+    lines.front()->setLayout({.width = ui::Sizing::stretch()});
+    drawer->setOpen(true);
+    scene.settle();
+    auto const bars = bodyBarsOf(Scene::itemOf(static_cast<ui::Widget&>(*drawer)));
+    REQUIRE(bars.contains(Qt::Vertical));
+    QQuickItem const& bar = *bars.at(Qt::Vertical);
+    CHECK(bar.property("policy").toInt() == Qt::ScrollBarAsNeeded);
+    REQUIRE(bars.contains(Qt::Horizontal));
+    CHECK(bars.at(Qt::Horizontal)->property("policy").toInt() == Qt::ScrollBarAlwaysOff);
+    QQuickItem const& line = Scene::itemOf(*lines.front());
+    CHECK(line.mapToScene(QPointF{line.width(), 0}).x() <= bar.mapToScene(QPointF{0, 0}).x());
+}
+
 namespace {
 
 /// The announcements assistive technology was sent while it is installed: each message with its politeness.
