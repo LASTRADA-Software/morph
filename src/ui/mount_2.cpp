@@ -346,6 +346,17 @@ void Mounter::reconcileWindowed(std::size_t depth, ForEachSession& session, Keye
     // without a realized row for it right now (backend.hpp's setExistingKeys). Below threshold every key already
     // has a realized row, so this would add nothing.
     table.setExistingKeys(keys);
+    // Every key's row view is built, realized or not, so which keys are headings is known here: a backend that never
+    // realized a heading's row still leaves it out of a range and select-all.
+    std::vector<Key> passive;
+    for (KeyedRow const& row : rows.list) {
+        Node const view = row.slot != nullptr ? row.slot->view() : nullptr;
+        Row const* const shape = view ? std::get_if<Row>(&view->kind) : nullptr;
+        if (shape != nullptr && shape->heading) {
+            passive.push_back(row.key);
+        }
+    }
+    table.setPassiveKeys(passive);
 }
 
 void Mounter::publishRealizedWindow(TableWidget& table, KeyedRows const& rows, std::size_t keyCount,

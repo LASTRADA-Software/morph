@@ -2797,3 +2797,39 @@ TEST_CASE("ui::Mounted: a tree whose rows are not the rows of its content is rep
     owner.runAll();
     CHECK(probe.count(ui::detail::site::kTreeRowsOutOfStep) == 1);
 }
+
+// Mutation: drop the setPassiveKeys call from the windowed reconcile, or build the list from realized rows only.
+TEST_CASE("ui::table: a windowed table tells its backend every heading key, realized or not", "[ui][mount]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    struct Line {
+        std::int64_t id = 0;
+        bool operator==(Line const&) const = default;
+    };
+    std::vector<Line> ten;
+    ten.reserve(10);
+    for (std::int64_t id = 0; id < 10; ++id) {
+        ten.push_back({.id = id});
+    }
+    Signal<std::vector<Line>> lines{runtime, ten};
+    ui::Mounted const mounted{
+        runtime, backend,
+        ui::table<Line>(
+            {{.label = "Name"}}, [&lines] { return lines.get(); }, [](Line const& line) { return ui::Key{line.id}; },
+            std::function<ui::TableRowView(Signal<Line> const&)>{[](Signal<Line> const& line) {
+                return ui::TableRowView{.cells = {ui::text({.text = std::to_string(line.peek().id)})},
+                                        .heading = line.peek().id == 1 || line.peek().id == 7};
+            }},
+            {.virtualize = {.threshold = 5, .overscan = 2}, .selectionMode = ui::SelectionMode::Multiple})};
+    int const table = backend.idOf(mounted.root());
+    owner.runAll();
+    // Rows 0 and 1 are realized; row 7, a heading too, never was.
+    REQUIRE(backend.prop(table, "realizedWindow") == "0+2/10");
+    CHECK(backend.prop(table, "passiveKeys") == "1,7");
+
+    // A change of rows tells the headings again, and a heading that left is no longer among them.
+    lines.mutate([](std::vector<Line>& rows) { std::erase_if(rows, [](Line const& row) { return row.id == 7; }); });
+    owner.runAll();
+    CHECK(backend.prop(table, "passiveKeys") == "1");
+}

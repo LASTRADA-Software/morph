@@ -3162,6 +3162,50 @@ struct SelectionReport {
     return checks.result();
 }
 
+/// @brief Case: a windowed table of 500 data rows and then a heading, whose row lies far outside the realized window
+///        and is never realized. Ctrl+A reports the first data row and never the heading's key: select-all passes
+///        over a passive row the backend has not built.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> selectAllPassesOverUnrealizedHeading(ConformanceProbe& probe) {
+    constexpr std::int64_t dataRows = 500;
+    constexpr std::int64_t headingId = 0;
+    Checks checks;
+    std::vector<Entry> entries;
+    for (std::int64_t id = 1; id <= dataRows; ++id) {
+        entries.push_back({.id = id, .label = "row " + std::to_string(id)});
+    }
+    entries.push_back({.id = headingId, .label = "group"});
+    reactive::Signal<std::vector<Entry>> const rows{probe.runtime(), std::move(entries)};
+    std::vector<SelectionReport> reports;
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.virtualize.threshold = 1;
+    options.virtualize.overscan = 2;
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::table<Entry>(
+            {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+            std::function<TableRowView(reactive::Signal<Entry> const&)>{[](reactive::Signal<Entry> const& entry) {
+                return TableRowView{.cells = {ui::text({.text = [&entry] { return entry.get().label; }})},
+                                    .heading = entry.peek().id == headingId};
+            }},
+            std::move(options))};
+    probe.settle();
+    ContainerWidget const* const table = asContainer(view.root());
+    checks.that(table != nullptr && probe.childCount(*table) < static_cast<std::size_t>(dataRows),
+                "the windowed table realized every row, so its heading was built");
+    probe.press(view.root(), "Ctrl+A");
+    probe.settle();
+    checks.that(!reports.empty() && std::ranges::contains(reports.back().keys, Key{std::int64_t{1}}),
+                "Ctrl+A did not report the first data row");
+    checks.that(reports.empty() || !std::ranges::contains(reports.back().keys, Key{headingId}),
+                "Ctrl+A reported the key of a heading row that was never realized");
+    return checks.result();
+}
+
 /// @brief Case: a click on a sortable column's header reports its index once, a click on another column's header
 ///        reports nothing, and showing a sort reports nothing.
 /// @param probe The backend under test.
@@ -5205,7 +5249,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 71> const cases{{
+    static std::array<ConformanceCase, 72> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5310,6 +5354,8 @@ struct MinColumnGridSpec {
         {.name = "a slider shows and announces its value text", .run = detail::sliderShowsAndAnnouncesValueText},
         {.name = "a range, a toggle and Ctrl+A pass over a heading row, also in a windowed table",
          .run = detail::selectionPassesOverHeading},
+        {.name = "Ctrl+A passes over a heading row a windowed table never realized",
+         .run = detail::selectAllPassesOverUnrealizedHeading},
     }};
     return cases;
 }

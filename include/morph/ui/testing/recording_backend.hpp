@@ -2713,6 +2713,18 @@ public:
         remark();
     }
 
+    /// @brief Records property `passiveKeys`: the keys told, sorted and joined by commas.
+    /// @param keys The heading keys among the existing ones.
+    void setPassiveKeys(std::vector<Key> const& keys) override {
+        std::vector<Key> sorted = keys;
+        std::ranges::sort(sorted);
+        std::string text;
+        for (Key const& key : sorted) {
+            text += (text.empty() ? "" : ",") + formatKey(key);
+        }
+        set("passiveKeys", text);
+    }
+
     /// @brief Marks every row but those of @p except until the next `setSelection`, and records property
     ///        `selection` as the rows it marks.
     /// @param except The keys left out.

@@ -498,6 +498,11 @@ void TableImpl::setExistingKeys(std::vector<ui::Key> const& keys) {
     _existingOrder = keys;
 }
 
+void TableImpl::setPassiveKeys(std::vector<ui::Key> const& keys) {
+    // The mount tells every heading of a table over rows, so the keys told replace those realized rows showed.
+    _passiveKeys = std::unordered_set<ui::Key>{keys.begin(), keys.end()};
+}
+
 void TableImpl::setRealizedWindow(std::size_t first, std::size_t count, std::size_t total) {
     write("realizedFirst", static_cast<qlonglong>(first));
     write("realizedCount", static_cast<qlonglong>(count));

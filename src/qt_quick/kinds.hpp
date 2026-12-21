@@ -834,6 +834,7 @@ public:
     void setOnGroupFilter(std::function<void(std::size_t)> handler) override;
     void setOnCopy(std::function<void()> onCopy) override;
     void setExistingKeys(std::vector<ui::Key> const& keys) override;
+    void setPassiveKeys(std::vector<ui::Key> const& keys) override;
     void setOnSelectAll(std::function<void()> onSelectAll) override;
     void setSelectionView(std::vector<ui::Key> const& except) override;
     void setOnStatusEntry(std::function<void(std::string entryId)> onStatusEntry) override;
@@ -978,8 +979,8 @@ private:
     std::unordered_set<ui::Key> _existingKeys;
     // The same keys, in row order, for a range or Ctrl+A over rows that are not realized.
     std::vector<ui::Key> _existingOrder;
-    // The keys of the heading and summary rows, realized now or before, which no range or Ctrl+A over the rows
-    // _existingOrder names takes in.
+    // The keys of the heading and summary rows, as setPassiveKeys told them or realized rows showed them, which no
+    // range or Ctrl+A over the rows _existingOrder names takes in.
     std::unordered_set<ui::Key> _passiveKeys;
     std::function<void(std::size_t, std::size_t)> _onVisibleRangeChanged;
     std::function<void()> _onRetry;
