@@ -80,7 +80,7 @@ std::set<std::string_view> failingCases(Fault fault) {
 
 TEST_CASE("ui conformance: RecordingBackend passes every case", "[ui][conformance]") {
     auto const cases = ui::testing::conformanceCases();
-    REQUIRE(cases.size() == 73);
+    REQUIRE(cases.size() == 75);
     std::set<std::string_view> names;
     for (auto const& testCase : cases) {
         CHECK(names.insert(testCase.name).second);
@@ -165,7 +165,8 @@ TEST_CASE("ui conformance: the suite flags a backend that breaks the contract", 
     for (std::string_view const name :
          {"a click selects only its row, and a Ctrl-click toggles one and keeps the rest",
           "a Shift-click selects the rows from the anchor, in place of the rest",
-          "a range, a toggle and Ctrl+A pass over a heading row, also in a windowed table"}) {
+          "a range, a toggle and Ctrl+A pass over a heading row, also in a windowed table",
+          "a Ctrl-click and Space keep the selected keys whose rows a windowed table released"}) {
         INFO(name);
         CHECK(noModifiers.contains(name));
     }

@@ -411,7 +411,7 @@ TEST_CASE("table menus: an entry's keys work while the table has focus", "[ui][t
     CHECK(readJson(*screen, R"({"ref":"opened"})") == "null");
     // A key that is none of the entries' chords asks for no entries, and asking for them moves no focus.
     std::pair<std::size_t, std::size_t> const focused = h.backend.focusCell(table);
-    CHECK_FALSE(h.backend.press(table, "Down"));
+    CHECK_FALSE(h.backend.press(table, "Left"));
     CHECK_FALSE(h.backend.press(table, "Ctrl+P"));
     CHECK(h.backend.cellMenuAsks(table) == 0);
     CHECK(h.backend.press(table, "Ctrl+O"));

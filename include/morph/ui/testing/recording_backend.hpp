@@ -3477,6 +3477,7 @@ public:
     /// @param click How the click was modified.
     /// @return The keys then selected, in row order for a range, and the kind of change.
     [[nodiscard]] std::pair<std::vector<Key>, SelectionChange> clicked(Key const& key, RowClick click) {
+        _current = key;
         if (_mode != SelectionMode::Multiple || click == RowClick::Only) {
             _anchor = key;
             return {{key}, SelectionChange::Replace};
@@ -3497,6 +3498,39 @@ public:
         auto const last = std::ranges::find(rows, key);
         auto const [low, high] = std::minmax(first, last);
         return {std::vector<Key>{low, std::next(high)}, SelectionChange::Replace};
+    }
+
+    /// @brief The current row's key: the row last clicked, or the one Up and Down moved to, which Space and Shift with
+    ///        an arrow act on. It is kept by key, so it stays the same row when rows move or its row is released.
+    /// @return The key; none before any click or arrow.
+    [[nodiscard]] std::optional<Key> const& current() const noexcept { return _current; }
+
+    /// @brief Moves the current row one row down or up, as Down and Up do, over every row in row order, heading rows
+    ///        included; while the table is windowed, over every key `setExistingKeys` told, realized or not. Without a
+    ///        current row in the table, the first row becomes current.
+    /// @param down Down rather than up.
+    /// @return The new current row's key; none for a table without rows.
+    std::optional<Key> step(bool down) {
+        std::vector<Key> order = _existingOrder;
+        if (order.empty()) {
+            for (int const child : store().at(id()).children) {
+                if (auto const found = _rowKeys.find(child); found != _rowKeys.end()) {
+                    order.push_back(found->second);
+                }
+            }
+        }
+        if (order.empty()) {
+            return std::nullopt;
+        }
+        auto const pos = _current ? std::ranges::find(order, *_current) : order.end();
+        if (pos == order.end()) {
+            _current = order.front();
+        } else if (down && std::next(pos) != order.end()) {
+            _current = *std::next(pos);
+        } else if (!down && pos != order.begin()) {
+            _current = *std::prev(pos);
+        }
+        return _current;
     }
 
     /// @brief What Ctrl+A selects in a `Multiple` table: every row, or none when every row is selected already.
@@ -3590,6 +3624,8 @@ private:
     std::function<void(std::string)> _onStatusEntry;
     // The row a Shift-click's range starts from: the last row clicked without Shift.
     std::optional<Key> _anchor;
+    // The row Space and Shift with an arrow act on.
+    std::optional<Key> _current;
     std::function<void(std::size_t, std::size_t)> _onVisibleRangeChanged;
     std::function<void()> _onSelectAll;
     std::vector<TableSort> _chain;
@@ -3994,7 +4030,9 @@ public:
     /// `Space` toggles it; a segmented `Select`'s `Left` and `Right` choose the previous or the next option, stopping
     /// at the ends; a `Table`'s `Enter` activates its first marked row, and stops whether or not one is marked; a
     /// `Multiple` table's `Ctrl+A` calls its select-all handler when it has one (`setOnSelectAll`), and otherwise
-    /// selects every row, or clears them when every row is selected, as `Extend`. Then
+    /// selects every row, or clears them when every row is selected, as `Extend`; in a selecting table `Up` and
+    /// `Down` move the current row (the row last clicked), `Space` selects it as a Ctrl-click would, and `Shift+Up`
+    /// and `Shift+Down` move it and, in a `Multiple` table, select as a Shift-click on it would. Then
     /// the chords of its ancestors, innermost first. A handler that destroys the focused widget stops the key there.
     /// Like every helper it acts only when a user could reach @p widgetId.
     /// @param widgetId The widget focus is on.
@@ -5328,9 +5366,31 @@ private:
             return true;
         }
         if (record.kind == "Table") {
-            return cellKey(record, chord);
+            return selectionKey(record, chord) || cellKey(record, chord);
         }
         return false;
+    }
+
+    // Up and Down move a selecting table's current row; Space selects it as a Ctrl-click would; Shift with an arrow
+    // moves it and, in a `Multiple` table, selects as a Shift-click on the new current row would. A heading row may be
+    // current, and Space or a Shift with an arrow onto it selects nothing. Any other chord, or a table that selects
+    // nothing, is not taken.
+    static bool selectionKey(detail::Record const& record, std::string const& chord) {
+        auto* const table = dynamic_cast<detail::FakeTable*>(record.widget);
+        bool const shifted = chord == "Shift+Up" || chord == "Shift+Down";
+        bool const arrow = shifted || chord == "Up" || chord == "Down";
+        if (table == nullptr || table->mode() == SelectionMode::None || (!arrow && chord != "Space")) {
+            return false;
+        }
+        std::optional<Key> const target = arrow ? table->step(chord.ends_with("Down")) : table->current();
+        bool const selects = chord == "Space" || (shifted && table->mode() == SelectionMode::Multiple);
+        if (!selects || !target || table->headingKey(*target)) {
+            return true;
+        }
+        auto [keys, change] = table->clicked(*target, shifted ? RowClick::Range : RowClick::Toggle);
+        table->select(keys);
+        invoke(record.callbacks.selection, std::move(keys), change);
+        return true;
     }
 
     // A chord of the table's cell menu keys runs the focused cell's menu entry that declares it: the first enabled one

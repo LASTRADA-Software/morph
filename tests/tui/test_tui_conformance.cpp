@@ -804,3 +804,62 @@ TEST_CASE("tui conformance: Ctrl+A and a Shift-click on a windowed table cover e
     CHECK(reports.back().keys == range);
     CHECK(reports.back().change == ui::SelectionChange::Replace);
 }
+
+// Rows 1 and 2 are selected, then 500 rows go in front of them, so the window releases their rows. A Ctrl-click and
+// then Space each keep both still selected beside the row toggled: those keys still exist. Mutation: build a
+// toggle's selection only from the rows the table holds (the Ctrl-click then reports 501 alone).
+TEST_CASE("tui conformance: a Ctrl-click and Space keep the selected keys whose rows a windowed table released",
+          "[tui][conformance][table][selection]") {
+    constexpr std::int64_t dataRows = 500;
+    TuiProbe probe;
+    morph::reactive::Signal<std::vector<Entry>> rows{probe.runtime(), keyedRows(1, dataRows)};
+    std::vector<Reported> reports;
+    ui::Mounted const view{probe.runtime(), probe.backend(), windowedTable(rows, reports)};
+    probe.settle();
+    probe.clickRow(view.root(), 0, ui::RowClick::Only);
+    probe.clickRow(view.root(), 1, ui::RowClick::Toggle);
+    REQUIRE(sortedLast(reports) == keyRange(1, 2));
+    prependRows(rows, dataRows + 1, 2 * dataRows);
+    probe.settle();
+    auto const& table = dynamic_cast<ui::ContainerWidget const&>(view.root());
+    REQUIRE(probe.childCount(table) < static_cast<std::size_t>(dataRows));
+    REQUIRE(probe.selectedRows(view.root()).empty());
+
+    probe.clickRow(view.root(), 0, ui::RowClick::Toggle);
+    CHECK(sortedLast(reports) == std::vector<ui::Key>{std::int64_t{1}, std::int64_t{2}, std::int64_t{dataRows + 1}});
+    CHECK(reports.back().change == ui::SelectionChange::Extend);
+
+    probe.press(view.root(), "Down");
+    probe.press(view.root(), "Space");
+    CHECK(sortedLast(reports) == std::vector<ui::Key>{std::int64_t{1}, std::int64_t{2}, std::int64_t{dataRows + 1},
+                                                      std::int64_t{dataRows + 2}});
+    CHECK(reports.back().change == ui::SelectionChange::Extend);
+}
+
+// Row 1 is clicked, the anchor, and Down makes row 2 current; then row 1 moves to the end, out of the window.
+// Shift+Down reports every row from row 3, the new current row, to the anchor, in row order: the anchor holds by key.
+// Mutation: reset an anchor whose row is released to the row the cursor leaves (Shift+Down then reports rows 2 and 3).
+TEST_CASE("tui conformance: Shift+Down ranges from an anchor whose row a windowed table released",
+          "[tui][conformance][table][selection]") {
+    constexpr std::int64_t dataRows = 500;
+    TuiProbe probe;
+    morph::reactive::Signal<std::vector<Entry>> rows{probe.runtime(), keyedRows(1, dataRows)};
+    std::vector<Reported> reports;
+    ui::Mounted const view{probe.runtime(), probe.backend(), windowedTable(rows, reports)};
+    probe.settle();
+    probe.clickRow(view.root(), 0, ui::RowClick::Only);
+    probe.press(view.root(), "Down");
+    std::vector<Entry> moved = keyedRows(2, dataRows);
+    moved.push_back(rows.peek().front());
+    rows.set(std::move(moved));
+    probe.settle();
+    REQUIRE(probe.selectedRows(view.root()).empty());
+
+    probe.press(view.root(), "Shift+Down");
+    std::vector<ui::Key> expected = keyRange(3, dataRows);
+    expected.emplace_back(std::int64_t{1});
+    REQUIRE_FALSE(reports.empty());
+    CHECK(reports.back().keys.size() == expected.size());
+    CHECK(reports.back().keys == expected);
+    CHECK(reports.back().change == ui::SelectionChange::Replace);
+}

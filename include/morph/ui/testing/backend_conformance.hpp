@@ -3234,6 +3234,128 @@ struct SelectionReport {
     return checks.result();
 }
 
+/// @brief A `Multiple` table over @p rows, windowed from its first row on, whose user's selection is recorded in
+///        @p reports with the keys in the order reported.
+/// @param rows    The rows.
+/// @param reports Where each report goes.
+/// @return The node.
+[[nodiscard]] inline Node windowedReportingTable(reactive::Signal<std::vector<Entry>> const& rows,
+                                                 std::vector<SelectionReport>& reports) {
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.virtualize.threshold = 1;
+    options.virtualize.overscan = 2;
+    return ui::table<Entry>(
+        {{.label = "Name"}}, [&rows] { return rows.get(); }, [](Entry const& entry) { return Key{entry.id}; },
+        [](reactive::Signal<Entry> const& entry) {
+            return std::vector<Node>{ui::text({.text = [&entry] { return entry.get().label; }})};
+        },
+        std::move(options));
+}
+
+/// @brief Data rows keyed @p first to @p last, in that order.
+/// @param first The first key.
+/// @param last  The last key.
+/// @return The rows.
+[[nodiscard]] inline std::vector<Entry> keyedEntries(std::int64_t first, std::int64_t last) {
+    std::vector<Entry> entries;
+    for (std::int64_t id = first; id <= last; ++id) {
+        entries.push_back({.id = id, .label = "row " + std::to_string(id)});
+    }
+    return entries;
+}
+
+/// @brief Case: in a windowed table of 500 rows, rows 1 and 2 are selected, then 500 rows go in front of them, so
+///        their rows are released. A Ctrl-click on the new first row, and then Space on the row below it, each report
+///        the released keys still selected beside the toggled one: a toggle keeps every selected key that exists,
+///        realized or not.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> toggleKeepsReleasedSelection(ConformanceProbe& probe) {
+    constexpr std::int64_t dataRows = 500;
+    Checks checks;
+    reactive::Signal<std::vector<Entry>> rows{probe.runtime(), keyedEntries(1, dataRows)};
+    std::vector<SelectionReport> reports;
+    Mounted const view{probe.runtime(), probe.backend(), windowedReportingTable(rows, reports)};
+    probe.settle();
+    probe.clickRow(view.root(), 0, RowClick::Only);
+    probe.settle();
+    probe.clickRow(view.root(), 1, RowClick::Toggle);
+    probe.settle();
+    std::vector<Entry> moved = keyedEntries(dataRows + 1, 2 * dataRows);
+    std::vector<Entry> const before = rows.peek();
+    moved.insert(moved.end(), before.begin(), before.end());
+    rows.set(std::move(moved));
+    probe.settle();
+    ContainerWidget const* const table = asContainer(view.root());
+    checks.that(table != nullptr && probe.childCount(*table) < static_cast<std::size_t>(dataRows),
+                "the windowed table realized every row");
+    checks.text("the realized rows marked once the selected rows went out of the window", "",
+                rowTexts(probe.selectedRows(view.root())));
+    auto const sortedLast = [&reports] {
+        if (reports.empty()) {
+            return std::string{"none"};
+        }
+        SelectionReport last = reports.back();
+        std::ranges::sort(last.keys);
+        return lastReport({last});
+    };
+    probe.clickRow(view.root(), 0, RowClick::Toggle);
+    probe.settle();
+    checks.text("a Ctrl-click's report beside selected rows the window released", "1,2,501/extend", sortedLast());
+    probe.press(view.root(), "Down");
+    probe.press(view.root(), "Space");
+    probe.settle();
+    checks.text("Space's report beside selected rows the window released", "1,2,501,502/extend", sortedLast());
+    return checks.result();
+}
+
+/// @brief Case: in a windowed table of 500 rows, a click on row 1 makes it the anchor and Down moves the current row
+///        to row 2; then row 1 moves to the end, so its row is released. Shift+Down reports every row from row 3, the
+///        new current row, to the anchor, in row order: the anchor holds by key, realized or not.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> keyboardRangeFromReleasedAnchor(ConformanceProbe& probe) {
+    constexpr std::int64_t dataRows = 500;
+    Checks checks;
+    reactive::Signal<std::vector<Entry>> rows{probe.runtime(), keyedEntries(1, dataRows)};
+    std::vector<SelectionReport> reports;
+    Mounted const view{probe.runtime(), probe.backend(), windowedReportingTable(rows, reports)};
+    probe.settle();
+    probe.clickRow(view.root(), 0, RowClick::Only);
+    probe.settle();
+    probe.press(view.root(), "Down");
+    probe.settle();
+    std::vector<Entry> moved = keyedEntries(2, dataRows);
+    moved.push_back(rows.peek().front());
+    rows.set(std::move(moved));
+    probe.settle();
+    checks.text("the realized rows marked once the anchor's row went out of the window", "",
+                rowTexts(probe.selectedRows(view.root())));
+    probe.press(view.root(), "Shift+Down");
+    probe.settle();
+    std::vector<Key> expected;
+    for (std::int64_t id = 3; id <= dataRows; ++id) {
+        expected.emplace_back(id);
+    }
+    expected.emplace_back(std::int64_t{1});
+    std::string reported = "nothing";
+    if (!reports.empty()) {
+        std::vector<Key> const& keys = reports.back().keys;
+        reported =
+            std::to_string(keys.size()) + " keys" +
+            (keys.empty() ? std::string{} : ", from " + keyTexts({keys.front()}) + " to " + keyTexts({keys.back()}));
+    }
+    checks.that(
+        !reports.empty() && reports.back().keys == expected && reports.back().change == SelectionChange::Replace,
+        "Shift+Down from an anchor the window released did not report rows 3 to 500 and then 1, as a "
+        "replace; it reported " +
+            reported);
+    return checks.result();
+}
+
 /// @brief Case: a windowed table of five data rows (its `Virtualization::threshold` three) shrinks to two, below the
 ///        threshold. Ctrl+A then reports exactly the two rows left, never a key of a row that went with the window.
 /// @param probe The backend under test.
@@ -5315,7 +5437,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 73> const cases{{
+    static std::array<ConformanceCase, 75> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5424,6 +5546,10 @@ struct MinColumnGridSpec {
          .run = detail::selectAllPassesOverUnrealizedHeading},
         {.name = "Ctrl+A covers only the rows left once a windowed table falls below its threshold",
          .run = detail::selectAllAfterWindowEnds},
+        {.name = "a Ctrl-click and Space keep the selected keys whose rows a windowed table released",
+         .run = detail::toggleKeepsReleasedSelection},
+        {.name = "Shift+Down ranges from an anchor whose row a windowed table released",
+         .run = detail::keyboardRangeFromReleasedAnchor},
     }};
     return cases;
 }

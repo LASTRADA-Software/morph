@@ -537,6 +537,11 @@ the list it refers to may arrive in either order.
   - Over a windowed table, a range and select-all run over the keys `setExistingKeys` told, and must
     leave out every key the backend was told is passive (`setPassiveKeys`, `setRowHeading`,
     `setRowSummary`), whether its row is realized now, was released or was never realized.
+  - Over a windowed table, a selected key whose row was released stays selected: a toggle (Ctrl+click,
+    Space) must report it beside the toggled row. The anchor holds by key: a range, by Shift+click or by
+    Shift with an arrow, starts at the anchor whether or not its row is realized. Only an anchor that
+    no longer exists is replaced: by the row the cursor leaves for an arrow, by the clicked row for a
+    click.
   - Over `rows`, the mount builds every key's row view whether or not its row is realized, so it
     knows each heading up front: right after every `setExistingKeys` it calls `setPassiveKeys` with
     every heading key, realized or not, and that list replaces the one told before. A backend never

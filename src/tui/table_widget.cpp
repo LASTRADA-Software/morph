@@ -1333,13 +1333,14 @@ void TableImpl::paintMarks(::core::tui::Canvas& canvas, std::vector<DrawnColumn>
 }
 
 // Shift with an arrow moves as the arrow does and, in Multiple mode, selects from the anchor to the new cursor row;
-// without an anchor, the range starts at the row the cursor leaves.
+// without an anchor among the keys a range covers, the range starts at the row the cursor leaves. A windowed table's
+// anchor holds by key whether or not its row is realized.
 EventResult TableImpl::modifiedKey(::core::tui::KeyEvent const& key) {
     bool const upward = matchesChord("Shift+Up", key);
     if (upward || matchesChord("Shift+Down", key)) {
         auto const rows = shownChildren();
         auto const place = cursorPlace(rows);
-        if (!rows.empty() && (!_anchor || rowWith(*_anchor) == nullptr)) {
+        if (!rows.empty() && (!_anchor || !std::ranges::contains(selectableKeys(), *_anchor))) {
             _anchor = keyOf(rows.at(place));
         }
         auto const last = rows.empty() ? std::size_t{0} : rows.size() - 1;
@@ -1683,10 +1684,13 @@ bool TableImpl::choose(WidgetBase const& row, ui::RowClick click) {
         }
         return true;
     }
-    // A user's change drops a requested key still waiting for its row.
+    // A user's change drops a requested key still waiting for its row, and keeps one whose row a windowed table
+    // released: that key still exists.
+    std::unordered_set<ui::Key> const existing{_existingKeys.begin(), _existingKeys.end()};
     std::vector<ui::Key> next;
     for (auto const& selected : _selection) {
-        if (rowWith(selected) != nullptr && std::ranges::find(next, selected) == next.end()) {
+        if ((existing.contains(selected) || rowWith(selected) != nullptr) &&
+            std::ranges::find(next, selected) == next.end()) {
             next.push_back(selected);
         }
     }
