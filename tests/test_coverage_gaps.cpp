@@ -290,7 +290,8 @@ TEST_CASE("morph::backend::SimulatedRemoteBackend: execute error reply is delive
         errored.store(true);
     });
     REQUIRE(morph::testing::pumpOwnerUntil(cb, [&] { return errored.load(); }));
-    REQUIRE(errMsg.contains("remote action failed"));
+    // The action's own text stays on the server; the client reads a reference to it.
+    REQUIRE(errMsg.starts_with("internal error (reference "));
 
     backend.deregisterModel(mid);
 }

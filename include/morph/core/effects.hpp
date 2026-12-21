@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "../util/datetime.hpp"
+#include "detail/client_only_mismatch.hpp"
 #include "detail/result_walker.hpp"
 #include "records.hpp"
 #include "registry.hpp"

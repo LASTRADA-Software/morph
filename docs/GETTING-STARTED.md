@@ -273,8 +273,10 @@ value, failures thrown as the app's own typed error set
 `NotFound`, `ValidationError`, `Conflict`, `Forbidden`, `TooLarge`). Never
 encode a failure as a magic value in a result DTO — morph captures the thrown
 exception as a `std::exception_ptr` and delivers it to the caller's
-`.onError(...)`, and over a socket the `what()` string travels back in the
-error envelope. (`TagModel`, `SharedFeedModel` and `AuthModel` sit beside it,
+`.onError(...)`. Over a socket the `what()` string stays on the server: it is
+logged there under a reference, and the client's error carries only that
+reference (see [security.md, "What an error reply reveals"](spec/security.md#what-an-error-reply-reveals));
+a failure the user should read is an `ActionRefusal`. (`TagModel`, `SharedFeedModel` and `AuthModel` sit beside it,
 in the same shape.)
 
 **A model is single-threaded per instance, and must not know the framework

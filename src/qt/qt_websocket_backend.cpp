@@ -75,6 +75,8 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
         if (_disconnectHandler) {
             _disconnectHandler();
         }
+        // Each execute on the wire may have been applied; only what was never sent is plain DisconnectedError.
+        failSentExecutes();
         // A first connect that is retried keeps the calls held for it: they are sent when an attempt succeeds.
         if (!_shuttingDown && _cfg.reconnectEnabled && !_everConnected && _cfg.retryFirstConnect) {
             auto heldRegistrations = std::exchange(_queuedRegistrations, {});
@@ -102,6 +104,7 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
     _socket.open(_serverUrl);
 }
 
+// NOLINTNEXTLINE(bugprone-exception-escape): settling a sent call's completion reaches a `bad_weak_ptr` throw in the analysis; a failure in teardown has no recovery, so terminating is the outcome.
 QtWebSocketBackend::~QtWebSocketBackend() {  // NOLINT(modernize-use-equals-default)
     _shuttingDown = true;
     _reconnectTimer.stop();
@@ -116,6 +119,7 @@ QtWebSocketBackend::~QtWebSocketBackend() {  // NOLINT(modernize-use-equals-defa
     _socket.abort();
     // Safety net: if the owner did not run cancelPending() first (e.g. backend used
     // outside a Bridge, or destruction during stack unwinding), drain now.
+    failSentExecutes();
     cancelPending(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
     // Drain the event queue so Qt's internal WebSocket state machine fully settles
     // before _socket's QObject destructor runs its own cleanup.
@@ -460,6 +464,17 @@ void QtWebSocketBackend::deregisterModel(::morph::exec::detail::ModelId mid) {
         }
     }
     return comp;
+}
+
+void QtWebSocketBackend::failSentExecutes() {
+    // Taken out before any settle: a settle that re-enters this backend files into an empty table.
+    auto sent = std::exchange(_pending, {});
+    auto const unknown = std::make_exception_ptr(::morph::backend::DisconnectedAfterSendError{});
+    for (auto& [ignoredCallId, pending] : sent) {
+        if (pending.state) {
+            pending.state->setException(unknown);
+        }
+    }
 }
 
 void QtWebSocketBackend::cancelPending(const std::exception_ptr& exc) {

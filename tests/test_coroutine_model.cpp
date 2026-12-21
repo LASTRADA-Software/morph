@@ -1186,7 +1186,8 @@ TEST_CASE("a Task handler behind RemoteServer replies with its result, and its f
     // The action decodes to {} on the server, so x == 0.
     REQUIRE(pumpUntil(exec, [&] { return result.has_value() && !message.empty(); }));
     REQUIRE(*result == 0);
-    REQUIRE(message.contains("handler failed after a suspension"));
+    // The handler's own text stays on the server; the client reads a reference to it.
+    REQUIRE(message.starts_with("internal error (reference "));
     // A synchronous dispatch of a Task handler is refused rather than blocking.
     auto holder = morph::model::detail::ModelFactory::create<CoroModel>();
     REQUIRE_THROWS_AS(dispatcher.dispatch("Coro_Model", "Coro_Double", *holder, "{}"), std::logic_error);

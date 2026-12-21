@@ -272,6 +272,48 @@ TEST_CASE("reactive::Query: error, then success clears it; value survives a refe
     CHECK(detail.value() == std::optional<std::string>{"one"});
 }
 
+// Mutation: Query::issue attaches to the fetcher's Completion without checking it has a state, so an empty one
+// never settles and pending() stays true.
+TEST_CASE("reactive::Query: a fetcher that returns an empty Completion is an error, not a stuck pending()",
+          "[reactive][control]") {
+    Owner owner;
+    Runtime runtime{owner};
+    FakeServer server{owner};
+    Signal<int> selected{runtime, 1};
+    bool empty = false;
+    Detail detail{runtime,
+                  [&](Lookup const& action) {
+                      if (empty) {
+                          return Completion<std::string>{};
+                      }
+                      return server.fetch(action);
+                  },
+                  [&] { return std::optional{Lookup{selected.get()}}; }};
+    REQUIRE(detail.pending());
+    server.resolve(0, "one");
+    owner.runAll();
+    REQUIRE(detail.value() == std::optional<std::string>{"one"});
+
+    // A new key whose fetcher returns nothing to wait on: the request fails, and the value of the old key goes.
+    empty = true;
+    selected.set(2);
+    owner.runAll();
+    CHECK_FALSE(detail.pending());
+    CHECK(morph::reactive::errorMessage(detail.error()) == "a host's call returned an empty Completion");
+    CHECK_FALSE(detail.value().has_value());
+
+    // The next request is sent and delivers.
+    empty = false;
+    detail.refetch();
+    CHECK(server.calls() == 2);
+    CHECK(detail.pending());
+    server.resolve(1, "two");
+    owner.runAll();
+    CHECK_FALSE(detail.pending());
+    CHECK(detail.error() == nullptr);
+    CHECK(detail.value() == std::optional<std::string>{"two"});
+}
+
 // Mutation: rethrow a synchronous fetcher exception from Query::issue instead of recording it.
 TEST_CASE("reactive::Query: a fetcher that throws is an error, not a stuck pending()", "[reactive][control]") {
     Owner owner;

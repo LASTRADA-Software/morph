@@ -152,17 +152,6 @@ struct BenchHarness {
     }
 };
 
-// The table reports its visible range to C++ only when it scrolls, so after a mount or a resize it holds the rows
-// it had; a scroll of one pixel and back realizes what the viewport shows, which is what F2 to F5 measure.
-void reportRange(BenchHarness& harness, QQuickItem& flick) {
-    double const at = flick.property("contentY").toReal();
-    flick.setProperty("contentY", at + 1.0);
-    static_cast<void>(harness.frame());
-    flick.setProperty("contentY", at);
-    static_cast<void>(harness.frame());
-    harness.scene.settle();
-}
-
 // Scrolls @p flick's @p property from its current value by @p step a frame for @p frames frames, timing each.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the step per frame, then the limit, as the cases state them.
 std::vector<double> scrollFrames(BenchHarness& harness, QQuickItem& flick, char const* property, double step,
@@ -253,8 +242,9 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
     REQUIRE(hflick != nullptr);
     REQUIRE(tableItem->property("totalRows").toInt() == 2'000);
     int const realizedAtMount = tableItem->property("realizedCount").toInt();
-    watchdog.step("first range report", seconds{120});
-    reportRange(harness, *flick);
+    // The table reports its range again as its rows' heights settle, so the mount alone fills the viewport.
+    watchdog.step("settle after the mount", seconds{120});
+    harness.scene.settle();
     int const realized = tableItem->property("realizedCount").toInt();
     REQUIRE(realized >= 30);
 
@@ -342,11 +332,10 @@ TEST_CASE("qt quick baseline: F2 to F5 on a rows table of 2,000 x 300", "[.bench
     }
 
     // F5: memory per realized row, from the growth when a taller window realizes more rows.
-    watchdog.step("F5: resize to 1,600 px and report the range", seconds{120});
+    watchdog.step("F5: resize to 1,600 px", seconds{120});
     auto const memoryMounted = bench::processBytes();
     harness.scene.window().resize(1280, 1600);
     harness.scene.settle();
-    reportRange(harness, *flick);
     int const realizedTaller = tableItem->property("realizedCount").toInt();
     auto const memoryTaller = bench::processBytes();
     REQUIRE(realizedTaller > realized);
@@ -409,7 +398,7 @@ TEST_CASE("qt quick windowed: F3 to F5 on a source table of 100,000 x 300", "[.b
     auto* const hflick = tableItem->findChild<QQuickItem*>(QStringLiteral("hflick"));
     REQUIRE(flick != nullptr);
     REQUIRE(hflick != nullptr);
-    reportRange(harness, *flick);
+    harness.scene.settle();
 
     // Windowed both ways.
     int const realized = tableItem->property("realizedCount").toInt();
@@ -489,11 +478,10 @@ TEST_CASE("qt quick windowed: F3 to F5 on a source table of 100,000 x 300", "[.b
     }
 
     // F5: memory per realized row, from the growth when a taller window realizes more rows.
-    watchdog.step("F5: resize to 1,600 px and report the range", seconds{120});
+    watchdog.step("F5: resize to 1,600 px", seconds{120});
     auto const memoryMounted = bench::processBytes();
     harness.scene.window().resize(1280, 1600);
     harness.scene.settle();
-    reportRange(harness, *flick);
     int const realizedTaller = tableItem->property("realizedCount").toInt();
     auto const memoryTaller = bench::processBytes();
     REQUIRE(realizedTaller > realized);

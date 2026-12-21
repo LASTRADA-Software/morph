@@ -9,7 +9,9 @@
 #include <core/async/StopToken.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <expected>
+#include <format>
 #include <functional>
 #include <iterator>
 #include <latch>
@@ -258,8 +260,9 @@ public:
     /// Runs on the server strand, so it must not block. The server has already
     /// stamped the verified principal onto `request.session` (the client's
     /// claim is never seen here); authorising the request is the service's,
-    /// through @p authorizer. A throw becomes an `err` reply carrying its
-    /// message.
+    /// through @p authorizer. A throw becomes an `err` reply whose text is
+    /// redacted as `ServerConfig::errorText` says; a refusal the client should
+    /// read is returned as an `err` reply, not thrown.
     /// @param request    The decoded envelope.
     /// @param authorizer The server's authoriser.
     /// @return The encoded reply envelope (`wire::encode`), addressed to
@@ -388,6 +391,21 @@ struct ServerConfig {
     /// A table's computed views (its sort and filter over one snapshot) are kept and read by every page, keyed
     /// fetch and watcher of the same sort and filter, until the rows or an order level change.
     ::morph::table::ViewCacheOptions views;
+
+    /// @brief The text of the `err` reply sent for an exception the framework did not raise itself: one thrown by a
+    ///        model, an authoriser, a model's constructor or an envelope service.
+    ///
+    /// Such a text is written for whoever reads the server's log, and may name a table, a path or an internal id,
+    /// so it never crosses to the client as it is. The server logs it in full under a fresh reference, then calls
+    /// this with the exception and that reference, and sends what it returns. Empty: `internal error (reference
+    /// <reference>)`, or `action executed but was not recorded (reference <reference>)` for an
+    /// `ActionRecordingError`. An `ActionRefusal`, and the framework's own errors about the request
+    /// (`morph::model::detail::RequestError`, `ParseError`, `ValidationError`), keep their text and are not passed
+    /// here.
+    ///
+    /// Runs on the thread that caught the exception, the server strand or a model's strand, so it must not block.
+    /// A throw out of it is logged, and the default text is sent instead.
+    std::function<std::string(std::exception const& error, std::string_view reference)> errorText;
 };
 
 /// @brief Server-side message handler that owns model instances and dispatches actions.
@@ -578,6 +596,7 @@ public:
     /// Closing waits for a task still running on another thread and returns at once from inside the server's own last
     /// task.
     ~RemoteServer() {
+        _executeTimeouts.reset();
         _strandTimer.reset();
         _strand.seal();
         _strand.close();
@@ -638,8 +657,8 @@ public:
             auto const callId = env.callId;
             try {
                 self->dispatchExecute(std::move(env), reply, 0, std::move(origin));
-            } catch (const std::exception& exc) {
-                reply(::morph::wire::encode(::morph::wire::makeErr(exc.what(), callId)));
+            } catch (...) {
+                reply(::morph::wire::encode(self->failureReply(std::current_exception(), callId)));
             }
         });
     }
@@ -933,11 +952,6 @@ public:
         ::morph::effects::Changes changes;
         ::morph::effects::detail::addRecordChange(changes, name, std::move(keys));
         ::morph::effects::detail::addDerivedChanges(resolved, name, changes);
-        for (auto& change : changes.records) {
-            if (change.keys && change.keys->size() > ::morph::effects::kMaxChangeKeys) {
-                change.keys.reset();
-            }
-        }
         _strand.postTask([self = shared_from_this(), changes = std::move(changes)]() mutable {
             self->fanOutEvents(std::move(changes), 0, std::string_view{});
         });
@@ -1092,6 +1106,32 @@ public:
         return std::move(settleable.first);
     }
 
+    /// @brief Ends the server's timer threads: what a host calls before it drops the server and destroys the pool.
+    ///
+    /// Waits for a timer callback still running, drops every timer still pending, and arms none afterwards, so once
+    /// this returns no thread outside the worker pool calls the pool's `post()` for this server. Without it, a task
+    /// holding the server can be queued on the server strand behind a timer's post that is still in progress, and the
+    /// pool can be destroyed under that post (see `docs/spec/core/backend.md`, "Lifetime & ownership").
+    ///
+    /// From then on no timer fires: an execute still running gets no `timeout` reply, a `drainedWithin()` deadline
+    /// does not elapse, a coalescing window does not close and a reported instant is not rechecked. Everything else
+    /// the server does is unchanged. Idempotent; callable from any thread.
+    void stopTimers() {
+        ::morph::async::detail::TimeoutScheduler* held = nullptr;
+        {
+            std::scoped_lock const lock{_timerMutex};
+            _timersStopped = true;
+            held = _strandTimer.get();
+        }
+        // Outside the lock, so the server strand arming a timer never waits for a running callback.
+        if (_executeTimeouts) {
+            _executeTimeouts->stop();
+        }
+        if (held != nullptr) {
+            held->stop();
+        }
+    }
+
 private:
     /// A settleable `bool` completion, held by a drain waiter.
     using DrainPromise = std::shared_ptr<::morph::async::Completion<bool>::Promise>;
@@ -1198,14 +1238,14 @@ private:
         }
     }
 
-    /// @brief Posts @p work to the server strand from a `_strandTimer` callback, without taking a reference to the
-    ///        server on the timer thread.
+    /// @brief Posts @p work to the server strand from a timer callback (`_strandTimer`'s or `_executeTimeouts`'),
+    ///        without taking a reference to the server on the timer thread.
     ///
-    /// A reference taken there would outlive a host's drop of its own: the host would destroy the worker pool, as the
-    /// lifetime rule lets it, while the timer thread still posts to it. Without one, the host's last reference is the
-    /// last, its drop runs `~RemoteServer`, and that ends `_strandTimer` first, waiting for a callback still running,
-    /// so the server is whole for as long as a callback runs. The task takes the server when it runs; one still
-    /// queued when the server goes is dropped by the strand's close.
+    /// A reference taken there would keep the server past a host's drop of its own while the timer thread still posts
+    /// to the pool. Without one, `this` stays valid while a callback runs, because `stopTimers()` and `~RemoteServer`
+    /// both wait for a running callback. The post itself may still be in progress when the host drops the server;
+    /// `stopTimers()`, which a host calls first, is what waits for it. The task takes the server when it runs; one
+    /// still queued when the server goes is dropped by the strand's close.
     /// @tparam Work Callable `void(RemoteServer&)`, run on the server strand.
     /// @param weak The server, held weakly.
     /// @param work What to run.
@@ -1216,6 +1256,76 @@ private:
                 work(*self);
             }
         });
+    }
+
+    /// @brief The scheduler for drain deadlines, coalescing windows and clock rechecks, made by the first that needs
+    ///        one; a stopped one once `stopTimers()` has run, so nothing it is given fires.
+    ///
+    /// Made under `_timerMutex`, which `stopTimers()` reads it under from another thread. On the server strand.
+    /// @return It.
+    [[nodiscard]] ::morph::async::detail::TimeoutScheduler& strandTimer() {
+        std::scoped_lock const lock{_timerMutex};
+        if (!_strandTimer) {
+            _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
+            if (_timersStopped) {
+                _strandTimer->stop();
+            }
+        }
+        return *_strandTimer;
+    }
+
+    /// @brief The `err` envelope that answers @p callId for @p error.
+    ///
+    /// An `ActionRefusal` carries its code and arguments, and the framework's own errors about the request keep
+    /// their text. Any other exception is redacted (`redactedText`); one that is not a `std::exception` answers
+    /// `unknown exception`. Callable from the server strand and from model strands.
+    /// @param error  What was thrown; never null.
+    /// @param callId The call the reply answers.
+    /// @return The reply envelope.
+    [[nodiscard]] ::morph::wire::Envelope failureReply(std::exception_ptr const& error, std::uint64_t callId) {
+        try {
+            std::rethrow_exception(error);
+        } catch (::morph::model::ActionRefusal const& refusal) {
+            // The code and arguments travel beside the message, so the client words the refusal itself.
+            return ::morph::wire::makeRefusalErr(refusal, callId);
+        } catch (::morph::model::detail::RequestError const& exc) {
+            return ::morph::wire::makeErr(exc.what(), callId);
+        } catch (::morph::model::detail::ParseError const& exc) {
+            return ::morph::wire::makeErr(exc.what(), callId);
+        } catch (::morph::model::ValidationError const& exc) {
+            return ::morph::wire::makeErr(exc.what(), callId);
+        } catch (std::exception const& exc) {
+            return ::morph::wire::makeErr(redactedText(exc), callId);
+        } catch (...) {
+            return ::morph::wire::makeErr("unknown exception", callId);
+        }
+    }
+
+    /// @brief The text sent to the client for @p error, an exception the framework did not raise itself.
+    ///
+    /// Logs the full text under a fresh reference first, so the reference a client reports finds it. Then asks
+    /// `ServerConfig::errorText`, and falls back to the default text when there is none or it throws.
+    /// @param error The exception.
+    /// @return The text, which never holds `error.what()` unless the host's `errorText` put it there.
+    [[nodiscard]] std::string redactedText(std::exception const& error) {
+        std::string const reference =
+            std::format("{:016x}", _errorReferences.permute(_errorCount.fetch_add(1, std::memory_order_relaxed) + 1));
+        ::morph::log::logError("[RemoteServer] error reference {}: {}", reference, error.what());
+        if (_config.errorText) {
+            try {
+                return _config.errorText(error, reference);
+            } catch (std::exception const& thrown) {
+                ::morph::log::logError("[RemoteServer] errorText threw for reference {}: {}", reference,
+                                       thrown.what());
+            } catch (...) {
+                ::morph::log::logError("[RemoteServer] errorText threw for reference {}", reference);
+            }
+        }
+        // An action that ran but whose journal append failed must not read as one that did not run: a retry would
+        // run it twice.
+        bool const unrecorded = dynamic_cast<::morph::model::ActionRecordingError const*>(&error) != nullptr;
+        return std::format("{} (reference {})", unrecorded ? "action executed but was not recorded" : "internal error",
+                           reference);
     }
 
     /// @brief Runs reporter @p index on a fresh instance of its model and takes its answer back to the strand.
@@ -1286,11 +1396,8 @@ private:
             fireTimeFact(index);
             return;
         }
-        if (!_strandTimer) {
-            _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
-        }
         std::uint64_t const wake = ++fact.wake;
-        fact.timer = _strandTimer->schedule(
+        fact.timer = strandTimer().schedule(
             std::min(remaining, _config.clockRecheck), [this, weak = weak_from_this(), index, wake] {
                 postFromTimer(weak, [index, wake](RemoteServer& self) { self.timeFactWoke(index, wake); });
             });
@@ -1669,13 +1776,10 @@ private:
         if (outbox.window != 0) {
             return;
         }
-        if (!_strandTimer) {
-            _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
-        }
         std::uint64_t const window = ++_nextWindow;
         outbox.window = window;
         outbox.windowTimer =
-            _strandTimer->schedule(_config.coalesceWindow, [this, weak = weak_from_this(), cid, window] {
+            strandTimer().schedule(_config.coalesceWindow, [this, weak = weak_from_this(), cid, window] {
                 postFromTimer(weak, [cid, window](RemoteServer& self) { self.closeWindow(cid, window); });
             });
     }
@@ -1986,11 +2090,8 @@ private:
             return;
         }
         std::uint64_t const waiterId = ++_nextDrainWaiter;
-        if (!_strandTimer) {
-            _strandTimer = std::make_unique<::morph::async::detail::TimeoutScheduler>();
-        }
         // The expiry is posted back, since the waiters are strand state and the timer fires on its I/O loop.
-        auto const handle = _strandTimer->schedule(deadline, [this, weak = weak_from_this(), waiterId] {
+        auto const handle = strandTimer().schedule(deadline, [this, weak = weak_from_this(), waiterId] {
             postFromTimer(weak, [waiterId](RemoteServer& self) { self.expireDrainWaiter(waiterId); });
         });
         _drainWaiters.push_back(DrainWaiter{.id = waiterId, .promise = promise, .timer = handle});
@@ -2524,7 +2625,7 @@ private:
                 MORPH_ZONE_TEXT(env.typeId);
                 ::morph::observe::detail::emitMetric(::morph::observe::Metric::registerCount, 1.0);
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("register requires a typeId");
+                    throw ::morph::model::detail::RequestError("register requires a typeId");
                 }
                 LimitPolicy const& limits = _config.limits;
                 // Cheap early rejection, so a server already at its cap does not
@@ -2598,7 +2699,7 @@ private:
                 reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, {}, mid.v)));
             } else if (env.kind == "attach") {
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("attach requires a typeId");
+                    throw ::morph::model::detail::RequestError("attach requires a typeId");
                 }
                 stampVerifiedPrincipal(env, cid);
                 if (!_authorizer->authorizeRegister(env.session, env.typeId)) {
@@ -2609,7 +2710,7 @@ private:
                 acquireSharedInstance(env, reply, cid, ::morph::exec::detail::ModelId{env.modelId});
             } else if (env.kind == "assign") {
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("assign requires a typeId");
+                    throw ::morph::model::detail::RequestError("assign requires a typeId");
                 }
                 // Mirrors "attach"'s gate: filing an instance into the shared
                 // directory -- whether by creating it (register) or by
@@ -2662,7 +2763,7 @@ private:
                 reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, {}, env.modelId)));
             } else if (env.kind == "instances") {
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("instances requires a typeId");
+                    throw ::morph::model::detail::RequestError("instances requires a typeId");
                 }
                 stampVerifiedPrincipal(env, cid);
                 // Enumeration is a read channel over the directory: gate it with
@@ -2677,7 +2778,7 @@ private:
                 handleInstances(env, reply);
             } else if (env.kind == "schemas") {
                 if (env.typeId.empty()) {
-                    throw std::runtime_error("schemas requires a typeId");
+                    throw ::morph::model::detail::RequestError("schemas requires a typeId");
                 }
                 stampVerifiedPrincipal(env, cid);
                 // Gated exactly like `instances`, and for the same reason: a
@@ -2774,14 +2875,14 @@ private:
             } else {
                 reply(::morph::wire::encode(::morph::wire::makeErr("unknown envelope kind: " + env.kind, env.callId)));
             }
-        } catch (const std::exception& exc) {
+        } catch (...) {
             // Any throw from the branches above — including one out of
             // `dispatchExecute`'s `authorize`/`authenticate`/`authorizeInstance`/
             // `missingRequiredFields` steps, all reachable, non-`noexcept` code
             // — becomes this call's `err` reply. Nothing is held across it: a
             // later execute for the same model is simply the next task on this
             // strand.
-            reply(::morph::wire::encode(::morph::wire::makeErr(exc.what(), env.callId)));
+            reply(::morph::wire::encode(failureReply(std::current_exception(), env.callId)));
         }
     }
 
@@ -2932,11 +3033,21 @@ private:
             // `TimeoutScheduler::cancel` stops a callback that has not started
             // but returns without waiting for one that already has. A timeout
             // callback already mid-flight when the dispatch finishes therefore
-            // still calls `complete`, and `complete`'s reply-exactly-once flag
+            // still answers through the same once-flag as `complete`, which
             // drops it rather than double-answering the call.
-            timeoutHandle =
-                _executeTimeouts->schedule(limits.executeTimeout, [complete, callId, stopSource]() mutable {
-                    complete(::morph::wire::encode(::morph::wire::makeErr("timeout", callId)));
+            //
+            // It holds the server weakly, as every other timer does: a reference
+            // on the timeout thread would let a host's drop return with the
+            // server alive and the pool destroyed while this posts to it.
+            // `this` stays valid while it runs, because `~RemoteServer` ends
+            // `_executeTimeouts` first, waiting for a callback still running.
+            timeoutHandle = _executeTimeouts->schedule(
+                limits.executeTimeout,
+                [this, weak = weak_from_this(), finished, replySlot, tag, callId, stopSource]() mutable {
+                    if (!finished->test_and_set()) {
+                        postFromTimer(weak, [tag](RemoteServer& server) { server.callFinished(tag); });
+                        (*replySlot)(::morph::wire::encode(::morph::wire::makeErr("timeout", callId)));
+                    }
                     stopSource->request_stop();
                 });
         }
@@ -3164,19 +3275,7 @@ private:
             run.complete(::morph::wire::encode(::morph::wire::makeOk(run.env.callId, std::move(result))));
         } else {
             ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeErrors, 1.0, tags);
-            ::morph::wire::Envelope failure = ::morph::wire::makeErr("unknown exception", run.env.callId);
-            try {
-                std::rethrow_exception(error);
-            } catch (const ::morph::model::ActionRefusal& refusal) {
-                // The code and arguments travel beside the message, so the client words the refusal itself.
-                failure = ::morph::wire::makeRefusalErr(refusal, run.env.callId);
-            } catch (const std::exception& exc) {
-                failure = ::morph::wire::makeErr(exc.what(), run.env.callId);
-            } catch (...) {  // NOLINT(bugprone-empty-catch): the message stays "unknown exception"
-                // Keeps "unknown exception": the reply still goes out, so the
-                // caller's completion does not wait for its deadline.
-            }
-            run.complete(::morph::wire::encode(failure));
+            run.complete(::morph::wire::encode(self.failureReply(error, run.env.callId)));
         }
         run.holder->actionGate().leave();
     }
@@ -3195,9 +3294,10 @@ private:
     // without a lock because nothing writes it afterwards.
     ServerConfig const _config;
     // Arms `LimitPolicy::executeTimeout`; present only when one is configured.
-    // Fixed at construction, so a model strand's finish can cancel through it
-    // without a lock.
-    std::unique_ptr<::morph::async::detail::TimeoutScheduler> const _executeTimeouts;
+    // Set at construction and reset only by the destructor, which runs once no
+    // run holds the server, so a model strand's finish can cancel through it
+    // without a lock. Its callbacks hold the server weakly; see `postFromTimer`.
+    std::unique_ptr<::morph::async::detail::TimeoutScheduler> _executeTimeouts;
     // The server's one view cache, made from `ServerConfig::views`. Its type stays incomplete here.
     // The owner of a `resolve`'s completion: shared, so the work queued on `tableWork` keeps it alive.
     std::shared_ptr<::morph::exec::OwnerStrand> const _settle;
@@ -3205,6 +3305,11 @@ private:
     // What a table's action reads during a dispatch: `tableWork`, or the worker pool, the view cache, and the owner of
     // a `resolve`'s completion. Fixed at construction.
     ::morph::table::TableRuntime const _tableRuntime;
+    // Turns a count into the reference a redacted error reply carries: unique per server, and not guessable from
+    // another reference. Fixed at construction; `permute` reads it from any thread.
+    detail::OpaqueIdGenerator const _errorReferences;
+    // References handed out so far. Atomic: the server strand and model strands draw from it at once.
+    std::atomic<std::uint64_t> _errorCount{0};
 
     // ── Server-strand state: touched only in the server strand's tasks ──────
     // Every live instance, private and shared alike, plus the shared-instance
@@ -3290,9 +3395,14 @@ private:
     };
     std::vector<DrainWaiter> _drainWaiters;
     std::uint64_t _nextDrainWaiter{0};
-    // Arms drain deadlines, coalescing windows and clock rechecks; created by the first that needs one. Its callbacks
-    // only post back to the strand, through postFromTimer, and the destructor ends it first.
+    // Arms drain deadlines, coalescing windows and clock rechecks; created by the first that needs one, through
+    // `strandTimer()`. Its callbacks only post back to the strand, through postFromTimer, and `stopTimers()` and the
+    // destructor end it. Written on the strand under `_timerMutex`, which `stopTimers()` reads it under.
     std::unique_ptr<::morph::async::detail::TimeoutScheduler> _strandTimer;
+    // Guards the creation of `_strandTimer` and `_timersStopped` against `stopTimers()` on another thread.
+    std::mutex _timerMutex;
+    // Set by `stopTimers()` and never cleared: a `_strandTimer` made afterwards is made stopped.
+    bool _timersStopped{false};
     // Numbers each coalescing window, so a window's late close cannot send a
     // queue a later window holds.
     std::uint64_t _nextWindow{0};

@@ -33,11 +33,14 @@
 #include "lims/billing/db/billing_store.hpp"
 #include "lims/ledger/core/balance.hpp"
 #include "testkit/backend_rig.hpp"
+#include "testkit/server_log.hpp"
 
 using lims::PostingMode;
 using lims::test::ScopedPrincipal;
 using morph::ladder::ScopedClockOverride;
+using morph::ladder::testkit::failureOf;
 using morph::ladder::testkit::ServerConnection;
+using morph::ladder::testkit::ServerLog;
 using morph::math::DecimalPlaces;
 using morph::math::Denominator;
 using morph::math::Numerator;
@@ -219,7 +222,9 @@ TEST_CASE(
     auto const invoice = lims::test::approvedInvoice();
     FaultHookGuard const guard;
     failAt(point);
-    CHECK_THROWS_WITH(posting.post(invoice), Catch::Matchers::ContainsSubstring("server stopped"));
+    // The clerk reads a reference to the failure; the server's log holds its text under that reference.
+    ServerLog const serverLog;
+    CHECK(serverLog.redacted(failureOf([&] { return posting.post(invoice); }), "server stopped"));
 
     // The partial state: the ledger holds the entry, billing does not hold the posting.
     REQUIRE(entries().size() == 1U);
@@ -250,7 +255,8 @@ TEST_CASE("Hypothesis 1: in one shared transaction, a failure between the halves
     auto const invoice = lims::test::approvedInvoice();
     FaultHookGuard const guard;
     failAt(point);
-    CHECK_THROWS_WITH(posting.post(invoice), Catch::Matchers::ContainsSubstring("server stopped"));
+    ServerLog const serverLog;
+    CHECK(serverLog.redacted(failureOf([&] { return posting.post(invoice); }), "server stopped"));
     CHECK(entries().empty());
     CHECK(current(invoice).state == lims::InvoiceState::Approved);
     CHECK(current(invoice).number.empty());
@@ -278,14 +284,21 @@ TEST_CASE("Hypothesis 1: what the shared transaction gives up of the ledger's ac
 
     // Authorization, first. With no role anywhere the edge's role table refuses before the ledger's rule can run; with
     // the role at another company only, the edge lets the posting through and the ledger's rule at this company
-    // refuses it. The refusals cross the dispatch as messages, not types, so each is matched by what it says.
+    // refuses it. The ledger's rule is a refusal and reaches the clerk with its text. The edge's refusal answers the
+    // server's own call, not the clerk's, so the clerk reads a reference and the server's log holds the text.
     for (auto const& [role, refusal] :
          {std::pair{lims::test::PostingRole::Withheld, std::string_view{"unauthorized"}},
           std::pair{lims::test::PostingRole::ElsewhereOnly, std::string_view{"does not hold the service role"}}}) {
         lims::test::PostingRig withheld{mode, role};
         auto const invoice = lims::test::approvedInvoice(role == lims::test::PostingRole::Withheld ? "WW-1" : "WW-3");
         if (dispatched) {
-            CHECK_THROWS_WITH(withheld.post(invoice), Catch::Matchers::ContainsSubstring(std::string{refusal}));
+            ServerLog const serverLog;
+            auto const failure = failureOf([&] { return withheld.post(invoice); });
+            if (role == lims::test::PostingRole::Withheld) {
+                CHECK(serverLog.redacted(failure, refusal));
+            } else {
+                CHECK_THAT(failure, Catch::Matchers::ContainsSubstring(std::string{refusal}));
+            }
             CHECK(entries().empty());
         } else {
             CHECK(withheld.post(invoice).state == lims::InvoiceState::Posted);
@@ -369,7 +382,8 @@ TEST_CASE("invoice posting: a retry converges on the recorded entry after the bi
     {
         FaultHookGuard const guard;
         failAt("post.afterLedger");
-        CHECK_THROWS_WITH(posting.post(invoice), Catch::Matchers::ContainsSubstring("server stopped"));
+        ServerLog const serverLog;
+        CHECK(serverLog.redacted(failureOf([&] { return posting.post(invoice); }), "server stopped"));
     }
     REQUIRE(entries().size() == 1U);
     auto const recorded = entries().at(0);
@@ -634,7 +648,9 @@ TEST_CASE("invoice posting: a busy database is a Conflict that says what was kep
     }
     SECTION("another failure") {
         lims::test::FailingStatements const failing{"billing_number_series", "INSERT", "injected: disk full"};
-        CHECK_THROWS_WITH(posting.post(invoice), Catch::Matchers::ContainsSubstring("injected: disk full"));
+        // Not a refusal: the clerk reads a reference, and the server's log holds the database's own text under it.
+        ServerLog const serverLog;
+        CHECK(serverLog.redacted(failureOf([&] { return posting.post(invoice); }), "injected: disk full"));
         CHECK(current(invoice).state == lims::InvoiceState::Approved);
     }
     CHECK(entries().size() == (dispatched ? 1U : 0U));

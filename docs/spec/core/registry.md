@@ -393,9 +393,10 @@ special-casing: `LocalBackend` settles the call's sink with it on the strand
 (`backend.hpp`), so the `Completion`'s `onError` receives the concrete type
 intact; `RemoteServer::dispatchExecute`'s strand `catch (const
 std::exception&)` (`remote.hpp`) turns it into an ordinary `err` reply carrying
-`exc.what()` and the `callId` — the client's `Completion` resolves through
-`onError` with a generic `std::runtime_error` carrying that message (the
-concrete type does not cross the wire).
+`exc.what()` (the framework's own text, so it is not redacted) and the
+`callId` — the client's `Completion` resolves through `onError` with a generic
+`std::runtime_error` carrying that message (the concrete type does not cross
+the wire).
 
 Actions with no validator are unaffected on both paths: `ActionValidator<A>::ready`
 defaults to `true` when neither a `bool validate() const` member nor a
@@ -1362,7 +1363,7 @@ OS-specific API) — dependencies a client target may have no link path for at
 all (a browser/WASM build in particular), and will never call regardless.
 
 Defining `MORPH_CLIENT_ONLY` (via the CMake option of the same name, which
-adds it to the `morph` target's `INTERFACE` compile definitions) suppresses
+adds it to the `morph` target's `PUBLIC` compile definitions) suppresses
 both. `BRIDGE_REGISTER_MODEL`/`BRIDGE_REGISTER_ACTION` still specialise
 `ModelTraits<M>`/`ActionTraits<A>` (type-ids, JSON codecs) as in any build —
 only the two registrar bodies above disappear.
@@ -1403,13 +1404,26 @@ references no model code, so linking is not the reason: the slots are facts a
 process that hosts models serves, and a pure client takes them from the
 server's catalog.
 
-**Must be carried on the `morph` target's `INTERFACE`, never per-consumer.**
-The macro changes which registrars a model header emits; two translation
-units disagreeing about it — one linking `registerModelOnce`'s closure, the
-other not — would be an ODR violation (the closures wouldn't even have the
-same instantiated members). The `MORPH_CLIENT_ONLY` CMake option sets it via
-`target_compile_definitions(morph INTERFACE MORPH_CLIENT_ONLY)`, so every
-consumer of the `morph::morph` target sees the identical definition.
+**Every translation unit of a program must agree on it: it is defined for all
+of them or for none.** The macro changes the bodies of inline functions and
+templates in `registry.hpp`, `bridge.hpp`, `effects.hpp`, `records.hpp` and
+`forms/forms.hpp`; two translation units disagreeing about it — one linking
+`registerModelOnce`'s closure, the other not — hold two definitions of the
+same inline entities, an ODR violation the linker resolves by keeping one of
+them silently. The `MORPH_CLIENT_ONLY` CMake option sets it via
+`target_compile_definitions(morph PUBLIC MORPH_CLIENT_ONLY)`, so the library's
+own sources and every consumer of the `morph::morph` target see the identical
+definition. A build that does not use morph's CMake package must define it for
+all of its translation units or for none.
+
+MSVC and clang-cl turn a mismatch into a link error: every header above
+includes `core/detail/client_only_mismatch.hpp`, which emits
+`#pragma detect_mismatch("morph_client_only", "0" | "1")`, so the linker
+refuses a program whose objects disagree (`LNK2038`, "mismatch detected for
+'morph_client_only'"). Measured by the ctest case
+`morph_client_only_mismatch_is_refused_at_link`, which builds a two-unit
+program, one unit with the macro, and passes only on that message. GCC and
+Clang have no equivalent, and a mismatch there is undetected.
 
 **Must never be defined for a process that hosts models.** A server, or any
 `Bridge` running `LocalBackend`, would silently register nothing:

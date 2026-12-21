@@ -12,8 +12,10 @@
 //     registry the sink holds, never the destroyed Bridge.
 //   - A Bridge constructed with no backend tolerates setDefaultSession.
 
+#include <array>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <core/async/StopToken.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -469,6 +471,105 @@ TEST_CASE("Bridge: hasSubscribers is not read once the bridge is destroyed (guar
     REQUIRE(munmap(region, pageSize) == 0);
 }
 #endif  // !defined(_WIN32)
+
+// ── A call on a handler that outlived its bridge ────────────────────────────
+//
+// The bridge is built in storage the test owns, destroyed in place, and the storage is then overwritten, so a call
+// that reached the destroyed bridge would read garbage rather than a bridge that still looks whole.
+
+namespace {
+
+/// Storage for one `Bridge` the test destroys in place and then overwrites.
+struct BridgeStorage {
+    alignas(morph::bridge::Bridge) std::array<std::byte, sizeof(morph::bridge::Bridge)> bytes{};
+
+    morph::bridge::Bridge& build(morph::exec::IExecutor& owner) {
+        return *::new (static_cast<void*>(bytes.data()))
+            morph::bridge::Bridge(std::make_unique<DeferredResultBackend>(), owner);
+    }
+
+    void destroyAndPoison(morph::bridge::Bridge& bridge) {
+        bridge.~Bridge();
+        bytes.fill(std::byte{0xA5});
+    }
+};
+
+/// Whether @p error holds a `BridgeDestroyedError`.
+bool isBridgeDestroyed(std::exception_ptr const& error) {
+    try {
+        std::rethrow_exception(error);
+    } catch (morph::backend::BridgeDestroyedError const&) {
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+}  // namespace
+
+// Mutation: drop the liveness check at the top of `BridgeHandler::execute`.
+TEST_CASE("a call on a handler whose bridge is gone is rejected with BridgeDestroyedError",
+          "[bridge][lifetime][handler]") {
+    morph::testing::InlineExecutor owner;
+    morph::testing::InlineExecutor cbExec;
+    BridgeStorage storage;
+    auto& bridge = storage.build(owner);
+    morph::bridge::BridgeHandler<DeferredModel> handler{bridge, &cbExec};
+    REQUIRE(handler.isBound());
+    storage.destroyAndPoison(bridge);
+
+    std::exception_ptr plain;
+    std::exception_ptr stoppable;
+    bool resolved = false;
+    handler.execute(DeferredAction{})
+        .then([&resolved](int /*value*/) { resolved = true; })
+        .onError([&plain](std::exception_ptr const& error) { plain = error; });
+    core::async::StopSource const stop;
+    handler.execute(DeferredAction{}, stop.get_token())
+        .then([&resolved](int /*value*/) { resolved = true; })
+        .onError([&stoppable](std::exception_ptr const& error) { stoppable = error; });
+
+    CHECK_FALSE(resolved);
+    REQUIRE(plain);
+    CHECK(isBridgeDestroyed(plain));
+    REQUIRE(stoppable);
+    CHECK(isBridgeDestroyed(stoppable));
+}
+
+// Mutation: drop the liveness check at the top of `RawHandler::execute`.
+TEST_CASE("a call on a raw handler whose bridge is gone is rejected with BridgeDestroyedError",
+          "[bridge][lifetime][handler]") {
+    morph::testing::InlineExecutor owner;
+    morph::testing::InlineExecutor cbExec;
+    BridgeStorage storage;
+    auto& bridge = storage.build(owner);
+    morph::bridge::RawHandler handler{bridge, &cbExec, "BL_DeferredModel"};
+    REQUIRE(handler.isBound());
+    storage.destroyAndPoison(bridge);
+
+    std::exception_ptr plain;
+    std::exception_ptr stoppable;
+    bool resolved = false;
+    handler.execute("BL_DeferredAction", "{}")
+        .then([&resolved](std::string const& /*value*/) { resolved = true; })
+        .onError([&plain](std::exception_ptr const& error) { plain = error; });
+    core::async::StopSource const stop;
+    handler.execute("BL_DeferredAction", "{}", stop.get_token())
+        .then([&resolved](std::string const& /*value*/) { resolved = true; })
+        .onError([&stoppable](std::exception_ptr const& error) { stoppable = error; });
+    std::exception_ptr keyed;
+    handler.executeOn("k1", "BL_DeferredAction", "{}")
+        .then([&resolved](std::string const& /*value*/) { resolved = true; })
+        .onError([&keyed](std::exception_ptr const& error) { keyed = error; });
+
+    CHECK_FALSE(resolved);
+    REQUIRE(plain);
+    CHECK(isBridgeDestroyed(plain));
+    REQUIRE(stoppable);
+    CHECK(isBridgeDestroyed(stoppable));
+    REQUIRE(keyed);
+    CHECK(isBridgeDestroyed(keyed));
+}
 
 // ── A bridge always has a backend ───────────────────────────────────────────
 //

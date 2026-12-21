@@ -3,11 +3,13 @@
 #pragma once
 #include <algorithm>
 #include <glaze/glaze.hpp>
+#include <iterator>
 #include <morph/util/json_write.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <typeindex>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -105,9 +107,53 @@ inline void collectKeysAtPath(ResultJson const& value, std::string_view path, st
     }
 }
 
+/// @brief Drops the repeats from @p keys, in place, keeping each key's first occurrence and their order.
+///
+/// Linear in the keys: past a short list, each is looked up once in a set of the ones kept. A short list, the common
+/// case of a change naming one row, is scanned instead, which allocates nothing. It stops once more than
+/// `kMaxChangeKeys` distinct keys are found, since such a list is reported as the whole type and the rest need not be
+/// looked at.
+/// @param keys The keys, as raw JSON.
+/// @return Whether at most `kMaxChangeKeys` distinct keys remain; when false, @p keys is left partly filtered.
+[[nodiscard]] inline bool dropRepeatedKeys(std::vector<glz::raw_json>& keys) {
+    // Up to this many keys, scanning the kept ones costs less than a set's allocations.
+    constexpr std::size_t kScanLimit = 16;
+    bool const useSet = keys.size() > kScanLimit;
+    std::unordered_set<std::string_view> seen;
+    if (useSet) {
+        seen.reserve(std::min(keys.size(), kMaxChangeKeys + 1));
+    }
+    auto kept = keys.begin();
+    std::size_t distinct = 0;
+    for (auto key = keys.begin(); key != keys.end(); ++key) {
+        bool const repeated =
+            useSet ? seen.contains(key->str)
+                   : std::any_of(keys.begin(), kept, [&](glz::raw_json const& have) { return have.str == key->str; });
+        if (repeated) {
+            continue;
+        }
+        if (distinct == kMaxChangeKeys) {
+            return false;
+        }
+        if (kept != key) {
+            *kept = std::move(*key);
+        }
+        if (useSet) {
+            // The view is taken of the key in its kept place, which nothing writes again: a short string's characters
+            // live inside the string object, so a view of the one moved from would dangle.
+            seen.insert(kept->str);
+        }
+        ++kept;
+        ++distinct;
+    }
+    keys.erase(kept, keys.end());
+    return true;
+}
+
 /// @brief Adds a change for a record, merging with one already there.
 ///
-/// A whole-type change absorbs keys, and keys are not repeated.
+/// A whole-type change absorbs keys, keys are not repeated, and a record left with more than `kMaxChangeKeys` keys is
+/// reported as the whole type: it over-notifies, never misses.
 /// @param changes The changes so far.
 /// @param record The record's wire name.
 /// @param keys The changed keys, or `nullopt` for the whole type.
@@ -115,20 +161,9 @@ inline void addRecordChange(Changes& changes, std::string const& record,
                             std::optional<std::vector<glz::raw_json>> keys) {
     auto entry = std::ranges::find(changes.records, record, &RecordChange::record);
     if (entry == changes.records.end()) {
-        // The first change drops its repeats as a later one's merge does, in place and keeping each key's first
-        // occurrence, so the list it arrived in is filed as it is rather than copied into a new one.
-        if (keys) {
-            auto kept = keys->begin();
-            for (auto key = keys->begin(); key != keys->end(); ++key) {
-                auto const same = [&](glz::raw_json const& have) { return have.str == key->str; };
-                if (std::none_of(keys->begin(), kept, same)) {
-                    if (kept != key) {
-                        *kept = std::move(*key);
-                    }
-                    ++kept;
-                }
-            }
-            keys->erase(kept, keys->end());
+        // The list it arrived in is filed as it is rather than copied into a new one.
+        if (keys && !dropRepeatedKeys(*keys)) {
+            keys.reset();
         }
         changes.records.push_back(RecordChange{.record = record, .keys = std::move(keys)});
         return;
@@ -140,11 +175,10 @@ inline void addRecordChange(Changes& changes, std::string const& record,
     if (!entry->keys) {
         return;
     }
-    for (auto& key : *keys) {
-        auto const same = [&](glz::raw_json const& have) { return have.str == key.str; };
-        if (std::ranges::none_of(*entry->keys, same)) {
-            entry->keys->push_back(std::move(key));
-        }
+    entry->keys->insert(entry->keys->end(), std::make_move_iterator(keys->begin()),
+                        std::make_move_iterator(keys->end()));
+    if (!dropRepeatedKeys(*entry->keys)) {
+        entry->keys.reset();
     }
 }
 
@@ -261,12 +295,6 @@ inline void addUpdatesChange(Resolved const& resolved, std::string_view actionId
                 break;
             default:
                 break;
-        }
-    }
-    // A record naming more rows than a reader accepts is reported whole: it over-notifies, never misses.
-    for (auto& change : changes.records) {
-        if (change.keys && change.keys->size() > kMaxChangeKeys) {
-            change.keys.reset();
         }
     }
     return changes;

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "../detail/reflected_member.hpp"
+#include "detail/client_only_mismatch.hpp"
 #include "model_key.hpp"
 #include "record_info.hpp"
 #include "registry.hpp"

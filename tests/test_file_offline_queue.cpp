@@ -18,6 +18,7 @@
 #include <morph/core/observability.hpp>
 #include <morph/offline/file_offline_queue.hpp>
 #include <optional>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -32,10 +33,14 @@
 namespace {
 
 std::filesystem::path tempQueuePath() {
+    // ctest runs each case in its own process, several at once, so the counter starts at 1 in each of them and the
+    // clock can read the same in two: the random part keeps two processes off one file and its compaction temp.
     static std::atomic<int> counter{0};
+    static std::uint32_t const process = std::random_device{}();
     auto const now = std::chrono::steady_clock::now().time_since_epoch().count();
     return std::filesystem::temp_directory_path() /
-           ("morph_file_offline_queue_test_" + std::to_string(now) + "_" + std::to_string(++counter) + ".ndjson");
+           ("morph_file_offline_queue_test_" + std::to_string(process) + "_" + std::to_string(now) + "_" +
+            std::to_string(++counter) + ".ndjson");
 }
 
 }  // namespace

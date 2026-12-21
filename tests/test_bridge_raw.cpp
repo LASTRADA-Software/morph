@@ -124,7 +124,8 @@ TEST_CASE("RawHandler: a model's refusal, an unknown action and a malformed body
 
     auto refused = await(rig, handler.execute("Raw_Fail", "{}"));
     REQUIRE(refused.error);
-    CHECK(message(refused.error).contains("counter refused"));
+    // Over the wire the model's own text stays on the server; the client reads a reference to it.
+    CHECK(message(refused.error).contains(mode == Mode::Local ? "counter refused" : "internal error (reference "));
 
     auto unknown = await(rig, handler.execute("Raw_Nope", "{}"));
     REQUIRE(unknown.error);

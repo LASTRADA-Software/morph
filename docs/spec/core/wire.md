@@ -259,6 +259,21 @@ failure is any other exception, so those replies are unchanged, and a peer that 
 `std::runtime_error` with the message. A refusal's `code` and arguments are not transcribed as `message` is: they are written by the application, not echoed
 from a request, and the client words them from a catalogue. See [`../ui/refusals.md`](../ui/refusals.md).
 
+### What an error text holds
+
+An `err` reply's `message` from a `RemoteServer` is one of three things, and never the text of an exception the
+framework did not raise itself:
+
+- the server's own text about the request: `unauthorized`, `model not found`, `timeout`, `unknown action: <m>/<a>`,
+  a decoder's reason for a body that does not decode, and the like;
+- an `ActionRefusal`'s message, beside its `refusal` member;
+- for any other exception (a model's, an authoriser's, a service's), `internal error (reference <reference>)`, or the
+  text the host's `ServerConfig::errorText` gives. `<reference>` is 16 lower-case hex digits; the server logs the
+  exception's full text under it.
+
+See [`../security.md`, "What an error reply reveals"](../security.md#what-an-error-reply-reveals) and
+[backend.md, "What an `err` reply's text holds"](backend.md#what-an-err-replys-text-holds).
+
 ### A refusal by the authoriser
 
 A server whose authoriser refuses a call (or that needs a principal nobody has signed in as) replies `err` with the
@@ -906,7 +921,7 @@ client.
 | `modelType` | `std::string` | `""` | `"execute"`, `"ui-evaluate"` — routing key for `ActionDispatcher`. |
 | `actionType` | `std::string` | `""` | `"execute"`, `"ui-evaluate"` — second routing key. |
 | `body` | `std::string` | `""` | `"execute"`, `"ok"`, `"event"`, `"watch"`/`"unwatch"` and the `"ui-*"` kinds — serialized JSON payload; a `"ui-fetch"` reply's is the file's exact bytes. |
-| `message` | `std::string` | `""` | `"err"` — free-text error message. |
+| `message` | `std::string` | `""` | `"err"` — free-text error message. From a `RemoteServer`, it is the server's own text, an `ActionRefusal`'s, or, for any other exception, a redacted text with a reference the server logged the exception under — never that exception's `what()` ([What an error text holds](#what-an-error-text-holds)). |
 | `session` | `::morph::session::Context` | default | `"execute"`, `"cancel"`, `"schemas"`, `"watch"`/`"unwatch"` and the `"ui-*"` kinds — authorization and routing context. |
 | `protocolVersion` | `uint32_t` | `0` | `"hello"` — protocol version the sender speaks. `0` means unspecified/legacy peer; not otherwise inspected. |
 | `cancelCallId` | `uint64_t` | `0` | `"cancel"` — the `callId` of the `execute` to stop. `0` names no call. |

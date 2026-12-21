@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <morph/core/bridge.hpp>
 #include <morph/core/changes.hpp>
@@ -653,6 +654,63 @@ TEST_CASE("derive_updates_collapses_past_the_key_bound", "[push][records]") {
     REQUIRE(pastBound.records.size() == 1);
     CHECK(pastBound.records[0].record == "D_Row");
     CHECK_FALSE(pastBound.records[0].keys.has_value());
+}
+
+// Mutation: count repeats toward the bound in `dropRepeatedKeys`, keep a later occurrence instead of the first, or
+// leave a merge that passes the bound keyed.
+TEST_CASE("a_record_change_drops_repeats_before_the_key_bound_and_turns_whole_past_it", "[push][records]") {
+    constexpr std::size_t bound = morph::effects::kMaxChangeKeys;
+    auto const keysFrom = [](std::size_t first, std::size_t count) {
+        std::vector<glz::raw_json> keys;
+        for (std::size_t i = first; i < first + count; ++i) {
+            // Short and long texts: a short one's characters live inside the string object that is moved.
+            keys.emplace_back(i % 2 == 0 ? std::to_string(i) : std::string(40, 'k') + std::to_string(i));
+        }
+        return keys;
+    };
+
+    SECTION("every key twice, at the bound: kept, first occurrences in order") {
+        auto keys = keysFrom(0, bound);
+        auto const again = keysFrom(0, bound);
+        keys.insert(keys.end(), again.begin(), again.end());
+        morph::effects::Changes changes;
+        morph::effects::detail::addRecordChange(changes, "D_Row", std::move(keys));
+        REQUIRE(changes.records.at(0).keys.has_value());
+        CHECK(keyTexts(changes.records.at(0)) ==
+              keyTexts(RecordChange{.record = "D_Row", .keys = keysFrom(0, bound)}));
+    }
+    SECTION("a short list with repeats, as a single change usually is: kept, first occurrences in order") {
+        auto keys = keysFrom(0, 3);
+        auto const again = keysFrom(1, 2);
+        keys.insert(keys.end(), again.begin(), again.end());
+        morph::effects::Changes changes;
+        morph::effects::detail::addRecordChange(changes, "D_Row", std::move(keys));
+        REQUIRE(changes.records.at(0).keys.has_value());
+        CHECK(keyTexts(changes.records.at(0)) == keyTexts(RecordChange{.record = "D_Row", .keys = keysFrom(0, 3)}));
+    }
+    SECTION("one past the bound: the whole type") {
+        morph::effects::Changes changes;
+        morph::effects::detail::addRecordChange(changes, "D_Row", keysFrom(0, bound + 1));
+        CHECK_FALSE(changes.records.at(0).keys.has_value());
+    }
+    SECTION("a merge that reaches the bound stays keyed; one past it turns whole, and stays whole") {
+        morph::effects::Changes changes;
+        morph::effects::detail::addRecordChange(changes, "D_Row", keysFrom(0, bound - 1));
+        // Repeats of kept keys, then one new one: exactly the bound.
+        auto merged = keysFrom(0, 3);
+        merged.emplace_back("\"new\"");
+        morph::effects::detail::addRecordChange(changes, "D_Row", std::move(merged));
+        REQUIRE(changes.records.at(0).keys.has_value());
+        CHECK(changes.records.at(0).keys->size() == bound);
+        CHECK(changes.records.at(0).keys->back().str == "\"new\"");
+
+        morph::effects::detail::addRecordChange(changes, "D_Row",
+                                                std::vector<glz::raw_json>{glz::raw_json{"\"more\""}});
+        CHECK_FALSE(changes.records.at(0).keys.has_value());
+        morph::effects::detail::addRecordChange(changes, "D_Row", std::vector<glz::raw_json>{glz::raw_json{"1"}});
+        CHECK_FALSE(changes.records.at(0).keys.has_value());
+        CHECK(changes.records.size() == 1);
+    }
 }
 
 TEST_CASE("derive_updates_reads_every_result_shape", "[push][records]") {

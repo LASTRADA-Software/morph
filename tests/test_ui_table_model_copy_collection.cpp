@@ -809,7 +809,7 @@ TEST_CASE("copy: fetched rows in view order, an unloaded level, a failed fetch, 
     SECTION("a failed fetch copies nothing and says why") {
         h.fail(keyed.front());
         CHECK(clipboardText(h).empty());
-        CHECK(statusOf(h, table).message == "The rows could not be copied: it failed");
+        CHECK(statusOf(h, table).message == "The rows could not be copied: This could not be completed.");
     }
     SECTION("rows that left the view copy nothing and say nothing") {
         h.reply(keyed.front(), keyedReply(h, keyed.front(), {}, 1000));

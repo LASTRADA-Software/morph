@@ -231,8 +231,7 @@ constexpr std::string_view kBroken = R"({
 
 // Mutation: send a query or a mutation through a null channel (it crashes), or let a throwing channel escape the
 // interpreter (the click throws).
-TEST_CASE("interpreter: a channel that is missing or throws fails the query and the mutation with its reason",
-          "[ui][interpreter]") {
+TEST_CASE("interpreter: a channel that is missing or throws fails the query and the mutation", "[ui][interpreter]") {
     bool const nullChannels = GENERATE(true, false);
     morph::ui::testing::Harness h;
     BrokenDispatcher dispatcher{nullChannels};
@@ -244,13 +243,9 @@ TEST_CASE("interpreter: a channel that is missing or throws fails the query and 
     h.backend.click(h.byTestId("Button", "save"));
     h.settle();
     CHECK(dispatcher.binds > 0);
-    if (nullChannels) {
-        CHECK(h.text("queryError") == "the model alias has no instance");
-        CHECK(h.text("saveError") == "the model alias has no instance");
-    } else {
-        CHECK(h.text("queryError") == "wire down for Auth_Token");
-        CHECK(h.text("saveError") == "wire down for Lims_Attach");
-    }
+    // Internal failures: the screen shows the generic sentence, never the reason, which is logged.
+    CHECK(h.text("queryError") == "This could not be completed.");
+    CHECK(h.text("saveError") == "This could not be completed.");
 }
 
 // GCC 15 at -O3 loses track of the variant's index once a list's make_shared is inlined, and reports the

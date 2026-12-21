@@ -199,6 +199,7 @@
 #include <utility>
 #include <vector>
 
+#include "../core/detail/client_only_mismatch.hpp"
 #include "../core/model_key.hpp"
 #include "../core/record_info.hpp"
 #include "../util/json_write.hpp"

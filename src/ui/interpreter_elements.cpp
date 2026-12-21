@@ -133,7 +133,8 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
     if (hides) {
         hiders.push_back(&node);
     }
-    bool holdsScopes = createsScope;
+    // A `custom` node holds its component fallback's scope, which `ready` walks while the node is shown.
+    bool holdsScopes = createsScope || node.kind == "custom";
     for (auto const& [key, nodes] : node.children) {
         KeySpec const* const keyed = spec == nullptr ? nullptr : keySpec(*spec, key);
         if (createsScope && keyed != nullptr && (keyed->flags & kInner) != 0) {

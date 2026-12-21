@@ -1,22 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
-#include <stdexcept>
+#include <morph/core/action_refusal.hpp>
 #include <string>
+#include <utility>
 
 /// @file
 /// Domain exceptions. A model's `execute(...)` throws one of these; morph
 /// captures it as a `std::exception_ptr` and delivers it to the caller's
-/// `.onError(...)` callback, and over a socket the `what()` string travels
-/// back in the error envelope. One base type, so a caller can catch every
-/// bookmarks failure at once, and one subtype per failure a caller treats
-/// differently.
+/// `.onError(...)` callback. Each is an `ActionRefusal`, so over a socket its
+/// code and `what()` string travel back in the error envelope. One base type,
+/// so a caller can catch every bookmarks failure at once, and one subtype per
+/// failure a caller treats differently.
 
 namespace bookmarks {
 
 /// @brief Base of every bookmarks-specific error a model throws.
-struct BookmarksError : std::runtime_error {
-    using std::runtime_error::runtime_error;
+struct BookmarksError : morph::model::ActionRefusal {
+    /// @brief A refusal with the generic code `bookmarks.error`.
+    /// @param message The text the caller reads.
+    explicit BookmarksError(std::string message) : BookmarksError{"bookmarks.error", std::move(message)} {}
+
+protected:
+    /// @brief A refusal with a subtype's code.
+    /// @param code    The refusal's code.
+    /// @param message The text the caller reads.
+    BookmarksError(std::string code, std::string message)
+        : morph::model::ActionRefusal{std::move(code), {}, std::move(message)} {}
 };
 
 /// @brief No bookmark/tag exists at the given id — it never existed, or it
@@ -24,19 +34,22 @@ struct BookmarksError : std::runtime_error {
 ///        but belongs to another principal is `Forbidden`, which is what
 ///        `BookmarkModel::loadOwned()` actually throws for that case.
 struct NotFound : BookmarksError {
-    using BookmarksError::BookmarksError;
+    /// @param message The text the caller reads.
+    explicit NotFound(std::string message) : BookmarksError{"bookmarks.notFound", std::move(message)} {}
 };
 
 /// @brief An action's `validate()` rejected its input.
 struct ValidationError : BookmarksError {
-    using BookmarksError::BookmarksError;
+    /// @param message The text the caller reads.
+    explicit ValidationError(std::string message) : BookmarksError{"bookmarks.validation", std::move(message)} {}
 };
 
 /// @brief A write lost a race: the target row changed between this
 ///        client's read and its write (a compare-and-swap conflict), or a `MergeTags`/rename would collide with an
 ///        existing tag name.
 struct Conflict : BookmarksError {
-    using BookmarksError::BookmarksError;
+    /// @param message The text the caller reads.
+    explicit Conflict(std::string message) : BookmarksError{"bookmarks.conflict", std::move(message)} {}
 };
 
 /// @brief The caller is authenticated, but the target row exists and is
@@ -49,7 +62,8 @@ struct Conflict : BookmarksError {
 ///        at all" (Task 15) specifically wants to see this thrown, not a
 ///        NotFound that would quietly look like the row never existed.
 struct Forbidden : BookmarksError {
-    using BookmarksError::BookmarksError;
+    /// @param message The text the caller reads.
+    explicit Forbidden(std::string message) : BookmarksError{"bookmarks.forbidden", std::move(message)} {}
 };
 
 /// @brief An import chunk (or other bounded payload) exceeded this rung's
@@ -57,7 +71,8 @@ struct Forbidden : BookmarksError {
 ///        limit (`docs/spec/security.md`) which rejects the call before a
 ///        model ever sees it.
 struct TooLarge : BookmarksError {
-    using BookmarksError::BookmarksError;
+    /// @param message The text the caller reads.
+    explicit TooLarge(std::string message) : BookmarksError{"bookmarks.tooLarge", std::move(message)} {}
 };
 
 }  // namespace bookmarks

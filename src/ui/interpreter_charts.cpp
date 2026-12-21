@@ -686,6 +686,12 @@ Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
     });
     auto const scope = std::make_shared<RtScope>(*this, nullptr, nullptr, ctx.scope->nodes.depth() + 1);
     scope->formatSource = ctx.scope;
+    // Not the parent, which would let the fallback see the use site's names; listed as the use site's content, so a
+    // dialog around the `custom` node counts and resets the fallback's inputs, while the node is shown.
+    scope->contentOf = ctx.scope;
+    scope->holder = &node;
+    ctx.scope->children.push_back(scope.get());
+    ctx.scope->noteChildren();
     scope->usePrefix = focusKeyOf(node.path, *ctx.scope) + ">";
     DocNode const& fallback = *component.fallback;
     declare(*scope, nullptr, {&fallback}, {});

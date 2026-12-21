@@ -39,6 +39,7 @@ and react to backend changes.
 - [Error types](#error-types)
 - [`LocalBackend` — in-process execution](#localbackend--in-process-execution)
 - [`RemoteServer` — server-side message handler](#remoteserver--server-side-message-handler)
+  - [What an `err` reply's text holds](#what-an-err-replys-text-holds)
   - [Per-model execute ordering](#per-model-execute-ordering)
 - [Server-side observability](#server-side-observability)
 - [Serving action schemas](#serving-action-schemas)
@@ -463,7 +464,8 @@ backend's calls:
 | `BackendChangedError` | `Bridge::switchBackend()` runs | GUI can retry on the new backend or surface a "backend changed" message. |
 | `BridgeDestroyedError` | `Bridge` is destroyed | In-flight completions are cancelled because the bridge is gone. |
 | `HandlerDestroyedError` | A handler is destroyed while a call of its own is held for its bind | The held call is rejected rather than left pending. `what()`: `"handler destroyed before its bind settled"`. |
-| `DisconnectedError` | Transport drops mid-call (e.g. WebSocket disconnect) | Every call in flight on the dropped connection is rejected with it; no backend re-sends the call on reconnect, so retrying is the caller's decision in `.onError(...)`. |
+| `DisconnectedError` | The transport is not connected, or drops mid-call (e.g. WebSocket disconnect) | No backend re-sends the call on reconnect, so retrying is the caller's decision in `.onError(...)`. To an `execute`, thrown as exactly this type, it means the call was never sent, and sending it again cannot apply it twice. A bind, listing or `request` is rejected with it whether or not it was sent. |
+| `DisconnectedAfterSendError` | A `DisconnectedError` subtype: the transport drops, or the backend is destroyed, after an `execute` was sent and before its reply | The server may have received, applied or still be running the call; the outcome is unknown, as for `ClientTimeoutError`. A transport must never reject an `execute` it sent with plain `DisconnectedError`, and must never reject one it did not send with this subtype. A caller that would send the call again catches this type first: `ui::QueueingDispatcher` fails such a call and never replays it. |
 | `TimeoutError` | Server-side `LimitPolicy::executeTimeout` elapses | Distinguishes a bounded-wait timeout from any other `err` reply, so callers can retry or surface a specific "request timed out" message. |
 | `ClientTimeoutError` | Client-side `Bridge::setExecuteDeadline` elapses with *no* reply of any kind | Bounds the caller's wait when nothing comes back at all (a dropped frame, a hung server). Unlike `TimeoutError` it carries no evidence the server ever saw the request — see [`completion.md`](completion.md), "Client-side execute deadline". |
 
@@ -707,7 +709,8 @@ action on the model's strand. Admission, in order:
    rewritten) `env.session`, calls `dispatch(modelType, actionType, *holder,
    body)` on the server's dispatcher, and replies `ok` with the serialised
    result. Any `std::exception` thrown by the dispatch is caught on the strand
-   and returned as `err exc.what()` with the `callId`. The task holds the
+   and returned as an `err` with the `callId`, its text as
+   [What an `err` reply's text holds](#what-an-err-replys-text-holds) says. The task holds the
    server (`shared_from_this()`) and the model's holder, so neither can go
    before the reply is delivered; it reads the dispatcher via
    `self->_dispatcher`, never a bare reference capture.
@@ -797,6 +800,7 @@ changes it.
 | `clock` | the system clock | The server's "now", read by [time-derived fan-out](#time-derived-fan-out). A test supplies one it advances by hand. |
 | `clockRecheck` | `1 s` | The longest the server sleeps before reading `clock` again; see [time-derived fan-out](#time-derived-fan-out). Not positive is refused by the constructor. |
 | `tableWork` | null (the worker pool) | Where a table's reply is built ([table.md, "A model's tables"](../table/table.md#a-models-tables)): a `Table.<id>` action runs its table's function on the model's strand and pins the source's snapshot there, then sorts, filters and pages on this executor, and resumes on the strand with the page. The server installs a `table::TableRuntimeScope` naming it around every dispatch, beside the session's. |
+| `errorText` | null (the default text) | `std::function<std::string(std::exception const&, std::string_view reference)>`: the text of the `err` reply for an exception the framework did not raise itself. See [What an `err` reply's text holds](#what-an-err-replys-text-holds). |
 
 ```cpp
 using LogProvider = std::function<std::shared_ptr<morph::journal::IActionLog>(
@@ -825,6 +829,29 @@ emits `executeLatencyMs`/`executeErrors` and calls `beginSpan`/`endSpan` around
 the `ActionDispatcher::dispatch` call. All are no-ops unless a sink is installed
 via `morph::observe::setMetricSink`/`setTraceSink` — see
 [observability.md](observability.md).
+
+### What an `err` reply's text holds
+
+When answering a call throws, the server's reply is decided by what was thrown, and one rule owns it
+(`RemoteServer::failureReply`), whichever of its three catches caught it: the server strand's (any envelope kind,
+including an execute's admission steps and an envelope service), `executeWithOrigin`'s, and the model strand's finish.
+
+- An `ActionRefusal` is sent with its code and arguments beside its message
+  ([wire.md, "A refused action's `refusal`"](wire.md#a-refused-actions-refusal)).
+- The framework's own errors about the request keep their text: `morph::model::detail::RequestError` (an
+  unregistered model type or action, a control request without its type id, or a request the framework's own
+  preferences, table-state and custom-screens models refuse), `ParseError` (a body that does not decode) and
+  `ValidationError` (an action its validator refused).
+- Any other `std::exception` — a model's, an authoriser's, a model constructor's, a service's — is never sent as it
+  is. The server draws a fresh 16-hex-digit reference, logs `[RemoteServer] error reference <reference>: <what()>`
+  at error level, and sends `ServerConfig::errorText(exc, reference)` or, without one,
+  `internal error (reference <reference>)` — `action executed but was not recorded (reference <reference>)` for an
+  `ActionRecordingError`, so a client still learns that its action ran. An `errorText` that throws is logged, and the
+  default is sent.
+- Anything else is sent as `unknown exception`.
+
+References are unique per server and are not derived from the call, the principal or the time, so one reference
+tells a client nothing about another. Measured by `tests/test_remote_error_text.cpp`.
 
 ### Per-model execute ordering
 
@@ -966,8 +993,10 @@ ships; it answers `ui-hello`, `ui-catalog` and `ui-fetch`.
     asserts it): it is read where fan-out runs, on the strand, and the map
     has no lock. It is `false` for `0`, an unknown `cid` or a closed one.
 - **Synchronous, on the server strand.** `handle` returns the encoded reply and
-  must not block. A throw becomes an `err` reply carrying its message, through
-  the same catch every other kind uses.
+  must not block. A throw becomes an `err` reply through the same catch every
+  other kind uses, its text redacted as
+  [What an `err` reply's text holds](#what-an-err-replys-text-holds) says; a
+  refusal the client should read is returned as an `err`, not thrown.
 - **Not shut down.** Like `deregister` and the read kinds, a service's kinds
   still flow after `beginShutdown()`; only `register`, `attach` and `execute`
   are refused early.
@@ -1017,7 +1046,8 @@ The timer that enforces `executeTimeout` is
 one per `RemoteServer`, created by the constructor when `executeTimeout` is
 positive — so a server that does not use the feature pays nothing — on a
 private `exec::IoLoop`. Created once and never replaced, it is cancelled from
-the model strand's finish without a lock. The class lives in
+the model strand's finish without a lock, and `~RemoteServer` ends it before
+anything else (see [Lifetime & ownership](#lifetime--ownership)). The class lives in
 `morph::async::detail` rather than `morph::backend::detail` because `Bridge`
 uses the same primitive for the *client*-side `setExecuteDeadline` — see
 [`completion.md`](completion.md), "Client-side execute deadline".
@@ -1662,8 +1692,9 @@ The state machine:
 - On **`disconnected`**: clears `_connected`, then fires `_disconnectHandler`
   (if installed) — **before** the reconnect scheduling below, so an observer
   sees the disconnected state even when a retry follows immediately. Then
-  immediately calls `cancelPending(DisconnectedError{})`, resolving every
-  in-flight execute with `DisconnectedError`. If not shutting down,
+  rejects every in-flight execute with `DisconnectedAfterSendError` (each was
+  sent, so the server may have applied it), then calls
+  `cancelPending(DisconnectedError{})` for the rest. If not shutting down,
   `reconnectEnabled`, and the socket had *ever* connected, it schedules a
   reconnect with the current backoff delay, then multiplies the delay by
   `backoffMultiplier` (capped at `maxReconnectDelay`) for the next attempt. A
@@ -2330,19 +2361,48 @@ are:
   into the task it posts. Constructing it on the stack and calling one throws
   `std::bad_weak_ptr` (see [ARCHITECTURE.md, "`RemoteServer` must be
   heap-allocated"](../../ARCHITECTURE.md#remoteserver-must-be-heap-allocated)).
-- **The host's last reference ends the server's posts from outside the pool.**
-  A host follows the rule above by dropping its `shared_ptr` to the server and
-  then destroying the pool. That is enough, because nothing but a worker task
-  holds the server on its own: the server's timer thread (clock rechecks of a
-  reported instant, `drainedWithin` deadlines, coalescing windows) never takes
-  a reference to it. Its callbacks post a task that holds the server weakly,
-  and so a host's drop that leaves no worker task holding the server runs
-  `~RemoteServer` at once, which waits for a callback still running before it
-  returns. A worker task that holds the server delays the destructor to the
-  end of that task, which `~ThreadPoolExecutor` joins. Measured by
-  `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer_posts`.
-  The `LimitPolicy::executeTimeout` timer is not covered by this rule: its
-  callback holds the server while the execute it bounds is in flight.
+- **A host stops the server's timers, drops the server, then destroys the
+  pool.** A host follows the rule above with `stopTimers()`, then the drop of
+  its `shared_ptr`, then the pool's destruction, in that order. The server's
+  timer threads (clock rechecks of a reported instant, `drainedWithin`
+  deadlines, coalescing windows, and `LimitPolicy::executeTimeout`) are not
+  the pool's: a callback that fires hands its work to the server strand, and
+  when the strand is idle that hand-off is a call to the pool's `post()` made
+  on the timer thread. A task that holds the server can be queued on the
+  strand behind that call — the fan-out of an execute that ends meanwhile, for
+  one — so the server outlives the host's drop while the pool sees no work of
+  its own and may be destroyed under the call. `stopTimers()` must return only
+  once no timer callback is running and none can start, so after it no thread
+  outside the pool calls the pool's `post()` for the server, and dropping the
+  server and destroying the pool is safe whatever is still queued.
+  - **Why a verb, and not timers that never post.** A timer that fires while
+    every worker is idle is the only running thread that knows the work is
+    due, so it must wake the pool itself; no callback shape removes that call.
+    Making the pool's end wait for it instead would need every post to the
+    server strand, from workers and host threads alike, to synchronise with a
+    timer's post in progress.
+  - **After `stopTimers()`** no timer fires again for the server's lifetime:
+    an execute still running gets no `timeout` reply (its own reply still
+    comes), a `drainedWithin` waiter is answered only when the in-flight count
+    reaches zero, a coalescing window's queue is sent only by the key limit,
+    and reported instants are no longer rechecked. It is idempotent and callable
+    from any thread, a reply callback that a `timeout` reply runs on the timer
+    thread included.
+  - **Without it**, dropping the server still ends its timers in
+    `~RemoteServer` (next rule), which is enough when nothing but a worker task
+    holds the server: a drop that leaves none runs the destructor at once, and
+    a worker task that holds it — an execute still running — delays the
+    destructor to the end of that task, which `~ThreadPoolExecutor` joins. It
+    is not enough when a task holding the server is queued behind a timer's
+    post.
+  - Measured by
+    `a_host_that_stops_the_timers_may_end_the_pool_at_once_while_an_execute_timeout_posts_ahead_of_a_fan_out`
+    and
+    `a_host_that_stops_the_timers_may_end_the_pool_at_once_while_a_drain_deadline_posts_ahead_of_a_fan_out`,
+    one per timer the server owns; the drop-only cases are
+    `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_timer_posts`
+    and
+    `a_host_that_drops_the_server_may_end_the_pool_at_once_while_its_execute_timeout_posts`.
 - **`~RemoteServer` ends its timers, then closes the server strand.** Ending
   the timers waits for a callback still running and starts none afterwards, so
   the timer thread posts nothing to the pool once the destructor returns.
@@ -2401,7 +2461,7 @@ are:
 | `register` with an unregistered `typeId` | N/A — the local factory closure constructs the instance directly; there is no registry lookup and no type-id failure. | `ModelRegistryFactory::create(typeId)` fails → the catch in `dispatchEnvelope` replies `err "unknown model type: <typeId>"`. Remote registration therefore requires the model to have been macro-registered with `BRIDGE_REGISTER_MODEL`. `SimulatedRemoteBackend::registerModelWithContext` turns that `err` into a thrown `std::runtime_error("register failed: unknown model type: <typeId>")`. |
 | `register` with an empty `typeId` | N/A | `err "register requires a typeId"`. |
 | `execute` against an unknown model id | Completion resolves with an **untyped** `std::runtime_error("model not found: id=<n>")`. | `err "model not found"` (bare, no id); `SimulatedRemoteBackend` surfaces it as a thrown/`onError` `std::runtime_error("model not found")`. |
-| Action handler throws | Caught on the strand; completion resolves with the thrown exception. | Caught on the strand; `err exc.what()` reply, which the client re-throws into the completion. |
+| Action handler throws | Caught on the strand; completion resolves with the thrown exception. | Caught on the strand; the `err` reply's text is the one [What an `err` reply's text holds](#what-an-err-replys-text-holds) gives, which the client re-throws into the completion as a `std::runtime_error` (an `ActionRefusal` for a refusal). |
 | Envelope fails to decode | N/A | `err <decode exception message>` (no `callId` echoed — it couldn't be parsed). |
 | Unrecognised `kind` | N/A | `err "unknown envelope kind: <kind>"`. |
 
@@ -2411,7 +2471,7 @@ apply, plus transport-level failures the in-process backends cannot hit:
 | Situation | `QtWebSocketBackend` |
 |---|---|
 | `execute` while the socket is disconnected | Completion resolves immediately with `DisconnectedError`. |
-| Socket drops with execute calls in flight | The `disconnected` slot calls `cancelPending(DisconnectedError{})`, resolving every pending completion with `DisconnectedError`. Nothing re-sends them: `Bridge` re-binds its handlers on reconnect, and retrying a call is the caller's decision. |
+| Socket drops with execute calls in flight | The `disconnected` slot rejects every execute already sent with `DisconnectedAfterSendError`, then calls `cancelPending(DisconnectedError{})` for the binds, requests and listings. Nothing re-sends them: `Bridge` re-binds its handlers on reconnect, and retrying a call is the caller's decision. |
 | Reply arrives for an unknown/cancelled `callId` | Dropped silently. |
 | `register` reply is `err` (e.g. unknown model type) | `bindModel`'s `Completion` rejects with `std::runtime_error(message)`. |
 | Malformed reply frame | Every pending request is rejected with a protocol error: the `callId` is unreadable, and the peer's framing can no longer be trusted. |
@@ -2422,7 +2482,7 @@ apply, plus transport-level failures the in-process backends cannot hit:
 | Situation | `SocketBackend` |
 |---|---|
 | `execute` while the socket is disconnected | Completion resolves immediately with `DisconnectedError`. |
-| Socket drops with execute calls in flight | The loop's disconnect handling sweeps both pending tables, resolving every pending completion with `DisconnectedError`. |
+| Socket drops with execute calls in flight | The loop's disconnect handling rejects every execute in the pending table with `DisconnectedAfterSendError`, then sweeps the control table and the held controls with `DisconnectedError`. An execute enters the table only once the connection has accepted its frame; one whose frame the closing connection refuses is rejected at once with `DisconnectedError`, and one filed while disconnected never enters it. The backend's close does the same. Nothing re-sends them; `ui::QueueingDispatcher` fails a call rejected with `DisconnectedAfterSendError` and holds one rejected with `DisconnectedError`. |
 | Reply arrives for an unknown/cancelled `callId` | Dropped silently. |
 | `register` reply is `err` (e.g. unknown model type) | `registerModel` throws `std::runtime_error("register failed: " + message)`. |
 | `register` reply never arrives (never connected, or disconnects mid-call) | The posted request is rejected with `DisconnectedError` when the connection drops or the backend closes; the waiting verb rethrows it as `std::runtime_error("register failed: disconnected")` — never hangs. Called where `IoLoop::runningHere()` holds (the loop's own thread, or a `Caller` loop's driving thread), or after the loop has stopped, it throws at once instead of waiting. |
@@ -2563,6 +2623,7 @@ server: each call is a loop task, so the loop serialises them.
 | `BridgeDestroyedError` | `std::runtime_error` | `"bridge destroyed before completion resolved"` |
 | `HandlerDestroyedError` | `std::runtime_error` | `"handler destroyed before its bind settled"` |
 | `DisconnectedError` | `std::runtime_error` | `"transport disconnected before completion resolved"` |
+| `DisconnectedAfterSendError` | `DisconnectedError` | `"transport disconnected after the call was sent; the server may have applied it"` |
 | `TimeoutError` | `std::runtime_error` | `"execute timed out on the server"` |
 | `ClientTimeoutError` | `std::runtime_error` | `"execute timed out waiting for any reply"` |
 
@@ -2622,6 +2683,7 @@ server: each call is a loop task, so the loop serialises them.
 | `clockRecheck` | `std::chrono::milliseconds`, default `1 s`: the longest sleep before `clock` is read again; not positive throws `std::invalid_argument`. |
 | `tableWork` | `std::shared_ptr<morph::exec::IExecutor>`, default null (the server's worker pool): where a `Table.<id>` reply is built, off the model's strand. |
 | `views` | `morph::table::ViewCacheOptions`, default `maxBytes` 64 MiB and no `onCompute`: the bound of the server's one view cache across its tables, and a hook called on the thread that computes a view. |
+| `errorText` | `std::function<std::string(std::exception const&, std::string_view)>`, default null: the `err` text for an exception the framework did not raise itself, given the reference it was logged under. See [What an `err` reply's text holds](#what-an-err-replys-text-holds). |
 
 ### `SimulatedRemoteBackend`
 
@@ -2717,7 +2779,7 @@ loopback.
 |---|---|
 | `SocketBackend(loop, serverUrl, cfg = Config{})` | Parses `serverUrl` (`ws://` only — throws immediately on `wss://`) and posts the first connection attempt to `loop`, an `exec::IoLoop` that must outlive the backend. |
 | `explicit SocketBackend(serverUrl, cfg = Config{})` | The same, on a private `IoLoop` the backend owns. The URL is parsed before that loop is started. |
-| `~SocketBackend()` | Runs its close on the loop — inline where `runningHere()` holds, posted and waited for otherwise: closes the connection, retires the backoff timer, rejects every pending call — a waiting synchronous verb's included — with `DisconnectedError`. Frames already queued — the cancels and deregisters of a `cancelPending` just before — are written before the socket closes, bounded by `sendTimeout`. Never waits for a dial in progress. |
+| `~SocketBackend()` | Runs its close on the loop — inline where `runningHere()` holds, posted and waited for otherwise: closes the connection, retires the backoff timer, rejects every execute already sent with `DisconnectedAfterSendError` and every other pending call — a waiting synchronous verb's included — with `DisconnectedError`. Frames already queued — the cancels and deregisters of a `cancelPending` just before — are written before the socket closes, bounded by `sendTimeout`. Never waits for a dial in progress. |
 | `waitForConnected(timeout = 5000ms)` | Posts a waiter the loop releases on the next completed connection, and blocks the calling thread on it until then or the timeout; returns the current connected state. Where `runningHere()` holds (the loop's own thread, a `Caller` loop's driving thread) it answers at once. The backend must outlive the call — destroying it while a thread is parked here is undefined, and there is no cancel (see Lifetime & ownership). |
 | `registerModel(typeId, factory)` | Forwards to `registerModelWithContext` with an empty `contextKey`; `factory` ignored. |
 | `registerModelWithContext(typeId, factory, contextKey)` | Synchronous: posts `register` carrying `contextKey` and waits on a future for the loop to settle the reply, so the server's `LogProvider` is consulted for a private registration exactly as it is for a shared one. `factory` ignored. Throws on `err` reply or disconnect, and where `runningHere()` holds (the loop's own thread, or a `Caller` loop's driving thread). Any number may be in flight, matched by `callId`. |
@@ -2725,7 +2787,7 @@ loopback.
 | `promoteModel(request, cbExec)` | The `assign` counterpart of `bindModel`, on the same path; resolves with `request.mid` echoed back. An empty `primary` or a zero `mid` resolves without sending, matching `assignPrimary`'s guards. |
 | `request(envelope, cbExec)` | `IEnvelopeTransport`: posted; the loop sends the envelope on the same path with the session it carries, holding it while not connected (as a private bind is held), and resolves with the reply, `ok` or `err`. Rejects with `DisconnectedError` on a drop or close, or with what `cancelPending` delivers. |
 | `deregisterModel(mid)` | **Fire-and-forget** — posted only if connected, does not wait for the ack. The loop gives it a non-zero `callId` from the same counter `execute` uses, so its unawaited `ok` is never taken for another call's reply. Needs no pending-id bookkeeping of its own: the reply router already drops a non-zero `callId` that is not pending. |
-| `execute(mid, call, cbExec)` | Serialises the action on the calling thread and posts the envelope; the loop assigns a `callId`, files the pending record and writes the frame. Returns a `Completion`, already rejected with `DisconnectedError` if not connected. Callable from any thread; any number may be in flight. |
+| `execute(mid, call, cbExec)` | Serialises the action on the calling thread and posts the envelope; the loop assigns a `callId`, files the pending record and writes the frame. Returns a `Completion`, already rejected with `DisconnectedError` if not connected; rejected with `DisconnectedError` if the connection refuses the frame, and with `DisconnectedAfterSendError` if the connection drops or the backend closes after the frame was accepted. Callable from any thread; any number may be in flight. |
 | `notifyBackendChanged()` | No-op. |
 | `cancelPending(exc)` | Posted: the loop drains **both** pending tables — the `execute` calls and the `bindModel`/`promoteModel` control calls — and delivers `exc` to each state. Covers every call issued before it. When the server advertised `"cancel"`, sends one for each drained `execute` first. |
 | `negotiateProtocolVersion(replyExec)` | Opt-in: posts a `hello` on the callId-multiplexed path and settles the returned `Completion` with `wire::interpretHelloReply`'s classification; records whether the server advertised `"cancel"`, and re-sends `hello` after every reconnect. Rejects on an explicit version rejection, and with `DisconnectedError` when the socket is down or drops. |

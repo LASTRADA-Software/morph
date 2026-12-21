@@ -6,9 +6,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstddef>
+#include <exception>
+#include <morph/core/action_refusal.hpp>
 #include <morph/ui/interpreter.hpp>
 #include <morph/ui/testing/recording_backend.hpp>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -20,6 +23,7 @@
 namespace {
 
 using morph::ui::testing::Harness;
+using morph::ui::testing::LoggedLines;
 using morph::ui::testing::readJson;
 
 constexpr std::string_view kCapture = R"({
@@ -106,14 +110,53 @@ TEST_CASE("form node: typing submits through the model alias, and the form's val
     CHECK(h.text("saved") == "1");  // onSuccess ran once
 }
 
-TEST_CASE("form node: a failure runs onError with its text", "[ui][interpreter][forms]") {
+// Mutations: pass `failureText` (the exception's own text) to `onError` again; drop the catalogue lookup.
+TEST_CASE("form node: a failure runs onError with what a person may read, and logs an internal failure's text",
+          "[ui][interpreter][forms]") {
+    std::string const internal = "Lims_CaptureConcentration: row 7 violates fk_samples_lab";
+    LoggedLines const log;
     Harness h;
     auto const screen = h.mount(kCapture);
     h.backend.edit(h.byTestId("TextInput", "field_sampleId"), "4");
     h.backend.edit(h.byTestId("TextInput", "field_concentration"), "1");
     h.settle();
-    h.fail(h.dispatcher.last("Lims_CaptureConcentration"));
-    CHECK(readJson(*screen, R"({"ref":"lastError"})") == R"("it failed")");
+    std::size_t const call = h.dispatcher.last("Lims_CaptureConcentration");
+
+    SECTION("an internal failure: the built-in sentence, the text logged") {
+        h.failWith(call, std::make_exception_ptr(std::runtime_error{internal}));
+        CHECK(readJson(*screen, R"({"ref":"lastError"})") == R"("This could not be completed.")");
+        CHECK(log.hold(internal));
+    }
+    SECTION("an internal failure with a catalogue entry: the catalogue's sentence") {
+        h.session.setTranslations([](std::string_view key, std::string_view locale) -> std::optional<std::string> {
+            if (key == "morph.failure.generic" && locale == "en") {
+                return "Saving did not work.";
+            }
+            return std::nullopt;
+        });
+        h.failWith(call, std::make_exception_ptr(std::runtime_error{internal}));
+        CHECK(readJson(*screen, R"({"ref":"lastError"})") == R"("Saving did not work.")");
+        CHECK(log.hold(internal));
+    }
+    SECTION("a catalogue that throws on the key: the built-in sentence, and onError still runs") {
+        h.session.setTranslations([](std::string_view key, std::string_view /*locale*/) -> std::optional<std::string> {
+            if (key == "morph.failure.generic") {
+                throw std::runtime_error{"the catalogue is gone"};
+            }
+            return std::nullopt;
+        });
+        h.failWith(call, std::make_exception_ptr(std::runtime_error{internal}));
+        CHECK(readJson(*screen, R"({"ref":"lastError"})") == R"("This could not be completed.")");
+        CHECK(log.hold(internal));
+        CHECK(log.hold("the catalogue is gone"));
+    }
+    SECTION("a refusal keeps its text, and is not logged as a failure") {
+        h.failWith(call,
+                   std::make_exception_ptr(morph::model::ActionRefusal{
+                       "lims.sample.held", {{.name = "holder", .value = "alice"}}, "sample 7 is held by alice"}));
+        CHECK(readJson(*screen, R"({"ref":"lastError"})") == R"("sample 7 is held by alice")");
+        CHECK_FALSE(log.hold("sample 7 is held by alice"));
+    }
     CHECK(readJson(*screen, R"({"ref":"saved"})") == "0");
 }
 

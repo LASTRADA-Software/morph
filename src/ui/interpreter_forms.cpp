@@ -3,6 +3,7 @@
 // Lowering forms, wizards and components.
 
 #include "interpreter_grid_detail.hpp"
+#include "shown_failure.hpp"
 
 namespace morph::ui::detail {
 
@@ -247,7 +248,7 @@ Node ScreenCore::lowerForm(DocNode const& node, LowerCtx const& ctx, ElementStat
             return reply.has_value() ? jsonTextValue(*reply) : Value{};
         });
     if (Commands const* const onError = node.event("onError"); onError != nullptr && !onError->empty()) {
-        // Each failure is a new exception: run once per failure, with its text.
+        // Each failure is a new exception: run once per failure, with what a person may read of it.
         auto const seen =
             std::make_shared<std::exception_ptr>(runtime().untracked([form] { return form->lastError(); }));
         ctx.scope->nodes.effect([this, held = detachedLower(ctx), onError, form, seen] {
@@ -256,7 +257,8 @@ Node ScreenCore::lowerForm(DocNode const& node, LowerCtx const& ctx, ElementStat
                 return;
             }
             *seen = error;
-            runtime().untracked([&] { runEvent(onError, attached(held), Value{failureText(error)}); });
+            runtime().untracked(
+                [&] { runEvent(onError, attached(held), Value{shownFailureText(error, session.formattingNow())}); });
         });
     }
     forms::FormViewOptions options{.showTitle = false};

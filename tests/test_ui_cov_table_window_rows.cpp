@@ -21,6 +21,7 @@ namespace {
 namespace table = morph::table;
 namespace ui = morph::ui;
 using morph::ui::WindowRows;
+using morph::ui::testing::LoggedLines;
 using morph::ui::testing::RowsFixture;
 
 using Keys = std::expected<std::vector<table::RowId>, table::TableError>;
@@ -62,6 +63,7 @@ TEST_CASE("cov window rows: without a description every read is unavailable", "[
 }
 
 TEST_CASE("cov window rows: a failed or unreadable fetch of keys is the range's error", "[ui][table][cov]") {
+    LoggedLines const log;
     RowsFixture h;
     auto const rows = h.windowRows("samples");
     std::vector<std::optional<Keys>> got(2);
@@ -71,7 +73,8 @@ TEST_CASE("cov window rows: a failed or unreadable fetch of keys is the range's 
     h.settle();
     REQUIRE(got[0].has_value());
     REQUIRE_FALSE(got[0]->has_value());
-    CHECK(got[0]->error().message.contains("the server is down"));
+    CHECK(got[0]->error().message == "This could not be completed.");  // what a person reads; the text is logged
+    CHECK(log.hold("the server is down"));
     rows->keysOf(0, 5).then([&got](Keys const& result) { got[1] = result; });
     h.settle();
     h.replyPage("this is not a page");
@@ -80,6 +83,7 @@ TEST_CASE("cov window rows: a failed or unreadable fetch of keys is the range's 
 }
 
 TEST_CASE("cov window rows: a failed or unreadable fetch of rows is the fetch's error", "[ui][table][cov]") {
+    LoggedLines const log;
     RowsFixture h;
     auto const rows = h.windowRows("samples");
     std::vector<std::optional<Rows>> got(2);
@@ -89,7 +93,8 @@ TEST_CASE("cov window rows: a failed or unreadable fetch of rows is the fetch's 
     h.settle();
     REQUIRE(got[0].has_value());
     REQUIRE_FALSE(got[0]->has_value());
-    CHECK(got[0]->error().message.contains("boom"));
+    CHECK(got[0]->error().message == "This could not be completed.");
+    CHECK(log.hold("boom"));
     rows->fetchRows({id(1)}, {"id"}).then([&got](Rows const& result) { got[1] = result; });
     h.settle();
     h.replyPage("not json at all");

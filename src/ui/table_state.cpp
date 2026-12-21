@@ -427,8 +427,9 @@ void TableStates::trySave(table::TableStateKey const& key) {
     answer.then(_scope, [this, key, json](table::SaveResult const& result) { saved(key, json, result); })
         .onError(_scope, [this, key](std::exception_ptr const& error) {
             saved(key, {},
-                  table::SaveResult{
-                      .outcome = table::SaveOutcome::Refused, .revision = {}, .reason = detail::failureText(error)});
+                  table::SaveResult{.outcome = table::SaveOutcome::Refused,
+                                    .revision = {},
+                                    .reason = _wordFailure ? _wordFailure(error) : detail::failureText(error)});
         });
 }  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the function object owns the callable it heap-allocates for the capture.
 

@@ -142,8 +142,9 @@ public:
     SocketBackend(SocketBackend&&) = delete;
     SocketBackend& operator=(SocketBackend&&) = delete;
 
-    /// @brief Closes the connection and rejects every pending call with
-    ///        `DisconnectedError`.
+    /// @brief Closes the connection and rejects every pending call: an
+    ///        `execute` already sent with `DisconnectedAfterSendError`, every
+    ///        other call with `DisconnectedError`.
     ///
     /// The close runs on the loop: inline when this runs on the loop's own
     /// thread (from a callback), posted and waited for otherwise. It never
@@ -418,8 +419,11 @@ public:
     /// @param mid    Target model id on the server.
     /// @param call   Bundled action; `serializeAction` and `deserializeResult` are used.
     /// @param cbExec Executor for delivering the completion callbacks.
-    /// @return Completion resolved asynchronously when the server's reply arrives,
-    ///         or with `DisconnectedError` if the backend is not connected.
+    /// @return Completion resolved asynchronously when the server's reply arrives;
+    ///         rejected with `DisconnectedError` if the backend is not connected
+    ///         when the call is written, and with `DisconnectedAfterSendError`
+    ///         if the connection drops, or the backend closes, after it was
+    ///         written and before the reply.
     ::morph::async::Completion<std::shared_ptr<void>> execute(::morph::exec::detail::ModelId mid,
                                                               ::morph::backend::detail::ActionCall call,
                                                               ::morph::exec::IExecutor* cbExec) override {
@@ -838,10 +842,14 @@ private:
                 return;
             }
             auto const stop = pending.stop;
+            // Refused when the connection is closing: the frame is never
+            // written, so the call is rejected as unsent rather than left in
+            // the table, whose entries all count as sent when it drops.
+            if (!send(std::move(frame))) {
+                pending.state->setException(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
+                return;
+            }
             executes.insert(callId, std::move(pending));
-            // A refused frame is left filed: the connection is closing, and
-            // the disconnect that follows sweeps it with `DisconnectedError`.
-            static_cast<void>(send(std::move(frame)));
             if (stop) {
                 // After the frame is queued, so a cancel never precedes its
                 // execute on the wire. A stop already requested runs the
@@ -959,6 +967,22 @@ private:
             }
         }
 
+        /// Rejects every execute in the table with `DisconnectedAfterSendError`.
+        /// Each one's frame was handed to a connection, and nothing here can
+        /// tell whether it reached the server, so the server may have applied
+        /// the call.
+        /// The table is emptied first, so a settle that re-enters the backend
+        /// files into an empty one.
+        void failSentExecutes() {
+            auto sent = executes.drain();
+            auto const unknown = std::make_exception_ptr(::morph::backend::DisconnectedAfterSendError{});
+            for (auto& entry : sent) {
+                if (entry.second.state) {
+                    entry.second.state->setException(unknown);
+                }
+            }
+        }
+
         /// Settles every pending call, of both kinds, with @p exc. The tables
         /// are emptied first, so a settle that re-enters the backend files
         /// into empty tables. With @p onServer, each abandoned execute is
@@ -1039,6 +1063,8 @@ private:
                 ::morph::net::detail::closeAfterFlush(conn);
                 conn.reset();
             }
+            // Only what was never sent is plain `DisconnectedError`.
+            failSentExecutes();
             cancelAll(std::make_exception_ptr(::morph::backend::DisconnectedError{}), CancelOnServer::No, held);
         }
 
@@ -1087,6 +1113,7 @@ private:
                 std::scoped_lock const lock{eventMutex};
                 eventHandler = nullptr;
             }
+            failSentExecutes();
             cancelAll(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
         }
 

@@ -813,6 +813,11 @@ void startRowsEngine(RowsTable& table, reactive::Runtime& runtime);
 /// @param next  The columns in use from now.
 void useColumns(RowsTable& table, std::vector<std::string> next);
 
+/// @brief The end of a message that gives a reason: `": "` and @p reason, or nothing when the reason has no text.
+/// @param reason The reason.
+/// @return The suffix.
+[[nodiscard]] std::string reasonSuffix(std::string const& reason);
+
 /// @brief Loads a table's state and its saved views in the same turn, so a store that batches reads them in one call,
 ///        and calls @p done once both have answered: the default view decides what a table with no stored state
 ///        starts from. Views that cannot be read are left unsaid.
@@ -821,10 +826,10 @@ void useColumns(RowsTable& table, std::vector<std::string> next);
 /// @param views  The table's saved views.
 /// @param scope  The table's scope: nothing is called once it is gone.
 /// @param done   Called with the stored state's text, none when nothing is stored, and the reason its load failed,
-///               empty when it did not.
+///               none when it did not: a failure whose text is empty is still a failure.
 void loadStateAndViews(TableStates& states, table::TableStateKey const& key, TableViews& views,
                        async::CallbackScope const& scope,
-                       std::function<void(std::optional<std::string> const&, std::string const&)> done);
+                       std::function<void(std::optional<std::string> const&, std::optional<std::string> const&)> done);
 
 // The rows a grid with summaries or a group is mounted over: the decorator's, a data row's cell as the grid draws it,
 // a summary row's cell its part's expression for the column read with `rows` the records of the data rows in its

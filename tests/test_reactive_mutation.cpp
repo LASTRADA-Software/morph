@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cstdint>
 #include <memory>
 #include <morph/core/backend.hpp>
@@ -399,6 +400,65 @@ TEST_CASE("reactive::Mutation: a runner that throws is an error, not a stuck pen
     CHECK_FALSE(save.pending());
     CHECK(morph::reactive::errorMessage(save.error()) == "no route");
     CHECK(probe.count(site::kOffOwner) == 0);
+}
+
+// Mutation: Mutation::send attaches to the runner's Completion without checking it has a state, so an empty one
+// never settles and the run stays counted.
+TEST_CASE("reactive::Mutation: a runner that returns an empty Completion fails the run, every concurrency",
+          "[reactive][control]") {
+    auto const concurrency = GENERATE(rx::Concurrency::Parallel, rx::Concurrency::Exclusive, rx::Concurrency::Latest,
+                                      rx::Concurrency::Serial);
+    Owner owner;
+    Runtime runtime{owner};
+    SaveServer server{owner};
+    Saver save{runtime,
+               [&](Save const& action) {
+                   if (action.id == 1) {
+                       return Completion<int>{};
+                   }
+                   return server.fetch(action);
+               },
+               SaveOptions{.concurrency = concurrency}};
+    CHECK(save.run(Save{1}));
+    CHECK_FALSE(save.pending());
+    CHECK(morph::reactive::errorMessage(save.error()) == "a host's call returned an empty Completion");
+
+    // The next run is sent: Exclusive accepts it, and a Serial lane is not left active.
+    CHECK(save.run(Save{2}));
+    CHECK(server.calls() == 1);
+    server.resolve(0, 2);
+    owner.runAll();
+    CHECK_FALSE(save.pending());
+    CHECK(save.error() == nullptr);
+    CHECK(save.lastResult() == std::optional{2});
+}
+
+// Mutation: Mutation::settle sends the next queued run without checking that the runner returned a state.
+TEST_CASE("reactive::Mutation: Serial moves past a queued run whose runner returns an empty Completion",
+          "[reactive][control]") {
+    Owner owner;
+    Runtime runtime{owner};
+    SaveServer server{owner};
+    Saver save{runtime,
+               [&](Save const& action) {
+                   if (action.id == 2) {
+                       return Completion<int>{};
+                   }
+                   return server.fetch(action);
+               },
+               SaveOptions{.concurrency = rx::Concurrency::Serial}};
+    save.run(Save{1});
+    save.run(Save{2});
+    save.run(Save{3});
+    server.resolve(0, 1);
+    owner.runAll();
+    REQUIRE(server.calls() == 2);
+    CHECK(server.idOf(1) == 3);
+    CHECK(morph::reactive::errorMessage(save.error()) == "a host's call returned an empty Completion");
+    server.resolve(1, 3);
+    owner.runAll();
+    CHECK_FALSE(save.pending());
+    CHECK(save.lastResult() == std::optional{3});
 }
 
 // Mutation: Mutation::settle clears lastResult on a failure.

@@ -254,11 +254,18 @@ public:
     void flush(table::TableStateKey const& key);
 
     /// @brief Sets the one handler told of every save that did not end `Saved`: the store's completion failed (as
-    ///        `Refused` with the failure's text as `reason`), or it answered `Refused` or `Conflict`.
+    ///        `Refused` with the failure worded by `wordFailures` as `reason`), or it answered `Refused` or
+    ///        `Conflict`.
     /// @param handler Called on the owner with the key and the result; empty to tell no one.
     void onSaveFailed(std::function<void(table::TableStateKey const&, table::SaveResult const&)> handler) {
         _onSaveFailed = std::move(handler);
     }
+
+    /// @brief Sets how a store completion that fails is worded as the `reason` `onSaveFailed` hears. A session sets
+    ///        the wording a person reads, since its tables show the reason; without one, the reason is the
+    ///        failure's own text (`detail::failureText`), for a host that logs it.
+    /// @param word Called on the owner with the failure; returns the reason. Empty for the failure's own text.
+    void wordFailures(std::function<std::string(std::exception_ptr const&)> word) { _wordFailure = std::move(word); }
 
     /// @brief The store it loads from and saves to, for a part this class does not debounce, such as saved views.
     /// @return The store.
@@ -325,6 +332,7 @@ private:
     reactive::Scheduler* _scheduler;
     std::chrono::milliseconds _debounce;
     std::function<void(table::TableStateKey const&, table::SaveResult const&)> _onSaveFailed;
+    std::function<std::string(std::exception_ptr const&)> _wordFailure;
     std::map<Key, Entry> _entries;
     /// Last, so it is stopped first: a delivery or timer after the states are gone runs nothing.
     async::CallbackScope _scope;

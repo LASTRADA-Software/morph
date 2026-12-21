@@ -167,7 +167,8 @@ TEST_CASE("The inspector refetches through the document's refetch command, and l
     harness.settle();
     InspectedQuery const failed = named(inspector.queries(), "info");
     CHECK(failed.state == "error");
-    CHECK(failed.lastError == "the server is down");
+    // The entry's error text, which for a failure that is not a refusal is the generic sentence.
+    CHECK(failed.lastError == "This could not be completed.");
 }
 
 // Mutation: drop the flush counter's increment — flushes stays 0.

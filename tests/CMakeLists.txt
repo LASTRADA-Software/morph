@@ -211,6 +211,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_remote_cancel.cpp
     test_remote_step_interleaving.cpp
     test_remote_execute_ordering.cpp
+    test_remote_error_text.cpp
     test_action_wire_rejection.cpp
     test_async_registration.cpp
     test_network_monitor.cpp
@@ -1107,9 +1108,25 @@ target_link_libraries(morph_guard_probe_state PUBLIC
     $<TARGET_NAME_IF_EXISTS:Threads::Threads>)
 target_link_libraries(morph_guard_probe_deps INTERFACE morph_guard_probe_state)
 
+# The same for a probe built with MORPH_CLIENT_ONLY: every translation unit of a program agrees on the macro
+# (docs/spec/core/registry.md), so its process state is built with it too, and MSVC refuses the link otherwise.
+add_library(morph_guard_probe_state_client STATIC ${PROJECT_SOURCE_DIR}/src/ui/process_state.cpp)
+target_include_directories(morph_guard_probe_state_client PUBLIC
+    "${PROJECT_SOURCE_DIR}/include" "${PROJECT_BINARY_DIR}/generated")
+target_compile_definitions(morph_guard_probe_state_client PUBLIC MORPH_STATIC_DEFINE MORPH_CLIENT_ONLY)
+target_compile_features(morph_guard_probe_state_client PUBLIC cxx_std_23)
+target_link_libraries(morph_guard_probe_state_client PUBLIC
+    glaze::glaze core::base core::async core::net core::platform
+    $<TARGET_NAME_IF_EXISTS:Threads::Threads>)
+add_library(morph_guard_probe_deps_client INTERFACE)
+target_include_directories(morph_guard_probe_deps_client INTERFACE "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(morph_guard_probe_deps_client INTERFACE
+    glaze::glaze core::base core::async core::net core::platform
+    $<TARGET_NAME_IF_EXISTS:Threads::Threads> morph_guard_probe_state_client)
+
 add_executable(morph_client_only_guard_links compile_checks/client_only_no_model_link.cpp)
 target_compile_definitions(morph_client_only_guard_links PRIVATE MORPH_CLIENT_ONLY)
-target_link_libraries(morph_client_only_guard_links PRIVATE morph_guard_probe_deps)
+target_link_libraries(morph_client_only_guard_links PRIVATE morph_guard_probe_deps_client)
 morph_suppress_test_dialogs(morph_client_only_guard_links)
 add_test(NAME morph_client_only_guard_links COMMAND morph_client_only_guard_links)
 set_tests_properties(morph_client_only_guard_links PROPERTIES TIMEOUT 60)
@@ -1181,7 +1198,7 @@ unset(_morph_client_only_unresolved)
 # the expected std::logic_error was caught.
 add_executable(morph_client_only_runtime_throw compile_checks/client_only_runtime_throw.cpp)
 target_compile_definitions(morph_client_only_runtime_throw PRIVATE MORPH_CLIENT_ONLY)
-target_link_libraries(morph_client_only_runtime_throw PRIVATE morph_guard_probe_deps)
+target_link_libraries(morph_client_only_runtime_throw PRIVATE morph_guard_probe_deps_client)
 morph_suppress_test_dialogs(morph_client_only_runtime_throw)
 add_test(NAME morph_client_only_runtime_throw COMMAND morph_client_only_runtime_throw)
 set_tests_properties(morph_client_only_runtime_throw PROPERTIES TIMEOUT 60)
@@ -1190,7 +1207,7 @@ set_tests_properties(morph_client_only_runtime_throw PROPERTIES TIMEOUT 60)
 # unchecked rather than refused; the probe exits 0 when that holds.
 add_executable(morph_client_only_schema_ref compile_checks/client_only_schema_ref.cpp)
 target_compile_definitions(morph_client_only_schema_ref PRIVATE MORPH_CLIENT_ONLY)
-target_link_libraries(morph_client_only_schema_ref PRIVATE morph_guard_probe_deps)
+target_link_libraries(morph_client_only_schema_ref PRIVATE morph_guard_probe_deps_client)
 morph_suppress_test_dialogs(morph_client_only_schema_ref)
 add_test(NAME morph_client_only_schema_ref COMMAND morph_client_only_schema_ref)
 set_tests_properties(morph_client_only_schema_ref PROPERTIES TIMEOUT 60)
@@ -1253,10 +1270,30 @@ set_tests_properties(morph_declare_source_canary PROPERTIES TIMEOUT 60)
 # specialisation still round-trips JSON correctly: it builds, links and exits 0.
 add_executable(morph_client_only_facade compile_checks/client_only_facade_no_model_header.cpp)
 target_compile_definitions(morph_client_only_facade PRIVATE MORPH_CLIENT_ONLY)
-target_link_libraries(morph_client_only_facade PRIVATE morph_guard_probe_deps)
+target_link_libraries(morph_client_only_facade PRIVATE morph_guard_probe_deps_client)
 morph_suppress_test_dialogs(morph_client_only_facade)
 add_test(NAME morph_client_only_facade COMMAND morph_client_only_facade)
 set_tests_properties(morph_client_only_facade PROPERTIES TIMEOUT 60)
+
+# A program whose translation units disagree on MORPH_CLIENT_ONLY must not link: MSVC and clang-cl refuse it through
+# the `detect_mismatch` record in core/detail/client_only_mismatch.hpp. Not part of the build, since it must fail; the
+# ctest case builds it and passes only on the linker's mismatch message, so a build that failed for another reason, or
+# linked, fails the case. Other toolchains have no such record, so the case exists only where one does.
+if(MSVC)
+    add_executable(morph_client_only_mismatch EXCLUDE_FROM_ALL
+        compile_checks/client_only_mismatch_client.cpp compile_checks/client_only_mismatch_server.cpp)
+    target_link_libraries(morph_client_only_mismatch PRIVATE
+        glaze::glaze core::base core::async core::net core::platform)
+    target_include_directories(morph_client_only_mismatch PRIVATE
+        "${PROJECT_SOURCE_DIR}/include" "${PROJECT_BINARY_DIR}/generated")
+    target_compile_definitions(morph_client_only_mismatch PRIVATE MORPH_STATIC_DEFINE)
+    add_test(NAME morph_client_only_mismatch_is_refused_at_link
+             COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target morph_client_only_mismatch --config $<CONFIG>)
+    set_tests_properties(morph_client_only_mismatch_is_refused_at_link PROPERTIES
+        PASS_REGULAR_EXPRESSION "mismatch detected for 'morph_client_only'"
+        TIMEOUT 300
+        RUN_SERIAL TRUE)
+endif()
 
 # Instrumented like every other executable here: on a sanitizer leg core-cpp's
 # modules are instrumented too (root CMakeLists.txt), and an uninstrumented

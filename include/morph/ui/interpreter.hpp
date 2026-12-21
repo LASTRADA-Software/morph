@@ -1695,8 +1695,13 @@ public:
     /// @brief The enclosing scope.
     std::shared_ptr<RtScope> parent;
     /// @brief The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds
-    ///        itself to its parent's list when it is made and takes itself out when it goes.
+    ///        itself to its parent's list when it is made and takes itself out when it goes. A component fallback's
+    ///        scope, which has no parent, is listed in its `contentOf`'s.
     std::vector<RtScope*> children;
+    /// @brief For a component fallback's scope, the scope its `custom` node sits in. The fallback's names are isolated
+    ///        from it, so it is not the parent, but the fallback is its content: `ready` and `reset` reach the
+    ///        fallback through it. `nullptr` for any other scope.
+    std::shared_ptr<RtScope> contentOf;
     /// @brief The row of a row scope.
     reactive::Signal<Value> const* row = nullptr;
     /// @brief The canonical key of a row scope's row; empty for any other scope.
@@ -1740,8 +1745,8 @@ public:
     /// @brief For the scope of a component's fallback, whose names are isolated from the use site's: the use site's
     ///        scope, which still decides the formatting.
     std::shared_ptr<RtScope> formatSource;
-    /// @brief The node that holds this scope: the switch of a case, the forEach, tree or table of a row; `nullptr`
-    ///        for any other scope.
+    /// @brief The node that holds this scope: the switch of a case, the forEach, tree or table of a row, the `custom`
+    ///        node of a component fallback; `nullptr` for any other scope.
     DocNode const* holder = nullptr;
     /// @brief For each node declared in this scope that holds scopes of its own, the nodes enclosing it here that
     ///        have a `visible`, outermost first, with the node itself last when it has one.
@@ -2538,8 +2543,10 @@ private:
     void rowsTableChanged(RowsTable& table);
     /// Shows @p text in the status line of a table over `rows`, as `tableMessage` does for a table's element.
     void rowsTableMessage(RowsTable& rows, std::string text) const;
-    /// Applies a table over `rows`' stored state once its load completed, or reports why it could not.
-    void storedRowsState(RowsTable& table, std::optional<std::string> const& json, std::string const& failure);
+    /// Applies a table over `rows`' stored state once its load completed, or reports why it could not: @p failure is
+    /// the reason the load failed, whatever its text, and nothing when it did not.
+    void storedRowsState(RowsTable& table, std::optional<std::string> const& json,
+                         std::optional<std::string> const& failure);
     /// Registers the elements of @p node and what it encloses in @p scope, and the command lists to scan. @p hiders
     /// holds the enclosing nodes that have a `visible`, as the walk descends.
     void collect(DocNode const& node, RtScope& scope, std::vector<Commands const*>& commands,
@@ -2627,8 +2634,10 @@ private:
     /// Applies the filter a typed list action's table held while its kinds waited for the first reply: a stored
     /// one fitted to those kinds, each filter it drops reported; another set, or reported as refused.
     void inferredTable(ElementState& element);
-    /// Applies a model-backed table's stored state once its load completed, or reports why it could not.
-    void storedTableState(ElementState& element, std::optional<std::string> const& json, std::string const& failure);
+    /// Applies a model-backed table's stored state once its load completed, or reports why it could not: @p failure
+    /// is the reason the load failed, whatever its text, and nothing when it did not.
+    void storedTableState(ElementState& element, std::optional<std::string> const& json,
+                          std::optional<std::string> const& failure);
     /// A user's gesture on a model-backed table: the stored state no longer replaces the arrangement, and the
     /// status-line message goes.
     void tableGesture(ElementState& element);
@@ -2720,8 +2729,10 @@ private:
     /// table, with @p buttons, when set, drawing each row's trailing cell for its key text.
     Node lowerCollectionRows(ElementState& element, LowerCtx const& ctx,
                              std::function<Node(std::string const&)> const& buttons);
-    /// Applies a collection's stored state once its load completed, or reports why it could not.
-    void storedCollectionState(RowsTable& table, std::optional<std::string> const& json, std::string const& failure);
+    /// Applies a collection's stored state once its load completed, or reports why it could not: @p failure is the
+    /// reason the load failed, whatever its text, and nothing when it did not.
+    void storedCollectionState(RowsTable& table, std::optional<std::string> const& json,
+                               std::optional<std::string> const& failure);
     void presentForm(DocNode const& node, LowerCtx const& ctx, forms::FormViewOptions& options);
     Node lowerTabs(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     Prop<std::size_t> controlledTabSelection(DocNode const& node, LowerCtx const& ctx, ExprPtr const& selected,

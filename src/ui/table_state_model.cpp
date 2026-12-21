@@ -252,7 +252,7 @@ std::string TableStateModel::verifiedPerson() {
 std::string TableStateModel::signedInPerson() {
     std::string person = verifiedPerson();
     if (person.empty()) {
-        throw std::runtime_error{"table state is stored for a signed-in person"};
+        throw ::morph::model::detail::RequestError{"table state is stored for a signed-in person"};
     }
     return person;
 }
@@ -281,7 +281,7 @@ std::optional<std::string> TableStateModel::keyProblem(table::TableStateKey cons
 
 void TableStateModel::checkKey(table::TableStateKey const& key) {
     if (auto problem = keyProblem(key)) {
-        throw std::invalid_argument{*problem};
+        throw ::morph::model::detail::RequestError{*problem};
     }
 }
 
@@ -310,11 +310,11 @@ std::optional<std::string> TableStateModel::takePart(std::string const& person, 
     }
     auto const found = uploads.find(uploadKey);
     if (found == uploads.end() || !(found->second.key == request.key) || found->second.text.size() != request.offset) {
-        throw std::invalid_argument{"a table-state save part does not continue its upload"};
+        throw ::morph::model::detail::RequestError{"a table-state save part does not continue its upload"};
     }
     if (_options.maxBytesPerPerson && request.offset + request.text.size() > *_options.maxBytesPerPerson) {
         uploads.erase(found);
-        throw std::invalid_argument{"a table-state upload is over the table-state quota"};
+        throw ::morph::model::detail::RequestError{"a table-state upload is over the table-state quota"};
     }
     found->second.text += request.text;
     found->second.touched = instant;

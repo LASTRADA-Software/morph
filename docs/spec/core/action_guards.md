@@ -175,8 +175,10 @@ This section covers any exception a guard throws. A refusal an application throw
 A guard that throws refuses the action. `Model::execute` does not run, and the
 exception reaches the caller exactly as a throw from `execute` would:
 `LocalBackend` resolves the `Completion` through `onError` with the concrete
-type; `RemoteServer` answers `err` with `what()`, and the client's `Completion`
-resolves with a `std::runtime_error` carrying that text. A guard that throws a
+type; `RemoteServer` answers `err` with the text
+[backend.md, "What an `err` reply's text holds"](backend.md#what-an-err-replys-text-holds) gives — a redacted
+text and a reference, for any exception but the framework's own — and the client's `Completion` resolves with a
+`std::runtime_error` carrying that text. A guard that throws a
 `morph::model::ActionRefusal` is the exception: the `err` also carries the
 refusal's code and arguments, and the client's `Completion` resolves with an
 `ActionRefusal` (see [`../ui/refusals.md`](../ui/refusals.md)). Only a throw from the

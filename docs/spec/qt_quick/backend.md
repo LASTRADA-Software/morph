@@ -440,10 +440,18 @@ counted in `rowMeasures`, or the one-line height when every column keeps one lin
 `layoutRows`, once per event loop turn, sets each realized row's height to what it measures, but no lower than the
 height it had when the column window (`windowColumns`: its columns or their widths, counted in `windowEpoch`) last
 changed; a row measured again in the same window takes what it measures, so one measured while a pooled row still
-held another row's cells settles to its own height (a row that left is forgotten), takes their mean as the height of every row not realized, places each row
+held another row's cells settles to its own height (a row that left is forgotten). A height measured before the mount
+first lays the columns out (`arranged` false, the row's `measuredEpoch` -1) must never be kept as that floor: it was
+measured at widths worked out from the headers alone, where a wrapping cell can take a line a character, and the row
+takes what it measures in the first window. `layoutRows` takes the mean of the realized rows' heights as the height of every row not realized, places each row
 at `rowTop(viewRow)`, and moves `flick.contentY` so the first visible row keeps its place: a row above it that grows,
 or a mean that changes, moves the view by as much (the mount holds no row heights, so this anchoring is
-`MorphTable`'s). The rows in view (`rowAtY` over the top and bottom of the viewport) are what the table reports.
+`MorphTable`'s). The rows in view (`rowAtY` over the top and bottom of the viewport) are what the table reports. A
+`layoutRows` that changes any realized row's height, or which rows are realized, must report the range again, as
+`remeasureRowHeight` does over the table's own rows: the range reported before was worked out from the heights known
+then, so without it a table over a source would keep the rows its first report asked for until a scroll or a resize.
+The reports stop once the heights stop changing. A table over a source and one over its own rows therefore agree:
+each realizes its viewport at mount, without a scroll.
 **Focus** is the table's own: over a source, `activeFocus` stays on `MorphTable`, never on a row, which a recycled
 slot would take away, and a tap gives it to the table; the arrows, Home, End, PageUp, PageDown, Ctrl+Home and Ctrl+End
 fire `focusMove` with the `FocusMove`, Space and Enter act on the focused row when it is realized, and `setFocusCell`
@@ -805,7 +813,13 @@ hears, written as a warning of the `morph.layout` category (`reportOverflow`), s
 `QT_LOGGING_RULES` and every render smoke records it with its other Qt warnings. It names the container by its test id,
 else by its kind and the nearest ancestor that has one, then the need and the room, then the child whose minimum alone
 exceeds the room when there is one: `` column `page` needs 512 px and has 430 px: `footer` and its siblings neither wrap
-nor shrink``. A table says `` table `conditions` scrolls sideways: its columns need 612 px and it has 490 px ``.
+nor shrink``. A table says `` table `conditions` scrolls sideways: its columns need 612 px and it has 490 px ``. A tabs
+widget whose labels do not all fit in its bar and go to its More menu does not overflow: the More menu is how tabs fit
+(`tabsInMore`), and the tabs' content is its pages, each a slot that reports its own. `overflowing`, `needWidth`,
+`haveWidth` and `overflowCheckable` are `MorphWidget`'s and keep that meaning in every kind: a kind never redeclares a
+property of `MorphWidget` or `MorphItem`, since a QML property name is unique within the type's hierarchy, not within
+its file, and a redeclaration gives every reader of the widget the kind's meaning under the base's name (qmllint
+reports it as `property-override`).
 
 **Alignment.** `ContainerCore::adopt` also offers each child `alignAcross` (1 for a column's child, placed
 horizontally; 2 for a row's or a grid's, placed vertically; 0 elsewhere) and `crossAlign`, the container's

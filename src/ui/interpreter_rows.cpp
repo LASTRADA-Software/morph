@@ -3,6 +3,7 @@
 // Lowering tables over rows and collections.
 
 #include "interpreter_grid_detail.hpp"
+#include "shown_failure.hpp"
 
 namespace morph::ui {
 
@@ -21,6 +22,10 @@ std::shared_ptr<TableStates> detail::makeTableStates(Session& session, reactive:
                                                 options.tableStateDebounce);
     states->onSaveFailed([&session](table::TableStateKey const& key, table::SaveResult const& result) {
         session.tableSaveFailed(key, result);
+    });
+    // The reason is shown in the status line of the session's tables, so it is worded for a person.
+    states->wordFailures([&session](std::exception_ptr const& error) {
+        return detail::shownFailureText(error, session.formattingNow());
     });
     return states;
 }
@@ -89,9 +94,9 @@ RtScope::~RtScope() {
         element->fieldGrids.clear();
         element->gridTable.reset();
     }
-    if (parent != nullptr) {
-        std::erase(parent->children, this);
-        parent->noteChildren();
+    if (RtScope* const lister = parent != nullptr ? parent.get() : contentOf.get(); lister != nullptr) {
+        std::erase(lister->children, this);
+        lister->noteChildren();
     }
     if (core.recording) {
         std::erase(core.scopes, this);
@@ -985,14 +990,16 @@ void useColumns(RowsTable& table, std::vector<std::string> next) {
     return digits;
 }
 
-void loadStateAndViews(TableStates& states, table::TableStateKey const& key, TableViews& views,
-                       async::CallbackScope const& scope,
-                       std::function<void(std::optional<std::string> const&, std::string const&)> done) {
+std::string reasonSuffix(std::string const& reason) { return reason.empty() ? std::string{} : ": " + reason; }
+
+void loadStateAndViews(
+    TableStates& states, table::TableStateKey const& key, TableViews& views, async::CallbackScope const& scope,
+    std::function<void(std::optional<std::string> const&, std::optional<std::string> const&)> done) {
     struct Joined {
         int waiting = 2;
         std::optional<std::string> json;
-        std::string failure;
-        std::function<void(std::optional<std::string> const&, std::string const&)> done;
+        std::optional<std::string> failure;
+        std::function<void(std::optional<std::string> const&, std::optional<std::string> const&)> done;
     };
     auto const joined =
         std::make_shared<Joined>(Joined{.waiting = 2, .json = {}, .failure = {}, .done = std::move(done)});

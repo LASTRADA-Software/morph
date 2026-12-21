@@ -616,12 +616,35 @@ struct HandlerDestroyedError : std::runtime_error {
     HandlerDestroyedError() : std::runtime_error{"handler destroyed before its bind settled"} {}
 };
 
-/// @brief Thrown to in-flight `Completion`s when a transport drops mid-call (e.g. a
-///        Qt WebSocket disconnect). No backend re-sends the call: its
-///        `.onError(...)` runs, and the caller decides whether to retry.
+/// @brief Thrown to a `Completion` when its transport is not connected or drops
+///        mid-call (e.g. a Qt WebSocket disconnect). No backend re-sends the
+///        call: its `.onError(...)` runs, and the caller decides whether to retry.
+///
+/// To an `execute`, thrown as exactly this type, it means the call never left
+/// the client, so sending it again cannot apply it twice. An `execute` that was
+/// already sent is rejected with the subtype `DisconnectedAfterSendError`
+/// instead.
 struct DisconnectedError : std::runtime_error {
     /// @brief Constructs the error with a canned diagnostic message.
     DisconnectedError() : std::runtime_error{"transport disconnected before completion resolved"} {}
+
+protected:
+    /// @brief Constructs the error with a subtype's diagnostic message.
+    /// @param what The message `what()` returns.
+    explicit DisconnectedError(const char* what) : std::runtime_error{what} {}
+};
+
+/// @brief Thrown to a call that was already sent when its transport dropped
+///        before the reply arrived: the server may have applied it.
+///
+/// A `DisconnectedError`, so a caller that only asks "did the transport fail"
+/// catches both. A caller that would send the call again catches this type
+/// first: whether the server received, applied or is still running the call is
+/// unknown, and a repeat of a call it applied applies it twice.
+struct DisconnectedAfterSendError : DisconnectedError {
+    /// @brief Constructs the error with a canned diagnostic message.
+    DisconnectedAfterSendError()
+        : DisconnectedError{"transport disconnected after the call was sent; the server may have applied it"} {}
 };
 
 /// @brief Thrown to a pending `Completion` when the server-side

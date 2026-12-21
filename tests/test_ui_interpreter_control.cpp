@@ -16,6 +16,7 @@
 
 namespace ui = morph::ui;
 using ui::testing::Harness;
+using ui::testing::LoggedLines;
 using ui::testing::readJson;
 using namespace std::chrono_literals;
 
@@ -86,7 +87,7 @@ TEST_CASE("interpreter control: a failure for a new key clears the old value; a 
     h.settle();
     h.fail(1);
     CHECK(h.text("out").empty());
-    CHECK(h.text("error") == "it failed");
+    CHECK(h.text("error") == "This could not be completed.");
     CHECK(readJson(*screen, R"({"errorKind": "q"})") == R"("error")");
 }
 
@@ -121,7 +122,7 @@ TEST_CASE("interpreter control: a key change carries the shown value, and a fail
         key("2");
         h.fail(1);
         CHECK(h.text("out").empty());
-        CHECK(h.text("error") == "it failed");
+        CHECK(h.text("error") == "This could not be completed.");
         key("3");
         REQUIRE(h.dispatcher.calls.size() == 3);
         CHECK(h.text("pending") == "true");
@@ -361,7 +362,7 @@ TEST_CASE("interpreter control: a failure sets the error and runs onError", "[ui
     h.settle();
     std::size_t const before = h.dispatcher.calls.size();
     h.fail(h.dispatcher.last("Lims_Save"), "denied");
-    CHECK(h.host.log.back() == "notify error it failed");
+    CHECK(h.host.log.back() == "notify error This could not be completed.");
     CHECK(readJson(*screen, R"({"errorKind": "m"})") == R"("denied")");
     CHECK(h.host.stale == 1);
     // A failure fetches nothing.
@@ -773,7 +774,7 @@ TEST_CASE("interpreter control: a boundary shows loading, then its children, or 
         "children": [ { "kind": "text", "testId": "count", "text": { "fn": "format", "args": [ "{0}", { "ref": "count" } ] } } ] } })");
     CHECK(h.text("loading") == "loading");
     h.fail(0);
-    CHECK(h.text("error") == "it failed");
+    CHECK(h.text("error") == "This could not be completed.");
     h.backend.click(h.byTestId("Button", "retry"));
     h.settle();
     REQUIRE(h.dispatcher.calls.size() == 2);
@@ -839,7 +840,7 @@ TEST_CASE("interpreter control: refetch ends a debounce wait; a reply that is no
                 R"({ "kind": "button", "testId": "refetch", "label": "r", "onClick": { "refetch": "q" } },)");
     auto screen = h.mount(doc);
     h.reply(0, "1.5");
-    CHECK(h.text("error").starts_with("the reply is not a document value"));
+    CHECK(h.text("error") == "This could not be completed.");
     h.backend.edit(h.byTestId("TextInput", "in"), "2");
     h.settle();
     h.backend.click(h.byTestId("Button", "refetch"));
@@ -870,7 +871,7 @@ TEST_CASE(
     h.backend.click(h.byTestId("Button", "go"));
     h.settle();
     h.reply(0, "2.5");
-    CHECK(readJson(*screen, R"({"error": "m"})").contains("not a document value"));
+    CHECK(readJson(*screen, R"({"error": "m"})") == R"("This could not be completed.")");
     h.backend.click(h.byTestId("Button", "go"));
     h.settle();
     h.reply(1, R"({"id":1})");
@@ -1463,4 +1464,76 @@ TEST_CASE("interpreter control: setLocale updates env locale and the facts in on
     seen.clear();
     session.setLocale("de-DE");
     CHECK(seen == std::vector<std::string>{"de-DE/de-DE"});
+}
+
+namespace {
+
+/// A screen with one mutation, run by the button `go`, whose error the text `error` shows.
+constexpr std::string_view kFailingMutation = R"({
+  "vocab": "ui/1", "id": "failing",
+  "models": { "sample": { "type": "Lims_SampleModel" } },
+  "mutations": { "m": { "model": "sample", "action": "Lims_Save" } },
+  "view": { "kind": "column", "children": [
+    { "kind": "button", "testId": "go", "label": "go", "onClick": { "run": "m" } },
+    { "kind": "text", "testId": "error", "text": { "fn": "coalesce", "args": [ { "error": "m" }, "" ] } } ] } })";
+
+}  // namespace
+
+// Mutation: set a mutation's `error` from the exception's text again (`failureText`), or drop the catalogue lookup.
+TEST_CASE(
+    "interpreter control: a mutation's internal failure shows a catalogue sentence, never its text, which is "
+    "logged",
+    "[ui][interpreter]") {
+    std::string const internal = "Lims_Save: row 7 violates fk_samples_lab";
+    LoggedLines const log;
+    Harness h;
+    auto const screen = h.mount(std::string{kFailingMutation});
+    auto const failWith = [&](std::exception_ptr const& error) {
+        h.backend.click(h.byTestId("Button", "go"));
+        h.settle();
+        auto& call = h.dispatcher.calls.at(h.dispatcher.last("Lims_Save"));
+        call.answered = true;
+        call.promise.reject(error);
+        h.settle();
+    };
+
+    SECTION("without a catalogue entry: the built-in sentence") {
+        failWith(std::make_exception_ptr(std::runtime_error{internal}));
+        CHECK(h.text("error") == "This could not be completed.");
+        CHECK(readJson(*screen, R"({"errorKind": "m"})") == R"("error")");
+        CHECK(log.hold(internal));
+    }
+    SECTION("with one: the catalogue's sentence in the session's locale") {
+        h.session.setTranslations([](std::string_view key, std::string_view locale) -> std::optional<std::string> {
+            if (key == "morph.failure.generic" && locale == "en") {
+                return "Saving did not work.";
+            }
+            return std::nullopt;
+        });
+        failWith(std::make_exception_ptr(std::runtime_error{internal}));
+        CHECK(h.text("error") == "Saving did not work.");
+        CHECK(log.hold(internal));
+    }
+    SECTION("a refusal keeps its text, and is not logged as a failure") {
+        failWith(std::make_exception_ptr(morph::model::ActionRefusal{
+            "lims.sample.held", {{.name = "holder", .value = "alice"}}, "sample 7 is held by alice"}));
+        CHECK(h.text("error") == "sample 7 is held by alice");
+        CHECK_FALSE(log.hold("sample 7 is held by alice"));
+    }
+    SECTION("a failure that is not a std::exception: the sentence, and `unknown error` logged") {
+        failWith(std::make_exception_ptr(42));
+        CHECK(h.text("error") == "This could not be completed.");
+        CHECK(log.hold("unknown error"));
+    }
+}
+
+// Mutation: settle a query's internal failure with its text again.
+TEST_CASE("interpreter control: a query's internal failure shows the sentence; the reply's fault is logged",
+          "[ui][interpreter]") {
+    LoggedLines const log;
+    Harness h;
+    auto const screen = h.mount(keyed());
+    h.failWithMessage(0, "Lims_Find: connection to db02 reset");
+    CHECK(h.text("error") == "This could not be completed.");
+    CHECK(log.hold("Lims_Find: connection to db02 reset"));
 }

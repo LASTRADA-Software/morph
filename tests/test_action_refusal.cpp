@@ -135,7 +135,7 @@ TEST_CASE("refusal: any other exception answers an err with no refusal, and the 
     auto const server = std::make_shared<morph::backend::RemoteServer>(pool);
     auto const reply = serverReply(*server, "T_RefusalBreak", "{}");
     CHECK(reply.kind == "err");
-    CHECK(reply.message == "broken");
+    CHECK(reply.message.starts_with("internal error (reference "));
     CHECK_FALSE(reply.refusal.has_value());
     CHECK(morph::wire::encode(reply).find("refusal") == std::string::npos);
 }
@@ -309,7 +309,8 @@ TEST_CASE("refusal: a failure that is not a refusal reads null and shows no word
     failWith(h, std::make_exception_ptr(std::runtime_error{"boom"}));
     CHECK(h.text("words").empty());
     CHECK(h.text("has") == "false");
-    CHECK(h.text("message") == "boom");
+    // Not a refusal: the person sees the generic sentence, not the exception text, which goes to the log.
+    CHECK(h.text("message") == "This could not be completed.");
 }
 
 // Mutation: delete `entry.refusal.set(Value{})` in the query's success path.

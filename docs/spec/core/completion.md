@@ -291,8 +291,8 @@ task is, and a task is dropped when its executor shuts down:
 
 | Where a promise is dropped | `cbExec` at that moment |
 |---|---|
-| A task queued on a `QtExecutor` or a `LoopExecutor` when the executor is destroyed. Both document that such a task never runs; its closure is freed by the loop, later. | Destroyed, when it is the executor the completion answers on |
-| A task still queued in an executor whose own destructor frees its queue | Being destroyed, its queue half gone |
+| A task queued on a `LoopExecutor` when the executor is destroyed. It documents that such a task never runs; its closure is freed by the loop, later. | Destroyed, when it is the executor the completion answers on |
+| A task still queued in an executor whose own destructor frees its queue: a `QtExecutor` (its destructor deletes the receiver the tasks are queued on, which destroys them), and the others that own a queue | Being destroyed, its queue half gone |
 | A task queued on an `OwnerStrand` that closes, as in the memory stores | Closed, and refuses the post |
 | A handler refused by a stopped or destroyed `CallbackScope`, holding the promise of the completion it relays to | Usually alive; the receiver is going away and wants no answer |
 
@@ -685,7 +685,7 @@ for the same argument applied to the journal codec.
 | Value handling on dispatch | **Both paths read `*value` in place; neither copies nor moves it** | Handlers are erased as `std::function<void(const T&)>` and the dispatch closures capture `shared_from_this()`, so the copy budget is exactly one per by-value handler and zero per `const T&` handler, whenever it attached. `value` is never consumed, so a `then()` attached after settling still sees the genuine result, and `T` need only be move-constructible. See [Value-handling contract](#value-handling-contract). |
 | Handler fan-out | **`onOk`/`onErr` are `std::vector`s, appended to on each attach** | A single-slot field would let a second `onError()` (or `then()`) on the same still-pending `Completion` silently replace the first handler. Composing (invoking every attached handler, in order) matches the mental model of an observer list and is what call sites composing behaviour via repeated attach expect. |
 | Per-handler exception isolation | **Each handler invocation — composed at settlement, or fired alone by a late attach — is wrapped in its own `try`/`catch (...)`, logged via `logError` and swallowed** | Fan-out means every attached handler should get its turn regardless of what an earlier one does. Without per-handler isolation, one throwing handler would unwind the whole posted closure and silently skip every handler attached after it — turning a single misbehaving consumer into an outage for unrelated ones sharing the same `Completion`. |
-| A promise dropped unsettled | **Silent: nothing is rejected, posted or logged** | A rejection needs a post to `cbExec`, and promises are dropped with the tasks that hold them, after a `QtExecutor` or `LoopExecutor` is already destroyed. Settling on every exit is the producer's duty instead. See [A promise dropped unsettled](#a-promise-dropped-unsettled). |
+| A promise dropped unsettled | **Silent: nothing is rejected, posted or logged** | A rejection needs a post to `cbExec`, and promises are dropped with the tasks that hold them, while a `QtExecutor` is being destroyed or after a `LoopExecutor` is. Settling on every exit is the producer's duty instead. See [A promise dropped unsettled](#a-promise-dropped-unsettled). |
 | Public settleable-promise seam | **`Completion<T>::Promise`, reachable only via `makeSettleable()`** | Without it, test code needing a `Completion<T>` it can resolve/reject on demand has no seam except reaching into `morph::async::detail::CompletionState<T>` directly. `Promise`'s constructor is private and `friend`ed only to `Completion<T>`, so `detail::CompletionState<T>` never has to appear in a caller's own code. |
 
 ## Limitations

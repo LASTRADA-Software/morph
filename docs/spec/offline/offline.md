@@ -996,9 +996,16 @@ strand, so it never has to post into that strand to wait for a drain.
 - Items that fail their 5th cumulative attempt are dropped. If a
   `DeadLetterSink` is set, it receives the exhausted `QueueItem` (payload,
   idempotencyKey, final `attempts` count) instead of the default log line; if
-  unset, the item is logged at `morph::log::LogLevel::error` (the payload
-  appears in the log line). A throwing sink
-  is caught and logged; the item is still removed.
+  unset, the item is logged at `morph::log::LogLevel::error`. A throwing sink
+  is caught and logged at the same level; the item is still removed.
+- **A dead-letter log line names the item, never its contents.** Either line
+  (no sink, or a sink that threw) must hold the item's queue `id` and its
+  payload's size in bytes, and must never hold any of the payload or the
+  `idempotencyKey`. A queue holds what the user wrote, and a log is read more
+  widely and kept longer than the queue; a host that needs the payload of a
+  dead-lettered item sets a `DeadLetterSink`, which receives it whole. The
+  sink's own exception text is not logged either, since a sink may quote the
+  payload in it.
 - A throwing **queue verb** (`drain`, `markDone`, `setAttempts`) is not caught
   per item: the shipped durable queues throw from them only when a write
   failed, and carrying on would charge or drop items against a store that is
@@ -1456,8 +1463,8 @@ Honest boundaries of the design:
   receives the exhausted `QueueItem` (payload, idempotencyKey, final
   `attempts` count) instead of the default log line, so it can persist,
   forward, or re-enqueue the item into a separate dead-letter queue of its
-  own. With no sink set, the item is only logged (to `morph::log` at error
-  level; if the log sink drops it, it is gone).
+  own. With no sink set, the item is dropped and only its id and size are
+  logged (to `morph::log` at error level); its payload is gone.
   Either way, morph ships no concrete dead-letter store — the sink is the
   seam, not a built-in queue.
 - **Null `Deps` are not rejected at construction** (see Failure modes) — a

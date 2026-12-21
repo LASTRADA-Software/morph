@@ -32,7 +32,7 @@ Read this before changing what a mounted document does. What a document may say 
 |---|---|
 | `Dispatcher` | Binds a model by type id, privately or to a shared instance (`bind`), and returns a `ModelChannel` whose `execute(actionId, bodyJson, CallOptions)` sends one action and resolves with the reply's JSON text on the runtime's owner. |
 | `BridgeDispatcher` | The application's `Dispatcher`: `bind` makes a `bridge::RawHandler` (`bindByType`, and `attach` for a key), `execute` is `executeRaw`. An `evaluate` query goes through the `Evaluator` it was built with (`ui::evaluatorOver`, the UI service's `ui-evaluate`); without one it is refused with a `std::runtime_error`. It has no offline queue of its own: `queueOffline` is ignored unless a `QueueingDispatcher` wraps it. A shared binding without a key is left unattached, which the bridge refuses at the first call. |
-| `QueueingDispatcher` | The client's offline queue (`include/morph/ui/queueing_dispatcher.hpp`), around any `Dispatcher`. A call made with `queueOffline` that fails with `backend::DisconnectedError` is held, and the caller's completion stays pending, so the mutation stays `pending` and its elements `stale`. While anything is held, a later queued call joins the queue unsent, so the server sees calls in the order they were made. `replay()` re-sends the held calls oldest first, one at a time, and settles each caller with its replay: a refusal runs the mutation's `onError`, and a call still unreachable stops the replay and stays held with every call behind it. A call without `queueOffline`, and an evaluation, are never held. `held()` and `setOnHeld` report the count. When to replay is the host's: it calls `replay()` once its transport reconnects. |
+| `QueueingDispatcher` | The client's offline queue (`include/morph/ui/queueing_dispatcher.hpp`), around any `Dispatcher`. A call made with `queueOffline` that fails with `backend::DisconnectedError` is held; one that fails with its subtype `backend::DisconnectedAfterSendError` was sent before the connection dropped, so the server may have applied it, and its caller fails, on the first send and on a replay alike, and it is never sent again. A held call's completion stays pending, so the mutation stays `pending` and its elements `stale`. While anything is held, a later queued call joins the queue unsent, so the server sees calls in the order they were made. `replay()` re-sends the held calls oldest first, one at a time, and settles each caller with its replay: a refusal runs the mutation's `onError`, and a call still unreachable stops the replay and stays held with every call behind it. A call without `queueOffline`, and an evaluation, are never held. `held()` and `setOnHeld` report the count. When to replay is the host's: it calls `replay()` once its transport reconnects. |
 | `InterpreterHost` | What only the application can do: `navigate`, `closeSelf` (`return`, `close: self`), `hostCommand`, `switchBackend` (asynchronous: it answers whether the backend is listed and calls `done` once the switch committed or failed), `resetPrefs`, `setLocale`, `notify`, `signIn`, `signOut`, `setAppValue` (`set` of `app.name`), `uploadFor` (an `UploadRequest`: the file, and the model type and action of the mutation that will reference it; its default calls `upload(file, …)`), `download`, `readFile(file, maxBytes, done)` and `saveFile(InlineFile{name, mediaType, bytes}, option, done)` (a file's bytes moved inline; a host reads a file's size before its bytes and refuses one over `maxBytes`), `preferenceChanged`, `permissionsStale`. Every default answers "not supported", and the interpreter reports it — `notify`'s own default is still this safe no-op. `client::ApplicationHost` (the generic client's host, [`client/client.md`](../client/client.md)) has a working `notify`, wired through its `ShellFrame`'s toast; an application building its own host without `ApplicationHost` still gets the safe default unless it wires its own sink the same way. A session with host commands (`Session::setHostCommands`, filled by `HostVocabulary`, [`host_vocabulary.md`](host_vocabulary.md)) runs `{"host": …}` itself and answers `{"can": "host:…"}` from them. |
 | `Session` | What screens of one client session share: the query cache, the mounted queries, the permitted action ids `can` reads (`setPermitted`), the formatting facts (`setFormatting`, `setLocale`), and the `env`, `session` and `host` values: `setEnvironment` replaces the `env` record but for `locale`, which is always the formatting facts' locale, and `setEnvironmentValue(name, value)` sets one value and keeps the others, as a committed backend switch keeps the width class. `clear()` is `signOut` and a principal change; `backendChanged(backend)` carries out a committed backend switch. `appScope()` is the mounted app document's scope. |
 | `Interpreter` | `mount(doc, params, backend, MountOptions)` → `Screen`. |
@@ -99,7 +99,10 @@ from their inits.
 
 One `RtScope` per document scope: the screen, each dialog's or drawer's content, each switch case, each
 row of a `forEach` or `table`, and a component fallback (a scope with no parent whose only name is
-`props`). A scope is declared in three phases, so that every name exists before anything reads it:
+`props`). A fallback's names are isolated from its use site's, but its content is still content of the
+scope its `custom` node sits in: `ready` and `reset` of a dialog around that node reach it, and it counts only
+while the `custom` node and every container around it in that scope are visible. A scope is declared in
+three phases, so that every name exists before anything reads it:
 
 1. its names: elements (every node with an `id`, and every input, dialog, drawer and table with or
    without one), the transfer ids of its `upload` commands, model aliases, `let`s (lazy `Computed`s),
@@ -323,11 +326,11 @@ reply; `parallel` applies each. `pending` counts runs in flight and queued.
 - **`ready`** of a dialog or drawer holds when every visible element of its content is valid and no
   blocking check of it fails. A `run` from inside it marks it `submitted`, and is refused while it is
   not ready. Its content is every scope nested in it that is mounted: the case a `switch` shows, each
-  `forEach`, `tree` or `table` row, and what they nest in turn, with the blocking checks each of them
-  declares.
+  `forEach`, `tree` or `table` row, the fallback of each `custom` component, and what they nest in turn, with
+  the blocking checks each of them declares.
   - An element is visible only while its own `visible` and that of every node enclosing it in its scope
-    are `true`; a nested scope counts only while the node that holds it (the `switch`, the `forEach`) and
-    every container around that node are visible. A hidden container hides everything inside it.
+    are `true`; a nested scope counts only while the node that holds it (the `switch`, the `forEach`, the
+    `custom`) and every container around that node are visible. A hidden container hides everything inside it.
   - A nested dialog or drawer is its own boundary and is never walked: its invalid input, open or closed,
     does not make the dialog around it unready.
   - `ready` follows the content as it changes: a case swapped in or out, a row added or removed.
@@ -353,8 +356,8 @@ its target does not resolve, and when the host does not support it.
 - `if` with a condition that is not a `bool` (`null` included) runs neither branch.
 - `open` and `close` set a dialog's own `open`; a dialog whose `open` is an expression is refused and
   reported. `reset` of a dialog restores its content's state and inputs and clears `submitted`. Its content is
-  every scope mounted inside it, not only its own: a `switch` case, a `forEach` or table row and a nested overlay are
-  reset with it, and state a case declares returns to its `init`. A bound input
+  every scope mounted inside it, not only its own: a `switch` case, a `forEach` or table row, a `custom` component's
+  fallback and a nested overlay are reset with it, and state a case declares returns to its `init`. A bound input
   follows its binding again, and an unbound one holds what it held when it was mounted, `false` for a checkbox and no
   value for every other input.
 - `close: self` is resolved by scope. The command's scope and its parents are walked to the first one a dialog or
@@ -684,8 +687,9 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   time is read (`readState`), fitted to the description held, and its sort, filters and layout applied where the
   document binds none of them, before the first query; one that comes later is applied the same way, one more query,
   unless the user scrolled, selected or sorted the table meanwhile. A state that does not read is reported once
-  (`the stored state of table <id> is not used: …`) and a failed load once (`… could not be loaded: …`); the
-  table starts from its defaults and changes still save. A sort or layout gesture saves its part
+  (`the stored state of table <id> is not used: …`) and a failed load once (`… could not be loaded: …`, with no
+  colon when the failure has no text): a load that fails is always reported, whatever its failure's text, the
+  empty text included. The table starts from its defaults and changes still save. A sort or layout gesture saves its part
   (`TableStates::changed`, debounced), and unmounting saves a pending change at once. **The status line** (`Table::status`) always takes
   space, unless `status` is `false`: its counts are `countsText` of the rows' counts and the selection's size; a
   failed level fills its state with "<Level> data could not be loaded." and a failed fetch with "The rows could

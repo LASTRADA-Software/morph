@@ -255,7 +255,8 @@ TEST_CASE("cov h state model: a segment missing under an unchanged head fails th
     h.prefs->erase(h.pointOf(key, "state." + revision + ".1"));
     auto const read = h.call("read", readBody(key, revision, 0));
     CHECK(read.kind != "ok");
-    CHECK(read.message.contains("missing segment 1"));
+    // Damaged stored state is the server's condition, not the request's: the reply carries a reference to it.
+    CHECK(read.message.starts_with("internal error (reference "));
     auto const load = h.call("load", loadBody({key}));
     REQUIRE(load.kind == "ok");
     auto const loaded = morph::model::ActionTraits<ui::TableStateLoad>::resultFromJson(load.body);
@@ -267,7 +268,7 @@ TEST_CASE("cov h state model: a segment missing under an unchanged head fails th
     h.seed(key, "state." + revision + ".1", "[1]");
     auto const damaged = h.call("read", readBody(key, revision, 0));
     CHECK(damaged.kind != "ok");
-    CHECK(damaged.message.contains("missing segment 1"));
+    CHECK(damaged.message.starts_with("internal error (reference "));
 }
 
 TEST_CASE("cov h state model: a head that does not describe a document is no document", "[covh][ui][state]") {
@@ -394,7 +395,7 @@ TEST_CASE(
         h.seed(shared, "shared.r1.0", R"("{}")", "");
         auto const reply = h.call("publish", publishBodyOf(shared, operation));
         CHECK(reply.kind != "ok");
-        CHECK(reply.message.contains("ended before its size"));
+        CHECK(reply.message.starts_with("internal error (reference "));
     }
 }
 
