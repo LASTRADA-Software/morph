@@ -431,7 +431,9 @@ loop turn however many a pass moves (`schedulePlace`). **The column window.**
 `setColumnWindow` writes `windowColumns` (`[{column, offset, width}]`, pixels, pinned first), `windowTotalWidth` and
 `pinnedShown`, and sets `arranged`: from then on no width is worked out over every column (`widths` is empty and the
 caches are not scanned), the header has a label for each window column only (`headerCellCount`), at its offset, and a
-row places each cell at its column's offset and width. A pinned column's header label and cells are held at the
+row places each cell at its column's offset and width. A row places for a change of the window once per event loop turn
+(`schedulePlace`), never at the change: the mount widens the columns a report at a time, so placing at each change
+would measure every cell once per column, where a mount must measure each cell a bounded number of times. A pinned column's header label and cells are held at the
 leading edge (`x` plus `hflick.contentX`), above the rest: a header label on the surface colour, and a row's pinned
 cells over an opaque backdrop the row makes in `cells` for a table with pinned columns only (`pinnedBackdrop`: the
 surface, then a further instance of the row's `background` cut to the pinned columns, so the row's state shows there
@@ -955,6 +957,8 @@ software scene graph:
   when the column window moves and is forgotten when the row leaves the row window, and a table of one-line columns measures none; a row growing above the view keeps the rows in view
   where they are; a windowed fixed column is as wide as an unwindowed one; a tap keeps the focus on the table and the
   status line is announced (from Qt 6.8); Shift with an arrow, Ctrl+A and the select-all box select through the mount.
+  In `test_qt_quick_interpreter.cpp`, a document table of 80 rows by 30 columns, every cell realized, measures at
+  most four times as many cell heights as it has cells across its mount.
 - **Several engines:** the two cases under "Several engines" above.
 - **qmllint** over every `MorphUi` component, through the module's lint target, failing on any warning
   (`tests/qt_quick/run_qmllint.cmake`).

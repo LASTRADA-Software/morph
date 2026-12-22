@@ -614,8 +614,10 @@ MorphWidget {
         function onScrollXChanged() {
             root.placePinned()
         }
+        // Once per event loop turn: the mount widens the columns one report at a time, and every widening changes the
+        // window, so placing on each would measure every cell once per column.
         function onWindowColumnsChanged() {
-            root.place()
+            root.schedulePlace()
         }
     }
     // A height change while placing is the placing's own (the row's implicit height follows its cells), and the

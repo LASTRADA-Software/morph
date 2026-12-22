@@ -1163,3 +1163,43 @@ TEST_CASE(
     CHECK(inView >= 20);
     CHECK(table->property("realizedCount").toInt() >= inView);
 }
+
+// A table whose every cell is realized learns its columns' widths a column at a time, and each width changes the
+// column window. A row measures its cells once for the window it settles in, not once per change: the measures stay a
+// small multiple of the cells, however many columns report.
+// Mutation: place a row at once for every change of the column window (MorphTableRow.qml's `onWindowColumnsChanged`
+// calling `place`): each cell is then measured about fifty times.
+TEST_CASE("qt_quick interpreter: a document table that realizes every cell measures each a bounded number of times",
+          "[qt_quick][interpreter][table]") {
+    QtHarness h;
+    h.scene.window().resize(1280, 800);
+    h.scene.settle();
+    // 80 rows of 30 columns: under the column and cell thresholds, so every row and every column is realized.
+    bench::WideTableSource const source{{.rows = 80, .columns = 30, .seed = 7}};
+    auto const screen = h.mount(bench::wideRowsDocument(source));
+    QQuickItem const* const table = QtHarness::widget("wide").item();
+    REQUIRE(table != nullptr);
+    REQUIRE(table->property("arranged").toBool());
+    CHECK(table->property("realizedCount").toInt() == 80);
+    CHECK(table->property("realizedColumnCount").toInt() == 30);
+    auto const* const plane = table->property("content").value<QQuickItem*>();
+    REQUIRE(plane != nullptr);
+    int cells = 0;
+    for (QQuickItem const* const row : plane->childItems()) {
+        if (row->property("viewRow").toInt() < 0) {
+            continue;
+        }
+        auto const* const content = row->property("content").value<QQuickItem*>();
+        REQUIRE(content != nullptr);
+        for (QQuickItem const* const cell : content->childItems()) {
+            if (cell->isVisible()) {
+                ++cells;
+            }
+        }
+    }
+    REQUIRE(cells == 80 * 30);
+    int const measures = table->property("rowMeasures").toInt();
+    INFO("measures " << measures << " over " << cells << " cells, column window changes "
+                     << table->property("windowEpoch").toInt());
+    CHECK(measures <= 4 * cells);
+}
