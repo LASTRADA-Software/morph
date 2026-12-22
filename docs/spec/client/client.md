@@ -132,7 +132,8 @@ first visible badge is its count; a count no longer given is taken away. A count
 list is reported once per screen, while the navigator lists anything (a signed-out frame lists nothing).
 
 When the app document declares [shell parts](../ui/shell_parts.md), the shell builds the workspace with
-`HeadPlacement::InPage` and reads the parts from the app root's queries (`AppRoot::query`), each in an effect made
+`HeadPlacement::InPage` (the page area is still the frame's: one effect draws it on the active screen's page
+surface, `setPageSurface(activePageSurface())`, whose read tracks the active tab) and reads the parts from the app root's queries (`AppRoot::query`), each in an effect made
 after the root and the frame and destroyed before either goes: the switcher's options, the module counts (onto
 `Navigator::setModuleBadge`), the inbox sources, the principal's reply and the search hits (onto
 `ShellFrame::setParts`). It writes the chosen context to the session (`Session::setContext`, the `env` name `context`)
@@ -176,8 +177,8 @@ route the history holds at start, a move back or forward) signs it in the same w
 shell's own fact, not read from the source: a local source's signed-out principal is its `--user` name and its
 signed-out catalog lists the screens, so neither tells signed in from signed out. The navigator lists the catalog's
 screens either way. The top bar's title and the navigator's current entry follow the active tab: each change of the
-workspace sets the title to the tab's caption and `Navigator::setCurrent` to its screen. The shell builds its
-`Workspace` with `HeadPlacement::External`, so a page holds only its screen and the head is shown once, in the top
+workspace sets the title to the tab's caption and `Navigator::setCurrent` to its screen. Unless the app document
+declares shell parts or tours, the shell builds its `Workspace` with `HeadPlacement::External`, so a page holds only its screen and the head is shown once, in the top
 bar's head slots (`headPartsForActive()`: the lead under the title, the inline lead on the title line, the trail at the
 line's trailing edge, with an `end` lead inside it), which the shell shows through an effect beside those mounts
 (`ShellFrame::setHeadShown(Workspace::activeHeadShown())`). A second effect lays the head and the page area out for
