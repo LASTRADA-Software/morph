@@ -27,8 +27,8 @@ using ConnectionId = std::uint64_t;
 /// @brief A transport's outbound side of one connection, for what the server
 ///        sends unasked: events.
 ///
-/// Handed to `RemoteServer::setConnectionWriter`. Both callables run on the
-/// server strand, so neither may block: `write` queues the frame on the
+/// Handed to `RemoteServer::setConnectionWriter`. Its callables run on the
+/// server strand, so none may block: `write` queues the frame on the
 /// transport's own thread, as a reply is queued.
 struct ConnectionWriter {
     /// @brief Queues one encoded envelope for the connection. May throw when
@@ -39,6 +39,12 @@ struct ConnectionWriter {
     ///        Empty reads as `0`. May throw; the server catches it and writes
     ///        nothing.
     std::function<std::size_t()> backlog;
+    /// @brief Told whether the connection's peer reads binary frames, each
+    ///        time a `"hello"` exchange on it settles that: `true` once both
+    ///        sides named `wire::kCapabilityBinaryFrames`. Empty: the
+    ///        transport writes text frames only. May throw; the server catches
+    ///        it and logs.
+    std::function<void(bool)> binaryFrames;
 };
 
 /// @brief Backlog above which `RemoteServer::post` holds a connection's events

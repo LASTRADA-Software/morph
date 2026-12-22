@@ -417,7 +417,7 @@ with a live one it is an `attach`. They differ in transport and in gating:
   the loop when the reply arrives — always non-blocking. See [The structural
   registration surface, natively](#the-structural-registration-surface-natively).
 - `QtWebSocketBackend::bindModel` builds the envelope, assigns a `callId`,
-  sends, and returns an unsettled `Completion` that `onTextMessage` settles —
+  sends, and returns an unsettled `Completion` that `onMessage` settles —
   always non-blocking.
 
 There is one send path per backend (`sendControl` / `sendControlAsync`) and one
@@ -444,7 +444,7 @@ registration.
 |---|---|---|
 | `LocalBackend`, `SimulatedRemoteBackend`, test doubles that override nothing | settles before returning | yes |
 | A backend wrapped in `SynchronousBackendAdapter` | settles from the adapter's control strand | no — `execute` chains on the bind |
-| `QtWebSocketBackend` | native, settles from `onTextMessage` | no — `execute` chains on the bind |
+| `QtWebSocketBackend` | native, settles from `onMessage` | no — `execute` chains on the bind |
 | `SocketBackend` | native, settles from the I/O loop | no — `execute` chains on the bind |
 
 A backend that violates the one-settle contract by firing twice cannot be
@@ -821,6 +821,7 @@ changes it.
 | `errorText` | null (the default text) | `std::function<std::string(std::exception const&, std::string_view reference)>`: the text of the `err` reply for an exception the framework did not raise itself. See [What an `err` reply's text holds](#what-an-err-replys-text-holds). |
 | `views` | `maxBytes` 64 MiB, no `onCompute` | `table::ViewCacheOptions`: the bound of the server's one view cache across its tables, and a hook called on the thread that computes a view. |
 | `rawBody` | `true` | Whether the `hello` reply offers `rawBody`, so the server writes bodies raw to a connection whose `hello` offered it too. `false` writes every message escaped. The server reads both forms either way. See [wire.md, "Raw JSON bodies"](wire.md#raw-json-bodies). |
+| `binaryFrames` | `true` | Whether the `hello` reply lists `binaryFrames`, saying the transport reads binary frames, and the server tells a connection whose `hello` offered it too through `ConnectionWriter::binaryFrames`. Turn it off for a transport that reads text frames only. See [wire.md, "Binary frames"](wire.md#binary-frames). |
 
 ```cpp
 using LogProvider = std::function<std::shared_ptr<morph::journal::IActionLog>(
@@ -1146,11 +1147,14 @@ server sends unasked — an `event` envelope (see [wire.md](wire.md)) — needs 
 way to reach a connection with no request in hand, so a transport hands the
 server one per connection.
 
-- `ConnectionWriter{write, backlog}` is that handle. `write(std::string)`
-  queues one encoded envelope on the transport's own thread, as a reply is
-  queued; `backlog()` reads how many bytes of encoded envelopes, replies and
-  events alike, the transport has accepted for the connection and not yet
-  written. Both run on the server strand and must not block.
+- `ConnectionWriter{write, backlog, binaryFrames}` is that handle.
+  `write(std::string)` queues one encoded envelope on the transport's own
+  thread, as a reply is queued; `backlog()` reads how many bytes of encoded
+  envelopes, replies and events alike, the transport has accepted for the
+  connection and not yet written; `binaryFrames(bool)`, when set, is told after
+  each `"hello"` on the connection whether its peer reads binary frames (see
+  [wire.md, "Binary frames"](wire.md#binary-frames)), and a throw from it is
+  logged. All run on the server strand and must not block.
 - `setConnectionWriter(cid, writer)` posts to the server strand and keeps the
   writer only while `cid`'s scope is open: a writer for `0`, an unknown `cid`
   or a closed one is dropped, so a transport racing its own disconnect cannot
@@ -1716,7 +1720,7 @@ main thread cannot spin.
   `deserializeResult` + `cbExec` in `_pending[callId]`, serialises the action,
   and sends the `execute` envelope.
 
-**Reply routing.** `onTextMessage` decodes each incoming frame and routes it by
+**Reply routing.** `onMessage` decodes each incoming message, text or binary, and routes it by
 `callId`. `_pending` is checked first (an `execute` reply): `ok` →
 `deserialize(body)` into the completion's value (deserialisation exceptions
 become the completion's error), `err "timeout"` → `TimeoutError`, any other →
@@ -1748,6 +1752,7 @@ in the reply (see wire.md).
 | `backoffMultiplier` | `2.0` | Multiplier applied to the delay after each failed attempt. |
 | `helloOnConnect` | `true` | Whether to send `"hello"` on every connect, the first included, learning `"cancel"` and `rawBody` from the reply. A refusal is logged, never a failure of the connection. |
 | `rawBody` | `true` | Whether that `"hello"` offers `wire::kCapabilityRawBody`, so bodies go raw once the reply names it. |
+| `binaryFrames` | `true` | Whether that `"hello"` offers `wire::kCapabilityBinaryFrames`, so frames go binary once the reply names it. The backend reads both opcodes whatever this says. |
 
 The state machine:
 - On **`connected`**: sets `_connected`, resets the backoff delay to
@@ -1900,8 +1905,9 @@ accepted `QWebSocket` is tracked in `_clients` together with its `ConnectionId`;
 on its `disconnected` signal both the scope and the socket are reclaimed and
 removed.
 
-**Message handling.** For every text frame from a client, `onTextMessage` calls
-the scoped `RemoteServer::handle(msg, reply, cid)` (asynchronous — dispatched to
+**Message handling.** For every text frame from a client, `onTextMessage` — and
+for every binary one that passes the UTF-8 check, `onBinaryMessage`; one that
+fails closes with 1007 — calls the scoped `RemoteServer::handle(msg, reply, cid)` (asynchronous — dispatched to
 the server's worker pool). The reply callback captures a `QPointer<QWebSocket>`
 (a *weak* handle) and marshals the send back onto the Qt thread via
 `QMetaObject::invokeMethod(..., Qt::QueuedConnection)`: the reply is produced on
@@ -2038,10 +2044,11 @@ has the same single-loop shape, but its loop does far less per message.
 
 Each inbound text frame is converted from UTF-16 to UTF-8 once, and that one
 buffer serves the `maxMessageBytes` check, the `callId` peek and the string
-handed to `RemoteServer::handle()`. Each reply is converted back to UTF-16 for
-`QWebSocket::sendTextMessage`, which Qt encodes to UTF-8 again on the wire. That
-round trip is the price of keeping text frames, the opcode the protocol, the
-`morph::net` transport and existing clients all use.
+handed to `RemoteServer::handle()`. Each reply to a text-frame connection is
+converted back to UTF-16 for `QWebSocket::sendTextMessage`, which Qt encodes to
+UTF-8 again on the wire. A connection whose `"hello"` named `binaryFrames` on
+both sides skips both conversions: its messages arrive and leave as the UTF-8
+bytes they are (see [wire.md, "Binary frames"](wire.md#binary-frames)).
 
 Measured with `scripts/scenario/bench_bookmarks.py --workload framework` (every
 action a `Login` round trip that never touches storage) against
@@ -2591,7 +2598,7 @@ Over the WebSocket transport the split is different again:
 | Callable | Runs on (`QtWebSocketBackend`) |
 |---|---|
 | `serializeAction` | The **Qt event-loop thread** — `execute` invokes it while building the envelope. |
-| `deserializeResult` | The **Qt event-loop thread** — invoked in `onTextMessage` when the matching reply frame arrives. |
+| `deserializeResult` | The **Qt event-loop thread** — invoked in `onMessage` when the matching reply frame arrives. |
 | `localOp` | Never invoked (no local models). |
 
 `QtWebSocketBackend` is single-threaded (Qt event loop). `QtWebSocketServer`
@@ -2728,7 +2735,7 @@ server: each call is a loop task, so the loop serialises them.
 | `handleInline(msg)` | Sync: runs the control envelope on the server strand — posted and waited for, or inline when already on it — and returns the reply JSON. **Rejects `execute`** — returns an `err` reply without dispatching, because an `execute` reply is produced asynchronously after this call returns. Needs a pool thread other than the caller's free to run the strand. Unscoped. |
 | `openConnection()` | Returns a fresh non-zero `ConnectionId` at once; its empty scope is opened on the server strand, before the caller's next `handle()`. |
 | `closeConnection(cid)` | Posts: erases every model still recorded in `cid`'s scope (as `deregister` would) and drops the scope, its writer, its `ConnectionFacts` and its watches. `cid == 0`, unknown, or already-closed is a no-op — idempotent. Bypasses `IAuthorizer` by design. |
-| `setConnectionWriter(cid, writer)` | Posts: keeps `writer` (`ConnectionWriter{write, backlog}`) for `cid` while its scope is open; replaces an earlier one, keeping an owed `resync`; an empty `write` removes it. `0`, unknown or closed `cid`: dropped. |
+| `setConnectionWriter(cid, writer)` | Posts: keeps `writer` (`ConnectionWriter{write, backlog, binaryFrames}`) for `cid` while its scope is open; replaces an earlier one, keeping an owed `resync`; an empty `write` removes it. `0`, unknown or closed `cid`: dropped. |
 | `post(cid, envelope)` | Any thread. Above `wire::kMaxEnvelopeBytes`: dropped and counted (`Metric::eventOversize`). On the strand: written through `cid`'s writer, or held back — dropped, with one `resync` owed — while `backlog()` exceeds `kEventBacklogHigh` or a `resync` is still owed. No writer: dropped. |
 | `connectionDrained(cid)` | Any thread; posts. Sends the owed `resync` event, if any, and lets events flow again. What a transport calls when the backlog falls below `kEventBacklogLow`. |
 | `watchTable() const` | Server strand only (debug-asserted). The `detail::WatchTable` of every open connection's watches, read-only. See [Watches](#watches). |
@@ -2757,6 +2764,7 @@ server: each call is a loop task, so the loop serialises them.
 | `views` | `morph::table::ViewCacheOptions`, default `maxBytes` 64 MiB and no `onCompute`: the bound of the server's one view cache across its tables, and a hook called on the thread that computes a view. |
 | `errorText` | `std::function<std::string(std::exception const&, std::string_view)>`, default null: the `err` text for an exception the framework did not raise itself, given the reference it was logged under. See [What an `err` reply's text holds](#what-an-err-replys-text-holds). |
 | `rawBody` | `bool`, default `true`: offer `rawBody` in the `hello` reply and write the raw body form to a connection that offered it too. |
+| `binaryFrames` | `bool`, default `true`: list `binaryFrames` in the `hello` reply and tell the connection's writer, after each `hello`, whether its peer reads binary frames. |
 
 ### `SimulatedRemoteBackend`
 
@@ -2782,6 +2790,7 @@ server: each call is a loop task, so the loop serialises them.
 | `backoffMultiplier` | `double` | `2.0` |
 | `helloOnConnect` | `bool` | `true` — sends `"hello"` on every connect, learning `"cancel"` and `rawBody` from the reply |
 | `rawBody` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityRawBody`; bodies go raw once the reply names it |
+| `binaryFrames` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityBinaryFrames`; frames go binary once the reply names it |
 
 ### `QtWebSocketBackend` (namespace `morph::qt`)
 
@@ -2790,21 +2799,21 @@ server: each call is a loop task, so the loop serialises them.
 | `QtWebSocketBackend(serverUrl, dispatcher = defaultDispatcher(), registry = defaultRegistry(), tls = nullopt, cfg = Config{})` | Opens the socket to `serverUrl` in the constructor. `dispatcher`/`registry` params are accepted but unused (models live on the server). `tls` non-null → `wss://`. `tls` is not declared at all when Qt is built with `QT_NO_SSL` (see above). |
 | `QtWebSocketBackend(serverUrl, tls, cfg = Config{})` | Overload that skips the unused `dispatcher`/`registry` pair: a caller who only needs `tls`/`cfg` reaches them directly, without naming `morph::model::detail::defaultDispatcher()`/`defaultRegistry()` explicitly. Delegates to the main constructor with both defaulted. Not declared on a `QT_NO_SSL` build (no `tls` parameter to distinguish it from the `(serverUrl, cfg)` overload below). |
 | `QtWebSocketBackend(serverUrl, cfg)` | Overload that skips `dispatcher`/`registry` and `tls` together — the common case for a caller that only wants to set a `Config` field (e.g. `reconnectEnabled`) over a plaintext `ws://` connection. Delegates to the main constructor with `dispatcher`/`registry` defaulted and (on an SSL-enabled build) `tls = std::nullopt`. |
-| `bindModel(request, cbExec)` | Builds the envelope `request`'s shape names — `register`, shared `register`, or `attach` — assigns a fresh `callId` (the same counter `execute` uses), files the pending entry in `_pendingControl[callId]` and sends. The `Completion` settles later from `onTextMessage` (or from `cancelPending` on a disconnect). A private bind on an unconnected socket is queued in `_queuedRegistrations` instead; a keyed one rejects with `"disconnected"`. |
+| `bindModel(request, cbExec)` | Builds the envelope `request`'s shape names — `register`, shared `register`, or `attach` — assigns a fresh `callId` (the same counter `execute` uses), files the pending entry in `_pendingControl[callId]` and sends. The `Completion` settles later from `onMessage` (or from `cancelPending` on a disconnect). A private bind on an unconnected socket is queued in `_queuedRegistrations` instead; a keyed one rejects with `"disconnected"`. |
 | `promoteModel(request, cbExec)` | Sends `assign` through the same path. An empty `primary` or zero `mid` resolves with `request.mid` without sending. |
 | `instances(typeId, cbExec)` | Sends `instances` through the same path; the reply's body is decoded into the key list. Rejects with `"disconnected"` when not connected. |
 | `request(envelope, cbExec)` | `IEnvelopeTransport`: sends the envelope through the same path with the session it carries, held in `_queuedRequests` while not connected; resolves with the reply, `ok` or `err`. `cancelPending` rejects what is pending or held. |
 | `waitForConnected(timeoutMs = 5000)` | Pumps a local `QEventLoop` until connected or timeout; returns `_connected`. Not for a WASM main thread. |
 | `negotiateProtocolVersion(replyExec)` | Sends `hello` through the same path and settles the returned `Completion` with `wire::interpretHelloReply`'s classification; records whether the server advertised `"cancel"` and `rawBody`, and re-sends `hello` after every reconnect. Rejects on an explicit version rejection, when not connected, or on a drop. `Config::helloOnConnect` already sends one per connect; this call is for an application that wants the answer. |
 | `registerModel(typeId, factory)`, `assignPrimary(...)`, `listInstances(typeId)` | Throw `std::logic_error`: each would have to wait for a reply. `registerModelWithContext` is `IBackend`'s default, which forwards to `registerModel`. |
-| `deregisterModel(mid)` | **Fire-and-forget** — sends only if connected, does not wait for the ack. Carries a non-zero `callId` from the same counter `execute` uses, recorded in `_pendingDeregisters` so `onTextMessage` recognises the reply and drops it. |
+| `deregisterModel(mid)` | **Fire-and-forget** — sends only if connected, does not wait for the ack. Carries a non-zero `callId` from the same counter `execute` uses, recorded in `_pendingDeregisters` so `onMessage` recognises the reply and drops it. |
 | `execute(mid, call, cbExec)` | Assigns a `callId`, sends `execute`, returns a `Completion`. Immediate `DisconnectedError` if not connected. |
 | `notifyBackendChanged()` | No-op. |
 | `cancelPending(exc)` | On the socket's thread, takes `_pending`, `_pendingControl`, `_queuedRegistrations` and `_queuedRequests` out, sends a `cancel` for each `execute` when connected to a server that advertised `"cancel"`, then delivers `exc` to each — the exception itself, so a request rejected by a dropped socket carries the same `DisconnectedError` an `execute` does. |
 | `setReconnectHandler(handler, exec)` | Stores the handler; posted to `exec` after every *subsequent* connect, never run from the `connected` slot. `nullptr` clears. |
 | `setConnectHandler(handler)` | Stores the handler; invoked on the Qt thread after every successful connect, first included. `nullptr` clears. |
 | `setDisconnectHandler(handler)` | Stores the handler; invoked on the Qt thread whenever the socket drops, before reconnect scheduling. `nullptr` clears. |
-| `setEventHandler(handler, exec)` | Stores the handler under a mutex (callable from any thread). `onTextMessage` hands every decoded envelope to `routeEvent` before any reply matching, so an `event` never settles a call, whatever its `callId`; each is posted to `exec` in arrival order. `nullptr` clears; with none installed, events are dropped. |
+| `setEventHandler(handler, exec)` | Stores the handler under a mutex (callable from any thread). `onMessage` hands every decoded envelope to `routeEvent` before any reply matching, so an `event` never settles a call, whatever its `callId`; each is posted to `exec` in arrival order. `nullptr` clears; with none installed, events are dropped. |
 
 ### `QtWebSocketServerConfig` (namespace `morph::qt`)
 
@@ -2849,6 +2858,7 @@ loopback.
 | `handshakeTimeout` | `std::chrono::milliseconds` | `10 s` |
 | `helloOnConnect` | `bool` | `true` — sends `"hello"` on every connect, learning `"cancel"` and `rawBody` from the reply |
 | `rawBody` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityRawBody`; bodies go raw once the reply names it |
+| `binaryFrames` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityBinaryFrames`; this backend reads binary frames and always writes text ones |
 
 ### `SocketBackend` (namespace `morph::net`)
 

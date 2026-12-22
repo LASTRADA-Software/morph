@@ -4,7 +4,12 @@
 // `hello` reply, keeps the form per connection, writes an execute's reply in
 // the form its connection had when the call was admitted, and ends the form
 // with the connection. See "Raw JSON bodies" in docs/spec/core/wire.md.
+//
+// And of binary frames: the server lists `binaryFrames` and tells a
+// connection's writer, after each hello, whether its peer reads them. See
+// "Binary frames" in the same file.
 
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <functional>
@@ -13,10 +18,13 @@
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/core/wire.hpp>
+#include <mutex>
 #include <semaphore>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "test_support.hpp"
 
@@ -84,11 +92,12 @@ struct Rig {
     morph::exec::ThreadPoolExecutor pool{2};
     std::shared_ptr<morph::backend::RemoteServer> server;
 
-    explicit Rig(bool rawBody = true) {
+    explicit Rig(bool rawBody = true, bool binaryFrames = true) {
         registry.registerModel<EchoModel>("RB_Echo");
         dispatcher.registerAction<EchoModel, Echo>("RB_Echo", "RB_EchoAction");
         morph::backend::ServerConfig config;
         config.rawBody = rawBody;
+        config.binaryFrames = binaryFrames;
         server = std::make_shared<morph::backend::RemoteServer>(pool, std::move(config), dispatcher, registry);
     }
 
@@ -232,4 +241,106 @@ TEST_CASE("RemoteServer raw body: a call admitted before the hello replies in th
     REQUIRE(held->await());
     CHECK(held->raw.contains(R"("body":"{\"held\":true}")"));
     CHECK(held->env.body == kHeld);
+}
+
+// ── Binary frames ────────────────────────────────────────────────────────────
+
+namespace {
+
+morph::wire::Envelope binaryHello() {
+    return morph::wire::makeHello(morph::wire::kProtocolVersion, {std::string{morph::wire::kCapabilityBinaryFrames}});
+}
+
+/// What a connection's writer was told through `binaryFrames`, in order.
+struct FramesTold {
+    std::mutex mutex;
+    std::vector<bool> told;
+
+    [[nodiscard]] std::size_t count() {
+        std::scoped_lock const lock{mutex};
+        return told.size();
+    }
+    [[nodiscard]] bool at(std::size_t index) {
+        std::scoped_lock const lock{mutex};
+        return told.at(index);
+    }
+};
+
+/// Gives @p cid a writer that records each `binaryFrames` call into @p frames,
+/// and waits until the server has taken it.
+void recordFrames(Rig const& rig, ConnectionId cid, std::shared_ptr<FramesTold> const& frames) {
+    rig.server->setConnectionWriter(
+        cid, morph::backend::ConnectionWriter{.write = [](const std::string&) {},
+                                              .backlog = [] { return std::size_t{0}; },
+                                              .binaryFrames =
+                                                  [frames](bool binary) {
+                                                      std::scoped_lock const lock{frames->mutex};
+                                                      frames->told.push_back(binary);
+                                                  }});
+    // A message after the writer: the strand runs both in order, so once it is
+    // answered the writer is in place.
+    REQUIRE(morph::wire::decode(rig.ask(morph::wire::makeRegister("RB_Echo"), cid)).kind == "ok");
+}
+
+}  // namespace
+
+TEST_CASE("RemoteServer binary frames: the hello reply lists binaryFrames unless ServerConfig::binaryFrames is off",
+          "[remote][protocol][binary-frames]") {
+    for (bool const offered : {true, false}) {
+        INFO("ServerConfig::binaryFrames: " << offered);
+        Rig const rig{true, offered};
+        auto const cid = rig.server->openConnection();
+        auto const reply = morph::wire::decode(rig.ask(binaryHello(), cid));
+        REQUIRE(reply.kind == "ok");
+        CHECK(morph::wire::helloAdvertises(reply, morph::wire::kCapabilityBinaryFrames) == offered);
+    }
+}
+
+TEST_CASE("RemoteServer binary frames: the writer is told after each hello, binary only when both sides named it",
+          "[remote][protocol][binary-frames]") {
+    SECTION("the server lists it") {
+        Rig const rig;
+        auto const cid = rig.server->openConnection();
+        auto const frames = std::make_shared<FramesTold>();
+        recordFrames(rig, cid, frames);
+
+        REQUIRE(morph::wire::decode(rig.ask(binaryHello(), cid)).kind == "ok");
+        REQUIRE(morph::testing::waitUntil([&] { return frames->count() == 1U; }));
+        CHECK(frames->at(0));
+
+        // A later hello without the offer settles text frames again.
+        REQUIRE(morph::wire::decode(rig.ask(morph::wire::makeHello(), cid)).kind == "ok");
+        REQUIRE(morph::testing::waitUntil([&] { return frames->count() == 2U; }));
+        CHECK_FALSE(frames->at(1));
+    }
+    SECTION("ServerConfig::binaryFrames is off, though the hello offers it") {
+        Rig const rig{true, false};
+        auto const cid = rig.server->openConnection();
+        auto const frames = std::make_shared<FramesTold>();
+        recordFrames(rig, cid, frames);
+        REQUIRE(morph::wire::decode(rig.ask(binaryHello(), cid)).kind == "ok");
+        REQUIRE(morph::testing::waitUntil([&] { return frames->count() == 1U; }));
+        CHECK_FALSE(frames->at(0));
+    }
+}
+
+TEST_CASE("RemoteServer binary frames: a writer whose binaryFrames throws leaves the connection answering",
+          "[remote][protocol][binary-frames]") {
+    Rig const rig;
+    auto const cid = rig.server->openConnection();
+    auto const calls = std::make_shared<std::atomic<int>>(0);
+    rig.server->setConnectionWriter(
+        cid, morph::backend::ConnectionWriter{.write = [](const std::string&) {},
+                                              .backlog = [] { return std::size_t{0}; },
+                                              .binaryFrames =
+                                                  [calls](bool) {
+                                                      calls->fetch_add(1);
+                                                      throw std::runtime_error{"transport refused"};
+                                                  }});
+    auto const mid = rig.registerOn(cid);
+    REQUIRE(morph::wire::decode(rig.ask(binaryHello(), cid)).kind == "ok");
+    REQUIRE(morph::testing::waitUntil([&] { return calls->load() == 1; }));
+    auto const reply = morph::wire::decode(rig.ask(Rig::echo(mid, std::string{kRows}), cid));
+    CHECK(reply.kind == "ok");
+    CHECK(reply.body == kRows);
 }

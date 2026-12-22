@@ -687,7 +687,7 @@ TEST_CASE("morph::qt::QtWebSocketBackend: a keyed bindModel on a never-connected
 //
 // This is the first *production* backend on the surface, so this is the first
 // test that the guarantee survives a real transport rather than a test double
-// settling its own promise. `QtWebSocketBackend` settles from `onTextMessage`,
+// settling its own promise. `QtWebSocketBackend` settles from `onMessage`,
 // on the Qt event-loop thread; the caller here names a different executor and
 // must be the one that decides when the continuation runs.
 //
@@ -3895,13 +3895,15 @@ TEST_CASE("qt_channel_conformance", "[push][channel]") {
 
 namespace {
 
-/// A fake server that keeps every connection it accepts and records the text
-/// frames of the latest one. The frames are captured from the moment the
-/// connection is accepted, so the hello a connect sends is never missed.
+/// A fake server that keeps every connection it accepts and records the
+/// messages of the latest one, text and binary alike, with which opcode each
+/// came in. The messages are captured from the moment the connection is
+/// accepted, so the hello a connect sends is never missed.
 struct RawBodyFake {
     QWebSocketServer server{QStringLiteral("fake"), QWebSocketServer::NonSecureMode};
     std::vector<std::unique_ptr<QWebSocket>> peers;
     std::vector<std::string> received;
+    std::vector<bool> binary;
 
     RawBodyFake() {
         REQUIRE(server.listen(QHostAddress::LocalHost, 0));
@@ -3909,10 +3911,24 @@ struct RawBodyFake {
             while (server.hasPendingConnections()) {
                 peers.emplace_back(server.nextPendingConnection());
                 received.clear();
-                QObject::connect(peers.back().get(), &QWebSocket::textMessageReceived,
-                                 [this](const QString& msg) { received.push_back(msg.toStdString()); });
+                binary.clear();
+                QObject::connect(peers.back().get(), &QWebSocket::textMessageReceived, [this](const QString& msg) {
+                    received.push_back(msg.toStdString());
+                    binary.push_back(false);
+                });
+                QObject::connect(peers.back().get(), &QWebSocket::binaryMessageReceived,
+                                 [this](const QByteArray& msg) {
+                                     received.emplace_back(msg.constData(), static_cast<std::size_t>(msg.size()));
+                                     binary.push_back(true);
+                                 });
             }
         });
+    }
+
+    /// Whether the latest connection's message at @p index came in a binary frame, waiting for it.
+    bool isBinary(std::size_t index) {
+        static_cast<void>(frame(index));
+        return binary.at(index);
     }
 
     [[nodiscard]] QUrl url() const { return QUrl{QString("ws://127.0.0.1:%1").arg(server.serverPort())}; }
@@ -3922,6 +3938,17 @@ struct RawBodyFake {
         pumpUntil([&] { return received.size() > index; }, 200);
         REQUIRE(received.size() > index);
         return received.at(index);
+    }
+
+    /// Answers @p request with an `ok` carrying @p body, in a binary frame when @p asBinary.
+    void answerOk(std::string const& request, std::string body, bool asBinary) {
+        std::string const text =
+            morph::wire::encode(morph::wire::makeOk(morph::wire::decode(request).callId, std::move(body)));
+        if (asBinary) {
+            peers.back()->sendBinaryMessage(QByteArray{text.data(), static_cast<qsizetype>(text.size())});
+        } else {
+            peers.back()->sendTextMessage(QString::fromStdString(text));
+        }
     }
 
     /// Answers the hello @p helloText with `ok`, listing @p capabilities.
@@ -3949,6 +3976,27 @@ void sendEcho(morph::qt::QtWebSocketBackend& backend, morph::exec::IExecutor& ow
     backend.execute(morph::exec::detail::ModelId{1}, std::move(call), &owner)
         .then([](const std::shared_ptr<void>&) {})
         .onError([](const std::exception_ptr&) {});
+}
+
+/// Sends an echo whose body is `{"value":7}` and returns its completion, which
+/// settles with the reply's body as a string.
+morph::async::Completion<std::shared_ptr<void>> echoCompletion(morph::qt::QtWebSocketBackend& backend,
+                                                               morph::exec::IExecutor& owner) {
+    morph::backend::detail::ActionCall call;
+    call.modelTypeId = "WsEchoModel";
+    call.actionTypeId = "WsEchoAction";
+    call.serializeAction = [](const void*) { return std::string{R"({"value":7})"}; };
+    call.deserializeResult = [](std::string_view json) -> std::shared_ptr<void> {
+        return std::make_shared<std::string>(json);
+    };
+    return backend.execute(morph::exec::detail::ModelId{1}, std::move(call), &owner);
+}
+
+/// The reply body a completion from `echoCompletion` settled with.
+std::string echoResult(morph::exec::MainThreadExecutor& owner, morph::async::Completion<std::shared_ptr<void>> comp) {
+    auto const value = awaitOn(owner, std::move(comp));
+    REQUIRE(value != nullptr);
+    return *std::static_pointer_cast<std::string>(value);
 }
 
 /// Executes `WsEchoAction{value}` through a bridge over @p backend and returns the result, or -1.
@@ -4075,4 +4123,253 @@ TEST_CASE("QtWebSocketBackend raw body: mixed peers answer every call", "[qt][ws
         pumpUntil([] { return false; }, 10);
         CHECK(echoThrough(std::move(backend), 41) == 41);
     }
+}
+
+TEST_CASE("QtWebSocketBackend raw body: a server that refuses the hello on connect still answers calls, escaped",
+          "[qt][ws][protocol][raw-body]") {
+    ensureApp();
+    RawBodyFake fake;
+    morph::exec::MainThreadExecutor owner;
+    morph::qt::QtWebSocketBackend backend{fake.url()};
+    REQUIRE(backend.waitForConnected());
+
+    auto const hello = morph::wire::decode(fake.frame(0));
+    REQUIRE(hello.kind == "hello");
+    fake.peers.back()->sendTextMessage(QString::fromStdString(
+        morph::wire::encode(morph::wire::makeErr("protocol version unsupported", hello.callId))));
+    pumpUntil([] { return false; }, 10);
+
+    // The refusal is logged; the connection carries on as it would without a hello.
+    auto comp = echoCompletion(backend, owner);
+    std::string const request = fake.frame(1);
+    CHECK(request.contains(kEscapedEcho));
+    CHECK_FALSE(fake.isBinary(1));
+    fake.answerOk(request, R"({"echoed":7})", false);
+    CHECK(echoResult(owner, std::move(comp)) == R"({"echoed":7})");
+    CHECK(backend.waitForConnected(0));
+}
+
+// ── Binary frames ────────────────────────────────────────────────────────────
+//
+// A Qt transport writes binary frames once the hello exchange named
+// `binaryFrames` on both sides, and every receiver reads both opcodes, a
+// binary message held to the UTF-8 check a text one gets.
+
+TEST_CASE(
+    "QtWebSocketBackend binary frames: the hello offers binaryFrames, and frames go binary once the reply names it",
+    "[qt][ws][protocol][binary-frames]") {
+    ensureApp();
+    RawBodyFake fake;
+    morph::exec::MainThreadExecutor owner;
+    morph::qt::QtWebSocketBackend backend{fake.url()};
+    REQUIRE(backend.waitForConnected());
+
+    std::string const helloText = fake.frame(0);
+    CHECK_FALSE(fake.isBinary(0));
+    CHECK(morph::wire::helloOffers(morph::wire::decode(helloText), morph::wire::kCapabilityBinaryFrames));
+
+    sendEcho(backend, owner);
+    CHECK_FALSE(fake.isBinary(1));
+
+    fake.answerHello(helloText, {std::string{morph::wire::kCapabilityBinaryFrames}});
+    sendEcho(backend, owner);
+    CHECK(fake.isBinary(2));
+    // The same envelope, escaped since rawBody was not named.
+    CHECK(fake.frame(2).contains(kEscapedEcho));
+    CHECK(morph::wire::decode(fake.frame(2)).kind == "execute");
+}
+
+TEST_CASE("QtWebSocketBackend binary frames: frames stay text unless both sides named binaryFrames",
+          "[qt][ws][protocol][binary-frames]") {
+    ensureApp();
+    morph::exec::MainThreadExecutor owner;
+    SECTION("the server's reply does not list it") {
+        RawBodyFake fake;
+        morph::qt::QtWebSocketBackend backend{fake.url()};
+        REQUIRE(backend.waitForConnected());
+        fake.answerHello(fake.frame(0), {std::string{morph::wire::kCapabilityRawBody}});
+        sendEcho(backend, owner);
+        CHECK_FALSE(fake.isBinary(1));
+    }
+    SECTION("Config::binaryFrames is off, though the server lists it") {
+        RawBodyFake fake;
+        morph::qt::QtWebSocketBackend backend{fake.url(), morph::qt::QtWebSocketBackendConfig{.binaryFrames = false}};
+        REQUIRE(backend.waitForConnected());
+        std::string const helloText = fake.frame(0);
+        CHECK_FALSE(morph::wire::helloOffers(morph::wire::decode(helloText), morph::wire::kCapabilityBinaryFrames));
+        fake.answerHello(helloText, {std::string{morph::wire::kCapabilityBinaryFrames}});
+        sendEcho(backend, owner);
+        CHECK_FALSE(fake.isBinary(1));
+    }
+}
+
+TEST_CASE("QtWebSocketBackend binary frames: a reconnect writes text frames until the new hello reply",
+          "[qt][ws][protocol][binary-frames][disconnect]") {
+    ensureApp();
+    RawBodyFake fake;
+    morph::exec::MainThreadExecutor owner;
+    morph::qt::QtWebSocketBackend backend{
+        fake.url(), morph::qt::QtWebSocketBackendConfig{.initialReconnectDelay = std::chrono::milliseconds{20}}};
+    REQUIRE(backend.waitForConnected());
+    fake.answerHello(fake.frame(0), {std::string{morph::wire::kCapabilityBinaryFrames}});
+    sendEcho(backend, owner);
+    REQUIRE(fake.isBinary(1));
+
+    fake.peers.back()->close();
+    pumpUntil([&] { return fake.peers.size() == 2U && !fake.received.empty(); }, 300);
+    REQUIRE(fake.peers.size() == 2U);
+    std::string const helloText = fake.frame(0);
+    CHECK_FALSE(fake.isBinary(0));
+    REQUIRE(backend.waitForConnected());
+
+    sendEcho(backend, owner);
+    CHECK_FALSE(fake.isBinary(1));
+    fake.answerHello(helloText, {std::string{morph::wire::kCapabilityBinaryFrames}});
+    sendEcho(backend, owner);
+    CHECK(fake.isBinary(2));
+}
+
+TEST_CASE("QtWebSocketBackend binary frames: a reply in a binary frame settles its call",
+          "[qt][ws][protocol][binary-frames]") {
+    ensureApp();
+    RawBodyFake fake;
+    morph::exec::MainThreadExecutor owner;
+    // Not offered and not named: a receiver reads both opcodes whatever was negotiated.
+    morph::qt::QtWebSocketBackend backend{fake.url(), morph::qt::QtWebSocketBackendConfig{.binaryFrames = false}};
+    REQUIRE(backend.waitForConnected());
+    static_cast<void>(fake.frame(0));
+
+    auto comp = echoCompletion(backend, owner);
+    fake.answerOk(fake.frame(1), R"({"echoed":7})", true);
+    CHECK(echoResult(owner, std::move(comp)) == R"({"echoed":7})");
+}
+
+TEST_CASE("QtWebSocketBackend binary frames: a binary message that is not UTF-8 closes the connection with 1007",
+          "[qt][ws][protocol][binary-frames]") {
+    ensureApp();
+    RawBodyFake fake;
+    morph::qt::QtWebSocketBackend backend{fake.url(), morph::qt::QtWebSocketBackendConfig{.reconnectEnabled = false}};
+    REQUIRE(backend.waitForConnected());
+    static_cast<void>(fake.frame(0));
+    QWebSocket* const peer = fake.peers.back().get();
+    bool closed = false;
+    QObject::connect(peer, &QWebSocket::disconnected, [&closed] { closed = true; });
+
+    // A lead byte with no continuation: valid as bytes, not as UTF-8.
+    peer->sendBinaryMessage(QByteArray{"{\"kind\":\"ok\",\"body\":\"\xC3(\"}"});
+    pumpUntil([&] { return closed; }, 300);
+    REQUIRE(closed);
+    CHECK(peer->closeCode() == QWebSocketProtocol::CloseCodeWrongDatatype);
+}
+
+namespace {
+
+/// A raw client of a `QtWebSocketServer`, recording what the server writes
+/// and with which opcode.
+struct RawClient {
+    QWebSocket socket;
+    std::vector<std::string> received;
+    std::vector<bool> binary;
+    bool closed = false;
+
+    explicit RawClient(quint16 port) {
+        QObject::connect(&socket, &QWebSocket::textMessageReceived, [this](const QString& msg) {
+            received.push_back(msg.toStdString());
+            binary.push_back(false);
+        });
+        QObject::connect(&socket, &QWebSocket::binaryMessageReceived, [this](const QByteArray& msg) {
+            received.emplace_back(msg.constData(), static_cast<std::size_t>(msg.size()));
+            binary.push_back(true);
+        });
+        QObject::connect(&socket, &QWebSocket::disconnected, [this] { closed = true; });
+        socket.open(QUrl{QString("ws://127.0.0.1:%1").arg(port)});
+        pumpUntil([this] { return socket.state() == QAbstractSocket::ConnectedState; }, 300);
+        REQUIRE(socket.state() == QAbstractSocket::ConnectedState);
+    }
+
+    void sendBinary(std::string const& text) {
+        socket.sendBinaryMessage(QByteArray{text.data(), static_cast<qsizetype>(text.size())});
+    }
+
+    /// The message at @p index, waiting for it.
+    std::string at(std::size_t index) {
+        pumpUntil([&] { return received.size() > index; }, 300);
+        REQUIRE(received.size() > index);
+        return received.at(index);
+    }
+};
+
+morph::wire::Envelope helloOffering(std::string_view capability) {
+    auto hello = morph::wire::makeHello(morph::wire::kProtocolVersion, {std::string{capability}});
+    hello.callId = 1;
+    return hello;
+}
+
+morph::wire::Envelope registerEcho() {
+    auto env = morph::wire::makeRegister("WsEchoModel");
+    env.callId = 2;
+    return env;
+}
+
+}  // namespace
+
+TEST_CASE(
+    "QtWebSocketServer binary frames: a binary message is read as an envelope, and replies go binary once "
+    "the hello named binaryFrames",
+    "[qt][ws][protocol][binary-frames]") {
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::qt::QtWebSocketServer wsServer{*server, 0};
+    REQUIRE(wsServer.listen());
+    RawClient client{wsServer.port()};
+
+    client.sendBinary(morph::wire::encode(helloOffering(morph::wire::kCapabilityBinaryFrames)));
+    auto const reply = morph::wire::decode(client.at(0));
+    REQUIRE(reply.kind == "ok");
+    CHECK(morph::wire::helloAdvertises(reply, morph::wire::kCapabilityBinaryFrames));
+    // The hello reply itself goes out before the switch.
+    CHECK_FALSE(client.binary.at(0));
+
+    client.sendBinary(morph::wire::encode(registerEcho()));
+    CHECK(morph::wire::decode(client.at(1)).kind == "ok");
+    CHECK(client.binary.at(1));
+}
+
+TEST_CASE("QtWebSocketServer binary frames: replies stay text unless both sides named binaryFrames",
+          "[qt][ws][protocol][binary-frames]") {
+    ensureApp();
+    for (bool const serverOffers : {true, false}) {
+        INFO("ServerConfig::binaryFrames: " << serverOffers);
+        morph::exec::ThreadPoolExecutor serverPool{2};
+        morph::backend::ServerConfig config;
+        config.binaryFrames = serverOffers;
+        auto server = std::make_shared<morph::backend::RemoteServer>(serverPool, std::move(config));
+        morph::qt::QtWebSocketServer wsServer{*server, 0};
+        REQUIRE(wsServer.listen());
+        RawClient client{wsServer.port()};
+        // The client offers it only when the server does not, so each pairing lacks one side.
+        auto const hello = serverOffers ? helloOffering(morph::wire::kCapabilityRawBody)
+                                        : helloOffering(morph::wire::kCapabilityBinaryFrames);
+        client.sendBinary(morph::wire::encode(hello));
+        REQUIRE(morph::wire::decode(client.at(0)).kind == "ok");
+        client.sendBinary(morph::wire::encode(registerEcho()));
+        CHECK(morph::wire::decode(client.at(1)).kind == "ok");
+        CHECK_FALSE(client.binary.at(1));
+    }
+}
+
+TEST_CASE("QtWebSocketServer binary frames: a binary message that is not UTF-8 closes the connection with 1007",
+          "[qt][ws][protocol][binary-frames]") {
+    ensureApp();
+    morph::exec::ThreadPoolExecutor serverPool{2};
+    auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
+    morph::qt::QtWebSocketServer wsServer{*server, 0};
+    REQUIRE(wsServer.listen());
+    RawClient client{wsServer.port()};
+
+    client.sendBinary(std::string{"{\"kind\":\"hello\",\"body\":\"\xC3(\"}"});
+    pumpUntil([&] { return client.closed; }, 300);
+    REQUIRE(client.closed);
+    CHECK(client.socket.closeCode() == QWebSocketProtocol::CloseCodeWrongDatatype);
 }
