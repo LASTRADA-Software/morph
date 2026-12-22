@@ -193,6 +193,31 @@ template <typename Result>
     return out;
 }
 
+/// @brief The schema a client is answered for an action: `Action`'s description as its model's `schemas` document
+///        lists it, read through `actionSchemas`.
+/// @tparam Action The action type.
+/// @param actionId The action's id.
+/// @return The schema; empty when the description cannot be produced (an action whose `formRules` no submission could
+///         satisfy), for which a client is answered none either.
+template <typename Action>
+[[nodiscard]] std::optional<std::string> actionSchema(std::string const& actionId) {
+    std::string schema;
+    try {
+        schema = ::morph::model::detail::actionDescription<Action>().schema;
+    } catch (std::exception const&) {
+        return std::nullopt;
+    }
+    // The one-entry document `ActionDispatcher::schemasJson` would write for the action.
+    std::string const document = "{" + ::morph::json::write(actionId).value_or(std::string{"\"\""}) + ":" +
+                                 (schema.empty() ? std::string{"{}"} : schema) + "}";
+    auto schemas = actionSchemas(document);
+    auto const found = schemas.find(actionId);
+    if (found == schemas.end()) {
+        return std::nullopt;
+    }
+    return std::move(found->second);
+}
+
 }  // namespace detail
 
 /// @brief The catalog facts the builders gathered from the model and action types a screen names.
@@ -205,6 +230,8 @@ struct CatalogFacts {
     std::map<std::string, std::string, std::less<>> views;
     /// @brief The `w-*` wizard documents `wizard` nodes build from, by the action of their first step.
     std::map<std::string, std::string, std::less<>> wizards;
+    /// @brief Each action's schema, as a client is answered it (`detail::actionSchema`), by action id.
+    std::map<std::string, std::string, std::less<>> schemas;
 
     /// @brief Adds another set of facts; a fact already present is kept.
     /// @param other The facts to add.
@@ -217,6 +244,7 @@ struct CatalogFacts {
         }
         views.insert(other.views.begin(), other.views.end());
         wizards.insert(other.wizards.begin(), other.wizards.end());
+        schemas.insert(other.schemas.begin(), other.schemas.end());
     }
 
     /// @brief Records a model type.
@@ -239,6 +267,9 @@ struct CatalogFacts {
     void action() {
         model<Model>();
         auto const actionId = std::string{::morph::model::ActionTraits<Action>::typeId()};
+        if (std::optional<std::string> schema = detail::actionSchema<Action>(actionId)) {
+            schemas.emplace(actionId, std::move(*schema));
+        }
         actions.emplace(
             actionId,
             ActionInfo{
@@ -273,6 +304,9 @@ struct CatalogFacts {
             }
             return found->second;
         };
+        // Always present, as a client's is: a lookup present on one side only keeps a client from taking the
+        // registration's load (`loadRepeats`).
+        out.schema = documentLookup(schemas);
         // Left empty without documents, so a bundle that has none serves none.
         if (!views.empty()) {
             out.view = documentLookup(views);

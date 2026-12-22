@@ -55,6 +55,19 @@ std::function<std::optional<std::string>(std::string_view)> documentLookup(
     };
 }
 
+std::map<std::string, std::string, std::less<>> actionSchemas(std::string_view schemasDocument) {
+    std::map<std::string, std::string, std::less<>> schemas;
+    auto const parsed = parseJson(schemasDocument);
+    auto const* const actions = parsed ? std::get_if<Json::object_t>(&parsed->data) : nullptr;
+    if (actions == nullptr) {
+        return schemas;
+    }
+    for (auto const& [action, schema] : *actions) {
+        schemas.insert_or_assign(action, ::morph::json::write(schema).value_or(std::string{}));
+    }
+    return schemas;
+}
+
 namespace detail {
 
 namespace {

@@ -125,7 +125,8 @@ struct Catalog {
     /// @brief Looks up an action by its id.
     std::function<std::optional<ActionInfo>(std::string_view actionId)> action;
     /// @brief The schema JSON of an action, as `forms::schemaJson<A>()` emits it: what a `form` node builds its form
-    ///        from. Local mode answers it from the action registry, a remote client from the server's `schemas`.
+    ///        from. Local mode answers it from the action registry, a remote client from the server's `schemas`, an
+    ///        authoring registration from the action's type; each reads it through `actionSchemas`.
     ///        Empty: a `form` node is reported and shown as a muted text.
     std::function<std::optional<std::string>(std::string_view actionId)> schema;
     /// @brief The `v-*` view document whose `v-query` is an action, as `views::viewSchemaJson<V>()` emits it: what a
@@ -143,6 +144,17 @@ struct Catalog {
 /// @return The lookup.
 [[nodiscard]] MORPH_API std::function<std::optional<std::string>(std::string_view)> documentLookup(
     std::map<std::string, std::string, std::less<>> documents);
+
+/// @brief The schema of each action in a model's `{actionType: schema}` document, as `Catalog::schema` answers it.
+///
+/// Each schema is written again as compact JSON from the parsed document, so every reader of the same schema answers
+/// the same bytes whatever spacing or escaping it arrived with. A client reads a model's `schemas` reply through it
+/// and an authoring registration reads an action's own description through it, and `loadRepeats` compares the two
+/// answers byte for byte.
+/// @param schemasDocument The `{actionType: schema}` JSON text.
+/// @return The schemas by action id; empty when the text is not a JSON object.
+[[nodiscard]] MORPH_API std::map<std::string, std::string, std::less<>> actionSchemas(
+    std::string_view schemasDocument);
 
 /// @brief Options of `loadDocument`.
 struct LoadOptions {

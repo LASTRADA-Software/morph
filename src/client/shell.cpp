@@ -35,7 +35,6 @@
 #include <morph/ui/mount.hpp>
 #include <morph/ui/navigator.hpp>
 #include <morph/ui/route_history.hpp>
-#include <morph/ui/served_document.hpp>
 #include <morph/ui/service_client.hpp>
 #include <morph/ui/shell_frame.hpp>
 #include <morph/ui/shell_parts.hpp>
@@ -1387,21 +1386,12 @@ private:
                 problem(loaded.error().message());
             }
         }
+        // The source's lookup, so an in-process source's registry load stands for the mount's when it would repeat.
+        auto const documents = _source->documents([this](ui::Refusal const& refusal) { problem(refusal.message()); });
         for (std::string const& screenId : _source->screens()) {
-            if (auto refusal = ui::servedScreenRefusal(screenId)) {
-                problem(refusal->message());
-                continue;
+            if (std::shared_ptr<ui::Document const> document = documents(screenId)) {
+                _documents.emplace(screenId, std::move(document));
             }
-            auto loaded = ui::loadDocumentText(bundle.documents.at(screenId), ui::LoadOptions{.catalog = catalog});
-            if (!loaded) {
-                problem(loaded.error().message());
-                continue;
-            }
-            if (auto refusal = ui::servedDocumentRefusal(screenId, loaded->id)) {
-                problem(refusal->message());
-                continue;
-            }
-            _documents.emplace(screenId, std::make_shared<ui::Document const>(std::move(*loaded)));
         }
     }
 

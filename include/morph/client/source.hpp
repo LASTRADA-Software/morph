@@ -263,11 +263,23 @@ protected:
     virtual void fetchSchemas(std::string const& modelType,
                               std::function<void(std::expected<std::string, std::string>)> done);
 
+    /// @brief The bundle a UI service in this process serves the source from, whose screens keep the documents its
+    ///        registry loaded: `documents()` takes one instead of loading its text again when that load would
+    ///        repeat (`ui::servedDocument`). The default has none.
+    /// @return It; null for a source whose bundle crosses a transport.
+    [[nodiscard]] virtual std::shared_ptr<ui::ServedBundle const> inProcessBundle() const { return nullptr; }
+
     /// @brief The session every request carries, for a source to fill before `open` sends anything.
     /// @return It.
     [[nodiscard]] session::Context& requestSession() noexcept { return _session; }
 
 private:
+    // The document @p text of @p screenId loads as against @p catalog: the in-process registry's when that load would
+    // repeat, else a load of its own.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the screen, then its text, as `servedDocument` takes them.
+    [[nodiscard]] std::expected<std::shared_ptr<ui::Document const>, ui::Refusal> loadScreen(
+        std::string_view screenId, std::string_view text, ui::Catalog const& catalog) const;
+
     // The documents `documents()` loaded, by screen id, each with the text and the catalog load it was loaded for.
     struct LoadedDocument {
         std::string text;
@@ -379,12 +391,14 @@ protected:
     void disconnect() override;
     void fetchSchemas(std::string const& modelType,
                       std::function<void(std::expected<std::string, std::string>)> done) override;
+    [[nodiscard]] std::shared_ptr<ui::ServedBundle const> inProcessBundle() const override { return _served; }
 
 private:
     LocalApp _app;
     LocalSetup _setup;
     bool _setUp = false;
     std::unique_ptr<exec::ThreadPoolExecutor> _workers;
+    std::shared_ptr<ui::ServedBundle const> _served;
     std::shared_ptr<ui::UiService> _service;
 };
 

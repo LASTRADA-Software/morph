@@ -17,6 +17,7 @@
 #include <morph/ui/author.hpp>
 #include <morph/ui/bundle.hpp>
 #include <morph/ui/chat/panel.hpp>
+#include <morph/ui/document.hpp>
 #include <morph/ui/service.hpp>
 #include <optional>
 #include <stdexcept>
@@ -465,6 +466,117 @@ TEST_CASE("ScreenRegistry records the load a UiRegistry over its catalog can tak
     CHECK(morph::ui::loadRepeats(*registered.record, registered.text, screens.catalog()));
     UiRegistry served{kApplication, screens.catalog()};
     CHECK(served.addScreen(entry("plain"), registered.text, registered.document, *registered.record));
+}
+
+namespace {
+
+/// A table over `Lims_List`, which asks the catalog for the action's schema.
+constexpr std::string_view kPaged =
+    R"({"vocab":"ui/1","id":"lims.paged","models":{"sample":{"type":"Lims_Sample"}},)"
+    R"("view":{"kind":"table","id":"list","model":"sample","action":"Lims_List","key":{"row":"id"},)"
+    R"("columns":[{"id":"id"},{"id":"name"}]}})";
+
+/// `kPaged` with its columns in the other order.
+constexpr std::string_view kPagedReordered =
+    R"({"vocab":"ui/1","id":"lims.paged","models":{"sample":{"type":"Lims_Sample"}},)"
+    R"("view":{"kind":"table","id":"list","model":"sample","action":"Lims_List","key":{"row":"id"},)"
+    R"("columns":[{"id":"name"},{"id":"id"}]}})";
+
+/// A request schema with one query member marked `x-table`.
+constexpr std::string_view kPagedSchema =
+    R"({"type":"object","properties":{"query":{"type":"object","x-table":true}}})";
+
+/// The fixture's facts, with @p schema as `Lims_List`'s schema.
+morph::ui::Catalog withListSchema(std::string schema) {
+    morph::ui::Catalog catalog = uiservice::facts();
+    catalog.schema = [schema = std::move(schema)](std::string_view actionId) -> std::optional<std::string> {
+        return actionId == "Lims_List" ? std::optional<std::string>{schema} : std::nullopt;
+    };
+    return catalog;
+}
+
+}  // namespace
+
+// Spec rule: a served screen keeps the document its registry loaded, or the earlier load the registry took, with the
+// record of that load. Mutation: leave `document` and `record` unset in addScreenImpl.
+TEST_CASE("UiRegistry keeps each screen's document with the record of its load", "[ui-service][registry]") {
+    std::string const text{kPaged};
+    morph::ui::Catalog const catalog = withListSchema(std::string{kPagedSchema});
+    auto const keptBy = [&text](UiRegistry& served) {
+        auto const built = served.build();
+        REQUIRE(built);
+        REQUIRE((*built)->screens.size() == 1U);
+        morph::ui::ServedScreen const& screen = (*built)->screens.front();
+        REQUIRE(screen.document != nullptr);
+        REQUIRE(screen.record != nullptr);
+        CHECK(screen.document->id == "lims.paged");
+        CHECK(screen.record->text == text);
+        CHECK(screen.record->hasSchema);
+        CHECK(screen.record->schemas.contains("Lims_List"));
+    };
+    SECTION("its own load") {
+        UiRegistry served{kApplication, catalog};
+        REQUIRE(served.addScreen(entry("lims.paged"), text));
+        keptBy(served);
+    }
+    SECTION("an earlier load it takes") {
+        Recorded const earlier = recordedLoad(text, catalog);
+        UiRegistry served{kApplication, catalog};
+        REQUIRE(served.addScreen(entry("lims.paged"), text, earlier.document, *earlier.record));
+        keptBy(served);
+    }
+    SECTION("an entry without a document keeps none") {
+        UiRegistry served{kApplication, catalog};
+        CatalogEntry host = entry("lims.scanner");
+        host.host = "Scanner";
+        REQUIRE(served.addEntry(host));
+        auto const built = served.build();
+        REQUIRE(built);
+        CHECK((*built)->screens.front().document == nullptr);
+        CHECK((*built)->screens.front().record == nullptr);
+    }
+}
+
+// Spec rule: `servedDocument` answers the kept document only when the text is the recorded one and the catalog has the
+// same lookups and answers every recorded question the same way, a schema byte for byte; otherwise the text is loaded
+// again. Mutation: in servedDocument, answer the kept document without asking loadRepeats (another text, another
+// schema and a missing schema lookup are answered it).
+TEST_CASE("servedDocument takes the registry's load only when loading the text would repeat it",
+          "[ui-service][registry]") {
+    std::string const text{kPaged};
+    std::string const schema{kPagedSchema};
+    UiRegistry served{kApplication, withListSchema(schema)};
+    REQUIRE(served.addScreen(entry("lims.paged"), text));
+    auto const built = served.build();
+    REQUIRE(built);
+    std::shared_ptr<morph::ui::Document const> const kept = (*built)->screens.front().document;
+    REQUIRE(kept != nullptr);
+
+    CHECK(morph::ui::servedDocument(**built, "lims.paged", text, withListSchema(schema)) == kept);
+    CHECK(morph::ui::servedDocument(**built, "lims.paged", std::string{kPagedReordered}, withListSchema(schema)) ==
+          nullptr);
+    // Answers are compared byte for byte, so the same schema spaced otherwise is another answer; a client and a
+    // registration read schemas through actionSchemas so that they never differ this way.
+    std::string const spaced{R"({"type": "object","properties":{"query":{"type":"object","x-table":true}}})"};
+    CHECK(morph::ui::servedDocument(**built, "lims.paged", text, withListSchema(spaced)) == nullptr);
+    // A schema the table cannot page through: loading again refuses the screen.
+    std::string const unpaged{R"({"type":"object","properties":{"query":{"type":"object"}}})"};
+    CHECK(morph::ui::servedDocument(**built, "lims.paged", text, withListSchema(unpaged)) == nullptr);
+    CHECK_FALSE(morph::ui::loadDocumentText(text, {.catalog = withListSchema(unpaged)}));
+    CHECK(morph::ui::servedDocument(**built, "lims.paged", text, uiservice::facts()) == nullptr);
+    CHECK(morph::ui::servedDocument(**built, "lims.other", text, withListSchema(schema)) == nullptr);
+}
+
+// Spec rule: `actionSchemas` writes each action's schema again as compact JSON, so the same schema with other spacing
+// or escaping reads as the same bytes. Mutation: answer the document's whole text for each action.
+TEST_CASE("actionSchemas reads every spelling of a schema as the same bytes", "[ui-service][registry]") {
+    auto const compact = morph::ui::actionSchemas("{\"A\":{\"type\":\"object\",\"title\":\"\xc3\xa9\"},\"B\":{}}");
+    auto const spaced =
+        morph::ui::actionSchemas("{ \"A\" : { \"type\" : \"object\", \"title\" : \"\\u00e9\" },\n\"B\": { } }");
+    CHECK(compact == spaced);
+    CHECK(compact.size() == 2U);
+    CHECK(morph::ui::actionSchemas("[1]").empty());
+    CHECK(morph::ui::actionSchemas("not json").empty());
 }
 
 TEST_CASE("UiRegistry::build refuses a bundle it cannot serve", "[ui-service][registry]") {

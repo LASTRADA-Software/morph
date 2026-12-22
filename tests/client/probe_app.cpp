@@ -56,6 +56,13 @@ morph::ui::Catalog searchCatalog() {
     return facts.catalog();
 }
 
+morph::ui::author::CatalogFacts homeFacts() {
+    morph::ui::author::CatalogFacts facts;
+    facts.action<ProbeModel, Answer>();
+    facts.action<ProbeModel, Search>();
+    return facts;
+}
+
 std::expected<std::shared_ptr<morph::ui::ServedBundle const>, morph::ui::Refusal> bundle() {
     morph::ui::UiRegistry served{morph::ui::ApplicationInfo{.id = "probe", .version = "1"}};
     for (auto const& [screenId, text] : {std::pair{"probe.home", kHome}, std::pair{"probe.other", kOther}}) {
