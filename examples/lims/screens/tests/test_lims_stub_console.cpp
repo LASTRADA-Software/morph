@@ -21,7 +21,6 @@ TEST_CASE("console, expanded: navigation, alert, figures, chart, instruments and
     screen.requireNoProblems();
     CHECK_FALSE(screen.find("Column", "sidebar").has_value());
     CHECK(screen.prop("Button", "nav_lims.stub.console", "selected") == "true");
-    CHECK(screen.prop("Badge", "nav_badge_lims.stub.review", "text") == "4");
     CHECK(screen.prop("Badge", "nav_badge_lims.stub.instrument", "text") == "1");
     CHECK(screen.prop("Badge", "nav_badge_lims.stub.instrument", "tone") == "Warn");
     CHECK(screen.prop("Badge", "head_status_end_0", "text") == "Connected");
@@ -107,7 +106,7 @@ TEST_CASE("console, compact: menu navigation, stacked sections, a sample opens r
     CHECK_FALSE(screen.find("Menu", "nav-menu").has_value());
     CHECK_FALSE(screen.shows("Row", "shell_sidebar"));
     CHECK(screen.shows("Menu", "shell_nav_menu"));
-    CHECK(screen.prop("Menu", "shell_nav_menu", "items").value_or("").contains("Review and approval · 4"));
+    CHECK(screen.prop("Menu", "shell_nav_menu", "items").value_or("").contains("Instrument record · 1"));
     CHECK(screen.prop("Panel", "chart-section", "title") == "Assay control, HPLC-02 · latest run +3.4 SD");
     CHECK(screen.find("Column", "worklist").has_value());
     CHECK(screen.prop("Grid", "kpis", "tracks") == "[stretch(1),stretch(1)]");

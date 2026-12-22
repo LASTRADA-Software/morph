@@ -9,7 +9,6 @@
 // of the sizes below fails the smoke naming the container.
 
 #include <QQmlEngine>
-#include <QQuickItem>
 #include <QQuickWindow>
 #include <QString>
 #include <QtGlobal>
@@ -45,13 +44,6 @@ constexpr std::array<std::pair<std::string_view, double>, 2> kWidths{{{"compact"
 // The windows a screen is also shown in, in pixels: the expanded shell at a desktop's size, and a phone.
 constexpr std::array<std::pair<std::string_view, std::pair<int, int>>, 2> kWindows{
     {{"expanded", {1000, 830}}, {"compact", {390, 844}}}};
-
-// The review worksheet's window for the tag probe, in pixels: the width at which the mockups are drawn.
-constexpr int kTagProbeWidth = 1215;
-constexpr int kTagProbeHeight = 830;
-
-// The Evaluation tag of the worksheet's second flagged result, which carries the longest verdict.
-constexpr char const* kLongTag = "Out of trend: \u22120.7 % vs. last 5 lots";
 
 // How long a mount waits for the backend to report the class its window was resized to.
 constexpr int kResizeAttempts = 50;
@@ -90,24 +82,7 @@ struct WidthReport {
     // and window that logged it.
     std::vector<std::pair<std::size_t, std::string>> marks;
     int exitCode = -1;
-    // The review probe: whether the longest Evaluation tag was found at 1215 px, and whether Qt Quick elided it.
-    bool tagFound = false;
-    bool tagElided = false;
 };
-
-// The first item under @p root that shows @p text and reports whether it is elided, depth first.
-// NOLINTNEXTLINE(misc-no-recursion): the walk follows the item tree to any depth.
-QQuickItem* findText(QQuickItem* root, QString const& text) {
-    if (root->property("text").toString() == text && root->property("truncated").isValid()) {
-        return root;
-    }
-    for (QQuickItem* child : root->childItems()) {
-        if (QQuickItem* const found = findText(child, text); found != nullptr) {
-            return found;
-        }
-    }
-    return nullptr;
-}
 
 // Mounts each screen at each width in turn, one per settle period, and quits after the last.
 class WidthSmokeShell final : public morph::ui::MountedShell {
@@ -142,13 +117,6 @@ public:
                 _report->expected.push_back(screen + "@" + std::string{width});
             }
         }
-        // The review page at the mockups' width, where its Evaluation tag is read, and at the desktop window's width,
-        // where the smoke's layout warning fails the run if the worksheet's table scrolls sideways.
-        _mounts.push_back(Mount{.screen = "lims.stub.review",
-                                .width = "expanded",
-                                .pixels = {kTagProbeWidth, kTagProbeHeight},
-                                .tagProbe = true});
-        _report->expected.emplace_back("lims.stub.review@expanded");
         next();
     }
 
@@ -159,7 +127,6 @@ private:
         double units = 0.0;
         // The window's size in pixels, when the mount names one in place of a width in units.
         std::pair<int, int> pixels{0, 0};
-        bool tagProbe = false;
     };
 
     void next() {
@@ -198,21 +165,7 @@ private:
                     [this](std::string const& mounted) {
                         _report->mounted.push_back(mounted + "@" + _backend->widthClass());
                     }});
-        later(std::chrono::milliseconds{200}, [this, &mount] {
-            if (mount.tagProbe) {
-                probeTag();
-            }
-            next();
-        });
-    }
-
-    // Reads whether the review worksheet's longest Evaluation tag is shown whole.
-    void probeTag() {
-        QQuickItem const* const tag = findText(_shown->window->contentItem(), QString::fromUtf8(kLongTag));
-        _report->tagFound = tag != nullptr;
-        if (tag != nullptr) {
-            _report->tagElided = tag->property("truncated").toBool();
-        }
+        later(std::chrono::milliseconds{200}, [this] { next(); });
     }
 
     // Runs @p action after @p delay, posted from the timer rather than run in it: the action replaces the timer,
@@ -294,8 +247,4 @@ TEST_CASE("lims stub and lab screens render smoke: each at both width classes, o
         UNSCOPED_INFO(failure);
     }
     CHECK(report.failures.empty());
-    // At 1215 px the review worksheet's Evaluation column keeps its longest tag whole: Analyte and Change give width
-    // before it does.
-    REQUIRE(report.tagFound);
-    CHECK_FALSE(report.tagElided);
 }

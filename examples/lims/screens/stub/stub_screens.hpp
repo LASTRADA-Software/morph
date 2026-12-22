@@ -22,8 +22,8 @@ void addStubScreens(morph::ui::author::ScreenRegistry& screens, std::vector<List
 /// @return The ids.
 [[nodiscard]] std::vector<std::string_view> stubScreenIds();
 
-/// @brief The app document's members for the stub screens: the sample counts the navigator shows on the review and
-///        instrument entries. For `addApplicationDocument`, in a bundle that registers these screens.
+/// @brief The app document's members for the stub screens: the sample count the navigator shows on the instrument
+///        entry. For `addApplicationDocument`, in a bundle that registers these screens.
 /// @return JSON members, each led by a comma.
 [[nodiscard]] std::string_view stubNavigation();
 
@@ -48,10 +48,6 @@ namespace stub {
 /// @brief A 96-well plate's layout, samples dragged into wells or filled into the selected ones.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen plateScreen();
-
-/// @brief Review and approval, the queue beside the worksheet under review.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen reviewScreen();
 
 /// @brief The lab operations console, its dashboard and worklist beside a sample pane.
 /// @return The screen.
