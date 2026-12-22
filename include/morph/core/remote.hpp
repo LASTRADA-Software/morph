@@ -655,11 +655,11 @@ public:
         env.kind = "execute";
         _strand.postTask([self = shared_from_this(), env = std::move(env), origin = std::move(origin),
                           reply = std::move(reply)]() mutable {
-            auto const callId = env.callId;
             try {
-                self->dispatchExecute(std::move(env), reply, 0, std::move(origin));
+                self->dispatchExecute(env, reply, 0, std::move(origin));
             } catch (...) {
-                reply(::morph::wire::encode(self->failureReply(std::current_exception(), callId)));
+                reply(::morph::wire::encode(
+                    self->failureReply(std::current_exception(), env.callId, callFields(kLogError, env))));
             }
         });
     }
@@ -926,9 +926,11 @@ public:
             try {
                 observer->changed(changes);
             } catch (std::exception const& exc) {
-                ::morph::log::logError("[fanOut] an observer failed: {}", exc.what());
+                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
+                                       "[fanOut] an observer failed: {}", exc.what());
             } catch (...) {
-                ::morph::log::logError("[fanOut] an observer failed: unknown exception");
+                ::morph::log::logError(::morph::log::LogFields{.category = kLogFanOut},
+                                       "[fanOut] an observer failed: unknown exception");
             }
         }
         fanOutEvents(std::move(changes), caller, callerPrincipal);
@@ -1306,6 +1308,26 @@ private:
         return *_strandTimer;
     }
 
+    // The log categories the server writes, listed in docs/spec/core/logger.md.
+    /// Records about an envelope as it is decoded and dispatched.
+    static constexpr std::string_view kLogDispatch = "remote.dispatch";
+    /// The full text of an error a reply redacts.
+    static constexpr std::string_view kLogError = "remote.error";
+    /// Failures while fanning a call's changes out.
+    static constexpr std::string_view kLogFanOut = "remote.fanOut";
+
+    /// @brief The log fields of a record about the call @p env carries.
+    /// @param category The record's category.
+    /// @param env      The call's envelope; the fields view it.
+    /// @return Its request id, model type and action type under @p category.
+    [[nodiscard]] static ::morph::log::LogFields callFields(std::string_view category,
+                                                            ::morph::wire::Envelope const& env) noexcept {
+        return {.category = category,
+                .requestId = env.session.requestId,
+                .modelType = env.modelType,
+                .actionType = env.actionType};
+    }
+
     /// @brief The `err` envelope that answers @p callId for @p error.
     ///
     /// An `ActionRefusal` carries its code and arguments, and the framework's own errors about the request keep
@@ -1313,8 +1335,10 @@ private:
     /// `unknown exception`. Callable from the server strand and from model strands.
     /// @param error  What was thrown; never null.
     /// @param callId The call the reply answers.
+    /// @param fields The failed call's, for the record a redacted error is logged under.
     /// @return The reply envelope.
-    [[nodiscard]] ::morph::wire::Envelope failureReply(std::exception_ptr const& error, std::uint64_t callId) {
+    [[nodiscard]] ::morph::wire::Envelope failureReply(std::exception_ptr const& error, std::uint64_t callId,
+                                                       ::morph::log::LogFields const& fields) {
         try {
             std::rethrow_exception(error);
         } catch (::morph::model::ActionRefusal const& refusal) {
@@ -1327,7 +1351,7 @@ private:
         } catch (::morph::model::ValidationError const& exc) {
             return ::morph::wire::makeErr(exc.what(), callId);
         } catch (std::exception const& exc) {
-            return ::morph::wire::makeErr(redactedText(exc), callId);
+            return ::morph::wire::makeErr(redactedText(exc, fields), callId);
         } catch (...) {
             return ::morph::wire::makeErr("unknown exception", callId);
         }
@@ -1337,20 +1361,21 @@ private:
     ///
     /// Logs the full text under a fresh reference first, so the reference a client reports finds it. Then asks
     /// `ServerConfig::errorText`, and falls back to the default text when there is none or it throws.
-    /// @param error The exception.
+    /// @param error  The exception.
+    /// @param fields The failed call's, for the records logged here.
     /// @return The text, which never holds `error.what()` unless the host's `errorText` put it there.
-    [[nodiscard]] std::string redactedText(std::exception const& error) {
+    [[nodiscard]] std::string redactedText(std::exception const& error, ::morph::log::LogFields const& fields) {
         std::string const reference =
             std::format("{:016x}", _errorReferences.permute(_errorCount.fetch_add(1, std::memory_order_relaxed) + 1));
-        ::morph::log::logError("[RemoteServer] error reference {}: {}", reference, error.what());
+        ::morph::log::logError(fields, "[RemoteServer] error reference {}: {}", reference, error.what());
         if (_config.errorText) {
             try {
                 return _config.errorText(error, reference);
             } catch (std::exception const& thrown) {
-                ::morph::log::logError("[RemoteServer] errorText threw for reference {}: {}", reference,
+                ::morph::log::logError(fields, "[RemoteServer] errorText threw for reference {}: {}", reference,
                                        thrown.what());
             } catch (...) {
-                ::morph::log::logError("[RemoteServer] errorText threw for reference {}", reference);
+                ::morph::log::logError(fields, "[RemoteServer] errorText threw for reference {}", reference);
             }
         }
         // An action that ran but whose journal append failed must not read as one that did not run: a retry would
@@ -2788,10 +2813,10 @@ private:
         constexpr std::size_t kLogPayloadPreviewBytes = 256;
         std::string_view const preview =
             std::string_view{msg}.substr(0, std::min(msg.size(), kLogPayloadPreviewBytes));
-        ::morph::log::logError(
-            "[dispatchMessage] undecodable envelope from connection {}: {} ({} bytes, "
-            "payload prefix: {}{})",
-            cid, error, msg.size(), preview, msg.size() > kLogPayloadPreviewBytes ? "..." : "");
+        ::morph::log::logError(::morph::log::LogFields{.category = kLogDispatch},
+                               "[dispatchMessage] undecodable envelope from connection {}: {} ({} bytes, "
+                               "payload prefix: {}{})",
+                               cid, error, msg.size(), preview, msg.size() > kLogPayloadPreviewBytes ? "..." : "");
         reply(::morph::wire::encode(::morph::wire::makeErr(error)));
     }
 
@@ -2825,10 +2850,11 @@ private:
         // (already covered, truncated, on the decode-failure path; logging every
         // successful body by default would be far higher volume and duplicate
         // what dispatch already records via the action log for execute).
-        ::morph::log::logDebug(
-            "[dispatchMessage] connection {}: kind={} callId={} typeId={} modelId={} "
-            "modelType={} actionType={} bodyBytes={}",
-            cid, env.kind, env.callId, env.typeId, env.modelId, env.modelType, env.actionType, env.body.size());
+        ::morph::log::logDebug(callFields(kLogDispatch, env),
+                               "[dispatchMessage] connection {}: kind={} callId={} typeId={} modelId={} "
+                               "modelType={} actionType={} bodyBytes={}",
+                               cid, env.kind, env.callId, env.typeId, env.modelId, env.modelType, env.actionType,
+                               env.body.size());
         // Once shutdown has begun, new work is rejected fast — before any other
         // validation runs — while `deregister` (and any other kind) still flows
         // through unchanged, so a client can still tear its models down cleanly
@@ -3056,7 +3082,8 @@ private:
                 releaseScoped(mid, cid);
                 reply(::morph::wire::encode(::morph::wire::makeOk(env.callId)));
             } else if (env.kind == "execute") {
-                dispatchExecute(std::move(env), reply, cid);
+                // By reference, so the envelope is still here for this frame's catch to log the call's fields.
+                dispatchExecute(env, reply, cid);
             } else if (env.kind == "cancel") {
                 // Stamped before the ownership comparison in cancelCall, for
                 // the reason deregister is: the comparison keys on the
@@ -3104,7 +3131,8 @@ private:
             // — becomes this call's `err` reply. Nothing is held across it: a
             // later execute for the same model is simply the next task on this
             // strand.
-            reply(::morph::wire::encode(failureReply(std::current_exception(), env.callId)));
+            reply(
+                ::morph::wire::encode(failureReply(std::current_exception(), env.callId, callFields(kLogError, env))));
         }
     }
 
@@ -3112,11 +3140,14 @@ private:
     // Every refusal is counted once (`Metric::executeRefused`), before its
     // reply: a gate's refusal with that gate's reason, and a throw out of
     // admission as `admissionFailed`.
-    void dispatchExecute(::morph::wire::Envelope env, std::function<void(std::string)> reply, ConnectionId cid,
+    //
+    // @p env is moved into the run only once admission has passed every gate,
+    // so a caller that catches a throw from admission still has it.
+    void dispatchExecute(::morph::wire::Envelope& env, std::function<void(std::string)> reply, ConnectionId cid,
                          std::optional<::morph::session::RunOrigin> origin = std::nullopt) {
         bool refused = false;
         try {
-            admitExecute(std::move(env), reply, cid, std::move(origin), refused);
+            admitExecute(env, reply, cid, std::move(origin), refused);
         } catch (...) {
             // A check that refused and then had its reply throw is already counted.
             if (!refused) {
@@ -3133,7 +3164,7 @@ private:
     // server strand; the admitted run is posted to the model's strand. Sets
     // `refused` when a gate refuses the call.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity)
-    void admitExecute(::morph::wire::Envelope env, std::function<void(std::string)>& reply, ConnectionId cid,
+    void admitExecute(::morph::wire::Envelope& env, std::function<void(std::string)>& reply, ConnectionId cid,
                       std::optional<::morph::session::RunOrigin> origin, bool& refused) {
         // The admission phase only, on the server strand: the run itself is
         // posted to the model's strand and zoned there, in startRemote.
@@ -3295,6 +3326,14 @@ private:
         RemoteRun run;
         run.self = self;
         run.env = std::move(env);
+        // A throw from here on (the post's allocation) is answered by the
+        // caller's catch from `env`. Its call fields are cleared, not left
+        // moved-from, so that record has empty call fields by construction;
+        // `callId`, a number, is still the call's. Copying the fields instead
+        // would cost every successful call a copy of each.
+        env.session.requestId.clear();
+        env.modelType.clear();
+        env.actionType.clear();
         run.holder = std::move(holder);
         run.hydration = std::move(hydration);
         run.settle = std::move(settle);
@@ -3508,9 +3547,11 @@ private:
                 self->fanOut(std::move(changes), caller, principal);
             });
         } catch (const std::exception& exc) {
-            ::morph::log::logError("[fanOut] changes of {} not derived: {}", run.env.actionType, exc.what());
+            ::morph::log::logError(callFields(kLogFanOut, run.env), "[fanOut] changes of {} not derived: {}",
+                                   run.env.actionType, exc.what());
         } catch (...) {
-            ::morph::log::logError("[fanOut] changes of {} not derived: unknown exception", run.env.actionType);
+            ::morph::log::logError(callFields(kLogFanOut, run.env),
+                                   "[fanOut] changes of {} not derived: unknown exception", run.env.actionType);
         }
     }
 
@@ -3543,7 +3584,8 @@ private:
             run.complete(::morph::wire::encode(::morph::wire::makeOk(run.env.callId, std::move(result))));
         } else {
             ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeErrors, 1.0, tags);
-            run.complete(::morph::wire::encode(self.failureReply(error, run.env.callId)));
+            run.complete(
+                ::morph::wire::encode(self.failureReply(error, run.env.callId, callFields(kLogError, run.env))));
         }
         run.holder->actionGate().leave();
     }

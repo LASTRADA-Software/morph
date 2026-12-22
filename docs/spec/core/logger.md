@@ -2,7 +2,8 @@
 
 `morph::log` is a lightweight, thread-safe logging facility built on C++23
 `<print>` and `<format>`. It provides a global log sink, runtime level
-filtering, and a RAII guard for test isolation.
+filtering, structured records a host can filter and match to a call, and a RAII
+guard for test isolation.
 
 There is no logger object to construct — the API is a set of namespace-scope
 free functions operating on a hidden `LogState` singleton.
@@ -13,6 +14,7 @@ free functions operating on a hidden `LogState` singleton.
 - [Global state](#global-state)
   - [The default level](#the-default-level)
 - [Log-injection sanitisation](#log-injection-sanitisation)
+- [Structured records](#structured-records)
 - [Level helpers](#level-helpers)
 - [Scoped override](#scoped-override)
 - [Thread safety](#thread-safety)
@@ -49,10 +51,12 @@ load with **no mutex acquisition** (see [Thread safety](#thread-safety)).
 
 A single `detail::LogState` singleton holds:
 
-- **`sink`** — a `std::function<void(LogLevel, std::string_view)>` called for
-  every message that passes the level filter. Default: writes
-  `[LEVEL] sanitizeLogLine(msg)` to `stderr` (newline/control-char sanitisation,
-  see [Log-injection sanitisation](#log-injection-sanitisation)). Guarded by `mtx`.
+- **`sink`** — a `RecordSink` (`std::function<void(const LogRecord&)>`) called
+  for every record that passes the level filter. Default: writes
+  `[LEVEL] sanitizeLogLine(record.message)` to `stderr` (newline/control-char
+  sanitisation, see [Log-injection sanitisation](#log-injection-sanitisation)).
+  A text sink installed with `setLogger` is held here wrapped in a record sink
+  (see [Structured records](#structured-records)). Guarded by `mtx`.
 - **`minLevel`** — the minimum `LogLevel` to emit, as a
   `std::atomic<LogLevel>`. Default: `warn` (see
   [The default level](#the-default-level)). Read/written lock-free with relaxed
@@ -131,6 +135,70 @@ backend where raw bytes are safe) — `sanitizeLogLine` is a public
 of forced escaping for sinks that do not need it, while the out-of-the-box
 behaviour is safe.
 
+## Structured records
+
+A sink installed with `setRecordSink` receives each record as a `LogRecord`:
+
+| Field | Type | Holds | Empty when |
+|---|---|---|---|
+| `level` | `LogLevel` | The record's level. | never |
+| `time` | `std::chrono::system_clock::time_point` | The wall-clock time the record passed the level filter, read before `mtx` is taken. | never |
+| `category` | `std::string_view` | The subsystem that wrote it (table below). | the record was written without fields: every `logDebug`/`logInfo`/`logWarn`/`logError` call that takes no `LogFields`, the framework's own sites outside the table included |
+| `message` | `std::string_view` | The text, exactly what a `setLogger` sink receives. | the text is empty |
+| `requestId` | `std::string_view` | The call's `Context::requestId` ([session.md](../session/session.md)). | the record is not about a call, or the call carries no request id |
+| `modelType` | `std::string_view` | The call's model type, as its envelope names it. | the record is not about a call, or the envelope names none (a `register` names a `typeId`, not a `modelType`) |
+| `actionType` | `std::string_view` | The call's action type, as its envelope names it. | as `modelType` |
+
+Every `std::string_view` in a record is valid only for the duration of the sink
+call; a sink that keeps one must copy it.
+
+**The request id is the call's.** A record about a call must carry the call's
+own `Context::requestId` — the value `TraceSink::beginSpan` receives for the
+same call — on every path that writes one: the dispatch line, a failure on the
+model's strand, a failure in admission, and a failure deriving the call's
+changes. It is never another call's, and never the wire `callId` (which is
+unique only per connection). A host matches a record to a call, and to its
+span, by this field without parsing `message`. The one record about a call that
+carries no call fields is a failure to post an already admitted call to its
+model's strand (an allocation failure): by then the envelope has been moved
+into the run that could not be posted, and its call fields are cleared, so the
+record's are empty rather than whatever a moved-from string holds. They are not
+copied beforehand because that would cost every successful call a copy of each.
+
+**Call fields are the client's text.** `requestId`, `modelType` and
+`actionType` come from the envelope as the client sent it. On a record from
+admission they are not yet checked; after admission, `modelType` and
+`actionType` name a registered pair. None is sanitised, and their only length
+bound is the envelope cap (`wire::kMaxEnvelopeBytes`): a sink that writes them
+to a line-oriented target must escape them as it escapes `message` (see
+[Log-injection sanitisation](#log-injection-sanitisation)).
+
+**Categories the framework writes.** A closed list for the framework's sites;
+a host's own records may use any category, or none:
+
+| `category` | Written by | Call fields |
+|---|---|---|
+| `remote.dispatch` | `RemoteServer`: the per-request `debug` line every decoded envelope produces; an envelope that does not decode | The envelope's `requestId`, `modelType`, `actionType` on the per-request line; none for an undecodable envelope |
+| `remote.error` | `RemoteServer`: the full text of an exception a reply redacts, under its error reference, and a throwing `ServerConfig::errorText` | The failed envelope's: an execute's on its model's strand, in admission and in `executeWithOrigin`; any other kind's in `dispatchEnvelope` |
+| `remote.fanOut` | `RemoteServer`: an execute's changes that could not be derived; a change observer that threw | The execute's when deriving its changes; none for an observer, which is told of a fan-out, not a call |
+
+**Old sinks are unchanged.** `setLogger(std::function<void(LogLevel,
+std::string_view)>)` keeps its signature and its behaviour: it installs a
+record sink that calls the text sink with `record.level` and `record.message`,
+so a text sink receives exactly the level and text it did before structured
+records existed. Installing either kind replaces the other: there is one sink.
+
+**Threading is unchanged.** A record sink is called the way a text sink is:
+under `mtx`, one call at a time, with the same rules — it must not re-enter
+`morph::log` and should not block. Because `time` is read before the lock, two
+threads' records can reach the sink out of `time` order.
+
+**What a structured record does not change.** The level filter, the drop
+counter and `noexcept` apply to records as to text: a record sink that throws
+is counted in `droppedLogRecords()` and the record is lost. Sanitisation stays
+in the default sink, so `message` is the raw text (see
+[Log-injection sanitisation](#log-injection-sanitisation)).
+
 ## Level helpers
 
 Eight public free functions — four taking a plain `std::string_view`, and four
@@ -153,6 +221,13 @@ re-checks the level (again lock-free) before taking the mutex.
 
 The plain (`std::string_view`) variants call `detail::log` directly, which
 performs the same lock-free level reject before locking.
+
+Four more format overloads take a `LogFields` first —
+`logError(const LogFields&, std::format_string<Args...>, Args&&...)` and its
+`debug`/`info`/`warn` siblings — and fill the record's `category`,
+`requestId`, `modelType` and `actionType` from it. A `LogFields` holds views:
+what it names must outlive the call. The text a `setLogger` sink receives is
+the same as the overload without fields would give it.
 
 ## Scoped override
 
@@ -283,10 +358,19 @@ during static teardown.
 
 | Symbol | Signature | Notes |
 |---|---|---|
-| `setLogger` | `void setLogger(std::function<void(LogLevel, std::string_view)>)` | Replaces the global sink. Thread-safe: **takes `mtx`**. Pass a no-op lambda (or `nullptr`) to silence all output — a null sink is skipped by the emit path. |
+| `setLogger` | `void setLogger(std::function<void(LogLevel, std::string_view)>)` | Replaces the global sink with a text sink. Thread-safe: **takes `mtx`**. Pass a no-op lambda (or `nullptr`) to silence all output — a null sink is skipped by the emit path. |
+| `setRecordSink` | `void setRecordSink(RecordSink)` | Replaces the global sink with a record sink (see [Structured records](#structured-records)). Thread-safe: **takes `mtx`**. `nullptr` silences all output. |
 | `setLogLevel` | `void setLogLevel(LogLevel)` | Sets the minimum level. Messages below this level are silently dropped. Thread-safe and **lock-free** — a relaxed atomic `store`, does not take `mtx`. |
 | `getLogLevel` | `LogLevel getLogLevel()` | Returns the current minimum level. Thread-safe and **lock-free** — a relaxed atomic `load`, does not take `mtx`. |
 | `droppedLogRecords` | `std::uint64_t droppedLogRecords() noexcept` | Records lost to a throwing sink or a formatting error since process start; level-suppressed messages are not counted. Never reset. Thread-safe. |
+
+### `LogRecord` / `LogFields` / `RecordSink`
+
+| Symbol | Signature | Notes |
+|---|---|---|
+| `LogRecord` | struct: `level`, `time`, `category`, `message`, `requestId`, `modelType`, `actionType` | What a record sink receives. See [Structured records](#structured-records) for each field and when it is empty. |
+| `LogFields` | struct: `category`, `requestId`, `modelType`, `actionType` | What a log site knows beyond its text; all empty by default. |
+| `RecordSink` | `using RecordSink = std::function<void(const LogRecord&)>` | Sink type for structured records. |
 
 ### Level helpers
 
@@ -296,6 +380,7 @@ during static teardown.
 | `logInfo` | `(std::string_view)` / `(std::format_string<Args...>, Args&&...)` | Emits at `LogLevel::info` |
 | `logWarn` | `(std::string_view)` / `(std::format_string<Args...>, Args&&...)` | Emits at `LogLevel::warn` |
 | `logError` | `(std::string_view)` / `(std::format_string<Args...>, Args&&...)` | Emits at `LogLevel::error` |
+| `logDebug`, `logInfo`, `logWarn`, `logError` | `(const LogFields&, std::format_string<Args...>, Args&&...)` | Emit at their level with the record's fields from the `LogFields` |
 
 ### `ScopedLoggerOverride`
 
@@ -311,10 +396,10 @@ during static teardown.
 | Symbol | Signature | Notes |
 |---|---|---|
 | `detail::levelName` | `constexpr std::string_view levelName(LogLevel) noexcept` | Returns `"DEBUG"`, `"INFO "`, `"WARN "`, `"ERROR"`, `"OFF  "` (padded to 5 chars). Falls back to `"?    "` for any out-of-range enum value. |
-| `detail::Logger` | `using Logger = std::function<void(LogLevel, std::string_view)>` | Sink function type. |
+| `detail::Logger` | `using Logger = std::function<void(LogLevel, std::string_view)>` | Text sink function type, what `setLogger` takes. |
 | `detail::sanitizeLogLine` | `std::string sanitizeLogLine(std::string_view)` | Escapes newline/CR/TAB (as `\n`/`\r`/`\t`) and other control bytes (`< 0x20`, `0x7f`) as `\xHH`, leaving printable/UTF-8 text intact. Used by the default sink to prevent log-injection; on already-clean input it does one plain copy with no per-byte escaping work. Reusable by custom sinks. |
-| `detail::log` | `void log(LogLevel, std::string_view)` | Internal emit entry point. First does a **lock-free** `level >= minLevel` check (relaxed atomic load) and returns early if suppressed; only then acquires `mtx` and calls the sink if it is non-null. The sink runs **while `mtx` is held** (see [Thread safety](#thread-safety)). |
-| `detail::logFormat` | `template<typename... Args> void logFormat(LogLevel, std::format_string<Args...>, Args&&...)` | Checks `level >= minLevel` **before** calling `std::format` (lock-free) and returns early if suppressed, so a filtered formatted call pays no formatting/allocation cost. When the level passes, formats via `std::format` and forwards to `detail::log`. |
+| `detail::log` | `void log(LogLevel, const LogFields&, std::string_view)`, and `void log(LogLevel, std::string_view)` with no fields | Internal emit entry point. First does a **lock-free** `level >= minLevel` check (relaxed atomic load) and returns early if suppressed; only then acquires `mtx` and calls the sink if it is non-null. The sink runs **while `mtx` is held** (see [Thread safety](#thread-safety)). |
+| `detail::logFormat` | `template<typename... Args> void logFormat(LogLevel, const LogFields&, std::format_string<Args...>, Args&&...)`, and the same without `LogFields` | Checks `level >= minLevel` **before** calling `std::format` (lock-free) and returns early if suppressed, so a filtered formatted call pays no formatting/allocation cost. When the level passes, formats via `std::format` and forwards to `detail::log`. |
 
 ## Design decisions
 
@@ -322,7 +407,8 @@ during static teardown.
 |---|---|---|
 | API surface | **Namespace-scope free functions, no logger object** | The simplest possible integration — no dependency injection, no global instance to manage. A single hidden `LogState` singleton is sufficient for application-level logging. |
 | Level filtering | **Runtime `uint8_t` comparison, not template-based** | Levels are known at runtime from configuration; a virtual dispatch or template per level adds complexity with no benefit. The `>=` comparison on the enum's underlying value is branch-predictable and cheap. |
-| Sink type | **`std::function<void(LogLevel, std::string_view)>`** | Erases any callable (lambda, function pointer, callable object) without requiring the user to subclass an interface. The cost of a `std::function` invocation is negligible relative to I/O. |
+| Sink type | **`std::function<void(const LogRecord&)>`, with `setLogger`'s `std::function<void(LogLevel, std::string_view)>` wrapped into it** | Erases any callable (lambda, function pointer, callable object) without requiring the user to subclass an interface. The cost of a `std::function` invocation is negligible relative to I/O. One slot holding a record sink keeps a single emit path: a text sink is a record sink that reads two fields. |
+| Call fields given by the log site | **`LogFields` passed explicitly, not read from a thread-local** | The sites that know the call hold its envelope; a thread-local current call would be wrong on the server strand, which logs for many calls, and after a Task handler resumes elsewhere. |
 | Thread safety | **Split: lock-free `std::atomic<LogLevel>` for the level, `std::mutex` for the sink** | The level is the per-call hot path, read on every log call; making it an atomic keeps filtering contention-free and lets a suppressed formatted call reject before `std::format`. The sink is a `std::function` that cannot be swapped atomically, so it keeps the mutex — which also serialises sink calls. The default `stderr` sink is independently thread-safe, but serialising keeps arbitrary user sinks' output from interleaving. Consequence: the sink runs under a non-recursive mutex and must not re-enter `morph::log` (see [Thread safety](#thread-safety)). |
 | Default sink | **`std::println(stderr, "[{}] {}", levelName(lvl), sanitizeLogLine(msg))`** | C++23 `std::println` is the modern replacement for `fprintf` — type-safe, no format string mismatch, and it appends a newline automatically. The `[LEVEL]` prefix is concise and grep-friendly. The message is run through `sanitizeLogLine` so a newline/control byte in user-controlled text cannot forge a second log line (see [Log-injection sanitisation](#log-injection-sanitisation)). |
 | Sanitise in the sink, not the emit path | **Only the default sink escapes; `detail::log` passes the raw view** | Keeps the fast path allocation-free for custom sinks that route to structured backends where raw bytes are safe; the out-of-the-box `stderr` sink is still safe by default, and custom sinks can reuse the public `detail::sanitizeLogLine`. |
@@ -342,12 +428,9 @@ logger is the right tool:
   for the duration of each call. There is no fan-out to multiple sinks and no
   async/queued handoff — if you need those, wrap them inside your own sink
   (and keep the part that runs under `mtx` short).
-- **Sink signature is only `(LogLevel, std::string_view)`.** The sink receives
-  a level and a fully-formatted message and nothing else — no source location,
-  no category/logger name, no timestamp, no thread id. Structured routing
-  (per-category filtering, per-field indexing, correlation ids) is not possible
-  without smuggling that data into the message string. Callers that need it
-  must encode it into the text and parse it back out in the sink.
+- **A record carries only the fields in [Structured records](#structured-records).**
+  No source location and no thread id. A text sink installed with `setLogger`
+  receives only the level and the message.
 - **No compile-time level elision.** Every call site is compiled in and reaches
   at least the atomic level check at runtime; the argument expressions of a
   formatted call are always evaluated even when the message is suppressed

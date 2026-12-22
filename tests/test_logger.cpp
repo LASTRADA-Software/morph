@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <format>
 #include <morph/core/logger.hpp>
 #include <stdexcept>
@@ -9,6 +10,7 @@
 #include <string_view>
 #include <testkit/log_level.hpp>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using LogGuard = morph::log::ScopedLoggerOverride;
@@ -59,6 +61,103 @@ TEST_CASE("morph::log::setLogger: custom sink receives level and message", "[log
     morph::log::logInfo("hello info");
     REQUIRE(capturedLevel == morph::log::LogLevel::info);
     REQUIRE(capturedMsg == "hello info");
+}
+
+// ── morph::log::setRecordSink / structured records ──────────────────────────────────────────
+
+namespace {
+/// A record copied out of the sink call, whose views end with it.
+struct CopiedRecord {
+    morph::log::LogLevel level{morph::log::LogLevel::off};
+    std::chrono::system_clock::time_point time;
+    std::string category;
+    std::string message;
+    std::string requestId;
+    std::string modelType;
+    std::string actionType;
+};
+
+CopiedRecord copied(morph::log::LogRecord const& record) {
+    return {.level = record.level,
+            .time = record.time,
+            .category = std::string{record.category},
+            .message = std::string{record.message},
+            .requestId = std::string{record.requestId},
+            .modelType = std::string{record.modelType},
+            .actionType = std::string{record.actionType}};
+}
+}  // namespace
+
+TEST_CASE("morph::log::setRecordSink: a record carries its level, time, category and call fields", "[logger]") {
+    LogGuard const guard;
+    morph::log::setLogLevel(morph::log::LogLevel::debug);
+    std::vector<CopiedRecord> records;
+    morph::log::setRecordSink([&](morph::log::LogRecord const& record) { records.push_back(copied(record)); });
+
+    auto const before = std::chrono::system_clock::now();
+    morph::log::logWarn(
+        morph::log::LogFields{.category = "test.cat", .requestId = "req-1", .modelType = "M", .actionType = "A"},
+        "value {}", 3);
+    auto const after = std::chrono::system_clock::now();
+
+    REQUIRE(records.size() == 1U);
+    auto const& record = records.front();
+    CHECK(record.level == morph::log::LogLevel::warn);
+    CHECK(record.message == "value 3");
+    CHECK(record.category == "test.cat");
+    CHECK(record.requestId == "req-1");
+    CHECK(record.modelType == "M");
+    CHECK(record.actionType == "A");
+    CHECK(record.time >= before);
+    CHECK(record.time <= after);
+}
+
+TEST_CASE("morph::log::setRecordSink: a record written without fields has an empty category and no call", "[logger]") {
+    LogGuard const guard;
+    morph::log::setLogLevel(morph::log::LogLevel::debug);
+    std::vector<CopiedRecord> records;
+    morph::log::setRecordSink([&](morph::log::LogRecord const& record) { records.push_back(copied(record)); });
+
+    morph::log::logError("plain {}", 1);
+    morph::log::logInfo("plain");
+
+    REQUIRE(records.size() == 2U);
+    for (auto const& record : records) {
+        CHECK(record.category.empty());
+        CHECK(record.requestId.empty());
+        CHECK(record.modelType.empty());
+        CHECK(record.actionType.empty());
+    }
+    CHECK(records[0].message == "plain 1");
+    CHECK(records[1].level == morph::log::LogLevel::info);
+}
+
+TEST_CASE("morph::log::setLogger: a text sink gets the level and text of a record written with fields", "[logger]") {
+    std::vector<std::pair<morph::log::LogLevel, std::string>> lines;
+    LogGuard const guard{[&](morph::log::LogLevel lvl, std::string_view msg) { lines.emplace_back(lvl, msg); }};
+
+    morph::log::logError(morph::log::LogFields{.category = "test.cat", .requestId = "req-1"}, "failed {}", 7);
+    morph::log::logError("failed {}", 7);
+
+    REQUIRE(lines.size() == 2U);
+    CHECK(lines[0] == std::pair{morph::log::LogLevel::error, std::string{"failed 7"}});
+    CHECK(lines[1] == lines[0]);
+}
+
+TEST_CASE("morph::log: a record sink and a text sink replace each other", "[logger]") {
+    LogGuard const guard;
+    morph::log::setLogLevel(morph::log::LogLevel::debug);
+    int records = 0;
+    int lines = 0;
+    morph::log::setRecordSink([&](morph::log::LogRecord const& /*record*/) { ++records; });
+    morph::log::logInfo("one");
+    morph::log::setLogger([&](morph::log::LogLevel /*lvl*/, std::string_view /*msg*/) { ++lines; });
+    morph::log::logInfo("two");
+    morph::log::setRecordSink(nullptr);
+    morph::log::logInfo("three");
+
+    CHECK(records == 1);
+    CHECK(lines == 1);
 }
 
 namespace {

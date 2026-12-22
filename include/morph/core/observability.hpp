@@ -359,13 +359,18 @@ inline void endSpan(SpanId id, bool ok) {
 /// Only the reason is a tag. A refused call's model and action type are the
 /// client's claim, not yet checked against anything registered, so as tags
 /// they would let a client create a new series per request.
+/// A refusal path calls it just before replying, so it must not throw:
+/// failing to take a shard's lock is ignored like a throwing sink.
 /// @param reason Why the execute was refused.
-inline void emitRefusal(RefusalReason reason) {
+inline void emitRefusal(RefusalReason reason) noexcept {
     if (!observeState().metrics.enabled()) {
         return;
     }
     std::array<std::pair<std::string_view, std::string_view>, 1> const tags{{{"reason", refusalReasonName(reason)}}};
-    emitMetric(Metric::executeRefused, 1.0, tags);
+    try {
+        emitMetric(Metric::executeRefused, 1.0, tags);
+    } catch (...) {  // NOLINT(bugprone-empty-catch)
+    }
 }
 
 }  // namespace detail

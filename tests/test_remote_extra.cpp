@@ -3,6 +3,7 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <memory>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/logger.hpp>
@@ -413,6 +414,176 @@ TEST_CASE("morph::backend::RemoteServer: the per-request debug log line reports 
     auto lines = captured.matching("kind=execute callId=7");
     REQUIRE(lines.size() == 1);
     CHECK(lines.front().contains("bodyBytes=7"));
+}
+
+namespace {
+/// The fields of a structured record, copied out of the sink call.
+struct FailureRecord {
+    morph::log::LogLevel level{morph::log::LogLevel::off};
+    std::string category;
+    std::string message;
+    std::string requestId;
+    std::string modelType;
+    std::string actionType;
+};
+
+struct FailureRecords {
+    std::mutex mtx;
+    std::vector<FailureRecord> records;
+
+    void install() {
+        morph::log::setRecordSink([this](morph::log::LogRecord const& record) {
+            std::scoped_lock const lock{mtx};
+            records.push_back({.level = record.level,
+                               .category = std::string{record.category},
+                               .message = std::string{record.message},
+                               .requestId = std::string{record.requestId},
+                               .modelType = std::string{record.modelType},
+                               .actionType = std::string{record.actionType}});
+        });
+    }
+
+    std::vector<FailureRecord> matching(std::string_view marker) {
+        std::scoped_lock const lock{mtx};
+        std::vector<FailureRecord> out;
+        for (auto const& record : records) {
+            if (record.message.contains(marker)) {
+                out.push_back(record);
+            }
+        }
+        return out;
+    }
+};
+
+/// Allows everything until armed, then throws from `authorize`.
+struct ArmedThrowingAuthorizer final : morph::session::IAuthorizer {
+    std::atomic<bool> armed{false};
+
+    [[nodiscard]] bool authorize(morph::session::Context const& /*ctx*/, std::string_view /*modelType*/,
+                                 std::string_view /*actionType*/) const override {
+        if (armed.load()) {
+            throw std::runtime_error("authorizer broke");
+        }
+        return true;
+    }
+};
+}  // namespace
+
+TEST_CASE("morph::backend::RemoteServer: a logged call failure reaches a record sink with the call's fields",
+          "[remote][log]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto& env = sharedEnv();
+    auto const authorizer = std::make_shared<ArmedThrowingAuthorizer>();
+    auto const server = std::make_shared<morph::backend::RemoteServer>(pool, authorizer, env.dispatcher, env.registry);
+    WaitReply reg;
+    server->handle(morph::wire::encode(morph::wire::makeRegister("RX_SquareModel")), std::ref(reg));
+    REQUIRE(reg.await());
+    REQUIRE(reg.env.kind == "ok");
+
+    morph::log::ScopedLoggerOverride const guard;
+    morph::log::setLogLevel(morph::log::LogLevel::error);
+    FailureRecords captured;
+    captured.install();
+
+    morph::wire::Envelope req;
+    req.kind = "execute";
+    req.callId = 11;
+    req.modelId = reg.env.modelId;
+    req.modelType = "RX_SquareModel";
+    req.session.requestId = "req-42";
+    WaitReply waiter;
+    SECTION("the action throws on the model's strand") {
+        req.actionType = "RX_SquareFail";
+        req.body = "{}";
+        server->handle(morph::wire::encode(req), std::ref(waiter));
+    }
+    SECTION("admission throws") {
+        req.actionType = "RX_SquareAction";
+        req.body = R"({"x":2})";
+        authorizer->armed = true;
+        server->handle(morph::wire::encode(req), std::ref(waiter));
+    }
+    SECTION("admission throws for a call run with an origin") {
+        req.actionType = "RX_SquareAction";
+        req.body = R"({"x":2})";
+        authorizer->armed = true;
+        server->executeWithOrigin(req, morph::session::RunOrigin{.kind = "test", .text = {}}, std::ref(waiter));
+    }
+    REQUIRE(waiter.await());
+    REQUIRE(waiter.env.kind == "err");
+
+    auto const records = captured.matching("error reference");
+    REQUIRE(records.size() == 1U);
+    auto const& record = records.front();
+    CHECK(record.level == morph::log::LogLevel::error);
+    CHECK(record.category == "remote.error");
+    CHECK(record.requestId == "req-42");
+    CHECK(record.modelType == "RX_SquareModel");
+    CHECK(record.actionType == req.actionType);
+}
+
+TEST_CASE("morph::backend::RemoteServer: a text sink still gets a logged call failure as its text", "[remote][log]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto& env = sharedEnv();
+    auto const server = std::make_shared<morph::backend::RemoteServer>(pool, env.dispatcher, env.registry);
+    WaitReply reg;
+    server->handle(morph::wire::encode(morph::wire::makeRegister("RX_SquareModel")), std::ref(reg));
+    REQUIRE(reg.await());
+
+    LogLines captured;
+    morph::log::ScopedLoggerOverride const guard{
+        [&captured](morph::log::LogLevel level, std::string_view msg) {
+            std::scoped_lock const lock{captured.mtx};
+            captured.lines.push_back(std::string{morph::log::detail::levelName(level)} + " " + std::string{msg});
+        },
+        morph::log::LogLevel::error};
+    morph::wire::Envelope req;
+    req.kind = "execute";
+    req.callId = 12;
+    req.modelId = reg.env.modelId;
+    req.modelType = "RX_SquareModel";
+    req.actionType = "RX_SquareFail";
+    req.body = "{}";
+    req.session.requestId = "req-43";
+    WaitReply waiter;
+    server->handle(morph::wire::encode(req), std::ref(waiter));
+    REQUIRE(waiter.await());
+    REQUIRE(waiter.env.kind == "err");
+
+    auto const lines = captured.matching("error reference");
+    REQUIRE(lines.size() == 1U);
+    CHECK(lines.front().starts_with("ERROR [RemoteServer] error reference "));
+    CHECK(lines.front().ends_with(": square failed"));
+}
+
+TEST_CASE("morph::backend::RemoteServer: the per-request log record carries the envelope's call fields",
+          "[remote][log]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto& env = sharedEnv();
+    auto const server = std::make_shared<morph::backend::RemoteServer>(pool, env.dispatcher, env.registry);
+
+    morph::log::ScopedLoggerOverride const guard;
+    morph::log::setLogLevel(morph::log::LogLevel::debug);
+    FailureRecords captured;
+    captured.install();
+    morph::wire::Envelope req;
+    req.kind = "execute";
+    req.callId = 13;
+    req.modelId = 9999;
+    req.modelType = "RX_SquareModel";
+    req.actionType = "RX_SquareAction";
+    req.body = R"({"x":5})";
+    req.session.requestId = "req-44";
+    WaitReply waiter;
+    server->handle(morph::wire::encode(req), std::ref(waiter));
+    REQUIRE(waiter.await());
+
+    auto const records = captured.matching("kind=execute callId=13");
+    REQUIRE(records.size() == 1U);
+    CHECK(records.front().category == "remote.dispatch");
+    CHECK(records.front().requestId == "req-44");
+    CHECK(records.front().modelType == "RX_SquareModel");
+    CHECK(records.front().actionType == "RX_SquareAction");
 }
 
 TEST_CASE(
