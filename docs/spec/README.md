@@ -92,7 +92,8 @@ behavioural differences between the two, collected in one table, are in
 [`core/completion.md`](core/completion.md) ·
 [`core/coroutines.md`](core/coroutines.md) ·
 [`core/wire.md`](core/wire.md) ·
-[`core/locality.md`](core/locality.md)
+[`core/locality.md`](core/locality.md) ·
+[`core/procedures.md`](core/procedures.md) — one operation over several models
 
 **Threading and lifetime**
 [`core/executor.md`](core/executor.md) ·
