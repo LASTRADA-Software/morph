@@ -16,6 +16,7 @@
 #include <morph/tui/loop_executor.hpp>
 #include <morph/ui/bundle.hpp>
 #include <morph/ui/mount.hpp>
+#include <morph/ui/navigator.hpp>
 #include <morph/ui/shell_frame.hpp>
 #include <morph/ui/view.hpp>
 #include <string>
@@ -370,4 +371,58 @@ TEST_CASE("tui shell frame: the brand, the help button, the avatar, the chevrons
     rows = rowsOf(wide.screen);
     CHECK_FALSE(shown("Offline"));
     CHECK_FALSE(shown("v4.2"));
+}
+
+namespace {
+
+// A signed-in frame on an expanded terminal whose navigator is told a count, the current screen and a pin while the
+// frame is compact, and which then leaves the compact form. @p startCompact makes it compact from its options, so its
+// navigator is built only then; otherwise it is built at once and made compact after.
+struct NavigatedFrame {
+    explicit NavigatedFrame(bool startCompact) : terminal{std::make_unique<core::tui::MockTerminalOutput>(160, 24)} {
+        ui::ShellFrameOptions options;
+        options.applicationName = "Lab";
+        options.navigator.entries = {ui::CatalogEntry{.id = "lims.review", .title = "Review", .group = "Lab"},
+                                     ui::CatalogEntry{.id = "lims.samples", .title = "Samples", .group = "Lab"},
+                                     ui::CatalogEntry{.id = "lims.stock", .title = "Stock", .group = "Store"}};
+        options.compact = startCompact;
+        frame = std::make_unique<ui::ShellFrame>(backend, nullptr, std::move(options));
+        frame->setTitle("Review");
+        frame->setCompact(true);
+        ui::Navigator& navigator = frame->navigator();
+        builtWhileCompact = navigator.built();
+        static_cast<void>(navigator.setBadge("lims.review", ui::NavigatorBadge{.text = "4", .tone = ui::Tone::Info}));
+        navigator.setCurrent("lims.samples");
+        static_cast<void>(navigator.pin("lims.stock"));
+        frame->setCompact(false);
+        static_cast<void>(loop.runUntilIdle());
+        backend.fit();
+        screen.draw();
+    }
+
+    core::net::PlatformLoop loop;
+    morph::tui::LoopExecutor executor{loop};
+    morph::reactive::Runtime runtime{executor};
+    core::tui::Terminal terminal;
+    core::tui::Screen screen{terminal};
+    morph::tui::Backend backend{screen};
+    std::unique_ptr<ui::ShellFrame> frame;
+    bool builtWhileCompact = false;
+};
+
+}  // namespace
+
+// Mutation: leave the counts out of a late build (the late sidebar draws no `4`), or build the navigator in the
+// frame's constructor whatever the form.
+TEST_CASE("tui shell frame: a frame started compact draws the sidebar it would have drawn once it is wide",
+          "[tui][shell]") {
+    NavigatedFrame const late{true};
+    NavigatedFrame const early{false};
+    CHECK_FALSE(late.builtWhileCompact);
+    CHECK(early.builtWhileCompact);
+    std::vector<std::string> const rows = rowsOf(late.screen);
+    CHECK(std::ranges::any_of(rows, [](std::string const& row) { return row.contains("Samples"); }));
+    CHECK(
+        std::ranges::any_of(rows, [](std::string const& row) { return row.contains("Review") && row.contains("4"); }));
+    CHECK(rows == rowsOf(early.screen));
 }

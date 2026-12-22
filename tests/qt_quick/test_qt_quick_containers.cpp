@@ -40,6 +40,7 @@
 #include <morph/qt_quick/theme.hpp>
 #include <morph/ui/backend.hpp>
 #include <morph/ui/mount.hpp>
+#include <morph/ui/navigator.hpp>
 #include <morph/ui/shell_frame.hpp>
 #include <morph/ui/theme.hpp>
 #include <morph/ui/view.hpp>
@@ -4004,15 +4005,14 @@ TEST_CASE("qt_quick containers: a screen of two texts in a panel costs two items
     CHECK(withTexts <= 30);
 }
 
-// Not a check: prints where the items of a compact shell around the about screen are, by part and by type, for the
-// record of what a first frame builds. Run it by name.
-TEST_CASE("qt_quick containers: measure the items of a compact shell around a two-text screen",
-          "[.measure][qt_quick][items]") {
-    Scene scene;
-    scene.window().resize(1280, 800);
+namespace {
+
+// A signed-in shell's options: 30 entries in six groups, and a sign-out handler; @p compact starts it compact.
+morph::ui::ShellFrameOptions shellOptions(bool compact) {
     morph::ui::ShellFrameOptions options;
     options.applicationName = "lims";
     options.onSignOut = [] {};
+    options.compact = compact;
     for (int group = 0; group < 6; ++group) {
         for (int entry = 0; entry < 5; ++entry) {
             options.navigator.entries.push_back(
@@ -4021,9 +4021,65 @@ TEST_CASE("qt_quick containers: measure the items of a compact shell around a tw
                                         .group = std::format("Group {}", group)});
         }
     }
-    morph::ui::ShellFrame frame{scene.backend(), nullptr, std::move(options)};
-    frame.showSignedIn(true);
+    return options;
+}
+
+// The items under the shell's sidebar.
+int sidebarItems() {
+    detail::ItemBase const* const sidebar = detail::findWidget(QStringLiteral("shell_sidebar"));
+    REQUIRE(sidebar != nullptr);
+    REQUIRE(sidebar->item() != nullptr);
+    return itemsUnder(*sidebar->item());
+}
+
+// Tells a shell's navigator a count and the current screen while compact, then leaves the compact form.
+int widenedSidebar(Scene& scene, morph::ui::ShellFrame& frame) {
     frame.setCompact(true);
+    CHECK(frame.navigator().setBadge("app.s00", morph::ui::NavigatorBadge{.text = "4", .tone = ui::Tone::Info}));
+    frame.navigator().setCurrent("app.s01");
+    frame.setCompact(false);
+    scene.settle();
+    return sidebarItems();
+}
+
+}  // namespace
+
+// Mutation: build the navigator in the frame's constructor whatever the form (the hidden sidebar then holds every
+// entry). The widened sidebars hold as many items either way; what a late build draws on them is checked on the
+// recording and terminal backends.
+TEST_CASE("qt_quick containers: a shell started compact makes no navigator entry until its sidebar shows",
+          "[qt_quick][items]") {
+    int late = 0;
+    {
+        Scene scene;
+        scene.window().resize(1280, 800);
+        morph::ui::ShellFrame frame{scene.backend(), nullptr, shellOptions(true)};
+        scene.settle();
+        int const compact = sidebarItems();
+        WARN("compact sidebar " << compact);
+        CHECK(compact <= 80);
+        CHECK(detail::findWidget(QStringLiteral("nav_app.s00")) == nullptr);
+        late = widenedSidebar(scene, frame);
+        CHECK(detail::findWidget(QStringLiteral("nav_app.s01")) != nullptr);
+    }
+    int early = 0;
+    {
+        Scene scene;
+        scene.window().resize(1280, 800);
+        morph::ui::ShellFrame frame{scene.backend(), nullptr, shellOptions(false)};
+        early = widenedSidebar(scene, frame);
+    }
+    WARN("widened sidebar, built late " << late << ", built at once " << early);
+    CHECK(late == early);
+}
+
+// Not a check: prints where the items of a compact shell around the about screen are, by part and by type, for the
+// record of what a first frame builds. Run it by name.
+TEST_CASE("qt_quick containers: measure the items of a compact shell around a two-text screen",
+          "[.measure][qt_quick][items]") {
+    Scene scene;
+    scene.window().resize(1280, 800);
+    morph::ui::ShellFrame frame{scene.backend(), nullptr, shellOptions(true)};
     ui::Mounted const screen{scene.runtime(), scene.backend(), aboutPanel(true), &frame.page()};
     scene.settle();
     std::string record = std::format("window {}", itemsUnder(*scene.window().contentItem()));

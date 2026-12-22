@@ -110,10 +110,19 @@ button's own padding makes up the rest. The inset follows the end alone, not the
 `setHeadOneLine`, `setTrailEnd` and `setCompact` each re-evaluate both the bar's vertical padding and the inset. The client says
 the end from the last shown element of the trail in its order (`Workspace::activeHeadTrailEnd`). On the terminal the
 same widget tree puts such heads 3 more cells from the edge. The expanded bar needs no inset. `setCompact(false)` shows the sidebar
-again, restores the bar's step 2 and the line's steps 3 and 3, and hides the menu; `compact()` answers the form, and a new frame is not compact. The form
+again, restores the bar's step 2 and the line's steps 3 and 3, and hides the menu; `compact()` answers the form, and a new frame is compact only when `ShellFrameOptions::compact` says so. The form
 and the sign-in state combine: signed out, the sidebar and the top bar stay hidden in either form. The frame does not
 decide when to be compact; the generic client's rule is in [`client/client.md`](../client/client.md#the-shell). A
 compact frame has no navigator search: the menu lists every entry.
+
+The navigator's widgets are made the first time the sidebar shows, signed in and not compact
+(`Navigator::build`): a new frame builds them at once unless `ShellFrameOptions::compact` starts it compact, and a frame
+that started compact builds them when `setCompact(false)` or `showSignedIn(true)` first shows the sidebar. Until then
+the navigator's root is empty, and the navigation menu, the counts, the current entry and the pins work from the
+navigator's state (see [workspace.md](workspace.md#navigator-and-pins)), so the menu lists every entry with its count
+and check mark. Once built, the sidebar shows the same selection, counts, pins and custom screens a frame built at
+once would show after the same calls, on every backend. `ShellFrameOptions::compact` is the way to start compact
+without paying for the sidebar: `setCompact(true)` after construction leaves the navigator already built.
 
 ## Declared parts
 

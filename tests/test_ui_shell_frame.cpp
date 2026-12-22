@@ -611,3 +611,100 @@ TEST_CASE("shell frame: the compact inset and padding agree whatever order the s
     CHECK(backend.prop(bar, "gap") == "3");
     CHECK(backend.prop(inset, "visible") == "true");
 }
+
+namespace {
+
+// Three entries in two groups, with a pin on the last.
+ShellFrameOptions navigatorOptions(bool compact) {
+    ShellFrameOptions options;
+    options.applicationName = "Morph Bookmarks";
+    options.navigator.entries = {CatalogEntry{.id = "bookmarks.main", .title = "Bookmarks", .group = "Library"},
+                                 CatalogEntry{.id = "bookmarks.tags", .title = "Tags", .group = "Library"},
+                                 CatalogEntry{.id = "bookmarks.trash", .title = "Trash", .group = "Bin"}};
+    options.navigator.pins = {"bookmarks.trash"};
+    options.onSignOut = [] {};
+    options.compact = compact;
+    return options;
+}
+
+// What a navigator is told while its frame is compact: a count, the current screen, a pin and a custom screen.
+void tellNavigator(ShellFrame& frame) {
+    morph::ui::Navigator& navigator = frame.navigator();
+    CHECK(navigator.setBadge("bookmarks.main", morph::ui::NavigatorBadge{.text = "4", .tone = morph::ui::Tone::Info}));
+    navigator.setCurrent("bookmarks.tags");
+    CHECK(navigator.pin("bookmarks.main"));
+    navigator.setCustom({morph::ui::NavigatorCustomEntry{
+        .id = "custom:1", .title = "Home", .savedBy = "ann", .mine = false, .broken = ""}});
+}
+
+// The widget tree without the widgets' ids, which follow the order they were made in: the digits after each `#` go.
+std::string treeOf(RecordingBackend const& backend) {
+    std::string const dump = backend.dump();
+    std::string tree;
+    tree.reserve(dump.size());
+    bool afterHash = false;
+    for (char const letter : dump) {
+        bool const digit = letter >= '0' && letter <= '9';
+        if (!(afterHash && digit)) {
+            tree.push_back(letter);
+            afterHash = letter == '#';
+        }
+    }
+    return tree;
+}
+
+}  // namespace
+
+// Mutation: build the navigator in the frame's constructor whatever the form (its entries exist while compact), or
+// leave the current entry or the counts out of a late build (the trees differ in `selected` or the badge).
+TEST_CASE("shell frame: a frame started compact makes the navigator when the sidebar first shows, as it would have",
+          "[ui][shell]") {
+    RecordingBackend late;
+    ShellFrame compact{late, nullptr, navigatorOptions(true)};
+    CHECK(compact.compact());
+    CHECK_FALSE(compact.navigator().built());
+    int const root = late.find("Column", "testId", "navigator").value();
+    CHECK(late.children(root).empty());
+    tellNavigator(compact);
+    CHECK_FALSE(late.find("Button", "testId", "nav_bookmarks.main").has_value());
+    CHECK(late.children(root).empty());
+
+    RecordingBackend early;
+    ShellFrame wide{early, nullptr, navigatorOptions(false)};
+    CHECK(wide.navigator().built());
+    wide.setCompact(true);
+    tellNavigator(wide);
+
+    // The navigation menu and the navigator's answers do not depend on the widgets.
+    CHECK(compact.navigator().menuEntries() == wide.navigator().menuEntries());
+    CHECK(compact.navigator().badgeOf("bookmarks.main") == wide.navigator().badgeOf("bookmarks.main"));
+    CHECK(compact.navigator().current() == "bookmarks.tags");
+    CHECK(late.prop(late.find("Menu", "testId", "shell_nav_menu").value(), "items") ==
+          early.prop(early.find("Menu", "testId", "shell_nav_menu").value(), "items"));
+
+    compact.setCompact(false);
+    wide.setCompact(false);
+    CHECK(compact.navigator().built());
+    int const tags = late.find("Button", "testId", "nav_bookmarks.tags").value();
+    CHECK(late.prop(tags, "selected") == "true");
+    CHECK(late.prop(late.find("Badge", "testId", "nav_badge_bookmarks.main").value(), "text") == "4");
+    CHECK(late.find("Button", "testId", "pin_bookmarks.main").has_value());
+    CHECK(late.find("Button", "testId", "nav_custom:1").has_value());
+    CHECK(treeOf(late) == treeOf(early));
+}
+
+// Mutation: let a second `build()` make the widgets again (the sidebar's first show logs widgets made and destroyed).
+TEST_CASE("shell frame: focusing the navigator's search builds it first, compact or not", "[ui][shell]") {
+    RecordingBackend backend;
+    ShellFrame frame{backend, nullptr, navigatorOptions(true)};
+    frame.navigator().focusSearch();
+    CHECK(frame.navigator().built());
+    int const search = backend.find("TextInput", "testId", "navigator_search").value();
+    CHECK(backend.focused() == search);
+    // Built once: the sidebar's first show makes and destroys nothing.
+    backend.clearLog();
+    frame.setCompact(false);
+    CHECK(std::ranges::none_of(backend.log(), [](std::string const& line) {
+        return line.starts_with("create ") || line.starts_with("destroy ");
+    }));
+}
