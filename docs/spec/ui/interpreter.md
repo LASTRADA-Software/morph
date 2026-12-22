@@ -1040,8 +1040,10 @@ position.
   out`; `… does not convert to the unit of the chart's first value …`). A `null` `y` is a gap: the point is kept,
   and no line joins across it. A line whose `value` is `null` is not drawn.
 - **Points.** `points` that is `null` draws as empty without a report (a query still loading); any other value
-  that is not a list draws as empty and is reported. A series draws its last 1000 points, reported once past that:
-  a chart is a picture of a few hundred values, and a larger set is a table's. `xLabel` and `note` show as `textOf`
+  that is not a list draws as empty and is reported. A `line` or `scatter` series reads its last 100000 points, reported once past that
+  (`a line or scatter series reads its last 100000 points`), and draws at most 1000 of them, reduced as [Large
+  series](#large-series) says; a `bars`, `histogram` or `box` series draws its last 1000, reported once past that (`a
+  series draws its last 1000 points`), as each of its points is a bar, a bin or a box of its own. `xLabel` and `note` show as `textOf`
   shows a value, so an `int` needs no `format` call; `null` marks nothing, and a `tone` outside the five names marks
   nothing and is reported once for its path.
 - **The horizontal axis.** Without `x`, point *i* of every series sits at *i*, its element's index, so series of
@@ -1213,9 +1215,66 @@ against another; a point whose `x` is `null` is left out, as on any series.
 - Beside a fixed end, a bar's start is clamped to the axis and its end is clipped as a bar's tip is.
 - `ChartData.stacked` is set, and `barSlot` is computed as for bars side by side.
 
-**Limits.** A series draws its last 1000 points whatever its style, so a histogram draws its last 1000 bins and a box
-series its last 1000 boxes, reported once past that, as any series. The series limit (4), the line, band and tick
+**Limits.** A `bars`, `histogram` or `box` series draws its last 1000 points, so a histogram draws its last 1000 bins
+and a box series its last 1000 boxes, reported once past that. The series limit (4), the line, band and tick
 limits are unchanged; a histogram and a box series each count as one series.
+
+#### Large series
+
+A `line` or `scatter` series longer than its pixels can show is reduced to the points that change the picture, never
+cut to its last ones: a load against displacement of thousands of readings keeps its peak wherever it falls. The rule
+is `chartReduce` (`chart_scale.hpp`), its one owner; the lowering applies it to the points it read, in order.
+
+- **The edge.** A series of at most 1000 points (`kChartMaxDrawn`) draws every one; at 1001 it is reduced.
+- **The rule.** The *n* points are divided into 250 runs (`kChartReduceRuns`) of consecutive points, run *r* holding
+  points `⌊r × n ÷ 250⌋` up to but not including `⌊(r + 1) × n ÷ 250⌋`. Each run keeps its first point, its last
+  point, and the first of its least and of its greatest values; so a run keeps at most four, and 250 runs at most
+  1000. A point kept for two reasons is kept once, and the kept points keep their order.
+- **What is never lost.** Wherever they fall, the series also keeps every point a `tone` or a `note` marks, the first
+  point of every run of gaps (so no line joins across a gap that was there), and the first of its least and of its
+  greatest `x`. A reduction therefore never hides a marked point or an extreme, and the axes of a reduced series are
+  the axes of the whole: its least and greatest value and `x` are among the points kept. Marks and gaps are kept
+  beyond the 1000, so a series marked at every point draws every point it read.
+- **Exact and platform-independent.** Run bounds are integer arithmetic and values are compared as exact
+  `Rational`s, ties going to the earlier point, so the same points are kept on every platform and in every backend:
+  the reduction happens before `ChartData` is built, and a backend draws what it is given.
+- **What is read.** A `line` or `scatter` series reads its last 100000 points (`kChartMaxRead`), checked before any
+  point is evaluated, and reports once past that. That bound is the cost of a lowering, which evaluates every point
+  it reads on every change; the 1000 is the cost of a drawing.
+- **Not reduced.** `bars`, `histogram` and `box` series are not reduced: each point is a shape of its own, and leaving
+  one out would leave a gap in the axis. They draw their last 1000.
+- **No report.** A reduction is the drawing of a long series, not a fault in the document, and is not reported;
+  `summary` says what the series shows, as for any chart.
+
+#### Application series types
+
+**Not built; an owner decision is open.** An application may want a series type the palette does not hold (a
+fitted curve's confidence ribbon, a wind rose) that reuses the chart's axes, theme, legend, text alternative and
+terminal fallback rather than starting again in a `custom` component. Until the decision below is made, `style` stays
+a closed set of five and any other name is refused by the loader, as now.
+
+What is settled, whichever way the decision goes:
+
+- **A name of its own.** An application type is named `<application>.<type>` (a dot in the name, which no built-in
+  style has), registered once per process with the bundle that ships its documents; a document naming one that is
+  not registered is refused at load, at the series' `style`, never drawn as a line.
+- **The chart's rules hold.** Its points are read and limited as a `line`'s are (read 100000, reduced to 1000 by the
+  same rule, extremes and marks kept), its values convert to the chart's unit, a logarithmic axis refuses what is not
+  above 0, it counts towards the four series, and it adds nothing to `summary`.
+- **A fallback in every client.** A client that cannot draw the type draws the series as unjoined points and the
+  chart's `summary` stays the text alternative, so a document never fails to show where its type is unknown.
+
+**The open decision: who draws it.** Either
+
+1. **the application draws it**, with a painter per backend (a QML component given the plot's area and its
+   value-to-pixel mapping, a terminal painter given the cell plot, and the same for every further client), which
+   allows any shape but makes every application ship code for every client it supports; or
+2. **the server composes it** from the shapes the chart already draws (points, lines, bars, bands, boxes, marks) by a
+   lowering hook that turns the application's points into built-in series, which needs no client code and reaches
+   every client at once, but limits a type to what those shapes can say.
+
+Neither is the conventional answer for a server-driven UI, and the choice decides what an application ships, so it
+is the owner's. Nothing of either is built.
 
 **The text alternative.** No series kind adds to `summary`: the document names what a distribution or a comparison
 shows, which it knows and the chart does not.

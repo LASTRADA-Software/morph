@@ -3,10 +3,13 @@
 // A chart's axis arithmetic, exact: the padded range of its values, the ticks that label it, and the overflows that
 // leave a chart without either.
 
+#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <morph/ui/chart_scale.hpp>
 #include <morph/util/rational.hpp>
@@ -293,4 +296,64 @@ TEST_CASE("A box plot takes definition 7 quartiles and Tukey's whiskers, exactly
     CHECK(one->q1 == whole(7));
     CHECK(one->high == whole(7));
     CHECK_FALSE(ui::chartBoxStats(std::vector<math::Rational>{}).has_value());
+}
+
+namespace {
+
+// @p count points placed by index, each of value 0.
+std::vector<ui::ChartReduceItem> flat(std::size_t count) {
+    return std::vector<ui::ChartReduceItem>(count,
+                                            ui::ChartReduceItem{.x = std::nullopt, .y = whole(0), .marked = false});
+}
+
+}  // namespace
+
+// Mutation: reduce from 1000 points on (1000 points then lose some), or keep only each run's ends (the spike and the
+// dip are then lost).
+TEST_CASE("A series of 1000 points keeps them all; past that each run keeps its ends and its extremes",
+          "[ui][chart]") {
+    CHECK(ui::chartReduce(flat(1000)).size() == 1000);
+    std::vector<ui::ChartReduceItem> rising;
+    rising.reserve(1001);
+    for (std::int64_t index = 0; index < 1001; ++index) {
+        rising.push_back(ui::ChartReduceItem{.x = std::nullopt, .y = whole(index), .marked = false});
+    }
+    // Runs of 4 or 5 points, each keeping its first, which is its least, and its last, which is its greatest.
+    std::vector<std::size_t> const kept = ui::chartReduce(rising);
+    CHECK(kept.size() == 500);
+    CHECK(std::vector<std::size_t>(kept.begin(), kept.begin() + 6) == std::vector<std::size_t>{0, 3, 4, 7, 8, 11});
+    CHECK(kept.back() == 1000);
+    std::vector<ui::ChartReduceItem> spiked = flat(2000);
+    spiked.at(502).y = whole(7);
+    spiked.at(503).y = whole(-7);
+    std::vector<std::size_t> const spikes = ui::chartReduce(spiked);
+    // Runs of 8: 496 to 503 keeps 496, 502 (its greatest), 503 (its least and its last).
+    std::vector<std::size_t> near;
+    std::ranges::copy_if(spikes, std::back_inserter(near),
+                         [](std::size_t index) { return index >= 495 && index <= 512; });
+    CHECK(near == std::vector<std::size_t>{495, 496, 502, 503, 504, 511, 512});
+    CHECK(spikes.size() == 501);
+}
+
+// Mutation: drop the marked points, the first gap of a run, or the extremes of `x` (each is then missing).
+TEST_CASE("A reduced series keeps every marked point, the start of every gap and its extremes of x", "[ui][chart]") {
+    std::vector<ui::ChartReduceItem> items = flat(2000);
+    items.at(1201).marked = true;
+    for (std::size_t index = 1505; index <= 1510; ++index) {
+        items.at(index).y = std::nullopt;
+    }
+    std::vector<std::size_t> const kept = ui::chartReduce(items);
+    CHECK(std::ranges::contains(kept, 1201));
+    CHECK(std::ranges::contains(kept, 1505));
+    CHECK_FALSE(std::ranges::contains(kept, 1506));
+    CHECK(kept.size() == 502);
+    // A scatter in no order of x: its greatest x, 2002, is the 1163rd point, inside a run.
+    std::vector<ui::ChartReduceItem> scattered;
+    scattered.reserve(2003);
+    for (std::int64_t index = 0; index < 2003; ++index) {
+        scattered.push_back(ui::ChartReduceItem{.x = whole((index * 31) % 2003), .y = whole(1), .marked = false});
+    }
+    std::vector<std::size_t> const shown = ui::chartReduce(scattered);
+    CHECK(std::ranges::contains(shown, 1163));
+    CHECK(shown.size() == 501);
 }
