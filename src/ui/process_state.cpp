@@ -191,6 +191,11 @@ std::vector<ReclaimSource>& mutableReclaimsRegistry() {
     return entries;
 }
 
+std::vector<std::string>& mutableProcedureActionsRegistry() {
+    static std::vector<std::string> entries;
+    return entries;
+}
+
 AddedEffectsMap& mutableAddedEffectsRegistry() {
     static AddedEffectsMap entries;
     return entries;
@@ -209,7 +214,7 @@ Resolved const& resolved() {
             state.value.emplace(resolve(record::detail::recordRegistry(), model::detail::actionResultSlots(),
                                         mutableEffectsRegistry(), model::detail::actionResultConflicts(),
                                         mutableAddedEffectsRegistry(), mutableChangeTimesRegistry(),
-                                        mutableReclaimsRegistry()));
+                                        mutableReclaimsRegistry(), mutableProcedureActionsRegistry()));
         } catch (model::EffectsRegistrationError const& error) {
             state.error.emplace(error);
         }

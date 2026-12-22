@@ -175,9 +175,13 @@ Rules:
   guard, records in the result, effects, a schema.
 - **The registration is process-wide and happens at static initialisation**, as
   every action registration does: `BRIDGE_REGISTER_PROCEDURE` registers `Action`
-  as an action of `Procedures` under `id`. Under `MORPH_CLIENT_ONLY` it
-  registers the action's id and schema only, as `BRIDGE_REGISTER_ACTION_FOR_CLIENT`
-  does, and `fn` need only be declared.
+  as an action of `Procedures` under `id`, and records `id` as a procedure's,
+  which decides the effects it may declare ([Effects](#effects)). Under
+  `MORPH_CLIENT_ONLY` it registers the action's id and schema only, as
+  `BRIDGE_REGISTER_ACTION_FOR_CLIENT` does, and `fn` need only be declared. A
+  client that has no `fn` to name uses
+  `BRIDGE_REGISTER_PROCEDURE_FOR_CLIENT(Action, R, id)`, which names the result
+  type instead, as `BRIDGE_REGISTER_ACTION_FOR_CLIENT` does.
 - **The procedure is the only path to `fn`.** `Procedures` runs `fn` with a fresh
   context for each attempt ([Conflicts](#conflicts-and-the-frameworks-retry)); no
   other caller can hand `fn` a context.
@@ -575,7 +579,10 @@ both modules' records directly, and no addition is needed.
 stateless or unkeyed `M` is refused with `EffectsRegistrationError`, since no
 watcher watches such an instance. It may be declared on a procedure only, and
 is refused on an ordinary action. It is declared, not computed, like every
-effect: over-reporting costs a refetch, and a runtime mark could be forgotten.
+effect: over-reporting costs a refetch, and a runtime mark could be forgotten. The
+catalog a screen reads (`morph::ui::effectsInfo`) leaves it out: which
+instances were acquired is known only to the server that ran the procedure,
+which names them in its change event.
 
 On success, the changes are derived from the declared effects, the result and
 the acquired instances, and sent as an execute's are. On failure the phase
@@ -614,7 +621,10 @@ and whether the procedure has **ended**.
   for calls until the attempt ends; afterwards every call throws
   `std::logic_error`.
 - **A lease** ends when the attempt ends, on every exit: return, throw, stop,
-  teardown. The order at the end of an attempt is: the reload hooks (after a
+  teardown. An attempt whose coroutine frame is destroyed while suspended, so
+  that it never ends, gives back what it holds when its state is destroyed:
+  the gates, the directory references, and a created instance settled as
+  failed. The order at the end of an attempt is: the reload hooks (after a
   throw at or after the commit point), the hydration settle of every instance
   the context created, the release of every lease, each on its instance's
   strand so the next queued action starts, the release of every directory
@@ -624,7 +634,11 @@ and whether the procedure has **ended**.
   the derivation of changes and the reply follow, once the last attempt has
   ended, from the host's own execution site.
 - **A context-created instance** holds one directory reference from the
-  context, released at the end of the attempt. If it is the last, the instance
+  context, released at the end of the attempt. An `acquire` that fails part
+  way (a limit, a timeout, a conflict, a stop) settles every instance it
+  created as failed before it gives them back, so an attacher that reached one
+  meanwhile keeps it, and the next attacher of that key gets a fresh instance,
+  never one whose creator failed. If it is the last, the instance
   is destroyed as any release destroys it, and on `RemoteServer` its reclaim
   action runs first.
 - **A temporary** is destroyed at the end of the attempt, on the procedure's
@@ -708,6 +722,24 @@ and every rule in this document holds on both.
 A client-only build calls a procedure like any action; the server runs it. A
 procedure never runs on a client and never acquires an instance on another
 process.
+
+**What a remote caller is told.** The procedure's exceptions are host
+exceptions to `RemoteServer`, so a remote caller receives each of them —
+`ProcedureBusyError`, `ProcedureConflictError`, `ProcedureLimitError`,
+`ProcedureApplyError`, `OperationCancelled` and the author's own — as the
+server's redacted internal error, with the reference the server logged the
+cause under, exactly as for any action's exception
+([backend.md](backend.md)). Only a `LocalBackend` caller catches the typed
+exception. The journal entry and the change event are the same on both.
+
+**What a server announces.** The changes are derived on the host's strand once
+the procedure has ended, from the declared effects, the result, and the shared
+instances the last attempt acquired; a `changesInstanceOf<M>` reports each
+acquired instance of `M` by `(modelType, primary)`. After a failure in
+`Committing` or `Committed` the declared effects are announced too, with every
+`updates<R>` as a whole-type change of `R`, since there is no result to read
+rows from. A failure in `Preparing` announces nothing. A temporary is never
+announced.
 
 ## Platform
 
@@ -800,13 +832,13 @@ Each names the rule it holds and the mutation it must be seen failing on.
 | Rule | Test | Mutation it fails on |
 |---|---|---|
 | Within one `acquire`, gates are taken in ascending gate-key order | A procedure names `B` before `A` while a Task handler holds `A`: while the procedure waits for `A` it holds nothing, so an action on `B` runs | Gates taken in argument order |
-| Two procedures naming the same two instances in opposite order both finish | Each runs concurrently from its own handler; both complete, on `LocalBackend` and over `RemoteServer` | Gates taken in argument order and every gate waited for (argument order alone is caught by the row above: the try below a held gate turns it into retried conflicts) |
+| Two procedures naming the same two instances in opposite order both finish | Each runs concurrently from its own handler; both complete, on `LocalBackend` and over `RemoteServer`, each in exactly one attempt, so the order is proven without the retry | Gates taken in argument order (a try below a held gate conflicts, and the retry runs a second attempt) |
 | No other action observes an instance between two calls | An action on a held instance is queued while the procedure is between calls; it reads the state after the procedure's last call | A call that enters the gate (the lease not honoured) |
-| A watching client reads the new state without the model reloading | A second connection watching the instance is told, refetches, and reads the applied state; the model's load counter is unchanged | `changesInstanceOf` reporting nothing |
+| A watching connection is told | A connection watching two acquired instances receives one change event naming both after a success, none after a failure in `Preparing`, and one after a failure in `Committing`; a connection watching another key, and the caller, receive none | `changesInstanceOf` reporting nothing; announcing after `Preparing` |
 | An injected commit failure leaves memory and store unchanged | `fn` throws before the store commits: the store's rows, each instance's state and the number series are as before; no change event; the next action on each instance runs | Leases not released on a throw |
 | A throw in `Committed` is `ProcedureApplyError`, journaled `Succeeded`, and announced | The second apply call throws: the caller gets `ProcedureApplyError` with the cause; the entry has `commit: "committed"`; watchers are told; `onProcedureIncomplete` ran on the instance, inside the lease (an action queued behind it sees the reloaded state) | Reporting the plain exception; releasing before the hook |
 | A throw in `Committing` is journaled `commit: "unknown"` and announced | `fn` throws after the store committed | Treating it as `Preparing` |
-| Leases and temporaries are released on every exit | Return, throw, stop while waiting for a gate, stop between calls, execute deadline, `executeTimeout`, `~Bridge`, `RemoteServer` teardown: afterwards an action on each instance runs, and every temporary's destructor ran once | Any exit path that skips the release |
+| Leases and temporaries are released on every exit | Return, throw, `executeTimeout` while waiting for a gate, `executeTimeout` between calls, `~Bridge`, `RemoteServer` teardown: afterwards an action on each instance runs, and after a teardown every account the procedure made is destroyed | Any exit path that skips the release |
 | A stop after the commit point is deferred | A stop requested after `commit`: the remaining apply calls run; the entry is `Succeeded` | Stop-aware `call` after the commit |
 | The acquire timeout ends a wait, including the Task-handler cycle | A Task handler on `A` holds it: the procedure fails `ProcedureBusyError` after the timeout, and the next action on `A` runs once the handler ends | An unbounded wait; an abandoned queue entry that runs |
 | Ordered, else try | A later `acquire` above every held gate waits; one below a held gate takes a free gate, and fails `ProcedureConflictError` on a held one without waiting; `acquire` after `commit` throws `std::logic_error` | A below-order acquire that waits; an acquire after commit that runs |
@@ -816,13 +848,15 @@ Each names the rule it holds and the mutation it must be seen failing on.
 | Acquire timeout range | 0 and 60001 ms are refused with `std::invalid_argument`; 1 ms and 60 s are accepted | Accepting 0 |
 | An unkeyed stateful model is refused | A compile check | Admitting it |
 | A stateless model gets a temporary and no gate | Two concurrent procedures over one stateless model are both inside their calls at the same instant | A gate on the temporary |
-| A context-created instance is shared and released | A procedure acquiring a key no client holds creates it; a client attaching afterwards sees the procedure's state; when the procedure fails, the next attacher gets a fresh instance; on release with no other reference the reclaim action runs | Creating outside the directory |
-| `acquire` consults no authorizer hook | An authorizer whose `authorizeInstance` refuses every instance but the host: the procedure still acquires and calls | Consulting the hook for acquired instances |
-| The procedure's guard is the only check | A guard refusing: `fn` never runs, the entry is `Failed`; a model function a call runs performs no guard of its action | Running the step action's guard |
+| A context-created instance is shared and released | A procedure acquiring a key no client holds creates it; a client attaching while the procedure holds it gets the same instance and sees the procedure's state; when an `acquire` that created an instance fails part way, the next attacher gets a fresh instance even though a client attached meanwhile | Creating outside the directory; a failed `acquire` that leaves its instance pending |
+| `maxLiveModels` is checked before construction | At the cap, a procedure's `acquire` of a new key and a client's shared attach of a new key are both refused, and the model's constructor never ran | Checking only after construction |
+| `acquire` consults no authorizer hook | An authorizer whose `authorizeInstance` refuses every instance but the host: the procedure still acquires and calls, and the hook was asked for the host only | Consulting the hook for acquired instances |
+| The procedure's guard is the only check | A guard refusing, on `LocalBackend` and over `RemoteServer`: `fn` never runs; a model function a call runs performs no guard of its action | Running the step action's guard |
 | One journal entry | One entry, `actionType` the procedure, `touched` in acquisition order; no entry of any model a call ran on | Recording calls |
-| Replay refuses | `replay("morph.Procedures", …)` and `replay(M, …)` for a model a procedure declares `changesInstanceOf<M>` on both throw | Replaying silently |
+| Replay refuses | `replay("morph.Procedures", …)` and `replay(M, …)` for a model a procedure declares `changesInstanceOf<M>` on both throw; `SessionLog::undoLast` over a procedure entry throws and leaves the history as it was | Replaying silently |
 | The journal fields round-trip | An entry with `touched` and `commit` survives `toJson`/`fromJson`; a line without them reads as empty | Dropping the fields |
 | Effects closed set | `changesInstance` on a procedure, and `changesInstanceOf<M>` for a stateless `M` or on an ordinary action, are refused with `EffectsRegistrationError` | Accepting them |
+| A client registers a procedure without its function | A `MORPH_CLIENT_ONLY` program registers one procedure with `BRIDGE_REGISTER_PROCEDURE` over a declared, undefined `fn`, and one with `BRIDGE_REGISTER_PROCEDURE_FOR_CLIENT`; it links and both ids are registered | A client form that references `fn` |
 | One handler's procedures run one after another | Two executes through one handler: the second's body starts after the first's ended | A host that does not serialise |
 | Local and remote agree | Every row above that does not need a second connection runs on both backends from one test body | A backend-specific path |
 | A call after the end throws | A handle copied out of the procedure | Calling into freed memory |

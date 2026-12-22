@@ -24,6 +24,8 @@
 #include "../util/datetime.hpp"
 #include "detail/client_only_mismatch.hpp"
 #include "detail/result_walker.hpp"
+#include "model_facts.hpp"
+#include "model_key.hpp"
 #include "records.hpp"
 #include "registry.hpp"
 
@@ -106,22 +108,33 @@ using changesTable = changes<::morph::table::TableOf<Function>>;
 /// @brief Effect: the state of the instance the action ran on changed.
 struct changesInstance {};
 
+/// @brief Effect, on a procedure only: every instance of @p M the procedure acquired changed.
+///
+/// Reported by `(modelType, primary)` for each acquired instance of @p M, whether or not the procedure changed it.
+/// @p M must be a registered, keyed, stateful model; anything else, and a declaration on an action that is not a
+/// procedure, is refused with `morph::model::EffectsRegistrationError` on the first read.
+/// @tparam M The model type.
+template <typename M>
+struct changesInstanceOf {};
+
 /// @brief Effect: the action changes nothing, declared explicitly.
 struct none {};
 
 /// @brief The kind of one declared effect.
 enum class Kind : std::uint8_t {
-    Updates,          ///< `updates<R>`
-    Changes,          ///< `changes<R>`
-    ChangesInstance,  ///< `changesInstance`
-    None,             ///< `none`
+    Updates,            ///< `updates<R>`
+    Changes,            ///< `changes<R>`
+    ChangesInstance,    ///< `changesInstance`
+    None,               ///< `none`
+    ChangesInstanceOf,  ///< `changesInstanceOf<M>`
 };
 
 /// @brief One effect of an action, with its record resolved to a wire name.
 struct Effect {
     /// What the effect is.
     Kind kind;
-    /// The record's wire name; empty for `ChangesInstance` and `None`.
+    /// The record's wire name; for `ChangesInstanceOf`, the model's type id; empty for `ChangesInstance` and
+    /// `None`.
     std::string record;
 
     /// @brief Memberwise equality.
@@ -196,11 +209,15 @@ struct DeclaredEffect {
     Kind kind;
     /// The record type, for `Updates` and `Changes`.
     std::optional<std::type_index> record;
+    /// The model's type id, for `ChangesInstanceOf`.
+    std::string model;
+    /// For `ChangesInstanceOf`: whether the model is keyed and keeps state, so a client can watch its instances.
+    bool watchable = false;
 
     /// @brief Memberwise equality.
     /// @param lhs One effect.
     /// @param rhs The other.
-    /// @return True when kind and record match.
+    /// @return True when kind, record, model and watchability match.
     friend bool operator==(DeclaredEffect const& lhs, DeclaredEffect const& rhs) = default;
 };
 
@@ -233,31 +250,51 @@ struct DeclaredChangeTime {
 template <typename E>
 struct EffectOf {
     static_assert(sizeof(E) == 0,
-                  "BRIDGE_REGISTER_EFFECTS: an effect is updates<R>, changes<R>, changesInstance or none");
+                  "BRIDGE_REGISTER_EFFECTS: an effect is updates<R>, changes<R>, changesInstance, "
+                  "changesInstanceOf<M> or none");
 };
 template <typename R>
 struct EffectOf<updates<R>> {
     /// @brief The declared effect.
     /// @return `Updates` on @p R.
-    static DeclaredEffect value() { return {.kind = Kind::Updates, .record = std::type_index{typeid(R)}}; }
+    static DeclaredEffect value() {
+        return {.kind = Kind::Updates, .record = std::type_index{typeid(R)}, .model = {}, .watchable = false};
+    }
 };
 template <typename R>
 struct EffectOf<changes<R>> {
     /// @brief The declared effect.
     /// @return `Changes` on @p R.
-    static DeclaredEffect value() { return {.kind = Kind::Changes, .record = std::type_index{typeid(R)}}; }
+    static DeclaredEffect value() {
+        return {.kind = Kind::Changes, .record = std::type_index{typeid(R)}, .model = {}, .watchable = false};
+    }
 };
 template <>
 struct EffectOf<changesInstance> {
     /// @brief The declared effect.
     /// @return `ChangesInstance`.
-    static DeclaredEffect value() { return {.kind = Kind::ChangesInstance, .record = std::nullopt}; }
+    static DeclaredEffect value() {
+        return {.kind = Kind::ChangesInstance, .record = std::nullopt, .model = {}, .watchable = false};
+    }
+};
+template <typename M>
+struct EffectOf<changesInstanceOf<M>> {
+    /// @brief The declared effect.
+    /// @return `ChangesInstanceOf` on @p M.
+    static DeclaredEffect value() {
+        return {.kind = Kind::ChangesInstanceOf,
+                .record = std::nullopt,
+                .model = std::string{::morph::model::ModelTraits<M>::typeId()},
+                .watchable = ::morph::model::KeyedModel<M> && !::morph::model::ModelFacts<M>::stateless};
+    }
 };
 template <>
 struct EffectOf<none> {
     /// @brief The declared effect.
     /// @return `None`.
-    static DeclaredEffect value() { return {.kind = Kind::None, .record = std::nullopt}; }
+    static DeclaredEffect value() {
+        return {.kind = Kind::None, .record = std::nullopt, .model = {}, .watchable = false};
+    }
 };
 
 /// @brief Adds one declaration for an action, unless an equal one is already there.
@@ -405,6 +442,28 @@ inline bool registerReclaimOnce() noexcept {
     return true;
 }
 
+/// @brief The process-level list of the action ids registered as procedures, appended to by static registrars.
+/// @return The mutable list.
+MORPH_API std::vector<std::string>& mutableProcedureActionsRegistry();
+
+/// @brief Static-init helper for `BRIDGE_REGISTER_PROCEDURE`: records @p Action's id as a procedure's, which
+///        decides which effects it may declare.
+/// @tparam Action The action type; `ActionTraits<Action>` must be visible.
+/// @return Always true, so the result can initialise a namespace-scope variable.
+template <typename Action>
+inline bool registerProcedureActionOnce() noexcept {
+    // NOLINTNEXTLINE(misc-static-assert,cert-dcl03-c)
+    assert(!::morph::model::registrationPhaseClosed() &&
+           "registerProcedureActionOnce: registration after the registration phase closed. Load and register "
+           "plugin modules before the first dispatch.");
+    auto& list = mutableProcedureActionsRegistry();
+    std::string id{::morph::model::ActionTraits<Action>::typeId()};
+    if (std::ranges::find(list, id) == list.end()) {
+        list.push_back(std::move(id));
+    }
+    return true;
+}
+
 /// @brief The process-level registry of added effects, appended to by static registrars.
 /// @return The mutable map.
 MORPH_API AddedEffectsMap& mutableAddedEffectsRegistry();
@@ -443,6 +502,18 @@ struct Resolved {
     std::vector<ChangeTimeSource> changeTimes;
     /// @brief The reclaim actions, one per model, in registration order.
     std::vector<ReclaimSource> reclaims;
+    /// @brief The procedures that declare `changesInstanceOf` on each model, by model type id, in id order.
+    std::map<std::string, std::vector<std::string>, std::less<>> changedByProcedures;
+
+    /// @brief The procedures whose declared effects change instances of @p model.
+    /// @param model A model's type id.
+    /// @return Their action ids; empty when none does.
+    [[nodiscard]] std::vector<std::string> proceduresChanging(std::string_view model) const {
+        if (auto const found = changedByProcedures.find(model); found != changedByProcedures.end()) {
+            return found->second;
+        }
+        return {};
+    }
 
     /// @brief The action an instance of @p model runs when it is reclaimed.
     /// @param model The model's C++ type, as its holder reports it.
@@ -578,13 +649,16 @@ inline void findDerivationCycles(std::vector<record::RecordInfo> const& records,
 /// @param added Every action's added effects, by action id.
 /// @param changeTimes Every time-derived fact.
 /// @param reclaims Every reclaim action.
+/// @param procedures The action ids registered as procedures.
 /// @return The resolved registries.
 /// @throws morph::model::EffectsRegistrationError listing every problem, when there is one.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one pass of checks, each a few lines.
 [[nodiscard]] inline Resolved resolve(std::vector<record::RecordInfo> records,
                                       model::detail::ActionResultSlotMap const& resultSlots,
                                       EffectsMap const& declared, std::vector<std::string> const& slotConflicts,
                                       AddedEffectsMap const& added, std::vector<DeclaredChangeTime> const& changeTimes,
-                                      std::vector<ReclaimSource> const& reclaims) {
+                                      std::vector<ReclaimSource> const& reclaims,
+                                      std::vector<std::string> const& procedures) {
     std::vector<std::string> problems;
 
     // An identical registration, as a record registered in a header gives once per translation unit, is
@@ -745,7 +819,32 @@ inline void findDerivationCycles(std::vector<record::RecordInfo> const& records,
             }
         }
         std::vector<Effect> effects;
+        bool const procedure = std::ranges::find(procedures, actionId) != procedures.end();
         for (auto const& effect : declaration) {
+            if (effect.kind == Kind::ChangesInstance && procedure) {
+                problems.push_back("action `" + actionId +
+                                   "` is a procedure and declares changesInstance: the instance it runs on holds "
+                                   "nothing; declare changesInstanceOf<M> for the instances it acquires");
+                continue;
+            }
+            if (effect.kind == Kind::ChangesInstanceOf) {
+                if (!procedure) {
+                    problems.push_back("action `" + actionId + "` declares changesInstanceOf<" + effect.model +
+                                       ">, which only a procedure may declare");
+                    continue;
+                }
+                if (!effect.watchable) {
+                    problems.push_back("action `" + actionId + "` declares changesInstanceOf<" + effect.model +
+                                       ">, which is not a keyed model that keeps state: no client watches it");
+                    continue;
+                }
+                auto& changing = resolved.changedByProcedures[effect.model];
+                if (std::ranges::find(changing, actionId) == changing.end()) {
+                    changing.push_back(actionId);
+                }
+                effects.push_back(Effect{.kind = effect.kind, .record = effect.model});
+                continue;
+            }
             if (!effect.record) {
                 effects.push_back(Effect{.kind = effect.kind, .record = {}});
                 continue;
@@ -835,13 +934,15 @@ inline void findDerivationCycles(std::vector<record::RecordInfo> const& records,
 /// @param added The added effects, by action id.
 /// @param changeTimes The time-derived facts.
 /// @param reclaims The reclaim actions.
+/// @param procedures The action ids registered as procedures.
 /// @return The resolved registries.
 /// @throws morph::model::EffectsRegistrationError listing every problem, when there is one.
 [[nodiscard]] inline Resolved resolveForTesting(
     std::vector<record::RecordInfo> records, model::detail::ActionResultSlotMap const& resultSlots,
     EffectsMap const& declared, std::vector<std::string> const& slotConflicts = {}, AddedEffectsMap const& added = {},
-    std::vector<DeclaredChangeTime> const& changeTimes = {}, std::vector<ReclaimSource> const& reclaims = {}) {
-    return resolve(std::move(records), resultSlots, declared, slotConflicts, added, changeTimes, reclaims);
+    std::vector<DeclaredChangeTime> const& changeTimes = {}, std::vector<ReclaimSource> const& reclaims = {},
+    std::vector<std::string> const& procedures = {}) {
+    return resolve(std::move(records), resultSlots, declared, slotConflicts, added, changeTimes, reclaims, procedures);
 }
 
 /// @brief The process registries, matched and validated on the first call.
@@ -900,7 +1001,7 @@ inline void findDerivationCycles(std::vector<record::RecordInfo> const& records,
 
 /// @def BRIDGE_REGISTER_EFFECTS
 /// @brief Declares what action @p A changes: any of `morph::effects::updates<R>`, `changes<R>`,
-///        `changesInstance` and `none`.
+///        `changesInstance`, `changesInstanceOf<M>` (a procedure only) and `none`.
 ///
 /// Place it beside the action's registration, where `ActionTraits<A>` is visible. It defines no
 /// specialisation, so a translation unit that does not see it is consistent with one that does. Repeating

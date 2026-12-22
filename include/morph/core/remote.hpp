@@ -3659,24 +3659,41 @@ private:
         }
     }
 
-    /// Derives what a successful execute changed and posts it to `fanOut` on
-    /// the server strand. On the model's strand, before the reply, so it runs
-    /// whether or not the caller is still waiting for that reply.
+    /// Derives what an execute changed and posts it to `fanOut` on the server
+    /// strand. On the model's strand, before the reply, so it runs whether or
+    /// not the caller is still waiting for that reply.
     ///
     /// A failure here is logged and goes no further: the reply and the action
     /// gate's release still follow.
-    /// @param run    The finished execute.
-    /// @param result Its result JSON.
-    static void postChanges(RemoteRun const& run, std::string_view result) {
+    /// @param run       The finished execute.
+    /// @param result    Its result JSON; empty for a procedure that failed after its commit point began, whose
+    ///                  declared records are then reported as whole types.
+    /// @param procedure What the procedure the execute ran reports; empty for any other action.
+    static void postChanges(RemoteRun const& run, std::string_view result,
+                            std::optional<::morph::model::detail::ProcedureReport> const& procedure) {
         try {
             // The instance is built only for a `changesInstance` effect, so an action that declares none, or only
             // record effects, copies nothing of the run to ask.
             auto changes = ::morph::effects::detail::deriveChangesWith(
-                ::morph::effects::detail::resolved(), run.env.actionType, result, [&run] {
+                ::morph::effects::detail::resolved(), run.env.actionType, result,
+                [&run] {
                     return ::morph::effects::InstanceChange{
                         .modelType = run.env.modelType,
                         .instance = run.mid.v,
                         .primary = run.sharedKey ? run.sharedKey->second : std::string{}};
+                },
+                [&procedure](std::string_view model, ::morph::effects::Changes& into) {
+                    if (!procedure) {
+                        return;
+                    }
+                    for (auto const& acquired : procedure->acquired) {
+                        if (acquired.modelType == model) {
+                            ::morph::effects::detail::addInstanceChange(
+                                into, ::morph::effects::InstanceChange{.modelType = acquired.modelType,
+                                                                       .instance = acquired.instance,
+                                                                       .primary = acquired.primary});
+                        }
+                    }
                 });
             if (changes.empty()) {
                 return;
@@ -3719,10 +3736,16 @@ private:
         std::array<std::pair<std::string_view, std::string_view>, 2> const tags{
             {{"modelType", run.env.modelType}, {"actionType", run.env.actionType}}};
         ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeLatencyMs, elapsedMs, tags);
+        // A procedure tells what it acquired once it has ended. One that failed after its commit point began may
+        // have written, so its declared changes go out too, the records as whole types.
+        auto const procedure = run.holder->takeProcedureReport();
         if (succeeded) {
-            postChanges(run, result);
+            postChanges(run, result, procedure);
             run.complete(::morph::wire::encode(::morph::wire::makeOk(run.env.callId, std::move(result))));
         } else {
+            if (procedure && !procedure->commit.empty()) {
+                postChanges(run, std::string_view{}, procedure);
+            }
             ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeErrors, 1.0, tags);
             run.complete(
                 ::morph::wire::encode(self.failureReply(error, run.env.callId, callFields(kLogError, run.env))));

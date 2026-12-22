@@ -148,6 +148,11 @@ template <typename Result>
     std::vector<ActionEffect> out;
     out.reserve(declared->size());
     for (auto const& effect : *declared) {
+        // The instances a procedure acquired are known only to the server that ran it, which announces them in its
+        // change event; a caller's catalog has nothing to name.
+        if (effect.kind == ::morph::effects::Kind::ChangesInstanceOf) {
+            continue;
+        }
         std::string_view kind = "none";
         if (effect.kind == ::morph::effects::Kind::Updates) {
             kind = "updates";
