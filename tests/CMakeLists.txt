@@ -155,6 +155,7 @@ set(MORPH_CORE_TEST_SOURCES
     test_coverage_gaps.cpp
     test_coverage_extra.cpp
     test_shared_instances.cpp
+    test_procedures.cpp
     test_strong_id_keys.cpp
     test_session_auth.cpp
     test_policy_hardening.cpp

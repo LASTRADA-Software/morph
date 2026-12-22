@@ -813,6 +813,9 @@ target_sources(morph
         include/morph/render/locale_format.hpp
         include/morph/core/file_io_ops.hpp
         include/morph/core/model_key.hpp
+        include/morph/core/model_facts.hpp
+        include/morph/core/procedure.hpp
+        include/morph/core/procedure_types.hpp
         include/morph/core/payload_schema.hpp
         include/morph/core/payload_shape_tag.hpp
         include/morph/testing/step_executor.hpp
@@ -900,6 +903,7 @@ target_sources(morph
         include/morph/core/detail/completion_awaiter.hpp
         include/morph/core/detail/task_handler.hpp
         include/morph/core/detail/instance_directory.hpp
+        include/morph/core/detail/procedure_host.hpp
         include/morph/core/detail/owned_state.hpp
         include/morph/core/detail/owner_affinity.hpp
         include/morph/reactive/detail/graph.hpp
