@@ -438,7 +438,7 @@ void QtWebSocketBackend::deregisterModel(::morph::exec::detail::ModelId mid) {
     env.modelType = call.modelTypeId;
     env.actionType = call.actionTypeId;
     env.body = call.serializeBody();
-    env.session = std::move(call.session);
+    env.session = ::morph::backend::detail::sessionOf(call.session);
 
     checkThread("QtWebSocketBackend::execute");
     auto& pending = _pending[callId];

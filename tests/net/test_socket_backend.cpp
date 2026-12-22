@@ -3170,7 +3170,7 @@ TEST_CASE(
     // An execute nothing can stop, abandoned by cancelPending.
     std::string error;
     auto call = echoCall();
-    call.session = morph::session::Context{.principal = "carol"};
+    call.session = std::make_shared<const morph::session::Context>(morph::session::Context{.principal = "carol"});
     backend.execute(morph::exec::detail::ModelId{7}, std::move(call), &owner)
         .then([](const std::shared_ptr<void>&) {})
         .onError([&](const std::exception_ptr& failure) {

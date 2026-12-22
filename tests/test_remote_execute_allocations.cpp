@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <glaze/glaze.hpp>
 #include <latch>
 #include <limits>
@@ -198,6 +199,41 @@ TEST_CASE("remote execute allocations: an execute copies its session once past t
             auto const [perCall, decoded] = copiesOf(rig, action, field);
             CHECK(perCall == decoded + 1.0);
         }
+    }
+}
+
+// A call made through a `Bridge` shares the bridge's default session rather than copying it: a local execute, which
+// never encodes it, copies no part of it. Mutation: copy the default session into each call.
+TEST_CASE("local execute allocations: a call shares its bridge's default session instead of copying it",
+          "[remote][allocations]") {
+    ::morph::exec::ThreadPoolExecutor pool{2};
+    ::morph::exec::MainThreadExecutor exec;
+    ::morph::bridge::Bridge bridge{std::make_unique<::morph::backend::LocalBackend>(pool), exec};
+    bridge.setDefaultSession(sizedSession());
+    ::morph::bridge::BridgeHandler<AllocRemoteModel> handler{bridge, &exec};
+    auto const run = [&](int calls) {
+        int settled = 0;
+        for (int i = 0; i < calls; ++i) {
+            handler.execute(AllocRemotePing{.x = i})
+                .then([&settled](AllocRemotePong const&) { ++settled; })
+                .onError([](std::exception_ptr const&) {});
+        }
+        while (settled < calls) {
+            exec.runFor(std::chrono::milliseconds{1});
+        }
+    };
+    run(kWarmup);
+    for (Field const field :
+         {Field{.name = "token", .size = kTokenSize}, Field{.name = "principal", .size = kPrincipalSize},
+          Field{.name = "requestId", .size = kRequestIdSize},
+          Field{.name = "metadata value", .size = kMetadataValueSize}}) {
+        INFO(field.name);
+        morph::bench::startAllocCount(bandOf(field.size));
+        run(kCalls);
+        auto const counted = morph::bench::stopAllocCount();
+        std::println("local execute     {:<15} copies per call {:.2f}", field.name,
+                     static_cast<double>(counted.inBand) / kCalls);
+        CHECK(counted.inBand == 0);
     }
 }
 

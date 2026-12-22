@@ -443,7 +443,7 @@ public:
         env.modelType = call.modelTypeId;
         env.actionType = call.actionTypeId;
         env.body = call.serializeBody();
-        env.session = std::move(call.session);
+        env.session = ::morph::backend::detail::sessionOf(call.session);
 
         PendingExecute pending{.state = compState, .deserialize = call.deserializeResult};
         if (call.stopSource) {

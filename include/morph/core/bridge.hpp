@@ -785,7 +785,7 @@ public:
         }
         _backend->setOwner(_affinity);
         installReconnectHandler(_backend);
-        _backend->setSession(_defaultSession);
+        _backend->setSession(*_defaultSession);
     }
 
     /// @brief Clears the backend's reconnect handler, rejects every call still
@@ -1123,7 +1123,7 @@ public:
     /// @param session The new default. Pass `{}` to clear.
     void setDefaultSession(::morph::session::Context session) {
         note("Bridge::setDefaultSession");
-        _defaultSession = session;
+        _defaultSession = std::make_shared<const ::morph::session::Context>(session);
         _backend->setSession(std::move(session));
     }
 
@@ -1170,7 +1170,7 @@ public:
     /// @return Snapshot of the default `Context`.
     [[nodiscard]] ::morph::session::Context defaultSession() const {
         note("Bridge::defaultSession");
-        return _defaultSession;
+        return *_defaultSession;
     }
 
     /// @brief Installs the verified `Principal` for this `Bridge`.
@@ -1266,7 +1266,7 @@ public:
         }
         auto next = std::move(newBackend);
         next->setOwner(_affinity);
-        next->setSession(_defaultSession);
+        next->setSession(*_defaultSession);
 
         struct Issued {
             std::shared_ptr<detail::HandlerBinding> binding;
@@ -2353,7 +2353,8 @@ private:
     void dispatchNow(
         detail::HandlerBinding& binding,
         const std::shared_ptr<detail::BridgeSink<typename ::morph::model::ActionTraits<Action>::Result>>& sink,
-        Action action, ::morph::exec::IExecutor* cbExec, bool held, const ::morph::session::Context& session) {
+        Action action, ::morph::exec::IExecutor* cbExec, bool held,
+        const ::morph::backend::detail::SharedSession& session) {
         dispatchWith(
             binding, sink, [&] { return makeActionCall<Model, Action>(std::move(action), sink->stopSource); }, cbExec,
             held, session);
@@ -2376,11 +2377,11 @@ private:
     template <typename R, typename MakeCall>
     void dispatchWith(detail::HandlerBinding& binding, const std::shared_ptr<detail::BridgeSink<R>>& sink,
                       MakeCall&& makeCall, ::morph::exec::IExecutor* cbExec, bool held,
-                      const ::morph::session::Context& session) {
+                      const ::morph::backend::detail::SharedSession& session) {
         // Its own zone, not part of `executeVia`'s: a call that waited for a
         // bind is dispatched later, from the bind's settle.
         MORPH_ZONE("Bridge::dispatchNow");
-        MORPH_ZONE_TEXT(session.requestId);
+        MORPH_ZONE_TEXT(session->requestId);
         note("Bridge::dispatch");
         auto const raw = binding.currentId.load();
         if (raw == 0U) {
@@ -2616,7 +2617,9 @@ private:
     std::shared_ptr<::morph::model::detail::ModelRegistryFactory> _byIdRegistry;
     std::vector<std::weak_ptr<detail::HandlerBinding>> _handlers;
     std::size_t _sweepAt = kMinSweepAt;
-    ::morph::session::Context _defaultSession;
+    // Shared into every call made under it rather than copied; replaced whole, never changed in place, so a call
+    // keeps the session it was made under.
+    ::morph::backend::detail::SharedSession _defaultSession = std::make_shared<const ::morph::session::Context>();
     ::morph::session::Principal _principal;
     // Client-side execute deadline (see setExecuteDeadline). The scheduler is
     // created lazily and shared with every sink that armed an entry on it, so a

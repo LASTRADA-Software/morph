@@ -473,7 +473,7 @@ private:
                     continue;
                 }
                 if (frame->opcode == WsOpcode::kText && server != nullptr) {
-                    dispatch(client, frame->payload);
+                    dispatch(client, std::move(frame->payload));
                     if (client->done) {
                         return Drain::Failed;
                     }
@@ -484,11 +484,12 @@ private:
         /// Hands one request to the server. Its reply comes back on whichever
         /// thread produces it — the server's pool, usually — and is posted
         /// here, to be queued on this connection if it is still open. It
-        /// counts against the connection's backlog like an event.
-        void dispatch(std::shared_ptr<Client> const& client, std::string const& payload) const {
+        /// counts against the connection's backlog like an event. The frame's
+        /// payload is moved through to the server, which keeps it as the request.
+        void dispatch(std::shared_ptr<Client> const& client, std::string payload) const {
             std::weak_ptr<Client> const weak = client;
             server->handle(
-                payload,
+                std::move(payload),
                 [loopHandle = loop.weak(), weak, counter = client->conn->pending](const std::string& reply) {
                     static_cast<void>(sendEnvelope(loopHandle, weak, counter, reply));
                 },

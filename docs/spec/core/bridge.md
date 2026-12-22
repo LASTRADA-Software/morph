@@ -395,8 +395,14 @@ and removes the binding from tracking.
 
 **`setDefaultSession(session)`** / **`defaultSession()`** installs a default
 `morph::session::Context` that is attached to every `executeVia()` call. The
-copy is taken when the call is made: a call held behind a bind or an attach keeps
-the session in force at `execute()`, whatever the default is when it is dispatched.
+default is held as one `shared_ptr<const Context>` and every call made under it
+shares that object rather than copying it, so an execute copies no part of its
+session on the client before a remote backend encodes it. It is `const`, and
+`setDefaultSession` replaces it with a new object rather than changing it, so
+no call can change the session another call reads, and a call held behind a
+bind or an attach keeps the session in force at `execute()`, whatever the
+default is when it is dispatched. A call whose `ActionCall::session` is null
+runs under an empty session.
 `setDefaultSession` also pushes the new session to the active backend via
 `IBackend::setSession`, so every control envelope
 (`register`/`registerShared`/`attach`/`assign`/`deregister`) the backend
