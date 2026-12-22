@@ -264,6 +264,7 @@ set(MORPH_FORMS_TEST_SOURCES
     test_cov_c_forms_session.cpp
     test_cov_f_forms_session.cpp
     forms/test_forms_derive.cpp
+    forms/test_forms_definition_values.cpp
     test_forms_boolean_anyof_wire.cpp
     test_forms_dom_access.cpp
     test_forms_exact_bounds.cpp
@@ -935,6 +936,43 @@ if(NOT MORPH_ACTION_GUARD_DEFINED_COMPILES)
         "defined with a callable check (the probes above would pass for any broken include). Compiler output:\n"
         "${MORPH_ACTION_GUARD_DEFINED_OUTPUT}")
 endif()
+
+# ── DefinitionValues is checked, or the action does not compile ─────────────
+# An action carrying DefinitionValues must declare a guard, and must carry it as a top-level member, or its values
+# reach the handler unchecked (docs/spec/forms/definition_values.md, "The check"). Each fixture must fail with its own
+# diagnostic. Each outcome is recorded, not enforced here, and test_forms_definition_values.cpp asserts it: configure
+# has to succeed against a library without the check too, so that its test can be seen failing there.
+#   refused       -- failed with the fixture's own diagnostic
+#   compiled      -- the check is missing
+#   other failure -- failed without the diagnostic; the compiler output is printed as a warning
+foreach(_defval_probe IN ITEMS "unguarded;declares a guard that checks them;UNGUARDED"
+                               "nested;checked only as a top-level member;NESTED")
+    list(GET _defval_probe 0 _defval_name)
+    list(GET _defval_probe 1 _defval_message)
+    list(GET _defval_probe 2 _defval_macro)
+    unset(MORPH_DEFINITION_VALUES_${_defval_name}_COMPILES CACHE)
+    try_compile(MORPH_DEFINITION_VALUES_${_defval_name}_COMPILES
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/compile_checks/definition_values_${_defval_name}.cpp"
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_VETTED_HMAC_GUARD_INCLUDE_DIRS}"
+        CXX_STANDARD 23
+        OUTPUT_VARIABLE _defval_output
+    )
+    string(FIND "${_defval_output}" "${_defval_message}" _defval_found)
+    if(MORPH_DEFINITION_VALUES_${_defval_name}_COMPILES)
+        set(_defval_outcome "compiled")
+    elseif(_defval_found EQUAL -1)
+        set(_defval_outcome "other failure")
+        message(WARNING
+            "DefinitionValues probe: compile_checks/definition_values_${_defval_name}.cpp failed without "
+            "\"${_defval_message}\". Compiler output:\n${_defval_output}")
+    else()
+        set(_defval_outcome "refused")
+    endif()
+    message(STATUS "morph: DefinitionValues probe ${_defval_name}: ${_defval_outcome}")
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/forms/test_forms_definition_values.cpp" APPEND PROPERTY
+        COMPILE_DEFINITIONS "MORPH_DEFINITION_VALUES_PROBE_${_defval_macro}=\"${_defval_outcome}\"")
+endforeach()
+unset(_defval_outcome)
 
 # ── Payload shape refuses platform-width scalars ─────────────────────────────
 # A payload holding `long`, `unsigned long`, `wchar_t` or `long double`, nested inside an optional, a vector, a map,

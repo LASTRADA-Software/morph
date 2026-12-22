@@ -25,6 +25,7 @@
 #include <utility>
 #include <vector>
 
+#include "../forms/definition_values.hpp"
 #include "../forms/derive.hpp"
 #include "../forms/field_errors.hpp"
 #include "../forms/forms.hpp"
@@ -694,6 +695,16 @@ void runGuardJournaled(IModelHolder& holder, Model& model, Action const& action,
 /// @throws ValidationError if the recomputed action fails its validator.
 template <typename Model, typename Action>
 void prepareAction(Action& action) {
+    // Runtime field values are checked only by a guard and only at an action's top level, so a carrier anywhere else,
+    // or one without a guard, would reach the handler unchecked.
+    static_assert(!::morph::forms::detail::nestsDefinitionValues<Action>(),
+                  "a DefinitionValues is checked only as a top-level member of an action; this action holds one "
+                  "inside an optional, a container or a nested struct");
+    static_assert(::morph::forms::detail::topLevelDefinitionValues<Action>() <= 1,
+                  "an action carries at most one DefinitionValues member");
+    static_assert(::morph::forms::detail::topLevelDefinitionValues<Action>() == 0 || DeclaresGuard<Action>,
+                  "an action carrying DefinitionValues declares a guard that checks them: "
+                  "`using guard = morph::forms::DefinitionValuesGuard;`, or a guard calling requireDefinitionValues");
     ::morph::forms::clearDerived(action);
     ::morph::forms::recomputeAll(action);
     if (!ActionValidator<Action>::ready(action)) {

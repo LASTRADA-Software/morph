@@ -830,6 +830,8 @@ target_sources(morph
         include/morph/util/tagged.hpp
         include/morph/util/json_write.hpp
         include/morph/forms/instance_constraints.hpp
+        include/morph/forms/definition_values.hpp
+        include/morph/forms/definition_check.hpp
         include/morph/forms/engine/field_model.hpp
         include/morph/forms/engine/rules.hpp
         include/morph/forms/engine/values.hpp
