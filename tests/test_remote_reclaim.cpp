@@ -291,8 +291,8 @@ struct Rig {
         REQUIRE(parsed->refusedRecords.empty());
     }
 
-    std::uint64_t create(ConnectionId cid, std::string const& token, std::string_view model = kModel,
-                         std::string const& primary = {}) const {
+    [[nodiscard]] std::uint64_t create(ConnectionId cid, std::string const& token, std::string_view model = kModel,
+                                       std::string const& primary = {}) const {
         auto env = primary.empty() ? ::morph::wire::makeRegister(std::string{model})
                                    : ::morph::wire::makeRegisterShared(std::string{model}, primary);
         env.session.token = token;
@@ -304,10 +304,10 @@ struct Rig {
     /// Starts @p actionType on @p instance and returns the waiter for its reply.
     // The connection, the instance, the body and the token are each named at every call site of this rig.
     // NOLINTBEGIN(bugprone-easily-swappable-parameters)
-    std::shared_ptr<::morph::testing::WaitReply> start(ConnectionId cid, std::uint64_t instance,
-                                                       std::string_view actionType, std::string body,
-                                                       std::string const& token,
-                                                       std::string_view model = kModel) const {
+    [[nodiscard]] std::shared_ptr<::morph::testing::WaitReply> start(ConnectionId cid, std::uint64_t instance,
+                                                                     std::string_view actionType, std::string body,
+                                                                     std::string const& token,
+                                                                     std::string_view model = kModel) const {
         ::morph::wire::Envelope env;
         env.kind = "execute";
         env.session.token = token;
@@ -322,16 +322,17 @@ struct Rig {
     }
     // NOLINTEND(bugprone-easily-swappable-parameters)
 
-    ::morph::wire::Envelope execute(ConnectionId cid, std::uint64_t instance, std::string_view actionType,
-                                    std::string body, std::string const& token,
-                                    std::string_view model = kModel) const {
+    [[nodiscard]] ::morph::wire::Envelope execute(ConnectionId cid, std::uint64_t instance,
+                                                  std::string_view actionType, std::string body,
+                                                  std::string const& token, std::string_view model = kModel) const {
         auto const waiter = start(cid, instance, actionType, std::move(body), token, model);
         REQUIRE(waiter->await());
         return waiter->env;
     }
 
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the connection and the instance are named at each call.
-    ::morph::wire::Envelope deregister(ConnectionId cid, std::uint64_t instance, std::string const& token) const {
+    [[nodiscard]] ::morph::wire::Envelope deregister(ConnectionId cid, std::uint64_t instance,
+                                                     std::string const& token) const {
         ::morph::wire::Envelope env;
         env.kind = "deregister";
         env.callId = 3;

@@ -995,6 +995,7 @@ private:
         askTimeFactsNamedIn(changes);
         std::map<ConnectionId, FanOutShare> shares;
         for (std::size_t idx = 0; idx < changes.records.size(); ++idx) {
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): idx < size().
             for (ConnectionId const cid : _watches.watchersOf(changes.records[idx].record)) {
                 if (eventsNegotiated(cid)) {
                     shares[cid].records.push_back({.change = idx, .withKeys = true});
@@ -3351,9 +3352,11 @@ private:
         // moved-from, so that record has empty call fields by construction;
         // `callId`, a number, is still the call's. Copying the fields instead
         // would cost every successful call a copy of each.
+        // NOLINTBEGIN(bugprone-use-after-move): clearing a moved-from string leaves it empty, as said above.
         env.session.requestId.clear();
         env.modelType.clear();
         env.actionType.clear();
+        // NOLINTEND(bugprone-use-after-move)
         run.holder = std::move(holder);
         run.hydration = std::move(hydration);
         run.settle = std::move(settle);

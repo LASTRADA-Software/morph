@@ -243,10 +243,13 @@ protected:
     /// @param payload   Opaque payload to associate with @p opId.
     /// @return What `doRecord()` returned; a throw from it rejects the
     ///         completion.
-    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
+    // An override may keep what it is given, so the arguments are its to move; scope and opId are not
+    // interchangeable.
+    // NOLINTBEGIN(bugprone-easily-swappable-parameters,performance-unnecessary-value-param)
     [[nodiscard]] virtual ::morph::async::Completion<RecordOutcome> askRecord(::morph::exec::IExecutor& replyExec,
                                                                               std::string scope, std::string opId,
                                                                               std::string payload) {
+        // NOLINTEND(bugprone-easily-swappable-parameters,performance-unnecessary-value-param)
         auto settleable = ::morph::async::Completion<RecordOutcome>::makeSettleable(&replyExec);
         try {
             settleable.second.resolve(doRecord(scope, opId, std::move(payload)));

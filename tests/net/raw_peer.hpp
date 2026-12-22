@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <morph/net/detail/ws_handshake.hpp>
 #include <optional>
 #include <stdexcept>
@@ -25,7 +26,7 @@
 #include <system_error>
 #include <utility>
 
-#if defined(__APPLE__)
+#ifdef __APPLE__
 #include <signal.h>
 #endif
 
@@ -122,16 +123,13 @@ public:
             // `rc` is an `EAI_*` code, not an `errno`, so it is named by gai_strerror, whose strings are constants.
             throw std::runtime_error("TcpSocket::connect: getaddrinfo failed for " + host + ": " + ::gai_strerror(rc));
         }
-        struct AddrInfoGuard {
-            addrinfo* p;
-            ~AddrInfoGuard() { ::freeaddrinfo(p); }
-        } guard{resolved};
+        std::unique_ptr<addrinfo, decltype(&::freeaddrinfo)> const guard{resolved, &::freeaddrinfo};
 
         // One deadline for the call: "localhost" resolves to two candidates, and a timeout per candidate would
         // double the bound.
         auto const deadline = std::chrono::steady_clock::now() + timeout;
-        for (addrinfo* rp = resolved; rp != nullptr; rp = rp->ai_next) {
-            int fd = ::socket(rp->ai_family, rp->ai_socktype, rp->ai_protocol);
+        for (addrinfo const* rp = resolved; rp != nullptr; rp = rp->ai_next) {
+            int const fd = ::socket(rp->ai_family, rp->ai_socktype, rp->ai_protocol);
             if (fd < 0) {
                 continue;
             }
@@ -161,8 +159,9 @@ public:
 
     /// A listening socket bound to `127.0.0.1:port`; port `0` lets the OS choose.
     /// @throws std::runtime_error on socket/bind/listen failure.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a port and a backlog, each named at the call.
     static TcpSocket listen(std::uint16_t port, int backlog = 64) {
-        int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        int const fd = ::socket(AF_INET, SOCK_STREAM, 0);
         if (fd < 0) {
             throw std::runtime_error("TcpSocket::listen: socket() failed: " + errnoMessage(errno));
         }
@@ -172,6 +171,7 @@ public:
         addr.sin_family = AF_INET;
         addr.sin_port = htons(port);
         addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the sockets API takes a `sockaddr*`.
         if (::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
             int const err = errno;
             ::close(fd);
@@ -192,6 +192,7 @@ public:
         }
         sockaddr_in addr{};
         socklen_t len = sizeof(addr);
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the sockets API takes a `sockaddr*`.
         ::getsockname(_fd, reinterpret_cast<sockaddr*>(&addr), &len);
         return ntohs(addr.sin_port);
     }
@@ -200,6 +201,7 @@ public:
     /// other error throws. Nothing portable interrupts it: a wait that must be able to stop uses `setNonBlocking()`,
     /// a readiness wait and `tryAccept()`.
     /// @throws std::runtime_error if `::accept` fails.
+    // NOLINTNEXTLINE(readability-make-member-function-const): accepting changes the socket's state.
     TcpSocket accept() {
         for (;;) {
             int const clientFd = ::accept(_fd, nullptr, nullptr);
@@ -228,6 +230,7 @@ public:
     /// `accept()` for a non-blocking listener. The connection it yields is blocking, through the adopting constructor.
     /// @return The connection, or `std::nullopt` when none was pending.
     /// @throws std::runtime_error if `::accept` fails for any other reason.
+    // NOLINTNEXTLINE(readability-make-member-function-const): accepting changes the socket's state.
     std::optional<TcpSocket> tryAccept() {
         for (;;) {
             int const clientFd = ::accept(_fd, nullptr, nullptr);
@@ -248,6 +251,7 @@ public:
     /// Reads up to @p len bytes into @p buf. `EINTR` is retried; a peer's reset reads as an orderly close.
     /// @return The bytes read; `0` when the peer closed or `shutdownBoth()` woke the call.
     /// @throws std::runtime_error on any other socket error.
+    // NOLINTNEXTLINE(readability-make-member-function-const): reading changes the socket's state.
     std::size_t recvSome(char* buf, std::size_t len) {
         for (;;) {
             ssize_t const n = ::recv(_fd, buf, len, 0);
@@ -266,9 +270,11 @@ public:
 
     /// Writes all @p len bytes of @p data, looping over partial writes and `EINTR`.
     /// @throws std::runtime_error on a socket error.
+    // NOLINTNEXTLINE(readability-make-member-function-const): writing changes the socket's state.
     void sendAll(const char* data, std::size_t len) {
         std::size_t sent = 0;
         while (sent < len) {
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): `sent < len` bounds the offset.
             ssize_t const n = ::send(_fd, data + sent, len - sent, MSG_NOSIGNAL);
             if (n < 0) {
                 if (errno == EINTR) {
@@ -292,6 +298,7 @@ public:
     }
 
     /// Shuts down both directions of a connected socket, waking a `recvSome`/`sendAll` parked on another thread.
+    // NOLINTNEXTLINE(readability-make-member-function-const): shutting down changes the socket's state.
     void shutdownBoth() noexcept {
         if (_fd >= 0) {
             ::shutdown(_fd, SHUT_RDWR);
@@ -331,7 +338,7 @@ private:
     }
 
     static void applyNoSigPipe(int fd) {
-#if defined(SO_NOSIGPIPE)
+#ifdef SO_NOSIGPIPE
         int const one = 1;
         ::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
 #else
@@ -379,13 +386,13 @@ inline ::morph::net::detail::HandshakeReadResult readHttpHeaderBlock(
         if (pos != std::string::npos) {
             return {.header = buf.substr(0, pos), .leftover = buf.substr(pos + 4)};
         }
-        if (buf.size() > 64u * 1024u) {
+        if (buf.size() > std::size_t{64} * 1024) {
             throw std::runtime_error("readHttpHeaderBlock: header exceeds maximum size (64 KiB)");
         }
         if (bounded) {
             waitReadableUntil(socket, deadline);
         }
-        std::size_t got = socket.recvSome(chunk, sizeof(chunk));
+        std::size_t const got = socket.recvSome(chunk, sizeof(chunk));
         if (got == 0) {
             throw std::runtime_error("readHttpHeaderBlock: peer closed connection during handshake");
         }

@@ -53,7 +53,7 @@ TEST_CASE("performClientHandshake/performServerHandshake complete over a real so
 
     auto clientSide = TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000});
     ParsedWsUrl url{"127.0.0.1", port, "/"};
-    std::string clientLeftover = morph::net::testing::performClientHandshake(clientSide, url);
+    std::string const clientLeftover = morph::net::testing::performClientHandshake(clientSide, url);
     serverThread.join();
 
     REQUIRE(clientLeftover.empty());

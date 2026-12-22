@@ -61,6 +61,7 @@ public:
     /// @throws std::invalid_argument if @p eventType is empty or already routed, or @p deliver is empty.
     template <typename Event, typename Deliver>
         requires std::is_default_constructible_v<Event> && std::invocable<Deliver&, Event const&, LogEntry const&>
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): taken by value and moved into the route.
     EventRouter& route(std::string eventType, Deliver deliver) {
         std::function<void(Event const&, LogEntry const&)> typed{std::move(deliver)};
         if (!typed) {

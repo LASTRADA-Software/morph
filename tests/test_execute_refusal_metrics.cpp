@@ -131,9 +131,8 @@ struct Spy {
                 case morph::observe::Metric::queueOverflow:
                 case morph::observe::Metric::eventOversize:
                 case morph::observe::Metric::fanOutRecipients:
-                    break;
+                // Every enumerator has its case above.
                 default:
-                    // Every enumerator has its case above.
                     break;
             }
         });

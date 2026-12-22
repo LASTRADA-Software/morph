@@ -51,10 +51,10 @@ public:
         }
         return found->second;
     }
-    // NOLINTBEGIN(misc-non-private-member-variables-in-classes): test knobs.
+    // NOLINTBEGIN(misc-non-private-member-variables-in-classes,cppcoreguidelines-non-private-member-variables-in-classes): test knobs.
     mutable std::atomic<int> lookups{0};
     std::atomic<bool> failing{false};
-    // NOLINTEND(misc-non-private-member-variables-in-classes)
+    // NOLINTEND(misc-non-private-member-variables-in-classes,cppcoreguidelines-non-private-member-variables-in-classes)
 
 private:
     std::map<std::pair<std::string, std::uint32_t>, std::string> _schemas;
@@ -226,6 +226,7 @@ TEST_CASE("definition values: each refusal is refused through the guard before t
         manyFields += (index == 0 ? "" : ",") + std::string{R"("f)"} + std::to_string(index) + R"(":1)";
     }
     manyFields += "}";
+    // NOLINTBEGIN(modernize-use-designated-initializers): a table of cases, one per line.
     std::vector<Row> const rows{
         {"a field the definition does not declare", bodyOf(R"({"reading":{"num":7,"den":1,"dp":2},"colour":"red"})"),
          "morph.forms.values.unknownField"},
@@ -252,6 +253,7 @@ TEST_CASE("definition values: each refusal is refused through the guard before t
         {"an id too long", bodyOf("{}", std::string(morph::forms::kMaxDefinitionIdBytes + 1, 'd')),
          "morph.forms.values.idTooLong"},
     };
+    // NOLINTEND(modernize-use-designated-initializers)
     for (Row const& row : rows) {
         INFO(row.name);
         definition_values_test::reset();
@@ -397,6 +399,7 @@ TEST_CASE("definition values: a value passes only in the exact spelling the hand
         std::string value;
         std::optional<ValuesViolationKind> refused;
     };
+    // NOLINTBEGIN(modernize-use-designated-initializers): a table of cases, one per line.
     std::vector<Row> const rows{
         {"count", "5", std::nullopt},
         {"count", "-5", std::nullopt},
@@ -426,6 +429,7 @@ TEST_CASE("definition values: a value passes only in the exact spelling the hand
         {"name", R"(" ana")", ValuesViolationKind::Malformed},
         {"name", R"("an\u0061")", ValuesViolationKind::Malformed},
     };
+    // NOLINTEND(modernize-use-designated-initializers)
     for (Row const& row : rows) {
         INFO(row.field << " = " << row.value);
         morph::forms::DefinitionFieldValues fields;

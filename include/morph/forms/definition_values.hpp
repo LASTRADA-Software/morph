@@ -82,10 +82,11 @@ public:
     IDefinitionSource& operator=(IDefinitionSource&&) = delete;
 
     /// @brief The schema of definition @p id at @p version, in the vocabulary `FormModel::fromSchema` reads.
-    /// @param id      The definition's id.
-    /// @param version The version.
+    /// @param definitionId The definition's id.
+    /// @param version      The version.
     /// @return The schema text, or `std::nullopt` when the source has no such definition or no such version of it.
-    [[nodiscard]] virtual std::optional<std::string> schema(std::string_view id, std::uint32_t version) const = 0;
+    [[nodiscard]] virtual std::optional<std::string> schema(std::string_view definitionId,
+                                                            std::uint32_t version) const = 0;
 };
 
 /// @brief The definition version a `DefinitionValues` names, or the one an action's target is bound to.
@@ -161,6 +162,7 @@ template <typename T>
 /// @tparam T     The type.
 /// @tparam Depth How deep the walk is; it stops past 8, which bounds it through recursive types.
 /// @return `true` when one is found.
+// NOLINTBEGIN(bugprone-branch-clone): a leaf and a shape with no members both hold none.
 template <typename T, int Depth = 0>
 [[nodiscard]] consteval bool holdsDefinitionValues() {
     using U = std::remove_cvref_t<T>;
@@ -185,6 +187,7 @@ template <typename T, int Depth = 0>
         return false;
     }
 }
+// NOLINTEND(bugprone-branch-clone)
 
 /// @brief How many top-level members of @p Action are a `DefinitionValues`.
 /// @tparam Action The action.

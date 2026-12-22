@@ -93,9 +93,8 @@ public:
 /// @throws GuardedWriteError if the guard reports a lost race and the second
 ///         lookup finds nothing, or a winning write returns no result.
 template <typename Lookup, typename Begin, typename Write>
-[[nodiscard]] auto applyOnce(Lookup lookup, Begin begin, Write write) ->
-    typename std::invoke_result_t<Lookup&>::value_type {
-    using Result = typename std::invoke_result_t<Lookup&>::value_type;
+[[nodiscard]] auto applyOnce(Lookup lookup, Begin begin, Write write) -> std::invoke_result_t<Lookup&>::value_type {
+    using Result = std::invoke_result_t<Lookup&>::value_type;
     using Transaction = std::invoke_result_t<Begin&>;
     static_assert(GuardTransaction<Transaction>, "applyOnce: begin() must return a GuardTransaction");
     static_assert(std::is_same_v<std::invoke_result_t<Write&, Transaction&>, GuardedWrite<Result>>,

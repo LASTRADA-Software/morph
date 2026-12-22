@@ -183,8 +183,14 @@ std::string fortyGroupedRows() {
     std::string out = "[";
     for (int at = 0; at < 40; ++at) {
         std::string const id = (at < 10 ? "k0" : "k") + std::to_string(at);
-        out += std::string{at == 0 ? "" : ","} + R"({"id":")" + id + R"(","name":")" + id + R"(","g":")" +
-               (at < 20 ? "x" : "y") + R"("})";
+        out += at == 0 ? "" : ",";
+        out += R"({"id":")";
+        out += id;
+        out += R"(","name":")";
+        out += id;
+        out += R"(","g":")";
+        out += at < 20 ? "x" : "y";
+        out += R"("})";
     }
     return out + "]";
 }

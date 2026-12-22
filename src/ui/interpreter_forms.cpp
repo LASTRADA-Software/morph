@@ -2,6 +2,7 @@
 
 // Lowering forms, wizards and components.
 
+#include <algorithm>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -79,16 +80,13 @@ struct RuntimeDefinition {
         auto const items = record->find("items");
         return items == record->end() || everyPropertyOrdered(items->second);
     }
-    for (auto const& [name, property] : *properties) {
-        ValueRecord const* const node = property.asRecord();
+    return std::ranges::all_of(*properties, [&](auto const& entry) {
+        ValueRecord const* const node = entry.second.asRecord();
         if (properties->size() > 1 && (node == nullptr || !node->contains("x-order"))) {
             return false;
         }
-        if (!everyPropertyOrdered(property)) {
-            return false;
-        }
-    }
-    return true;
+        return everyPropertyOrdered(entry.second);
+    });
 }
 
 /// @brief Reads a form's `schema` expression once, as the form is declared: a record `{definition, version, schema}`,
@@ -110,13 +108,13 @@ struct RuntimeDefinition {
         return found == record->end() ? nullptr : &found->second;
     };
     RuntimeDefinition definition;
-    Value const* const id = memberOf("definition");
-    if (id == nullptr || id->asString() == nullptr || id->asString()->empty() ||
-        id->asString()->size() > forms::kMaxDefinitionIdBytes) {
+    Value const* const definitionId = memberOf("definition");
+    if (definitionId == nullptr || definitionId->asString() == nullptr || definitionId->asString()->empty() ||
+        definitionId->asString()->size() > forms::kMaxDefinitionIdBytes) {
         return std::unexpected(std::string{"the form's `schema` record names its `definition` by a text of 1 to "} +
                                std::to_string(forms::kMaxDefinitionIdBytes) + " bytes");
     }
-    definition.id = *id->asString();
+    definition.id = *definitionId->asString();
     Value const* const version = memberOf("version");
     if (version == nullptr || version->asInt() == nullptr || *version->asInt() < 0 ||
         *version->asInt() > std::int64_t{std::numeric_limits<std::uint32_t>::max()}) {
@@ -148,8 +146,8 @@ struct RuntimeDefinition {
 [[nodiscard]] forms::Submitter definitionSubmits(forms::Submitter inner, RtScope& scope, DocNode const& node,
                                                  std::string head, std::function<void(std::string const&)> report) {
     return [inner = std::move(inner), &scope, with = node.prop("with"), into = std::string{node.name("into")},
-            head = std::move(head), report = std::move(report)](std::string_view actionType,
-                                                                std::string fields) -> async::Completion<std::string> {
+            head = std::move(head), report = std::move(report)](
+               std::string_view actionType, std::string const& fields) -> async::Completion<std::string> {
         ValueRecord members;
         if (with) {
             Value const given = scope.core.runtime().untracked([&] { return evalIn(scope, nullptr, with); });

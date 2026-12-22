@@ -231,7 +231,6 @@ namespace detail::definition_check {
         case FieldKind::Choice:
         case FieldKind::Object:
         case FieldKind::ObjectArray:
-            return false;
         // -Wswitch-default wants a default; every enumerator is listed above.
         default:
             return false;

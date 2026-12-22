@@ -3415,7 +3415,7 @@ public:
         }
         moveFocus(down ? FocusMove::Down : FocusMove::Up);
         if (_mode == SelectionMode::Multiple && _focusSet) {
-            selectRange(*_anchorRow, _focusCell.first, SelectionChange::Replace);
+            selectRange(_anchorRow.value_or(0), _focusCell.first, SelectionChange::Replace);
         }
         return true;
     }

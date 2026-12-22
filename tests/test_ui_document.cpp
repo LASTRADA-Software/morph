@@ -851,15 +851,15 @@ TEST_CASE("ui chords: a document's keys accept exactly the document subset, as c
                 break;
             case DocumentChord::NotAChord:
                 REQUIRE_FALSE(loaded.has_value());
-                CHECK(loaded.error().reason.find("is not a chord") != std::string::npos);
+                CHECK(loaded.error().reason.contains("is not a chord"));
                 break;
             case DocumentChord::NoKeyName:
                 REQUIRE_FALSE(loaded.has_value());
-                CHECK(loaded.error().reason.find("does not end in a key name") != std::string::npos);
+                CHECK(loaded.error().reason.contains("does not end in a key name"));
                 break;
             case DocumentChord::Reserved:
                 REQUIRE_FALSE(loaded.has_value());
-                CHECK(loaded.error().reason.find("is reserved for the workspace shell") != std::string::npos);
+                CHECK(loaded.error().reason.contains("is reserved for the workspace shell"));
                 break;
             default:
                 // `default:` only for -Wswitch-default; every enumerator is listed, so -Wswitch-enum still names this

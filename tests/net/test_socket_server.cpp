@@ -72,7 +72,7 @@ public:
     explicit RawWsClient(std::uint16_t port) : _reader(/*expectMasked=*/false) {
         _socket = morph::net::testing::TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000});
         morph::net::detail::ParsedWsUrl url{"127.0.0.1", port, "/"};
-        std::string leftover = morph::net::testing::performClientHandshake(_socket, url);
+        std::string const leftover = morph::net::testing::performClientHandshake(_socket, url);
         _reader.feed(leftover);
     }
 

@@ -3238,10 +3238,10 @@ struct SelectionReport {
         std::make_shared<ValueRowsSource>(probe.runtime(), std::vector<ValueColumn>{ValueColumn{.id = "name"}},
                                           [](Value const& row) { return Key{*row.field("id")->asInt()}; });
     ValueList records;
-    for (auto const& [id, name] :
+    for (auto const& [rowId, name] :
          {std::pair<std::int64_t, char const*>{1, "a"}, {summaryId, "total"}, {2, "b"}, {3, "c"}}) {
         ValueRecord record;
-        record.emplace("id", Value{id});
+        record.emplace("id", Value{rowId});
         record.emplace("name", Value{std::string{name}});
         records.emplace_back(std::move(record));
     }
