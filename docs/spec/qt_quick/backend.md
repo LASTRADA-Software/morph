@@ -295,7 +295,8 @@ throws is logged and goes no further. Only the user's own actions fire: Qt Quick
   first time the field has a caption, is required, has a hint, has errors, or has a description (a required field
   makes its description too, since it sizes the room kept under the control); `MorphStack`'s `selectionBar` the
   first time it is selected and its rules (`dividers`) the first time it is divided; `MorphBadge`'s `remove` button
-  the first time it is removable and its `MorphDashedOutline` the first time it is framed on a dashed surface. A part
+  the first time it is removable and its `MorphDashedOutline` the first time it is framed on a dashed surface;
+  `MorphButtonBackground`'s `dashedOutline` the first time the button is drawn dashed. A part
   once made stays and follows its state with `visible`. So a plain text is two items, its root and its label, and a
   stack that is neither selected nor divided carries neither part; a screen pays for what it can show, not for every
   state a widget has. A restyle or a test that looks a part up by name must allow for it not existing.
