@@ -11,6 +11,7 @@
 #include <memory>
 #include <morph/client/source.hpp>
 #include <morph/journal/action_log.hpp>
+#include <morph/testing/owner_probe_recorder.hpp>
 #include <string>
 #include <testkit/screen_harness.hpp>
 #include <testkit/storage_owner.hpp>
@@ -35,7 +36,17 @@ lims::AuditTrailResult storedTrail(std::shared_ptr<morph::journal::IActionLog> c
     lims::SampleModel model;
     model.attachActionLog(log, std::string{});
     model.execute(lims::OpenSample{.sampleId = lims::SampleId{sampleId}});
-    return model.execute(lims::GetAuditTrail{});
+    return morph::ladder::testkit::runOnStorageOwner(model.execute(lims::GetAuditTrail{}));
+}
+
+// Whether the screen comes to show @p count steps. The log belongs to this thread's storage owner, which the harness
+// does not step, and the screen's model asks it for the trail: the wait drains it too.
+bool showsSteps(ScreenHarness& harness, std::size_t count) {
+    std::string const expected = std::to_string(count) + " steps";
+    return harness.waitFor([&harness, &expected] {
+        morph::ladder::testkit::storageOwner().drain();
+        return harness.text("stepCount") == expected;
+    });
 }
 
 // How many steps of @p trail were refused.
@@ -77,10 +88,14 @@ TEST_CASE("lims lab audit: the chosen sample's journalled steps are listed, refu
     REQUIRE(refusedSteps(busyTrail) == 1);
     REQUIRE(busyTrail.steps.size() > quietTrail.steps.size());
 
+    // The screen's model runs on the harness's strand and the log belongs to the storage owner: every read of the log
+    // must be posted to that owner. The recorder observes each owner check in any build, where a debug build would
+    // otherwise assert.
+    morph::testing::OwnerProbeRecorder const ownerChecks{morph::ladder::testkit::storageOwner().coreExecutor()};
     ScreenHarness harness{
         limsApp(), std::string{lims::screens::kLabAudit}, RigMode::Local, {}, LocalSetup{.db = {}, .user = "tech"}};
     REQUIRE(chooseRow(harness, "samples", busy));
-    bool const listed = harness.waitForText("stepCount", std::to_string(busyTrail.steps.size()) + " steps");
+    bool const listed = showsSteps(harness, busyTrail.steps.size());
     INFO("steps: " << harness.text("stepCount").value_or("<none>"));
     INFO("failure: " << prop(harness, "Banner", "failure", "text"));
     reportProblems(harness);
@@ -94,6 +109,10 @@ TEST_CASE("lims lab audit: the chosen sample's journalled steps are listed, refu
     CHECK(refusedBadges == 1);
 
     REQUIRE(chooseRow(harness, "samples", quiet.id));
-    CHECK(harness.waitForText("stepCount", std::to_string(quietTrail.steps.size()) + " steps"));
+    CHECK(showsSteps(harness, quietTrail.steps.size()));
     CHECK(harness.problems().empty());
+    // Mutation: read the log synchronously in the trail handler; the read then runs on the harness's strand.
+    CHECK(ownerChecks.allPosted("InMemoryActionLog::entries"));
+    CHECK(std::ranges::all_of(ownerChecks.at("InMemoryActionLog::append"),
+                              [](auto const& seen) { return seen.onOwner && seen.expectedOwner; }));
 }
