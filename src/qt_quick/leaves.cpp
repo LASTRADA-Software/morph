@@ -49,6 +49,8 @@ int emphasisIndex(ui::ButtonEmphasis emphasis) {
         case ui::ButtonEmphasis::DangerOutline:
             return 4;
         default:
+            // `default:` only for -Wswitch-default; every enumerator is listed, so -Wswitch-enum still names this
+            // switch when one is added.
             return 0;
     }
 }
