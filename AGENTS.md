@@ -243,6 +243,13 @@ Rules:
   unset. Without it the tests open windows on the desktop.
 - **Build only named targets**, `cmake --build <build> --target <binary>`,
   never the default target: it builds every example and test binary.
+- **Compile as few times as you can.** A build here takes minutes to hours.
+  Reading, writing and reasoning about code takes seconds. So make the whole
+  change first: library, tests, spec, and every call site it moves. Then
+  build once. Don't rebuild to check one edit at a time. Read the code to
+  settle a question about it rather than compiling an experiment. The
+  exceptions are the runs a fix needs: the new test failing before the fix,
+  then passing after it.
 - **Compare failures by name against the base** when a binary already fails
   on the base in this environment (font metrics under `offscreen`); a count
   hides a swap.
