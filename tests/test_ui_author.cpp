@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
+#include <morph/forms/blank_as.hpp>
 #include <morph/ui/author.hpp>
 #include <optional>
 #include <sstream>
@@ -111,6 +112,17 @@ struct SessionModel {
     Token execute(SignIn const& action);
 };
 
+/// An action whose members take a text input's value: a required text, an optional one and one that may be emptied.
+struct Register {
+    std::string user;
+    std::optional<std::string> nickname;
+    morph::forms::Blankable<std::string> note;
+};
+
+struct AccountModel {
+    bool execute(Register const& action);
+};
+
 /// A struct whose JSON leaves a member out, so its member pointer has no name.
 struct Partial {
     std::int64_t shown = 0;
@@ -135,6 +147,11 @@ struct morph::model::ModelTraits<author_test::SessionModel> {
     static constexpr std::string_view typeId() noexcept { return "Auth_SessionModel"; }
 };
 
+template <>
+struct morph::model::ModelTraits<author_test::AccountModel> {
+    static constexpr std::string_view typeId() noexcept { return "Accounts_AccountModel"; }
+};
+
 // NOLINTBEGIN(cppcoreguidelines-macro-usage): one traits specialisation per test action.
 #define AUTHOR_TEST_ACTION(A, RESULT, NAME)                                  \
     template <>                                                              \
@@ -154,6 +171,7 @@ AUTHOR_TEST_ACTION(ListProjects, std::vector<author_test::Header>, "Lims_ListPro
 AUTHOR_TEST_ACTION(UploadFile, bool, "Lims_UploadFile")
 AUTHOR_TEST_ACTION(SignIn, author_test::Token, "Auth_SignIn")
 AUTHOR_TEST_ACTION(ListSamples, author_test::SampleList, "Lims_ListSamples")
+AUTHOR_TEST_ACTION(Register, bool, "Accounts_Register")
 
 template <>
 struct morph::ui::author::ActionFacts<author_test::ListResults> {
@@ -385,6 +403,79 @@ TEST_CASE("stepper writes a wizard over screen state; Continue moves one step, o
     CHECK(morph::ui::testing::readJson(*mounted, R"({"ref":"attempted"})") == "true");
     // A step that names its blocking field keeps Continue enabled, so the click can show the field.
     CHECK(h.backend.prop(h.byTestId("Button", "w-continue"), "enabled") != "false");
+}
+
+// Mutation: write a body member's handle as it is given whatever the member's type (an untouched input's `null`
+// reaches the `std::string` member, and the body does not decode: glaze's `expected_quote`).
+TEST_CASE(
+    "a text input bound to a std::string body member sends \"\" until touched; an optional or Blankable one "
+    "keeps null",
+    "[ui][author]") {
+    using author_test::AccountModel;
+    using author_test::Register;
+    ui::ScreenRegistry screens;
+    auto const added = screens.add(ui::screen("author.register", [](ui::Scope& screen) {
+        auto const accounts = screen.model<AccountModel>("accounts", {.instance = ui::Instance::Private});
+        auto const user = ui::element("user");
+        auto const nickname = ui::element("nickname");
+        auto const note = ui::element("note");
+        auto const registration = screen.mutation<Register>("register", accounts,
+                                                            {.body = {{&Register::user, user.value()},
+                                                                      {&Register::nickname, nickname.value()},
+                                                                      {&Register::note, note.value()}}});
+        return ui::column({ui::textInput({.label = "User"}).id(user).testId("user"),
+                           ui::textInput({.label = "Nickname"}).id(nickname).testId("nickname"),
+                           ui::textInput({.label = "Note"}).id(note).testId("note"),
+                           ui::button({.label = "Register", .onClick = ui::run(registration)}).testId("register")});
+    }));
+    INFO((added ? std::string{} : added.error().message()));
+    REQUIRE(added.has_value());
+    morph::ui::testing::Harness h{screens.catalog()};
+    auto const mounted = h.mount((*added)->text);
+    REQUIRE(mounted != nullptr);
+    // Runs the mutation and decodes the body it sent into a live action, as a server reads it.
+    auto const sent = [&h] {
+        std::size_t const before = h.dispatcher.calls.size();
+        h.backend.click(h.byTestId("Button", "register"));
+        h.settle();
+        REQUIRE(h.dispatcher.calls.size() == before + 1);
+        std::string const body = h.dispatcher.calls.back().body;
+        h.reply(before, "true");
+        Register decoded{.user = "stale", .nickname = std::string{"stale"}, .note = std::string{"stale"}};
+        auto const error = glz::read_json(decoded, body);
+        INFO(body);
+        INFO(glz::format_error(error, body));
+        REQUIRE_FALSE(error);
+        return decoded;
+    };
+
+    SECTION("untouched: the std::string member is empty, the optional and the Blankable ones null") {
+        Register const decoded = sent();
+        CHECK(decoded.user.empty());
+        CHECK_FALSE(decoded.nickname.has_value());
+        CHECK(decoded.note == morph::forms::Blankable<std::string>{morph::forms::Cleared{}});
+    }
+    SECTION("typed into: every member holds what was typed") {
+        h.backend.edit(h.byTestId("TextInput", "user"), "ada");
+        h.backend.edit(h.byTestId("TextInput", "nickname"), "countess");
+        h.backend.edit(h.byTestId("TextInput", "note"), "first");
+        h.settle();
+        Register const decoded = sent();
+        CHECK(decoded.user == "ada");
+        CHECK(decoded.nickname == std::optional<std::string>{"countess"});
+        CHECK(decoded.note == morph::forms::Blankable<std::string>{std::string{"first"}});
+    }
+    SECTION("typed into, then emptied: every member holds the empty text") {
+        for (std::string_view const id : {"user", "nickname", "note"}) {
+            h.backend.edit(h.byTestId("TextInput", id), "x");
+            h.backend.edit(h.byTestId("TextInput", id), "");
+        }
+        h.settle();
+        Register const decoded = sent();
+        CHECK(decoded.user.empty());
+        CHECK(decoded.nickname == std::optional<std::string>{""});
+        CHECK(decoded.note == morph::forms::Blankable<std::string>{std::string{}});
+    }
 }
 
 TEST_CASE("stepper writes the same document by default, and its parts are the pieces of it", "[ui][author]") {

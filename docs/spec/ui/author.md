@@ -117,6 +117,13 @@ case, the rows of a `forEach` or `table` — takes a builder function that recei
 - **Bodies** are the action's own members: `{{&ListResults::sampleId, sampleId}, ...}`, a list of
   member pointer and value pairs (`Body<A>`). The member pointer must be the action's, and the
   value's type must be able to stand for the member's.
+- **A plain `std::string` member never receives `null`.** It cannot decode one, so a handle bound to
+  a `std::string` member is written `coalesce(value, "")`: a text input the user never touched,
+  whose `value` is `null`, sends `""`, and the action's own `validate()` decides whether empty is
+  allowed. A `std::optional<std::string>` or `forms::Blankable<std::string>` member takes the handle
+  as it is, so an untouched input sends `null` (`std::nullopt`, or `Blankable`'s cleared state). An
+  input the user typed into and emptied sends `""` to every member type. A constant is written as
+  it is.
 - **Names are given.** A query or mutation is named by its first argument; the builders invent no
   names.
 

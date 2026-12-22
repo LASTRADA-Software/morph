@@ -1701,6 +1701,10 @@ class BodyField {
 public:
     /// @brief A field: a member pointer of the action, so a renamed field or another action's field is a compile
     ///        error, and a value that can stand for the member's type.
+    ///
+    /// A plain `std::string` member cannot decode `null`, so a handle bound to one is written `coalesce(value, "")`:
+    /// an input the user never touched sends `""` and reaches the action's validation instead of failing to decode.
+    /// A `std::optional` or `forms::Blankable` member takes the handle as it is, keeping `null` for "never set".
     /// @tparam Member The member's type.
     /// @tparam V      The value's C++ type: a handle or a constant.
     /// @param member The member.
@@ -1708,7 +1712,7 @@ public:
     template <typename Member, typename V>
         requires detail::Operand<V> && (detail::assignable<typename detail::ValueOf<V>::type, Member>())
     BodyField(Member Action::* member, V const& value)
-        : _name{detail::memberName(member)}, _json(detail::operandJson(value)) {}
+        : _name{detail::memberName(member)}, _json(memberJson<Member>(value)) {}
 
     /// @brief The field's JSON name.
     /// @return The name.
@@ -1719,6 +1723,20 @@ public:
     [[nodiscard]] Json const& json() const noexcept { return _json; }
 
 private:
+    /// @brief The expression a member is filled with: a handle bound to a `std::string` member reads `null` as `""`.
+    /// @tparam Member The member's type.
+    /// @tparam V      The value's C++ type.
+    /// @param value The value.
+    /// @return The JSON.
+    template <typename Member, typename V>
+    [[nodiscard]] static Json memberJson(V const& value) {
+        if constexpr (std::same_as<Member, std::string> && detail::IsHandle<V>::value) {
+            return detail::call("coalesce", {detail::operandJson(value), detail::operandJson(std::string{})});
+        } else {
+            return detail::operandJson(value);
+        }
+    }
+
     std::string _name;
     Json _json = Json::object_t{};
 };
