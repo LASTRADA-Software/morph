@@ -1843,8 +1843,10 @@ when it is refused anyway. What they do not do yet:
 - Receipt records no condition of the container (temperature, seal, storage location): `ReceiveSample` takes none,
   so the screen asks for none.
 - Review verifies and publishes without an e-signature.
-- The audit trail is the journal `GetAuditTrail` reads, and lims attaches no action log to `SampleModel` in the running
-  application, so there the trail is empty; the screen's test installs a log.
+
+The audit trail is the journal `GetAuditTrail` reads. The server attaches one file log, `lims_sample_actions.jsonl`, to
+every `SampleModel` instance (`attachSampleLog`), to the model and not its holder, so each action is written once; the
+log belongs to the server's main thread, and `GetAuditTrail` awaits its entries there.
 
 ## Findings raised by this rung
 

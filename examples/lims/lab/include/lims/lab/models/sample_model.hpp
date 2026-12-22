@@ -338,10 +338,12 @@ public:
     /// `AuditStepKind::Unreadable`, never skipped: an audit trail that quietly
     /// omits what it could not read is worse than one that admits the gap,
     /// because the omission is invisible.
+    /// The entries are read on the log's owner, which may be another thread
+    /// than the one this instance runs on, so the handler awaits them.
     /// @param action Carries no fields of its own.
     /// @return Every recorded step, and the state sequence they imply.
     /// @throws NotFound if this handler is not attached to a sample.
-    AuditTrailResult execute(const GetAuditTrail& action);
+    ::core::async::Task<AuditTrailResult> execute(GetAuditTrail action);
 
     /// @brief Applies one queued field update, or flags it as a conflict.
     ///
@@ -570,6 +572,14 @@ public:
     /// @throws ValidationError if no company is named.
     SearchHits<SampleView> execute(const SearchSamples& action);
 };
+
+/// @brief Makes every sample instance created from now on write its actions to @p log, whichever connection
+///        registers it.
+///
+/// The log is attached to the model and not to its holder: the model journals for itself, refusals included, and a
+/// holder with a log would write every action a second time. A null @p log makes new instances journal nothing.
+/// @param log Where the entries go.
+void attachSampleLog(std::shared_ptr<::morph::journal::IActionLog> log);
 
 }  // namespace lims
 

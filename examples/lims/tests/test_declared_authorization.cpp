@@ -969,7 +969,8 @@ TEST_CASE("declared authorization: a refused rewrite or delete of a stored sampl
         reader.attachActionLog(log, std::string{});
         reader.execute(lims::LoadSample{.id = stored});
         std::vector<lims::AuditStep> found;
-        for (auto const& step : reader.execute(lims::GetAuditTrail{}).steps) {
+        for (auto const& step :
+             morph::ladder::testkit::runOnStorageOwner(reader.execute(lims::GetAuditTrail{})).steps) {
             if (step.action == action && step.outcome == lims::AuditOutcome::Refused) {
                 found.push_back(step);
             }

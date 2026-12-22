@@ -27,13 +27,16 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <morph/core/action_guard.hpp>
 #include <morph/core/backend.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/logger.hpp>
 #include <morph/core/model.hpp>
+#include <morph/journal/file_action_log.hpp>
 #include <morph/offline/offline_queue.hpp>
+#include <morph/qt/qt_executor.hpp>
 #include <morph/session/session.hpp>
 #include <morph/session/session_auth.hpp>
 #include <morph/util/rational.hpp>
@@ -152,6 +155,62 @@ TEST_CASE("SampleModel over the full backend-mode matrix: register, attach, tran
 
     const auto listed = awaitQt(handler.execute(lims::ListResults{}));
     REQUIRE(listed.results.size() == 1);
+}
+
+// Mutation: attach the log to the holder as well as the model (each action is then written twice), or leave the
+// sample registration without a log (the trail is then empty).
+TEST_CASE("The server's sample log records a sample action once, and the trail reads it back on the log's owner",
+          "[lims][audit]") {
+    lims::test::LabFixture const fixture;
+    // As the server wires it: one file log on the main thread's executor, attached through the registration.
+    morph::qt::QtExecutor journalOwner;
+    auto const path = std::filesystem::temp_directory_path() / "lims_sample_actions_wiring_test.jsonl";
+    std::filesystem::remove(path);
+    auto const log = std::make_shared<morph::journal::FileActionLog>(journalOwner, path);
+    lims::attachSampleLog(log);
+    struct Detach {
+        Detach() = default;
+        Detach(Detach const&) = delete;
+        Detach(Detach&&) = delete;
+        Detach& operator=(Detach const&) = delete;
+        Detach& operator=(Detach&&) = delete;
+        ~Detach() { lims::attachSampleLog(nullptr); }
+    } const detach;
+
+    // Over a socket, as the server runs: its instances are built by the registration. A typed handler bound to a
+    // local backend builds its model with the default factory and never reads the registration.
+    BackendRig rig{Mode::Socket, 1, makeAuthorizer()};
+    const morph::session::TokenIssuer issuer{std::string{kSecret}, morph::session::hmacSha256};
+    rig.bridge(0).setDefaultSession(tokenContextFor(issuer, "alice"));
+    auto creator = rig.client<lims::SampleModel>(0);
+    const auto client = awaitQt(creator.execute(lims::RegisterClient{.name = "Waterworks Ltd"}));
+    BridgeHandler<lims::SampleModel, AllowShared> handler{rig.bridge(0), rig.executor()};
+    const auto registered = awaitQt(handler.execute(
+        lims::RegisterSample{.siteId = lims::test::seededSite(), .clientId = client.clientId, .reference = "AU-1"}));
+    REQUIRE(registered.id.hasValue());
+    CHECK(awaitQt(handler.execute(lims::ReceiveSample{})).state == lims::SampleState::Received);
+
+    const auto trail = awaitQt(handler.execute(lims::GetAuditTrail{}));
+    const auto named = [](std::vector<lims::AuditStep> const& steps, std::string_view action) {
+        return std::ranges::count_if(steps, [action](lims::AuditStep const& step) { return step.action == action; });
+    };
+    CHECK(named(trail.steps, "RegisterSample") == 1);
+    CHECK(named(trail.steps, "ReceiveSample") == 1);
+
+    // The file holds each action once: the holder wrote nothing beside the model.
+    std::vector<morph::journal::LogEntry> written;
+    REQUIRE(morph::ladder::testkit::pumpUntil([&] {
+        written = log->entries();
+        return std::ranges::count_if(written, [](morph::journal::LogEntry const& entry) {
+                   return entry.actionType == "ReceiveSample";
+               }) > 0;
+    }));
+    CHECK(std::ranges::count_if(written, [](morph::journal::LogEntry const& entry) {
+              return entry.actionType == "ReceiveSample";
+          }) == 1);
+    CHECK(std::ranges::count_if(written, [](morph::journal::LogEntry const& entry) {
+              return entry.actionType == "RegisterSample";
+          }) == 1);
 }
 
 TEST_CASE("A payload-keyed OpenSample attaches a fresh handler in every mode", "[lims][matrix]") {

@@ -307,7 +307,7 @@ TEST_CASE("Every state the sample was ever in is reconstructible from the journa
         CHECK(mapper.Query<lims::db::SampleRecord>().All().empty());
     }
 
-    const auto trail = lab.bench.execute(lims::GetAuditTrail{});
+    const auto trail = morph::ladder::testkit::runOnStorageOwner(lab.bench.execute(lims::GetAuditTrail{}));
 
     // The sample's whole lifecycle, in order.
     const std::vector<lims::SampleState> expected{
@@ -344,7 +344,7 @@ TEST_CASE("A refused attempt appears in the trail, marked refused", "[lims][audi
 
     CHECK_THROWS_AS(::morph::model::executeChecked(lab.bench, lims::PublishSample{}), lims::IllegalTransition);
 
-    const auto trail = lab.bench.execute(lims::GetAuditTrail{});
+    const auto trail = morph::ladder::testkit::runOnStorageOwner(lab.bench.execute(lims::GetAuditTrail{}));
     bool sawRefusal = false;
     for (const auto& step : trail.steps) {
         if (step.action == "PublishSample") {
@@ -404,7 +404,7 @@ TEST_CASE("An entry this build cannot interpret is surfaced, never silently drop
         log->append(oldGrant);
     }
 
-    const auto trail = lab.bench.execute(lims::GetAuditTrail{});
+    const auto trail = morph::ladder::testkit::runOnStorageOwner(lab.bench.execute(lims::GetAuditTrail{}));
 
     std::vector<std::string> unreadable;
     for (const auto& step : trail.steps) {
@@ -477,7 +477,7 @@ TEST_CASE("A verification appears in the sample's own audit trail", "[lims][audi
         verifier.execute(lims::VerifyResult{.resultId = lab.result.id});
     }
 
-    const auto trail = lab.bench.execute(lims::GetAuditTrail{});
+    const auto trail = morph::ladder::testkit::runOnStorageOwner(lab.bench.execute(lims::GetAuditTrail{}));
     bool sawVerification = false;
     for (const auto& step : trail.steps) {
         if (step.kind == lims::AuditStepKind::ResultVerified) {
@@ -506,7 +506,7 @@ TEST_CASE("A refused verification appears in the trail, marked refused", "[lims]
     CHECK_THROWS_AS(::morph::model::executeChecked(lab.bench, lims::VerifyResult{.resultId = lab.result.id}),
                     lims::Forbidden);
 
-    const auto trail = lab.bench.execute(lims::GetAuditTrail{});
+    const auto trail = morph::ladder::testkit::runOnStorageOwner(lab.bench.execute(lims::GetAuditTrail{}));
     bool sawRefusal = false;
     for (const auto& step : trail.steps) {
         if (step.action == "VerifyResult") {
@@ -562,7 +562,7 @@ TEST_CASE("Offline replay and conflict resolution both reach the sample's trail"
                                                  .note = "prepared against a superseded version"});
     }
 
-    const auto trail = bench.execute(lims::GetAuditTrail{});
+    const auto trail = morph::ladder::testkit::runOnStorageOwner(bench.execute(lims::GetAuditTrail{}));
     bool sawReplay = false;
     bool sawResolution = false;
     for (const auto& step : trail.steps) {
@@ -601,7 +601,7 @@ TEST_CASE("The audit and verification listings need an attached handler", "[lims
     const ScopedPrincipal alice{"alice"};
     lims::SampleModel model;
 
-    CHECK_THROWS_AS(model.execute(lims::GetAuditTrail{}), lims::NotFound);
+    CHECK_THROWS_AS(morph::ladder::testkit::runOnStorageOwner(model.execute(lims::GetAuditTrail{})), lims::NotFound);
     CHECK_THROWS_AS(model.execute(lims::ListVerifications{}), lims::NotFound);
 }
 
@@ -635,7 +635,7 @@ TEST_CASE("Every refused action kind is named in the trail, not lumped as unread
                     lims::Forbidden);
 
     std::vector<lims::AuditStepKind> refusedKinds;
-    for (const auto& step : bench.execute(lims::GetAuditTrail{}).steps) {
+    for (const auto& step : morph::ladder::testkit::runOnStorageOwner(bench.execute(lims::GetAuditTrail{})).steps) {
         if (step.outcome == lims::AuditOutcome::Refused) {
             refusedKinds.push_back(step.kind);
         }
