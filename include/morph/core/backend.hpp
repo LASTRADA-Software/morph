@@ -1279,6 +1279,72 @@ private:
     ::morph::procedure::ProcedureOptions _options;
 };
 
+/// @brief One dispatch's instrumentation on `LocalBackend` and `RemoteServer` alike: its wait for the action gate,
+///        its trace span and its latency and error samples.
+///
+/// The clock is read only for a sample something will receive: at admission and at the start only while a metric
+/// sink is installed. A dispatch that starts with no sink emits no latency sample, even if one is installed before
+/// it ends, and a wait sample needs a sink at both readings. See `docs/spec/core/observability.md`.
+class RunInstruments {
+public:
+    /// @brief Stamps the dispatch's admission, the moment its in-flight slot is reserved.
+    void admitted() {
+        _waitTimed = ::morph::observe::metricsEnabled();
+        if (_waitTimed) {
+            _admitted = std::chrono::steady_clock::now();
+        }
+    }
+
+    /// @brief Ends the wait once the dispatch holds its instance's action gate: emits `executeWaitMs` and opens the
+    ///        span.
+    /// @param requestId  The call's request id.
+    /// @param modelType  The model's registered id.
+    /// @param actionType The action's registered id.
+    void begin(std::string_view requestId, std::string_view modelType, std::string_view actionType) {
+        _timed = ::morph::observe::metricsEnabled();
+        if (_timed) {
+            _start = std::chrono::steady_clock::now();
+            if (_waitTimed) {
+                ::morph::observe::detail::emitMetric(
+                    ::morph::observe::Metric::executeWaitMs,
+                    std::chrono::duration<double, std::milli>(_start - _admitted).count(),
+                    tagsOf(modelType, actionType));
+            }
+        }
+        _span = ::morph::observe::detail::beginSpan(requestId, modelType, actionType);
+    }
+
+    /// @brief Closes the span and emits `executeLatencyMs`, and `executeErrors` for a failed dispatch.
+    /// @param succeeded  Whether the dispatch succeeded.
+    /// @param modelType  The model's registered id.
+    /// @param actionType The action's registered id.
+    void end(bool succeeded, std::string_view modelType, std::string_view actionType) const {
+        ::morph::observe::detail::endSpan(_span, succeeded);
+        auto const tags = tagsOf(modelType, actionType);
+        if (_timed) {
+            ::morph::observe::detail::emitMetric(
+                ::morph::observe::Metric::executeLatencyMs,
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - _start).count(), tags);
+        }
+        if (!succeeded) {
+            ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeErrors, 1.0, tags);
+        }
+    }
+
+private:
+    using Tags = std::array<std::pair<std::string_view, std::string_view>, 2>;
+
+    [[nodiscard]] static Tags tagsOf(std::string_view modelType, std::string_view actionType) {
+        return Tags{{{"modelType", modelType}, {"actionType", actionType}}};
+    }
+
+    std::chrono::steady_clock::time_point _admitted;
+    std::chrono::steady_clock::time_point _start;
+    bool _waitTimed = false;
+    bool _timed = false;
+    ::morph::observe::SpanId _span{};
+};
+
 }  // namespace detail
 
 /// @brief In-process backend that executes model actions on a thread pool strand.
@@ -1621,12 +1687,8 @@ public:
         run.shared = _shared;
         run.admittedEpoch = admittedEpoch;
         run.mid = mid;
+        run.instruments.admitted();
 #ifndef MORPH_OBSERVABILITY_DISABLED
-        // The admission instant, for `executeWaitMs`, read only when a sink is installed now.
-        run.waitTimed = ::morph::observe::metricsEnabled();
-        if (run.waitTimed) {
-            run.admitted = std::chrono::steady_clock::now();
-        }
         auto const inFlightAfterInc = run.shared->inFlight.fetch_add(1, std::memory_order_relaxed) + 1;
         ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeInFlight,
                                              static_cast<double>(inFlightAfterInc));
@@ -1933,41 +1995,14 @@ private:
         std::shared_ptr<RunShared> shared;
         std::uint64_t admittedEpoch = 0;
         ::morph::exec::detail::ModelId mid{};
-        // Stamped by `admitLocal` only when a metric sink was installed then;
-        // `timed` says whether `start` holds a reading. `admitted` is stamped
-        // by `executeInto` on the same terms, and `waitTimed` says so.
-#ifndef MORPH_OBSERVABILITY_DISABLED
-        std::chrono::steady_clock::time_point start;
-        std::chrono::steady_clock::time_point admitted;
-        bool timed = false;
-        bool waitTimed = false;
-#endif
-        ::morph::observe::SpanId spanId{};
+        detail::RunInstruments instruments;
     };
 
     /// Stamps a dispatch's start once it holds its instance's action gate, and
     /// settles it instead if `cancelPending` failed it while it waited there.
     /// @return Whether the handler is to run.
     static bool admitLocal(LocalRun& run) {
-        // The clock is read only for a latency sample, so only when something
-        // will receive it. A sink installed after this point gets no sample for
-        // this run.
-#ifndef MORPH_OBSERVABILITY_DISABLED
-        run.timed = ::morph::observe::metricsEnabled();
-        if (run.timed) {
-            run.start = std::chrono::steady_clock::now();
-            // Both readings are needed for a wait sample, so a run admitted with
-            // no sink installed has none.
-            if (run.waitTimed) {
-                std::array<std::pair<std::string_view, std::string_view>, 2> const tags{
-                    {{"modelType", run.modelTypeId}, {"actionType", run.actionTypeId}}};
-                ::morph::observe::detail::emitMetric(
-                    ::morph::observe::Metric::executeWaitMs,
-                    std::chrono::duration<double, std::milli>(run.start - run.admitted).count(), tags);
-            }
-        }
-#endif
-        run.spanId = ::morph::observe::detail::beginSpan(run.session->requestId, run.modelTypeId, run.actionTypeId);
+        run.instruments.begin(run.session->requestId, run.modelTypeId, run.actionTypeId);
         if (run.shared->epoch() == run.admittedEpoch) {
             return true;
         }
@@ -2073,18 +2108,8 @@ private:
         // In process nothing watches instances, so what a procedure reports is only taken, which keeps it from
         // the journal entry of a later execute on the same instance.
         static_cast<void>(run.holder->takeProcedureReport());
-        ::morph::observe::detail::endSpan(run.spanId, succeeded);
+        run.instruments.end(succeeded, run.modelTypeId, run.actionTypeId);
 #ifndef MORPH_OBSERVABILITY_DISABLED
-        std::array<std::pair<std::string_view, std::string_view>, 2> const tags{
-            {{"modelType", run.modelTypeId}, {"actionType", run.actionTypeId}}};
-        if (run.timed) {
-            auto const elapsedMs =
-                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - run.start).count();
-            ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeLatencyMs, elapsedMs, tags);
-        }
-        if (!succeeded) {
-            ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeErrors, 1.0, tags);
-        }
         auto const inFlightAfterDec = run.shared->inFlight.fetch_sub(1, std::memory_order_relaxed) - 1;
         ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeInFlight,
                                              static_cast<double>(inFlightAfterDec));

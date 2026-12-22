@@ -3382,13 +3382,8 @@ private:
         _inFlight += 1;
         ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeInFlight,
                                              static_cast<double>(_inFlight));
-        // The admission instant, for `executeWaitMs`: read only when a sink is
-        // installed now, as nothing else uses it.
-        bool const waitTimed = ::morph::observe::metricsEnabled();
-        std::chrono::steady_clock::time_point admitted;
-        if (waitTimed) {
-            admitted = std::chrono::steady_clock::now();
-        }
+        detail::RunInstruments instruments;
+        instruments.admitted();
         // The stop source a Task handler's token comes from. Requested by the
         // timeout alongside its reply, so a Task handler still suspended when
         // the caller is answered unwinds and leaves the action gate rather than
@@ -3481,8 +3476,7 @@ private:
         run.cid = cid;
         run.origin = std::move(origin);
         run.sharedKey = inst->sharedKey;
-        run.admitted = admitted;
-        run.waitTimed = waitTimed;
+        run.instruments = instruments;
         // Posted in this strand's order, which is the order `handle()` was
         // called in; the model's strand runs its tasks in the order they were
         // posted. That is the whole of per-model execute ordering.
@@ -3556,12 +3550,7 @@ private:
         std::optional<::morph::session::RunOrigin> origin;
         /// The instance's directory key at admission; empty for a private instance.
         std::optional<detail::DirectoryKey> sharedKey;
-        std::chrono::steady_clock::time_point start;
-        /// When admission reserved its in-flight slot; read only when `waitTimed`.
-        std::chrono::steady_clock::time_point admitted;
-        /// Whether a metric sink was installed at admission, so `admitted` holds a reading.
-        bool waitTimed = false;
-        ::morph::observe::SpanId spanId{};
+        detail::RunInstruments instruments;
 
         /// Answers the call with @p msg unless the timeout already has. The
         /// decrement is posted before the reply goes out, so anything posted
@@ -3574,41 +3563,12 @@ private:
         }
     };
 
-    /// Stamps an execute's start once it holds its instance's action gate.
-    ///
-    /// Metrics and endSpan are recorded before `complete(...)` runs (in
-    /// finishRemote) so a caller observing completion — via handle()'s reply
-    /// or the timeout path racing it — can never see the reply before this
-    /// dispatch's own instrumentation is recorded. This mirrors the
-    /// reply-exactly-once contract `complete` already provides: whichever
-    /// path wins the race, the metrics for *this* dispatch are always
-    /// emitted, exactly once, regardless of which path's reply the caller
-    /// actually receives.
-    ///
-    /// A handler whose decoded action fails ActionValidator<Action>::ready(...)
-    /// throws morph::model::ValidationError before Model::execute runs. No
-    /// special-casing is needed: it becomes an ordinary `err` reply carrying its
-    /// message and callId, exactly like any other dispatch failure. See
-    /// docs/spec/core/registry.md.
-    static void admitRemote(RemoteRun& run) {
-        run.start = std::chrono::steady_clock::now();
-        if (run.waitTimed) {
-            std::array<std::pair<std::string_view, std::string_view>, 2> const tags{
-                {{"modelType", run.env.modelType}, {"actionType", run.env.actionType}}};
-            ::morph::observe::detail::emitMetric(
-                ::morph::observe::Metric::executeWaitMs,
-                std::chrono::duration<double, std::milli>(run.start - run.admitted).count(), tags);
-        }
-        run.spanId =
-            ::morph::observe::detail::beginSpan(run.env.session.requestId, run.env.modelType, run.env.actionType);
-    }
-
     /// Runs an ordinary handler's execute once it holds its instance's action
     /// gate, on the strand, and replies.
     static void startRemote(RemoteRun& run) {
         MORPH_ZONE("RemoteServer::startRemote");
         MORPH_ZONE_TEXT(run.env.session.requestId);
-        admitRemote(run);
+        run.instruments.begin(run.env.session.requestId, run.env.modelType, run.env.actionType);
         std::string result;
         std::exception_ptr error;
         try {
@@ -3627,7 +3587,7 @@ private:
     static void startTaskRemote(const std::shared_ptr<RemoteRun>& run) {
         MORPH_ZONE("RemoteServer::startTaskRemote");
         MORPH_ZONE_TEXT(run->env.session.requestId);
-        admitRemote(*run);
+        run->instruments.begin(run->env.session.requestId, run->env.modelType, run->env.actionType);
         std::shared_ptr<::morph::exec::detail::TaskResumer> executor;
         try {
             ::morph::session::detail::ScopedContext const scoped{run->env.session};
@@ -3730,12 +3690,9 @@ private:
         if (run.hydration) {
             run.hydration->settle(succeeded);
         }
-        ::morph::observe::detail::endSpan(run.spanId, succeeded);
-        auto const elapsedMs =
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - run.start).count();
-        std::array<std::pair<std::string_view, std::string_view>, 2> const tags{
-            {{"modelType", run.env.modelType}, {"actionType", run.env.actionType}}};
-        ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeLatencyMs, elapsedMs, tags);
+        // Before `complete`: whichever of this path and the timeout replies, the caller never sees the reply before
+        // this dispatch's instrumentation is recorded.
+        run.instruments.end(succeeded, run.env.modelType, run.env.actionType);
         // A procedure tells what it acquired once it has ended. One that failed after its commit point began may
         // have written, so its declared changes go out too, the records as whole types.
         auto const procedure = run.holder->takeProcedureReport();
@@ -3746,7 +3703,6 @@ private:
             if (procedure && !procedure->commit.empty()) {
                 postChanges(run, std::string_view{}, procedure);
             }
-            ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeErrors, 1.0, tags);
             run.complete(
                 ::morph::wire::encode(self.failureReply(error, run.env.callId, callFields(kLogError, run.env))));
         }
