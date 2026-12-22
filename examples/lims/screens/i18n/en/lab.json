@@ -1,1 +1,8 @@
-{}
+{
+  "lims.lab.samples.none": "No samples",
+  "lims.lab.samples.noneText": "Registered samples at your sites are listed here.",
+  "lims.lab.samples.open": "Open",
+  "lims.lab.samples.receive": "Receive",
+  "lims.lab.samples.register": "Register sample",
+  "lims.lab.samples.title": "Samples"
+}

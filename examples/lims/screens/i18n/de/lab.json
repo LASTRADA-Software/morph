@@ -1,1 +1,8 @@
-{}
+{
+  "lims.lab.samples.none": "Keine Proben",
+  "lims.lab.samples.noneText": "Hier stehen die registrierten Proben Ihrer Standorte.",
+  "lims.lab.samples.open": "Öffnen",
+  "lims.lab.samples.receive": "Annehmen",
+  "lims.lab.samples.register": "Probe registrieren",
+  "lims.lab.samples.title": "Proben"
+}

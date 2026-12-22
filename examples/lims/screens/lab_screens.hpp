@@ -8,9 +8,17 @@
 #include "lims_screens.hpp"
 
 /// @file
-/// The lab module's screens, registered by `lims::screens::bundle()`.
+/// The lab module's screens, registered by `lims::screens::bundle()`. Each reads through the lab's queries and writes
+/// through `SampleModel`'s actions; none keeps records of its own.
 
 namespace lims::screens {
+
+/// @brief Every sample the caller can see, in a table the engine sorts, filters and pages on the server.
+inline constexpr std::string_view kLabSamples = "lims.lab.samples";
+
+/// @brief The sample list.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labSamplesScreen();
 
 /// @brief Registers the lab module's screens and lists them for the bundle.
 /// @param screens The registry the screens are added to.

@@ -45,10 +45,6 @@ namespace stub {
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen auditScreen();
 
-/// @brief The sample list, a dense table with bulk actions over the selected rows.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen samplesScreen();
-
 /// @brief Setting up a stability study, its conditions × timepoints grid beside a live summary.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen stabilityScreen();
