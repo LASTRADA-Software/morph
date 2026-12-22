@@ -3,6 +3,7 @@
 #pragma once
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -56,13 +57,22 @@ struct LogRecord {
     /// @brief The text as written. A `setLogger` sink receives it escaped, which
     ///        for text with no control byte is the same bytes.
     std::string_view message;
-    /// @brief The call's `Context::requestId`; empty when the record is not about a call or the call has none.
+    /// @brief The call's `Context::requestId`, bounded by `kMaxLogFieldBytes`; empty when the record is not about a
+    ///        call or the call has none.
     std::string_view requestId;
     /// @brief The call's model type; empty when the record is not about a call or its envelope names none.
     std::string_view modelType;
     /// @brief The call's action type; empty when the record is not about a call or its envelope names none.
     std::string_view actionType;
 };
+
+/// @brief Longest call field (`requestId`, `modelType`, `actionType`) a record
+///        carries whole, in bytes, inclusive.
+///
+/// A longer field reaches the sink as its first `kMaxLogFieldBytes` bytes
+/// followed by `...`. The fields come from the client, so without a bound one
+/// envelope could hand every sink a value as long as the envelope cap.
+inline constexpr std::size_t kMaxLogFieldBytes = 256;
 
 /// @brief Sink type for structured records. Installed with `setRecordSink`.
 using RecordSink = std::function<void(const LogRecord&)>;
@@ -208,6 +218,20 @@ struct LogState {
 
 MORPH_API LogState& logState();
 
+/// @brief @p field, or its first `kMaxLogFieldBytes` bytes and `...` when it is longer.
+/// @param field   A call field.
+/// @param storage Holds the truncated copy; untouched when @p field fits.
+/// @return A view of @p field or of @p storage.
+inline std::string_view boundedField(std::string_view field, std::string& storage) {
+    if (field.size() <= kMaxLogFieldBytes) {
+        return field;
+    }
+    storage.reserve(kMaxLogFieldBytes + 3);
+    storage.assign(field.substr(0, kMaxLogFieldBytes));
+    storage.append("...");
+    return storage;
+}
+
 /// @brief Internal emit entry point used by the public level helpers.
 ///
 /// The sink is invoked while `mtx` is held, so sink calls are serialised. A sink
@@ -229,14 +253,18 @@ inline void log(LogLevel level, const LogFields& fields, std::string_view msg) n
     // any allocation the sink performs (the default one builds a sanitised
     // copy). All three are the logging layer's problem, not the caller's.
     try {
+        // Call fields are the client's text: bounded here, where every record is built.
+        std::string requestId;
+        std::string modelType;
+        std::string actionType;
         // Read before the lock, so waiting for it does not move the record's time.
         LogRecord const record{.level = level,
                                .time = std::chrono::system_clock::now(),
                                .category = fields.category,
                                .message = msg,
-                               .requestId = fields.requestId,
-                               .modelType = fields.modelType,
-                               .actionType = fields.actionType};
+                               .requestId = boundedField(fields.requestId, requestId),
+                               .modelType = boundedField(fields.modelType, modelType),
+                               .actionType = boundedField(fields.actionType, actionType)};
         std::scoped_lock const lock{state.mtx};
         if (state.sink) {
             state.sink(record);

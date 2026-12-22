@@ -170,10 +170,27 @@ copied beforehand because that would cost every successful call a copy of each.
 **Call fields are the client's text.** `requestId`, `modelType` and
 `actionType` come from the envelope as the client sent it. On a record from
 admission they are not yet checked; after admission, `modelType` and
-`actionType` name a registered pair. None is sanitised, and their only length
-bound is the envelope cap (`wire::kMaxEnvelopeBytes`): a sink that writes them
+`actionType` name a registered pair. None is escaped: a sink that writes them
 to a line-oriented target must escape them, and `message` too (see
 [Log-injection sanitisation](#log-injection-sanitisation)).
+
+**Call fields are bounded: `kMaxLogFieldBytes` = 256 bytes, inclusive.** A
+record never carries a `requestId`, `modelType` or `actionType` longer than
+256 bytes plus the marker. A field of at most 256 bytes reaches the sink
+unchanged; a longer one reaches it as its first 256 bytes followed by `...`.
+The bound is applied where the record is built (`detail::log`), so it holds
+for every site, including the per-request line written before admission. It
+truncates rather than refuses, as `RemoteServer` already does for the
+undecodable-envelope line (a 256-byte prefix and `...`): the record still
+names the call, and refusing an over-long field at admission would not bound
+the records written before admission. The cut is by bytes, so it can split a
+multi-byte UTF-8 character; a sink that needs valid UTF-8 must not assume it.
+Only an over-long field costs an allocation. `RemoteServer`'s per-request
+`debug` line, whose text names the envelope's `kind`, `typeId`, `modelType` and
+`actionType`, cuts each of them the same way (`detail::boundedField`). Tested
+by `morph::log: a call field at kMaxLogFieldBytes reaches a record sink whole,
+and one past it truncated with a marker` and `RemoteServer: the per-request
+debug log line cuts the client's names to kMaxLogFieldBytes`.
 
 **Categories the framework writes.** A closed list for the framework's sites;
 a host's own records may use any category, or none:
@@ -401,6 +418,7 @@ during static teardown.
 |---|---|---|
 | `detail::levelName` | `constexpr std::string_view levelName(LogLevel) noexcept` | Returns `"DEBUG"`, `"INFO "`, `"WARN "`, `"ERROR"`, `"OFF  "` (padded to 5 chars). Falls back to `"?    "` for any out-of-range enum value. |
 | `detail::Logger` | `using Logger = std::function<void(LogLevel, std::string_view)>` | Text sink function type, what `setLogger` takes. |
+| `kMaxLogFieldBytes` | `inline constexpr std::size_t` = 256 | Longest call field a record carries before it is truncated with `...`; see [Structured records](#structured-records). |
 | `detail::isCleanLogLine` | `constexpr bool isCleanLogLine(std::string_view) noexcept` | Whether the text holds no control byte (`< 0x20`, `0x7f`), so a text sink can be handed it as it is. |
 | `detail::sanitizeLogLine` | `std::string sanitizeLogLine(std::string_view)` | Escapes newline/CR/TAB (as `\n`/`\r`/`\t`) and other control bytes (`< 0x20`, `0x7f`) as `\xHH`, leaving printable/UTF-8 text intact. On already-clean input it returns a plain copy. |
 | `detail::textSink` | `RecordSink textSink(Logger)` | Holds a text sink as a record sink: calls it with the record's level and its message, escaped when the message holds a control byte, the record's own view otherwise. Null for a null text sink. The one place text sinks are escaped. |

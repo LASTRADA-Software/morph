@@ -3034,12 +3034,22 @@ private:
         // territory: personal data in many deployments) and the payload body
         // (already covered, truncated, on the decode-failure path; logging every
         // successful body by default would be far higher volume and duplicate
-        // what dispatch already records via the action log for execute).
-        ::morph::log::logDebug(callFields(kLogDispatch, env),
-                               "[dispatchMessage] connection {}: kind={} callId={} typeId={} modelId={} "
-                               "modelType={} actionType={} bodyBytes={}",
-                               cid, env.kind, env.callId, env.typeId, env.modelId, env.modelType, env.actionType,
-                               env.body.size());
+        // what dispatch already records via the action log for execute). The
+        // client's strings are cut to `log::kMaxLogFieldBytes`, as the record's
+        // call fields are.
+        {
+            std::string kindCut;
+            std::string typeIdCut;
+            std::string modelTypeCut;
+            std::string actionTypeCut;
+            ::morph::log::logDebug(callFields(kLogDispatch, env),
+                                   "[dispatchMessage] connection {}: kind={} callId={} typeId={} modelId={} "
+                                   "modelType={} actionType={} bodyBytes={}",
+                                   cid, ::morph::log::detail::boundedField(env.kind, kindCut), env.callId,
+                                   ::morph::log::detail::boundedField(env.typeId, typeIdCut), env.modelId,
+                                   ::morph::log::detail::boundedField(env.modelType, modelTypeCut),
+                                   ::morph::log::detail::boundedField(env.actionType, actionTypeCut), env.body.size());
+        }
         // Once shutdown has begun, new work is rejected fast — before any other
         // validation runs — while `deregister` (and any other kind) still flows
         // through unchanged, so a client can still tear its models down cleanly
