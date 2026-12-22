@@ -11,9 +11,12 @@ The selection is per test case, from what the build already records:
     it, directly or through other headers (`ninja -t deps`, the compiler's own
     include list from the last build);
   * a changed library source (`src/ui/table_views.cpp`, `src/ui/mount_2.cpp`)
-    is treated as a change to the header it implements, found by name
-    (`table_views.hpp`, `mount.hpp`). A source with no such header selects
-    every test of every binary that links it;
+    is treated as a change to the header it implements, found by name beside
+    it or in its module's public tree (`include/morph/ui/table_views.hpp`,
+    `include/morph/ui/mount.hpp`, never `include/morph/tui/backend.hpp` for
+    `src/ui/backend.cpp`), and to each private header beside it that no
+    source of the header's own name implements. A source with neither
+    selects every test of every binary that links it;
   * a changed header also changes every library source that includes it, so
     the headers those sources implement are added, until nothing is added: a
     change to `table_views.cpp` reaches a test that includes only `mount.hpp`
@@ -30,7 +33,8 @@ What a change is: every file that differs between the merge-base of --base
 --committed-only stops at HEAD; --files replaces the diff with the given paths.
 
 The default lists the selection. --build-first builds the binaries the selection
-needs (and only those). --run runs it, with QT_QPA_PLATFORM=offscreen unless
+needs (and only those), never a target that a ctest case builds itself (a
+link check that must fail). --run runs it, with QT_QPA_PLATFORM=offscreen unless
 already set, so no Qt test opens a window.
 
 The script exits 2, and runs nothing, when a selection cannot be trusted: a
@@ -167,15 +171,44 @@ def ctest_listing(build: Path) -> list[dict]:
         raise SystemExit("error: ctest gave no test listing; is --build a configured build directory?")
 
 
+NOT_BUILT = re.compile(r"^(?P<target>.+)_NOT_BUILT(-[0-9a-f]+)?$")
+
+
+def built_by_tests(tests: list[dict]) -> set[str]:
+    """The targets a ctest case builds itself (`cmake --build DIR --target T`). Such a target is
+    the subject of a build check, one that may be meant to fail to compile or link, so it is
+    never built ahead of its case."""
+    targets: set[str] = set()
+    for test in tests:
+        command = test.get("command") or []
+        if not command or Path(command[0]).stem.lower() != "cmake" or "--build" not in command:
+            continue
+        taking = False
+        for arg in command[1:]:
+            if arg in ("--target", "-t"):
+                taking = True
+            elif arg.startswith("--target="):
+                targets.add(arg.split("=", 1)[1])
+                taking = False
+            elif arg.startswith("-"):
+                taking = False
+            elif taking:
+                targets.add(arg)
+    return targets
+
+
 def test_binaries(build: Path) -> dict[str, TestBinary]:
-    """Every test binary ctest knows, built or not, by target name."""
+    """Every test binary ctest knows, built or not, by target name, less the targets a ctest case
+    builds itself."""
     binaries: dict[str, TestBinary] = {}
     root = norm(build)
-    for test in ctest_listing(build):
+    tests = ctest_listing(build)
+    for test in tests:
         name = test.get("name", "")
         command = test.get("command") or []
-        if name.endswith("_NOT_BUILT") and not command:
-            target = name[: -len("_NOT_BUILT")]
+        unbuilt = NOT_BUILT.match(name)
+        if unbuilt and not command:
+            target = unbuilt.group("target")
             for output in parse_query_inputs(run(["ninja", "-C", str(build), "-t", "query", target], check=False)):
                 binaries.setdefault(target, TestBinary(target=target, path=norm(output, build), built=False))
             continue
@@ -193,19 +226,26 @@ def test_binaries(build: Path) -> dict[str, TestBinary]:
         if path not in known:
             # Not in ctest's listing, so its cases cannot be run by name: reported as unbuilt.
             binaries.setdefault(target, TestBinary(target=target, path=path, built=False))
+    for target in built_by_tests(tests):
+        binaries.pop(target, None)
     return binaries
 
 
 def test_executables(targets_text: str, build: Path) -> list[tuple[str, str]]:
-    """(normalised path, target) for each executable under the build's tests/ directory,
-    from `ninja -t targets all` lines such as `tests/morph_core_tests.exe: CXX_EXECUTABLE_LINKER__morph_core_tests_Release`."""
+    """(normalised path, target) for each executable defined under tests/, from `ninja -t targets all`
+    lines such as `tests/morph_core_tests.exe: CXX_EXECUTABLE_LINKER__morph_core_tests_Release`.
+    Where it is defined is read from its objects (`tests/CMakeFiles/<target>.dir/...`), since a
+    build that sets one runtime output directory puts every executable outside tests/."""
+    lines = [line.replace("\\", "/").partition(": ") for line in targets_text.splitlines()]
+    defined_in_tests = {path.split("/CMakeFiles/", 1)[1].split(".dir/", 1)[0]
+                        for path, _, _ in lines if path.startswith("tests/") and "/CMakeFiles/" in path and ".dir/" in path}
     found = []
-    for line in targets_text.splitlines():
-        path, _, rule = line.partition(": ")
-        if "EXECUTABLE_LINKER__" not in rule or not path.replace("\\", "/").startswith("tests/"):
+    for path, _, rule in lines:
+        if "EXECUTABLE_LINKER__" not in rule:
             continue
         target = rule.split("EXECUTABLE_LINKER__", 1)[1].rsplit("_", 1)[0]
-        found.append((norm(path, build), target))
+        if path.startswith("tests/") or target in defined_in_tests:
+            found.append((norm(path, build), target))
     return found
 
 
@@ -289,17 +329,37 @@ class Selection:
     unbuilt_binaries: set[str] = field(default_factory=set)
 
 
-def headers_named(headers: set[str], root: str, stems: list[str]) -> set[str]:
-    return {h for h in headers if h.startswith(root + "/") and h.endswith(HEADER_SUFFIXES) and Path(h).stem in stems}
+def headers_named(headers: set[str], root: str, source: str) -> set[str]:
+    """The headers a library source implements by name: the header of its stem beside it, or in the
+    public tree's mirror of its directory (`src/ui/x.cpp`, `include/morph/ui/x.hpp`); failing both,
+    the header of its stem anywhere in its module's public tree (`src/forms/form_session.cpp`,
+    `include/morph/forms/engine/form_session.hpp`). A header of that stem in another module, or a
+    dependency's, is another type that happens to share the name."""
+    stems = implemented_stems(source)
+    directory = source.rsplit("/", 1)[0]
+    sub = directory[len(root + "/src"):].lstrip("/")
+    mirror = f"{root}/include/morph/{sub}".rstrip("/")
+    named = {h for h in headers if h.endswith(HEADER_SUFFIXES) and Path(h).stem in stems}
+    near = {h for h in named if h.rsplit("/", 1)[0] in (directory, mirror)}
+    if near or not sub:
+        return near
+    module = f"{root}/include/morph/{sub.split('/', 1)[0]}/"
+    return {h for h in named if h.startswith(module)}
 
 
-def implemented_headers(source: str, read: set[str], headers: set[str], root: str) -> set[str]:
-    """The headers through which a library source's code is reached: the public or private
-    header of its name, and every private header beside it that it reads
-    (src/ui/interpreter_detail.hpp declares functions defined in sources of other names)."""
+def implemented_headers(source: str, read: set[str], headers: set[str], root: str,
+                        library: dict[str, set[str]]) -> set[str]:
+    """The headers through which a library source's code is reached: the header it implements by
+    name, and every private header beside it that it reads and that no source of the header's own
+    name implements (src/ui/interpreter_detail.hpp declares functions defined in sources of other
+    names). A private header with a source of its own name is implemented there; another source
+    that reads it only uses it."""
+    directory = source.rsplit("/", 1)[0]
+    owned = {(s.rsplit("/", 1)[0], stem) for s in library for stem in implemented_stems(s)}
     beside = {h for h in read if h.startswith(root + "/src/") and h.endswith(HEADER_SUFFIXES)
-              and h.rsplit("/", 1)[0] == source.rsplit("/", 1)[0]}
-    return headers_named(headers, root, implemented_stems(source)) | beside
+              and h.rsplit("/", 1)[0] == directory
+              and (directory, Path(h).stem) not in owned}
+    return headers_named(headers, root, source) | beside
 
 
 def library_closure(seed: set[str], library: dict[str, set[str]], headers: set[str], root: str) -> set[str]:
@@ -316,7 +376,7 @@ def library_closure(seed: set[str], library: dict[str, set[str]], headers: set[s
         grew = False
         for source, read in library.items():
             if read & watched:
-                added = implemented_headers(source, read, headers, root) - watched
+                added = implemented_headers(source, read, headers, root, library) - watched
                 if added:
                     watched |= added
                     grew = True
@@ -359,7 +419,7 @@ def select(repo: Path, binaries: dict[str, TestBinary], deps: dict[str, set[str]
         if rel.endswith(HEADER_SUFFIXES):
             seed = {path}
         elif rel.endswith(SOURCE_SUFFIXES) and not defined_here:
-            seed = implemented_headers(path, library.get(path, set()), headers, root)
+            seed = implemented_headers(path, library.get(path, set()), headers, root, library)
         watched = library_closure(seed, library, headers, root) if seed else set()
         picked = 0
         for binary in readers:

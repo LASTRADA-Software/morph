@@ -220,12 +220,16 @@ a hand-kept map:
 
 - a changed test source runs the cases defined in it;
 - a changed header runs every case whose translation unit includes it;
-- a changed library source counts as a change to the header it implements,
-  and every library source that includes a changed header counts as changed
-  too, so a test that reaches the code through another header is still run.
+- a changed library source counts as a change to the header it implements
+  (the one of its name beside it or in its module under `include/morph`,
+  never another module's header of the same name), and every library source
+  that includes a changed header counts as changed too, so a test that
+  reaches the code through another header is still run.
 
 Breaking `TableViews::find` and running two whole test binaries showed 11
-failing cases; all 11 were in the script's selection of 893 of 2247.
+failing cases; all 11 were in the script's selection of 1444 of 2585.
+`--build-first` never builds a target that a ctest case builds itself, such
+as a link check that must fail.
 
 Rules:
 
@@ -257,7 +261,8 @@ Rules:
 The selection follows includes, so a test that reaches the changed code only
 through a callback or a type-erased handle made elsewhere is missed, and so is
 a library source whose header has another name and no private header beside
-it. That is the trade for not running everything; CI is the complete check.
+it that only sources of other names implement. That is the trade for not
+running everything; CI is the complete check.
 
 ## Adding or changing an action
 

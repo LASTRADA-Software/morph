@@ -67,10 +67,41 @@ targets = """tests/morph_core_tests.exe: CXX_EXECUTABLE_LINKER__morph_core_tests
 tests/client/morph_client_tests: CXX_EXECUTABLE_LINKER__morph_client_tests_Debug
 morph.lib: CXX_STATIC_LIBRARY_LINKER__morph_Release
 examples/x/app.exe: CXX_EXECUTABLE_LINKER__app_Release
-tests/CMakeFiles/t.dir/a.cpp.obj: CXX_COMPILER__t_unscanned_Release"""
+tests/CMakeFiles/t.dir/a.cpp.obj: CXX_COMPILER__t_unscanned_Release
+target/morph_ui_tests.exe: CXX_EXECUTABLE_LINKER__morph_ui_tests_Release
+tests/CMakeFiles/morph_ui_tests.dir/test_ui.cpp.obj: CXX_COMPILER__morph_ui_tests_unscanned_Release
+target/morph_example.exe: CXX_EXECUTABLE_LINKER__morph_example_Release
+examples/CMakeFiles/morph_example.dir/main.cpp.obj: CXX_COMPILER__morph_example_unscanned_Release"""
 check(at.test_executables(targets, BUILD) == [(at.norm("tests/morph_core_tests.exe", BUILD), "morph_core_tests"),
-                                              (at.norm("tests/client/morph_client_tests", BUILD), "morph_client_tests")],
-      "test_executables: every linked executable under tests/, and nothing else")
+                                              (at.norm("tests/client/morph_client_tests", BUILD), "morph_client_tests"),
+                                              (at.norm("target/morph_ui_tests.exe", BUILD), "morph_ui_tests")],
+      f"test_executables: every executable defined under tests/, wherever it is written, and nothing else: "
+      f"{at.test_executables(targets, BUILD)}")
+
+ctest_tests = [
+    {"name": "a case", "command": ["/repo/build/tests/morph_core_tests.exe", "a case"]},
+    {"name": "link_is_refused", "command": ["C:/Program Files/CMake/bin/cmake.exe", "--build", "/repo/build",
+                                            "--target", "morph_must_not_link", "--config", "Release"]},
+    {"name": "also_refused", "command": ["cmake", "--build", "/repo/build", "--target=morph_must_not_compile"]},
+    {"name": "script_check", "command": ["cmake", "-DEXE=/repo/build/tests/probe.exe", "-P", "check.cmake"]},
+]
+check(at.built_by_tests(ctest_tests) == {"morph_must_not_link", "morph_must_not_compile"},
+      f"built_by_tests: the target a case builds itself, and no other: {at.built_by_tests(ctest_tests)}")
+for name, target in (("morph_qt_tests_NOT_BUILT", "morph_qt_tests"), ("morph_qt_tests_NOT_BUILT-b12d07c", "morph_qt_tests")):
+    m = at.NOT_BUILT.match(name)
+    check(m is not None and m.group("target") == target, f"NOT_BUILT: {name} names {target}")
+
+H_ALL = {n(h) for h in ("include/morph/ui/backend.hpp", "include/morph/tui/backend.hpp", "include/morph/core/backend.hpp",
+                        ".cache/cpm/dep/src/backend.hpp", "include/morph/forms/engine/form_session.hpp",
+                        "include/morph/ui/service.hpp", "include/morph/ui/chat/service.hpp", "src/tui/widget.hpp",
+                        "src/qt_quick/widget.hpp")}
+root = at.norm(ROOT)
+for source, want in (("src/ui/backend.cpp", {"include/morph/ui/backend.hpp"}),
+                     ("src/ui/service.cpp", {"include/morph/ui/service.hpp"}),
+                     ("src/forms/form_session.cpp", {"include/morph/forms/engine/form_session.hpp"}),
+                     ("src/tui/widget.cpp", {"src/tui/widget.hpp"})):
+    got = at.headers_named(H_ALL, root, n(source))
+    check(got == {n(h) for h in want}, f"headers_named: {source} implements {sorted(want)} only, not another module's: {got}")
 
 check(at.classify_unread("tests/CMakeLists.txt") == "build-system", "classify: a CMakeLists is build-system")
 check(at.classify_unread("docs/spec/ui/document.md") == "no-test", "classify: a doc reads no test")
@@ -80,26 +111,33 @@ check(at.classify_unread("src/qt_quick/table.cpp") == "unbuilt", "classify: a li
 # Library: table_views.cpp is called by mount_2.cpp; nothing else reaches it.
 # Tests: t_views includes table_views.hpp; t_mount includes mount.hpp only;
 # t_other includes neither; t_conf is defined in a header that a.cpp includes.
+# include/morph/tui/table_views.hpp is another module's type of the same name, read
+# by t_tui only. src/ui/helper.hpp is a private header implemented by helper.cpp and
+# read by mount_2.cpp and other.cpp, which only use it.
 
 obj = lambda rel: at.norm(f"obj/{rel}.obj", BUILD)  # noqa: E731
 H_VIEWS, H_MOUNT, H_OTHER, H_CONF = (n("include/morph/ui/table_views.hpp"), n("include/morph/ui/mount.hpp"),
                                      n("include/morph/ui/other.hpp"), n("include/morph/ui/testing/conf.hpp"))
+H_TUI_VIEWS, H_HELPER = n("include/morph/tui/table_views.hpp"), n("src/ui/helper.hpp")
 graph = {
     obj("src/ui/table_views.cpp"): {H_VIEWS},
-    obj("src/ui/mount_2.cpp"): {H_MOUNT, H_VIEWS},
-    obj("src/ui/other.cpp"): {H_OTHER},
+    obj("src/ui/mount_2.cpp"): {H_MOUNT, H_VIEWS, H_HELPER},
+    obj("src/ui/other.cpp"): {H_OTHER, H_HELPER},
+    obj("src/ui/helper.cpp"): {H_HELPER},
     obj("tests/views.cpp"): {H_VIEWS},
     obj("tests/mount.cpp"): {H_MOUNT, H_CONF},
     obj("tests/other.cpp"): {H_OTHER},
+    obj("tests/tui.cpp"): {H_TUI_VIEWS},
 }
 binary = at.TestBinary(target="t", path=at.norm("t.exe", BUILD), built=True,
-                       ctest_names={"t_views", "t_mount", "t_other", "t_conf"})
-sources = ["src/ui/table_views.cpp", "src/ui/mount_2.cpp", "src/ui/other.cpp", "tests/views.cpp", "tests/mount.cpp",
-           "tests/other.cpp"]
+                       ctest_names={"t_views", "t_mount", "t_other", "t_conf", "t_tui"})
+sources = ["src/ui/table_views.cpp", "src/ui/mount_2.cpp", "src/ui/other.cpp", "src/ui/helper.cpp", "tests/views.cpp",
+           "tests/mount.cpp", "tests/other.cpp", "tests/tui.cpp"]
 binary.objects = {n(s): obj(s) for s in sources}
-binary.inputs = set(binary.objects) | set(binary.objects.values()) | {H_VIEWS, H_MOUNT, H_OTHER, H_CONF}
+binary.inputs = set(binary.objects) | set(binary.objects.values()) | {H_VIEWS, H_MOUNT, H_OTHER, H_CONF, H_TUI_VIEWS,
+                                                                     H_HELPER}
 binary.cases = [("t_views", n("tests/views.cpp")), ("t_mount", n("tests/mount.cpp")),
-                ("t_other", n("tests/other.cpp")), ("t_conf", H_CONF)]
+                ("t_other", n("tests/other.cpp")), ("t_conf", H_CONF), ("t_tui", n("tests/tui.cpp"))]
 
 
 def selected(*files: str) -> set[str]:
@@ -110,6 +148,11 @@ def selected(*files: str) -> set[str]:
 got = selected("src/ui/table_views.cpp")
 check({"t_views", "t_mount", "t_conf"} <= got, f"a library source reaches the tests of a header whose source calls it: {got}")
 check("t_other" not in got, f"a library source leaves out a test that cannot reach it: {got}")
+check("t_tui" not in got, f"a library source does not implement another module's header of its name: {got}")
+
+got = selected("src/ui/helper.cpp")
+check({"t_mount", "t_other"} <= got, f"a private header's own source reaches the users of that header: {got}")
+check("t_tui" not in got and "t_views" not in got, f"a private header's own source reaches nothing else: {got}")
 
 got = selected("include/morph/ui/other.hpp")
 check(got == {"t_other"}, f"a header selects its includers only: {got}")
