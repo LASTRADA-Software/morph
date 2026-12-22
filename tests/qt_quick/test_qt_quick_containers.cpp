@@ -30,7 +30,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <functional>
+#include <map>
 #include <memory>
 #include <morph/core/completion.hpp>
 #include <morph/forms/engine/form_session.hpp>
@@ -3912,4 +3914,140 @@ TEST_CASE("qt_quick containers: the shell draws its brand, help button, avatar, 
     // The foot is at the sidebar's bottom, with the version at the far end of its line.
     CHECK(state.mapToScene(QPointF{0, 0}).y() > sidebar.height() / 2);
     CHECK(version.mapToScene(QPointF{0, 0}).x() > state.mapToScene(QPointF{0, 0}).x());
+}
+
+namespace {
+
+/// How many items lie under @p root in the visual tree, @p root itself not counted.
+int itemsUnder(QQuickItem const& root) {
+    int count = 0;
+    QList<QQuickItem*> pending = root.childItems();
+    while (!pending.isEmpty()) {
+        QQuickItem const* const item = pending.takeFirst();
+        ++count;
+        pending.append(item->childItems());
+    }
+    return count;
+}
+
+/// The items a window holds once @p node is mounted alone in it and settled.
+int itemsOfScreen(ui::Node node) {
+    Scene scene;
+    ui::Mounted const mounted{scene.runtime(), scene.backend(), std::move(node)};
+    scene.settle();
+    return itemsUnder(*scene.window().contentItem());
+}
+
+/// The about screen's shape: a titled, padded panel around a column of two texts, or of none.
+ui::Node aboutPanel(bool withTexts) {
+    std::vector<ui::Node> texts;
+    if (withTexts) {
+        texts.push_back(ui::text({.text = "lims keeps a laboratory's samples, results and stock in one place."}));
+        texts.push_back(ui::text({.text = "Version 1.0", .role = ui::TextRole::Muted}));
+    }
+    return ui::panel({.title = "lims", .padding = 2, .child = ui::column({.children = std::move(texts), .gap = 2})});
+}
+
+}  // namespace
+
+// Mutation: declare MorphField's caption, mark, hint, messages and description as items of every field (a plain text
+// then holds six), or MorphStack's selection bar and dividers as items of every stack (a plain column holds four).
+TEST_CASE("qt_quick containers: a plain text and a plain column carry no item for a part they do not show",
+          "[qt_quick][items]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto text = scene.backend().createText(column.get());
+    text->setText("plain");
+    scene.settle();
+    QQuickItem const& textItem = Scene::itemOf(*text);
+    for (QString const& part :
+         {QStringLiteral("caption"), QStringLiteral("requiredMark"), QStringLiteral("captionHint"),
+          QStringLiteral("messages"), QStringLiteral("description")}) {
+        INFO(part.toStdString());
+        CHECK(textItem.findChild<QQuickItem*>(part) == nullptr);
+    }
+    QQuickItem const& columnItem = Scene::itemOf(*column);
+    CHECK(columnItem.findChild<QQuickItem*>(QStringLiteral("selectionBar")) == nullptr);
+    CHECK(columnItem.findChild<QQuickItem*>(QStringLiteral("dividers")) == nullptr);
+
+    // Each part is made the first time it is needed, and hides when it is no longer.
+    text->setRequired(true);
+    scene.settle();
+    CHECK(textItem.findChild<QQuickItem*>(QStringLiteral("requiredMark")) != nullptr);
+    CHECK(textItem.findChild<QQuickItem*>(QStringLiteral("description")) != nullptr);
+    text->setRequired(false);
+    scene.settle();
+    CHECK_FALSE(textItem.findChild<QQuickItem*>(QStringLiteral("requiredMark"))->isVisible());
+
+    column->setSelected(true);
+    scene.settle();
+    auto const* const bar = columnItem.findChild<QQuickItem*>(QStringLiteral("selectionBar"));
+    REQUIRE(bar != nullptr);
+    CHECK(bar->isVisible());
+    column->setSelected(false);
+    scene.settle();
+    CHECK_FALSE(bar->isVisible());
+    column->setDivided(true);
+    scene.settle();
+    CHECK(columnItem.findChild<QQuickItem*>(QStringLiteral("dividers")) != nullptr);
+}
+
+// Mutation: as above; each text of the screen then costs seven items, not two.
+TEST_CASE("qt_quick containers: a screen of two texts in a panel costs two items a text, under a ceiling",
+          "[qt_quick][items]") {
+    int const panelAlone = itemsOfScreen(aboutPanel(false));
+    int const withTexts = itemsOfScreen(aboutPanel(true));
+    WARN("panel alone " << panelAlone << ", with two texts " << withTexts);
+    // A text is its root and its label.
+    CHECK(withTexts - panelAlone <= 4);
+    // The whole screen, panel and all, stays small: the panel's own chrome is a fixed handful of items.
+    CHECK(withTexts <= 30);
+}
+
+// Not a check: prints where the items of a compact shell around the about screen are, by part and by type, for the
+// record of what a first frame builds. Run it by name.
+TEST_CASE("qt_quick containers: measure the items of a compact shell around a two-text screen",
+          "[.measure][qt_quick][items]") {
+    Scene scene;
+    scene.window().resize(1280, 800);
+    morph::ui::ShellFrameOptions options;
+    options.applicationName = "lims";
+    options.onSignOut = [] {};
+    for (int group = 0; group < 6; ++group) {
+        for (int entry = 0; entry < 5; ++entry) {
+            options.navigator.entries.push_back(
+                morph::ui::CatalogEntry{.id = std::format("app.s{}{}", group, entry),
+                                        .title = std::format("Screen {}{}", group, entry),
+                                        .group = std::format("Group {}", group)});
+        }
+    }
+    morph::ui::ShellFrame frame{scene.backend(), nullptr, std::move(options)};
+    frame.showSignedIn(true);
+    frame.setCompact(true);
+    ui::Mounted const screen{scene.runtime(), scene.backend(), aboutPanel(true), &frame.page()};
+    scene.settle();
+    std::string record = std::format("window {}", itemsUnder(*scene.window().contentItem()));
+    for (char const* const part : {"shell", "shell_sidebar", "shell_topbar", "shell_page", "shell_chat"}) {
+        detail::ItemBase const* const widget = detail::findWidget(QString::fromLatin1(part));
+        if (widget != nullptr && widget->item() != nullptr) {
+            record += std::format(" | {} {}", part, itemsUnder(*widget->item()));
+        }
+    }
+    std::map<std::string, int> byType;
+    QList<QQuickItem*> pending = scene.window().contentItem()->childItems();
+    while (!pending.isEmpty()) {
+        QQuickItem const* const item = pending.takeFirst();
+        ++byType[item->metaObject()->className()];
+        pending.append(item->childItems());
+    }
+    std::vector<std::pair<int, std::string>> ranked;
+    ranked.reserve(byType.size());
+    for (auto const& [type, count] : byType) {
+        ranked.emplace_back(count, type);
+    }
+    std::ranges::sort(ranked, std::greater{});
+    for (std::size_t index = 0; index < std::min<std::size_t>(ranked.size(), 10); ++index) {
+        record += std::format(" | {} {}", ranked.at(index).second, ranked.at(index).first);
+    }
+    WARN(record);
 }

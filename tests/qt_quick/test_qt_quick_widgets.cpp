@@ -1746,9 +1746,9 @@ TEST_CASE("qt_quick widgets: a removable badge's remove button is named and remo
     auto* const remove = Scene::itemOf(*badge).findChild<QQuickItem*>(QStringLiteral("remove"));
     REQUIRE(remove != nullptr);
     CHECK(remove->isVisible());
+    // A badge that is not removable has no remove button: it is not made, or is hidden.
     auto const* const plainRemove = Scene::itemOf(*plain).findChild<QQuickItem*>(QStringLiteral("remove"));
-    REQUIRE(plainRemove != nullptr);
-    CHECK_FALSE(plainRemove->isVisible());
+    CHECK((plainRemove == nullptr || !plainRemove->isVisible()));
 
     bool const wasActive = QAccessible::isActive();
     QAccessible::setActive(true);
@@ -2869,9 +2869,9 @@ TEST_CASE("qt_quick widgets: a caption's hint follows its required mark, and onl
     CHECK(hint->width() > 0);
     CHECK_FALSE(hint->property("truncated").toBool());
     CHECK(hint->property("contentWidth").toDouble() > 0);
+    // A field without a hint draws none: its hint label is not made, or is hidden.
     QQuickItem const* const hidden = findNamed(Scene::itemOf(*bare), QStringLiteral("captionHint"));
-    REQUIRE(hidden != nullptr);
-    CHECK_FALSE(hidden->isVisible());
+    CHECK((hidden == nullptr || !hidden->isVisible()));
     input->setCaptionHint("");
     scene.settle();
     CHECK_FALSE(hint->isVisible());
