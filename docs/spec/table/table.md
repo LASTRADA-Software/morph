@@ -292,6 +292,39 @@ of the record to a principal who may run the action, and tells a client cache th
 value: an entry whose record is held opaquely is marked by every change of the record, keyed or not, and
 nothing is merged into it ([The client's caches](#the-clients-caches)).
 
+### Columns by session
+
+A table's columns may differ by who asks: a column a user's country adds, a column a role may not see. Nothing
+beyond what is above is needed for it, and this section states the rules it rests on.
+
+- **The description is the caller's.** The model's function runs per request with the caller's session and returns
+  that caller's description. Two callers whose descriptions differ get different `revision`s, and every page carries
+  the revision of the description it was answered against.
+- **A query is validated against the caller's description** before any cache is read: a column the description
+  lacks is `UnknownColumn`, and one `mayRead` refuses is `ColumnNotReadable`, whether named, sorted, filtered or
+  asked for distinct values. A caller therefore never sorts, filters or reads by a column its description does
+  not have, and the view cache, whose key holds the source's snapshot and `scope` but not the description, cannot
+  hand one caller's columns to another.
+- **A client follows the revision.** A page of another revision makes the client fetch the description again and
+  reset, and a refusal for an unknown or unreadable column does the same
+  ([Rows on the wire](#rows-on-the-wire), [Data levels](#data-levels)).
+- **Ids are strings, and stored state is fitted, never refused.** A stored arrangement, sort or filter that names a
+  column the caller's description lacks is **carried**: kept beside the fitted state and written back as it was,
+  so a column absent for this session keeps its place for the next one that has it
+  ([Persisted state](#persisted-state)).
+
+**Key scope.** A column id is unique within one description. Across sessions, the same id is the same column for a
+user's stored state, which is keyed by table and not by principal (a store keeps one person's state apart from
+another's itself). An id that two sessions give columns of different kinds keeps its stored sort while the column
+is sortable; a stored filter that does not compile for the kind is dropped, not carried.
+
+**Lifetime.** A client holds one description per mounted table, replaced when a page or a refusal says it is stale.
+
+**What `scope` names.** `ServedTable::scope` names the row scope and the collation, not the columns: two callers with
+different columns and the same rows share a view.
+
+The behaviour is built and tested: "Columns by session" in [Tests](#tests).
+
 ### Typed rows are a convenience
 
 A row struct still describes a table, by reflection:
@@ -573,6 +606,34 @@ it is the cell's description, announced as any tooltip is.
 **Not covered by the backend conformance suite.** The rule "a cell that offers a detail asks for it when its tooltip
 would show" holds for every backend, but the suite has no probe operation that rests the pointer on a cell or
 focuses one; each backend's own tests cover it. Adding that operation to `ConformanceProbe` moves the case there.
+
+### Row attributes
+
+A fact that belongs to a row and not to one of its cells (its state, a colour band, why it is locked) is a **row
+attribute**. A row attribute is a column of the description, usually `shown: false`, that something at row level
+reads. A page has no per-row sidecar for it.
+
+- **What reads them.** `TableDescription::rowTone` (the row's tone) and `rowLock` (whether the row is locked, and
+  why) name companion columns. A document's row-level parts read any column of the row by its id: the node's
+  `rowTone`, `rowLabel`, `onActivate`, and its cell menu's entries.
+- **Fetched once per row.** The window's queries name `rowTone` (unless the document gives its own) and `rowLock`
+  with every page, and so the row reads of a document's row-level parts (`TableSource::alwaysFetched`), whatever
+  the column window holds. A row attribute costs one cell per row, never one per cell in view.
+- **A row attribute is never shown or arranged**: `rowTone` and `rowLock` are companions; a column a document's
+  row-level part reads stays where its layout puts it.
+
+**Why a column and not a sidecar.** A column already has a kind, a level, `mayRead`, the generic page's encoding,
+`levelsNeeded`, the view cache and keyed refreshes. A sidecar would need each again, and a server and a client would
+have two encodings of one fact to keep in agreement. A column can also be sorted and filtered where its `sortable`
+and `filterable` allow, which a sidecar cannot. This adds no surface: `rowTone`, `rowLock` and row-level reads are
+what a table has.
+
+**Key scope.** A row attribute is a column, so its id is unique within the description, as any column's is.
+
+**Decision needed: a row attribute with a level.** Nothing refuses a `rowTone` or `rowLock` companion that names a
+column with a level, and what a row draws while that level is not loaded is not specified. Recommendation: refuse
+it as `SourceContract` in `validateDisplay`. A row's tone or lock that changes when a level loads recolours or
+unlocks rows under the user's hands, and no application has asked for one.
 
 ## The pipeline
 
@@ -3522,8 +3583,9 @@ Each case names the mutation it was seen to fail on, as the module's other tests
 | A partial entry is not merged into | An `updates` reply for a row of a cached page with `unloadedRows` marks the entry and leaves its value; without `unloadedRows` it merges. Mutation: the cache ignoring `partial`, which shows an unloaded member's default as a value. | `tests/test_ui_interpreter_cache.cpp` |
 | A table from a description | A model with no row type serves a table; a client given only the catalog draws its columns, sorts, filters and pages it. Mutation: a lowering that needs the node's `columns`. | `tests/table/test_table_description.cpp`; `tests/test_ui_table_model_*.cpp` |
 | A model with several tables | Two tables of one model are authorised, cached and changed apart: a principal allowed one action is refused the other; an action declaring `updatesTable` on one marks only its watchers; an action that changes two tables returns two `ChangedRows`, and each table's watchers get that table's keys; `updatesTable` without its `ChangedRows` in the result is refused when the registries resolve; one table id in two models is refused when the registries resolve. Mutation: one record for the model. | `tests/net/test_push_tables.cpp`; `tests/table/test_table_description.cpp` |
-| Columns by session | Two principals get different descriptions of one table; a page's `columns` are the caller's; a changed `revision` makes the client fetch the description again. | `tests/net/test_push_tables.cpp` |
+| Columns by session | Two principals get different descriptions of one table; a page's `columns` are the caller's; a changed `revision` makes the client fetch the description again. | `tests/net/test_push_tables.cpp`, `tests/table/test_table_description.cpp` |
 | A cell's detail | `validateDisplay` refuses a detail that is not a `Text` column, one that names no column, and a column with both a tooltip and a detail; `columnsWithCompanions` never lists a detail and `companionColumns` does; an empty detail is not written, so the revision of a description without one does not change. A model-backed table: no page's query names the detail; a cell offering one is marked; asking fetches a keyed query of that key and the detail column alone, once while in flight and once held; another row's is not fetched; a failed fetch says so and is not repeated; a new record forgets the detail and the next ask fetches again; a document's own tooltip wins. The terminal asks once on focus and shows the detail in the status line; Qt Quick draws the mark, asks after the hover delay and at once on focus. Mutations as each case names. | `test_table_description.cpp`; `tests/test_ui_table_model_model_table.cpp`; `tests/tui/test_tui_table.cpp`; `tests/qt_quick/test_qt_quick_table.cpp` |
+| Row attributes | A row's tone and label follow its record from hidden columns, and a locked row says why; the row's companions are named with every page whatever columns are in view. | `tests/test_ui_cov_table_model_columns.cpp`; `tests/test_ui_table_model_model_table.cpp` |
 | The generic page | Every kind of cell round-trips: empty, unloaded, a quantity with a factor and with none, a measure; a typed table served through `table::typed` writes the same page as the generic source of the same rows. | `test_table_description.cpp` |
 | Reading a partial page | Each rule of [Reading a partial page](#reading-a-partial-page) is broken alone on an otherwise valid page (indices out of order and repeated, an empty `levels`, unsorted or repeated levels, the base level, `failed` outside `levels`, a level both awaited and failed, a level no column has, a value at an unloaded position), and each is refused as `InvalidValue`; every shape the writer produces reads, writes back to the same bytes, and holds `null` at exactly the sidecar's positions. A typed window refuses a reply breaking a rule against its row's declared levels. Mutation: the reader skipping the base-level check, under which a page naming `""` reads with every base column unloaded. | `test_table_description.cpp` |
 | An unloaded cell is announced | Qt Quick, offscreen: a row whose unloaded cell still holds its value; the cell's accessible name is "Loading" and no node of the table is named with the value; a failed cell's name is "Could not be loaded"; after the level arrives the name is the value. Mutation: the content left in the accessibility tree while hidden, under which the walk finds the value. | `test_qt_quick_table.cpp` |
@@ -3589,8 +3651,8 @@ with the lowering, as cases U6, F6 and F7 of [Performance](#performance).
 - It does not know how a level is read. The loader is the model's function; the level cache decides when it runs.
 - It does not show a cell's detail before it is asked for, prefetch details for the rows in view, or cache a
   detail beyond the mount that fetched it ([A cell's detail](#a-cells-detail)).
-- It does not add row attributes. `UnloadedRow` is a sidecar keyed by row index; another per-row sidecar on `Page`
-  does not conflict with it.
+- It does not carry row attributes in a per-row sidecar: a row attribute is a column
+  ([Row attributes](#row-attributes)).
 - It does not give `RowsSource<Row>` a row-level update: `setRows` notifies `Reset`. A client-mode table that
   wants exact row updates on arrival uses a `VectorSource`.
 - It does not page a forms collection or make its rows unloaded: a collection's rows arrive whole, and a
