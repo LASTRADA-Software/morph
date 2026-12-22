@@ -1062,6 +1062,7 @@ public:
         Key key{std::string{modelId}, std::string{actionId}};
         detail::claimId(_actionTypes, "action", key, key.first + "/" + key.second, std::type_index{typeid(Action)});
         ActionEntry& entry = _actions[std::move(key)];
+        entry.model = std::type_index{typeid(Model)};
         if constexpr (isTaskHandler<decltype(detail::invokeExecute(std::declval<Model&>(),
                                                                    std::declval<Action&>()))>) {
             entry.asyncRunner = &runTaskHandler<Model, Action>;
@@ -1256,6 +1257,28 @@ public:
             return;
         }
         done(std::move(result), nullptr);
+    }
+
+    /// @brief What is registered under one `(modelId, actionId)` pair, as far as admitting a call needs it.
+    struct Registration {
+        /// @brief The model type the pair was registered for; a holder of any other type is refused by its runners.
+        std::type_index model;
+        /// @brief Whether the handler is a Task handler (see `dispatchesAsync`).
+        bool async;
+    };
+
+    /// @brief Looks up `(modelId, actionId)` once, for a caller that admits a call before dispatching it.
+    ///
+    /// No allocation: looked up by view, as `dispatch` is.
+    /// @param modelId  Model type-id.
+    /// @param actionId Action type-id.
+    /// @return The registration, or `std::nullopt` for an unregistered pair.
+    [[nodiscard]] std::optional<Registration> registration(std::string_view modelId, std::string_view actionId) const {
+        auto iter = _actions.find(detail::PairKeyView{modelId, actionId});
+        if (iter == _actions.end()) {
+            return std::nullopt;
+        }
+        return Registration{.model = iter->second.model, .async = iter->second.asyncRunner != nullptr};
     }
 
     /// @brief Returns whether `(modelId, actionId)` has a Task handler, which
@@ -1473,6 +1496,8 @@ private:
     /// structural and makes those three one hash each rather than one hash
     /// into a different table each.
     struct ActionEntry {
+        /// @brief The model type the pair was registered for: the only holder type its runners accept.
+        std::type_index model{typeid(void)};
         /// @brief Type-erased decode/execute/encode runner.
         Runner runner;
         /// @brief The Task handler runner, or null for an ordinary handler.

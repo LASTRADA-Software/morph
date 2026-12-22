@@ -75,14 +75,19 @@ counted as the nearest one, and a new refusal path needs a new enumerator:
 | `modelNotFound` | `dispatchExecute`, no live model has the id; `LocalBackend::executeInto`, likewise | `err "model not found"`; locally the completion fails with `model not found: id=<n>` |
 | `payloadIncomplete` | `dispatchExecute`, `PayloadCompleteness::RequireDeclaredFields` found a required field missing | `err "payload missing required field(s): …"` |
 | `admissionFailed` | `dispatchExecute`, admission threw (an authorizer hook, the payload check, an allocation) | the `err` the exception becomes |
+| `unknownAction` | `dispatchExecute`, the envelope's `modelType`/`actionType` is not a registered pair, or is one registered for another model type than the instance's | `err "unknown action: <modelType>/<actionType>"` |
 
 `refusalReasonName` returns `"?"` only for a value cast from outside the
 enum; no framework path emits it.
 
 The model and action type of a refused call are not tags. They are the
 client's claim, not yet matched against anything registered, so as tags they
-would let a client create one series per request; the reason alone has six
-values. A deregister, a register or any other kind refused is not an execute
+would let a client create one series per request; the reason alone has seven
+values. An admitted execute's `modelType` and `actionType` tags
+(`executeLatencyMs`, `executeErrors`, `executeWaitMs`) are bounded: admission
+refuses a pair that is not registered for the instance's own type
+(`unknownAction`), so those tags only ever name registered types and
+actions. A deregister, a register or any other kind refused is not an execute
 and is not counted here.
 
 ## Tracing

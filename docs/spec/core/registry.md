@@ -629,6 +629,9 @@ class ActionDispatcher {
                        const std::shared_ptr<exec::detail::TaskResumer>& executor,
                        core::async::StopToken token, DispatchDone done);
     bool dispatchesAsync(std::string_view modelId, std::string_view actionId) const;
+    struct Registration { std::type_index model; bool async; };
+    std::optional<Registration> registration(std::string_view modelId,
+                                             std::string_view actionId) const;
     Evaluation evaluate(std::string_view modelId, std::string_view actionId,
                         std::string_view payload) const;
     bool coalesce(std::string_view modelId, std::string_view actionId) const;
@@ -733,6 +736,13 @@ class ActionDispatcher {
   resumer and calls `done` with the result or the failure;
   `dispatchesAsync` says which of the two an action needs (see
   [coroutines.md](coroutines.md#task-handlers)).
+- `registration` answers, in one lookup and without allocating, whether the
+  pair is registered, for which model type (`typeid(Model)` of its
+  `registerAction`), and whether it is a Task handler. The runners accept only
+  a holder of that model type, so a caller admitting a call can refuse a pair
+  that no runner would run before spending anything on it; `RemoteServer`
+  admission does ([backend.md](backend.md)). An unregistered pair is
+  `std::nullopt`.
 - `coalesce` returns the `ActionLogPolicy<Action>::coalesce` value for the pair;
   unknown pairs default to `false`.
 - `schemaFor` returns the payload fingerprint the pair was registered with, or

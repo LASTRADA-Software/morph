@@ -78,6 +78,9 @@ enum class RefusalReason : std::uint8_t {
     /// @brief Admission threw, for example out of an authorizer hook; the reply
     ///        is the `err` the exception becomes.
     admissionFailed,
+    /// @brief The envelope's model and action type are not a registered pair
+    ///        for the instance's own type (`err "unknown action: <model>/<action>"`).
+    unknownAction,
 };
 
 /// @brief The `reason` tag value of @p reason, the enumerator's own name.
@@ -97,6 +100,8 @@ enum class RefusalReason : std::uint8_t {
             return "payloadIncomplete";
         case RefusalReason::admissionFailed:
             return "admissionFailed";
+        case RefusalReason::unknownAction:
+            return "unknownAction";
         default:
             // Reached only by a value cast from outside the enum; every enumerator has its case above.
             return "?";

@@ -504,8 +504,9 @@ refused and unwinds inline, and closing them drops only what was queued before
   tooling — receive the Task itself and must drive it.
 - **Synchronous dispatch.** `ActionDispatcher::dispatch`, which returns the
   JSON result, cannot wait for a Task and throws `std::logic_error` for a Task
-  handler. `RemoteServer` asks `dispatchesAsync` which of the two an action
-  needs, and uses `dispatchAsync` for a Task handler. `journal::replay`, which
+  handler. `RemoteServer` asks which of the two an action needs (the
+  `async` of `registration`, which `dispatchesAsync` also answers), and uses
+  `dispatchAsync` for a Task handler. `journal::replay`, which
   dispatches synchronously, therefore cannot replay an entry whose handler is
   a Task handler; such an action is not replayable.
 

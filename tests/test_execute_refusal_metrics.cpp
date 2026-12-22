@@ -19,6 +19,7 @@
 #include <morph/core/wire.hpp>
 #include <morph/session/session.hpp>
 #include <mutex>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -57,12 +58,22 @@ struct Counter {
     }
 };
 
+/// A second registered model, whose action pair names a type other than `Counter`.
+struct Poke {
+    int by = 0;
+};
+struct Other {
+    int execute(Poke const& action) { return action.by; }
+};
+
 }  // namespace refusal_metrics_test
 // NOLINTEND(misc-use-internal-linkage)
 
 BRIDGE_REGISTER_MODEL(refusal_metrics_test::Counter, "RM_Counter")
 BRIDGE_REGISTER_ACTION(refusal_metrics_test::Counter, refusal_metrics_test::Count, "RM_Count")
 BRIDGE_REGISTER_ACTION(refusal_metrics_test::Counter, refusal_metrics_test::Slow, "RM_Slow")
+BRIDGE_REGISTER_MODEL(refusal_metrics_test::Other, "RM_Other")
+BRIDGE_REGISTER_ACTION(refusal_metrics_test::Other, refusal_metrics_test::Poke, "RM_Poke")
 
 #ifndef MORPH_OBSERVABILITY_DISABLED
 
@@ -79,6 +90,14 @@ struct Spy {
     int errors = 0;
     std::vector<double> waits;
     std::vector<std::string> waitTags;
+    /// Every tag value a per-execute metric carried: one entry per series.
+    std::set<std::string> series;
+
+    void noteSeries(morph::observe::MetricEvent const& evt) {
+        for (auto const& [key, value] : evt.tags) {
+            series.insert(std::string{key} + "=" + std::string{value});
+        }
+    }
 
     void install() {
         morph::observe::setMetricSink([this](morph::observe::MetricEvent const& evt) {
@@ -91,14 +110,18 @@ struct Spy {
                     break;
                 case morph::observe::Metric::executeErrors:
                     ++errors;
+                    noteSeries(evt);
                     break;
                 case morph::observe::Metric::executeWaitMs:
+                    noteSeries(evt);
                     waits.push_back(evt.value);
                     for (auto const& [key, value] : evt.tags) {
                         waitTags.push_back(std::string{key} + "=" + std::string{value});
                     }
                     break;
                 case morph::observe::Metric::executeLatencyMs:
+                    noteSeries(evt);
+                    break;
                 case morph::observe::Metric::executeInFlight:
                 case morph::observe::Metric::registerCount:
                 case morph::observe::Metric::deregisterCount:
@@ -345,6 +368,43 @@ TEST_CASE("a refusal whose reply throws is counted once, under the gate's reason
     CHECK(calls->load() == 2);
     CHECK(spy.refusals() == std::vector<std::string>{"reason=modelNotFound"});
     CHECK(spy.errorCount() == 0);
+}
+
+TEST_CASE("executes naming types their instance does not have are refused and open no metric series",
+          "[remote][observability][refusal]") {
+    morph::observe::ScopedObserveOverride const guard;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto const server = std::make_shared<RemoteServer>(pool);
+    auto const mid = registerCounter(*server);
+    Spy spy;
+    spy.install();
+
+    constexpr int kCalls = 20;
+    std::vector<morph::wire::Envelope> calls;
+    for (int i = 0; i < kCalls; ++i) {
+        auto env = executeEnv(mid, "RM_Count_" + std::to_string(i), R"({"count":1})");
+        env.modelType = "RM_Claimed_" + std::to_string(i);
+        calls.push_back(std::move(env));
+    }
+    // A pair that is registered, but for another model type than this instance's.
+    auto other = executeEnv(mid, "RM_Poke", R"({"by":1})");
+    other.modelType = "RM_Other";
+    calls.push_back(other);
+    // A registered model type with an action it does not have.
+    calls.push_back(executeEnv(mid, "RM_Poke", R"({"by":1})"));
+
+    for (auto const& env : calls) {
+        auto const reply = run(*server, env);
+        REQUIRE(reply.kind == "err");
+        CHECK(reply.message == "unknown action: " + env.modelType + "/" + env.actionType);
+    }
+    // The instance still runs its own actions, under its registered types.
+    CHECK(run(*server, executeEnv(mid, "RM_Count", R"({"count":1})")).kind == "ok");
+
+    std::scoped_lock const lock{spy.mtx};
+    CHECK(spy.reasons == std::vector<std::string>(calls.size(), "reason=unknownAction"));
+    CHECK(spy.errors == 0);
+    CHECK(spy.series == std::set<std::string>{"modelType=RM_Counter", "actionType=RM_Count"});
 }
 
 TEST_CASE("an admitted execute is not counted as refused, and a failing one only as an error",

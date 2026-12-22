@@ -706,6 +706,12 @@ is counted once by the `executeRefused` metric with its reason, before the reply
    owner. Denied → `err "unauthorized"` (with `callId`), no dispatch. The default
    hook allows all; `env.session` already carries the verified principal
    stamped in step 3, so the hook compares the recorded owner against it.
+5a. **Registered action.** `(modelType, actionType)` must be registered with
+   the dispatcher, for the instance's own model type. Otherwise →
+   `err "unknown action: <modelType>/<actionType>"`, no dispatch. The pair is
+   the client's claim; refusing it here means nothing after admission (metric
+   tags, log fields, the span) carries a type no model registered. The
+   dispatcher's runner would refuse a holder of another type anyway.
 6. **Payload completeness** (opt-in; see
    [`PayloadCompleteness`](#payloadcompleteness--enforcing-the-action-evolution-policy)).
 7. **Reserve the in-flight slot**, arm `LimitPolicy::executeTimeout` if one is

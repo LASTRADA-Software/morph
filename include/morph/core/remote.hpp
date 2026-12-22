@@ -3234,6 +3234,18 @@ private:
             reject(::morph::observe::RefusalReason::unauthorized, ::morph::wire::kUnauthorizedMessage);
             return;
         }
+        // The envelope's model and action type are the client's claim. The
+        // pair must be registered, and for the type of this very instance:
+        // a dispatch could not run anything else (the runner's holder cast
+        // refuses another type), and refusing here keeps the claim out of
+        // everything after admission -- the run's metric tags, its log fields,
+        // its span -- so those only ever name registered types.
+        auto const registration = _dispatcher.registration(env.modelType, env.actionType);
+        if (!registration || registration->model != holder->type()) {
+            reject(::morph::observe::RefusalReason::unknownAction,
+                   "unknown action: " + env.modelType + "/" + env.actionType);
+            return;
+        }
         // Action-evolution policy gate (opt-in; see `PayloadCompleteness`).
         // After authorization — the diagnostic names the action's own field,
         // which is exactly what the `"schemas"` kind discloses and is therefore
@@ -3269,7 +3281,7 @@ private:
         // handler is a Task, the one kind a stop reaches, and only on a
         // connection scope: an unscoped message has no connection to name the
         // call by, and callIds are the client's own, not unique across clients.
-        bool const taskHandler = _dispatcher.dispatchesAsync(env.modelType, env.actionType);
+        bool const taskHandler = registration->async;
         bool const cancellable = taskHandler && cid != 0;
         std::shared_ptr<::core::async::StopSource> stopSource;
         if (_executeTimeouts || cancellable) {
