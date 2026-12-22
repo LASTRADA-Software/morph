@@ -372,11 +372,13 @@ morph::bench::AllocBand eventSized() {
 
 }  // namespace
 
-// The queue a connection merges its changes in keeps its own copy of each: the record's name, as the entry and as the
-// index's key, and each key, in the list and in the set that deduplicates it. Mutation: copy the change into each
-// watcher's share of the fan-out.
-TEST_CASE("remote fan-out allocations: a change is copied per watcher only into its queue", "[remote][allocations]") {
-    CHECK(perFurtherWatcher("key", bandOf(kFanKeySize)) == 2);
-    CHECK(perFurtherWatcher("record name", bandOf(kFanRecordId.size())) == 2);
-    static_cast<void>(perFurtherWatcher("event-sized", eventSized()));
+// Recipients sent the same topics share one merged body and one encoded event, so a further watcher costs no copy of
+// the change and one event-sized allocation: the copy of the event its writer is handed, which takes it by value.
+// Mutations: copy the change into each watcher's share of the fan-out (keys and name 1 each); merge it into each
+// watcher's queue (2 each); encode each watcher's event (event-sized 3).
+TEST_CASE("remote fan-out allocations: a change is merged and encoded once for every watcher sent it",
+          "[remote][allocations]") {
+    CHECK(perFurtherWatcher("key", bandOf(kFanKeySize)) == 0);
+    CHECK(perFurtherWatcher("record name", bandOf(kFanRecordId.size())) == 0);
+    CHECK(perFurtherWatcher("event-sized", eventSized()) == 1);
 }

@@ -1350,7 +1350,15 @@ through `dispatchExecute`.
   narrowed. A body left with no topic is not sent. A recipient's share names
   the fan-out's changes by index and reads them in place: a change, its keys
   included, is not copied for a recipient on its way to the recipient's queue.
-  What is left is queued
+  Recipients whose narrowed shares are equal — the same topics, each record
+  with or without its keys alike — share one merged body, and the `changes`
+  event encoding it is encoded once, by the first of them whose queue is
+  sent; a recipient sent anything else has a body of its own. The event is a
+  function of the body alone, so sharing never changes what a connection
+  receives or in what order. Each further recipient costs one copy of the
+  event's bytes, the one its writer takes (`ConnectionWriter::write` takes a
+  `std::string`), and no copy of the change: checked by the fan-out case of
+  `tests/test_remote_execute_allocations.cpp`. What is left is queued
   on the connection and sent merged with the connection's other changes
   ([Coalescing](#coalescing)), written as `post` writes, held back behind a
   full backlog. A merged event that would exceed `wire::kMaxEnvelopeBytes` is
@@ -1395,6 +1403,13 @@ through `dispatchExecute`.
     client's reader refuses a longer list, and a whole-type change
     over-notifies but never misses. Instance topics are deduplicated on
     `{modelType, primary, instance}`.
+  - *Shared bodies.* An empty queue given a fan-out's shared body
+    (`detail::SharedChanges`) holds it as it is. Anything queued after it
+    merges the shared body into the queue's own entries first, leaving the
+    shared body as it was; merging an already merged body again changes
+    nothing, so the connection is sent what queueing the topics one by one
+    would send it. A shared body and its encoded event live until the last
+    queue holding it is sent, discarded or closed.
   - *When the queue is sent.* The first change queued opens a window of
     `ServerConfig::coalesceWindow` (50 ms by default) on the server's strand
     timer — the `TimeoutScheduler` drain deadlines use, created by the first

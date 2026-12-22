@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cassert>
 #include <chrono>
+#include <compare>
 #include <core/async/StopToken.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -1004,11 +1005,18 @@ private:
             addInstanceTopic(std::move(change), topics, shares);
         }
         Authentications authentications;
+        // Recipients sent the same topics share one merged body and its one encoded event; a recipient sent other
+        // topics, or a record without its keys, has a body of its own.
+        std::map<FanOutShare, std::shared_ptr<detail::SharedChanges>> bodies;
         for (auto& [cid, share] : shares) {
             bool const dropped =
                 reauthorise(cid, share, changes.records, topics, caller, callerPrincipal, authentications);
             if (!share.records.empty() || !share.instances.empty()) {
-                queueChanges(cid, share, changes.records, topics);
+                auto [body, fresh] = bodies.try_emplace(std::move(share));
+                if (fresh) {
+                    body->second = sharedBody(body->first, changes.records, topics);
+                }
+                queueChanges(cid, body->second);
             }
             if (dropped) {
                 // What was queued before the drop goes first, so the resync is
@@ -1166,14 +1174,16 @@ private:
     struct FanOutRecord {
         std::size_t change{0};
         bool withKeys{true};
+        auto operator<=>(FanOutRecord const&) const = default;
     };
 
     /// What one fan-out sends one recipient, as indices into the fan-out's
     /// record changes and instance topics: a change is read where it is, not
-    /// copied for each recipient.
+    /// copied for each recipient. Two equal shares are sent the same body.
     struct FanOutShare {
         std::vector<FanOutRecord> records;
         std::vector<std::size_t> instances;
+        auto operator<=>(FanOutShare const&) const = default;
     };
 
     /// @brief Rejects a configuration whose protocol range is empty.
@@ -1784,24 +1794,16 @@ private:
     /// whose close posts `closeWindow` back to the strand. Dropped for a
     /// connection with no writer, and for one owed a `resync`, which tells it
     /// more than the changes would.
-    /// @param cid     Recipient connection.
-    /// @param share   Its re-authorised share of one fan-out.
-    /// @param records The fan-out's record changes, which @p share indexes.
-    /// @param topics  The fan-out's instance topics, which @p share indexes.
-    void queueChanges(ConnectionId cid, FanOutShare const& share,
-                      std::vector<::morph::effects::RecordChange> const& records,
-                      std::vector<::morph::wire::InstanceTopic> const& topics) {
+    /// @param cid  Recipient connection.
+    /// @param body Its re-authorised share of one fan-out, merged; shared with
+    ///        every recipient of the fan-out sent the same topics.
+    void queueChanges(ConnectionId cid, std::shared_ptr<detail::SharedChanges> const& body) {
         auto found = _writers.find(cid);
         if (found == _writers.end() || found->second.owesResync) {
             return;
         }
         ConnectionOutbox& outbox = found->second;
-        for (FanOutRecord const pick : share.records) {
-            outbox.queued.add(records.at(pick.change), pick.withKeys);
-        }
-        for (std::size_t const idx : share.instances) {
-            outbox.queued.add(topics.at(idx));
-        }
+        outbox.queued.add(body);
         if (_config.coalesceWindow.count() == 0 || outbox.queued.keyCount() >= detail::kCoalesceKeyLimit) {
             flushChanges(cid);
             return;
@@ -1852,6 +1854,8 @@ private:
         outbox.window = 0;
         outbox.windowTimer = 0;
         bool const queued = !outbox.queued.empty();
+        // A held share is released, not merged into a body that is dropped.
+        (void)outbox.queued.takeShared();
         (void)outbox.queued.take();
         return queued;
     }
@@ -1873,21 +1877,61 @@ private:
         if (outbox.queued.empty()) {
             return;
         }
-        ::morph::wire::ChangesBody body = outbox.queued.take();
-        std::string envelope = changesEnvelope(body);
-        // The key count is bounded, the keys' size is not: past the envelope cap, the same records go as whole-type
-        // changes, which name what changed in a few bytes each. A watcher must never miss a change, so what still
-        // does not fit is a `resync`.
-        if (envelope.size() > ::morph::wire::kMaxEnvelopeBytes) {
-            for (::morph::effects::RecordChange& change : body.records) {
-                change.keys.reset();
+        std::string envelope;
+        if (auto shared = outbox.queued.takeShared()) {
+            // The event is a function of the body alone, so the first recipient's encoding is every recipient's.
+            if (!shared->event) {
+                shared->event = changesEvent(shared->body);
             }
-            envelope = changesEnvelope(body);
+            envelope = shared.use_count() == 1 ? std::move(*shared->event) : *shared->event;
+        } else {
+            envelope = changesEvent(outbox.queued.take());
         }
+        // A watcher must never miss a change, so what does not fit even as whole types is a `resync`.
         if (oversized(cid, envelope)) {
             envelope = ::morph::wire::encode(::morph::wire::makeEvent(::morph::wire::kResyncTopic, "{}"));
         }
         postHere(cid, std::move(envelope));
+    }
+
+    /// @brief The `changes` event to send for @p body.
+    ///
+    /// The key count is bounded, the keys' size is not: past the envelope cap,
+    /// the same records go as whole-type changes, which name what changed in a
+    /// few bytes each.
+    /// @param body The merged changes.
+    /// @return The encoded event; over `wire::kMaxEnvelopeBytes` only when the
+    ///         whole-type form is too.
+    [[nodiscard]] static std::string changesEvent(::morph::wire::ChangesBody const& body) {
+        std::string envelope = changesEnvelope(body);
+        if (envelope.size() <= ::morph::wire::kMaxEnvelopeBytes) {
+            return envelope;
+        }
+        ::morph::wire::ChangesBody whole{.records = {}, .instances = body.instances};
+        whole.records.reserve(body.records.size());
+        for (::morph::effects::RecordChange const& change : body.records) {
+            whole.records.push_back({.record = change.record, .keys = std::nullopt});
+        }
+        return changesEnvelope(whole);
+    }
+
+    /// @brief One recipient's share of a fan-out, merged as its queue would
+    ///        merge it, for every recipient sent the same topics.
+    /// @param share   The topics, as indices.
+    /// @param records The fan-out's record changes, which @p share indexes.
+    /// @param topics  The fan-out's instance topics, which @p share indexes.
+    /// @return The merged body, its key count, and no event yet.
+    [[nodiscard]] static std::shared_ptr<detail::SharedChanges> sharedBody(
+        FanOutShare const& share, std::vector<::morph::effects::RecordChange> const& records,
+        std::vector<::morph::wire::InstanceTopic> const& topics) {
+        detail::ChangeCoalescer merged;
+        for (FanOutRecord const pick : share.records) {
+            merged.add(records.at(pick.change), pick.withKeys);
+        }
+        for (std::size_t const idx : share.instances) {
+            merged.add(topics.at(idx));
+        }
+        return merged.share();
     }
 
     /// @brief The encoded `changes` event carrying @p body.
