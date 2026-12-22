@@ -1079,7 +1079,8 @@ AuditTrailResult SampleModel::execute(const GetAuditTrail& action) {
     AuditTrailResult trail;
     for (const auto& entry : _journal.entries()) {
         trail.steps.push_back(auditStepFor(entry));
-        const auto& step = trail.steps.back();
+        auto& step = trail.steps.back();
+        step.position = static_cast<std::int64_t>(trail.steps.size()) - 1;
         if (step.kind == AuditStepKind::LifecycleTransition && step.outcome == AuditOutcome::Succeeded) {
             trail.states.push_back(step.state);
         }

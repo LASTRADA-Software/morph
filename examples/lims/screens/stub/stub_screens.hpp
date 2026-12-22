@@ -37,10 +37,6 @@ namespace stub {
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen instrumentScreen();
 
-/// @brief The audit trail, its facets beside a read-only table.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen auditScreen();
-
 /// @brief Setting up a stability study, its conditions × timepoints grid beside a live summary.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen stabilityScreen();

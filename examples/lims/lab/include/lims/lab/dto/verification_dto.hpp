@@ -107,6 +107,10 @@ enum class AuditOutcome : std::uint8_t {
 
 /// @brief One reconstructed step of a sample's history.
 struct AuditStep {
+    /// @brief The step's place in its trail, from 0: what tells two steps apart when one person's attempts share an
+    ///        instant.
+    std::int64_t position = 0;
+
     /// @brief When it happened.
     ::morph::time::Timestamp at;
 

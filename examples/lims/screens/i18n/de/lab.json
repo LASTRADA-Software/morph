@@ -1,4 +1,13 @@
 {
+  "lims.lab.audit.applied": "Ausgeführt",
+  "lims.lab.audit.noSamples": "Keine Proben",
+  "lims.lab.audit.noSamplesText": "Hier stehen die Proben Ihrer Standorte.",
+  "lims.lab.audit.noSteps": "Keine Schritte erfasst",
+  "lims.lab.audit.noStepsText": "Das Journal enthält nichts zu dieser Probe.",
+  "lims.lab.audit.refused": "Abgelehnt",
+  "lims.lab.audit.samples": "Proben",
+  "lims.lab.audit.title": "Prüfpfad",
+  "lims.lab.audit.trail": "Verlauf",
   "lims.lab.receipt.confirmReject": "Probe zurückweisen",
   "lims.lab.receipt.handled": "Angenommen und zurückgewiesen",
   "lims.lab.receipt.notWaiting": "{$reference} ist {$state}.",

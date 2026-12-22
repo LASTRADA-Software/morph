@@ -1,4 +1,13 @@
 {
+  "lims.lab.audit.applied": "Applied",
+  "lims.lab.audit.noSamples": "No samples",
+  "lims.lab.audit.noSamplesText": "Samples at your sites are listed here.",
+  "lims.lab.audit.noSteps": "No recorded steps",
+  "lims.lab.audit.noStepsText": "The journal holds nothing for this sample.",
+  "lims.lab.audit.refused": "Refused",
+  "lims.lab.audit.samples": "Samples",
+  "lims.lab.audit.title": "Audit trail",
+  "lims.lab.audit.trail": "History",
   "lims.lab.receipt.confirmReject": "Reject sample",
   "lims.lab.receipt.handled": "Received and rejected",
   "lims.lab.receipt.notWaiting": "{$reference} is {$state}.",

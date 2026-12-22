@@ -25,6 +25,9 @@ inline constexpr std::string_view kLabResultEntry = "lims.lab.resultEntry";
 /// @brief Review and approval: the samples awaiting verification beside the chosen one's results.
 inline constexpr std::string_view kLabReview = "lims.lab.review";
 
+/// @brief The audit trail: a sample's history, reconstructed from the journal.
+inline constexpr std::string_view kLabAudit = "lims.lab.audit";
+
 /// @brief The sample list.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen labSamplesScreen();
@@ -40,6 +43,10 @@ inline constexpr std::string_view kLabReview = "lims.lab.review";
 /// @brief Review and approval.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen labReviewScreen();
+
+/// @brief The audit trail.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labAuditScreen();
 
 /// @brief Registers the lab module's screens and lists them for the bundle.
 /// @param screens The registry the screens are added to.

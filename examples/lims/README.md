@@ -1821,16 +1821,30 @@ from the manual), and the ledger reports that as `OutOfRange`.
 The trial balance over 10^7 lines took 3,885 ms with peak memory 41 MB, one run on the same build and machine as
 above; its totals equal the independently accumulated sums exactly.
 
-### 59. Ten screens run on sample data
+### 59. Five screens run on sample data
 
-The files under `screens/stub/` draw an e-signature, sample receipt, an instrument record, the audit trail, the sample
-list, a stability study, a plate layout, result entry, review and approval, and an operations console, each from its
-mockup in `design/mockups/stub/`. They keep their records in their own state and call no model: nothing done on one
-reaches the lab, and the e-signature checks a password written in the screen itself. They are in the bundle so the
-whole application is in one place, and in a navigator group of their own, "Laboratory (sample data)", so nobody
-takes their records for real ones. Their module is `stub` rather than `lab`, so the shell's sample count and search stay with the
-screens over the models. A screen that gets its model moves to its module's screens and leaves the group. The theme
-(`screens/lims_theme.cpp`) comes from the same mockups and applies to every screen.
+The files under `screens/stub/` draw an e-signature, an instrument record, a stability study, a plate layout and an
+operations console, each from its mockup in `design/mockups/stub/`. They keep their records in their own state and call
+no model: nothing done on one reaches the lab, and the e-signature checks a password written in the screen itself. They
+are in the bundle so the whole application is in one place, and in a navigator group of their own, "Laboratory (sample
+data)", so nobody takes their records for real ones. Their module is `stub` rather than `lab`, so the shell's sample
+count and search stay with the screens over the models. A screen that gets its model moves to its module's screens and
+leaves the group. The theme (`screens/lims_theme.cpp`) comes from the same mockups and applies to every screen.
+
+### 60. The lab's screens run on `SampleModel`
+
+The sample list, sample receipt, result entry, review and approval, and the audit trail (`screens/lab/`, ids
+`lims.lab.*`) are the lab module's screens. Each lists samples through `ListSamples`, filtered on the server by the
+table query, and works on the chosen sample through its keyed `SampleModel` instance, attached with `OpenSample`, so
+every screen showing a sample shares its instance. Every write is one of the sample's own actions, and the model alone
+decides what is allowed: the screens offer an action only in the state it applies to, and show the model's refusal
+when it is refused anyway. What they do not do yet:
+
+- Receipt records no condition of the container (temperature, seal, storage location): `ReceiveSample` takes none,
+  so the screen asks for none.
+- Review verifies and publishes without an e-signature.
+- The audit trail is the journal `GetAuditTrail` reads, and lims attaches no action log to `SampleModel` in the running
+  application, so there the trail is empty; the screen's test installs a log.
 
 ## Findings raised by this rung
 
