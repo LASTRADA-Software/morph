@@ -82,10 +82,13 @@ private:
     std::vector<morph::journal::LogEntry> _entries;
 };
 
-/// A ledger over one recorded id, and throws from a lookup once `broken` is set.
+/// A ledger over one recorded id, and throws from a lookup once `broken` is set and from a record once
+/// `brokenRecord` is.
 class PlainLedger final : public morph::offline::IReplayLedger {
 public:
     bool broken = false;
+    // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): a test switch, set directly
+    bool brokenRecord = false;
 
 protected:
     [[nodiscard]] std::optional<std::string> doLookup(std::string_view scope, std::string_view opId) const override {
@@ -94,10 +97,18 @@ protected:
         }
         return scope == _scope && opId == _opId ? std::optional<std::string>{_payload} : std::nullopt;
     }
-    void doRecord(std::string_view scope, std::string_view opId, std::string payload) override {
+    [[nodiscard]] morph::offline::RecordOutcome doRecord(std::string_view scope, std::string_view opId,
+                                                         std::string payload) override {
+        if (brokenRecord) {
+            throw std::runtime_error{"ledger broken"};
+        }
+        if (!_opId.empty()) {
+            return morph::offline::RecordOutcome::AlreadyRecorded;
+        }
         _scope = scope;
         _opId = opId;
         _payload = std::move(payload);
+        return morph::offline::RecordOutcome::Recorded;
     }
 
 private:
@@ -197,7 +208,7 @@ TEST_CASE("IReplayLedger: a lookup answers on the reply executor, an empty id is
           "[offline][ledger]") {
     morph::testing::StepExecutor reply;
     PlainLedger ledger;
-    ledger.record("scope", "op-1", "done");
+    CHECK(ledger.record("scope", "op-1", "done") == morph::offline::RecordOutcome::Recorded);
     auto hit = ledger.lookup(reply, "scope", "op-1");
     Outcome<std::optional<std::string>> found;
     found.watch(hit);
@@ -213,6 +224,33 @@ TEST_CASE("IReplayLedger: a lookup answers on the reply executor, an empty id is
     ledger.broken = true;
     auto refused = ledger.lookup(reply, "scope", "op-1");
     Outcome<std::optional<std::string>> failed;
+    failed.watch(refused);
+    reply.runAll();
+    CHECK(failed.error == "ledger broken");
+}
+
+// Mutation: send an empty op id to the ledger's hook, or let a record's throw escape instead of rejecting.
+TEST_CASE(
+    "IReplayLedger: a record answers its outcome on the reply executor, an empty id is NotKeyed, and a throw "
+    "rejects",
+    "[offline][ledger]") {
+    morph::testing::StepExecutor reply;
+    PlainLedger ledger;
+    auto recorded = ledger.record(reply, "scope", "op-1", "done");
+    Outcome<morph::offline::RecordOutcome> won;
+    won.watch(recorded);
+    auto unkeyed = ledger.record(reply, "scope", "", "ignored");
+    Outcome<morph::offline::RecordOutcome> notKeyed;
+    notKeyed.watch(unkeyed);
+    CHECK_FALSE(won.value.has_value());
+    reply.runAll();
+    CHECK(won.value == morph::offline::RecordOutcome::Recorded);
+    CHECK(notKeyed.value == morph::offline::RecordOutcome::NotKeyed);
+    CHECK(ledger.lookup("scope", "op-1") == std::optional<std::string>{"done"});
+
+    ledger.brokenRecord = true;
+    auto refused = ledger.record(reply, "scope", "op-2", "x");
+    Outcome<morph::offline::RecordOutcome> failed;
     failed.watch(refused);
     reply.runAll();
     CHECK(failed.error == "ledger broken");

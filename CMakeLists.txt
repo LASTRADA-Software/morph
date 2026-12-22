@@ -691,6 +691,7 @@ target_sources(morph
         include/morph/offline/sync_worker.hpp
         include/morph/offline/file_offline_queue.hpp
         include/morph/offline/replay_ledger.hpp
+        include/morph/offline/apply_once.hpp
         include/morph/session/session.hpp
         include/morph/forms/derive.hpp
         include/morph/forms/field_errors.hpp

@@ -1058,8 +1058,8 @@ executor of its own, where every call is issued and settled, so `call` may block
 thread that delivers its answer. That owner is an `OwnerStrand` over a one-thread pool, because a `Completion`'s
 owner must be serial and a bare `ThreadPoolExecutor` is not, even with one worker. Billing records each event id in
 `billing_consumed_events` through an `IReplayLedger`, in the line's transaction, so a redelivery answers the line it
-made; two deliveries that race past the lookup are settled by the unique index, whose loser answers the winner's
-line. A result with no price in force (or a client not registered for billing at the company) is billed `Unpriced`
+made; two deliveries that race past the lookup are settled through `morph::offline::applyOnce`: the unique index makes
+the loser's record report `AlreadyRecorded`, so its line rolls back and it answers the winner's line. A result with no price in force (or a client not registered for billing at the company) is billed `Unpriced`
 with no amount rather than refused, because a consumer that refuses an event stops the relay at it. The server relays
 once a second, on a background thread a `QTimer` posts to.
 
@@ -1623,7 +1623,8 @@ Task 8 must specify both halves of the seam, not the second alone:
   answer the winner's result. It has been needed twice, over two different rows.
 
 That a consumer of another outbox (bookmarks, a CRM) would need both unchanged is inferred from the shape of the two
-copies; it was not measured. Nothing is built for the seam here.
+copies; it was not measured. The once-only half is `morph::offline::applyOnce`, which both consumers and the ledger's
+postings run; the delivery half is not built here.
 
 ### 47. A sample's lots are reserved by the bench that will use them, and the reservation lapses with the bench's instance (hypothesis 3, second instance)
 
@@ -1845,8 +1846,9 @@ screens over the models. A screen that gets its model moves to its module's scre
   repeat of the same request (date, source reference, currency, rate, and every line's account, side and amounts,
   compared by value) answers the first entry and writes nothing, even after the dated rate or the period has
   changed; a repeat with a different body is a `Conflict`, because answering the first entry would tell the poster
-  its changed document was booked. Two simultaneous first calls with one key record one entry: the unique index
-  refuses the second row, that call rolls back and answers as a repeat.
+  its changed document was booked. Two simultaneous first calls with one key record one entry: the second waits for
+  the first's write lock, finds the key recorded and answers as a repeat, and a record that still loses to the
+  unique index reports `AlreadyRecorded`, so that call rolls back and answers the winner's entry.
 
 - **SQLite foreign keys are not enforced on the lims connection.** `PRAGMA foreign_keys` answers 0 there (measured by
   a test), so the foreign keys the ledger migration declares (line to entry, line to account, entry to period) are

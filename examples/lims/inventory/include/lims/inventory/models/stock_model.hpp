@@ -156,16 +156,18 @@ public:
 
     /// @brief The seam under `RecordConsumption` after its checks and before its posting.
     ///
-    /// Two deliveries of one event race on the unique index of the consumed events: the winner commits and the loser's
-    /// write is refused, whereupon the winner's consumption is the answer. It checks nothing; a test delivers the
-    /// winner between the loser's lookup and its write through @p betweenLookupAndWrite.
+    /// Run through `morph::offline::applyOnce`. Two deliveries of one event race on the unique index of the consumed
+    /// events: the winner commits, the loser's insert of the event's row skips it and reports `AlreadyRecorded`, so
+    /// the loser rolls back before any stock moves and answers the winner's consumption. It checks nothing; a test
+    /// delivers the winner between the loser's lookup and its write through @p betweenLookupAndWrite.
     /// @param action The event, already validated and authorized.
     /// @param company The company of the event's site.
     /// @param betweenLookupAndWrite Called after the lookup finds nothing and before the write; empty in production.
     /// @return The consumption the event made, this delivery's or the winner's.
     /// @throws Conflict if a lot moved under the write.
     /// @throws ValidationError if the consumption has a cost and no ledger is wired.
-    /// @throws Lightweight::SqlException if the write fails for another reason than a concurrent delivery.
+    /// @throws Lightweight::SqlException if the write fails.
+    /// @throws morph::offline::GuardedWriteError if the event's row is there and yet no consumption is found for it.
     [[nodiscard]] static ConsumptionView storeConsumption(RecordConsumption const& action, CompanyId company,
                                                           std::function<void()> const& betweenLookupAndWrite);
 

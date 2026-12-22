@@ -175,15 +175,17 @@ public:
 
     /// @brief Stores the line of an event, answering the line an earlier or concurrent delivery made.
     ///
-    /// The seam under `RecordBillableLine` after its checks. Two deliveries of one event race on the unique index of
-    /// consumed events: the loser's write fails and rolls back, and it then finds the winner's line and answers it.
-    /// This is not an action: it checks nothing, so a caller must already have authorized the event.
+    /// The seam under `RecordBillableLine` after its checks, run through `morph::offline::applyOnce`. Two deliveries
+    /// of one event race on the unique index of consumed events: the loser's record reports `AlreadyRecorded`, its
+    /// line rolls back, and it answers the winner's line. This is not an action: it checks nothing, so a caller must
+    /// already have authorized the event.
     /// @param action The event, already validated and authorized.
     /// @param company The company that bills it.
     /// @param betweenLookupAndWrite Called once the lookup found no earlier delivery and before the write; a test
     ///        delivers the winner here. Empty in production.
     /// @return The line.
-    /// @throws Lightweight::SqlException if the write fails for another reason.
+    /// @throws Lightweight::SqlException if the write fails.
+    /// @throws morph::offline::GuardedWriteError if the record reports the event recorded and no line is found for it.
     [[nodiscard]] static BillableLineView storeLine(RecordBillableLine const& action, CompanyId company,
                                                     std::function<void()> const& betweenLookupAndWrite);
 };

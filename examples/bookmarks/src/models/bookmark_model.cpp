@@ -95,7 +95,7 @@ namespace {
 /// Constructed fresh, per call, over the model's *already-open* `DataMapper&`
 /// (see `IReplayLedger::record()`'s own doc comment on why this matters) --
 /// never opens a connection or transaction of its own. `record()`'s
-/// `mapper.Create(op)` therefore commits inside whichever `SqlTransaction`
+/// insert therefore commits inside whichever `SqlTransaction`
 /// the caller already has open around it, exactly as the hand-written
 /// check-then-insert this replaces did.
 class BookmarksReplayLedger : public ::morph::offline::IReplayLedger {
@@ -129,12 +129,19 @@ protected:
     }
 
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- scope/opId, not interchangeable
-    void doRecord(std::string_view scope, std::string_view opId, std::string /*payload*/) override {
-        db::ImportedOpRecord op;
-        op.ownerPrincipal = std::string{scope};
-        op.opId = std::string{opId};
-        op.appliedAtMs = _appliedAtMs;
-        _mapper.Create(op);
+    [[nodiscard]] ::morph::offline::RecordOutcome doRecord(std::string_view scope, std::string_view opId,
+                                                           std::string /*payload*/) override {
+        // A repeated (owner, opId) is skipped rather than refused by the unique index (`ON CONFLICT DO NOTHING`, as
+        // SQLite and PostgreSQL spell it): the caller learns it lost from the outcome, and its transaction stays
+        // usable until it rolls back.
+        auto insert = _mapper.Connection().Query(db::ImportedOpRecord::TableName).Insert();
+        insert.Set("owner_principal", std::string{scope})
+            .Set("op_id", std::string{opId})
+            .Set("applied_at_ms", _appliedAtMs);
+        ::Lightweight::SqlStatement statement{_mapper.Connection()};
+        auto const inserted = statement.ExecuteDirect(insert.ToSql() + " ON CONFLICT DO NOTHING").NumRowsAffected();
+        return inserted == 1U ? ::morph::offline::RecordOutcome::Recorded
+                              : ::morph::offline::RecordOutcome::AlreadyRecorded;
     }
 
 private:
@@ -845,7 +852,15 @@ ImportBookmarksResult BookmarkModel::execute(const ImportBookmarks& action) {
         mapper->Create(rec);
         ++imported;
     }
-    ledger.record(owner, opIdStr, "");
+    switch (ledger.record(owner, opIdStr, "")) {
+        case ::morph::offline::RecordOutcome::Recorded:
+        case ::morph::offline::RecordOutcome::NotKeyed:
+            break;
+        case ::morph::offline::RecordOutcome::AlreadyRecorded:
+            // A concurrent import of the same chunk recorded it after this call's lookup. Returning destroys the
+            // transaction uncommitted, so this call's rows roll back, and the chunk is answered as already applied.
+            return ImportBookmarksResult{.imported = Count::fromDouble(0.0), .skipped = Count::fromDouble(0.0)};
+    }
     {
         MORPH_ZONE("bookmarks::db::commit");
         transaction.Commit();

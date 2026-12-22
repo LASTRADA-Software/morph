@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <morph/offline/apply_once.hpp>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -23,6 +24,7 @@
 #include "lims/org/core/errors.hpp"
 #include "lims/org/core/model_support.hpp"
 #include "lims/org/core/money.hpp"
+#include "lims/org/db/write_transaction.hpp"
 #include "lims/org/models/org_model.hpp"
 #include "lims/posting/ledger_port.hpp"
 
@@ -283,29 +285,41 @@ void takeRecipeLine(Lightweight::DataMapper& mapper, RecordConsumption const& ac
     mapper.Create(movement);
 }
 
-/// @brief Writes the consumption of @p action and records its event id, in one transaction. In
+/// @brief Writes the consumption of @p action and records its event id, in @p transaction. In
 ///        `PostingMode::SharedTransaction` the ledger's entry is written through the same transaction.
+/// @param transaction The write's transaction, which `applyOnce` commits or rolls back.
 /// @param action The event.
 /// @param company The company whose stock and books it is.
-/// @return The consumption.
-/// @throws Lightweight::SqlException if the write fails, which includes the event id being recorded already.
+/// @return The consumption, or `AlreadyRecorded` with nothing when a concurrent delivery recorded the event first.
+/// @throws Lightweight::SqlException if the write fails.
 /// @throws Conflict if a lot moved since it was read.
 /// @throws ValidationError if the cost has no ledger to be posted to.
-[[nodiscard]] ConsumptionView writeConsumption(RecordConsumption const& action, CompanyId company) {
-    // Read before the transaction opens, which opens with its first write.
+[[nodiscard]] ::morph::offline::GuardedWrite<ConsumptionView> writeConsumption(WriteTransaction& transaction,
+                                                                               RecordConsumption const& action,
+                                                                               CompanyId company) {
+    // Read on connections of their own before this transaction's first statement, so they wait on no lock of ours.
     auto const owner = OrgModel::findCompany(company);
     if (!owner.has_value()) {
         throw NotFound{"RecordConsumption: company " + std::to_string(*company) + " does not exist"};
     }
     auto const settings = StockModel::settingsOf(company);
-    Lightweight::DataMapper mapper;
-    Lightweight::SqlTransaction sqlTxn{mapper.Connection(), Lightweight::SqlTransactionMode::ROLLBACK};
-    db::ConsumptionEventRecord consumed;
-    consumed.eventId = Lightweight::SqlAnsiString<128>{action.eventId};
-    consumed.companyId = *company;
-    consumed.sampleId = *action.sample;
-    // The first write: a delivery that lost the race for this event is refused here, before any stock moves.
-    mapper.Create(consumed);
+    auto& mapper = transaction.mapper;
+    // The first write is the event's row, which is the guard: a delivery that lost the race for this event learns it
+    // here, before any stock moves.
+    auto insert = mapper.Connection().Query(db::ConsumptionEventRecord::TableName).Insert();
+    insert.Set("event_id", action.eventId)
+        .Set("company_id", *company)
+        .Set("sample_id", *action.sample)
+        .Set("cost_num", std::int64_t{0})
+        .Set("cost_den", std::int64_t{1});
+    if (!insertUnlessPresent(mapper.Connection(), insert.ToSql())) {
+        return {.outcome = ::morph::offline::RecordOutcome::AlreadyRecorded, .result = std::nullopt};
+    }
+    auto inserted = consumedRow(mapper, action.eventId);
+    if (!inserted.has_value()) {
+        throw NotFound{"RecordConsumption: the row of event " + action.eventId + " is not there after its insert"};
+    }
+    auto& consumed = *inserted;
     auto recipes = mapper.Query<db::RecipeRecord>()
                        .Where(::Lightweight::FieldNameOf<&db::RecipeRecord::companyId>, "=", *company)
                        .Where(::Lightweight::FieldNameOf<&db::RecipeRecord::analysisId>, "=", *action.analysis)
@@ -340,8 +354,7 @@ void takeRecipeLine(Lightweight::DataMapper& mapper, RecordConsumption const& ac
         }
     }
     mapper.Update(consumed);
-    sqlTxn.Commit();
-    return consumptionView(mapper, consumed);
+    return {.outcome = ::morph::offline::RecordOutcome::Recorded, .result = consumptionView(mapper, consumed)};
 }
 
 /// @brief The cost of the consumption @p eventId whose ledger entry is not recorded yet.
@@ -517,23 +530,15 @@ ListRecipesResult StockModel::execute(const ListRecipes& action) {
 
 ConsumptionView StockModel::storeConsumption(RecordConsumption const& action, CompanyId company,
                                              std::function<void()> const& betweenLookupAndWrite) {
-    if (auto const earlier = consumptionOfEvent(action.eventId)) {
-        return *earlier;
-    }
-    if (betweenLookupAndWrite) {
-        betweenLookupAndWrite();
-    }
-    try {
-        return writeConsumption(action, company);
-    } catch (Lightweight::SqlException const&) {
-        // A concurrent delivery of the same event recorded it between this call's lookup and its write, and the
-        // unique index refused this one. The winner's consumption is there now, so it is the answer. A failure that is
-        // not that race finds no such consumption and surfaces as it is.
-        if (auto const winner = consumptionOfEvent(action.eventId)) {
-            return *winner;
-        }
-        throw;
-    }
+    return ::morph::offline::applyOnce(
+        [&] { return consumptionOfEvent(action.eventId); },
+        [&] {
+            if (betweenLookupAndWrite) {
+                betweenLookupAndWrite();
+            }
+            return WriteTransaction{};
+        },
+        [&](WriteTransaction& transaction) { return writeConsumption(transaction, action, company); });
 }
 
 }  // namespace lims
