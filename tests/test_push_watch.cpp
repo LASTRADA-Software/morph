@@ -19,6 +19,7 @@
 #include <morph/core/effects.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/logger.hpp>
+#include <morph/core/observability.hpp>
 #include <morph/core/records.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
@@ -1095,6 +1096,51 @@ TEST_CASE("unwatched_type_posts_nothing", "[push][watch]") {
     CHECK(rig.wire(caller).snapshot().empty());
     CHECK(rig.wire(other).snapshot().empty());
 }
+
+#ifndef MORPH_OBSERVABILITY_DISABLED
+TEST_CASE("fan_out_recipients_counts_the_connections_each_fan_out_addresses", "[push][watch][observability]") {
+    ::morph::observe::ScopedObserveOverride const guard;
+    std::mutex mtx;
+    std::vector<double> sizes;
+    ::morph::observe::setMetricSink([&](::morph::observe::MetricEvent const& evt) {
+        if (evt.metric == ::morph::observe::Metric::fanOutRecipients) {
+            std::scoped_lock const lock{mtx};
+            sizes.push_back(evt.value);
+        }
+    });
+    // The samples since the last call. The server's own time-fact fan-outs
+    // reach nobody here and can land in any window, as zeros.
+    auto const taken = [&] {
+        std::scoped_lock const lock{mtx};
+        return std::exchange(sizes, {});
+    };
+    FanRig rig;
+    auto const caller = rig.connect();
+    auto const other = rig.connect();
+    auto const bystander = rig.connect();
+    rig.watch(caller, records({"T_FanRow"}));
+    rig.watch(other, records({"T_FanRow"}));
+    rig.watch(bystander, records({"T_FanOther"}));
+    auto const mid = rig.create(caller);
+    static_cast<void>(taken());
+
+    CHECK(rig.execute(caller, mid, "T_FanEdit", R"({"id":5})").kind == "ok");
+    rig.flush();
+    auto const edited = taken();
+    CHECK(std::ranges::count(edited, 2.0) == 1);
+    CHECK(std::ranges::count(edited, 0.0) == std::ssize(edited) - 1);
+
+    // A change nobody watches is still a fan-out, of size zero.
+    ::morph::effects::Changes unwatched;
+    ::morph::effects::detail::addRecordChange(unwatched, "T_WatchRow", std::nullopt);
+    std::vector<::morph::effects::Changes> batch;
+    batch.push_back(std::move(unwatched));
+    rig.fanOut(std::move(batch), 0);
+    auto const nobody = taken();
+    CHECK_FALSE(nobody.empty());
+    CHECK(std::ranges::count(nobody, 0.0) == std::ssize(nobody));
+}
+#endif  // MORPH_OBSERVABILITY_DISABLED
 
 TEST_CASE("unnegotiated_connection_receives_nothing", "[push][watch]") {
     FanRig rig;

@@ -206,6 +206,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_async_delay.cpp
     test_bridge_remote.cpp
     test_remote_extra.cpp
+    test_execute_refusal_metrics.cpp
     test_remote_server_strand.cpp
     test_remote_connection_scope.cpp
     test_remote_reclaim.cpp

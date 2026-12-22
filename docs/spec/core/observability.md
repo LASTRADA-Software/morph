@@ -26,7 +26,7 @@ if the seam did not exist. `RemoteServer` additionally exposes a
 
 ## Metrics
 
-`Metric` is a closed `enum class` of ten observation kinds:
+`Metric` is a closed `enum class` of thirteen observation kinds:
 
 | Enumerator | Kind | Meaning |
 |---|---|---|
@@ -40,6 +40,9 @@ if the seam did not exist. `RemoteServer` additionally exposes a
 | `reconnectOutcome` | counter | One per `onOnline()` call, tagged by outcome. |
 | `queueOverflow` | counter | An `IOfflineQueue::enqueue()` call rejected because the queue was at its configured `maxDepth()` (see [offline.md](../offline/offline.md)). |
 | `eventOversize` | counter | An envelope handed to `RemoteServer::post` dropped, unsent, because it exceeds `wire::kMaxEnvelopeBytes` (see [backend.md](backend.md), "Writing to a connection"). |
+| `executeRefused` | counter | An `execute` refused before it was posted to its model's strand, tagged `reason`. See [Refusals](#refusals). |
+| `executeWaitMs` | value | One admitted execute's wait in milliseconds: from admission (its in-flight slot reserved) to the moment it holds its instance's action gate, on the model's strand. Tagged `modelType`, `actionType`. |
+| `fanOutRecipients` | value | How many connections one fan-out of changes is addressed to, after their watches are re-authorised; `0` when none is. One sample per fan-out. |
 
 Each observation is a `MetricEvent{metric, value, tags}`; `tags` is a
 `std::span<const std::pair<std::string_view, std::string_view>>` carrying
@@ -50,6 +53,37 @@ exactly like `morph::log::setLogger`); `metricsEnabled()` is the lock-free
 `[[nodiscard]] bool` hot-path check, backed by a relaxed `std::atomic<bool>`
 set whenever a non-null sink is installed. `setMetricSink(nullptr)` disables
 metrics again.
+
+### Refusals
+
+`executeRefused` counts the executes that never reached a model's strand. It
+is separate from `executeErrors`, which counts only executes that ran there
+and failed: a refused call must never be counted by both, and a call that
+reached the strand must never be counted by `executeRefused`. Each refusal
+must be counted exactly once, before its `err` reply is sent, so a caller that
+has seen the reply finds the count already raised.
+
+Its one tag is `reason`, whose value is `refusalReasonName(RefusalReason)`.
+`RefusalReason` is a closed set; a refusal that is none of these must not be
+counted as the nearest one, and a new refusal path needs a new enumerator:
+
+| `reason` | Where | Reply |
+|---|---|---|
+| `shuttingDown` | `RemoteServer::dispatchEnvelope`, an `execute` after `beginShutdown()` | `err "server shutting down"` |
+| `busy` | `dispatchExecute`, `LimitPolicy::maxInFlightExecutes` reached | `err "server busy"` |
+| `unauthorized` | `dispatchExecute`, the type-level `admit` or the per-instance `authorizeInstance` refused | `err "unauthorized"` |
+| `modelNotFound` | `dispatchExecute`, no live model has the id; `LocalBackend::executeInto`, likewise | `err "model not found"`; locally the completion fails with `model not found: id=<n>` |
+| `payloadIncomplete` | `dispatchExecute`, `PayloadCompleteness::RequireDeclaredFields` found a required field missing | `err "payload missing required field(s): …"` |
+| `admissionFailed` | `dispatchExecute`, admission threw (an authorizer hook, the payload check, an allocation) | the `err` the exception becomes |
+
+`refusalReasonName` returns `"?"` only for a value cast from outside the
+enum; no framework path emits it.
+
+The model and action type of a refused call are not tags. They are the
+client's claim, not yet matched against anything registered, so as tags they
+would let a client create one series per request; the reason alone has six
+values. A deregister, a register or any other kind refused is not an execute
+and is not counted here.
 
 ## Tracing
 
@@ -120,15 +154,20 @@ a deployment's transport (e.g. `QtWebSocketServer`) is expected to expose
 | `ReconnectCoordinator::onOnline()` | `reconnectAttempts` (per attempt), `reconnectOutcome` (once, tagged `outcome`) | — |
 | `InMemoryOfflineQueue::enqueue`, `FileOfflineQueue::enqueue`, `SqliteOfflineQueue::enqueue` | `queueOverflow` (once per rejected call, at the queue's configured `maxDepth()`) | — |
 | `RemoteServer::post` | `eventOversize` (once per dropped envelope, on the calling thread) | — |
+| `RemoteServer::dispatchEnvelope` (shutdown check), `dispatchExecute`, on the server strand | `executeRefused` (once per refused execute, tagged `reason`) | — |
+| `LocalBackend::executeInto`, unknown model id | `executeRefused` (`reason` `modelNotFound`) | — |
+| `RemoteServer::admitRemote`, `LocalBackend::admitLocal`, on the model's strand | `executeWaitMs` | — |
+| `RemoteServer::fanOutEvents`, on the server strand: the fan-out of an execute's changes, a time fact's and an `announce`'s | `fanOutRecipients` (once per fan-out) | — |
 
 `registerCount`/`deregisterCount` count every call, not just successful ones —
 an unauthorized or malformed `register` still increments it, so the counter
 reflects load on that path rather than only outcomes. `executeLatencyMs`/
 `executeErrors` are scoped to the strand-posted dispatch itself; an `execute`
 that fails before dispatch even starts (unknown model id, failed
-authorization, `LimitPolicy` rejecting with `"server busy"`/`"too many
-models"`) does not touch the latency/error metrics or the trace hooks,
-mirroring the fact that no strand task ever ran. On `RemoteServer`, a
+authorization, `LimitPolicy` rejecting with `"server busy"`) does not touch the
+latency/error metrics or the trace hooks, mirroring the fact that no strand
+task ever ran; it is counted by `executeRefused` instead (see
+[Refusals](#refusals)). On `RemoteServer`, a
 `LimitPolicy::executeTimeout` firing before the strand task finishes still
 lets that task run to completion later (the model action itself is never
 interrupted, per `backend.md`'s `LimitPolicy` docs); when it does, its
@@ -144,6 +183,15 @@ no sink emits no latency sample, even if a sink is installed before it finishes:
 the start reading it would need was never taken. With no sink installed, a
 dispatch costs no clock read. Tracing is decided separately, at `beginSpan`.
 
+`executeWaitMs` needs a reading at admission as well. Both backends take it
+only when a metric sink is installed at admission (`dispatchExecute` after the
+in-flight slot is reserved, `LocalBackend::executeInto`), so a call admitted
+with no sink emits no wait sample. `LocalBackend` emits one only when a sink is
+installed at both readings, since it reads the clock at the start only for a
+sink. The wait covers the post to the model's strand and the time spent queued
+behind the instance's earlier actions at its action gate; it ends before
+`beginSpan`.
+
 ## Compile-time switch
 
 CMake option `MORPH_ENABLE_OBSERVABILITY` (default `ON`). With it `OFF` the
@@ -158,7 +206,7 @@ With the macro defined:
 - `detail::emitMetric`, `detail::beginSpan` and `detail::endSpan` are empty
   inline functions, and `metricsEnabled()` is the constant `false`. The process-wide
   state (`detail::ObserveState`, `detail::observeState()`) does not exist.
-- `LocalBackend` takes no clock reading in `admitLocal`/`finishLocal` and keeps
+- `LocalBackend` takes no clock reading in `executeInto`/`admitLocal`/`finishLocal` and keeps
   no in-flight counter or its two atomic updates per call: the counter exists
   only to feed `executeInFlight`.
 - `setMetricSink`, `setTraceSink` and `ScopedObserveOverride` are templates
@@ -271,7 +319,14 @@ an emit is still one relaxed load.
 
 ### `Metric`
 
-`enum class Metric : std::uint8_t` — see [Metrics](#metrics) for the ten enumerators.
+`enum class Metric : std::uint8_t` — see [Metrics](#metrics) for the thirteen enumerators.
+
+### `RefusalReason` / `refusalReasonName`
+
+| Symbol | Signature | Notes |
+|---|---|---|
+| `RefusalReason` | `enum class RefusalReason : std::uint8_t` | The closed set of `executeRefused` reasons; see [Refusals](#refusals). |
+| `refusalReasonName` | `[[nodiscard]] constexpr std::string_view refusalReasonName(RefusalReason) noexcept` | The `reason` tag value: the enumerator's name. Present when observability is compiled out. |
 
 ### `MetricEvent`
 
@@ -320,6 +375,7 @@ See [backend.md](backend.md)'s `RemoteServer` API reference table.
 | `detail::emitMetric` | `void emitMetric(Metric, double, std::span<const std::pair<std::string_view, std::string_view>> tags = {})` | Framework-internal emit entry point; no-op (one atomic load) if no sink installed. |
 | `detail::beginSpan` | `[[nodiscard]] SpanId beginSpan(std::string_view, std::string_view, std::string_view)` | Framework-internal; returns `0` if tracing disabled. |
 | `detail::endSpan` | `void endSpan(SpanId, bool)` | Framework-internal; no-op if `id == 0` or tracing disabled. |
+| `detail::emitRefusal` | `void emitRefusal(RefusalReason)` | Framework-internal; emits `executeRefused` tagged `reason`. One relaxed load with no sink installed. |
 | `offline::detail::reconnectOutcomeName` (`offline/reconnect_coordinator.hpp`) | `constexpr std::string_view reconnectOutcomeName(ReconnectOutcome) noexcept` | Maps a `ReconnectOutcome` to the `reconnectOutcome` metric's `"outcome"` tag value. |
 
 ## Design decisions
@@ -353,10 +409,15 @@ See [backend.md](backend.md)'s `RemoteServer` API reference table.
 - **Does not change dispatch semantics or the wire.** The hooks wrap existing
   call sites; there are no new envelope fields and no behavior change when
   unconfigured.
-- **`executeLatencyMs`/`executeErrors` (and, on `LocalBackend`,
+- **`executeLatencyMs`/`executeErrors`/`executeWaitMs` (and, on `LocalBackend`,
   `executeInFlight`) are scoped to the strand-posted dispatch.** A fast-fail
   before the strand task is posted (unknown model id, failed authorization, a
-  `LimitPolicy` rejection) emits none of them — see [Call sites](#call-sites).
+  `LimitPolicy` rejection) emits none of them; it emits `executeRefused` — see
+  [Refusals](#refusals).
+- **`fanOutRecipients` counts addressed connections, not delivered events.** A
+  connection held back behind its backlog, or with no writer, is counted;
+  its outbox decides what it is sent. A connection whose re-authorisation
+  dropped every topic it was due gets only a `resync` and is not counted.
 
 ## Cross-references
 

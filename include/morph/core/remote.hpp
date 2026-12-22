@@ -1008,6 +1008,7 @@ private:
         // Recipients sent the same topics share one merged body and its one encoded event; a recipient sent other
         // topics, or a record without its keys, has a body of its own.
         std::map<FanOutShare, std::shared_ptr<detail::SharedChanges>> bodies;
+        std::size_t recipients = 0;
         for (auto& [cid, share] : shares) {
             bool const dropped =
                 reauthorise(cid, share, changes.records, topics, caller, callerPrincipal, authentications);
@@ -1017,6 +1018,7 @@ private:
                     body->second = sharedBody(body->first, changes.records, topics);
                 }
                 queueChanges(cid, body->second);
+                ++recipients;
             }
             if (dropped) {
                 // What was queued before the drop goes first, so the resync is
@@ -1025,6 +1027,8 @@ private:
                 sendResync(cid);
             }
         }
+        ::morph::observe::detail::emitMetric(::morph::observe::Metric::fanOutRecipients,
+                                             static_cast<double>(recipients));
     }
 
 public:
@@ -2830,6 +2834,9 @@ private:
         // through unchanged, so a client can still tear its models down cleanly
         // during the drain window.
         if ((env.kind == "register" || env.kind == "execute" || env.kind == "attach") && _shuttingDown) {
+            if (env.kind == "execute") {
+                ::morph::observe::detail::emitRefusal(::morph::observe::RefusalReason::shuttingDown);
+            }
             reply(::morph::wire::encode(::morph::wire::makeErr("server shutting down", env.callId)));
             return;
         }
@@ -3101,20 +3108,41 @@ private:
         }
     }
 
+    // Admits an execute (`admitExecute`) and posts it to its model's strand.
+    // Every refusal is counted once (`Metric::executeRefused`), before its
+    // reply: a gate's refusal with that gate's reason, and a throw out of
+    // admission as `admissionFailed`.
+    void dispatchExecute(::morph::wire::Envelope env, std::function<void(std::string)> reply, ConnectionId cid,
+                         std::optional<::morph::session::RunOrigin> origin = std::nullopt) {
+        bool refused = false;
+        try {
+            admitExecute(std::move(env), reply, cid, std::move(origin), refused);
+        } catch (...) {
+            // A check that refused and then had its reply throw is already counted.
+            if (!refused) {
+                ::morph::observe::detail::emitRefusal(::morph::observe::RefusalReason::admissionFailed);
+            }
+            throw;
+        }
+    }
+
     // Admission: one ordered gate sequence — limits, authorize, authenticate,
     // lookup, per-instance authorize, payload completeness, in-flight
     // reservation — whose *order* is the security contract itself (see
     // docs/spec/security.md), so it is deliberately not broken up. On the
-    // server strand; the admitted run is posted to the model's strand.
+    // server strand; the admitted run is posted to the model's strand. Sets
+    // `refused` when a gate refuses the call.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity)
-    void dispatchExecute(::morph::wire::Envelope env, std::function<void(std::string)> reply, ConnectionId cid,
-                         std::optional<::morph::session::RunOrigin> origin = std::nullopt) {
+    void admitExecute(::morph::wire::Envelope env, std::function<void(std::string)>& reply, ConnectionId cid,
+                      std::optional<::morph::session::RunOrigin> origin, bool& refused) {
         // The admission phase only, on the server strand: the run itself is
         // posted to the model's strand and zoned there, in startRemote.
         MORPH_ZONE("RemoteServer::dispatchExecute");
         MORPH_ZONE_TEXT(env.session.requestId);
         noteOwner("RemoteServer::admitExecute");
-        auto reject = [&env, &reply](std::string_view message) {
+        auto reject = [&env, &reply, &refused](::morph::observe::RefusalReason reason, std::string_view message) {
+            refused = true;
+            ::morph::observe::detail::emitRefusal(reason);
             reply(::morph::wire::encode(::morph::wire::makeErr(std::string{message}, env.callId)));
         };
         // Authenticated and authorized together, once, on entry: one look at
@@ -3130,11 +3158,11 @@ private:
         // Exact, not advisory: the count is this strand's own state, so nothing
         // can be admitted between this check and the increment below.
         if (limits.maxInFlightExecutes != 0 && _inFlight >= limits.maxInFlightExecutes) {
-            reject("server busy");
+            reject(::morph::observe::RefusalReason::busy, "server busy");
             return;
         }
         if (!admission.allowed) {
-            reject(::morph::wire::kUnauthorizedMessage);
+            reject(::morph::observe::RefusalReason::unauthorized, ::morph::wire::kUnauthorizedMessage);
             return;
         }
         // Make the identity authoritative: the principal verified on entry
@@ -3153,7 +3181,7 @@ private:
             // Answered in this task's turn: the server strand runs no handler,
             // so a lookup of a model that is gone never waits on a model that
             // is busy.
-            reject("model not found");
+            reject(::morph::observe::RefusalReason::modelNotFound, "model not found");
             return;
         }
         std::shared_ptr<::morph::model::detail::IModelHolder> holder = inst->holder;
@@ -3164,7 +3192,7 @@ private:
         // env.session carries the verified principal (stamped just above), so an
         // ownership authorizer compares the recorded owner against it.
         if (!_authorizer->authorizeInstance(env.session, env.modelType, env.actionType, mid.v, inst->owner)) {
-            reject(::morph::wire::kUnauthorizedMessage);
+            reject(::morph::observe::RefusalReason::unauthorized, ::morph::wire::kUnauthorizedMessage);
             return;
         }
         // Action-evolution policy gate (opt-in; see `PayloadCompleteness`).
@@ -3176,7 +3204,7 @@ private:
             const std::string missing = missingRequiredFields(env.modelType, env.actionType, env.body);
             if (!missing.empty()) {
                 const std::string message = "payload missing required field(s): " + missing;
-                reject(message);
+                reject(::morph::observe::RefusalReason::payloadIncomplete, message);
                 return;
             }
         }
@@ -3187,6 +3215,13 @@ private:
         _inFlight += 1;
         ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeInFlight,
                                              static_cast<double>(_inFlight));
+        // The admission instant, for `executeWaitMs`: read only when a sink is
+        // installed now, as nothing else uses it.
+        bool const waitTimed = ::morph::observe::metricsEnabled();
+        std::chrono::steady_clock::time_point admitted;
+        if (waitTimed) {
+            admitted = std::chrono::steady_clock::now();
+        }
         // The stop source a Task handler's token comes from. Requested by the
         // timeout alongside its reply, so a Task handler still suspended when
         // the caller is answered unwinds and leaves the action gate rather than
@@ -3269,6 +3304,8 @@ private:
         run.cid = cid;
         run.origin = std::move(origin);
         run.sharedKey = inst->sharedKey;
+        run.admitted = admitted;
+        run.waitTimed = waitTimed;
         // Posted in this strand's order, which is the order `handle()` was
         // called in; the model's strand runs its tasks in the order they were
         // posted. That is the whole of per-model execute ordering.
@@ -3343,6 +3380,10 @@ private:
         /// The instance's directory key at admission; empty for a private instance.
         std::optional<detail::DirectoryKey> sharedKey;
         std::chrono::steady_clock::time_point start;
+        /// When admission reserved its in-flight slot; read only when `waitTimed`.
+        std::chrono::steady_clock::time_point admitted;
+        /// Whether a metric sink was installed at admission, so `admitted` holds a reading.
+        bool waitTimed = false;
         ::morph::observe::SpanId spanId{};
 
         /// Answers the call with @p msg unless the timeout already has. The
@@ -3374,6 +3415,13 @@ private:
     /// docs/spec/core/registry.md.
     static void admitRemote(RemoteRun& run) {
         run.start = std::chrono::steady_clock::now();
+        if (run.waitTimed) {
+            std::array<std::pair<std::string_view, std::string_view>, 2> const tags{
+                {{"modelType", run.env.modelType}, {"actionType", run.env.actionType}}};
+            ::morph::observe::detail::emitMetric(
+                ::morph::observe::Metric::executeWaitMs,
+                std::chrono::duration<double, std::milli>(run.start - run.admitted).count(), tags);
+        }
         run.spanId =
             ::morph::observe::detail::beginSpan(run.env.session.requestId, run.env.modelType, run.env.actionType);
     }

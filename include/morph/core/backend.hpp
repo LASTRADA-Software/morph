@@ -1406,6 +1406,7 @@ public:
             hydration = inst->hydration;
         }
         if (!holder) {
+            ::morph::observe::detail::emitRefusal(::morph::observe::RefusalReason::modelNotFound);
             sink->settleException(
                 std::make_exception_ptr(std::runtime_error("model not found: id=" + std::to_string(mid.v))));
             return;
@@ -1436,6 +1437,11 @@ public:
         run.admittedEpoch = admittedEpoch;
         run.mid = mid;
 #ifndef MORPH_OBSERVABILITY_DISABLED
+        // The admission instant, for `executeWaitMs`, read only when a sink is installed now.
+        run.waitTimed = ::morph::observe::metricsEnabled();
+        if (run.waitTimed) {
+            run.admitted = std::chrono::steady_clock::now();
+        }
         auto const inFlightAfterInc = run.shared->inFlight.fetch_add(1, std::memory_order_relaxed) + 1;
         ::morph::observe::detail::emitMetric(::morph::observe::Metric::executeInFlight,
                                              static_cast<double>(inFlightAfterInc));
@@ -1713,10 +1719,13 @@ private:
         std::uint64_t admittedEpoch = 0;
         ::morph::exec::detail::ModelId mid{};
         // Stamped by `admitLocal` only when a metric sink was installed then;
-        // `timed` says whether `start` holds a reading.
+        // `timed` says whether `start` holds a reading. `admitted` is stamped
+        // by `executeInto` on the same terms, and `waitTimed` says so.
 #ifndef MORPH_OBSERVABILITY_DISABLED
         std::chrono::steady_clock::time_point start;
+        std::chrono::steady_clock::time_point admitted;
         bool timed = false;
+        bool waitTimed = false;
 #endif
         ::morph::observe::SpanId spanId{};
     };
@@ -1732,6 +1741,15 @@ private:
         run.timed = ::morph::observe::metricsEnabled();
         if (run.timed) {
             run.start = std::chrono::steady_clock::now();
+            // Both readings are needed for a wait sample, so a run admitted with
+            // no sink installed has none.
+            if (run.waitTimed) {
+                std::array<std::pair<std::string_view, std::string_view>, 2> const tags{
+                    {{"modelType", run.modelTypeId}, {"actionType", run.actionTypeId}}};
+                ::morph::observe::detail::emitMetric(
+                    ::morph::observe::Metric::executeWaitMs,
+                    std::chrono::duration<double, std::milli>(run.start - run.admitted).count(), tags);
+            }
         }
 #endif
         run.spanId = ::morph::observe::detail::beginSpan(run.session.requestId, run.modelTypeId, run.actionTypeId);

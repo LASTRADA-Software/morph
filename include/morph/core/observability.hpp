@@ -47,7 +47,61 @@ enum class Metric : std::uint8_t {
     /// @brief Counter: an envelope handed to `RemoteServer::post` dropped
     ///        because it exceeds `wire::kMaxEnvelopeBytes`.
     eventOversize,
+    /// @brief Counter, tagged `reason` (a `RefusalReason`): an execute refused
+    ///        before it was posted to its model's strand.
+    executeRefused,
+    /// @brief One admitted execute's wait in milliseconds, from admission to
+    ///        the moment it holds its instance's action gate.
+    executeWaitMs,
+    /// @brief How many connections one fan-out of changes is addressed to,
+    ///        after their watches are re-authorised; `0` when none is.
+    fanOutRecipients,
 };
+
+/// @brief Why an execute was refused before it reached its model's strand: the
+///        `reason` tag of `Metric::executeRefused`.
+///
+/// A closed set. A refusal that is none of these is not counted as the nearest
+/// one; adding a reason adds an enumerator here and a name in `refusalReasonName`.
+enum class RefusalReason : std::uint8_t {
+    /// @brief The server has begun shutting down (`err "server shutting down"`).
+    shuttingDown,
+    /// @brief `LimitPolicy::maxInFlightExecutes` was reached (`err "server busy"`).
+    busy,
+    /// @brief The authorizer refused the action type or the instance (`err "unauthorized"`).
+    unauthorized,
+    /// @brief No live model has the execute's id (`err "model not found"`).
+    modelNotFound,
+    /// @brief `PayloadCompleteness::RequireDeclaredFields` found a required field
+    ///        missing from the body.
+    payloadIncomplete,
+    /// @brief Admission threw, for example out of an authorizer hook; the reply
+    ///        is the `err` the exception becomes.
+    admissionFailed,
+};
+
+/// @brief The `reason` tag value of @p reason, the enumerator's own name.
+/// @param reason A refusal reason.
+/// @return Its name, such as `"busy"`; `"?"` only for a value outside the enum.
+[[nodiscard]] constexpr std::string_view refusalReasonName(RefusalReason reason) noexcept {
+    switch (reason) {
+        case RefusalReason::shuttingDown:
+            return "shuttingDown";
+        case RefusalReason::busy:
+            return "busy";
+        case RefusalReason::unauthorized:
+            return "unauthorized";
+        case RefusalReason::modelNotFound:
+            return "modelNotFound";
+        case RefusalReason::payloadIncomplete:
+            return "payloadIncomplete";
+        case RefusalReason::admissionFailed:
+            return "admissionFailed";
+        default:
+            // Reached only by a value cast from outside the enum; every enumerator has its case above.
+            return "?";
+    }
+}
 
 /// @brief One metric observation delivered to the installed `MetricSink`.
 struct MetricEvent {
@@ -300,11 +354,28 @@ inline void endSpan(SpanId id, bool ok) {
     }
 }
 
+/// @brief Counts one refused execute: `Metric::executeRefused`, tagged with @p reason.
+///
+/// Only the reason is a tag. A refused call's model and action type are the
+/// client's claim, not yet checked against anything registered, so as tags
+/// they would let a client create a new series per request.
+/// @param reason Why the execute was refused.
+inline void emitRefusal(RefusalReason reason) {
+    if (!observeState().metrics.enabled()) {
+        return;
+    }
+    std::array<std::pair<std::string_view, std::string_view>, 1> const tags{{{"reason", refusalReasonName(reason)}}};
+    emitMetric(Metric::executeRefused, 1.0, tags);
+}
+
 }  // namespace detail
 
 #else  // MORPH_OBSERVABILITY_DISABLED
 
 namespace detail {
+
+/// @brief Compiled out: observability is disabled for this build.
+inline void emitRefusal(RefusalReason /*reason*/) noexcept {}
 
 /// @brief Compiled out: observability is disabled for this build, so nothing is
 ///        emitted and nothing is evaluated at the call site beyond its arguments.

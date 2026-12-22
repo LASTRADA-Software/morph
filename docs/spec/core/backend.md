@@ -659,7 +659,9 @@ external reference is dropped.
 | `attach`, `assign`, `instances` | see [shared_instances.md](shared_instances.md#wire-requests) | `ok` (with `modelId`, or the key list in `body`), or `err` | The shared-instance requests: re-point a binding, file a live instance under a key, list a type's live keys. `attach` and `assign` are gated by `authorizeRegister`, `instances` by `authorize(session, typeId, {})`. |
 
 **Execute flow.** Admission runs on the server strand (`dispatchExecute`), the
-action on the model's strand. Admission, in order:
+action on the model's strand. Each refusal below, and a throw out of admission,
+is counted once by the `executeRefused` metric with its reason, before the reply
+([observability.md](observability.md#refusals)). Admission, in order:
 
 0. **Verify and compare, before anything can refuse.** The server calls
    `_authorizer->admit(env.session, env.modelType, env.actionType)` once, on
