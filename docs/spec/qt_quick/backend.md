@@ -303,7 +303,9 @@ cells by column index at the table's column widths — fixed units, the widest o
 for content (as the terminal backend sizes it), each plus `table.cellPaddingX` a side so the padding never takes room
 from the content, and for stretch its content plus a share of the rest (the contract's four steps over its natural, least
 and floor widths, each with the padding a side and the header's at least 8 units, as an empty content column's; `shrink`
-lowers the floor to the 8 units alone) — so a hidden cell keeps its column and the cells after it stay under their headers. A cell is
+lowers the floor to the 8 units alone; `MorphTable.qml` measures them and the `MorphColumnFit` singleton solves the steps
+with `ui::stretchWidths` in whole steps of 1/64 px, Qt's text unit, each measure rounded up to a step and the room
+down) — so a hidden cell keeps its column and the cells after it stay under their headers. A cell is
 its column's width less `table.cellPaddingX` a side, except one whose `fillsAcross` is false (a badge, a check box, a
 button), which is its implicit width at the column's start, centre or end, by the column's `align`. A cell that
 declares `textAlign` (`MorphText`, `MorphTextInput`) is given the column's `align` as `Qt.AlignLeft`,
@@ -311,7 +313,7 @@ declares `textAlign` (`MorphText`, `MorphTextInput`) is given the column's `alig
 mirrors; an `end` column's cells also set `tabularFigures`, drawing digits at one width (`tnum`) so numbers line up.
 The header's label takes the column's alignment. Every cell keeps its implicit height, up to the tallest, and sits at
 the row's top, centre or bottom by the column's `valign`; `Stretch` gives it the row's height. The header and the rows sit in a horizontal `Flickable` (`hflick`) as wide as the
-columns: while they are wider than the table by 1 px or more it scrolls sideways, clips and shows a horizontal `MorphScrollBar` (a smaller excess is rounding: the stretch columns sum to the width that is left exactly, the last one not floored taking what the others leave, and the table's form of the layout's "a smaller shortfall is rounding" keeps it from scrolling); a table whose columns are wider than it by less scrolls not at all;
+columns: while they are wider than the table by 1 px or more it scrolls sideways, clips and shows a horizontal `MorphScrollBar` (a smaller excess is rounding: the stretch columns sum to the width that is left exactly, the last one taking the part of a step the room has over, and the table's form of the layout's "a smaller shortfall is rounding" keeps it from scrolling); a table whose columns are wider than it by less scrolls not at all;
 otherwise it takes no drag or wheel event, and it never takes a vertical one. The rows' own vertical `Flickable`
 (`flick`) is, virtualized, what the header leaves of the table's height, and otherwise its rows' height. A content or stretch column's width is cached per column rather than recomputed
 by rescanning every row on every change (`columnCache`; a stretch column also keeps its least width in `leastCache`,
