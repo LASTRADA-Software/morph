@@ -27,6 +27,7 @@
 #include "../core/changes.hpp"
 #include "../core/effects.hpp"
 #include "../core/logger.hpp"
+#include "../core/model_facts.hpp"
 #include "../core/model_key.hpp"
 #include "../core/registry.hpp"
 #include "../detail/fixed_string.hpp"
@@ -70,13 +71,15 @@ public:
     using std::logic_error::logic_error;
 };
 
-/// @brief Catalog facts of a model type that its C++ type does not show. Specialise it for a model whose shared
-///        singleton is equivalent to a private instance.
+/// @brief Catalog facts of a model type that its C++ type does not show.
+///
+/// `stateless` defaults to the core fact, `morph::model::ModelFacts<Model>::stateless`, so a model that specialises
+/// the core fact is stateless here too. Specialising this one instead tells the catalog alone.
 /// @tparam Model The model type.
 template <typename Model>
 struct ModelFacts {
     /// @brief Whether a shared singleton is equivalent to a private instance.
-    static constexpr bool stateless = false;
+    static constexpr bool stateless = ::morph::model::ModelFacts<Model>::stateless;
 };
 
 /// @brief Catalog facts of an action that its C++ type does not show. Specialise it for an action whose reply rows

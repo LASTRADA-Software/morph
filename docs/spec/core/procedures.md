@@ -533,7 +533,7 @@ handler's ([journal.md, "LogEntry"](../journal/journal.md#logentry--one-recorded
 | `payload`, `schema`, `principal`, `timestampMs`, `originKind`, `originText` | As for any action |
 | `result` | The result, on success; empty otherwise |
 | `outcome`, `error` | By the phase table |
-| `touched` | The instances the last attempt acquired, in the order they were first acquired: `"<modelType>/<primary>"` for a shared instance, `"<modelType>"` for a temporary. Empty for an ordinary action, and for a procedure refused before `fn` ran. |
+| `touched` | The instances the last attempt acquired, in the order the procedure first named them (argument order, not gate order): `"<modelType>/<primary>"` for a shared instance, `"<modelType>"` for a temporary. Empty for an ordinary action, and for a procedure refused before `fn` ran. |
 | `commit` | Empty for an ordinary action and for a procedure that succeeded or threw in `Preparing`; `"unknown"` for a throw in `Committing`; `"committed"` for a throw in `Committed` |
 
 `touched` and `commit` are optional, defaulted fields: a line without them reads
@@ -615,10 +615,12 @@ and whether the procedure has **ended**.
   `std::logic_error`.
 - **A lease** ends when the attempt ends, on every exit: return, throw, stop,
   teardown. The order at the end of an attempt is: the reload hooks (after a
-  throw at or after the commit point), the release of every lease, each on its
-  instance's strand so the next queued action starts, the hydration settle of
-  every instance the context created, the release of every directory reference
-  the context took, and the destruction of the temporaries. The journal entry,
+  throw at or after the commit point), the hydration settle of every instance
+  the context created, the release of every lease, each on its instance's
+  strand so the next queued action starts, the release of every directory
+  reference the context took, and the destruction of the temporaries. The
+  settle comes before the lease's release so that no action and no attacher
+  meets a created instance whose outcome is known but not yet recorded. The journal entry,
   the derivation of changes and the reply follow, once the last attempt has
   ended, from the host's own execution site.
 - **A context-created instance** holds one directory reference from the
@@ -798,7 +800,7 @@ Each names the rule it holds and the mutation it must be seen failing on.
 | Rule | Test | Mutation it fails on |
 |---|---|---|
 | Within one `acquire`, gates are taken in ascending gate-key order | A procedure names `B` before `A` while a Task handler holds `A`: while the procedure waits for `A` it holds nothing, so an action on `B` runs | Gates taken in argument order |
-| Two procedures naming the same two instances in opposite order both finish | Each runs concurrently from its own handler; both complete, on `LocalBackend` and over `RemoteServer` | Gates taken in argument order |
+| Two procedures naming the same two instances in opposite order both finish | Each runs concurrently from its own handler; both complete, on `LocalBackend` and over `RemoteServer` | Gates taken in argument order and every gate waited for (argument order alone is caught by the row above: the try below a held gate turns it into retried conflicts) |
 | No other action observes an instance between two calls | An action on a held instance is queued while the procedure is between calls; it reads the state after the procedure's last call | A call that enters the gate (the lease not honoured) |
 | A watching client reads the new state without the model reloading | A second connection watching the instance is told, refetches, and reads the applied state; the model's load counter is unchanged | `changesInstanceOf` reporting nothing |
 | An injected commit failure leaves memory and store unchanged | `fn` throws before the store commits: the store's rows, each instance's state and the number series are as before; no change event; the next action on each instance runs | Leases not released on a throw |

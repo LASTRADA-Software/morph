@@ -151,6 +151,17 @@ struct LogEntry {
 
     /// @brief The words that led to this execution, when `originKind` is set. Empty otherwise.
     std::string originText;
+
+    /// @brief The instances a procedure acquired, in the order it first acquired them: `"<modelType>/<primary>"` for
+    ///        a shared instance, `"<modelType>"` for a temporary. Empty for an ordinary action.
+    ///
+    /// An older line has no such key and reads as empty. See `docs/spec/core/procedures.md`, "Journal".
+    std::vector<std::string> touched;
+
+    /// @brief Where a procedure that threw stood relative to its commit point: `"unknown"` for a throw while it
+    ///        committed, `"committed"` for a throw after. Empty for an ordinary action and for a procedure that
+    ///        succeeded or threw before its commit point.
+    std::string commit;
 };
 
 /// @brief Thrown by `toJson`/`fromJson` when `LogEntry` (de)serialisation fails.

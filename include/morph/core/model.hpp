@@ -162,6 +162,16 @@ concept ModelIdentityAttachable = requires(M& model, std::string key) {
     { model.attachIdentity(key) } -> std::same_as<void>;
 };
 
+/// @brief Concept satisfied by model types that expose `void decorateLogEntry(journal::LogEntry&)`.
+///
+/// For a framework model whose journal entry carries what only the model knows: `morph::procedure::Procedures`
+/// fills a procedure's `touched` and `commit` fields this way. Called by `IModelHolder::recordIfAttached` on the
+/// instance's strand, just before the entry is appended.
+template <typename M>
+concept LogEntryDecorating = requires(M& model, ::morph::journal::LogEntry& entry) {
+    { model.decorateLogEntry(entry) } -> std::same_as<void>;
+};
+
 // ── Conditional mixin ─────────────────────────────────────────────────────────
 
 /// @brief Empty base when `M` does not declare `onBackendChanged()`.
@@ -341,10 +351,18 @@ struct IModelHolder {
         }
         entry.timestampMs =
             std::chrono::duration_cast<std::chrono::milliseconds>(_wallClock.now().time_since_epoch()).count();
+        onRecording(entry);
         _actionLog->append(std::move(entry));
     }
 
 protected:
+    /// @brief Lets the wrapped model add what only it knows to @p entry before it is appended.
+    ///
+    /// `ModelHolder<Model>` forwards to `Model::decorateLogEntry` when the model declares it
+    /// (`LogEntryDecorating<Model>`); this default does nothing.
+    /// @param entry The entry about to be appended.
+    virtual void onRecording(::morph::journal::LogEntry& entry) { (void)entry; }
+
     /// @brief Forwards @p log/@p contextKey to the wrapped model's own
     ///        `attachActionLog`, if it declares one.
     ///
@@ -430,6 +448,16 @@ protected:
     void onIdentityAttached(const std::string& primaryKey) override {
         if constexpr (ModelIdentityAttachable<Model>) {
             model.attachIdentity(primaryKey);
+        }
+    }
+
+    /// @brief Forwards to `Model::decorateLogEntry(entry)` iff `Model` declared one matching
+    ///        `LogEntryDecorating`; no-op otherwise.
+    void onRecording(::morph::journal::LogEntry& entry) override {
+        if constexpr (LogEntryDecorating<Model>) {
+            model.decorateLogEntry(entry);
+        } else {
+            (void)entry;
         }
     }
 };

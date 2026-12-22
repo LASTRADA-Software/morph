@@ -50,6 +50,7 @@
 #include "logger.hpp"
 #include "observability.hpp"
 #include "owner_strand.hpp"
+#include "procedure_types.hpp"
 #include "profiler.hpp"
 #include "timeout_scheduler.hpp"
 #include "wire.hpp"
@@ -357,6 +358,9 @@ struct ServerConfig {
     ///        refused by the constructor.
     std::vector<std::shared_ptr<IEnvelopeService>> services;
 
+    /// @brief The options of the procedures that run on this server. Validated by the constructor.
+    ::morph::procedure::ProcedureOptions procedures{};
+
     /// @brief How long a connection's changes are merged before they are sent
     ///        as one `changes` event.
     ///
@@ -509,8 +513,8 @@ public:
     ///                   @p dispatcher: destroy it after the worker pool has
     ///                   drained.
     /// @throws std::invalid_argument if `config.minProtocolVersion` exceeds
-    ///         `config.maxProtocolVersion`, or `config.services` holds a null
-    ///         entry.
+    ///         `config.maxProtocolVersion`, `config.services` holds a null
+    ///         entry, or `config.procedures.validate()` refuses the procedure options.
     /// @throws morph::model::EffectsRegistrationError if the process's record
     ///         and effects declarations are invalid: the server reads them
     ///         here, so such a server is never constructed.
@@ -542,8 +546,8 @@ public:
     ///                   @p dispatcher: destroy it after the worker pool has
     ///                   drained.
     /// @throws std::invalid_argument if `config.minProtocolVersion` exceeds
-    ///         `config.maxProtocolVersion`, or `config.services` holds a null
-    ///         entry.
+    ///         `config.maxProtocolVersion`, `config.services` holds a null
+    ///         entry, or `config.procedures.validate()` refuses the procedure options.
     /// @throws morph::model::EffectsRegistrationError if the process's record
     ///         and effects declarations are invalid: the server reads them
     ///         here, so such a server is never constructed.
@@ -1210,6 +1214,7 @@ private:
         if (std::ranges::find(config.services, nullptr) != config.services.end()) {
             throw std::invalid_argument("ServerConfig: services must not hold a null entry");
         }
+        config.procedures.validate();
         return config;
     }
 
@@ -2399,6 +2404,101 @@ private:
         }
     }
 
+    /// @brief The server's side of the procedures that run on it. Directory work is posted to the server strand,
+    ///        holding the server; a server that is gone answers an attach `OperationCancelled` and drops a release.
+    class ProcedureHost final : public ::morph::procedure::detail::IProcedureHost {
+    public:
+        /// @param server  The server, held weakly: a procedure's state does not keep it.
+        /// @param strands Its model strands.
+        /// @param timeout Its acquire timeout.
+        ProcedureHost(std::weak_ptr<RemoteServer> server, std::shared_ptr<::morph::exec::detail::ModelStrands> strands,
+                      std::chrono::milliseconds timeout)
+            : _server{std::move(server)}, _strands{std::move(strands)}, _timeout{timeout} {}
+
+        void attachShared(std::string typeId, std::string primary, Factory factory, Attached done) override {
+            static_cast<void>(factory);
+            auto const self = _server.lock();
+            if (!self) {
+                done({}, std::make_exception_ptr(::core::async::OperationCancelled{}));
+                return;
+            }
+            self->_strand.postTask(
+                [self, typeId = std::move(typeId), primary = std::move(primary), done = std::move(done)] {
+                    ::morph::procedure::detail::SharedRef ref;
+                    std::exception_ptr error;
+                    try {
+                        ref = self->attachForProcedure(typeId, primary);
+                    } catch (...) {
+                        error = std::current_exception();
+                    }
+                    done(std::move(ref), error);
+                });
+        }
+
+        void releaseShared(::morph::exec::detail::ModelId mid) override {
+            if (auto const self = _server.lock()) {
+                self->_strand.postTask([self, mid] { self->releaseInstance(mid); });
+            }
+        }
+
+        [[nodiscard]] std::shared_ptr<::morph::exec::detail::ModelStrands> strands() const override {
+            return _strands;
+        }
+
+        [[nodiscard]] std::shared_ptr<::morph::async::detail::TimeoutScheduler> timeouts() override {
+            return _timeouts.get();
+        }
+
+        [[nodiscard]] std::chrono::milliseconds acquireTimeout() const override { return _timeout; }
+
+    private:
+        std::weak_ptr<RemoteServer> _server;
+        std::shared_ptr<::morph::exec::detail::ModelStrands> _strands;
+        std::chrono::milliseconds _timeout;
+        ::morph::procedure::detail::LazyTimeouts _timeouts;
+    };
+
+    /// @brief The procedures' host, made by the first Task handler that starts. On a model strand.
+    /// @return The host.
+    [[nodiscard]] std::shared_ptr<::morph::procedure::detail::IProcedureHost> procedureHost() {
+        std::call_once(_procedureHostOnce, [this] {
+            _procedureHost =
+                std::make_shared<ProcedureHost>(weak_from_this(), _strands, _config.procedures.acquireTimeout);
+        });
+        return _procedureHost;
+    }
+
+    /// @brief A procedure's acquire of one shared instance: attaches to the live instance filed under
+    ///        `(typeId, primary)`, or creates and files one, as an `attach` envelope that misses does. On the server
+    ///        strand.
+    /// @param typeId  The model's type id.
+    /// @param primary The key.
+    /// @return The reference, with the hydration state when this call created the instance.
+    /// @throws morph::procedure::ProcedureLimitError if creating it would exceed `LimitPolicy::maxLiveModels`.
+    ::morph::procedure::detail::SharedRef attachForProcedure(std::string const& typeId, std::string const& primary) {
+        detail::DirectoryKey dirKey{typeId, primary};
+        if (auto const attached = _instances.attach(dirKey)) {
+            return {.mid = *attached, .holder = _instances.find(*attached)->holder, .created = nullptr};
+        }
+        std::shared_ptr<::morph::model::detail::IModelHolder> holder = _registry.create(typeId, primary);
+        if (_config.logProvider) {
+            if (auto log = _config.logProvider(typeId, primary)) {
+                holder->attachActionLog(std::move(log), primary);
+            }
+        }
+        // Checked again: the construction and the log provider are host code that may have filed this key.
+        if (auto const attached = _instances.attach(dirKey)) {
+            return {.mid = *attached, .holder = _instances.find(*attached)->holder, .created = nullptr};
+        }
+        LimitPolicy const& limits = _config.limits;
+        if (limits.maxLiveModels != 0 && _instances.size() >= limits.maxLiveModels) {
+            throw ::morph::procedure::ProcedureLimitError{"too many models"};
+        }
+        ::morph::exec::detail::ModelId const fresh{nextOpaqueId()};
+        _instances.insertShared(fresh, holder, std::move(dirKey));
+        return {.mid = fresh, .holder = std::move(holder), .created = _instances.find(fresh)->hydration};
+    }
+
     /// @brief Releases one reference to @p mid, destroying it at zero. On the server strand.
     ///
     /// A private instance carries no attachments and is erased outright. A
@@ -3518,6 +3618,8 @@ private:
             ::morph::session::detail::ScopedContext const scoped{run->env.session};
             ::morph::session::detail::ScopedOrigin const originScope{run->origin ? &*run->origin : nullptr};
             ::morph::table::TableRuntimeScope const tableScope{run->self->_tableRuntime};
+            auto const host = run->self->procedureHost();
+            ::morph::procedure::detail::HostScope const hostScope{host};
             auto const& strands = run->self->_strands;
             executor =
                 std::make_shared<::morph::exec::detail::TaskResumer>(strands, run->mid, run->env.session, run->origin);
@@ -3638,6 +3740,10 @@ private:
     // What a table's action reads during a dispatch: `tableWork`, or the worker pool, the view cache, and the owner of
     // a `resolve`'s completion. Fixed at construction.
     ::morph::table::TableRuntime const _tableRuntime;
+    // Made by the first Task handler that starts: it needs the server's own weak reference, which the constructor
+    // cannot take.
+    std::once_flag _procedureHostOnce;
+    std::shared_ptr<ProcedureHost> _procedureHost;
     // Turns a count into the reference a redacted error reply carries: unique per server, and not guessable from
     // another reference. Fixed at construction; `permute` reads it from any thread.
     detail::OpaqueIdGenerator const _errorReferences;

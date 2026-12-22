@@ -27,8 +27,10 @@
 #include "completion.hpp"
 #include "detail/instance_directory.hpp"
 #include "detail/owner_affinity.hpp"
+#include "detail/procedure_host.hpp"
 #include "model.hpp"
 #include "observability.hpp"
+#include "procedure_types.hpp"
 #include "profiler.hpp"
 #include "registry.hpp"
 #include "strand.hpp"
@@ -1115,6 +1117,127 @@ private:
     std::shared_ptr<void> _alive = std::make_shared<int>(0);
 };
 
+namespace detail {
+
+/// @brief `LocalBackend`'s side of the procedures that run on it.
+///
+/// The backend's directory belongs to its owner, so `attachShared` and `releaseShared` post their directory work to
+/// the owner, where the backend's own functions do it. The backend binds itself when it learns its owner and unbinds
+/// in its destructor; an attach that reaches the owner after that is answered `OperationCancelled`, a release is
+/// dropped with the directory.
+class LocalProcedureHost final : public ::morph::procedure::detail::IProcedureHost,
+                                 public std::enable_shared_from_this<LocalProcedureHost> {
+public:
+    /// @brief Takes a reference on the owner: `(typeId, primary, factory)`.
+    using Attach =
+        std::function<::morph::procedure::detail::SharedRef(std::string const&, std::string const&, Factory)>;
+    /// @brief Gives a reference back on the owner.
+    using Release = std::function<void(::morph::exec::detail::ModelId)>;
+
+    /// @param strands The backend's strands.
+    explicit LocalProcedureHost(std::shared_ptr<::morph::exec::detail::ModelStrands> strands)
+        : _strands{std::move(strands)} {}
+
+    /// @brief Names the owner the directory work is posted to, and the backend's two directory operations.
+    /// @param owner   The backend's owner; borrowed until `unbind`.
+    /// @param attach  Takes a reference.
+    /// @param release Gives one back.
+    void bind(::morph::exec::IExecutor& owner, Attach attach, Release release) {
+        std::scoped_lock const lock{_mtx};
+        _owner = &owner;
+        _attach = std::move(attach);
+        _release = std::move(release);
+    }
+
+    /// @brief Forgets the backend and its owner. From the backend's destructor.
+    void unbind() {
+        std::scoped_lock const lock{_mtx};
+        _owner = nullptr;
+        _attach = nullptr;
+        _release = nullptr;
+    }
+
+    /// @brief Sets the options later acquires use.
+    /// @param options Validated options.
+    void setOptions(::morph::procedure::ProcedureOptions options) {
+        std::scoped_lock const lock{_mtx};
+        _options = options;
+    }
+
+    void attachShared(std::string typeId, std::string primary, Factory factory, Attached done) override {
+        ::morph::exec::IExecutor* owner = nullptr;
+        {
+            std::scoped_lock const lock{_mtx};
+            owner = _owner;
+        }
+        if (owner == nullptr) {
+            done({}, std::make_exception_ptr(std::logic_error{
+                         "procedure: a LocalBackend acquires a keyed instance on its owner, and this one has none "
+                         "until it is installed in a Bridge"}));
+            return;
+        }
+        owner->post([self = shared_from_this(), typeId = std::move(typeId), primary = std::move(primary),
+                     factory = std::move(factory), done = std::move(done)]() mutable {
+            Attach attach;
+            {
+                std::scoped_lock const lock{self->_mtx};
+                attach = self->_attach;
+            }
+            if (!attach) {
+                done({}, std::make_exception_ptr(::core::async::OperationCancelled{}));
+                return;
+            }
+            ::morph::procedure::detail::SharedRef ref;
+            std::exception_ptr error;
+            try {
+                ref = attach(typeId, primary, std::move(factory));
+            } catch (...) {
+                error = std::current_exception();
+            }
+            done(std::move(ref), error);
+        });
+    }
+
+    void releaseShared(::morph::exec::detail::ModelId mid) override {
+        std::scoped_lock const lock{_mtx};
+        if (_owner == nullptr) {
+            return;
+        }
+        _owner->post([self = shared_from_this(), mid] {
+            Release release;
+            {
+                std::scoped_lock const inner{self->_mtx};
+                release = self->_release;
+            }
+            if (release) {
+                release(mid);
+            }
+        });
+    }
+
+    [[nodiscard]] std::shared_ptr<::morph::exec::detail::ModelStrands> strands() const override { return _strands; }
+
+    [[nodiscard]] std::shared_ptr<::morph::async::detail::TimeoutScheduler> timeouts() override {
+        return _timeouts.get();
+    }
+
+    [[nodiscard]] std::chrono::milliseconds acquireTimeout() const override {
+        std::scoped_lock const lock{_mtx};
+        return _options.acquireTimeout;
+    }
+
+private:
+    std::shared_ptr<::morph::exec::detail::ModelStrands> _strands;
+    ::morph::procedure::detail::LazyTimeouts _timeouts;
+    mutable std::mutex _mtx;
+    ::morph::exec::IExecutor* _owner = nullptr;
+    Attach _attach;
+    Release _release;
+    ::morph::procedure::ProcedureOptions _options;
+};
+
+}  // namespace detail
+
 /// @brief In-process backend that executes model actions on a thread pool strand.
 ///
 /// Each model instance gets its own strand so actions are serialised per-model
@@ -1135,7 +1258,8 @@ public:
     ///                   `docs/spec/concurrency_and_lifetimes.md`, "Destruction
     ///                   ordering").
     explicit LocalBackend(::morph::exec::IExecutor& workerPool MORPH_LIFETIMEBOUND)
-        : _strands{std::make_shared<::morph::exec::detail::ModelStrands>(workerPool)} {}
+        : _strands{std::make_shared<::morph::exec::detail::ModelStrands>(workerPool)},
+          _procedures{std::make_shared<detail::LocalProcedureHost>(_strands)} {}
 
     /// @brief Stops the Task handlers still running, lets the strands drain,
     ///        seals them, drains them again, and only then closes them
@@ -1171,6 +1295,7 @@ public:
     /// nothing, since nothing else could run the strands.
     ~LocalBackend() override {
         note("LocalBackend::~LocalBackend");
+        _procedures->unbind();
         auto runs = std::exchange(_taskRuns, {});
         _strands->teardown([&runs] {
             for (auto const& weak : runs) {
@@ -1267,7 +1392,24 @@ public:
 
     /// @brief Records the owner every verb below is called from.
     /// @param owner The caller's owner.
-    void setOwner(const ::morph::exec::detail::OwnerAffinity& owner) override { _affinity.emplace(owner); }
+    void setOwner(const ::morph::exec::detail::OwnerAffinity& owner) override {
+        _affinity.emplace(owner);
+        _procedures->bind(
+            owner.owner(),
+            [this](std::string const& typeId, std::string const& primary,
+                   detail::LocalProcedureHost::Factory factory) {
+                return attachForProcedure(typeId, primary, std::move(factory));
+            },
+            [this](::morph::exec::detail::ModelId mid) { deregisterModel(mid); });
+    }
+
+    /// @brief Sets the options the procedures that run on this backend use.
+    /// @param options The options; validated first.
+    /// @throws std::invalid_argument if `options.validate()` refuses them; the previous options stay.
+    void setProcedureOptions(::morph::procedure::ProcedureOptions options) {
+        options.validate();
+        _procedures->setOptions(options);
+    }
 
     /// @brief Enters an already-live, still-anonymous instance into the
     ///        directory under @p primary.
@@ -1461,6 +1603,7 @@ public:
             if (!run.stopSource) {
                 run.stopSource = std::make_shared<::core::async::StopSource>();
             }
+            run.procedures = _procedures;
             auto shared = std::make_shared<LocalRun>(std::move(run));
             rememberTaskRun(shared);
             _strands->post(mid,
@@ -1570,6 +1713,26 @@ private:
             deregisterModel(request.current);
         }
         return next;
+    }
+
+    /// @brief A procedure's acquire of one shared instance: attaches to the live instance filed under
+    ///        `(typeId, primary)`, or creates and files one. On the owner.
+    /// @param typeId  The model's type id.
+    /// @param primary The key.
+    /// @param factory Makes the instance.
+    /// @return The reference, with the hydration state when this call created the instance.
+    ::morph::procedure::detail::SharedRef attachForProcedure(
+        std::string const& typeId, std::string const& primary,
+        std::function<std::unique_ptr<::morph::model::detail::IModelHolder>()> factory) {
+        ::morph::observe::detail::emitMetric(::morph::observe::Metric::registerCount, 1.0);
+        detail::DirectoryKey dirKey{typeId, primary};
+        if (auto const attached = _instances.attach(dirKey)) {
+            return {.mid = *attached, .holder = _instances.find(*attached)->holder, .created = nullptr};
+        }
+        auto [mid, holder] = createHolder(std::move(factory));
+        journalUnder(*holder, primary);
+        _instances.insertShared(mid, holder, std::move(dirKey));
+        return {.mid = mid, .holder = std::move(holder), .created = _instances.find(mid)->hydration};
     }
 
     /// @brief Attaches the default action log to @p holder under @p contextKey, the key a server's
@@ -1715,6 +1878,8 @@ private:
         std::shared_ptr<detail::HydrationState> hydration;
         // Null for an ordinary run; set for a Task run only.
         std::shared_ptr<::morph::exec::detail::ModelStrands> strands;
+        // The procedures' host a Task run starts under; null for an ordinary run.
+        std::shared_ptr<::morph::procedure::detail::IProcedureHost> procedures;
         std::shared_ptr<RunShared> shared;
         std::uint64_t admittedEpoch = 0;
         ::morph::exec::detail::ModelId mid{};
@@ -1811,6 +1976,7 @@ private:
             executor = std::make_shared<::morph::exec::detail::TaskResumer>(run->strands, run->mid, run->session);
             run->strands->enroll(run->mid, executor);
             auto token = run->stopSource->get_token();
+            ::morph::procedure::detail::HostScope const hostScope{run->procedures};
             run->localOpAsync(*run->holder, run->action, executor, std::move(token),
                               [run, resumer = executor.get()](std::shared_ptr<void> value, std::exception_ptr error) {
                                   run->strands->withdraw(run->mid, resumer);
@@ -1933,6 +2099,9 @@ private:
     std::shared_ptr<std::function<void(::morph::wire::EventBody)>> _eventHandler;
     ::morph::exec::IExecutor* _eventExec = nullptr;
     std::size_t _taskRunsCompactAt = kPendingCompactFloor;
+    // What the procedures that run here acquire through. Shared with their runs, which may outlive the backend; it
+    // forgets the backend in the destructor.
+    std::shared_ptr<detail::LocalProcedureHost> _procedures;
 };
 
 }  // namespace morph::backend
