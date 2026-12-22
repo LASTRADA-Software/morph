@@ -31,6 +31,8 @@ using morph::examples::testing::SmokeReport;
 
 namespace {
 
+std::vector<std::string> const kScreens{std::string{gallery::kHomeScreen}, std::string{gallery::kFieldsScreen}};
+
 // QGuiApplication keeps a reference to the count, so both live as long as the process.
 int& argCount() {
     static int count = 1;
@@ -56,7 +58,7 @@ void show(SmokeReport const& report) {
 TEST_CASE("gallery render smoke: local mode, every screen, offscreen", "[gallery][render-smoke]") {
     morph::client::LocalSource source{gallery::localApp(), morph::client::LocalSetup{}};
     SmokeReport const report = runRenderSmoke(argCount(), argValues(), source);
-    CHECK(report.mounted == std::vector<std::string>{std::string{gallery::kHomeScreen}});
+    CHECK(report.mounted == kScreens);
     // Just before the verdict: unscoped messages attach to the next assertion, so earlier they would ride on one
     // that passes and never be shown.
     show(report);
@@ -83,7 +85,7 @@ TEST_CASE("gallery render smoke: remote mode, against a server, offscreen", "[ga
     REQUIRE(socket.listen());
     morph::client::RemoteSource source{"ws://127.0.0.1:" + std::to_string(static_cast<unsigned>(socket.port()))};
     SmokeReport const report = runRenderSmoke(argCount(), argValues(), source);
-    CHECK(report.mounted == std::vector<std::string>{std::string{gallery::kHomeScreen}});
+    CHECK(report.mounted == kScreens);
     // Just before the verdict: unscoped messages attach to the next assertion, so earlier they would ride on one
     // that passes and never be shown.
     show(report);
@@ -113,7 +115,7 @@ TEST_CASE("render smoke: a Qt warning during the run is a failure", "[gallery][r
     warned.setUp = [](morph::client::LocalSetup const& /*setup*/) { qWarning("planted warning"); };
     morph::client::LocalSource source{warned, morph::client::LocalSetup{}};
     SmokeReport const report = runRenderSmoke(argCount(), argValues(), source);
-    CHECK(report.mounted == std::vector<std::string>{std::string{gallery::kHomeScreen}});
+    CHECK(report.mounted == kScreens);
     CHECK(std::ranges::find(report.failures, std::string{"Qt: planted warning"}) != report.failures.end());
     CHECK_FALSE(report.clean());
 }

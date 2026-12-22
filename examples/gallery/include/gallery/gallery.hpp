@@ -12,9 +12,11 @@
 #include <string_view>
 #include <vector>
 
+#include "gallery/form_fields.hpp"
+
 /// @file
-/// The gallery: one screen that uses every node kind the interpreter lowers, served by a small application, as a
-/// visual check for renderer authors (spec 1 §8).
+/// The gallery: one screen that uses every node kind the interpreter lowers and one whose form has every field kind
+/// the forms engine draws, served by a small application, as a visual check for renderer authors.
 
 namespace gallery {
 
@@ -72,6 +74,11 @@ struct GalleryModel {
     /// @param action The confirmation.
     /// @return Whether it is kept.
     [[nodiscard]] bool execute(ConfirmFact const& action) const;
+
+    /// @brief Takes the form-fields form and keeps nothing.
+    /// @param action The fields.
+    /// @return What the screen shows once the form is sent.
+    [[nodiscard]] std::string execute(SubmitFields const& action) const;
 };
 
 /// @brief The facts as the forms engine's collection: `ListFacts`' rows as a table.
@@ -92,10 +99,13 @@ using FactWizard = ::morph::flows::Wizard<
 /// @brief The application's id, as `ui-hello` names it.
 inline constexpr std::string_view kApplicationId = "gallery";
 
-/// @brief The screen's id.
+/// @brief The id of the screen with every node kind.
 inline constexpr std::string_view kHomeScreen = "gallery.home";
 
-/// @brief The application's bundle: the gallery screen, registered and validated.
+/// @brief The id of the screen with every form field kind.
+inline constexpr std::string_view kFieldsScreen = "gallery.fields";
+
+/// @brief The application's bundle: the gallery's screens, registered and validated.
 /// @return The bundle, or the refusal.
 [[nodiscard]] std::expected<std::shared_ptr<morph::ui::ServedBundle const>, morph::ui::Refusal> bundle();
 
