@@ -619,16 +619,40 @@ std::expected<GenericPage, TableError> readGenericPage(std::string_view json, Ta
                            " cells under " + std::to_string(kinds.size()) + " columns");
         }
     }
-    // A window looks a row's levels up by binary search and places a keyed row by its index, so both lists are
-    // checked against the rows here rather than trusted by every reader after.
-    auto const rowCount = static_cast<std::int64_t>(page.rows.size());
-    std::int64_t previous = -1;
-    for (auto const& unloaded : page.unloadedRows) {
-        if (unloaded.index <= previous || unloaded.index >= rowCount) {
-            return invalid("an unloaded row at " + std::to_string(unloaded.index) + " in a page of " +
-                           std::to_string(rowCount) + " rows, or out of order");
+    // A window looks a row's levels up by binary search and places a keyed row by its index, so the sidecar is
+    // checked against the rows and the description here rather than trusted by every reader after.
+    std::vector<std::string_view> named;
+    named.reserve(description.levels.size() + description.columns.size());
+    named.insert(named.end(), description.levels.begin(), description.levels.end());
+    for (auto const& column : description.columns) {
+        if (!column.info.level.empty()) {
+            named.emplace_back(column.info.level);
         }
-        previous = unloaded.index;
+    }
+    auto const knownLevels = detail::sortedLevels(std::move(named));
+    if (auto problem = detail::partialPageProblem(page.unloadedRows, page.rows.size(), page.awaiting, page.failed,
+                                                  knownLevels, QueryLimits{})) {
+        return invalid(std::move(*problem));
+    }
+    // An unloaded cell is written `null`: a value where the sidecar says there is none is a writer that disagrees
+    // with itself, and a reader would have to pick one of the two.
+    std::vector<std::string_view> columnLevels;
+    columnLevels.reserve(page.columns.size());
+    for (auto const& columnId : page.columns) {
+        auto const found = std::ranges::find(description.columns, columnId,
+                                             [](TableColumn const& column) -> auto const& { return column.info.id; });
+        columnLevels.emplace_back(found->info.level);
+    }
+    for (auto const& unloaded : page.unloadedRows) {
+        auto const& cells = page.rows[static_cast<std::size_t>(unloaded.index)];
+        for (std::size_t column = 0; column < columnLevels.size(); ++column) {
+            if (!columnLevels[column].empty() &&
+                std::ranges::binary_search(unloaded.levels, columnLevels[column], std::less<>{}) &&
+                !std::holds_alternative<std::monostate>(cells[column])) {
+                return invalid("a value in column " + page.columns[column] + " of the unloaded row at " +
+                               std::to_string(unloaded.index));
+            }
+        }
     }
     if (!page.indices.empty() && page.indices.size() != page.rows.size()) {
         return invalid("a page of " + std::to_string(page.indices.size()) + " indices and " +
@@ -794,7 +818,9 @@ detail::WindowReply PageWindow<GenericRow>::replyOf(GenericPage const& page) {
                                .undecided = page.undecided,
                                .awaiting = page.awaiting,
                                .failed = page.failed,
-                               .indices = page.indices};
+                               .indices = page.indices,
+                               // `readGenericPage` checked the sidecar against the description.
+                               .malformed = {}};
 }
 
 void PageWindow<GenericRow>::limitColumns(detail::GenericWindowCells& content) const {
@@ -828,6 +854,26 @@ std::expected<TableDescription, TableError> servedDescription(ServedTable const&
         return std::unexpected(TableError{.code = TableErrorCode::SourceContract,
                                           .column = {},
                                           .message = "a table's `limits.maxSortKeys` is 1 to 32"});
+    }
+    // Every page repeats the names of its unloaded levels, and a reader refuses a table over these bounds, so the
+    // description is refused before any page of it is written.
+    std::vector<std::string_view> named;
+    for (auto const& column : served.description.columns) {
+        if (column.info.level.size() > served.limits.maxTextLength) {
+            return std::unexpected(TableError{
+                .code = TableErrorCode::LimitExceeded,
+                .column = column.info.id,
+                .message = "a level name longer than " + std::to_string(served.limits.maxTextLength) + " bytes"});
+        }
+        if (!column.info.level.empty()) {
+            named.emplace_back(column.info.level);
+        }
+    }
+    if (auto const levels = detail::sortedLevels(std::move(named)); levels.size() > served.limits.maxLevels) {
+        return std::unexpected(TableError{.code = TableErrorCode::LimitExceeded,
+                                          .column = {},
+                                          .message = "a table of " + std::to_string(levels.size()) +
+                                                     " levels, more than " + std::to_string(served.limits.maxLevels)});
     }
     TableDescription description = served.description;
     description.capabilities.maxSortKeys = static_cast<std::uint32_t>(served.limits.maxSortKeys);

@@ -22,6 +22,7 @@
 //  The table registration cases name their own mutations at their ends.
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cmath>
@@ -80,6 +81,13 @@ constexpr auto kInt64Min = std::numeric_limits<std::int64_t>::min();
 TableColumn column(std::string const& id, ColumnKind kind) {
     return TableColumn{
         .info = {.id = id, .kind = kind, .comparator = {}, .format = {}, .level = {}}, .label = id, .group = {}};
+}
+
+// A column whose cells need `level`.
+TableColumn levelColumn(std::string const& id, ColumnKind kind, std::string const& level) {
+    auto out = column(id, kind);
+    out.info.level = level;
+    return out;
 }
 
 TableDescription describedOf(std::vector<TableColumn> columns) {
@@ -335,7 +343,7 @@ TEST_CASE("generic page: a malformed reply is refused and a malformed cell is in
 
 // Mutation: readGenericPage not checking `unloadedRows` and `indices` against the rows (each refused page reads).
 TEST_CASE("generic page: unloaded rows and indices are bounded by the page's rows", "[table][description]") {
-    auto const description = describedOf({column("a", ColumnKind::Integer)});
+    auto const description = describedOf({column("a", ColumnKind::Integer), levelColumn("b", ColumnKind::Text, "r")});
     auto const refused = [&](std::string const& members) {
         auto const read =
             readGenericPage(R"({"columns":["a"],"keys":[1,2],"rows":[[1],[2]],)" + members + "}", description);
@@ -1243,7 +1251,9 @@ TEST_CASE("generic page: unloaded rows, undecided and indices round-trip", "[tab
     page.awaiting = {"stock"};
     page.failed = {"recipe"};
     page.indices = {5, 9};
-    auto const description = describedOf({column("id", ColumnKind::Integer)});
+    auto const description =
+        describedOf({column("id", ColumnKind::Integer), levelColumn("c", ColumnKind::Text, "recipe"),
+                     levelColumn("s", ColumnKind::Text, "stock")});
     auto const back = readGenericPage(toJson(page), description);
     REQUIRE(back.has_value());
     CHECK(back->unloadedRows == page.unloadedRows);
@@ -1277,12 +1287,170 @@ TEST_CASE("generic page: an unloaded cell is null and named per level", "[table]
           std::vector<UnloadedRow>{UnloadedRow{.index = 1, .levels = {"recipe"}, .failed = {}}});  // not "stock"
     auto const json = toJson(page);
     CHECK(json.contains(R"("rows":[[10,"a"],[11,null]])"));
-    auto const back =
-        readGenericPage(json, describedOf({column("id", ColumnKind::Integer), column("r", ColumnKind::Text)}));
+    auto const back = readGenericPage(
+        json, describedOf({column("id", ColumnKind::Integer), levelColumn("r", ColumnKind::Text, "recipe")}));
     REQUIRE(back.has_value());
     REQUIRE(back->rows.size() == 2);
     CHECK(std::holds_alternative<std::monostate>(back->rows[1][1]));
     CHECK(back->unloadedRows == page.unloadedRows);
+}
+
+// Mutations: the reader skipping the base-level check (the `""` page reads, every base column then unloaded);
+// skipping the known-level check; skipping the null check at an unloaded position.
+TEST_CASE("generic page: a malformed sidecar is refused, naming the rule", "[table][description]") {
+    auto const description =
+        describedOf({column("id", ColumnKind::Integer), levelColumn("r", ColumnKind::Text, "recipe"),
+                     levelColumn("s", ColumnKind::Text, "stock")});
+    auto const page = [](std::string const& rows, std::string const& members) {
+        return R"({"columns":["id","r"],"keys":[1,2],"rows":)" + rows + "," + members + "}";
+    };
+    std::string const rows = R"([[1,"a"],[2,null]])";
+    auto const refusal = [&](std::string const& json) {
+        auto const read = readGenericPage(json, description);
+        REQUIRE_FALSE(read.has_value());
+        CHECK(read.error().code == TableErrorCode::InvalidValue);
+        return read.error().message;
+    };
+    CHECK(refusal(page(rows, R"("unloadedRows":[{"index":1,"levels":[]}])")).contains("names no level"));
+    CHECK(refusal(page(rows, R"("unloadedRows":[{"index":1,"levels":["stock","recipe"]}])")).contains("not sorted"));
+    CHECK(refusal(page(rows, R"("unloadedRows":[{"index":1,"levels":["recipe","recipe"]}])")).contains("repeats"));
+    CHECK(refusal(page(rows, R"("unloadedRows":[{"index":1,"levels":[""]}])")).contains("base level"));
+    CHECK(refusal(page(rows, R"("unloadedRows":[{"index":1,"levels":["nope"]}])")).contains("no column has"));
+    CHECK(refusal(page(rows, R"("unloadedRows":[{"index":1,"levels":["recipe"],"failed":["stock"]}])"))
+              .contains("not among its levels"));
+    CHECK(refusal(page(rows, R"("unloadedRows":[{"index":1,"levels":["recipe"],"failed":["recipe","recipe"]}])"))
+              .contains("repeats"));
+    CHECK(refusal(page(rows, R"("awaiting":["stock","recipe"])")).contains("not sorted"));
+    CHECK(refusal(page(rows, R"("awaiting":[""])")).contains("base level"));
+    CHECK(refusal(page(rows, R"("failed":["nope"])")).contains("no column has"));
+    CHECK(refusal(page(rows, R"("awaiting":["recipe"],"failed":["recipe"])")).contains("both awaits and failed"));
+    CHECK(refusal(page(R"([[1,"a"],[2,"b"]])", R"("unloadedRows":[{"index":1,"levels":["recipe"]}])"))
+              .contains("a value in column r"));
+
+    // Every rule kept: a value in a column of a level the row has loaded is a value.
+    auto const kept = readGenericPage(page(R"([[1,"a"],[2,"b"]])", R"("unloadedRows":[{"index":1,"levels":["stock"],)"
+                                                                   R"("failed":["stock"]}],"awaiting":["recipe"],)"
+                                                                   R"("failed":["stock"])"),
+                                      description);
+    REQUIRE(kept.has_value());
+    CHECK(kept->rows[1][1] == Cell{std::string{"b"}});
+}
+
+// Mutation: the bounds checked by neither the reader nor servedDescription (the 33-level and 257-byte cases read).
+TEST_CASE("generic page: the levels of a table are bounded", "[table][description]") {
+    auto const withLevels = [](std::size_t count, std::size_t nameBytes) {
+        std::vector<TableColumn> columns{column("id", ColumnKind::Integer)};
+        for (std::size_t at = 0; at < count; ++at) {
+            auto name = std::format("{:03}", at);
+            name.resize(std::max(name.size(), nameBytes), 'x');
+            columns.push_back(levelColumn("c" + std::to_string(at), ColumnKind::Text, name));
+        }
+        return describedOf(std::move(columns));
+    };
+    std::string const json = R"({"columns":["id"],"keys":[1],"rows":[[1]]})";
+    CHECK(readGenericPage(json, withLevels(32, 0)).has_value());
+    auto const many = readGenericPage(json, withLevels(33, 0));
+    REQUIRE_FALSE(many.has_value());
+    CHECK(many.error().message.contains("more than 32"));
+    CHECK(readGenericPage(json, withLevels(1, 256)).has_value());
+    auto const long_ = readGenericPage(json, withLevels(1, 257));
+    REQUIRE_FALSE(long_.has_value());
+    CHECK(long_.error().message.contains("longer than 256"));
+
+    auto const served = [&](std::size_t count, std::size_t nameBytes) {
+        ServedTable table;
+        table.description = withLevels(count, nameBytes);
+        return servedDescription(table);
+    };
+    CHECK(served(32, 256).has_value());
+    auto const tooMany = served(33, 0);
+    REQUIRE_FALSE(tooMany.has_value());
+    CHECK(tooMany.error().code == TableErrorCode::LimitExceeded);
+    auto const tooLong = served(1, 257);
+    REQUIRE_FALSE(tooLong.has_value());
+    CHECK(tooLong.error().code == TableErrorCode::LimitExceeded);
+    CHECK(tooLong.error().column == "c0");
+}
+
+// Mutation: the reader refusing a shape the writer produces (a level loaded in one row and not another, two
+// levels on one row, a failed level), which fails the read; or reading a value at an unloaded position.
+TEST_CASE("generic page: every sidecar shape the writer produces reads back and writes the same bytes",
+          "[table][description]") {
+    using tabletest::levelCol;
+    auto const source =
+        tabletest::makeSource({tabletest::col("id", ColumnKind::Integer), levelCol("r", ColumnKind::Text, "recipe"),
+                               levelCol("s", ColumnKind::Text, "stock")},
+                              {{Cell{std::int64_t{1}}, Cell{std::string{"a"}}, Cell{std::string{"x"}}},
+                               {Cell{std::int64_t{2}}, Cell{Unloaded{}}, Cell{std::string{"y"}}},
+                               {Cell{std::int64_t{3}}, Cell{std::string{"c"}}, Cell{Unloaded{}}},
+                               {Cell{std::int64_t{4}}, Cell{Unloaded{}}, Cell{Unloaded{}}}});
+    auto rows = pageOf(4, 4);
+    rows.awaiting = {"stock"};
+    rows.failed = {"recipe"};
+    std::vector<std::string> const all{"id", "r", "s"};
+    auto page = writeGenericPage(rows, *source, all);
+    REQUIRE(page.unloadedRows.size() == 3);
+    page.unloadedRows[2].failed = {"recipe"};
+    auto const json = toJson(page);
+    auto const description =
+        describedOf({column("id", ColumnKind::Integer), levelColumn("r", ColumnKind::Text, "recipe"),
+                     levelColumn("s", ColumnKind::Text, "stock")});
+    auto const back = readGenericPage(json, description);
+    REQUIRE(back.has_value());
+    CHECK(toJson(*back) == json);
+    CHECK(back->unloadedRows == page.unloadedRows);
+    for (std::size_t row = 0; row < back->rows.size(); ++row) {
+        for (std::size_t at = 1; at < all.size(); ++at) {
+            bool const unloaded = std::ranges::any_of(back->unloadedRows, [&](UnloadedRow const& entry) {
+                return std::cmp_equal(entry.index, row) &&
+                       std::ranges::contains(entry.levels, at == 1 ? std::string{"recipe"} : std::string{"stock"});
+            });
+            INFO("row " << row << ", column " << all[at]);
+            CHECK(std::holds_alternative<std::monostate>(back->rows[row][at]) == unloaded);
+        }
+    }
+}
+
+namespace {
+
+// A typed row with one level, as a server's `typed<Row>` table declares it.
+struct LeveledRow {
+    std::int64_t id = 0;
+    static constexpr std::array<ColumnLevel, 1> columnLevels() noexcept { return {{{"recipe", "recipe"}}}; }
+};
+
+}  // namespace
+
+// Mutation: the typed window storing a reply without checking its sidecar (the `stock` reply is held).
+TEST_CASE("window: a typed reply with a malformed sidecar is refused, against the row's levels", "[table][window]") {
+    PageWindow<LeveledRow> window{10, 8};
+    auto const fetches = window.visible(0, 5);
+    REQUIRE_FALSE(fetches.empty());
+    Page<LeveledRow> bad{.rows = std::vector<LeveledRow>(10), .total = 10, .offset = 0};
+    bad.unloadedRows = {{.index = 2, .levels = {"stock"}, .failed = {}}};
+    CHECK(window.accept(fetches[0], std::move(bad)));
+    REQUIRE(window.error().has_value());
+    CHECK(window.error()->code == TableErrorCode::InvalidValue);
+    CHECK(window.error()->message.contains("no column has"));
+    CHECK(window.row(0) == nullptr);
+
+    auto const again = window.visible(0, 5);
+    REQUIRE_FALSE(again.empty());
+    Page<LeveledRow> good{.rows = std::vector<LeveledRow>(10), .total = 10, .offset = 0};
+    good.unloadedRows = {{.index = 2, .levels = {"recipe"}, .failed = {}}};
+    CHECK(window.accept(again[0], std::move(good)));
+    CHECK_FALSE(window.error().has_value());
+    REQUIRE(window.row(0) != nullptr);
+    std::vector<std::string> const recipe{"recipe"};
+    CHECK(std::ranges::equal(window.unloadedLevels(2).levels, recipe));
+
+    // A row type that declares no level admits none.
+    PageWindow<int> plain{10, 8};
+    auto const plainFetches = plain.visible(0, 5);
+    Page<int> named{.rows = std::vector<int>(10, 1), .total = 10, .offset = 0};
+    named.unloadedRows = {{.index = 0, .levels = {"recipe"}, .failed = {}}};
+    CHECK(plain.accept(plainFetches[0], std::move(named)));
+    CHECK(plain.error().has_value());
 }
 
 // Mutation: the page writers leaving nothing out (skip_if answering false: an empty failed and indices written).
@@ -1308,7 +1476,7 @@ TEST_CASE("generic page: an empty failed or indices is left out, and read either
         R"({"revision":"r","columns":[],"keys":[5],"rows":[[]],"totalKind":"exact","offset":0,)"
         R"("unloadedRows":[{"index":0,"levels":["recipe"],"failed":[]}],"undecided":0,"awaiting":[],"failed":[],)"
         R"("indices":[]})",
-        describedOf({column("id", ColumnKind::Integer)}));
+        describedOf({column("id", ColumnKind::Integer), levelColumn("c", ColumnKind::Text, "recipe")}));
     REQUIRE(present.has_value());
     CHECK(present->unloadedRows == unloaded);
     CHECK(present->failed.empty());

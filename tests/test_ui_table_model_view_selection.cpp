@@ -206,7 +206,8 @@ std::vector<MenuRow> menuRows() {
 }
 
 // The page answering the latest query with `menuRows()`, each holding the columns the query names, against
-// @p description; the rows of @p unloaded have levels not loaded.
+// @p description; the rows of @p unloaded have levels not loaded, and their cells of those levels are `null`, as a
+// server writes them.
 
 std::string menuPageOf(std::vector<std::string> columns, table::TableDescription const& description,
                        std::vector<table::UnloadedRow> unloaded) {
@@ -225,6 +226,15 @@ std::string menuPageOf(std::vector<std::string> columns, table::TableDescription
             cells.push_back(found == row.end() ? table::Cell{} : found->second);
         }
         page.rows.push_back(std::move(cells));
+    }
+    for (table::UnloadedRow const& row : unloaded) {
+        for (std::size_t at = 0; at < page.columns.size(); ++at) {
+            auto const column = std::ranges::find(description.columns, page.columns.at(at),
+                                                  [](table::TableColumn const& entry) -> auto const& { return entry.info.id; });
+            if (column != description.columns.end() && std::ranges::contains(row.levels, column->info.level)) {
+                page.rows.at(static_cast<std::size_t>(row.index)).at(at) = table::Cell{};
+            }
+        }
     }
     page.unloadedRows = std::move(unloaded);
     return glz::write_json(page).value_or("");

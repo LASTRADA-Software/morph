@@ -1707,13 +1707,20 @@ inline std::string pageJsonRenaming(std::string revision, std::int64_t offset, s
 /// @param columns  The columns the page holds.
 /// @param unloaded The rows with unloaded levels, by index into the page's rows.
 /// @param failed   The levels whose load failed.
+/// @param leveled  The one column of a level, whose cell is `null` in each unloaded row, as a server writes it.
 /// @return The page's JSON.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a page's numbers, in the order a page names them.
 inline std::string pageJsonUnloaded(std::string revision, std::int64_t offset, std::int64_t count, std::int64_t total,
                                     std::vector<std::string> const& columns,
                                     std::vector<table::UnloadedRow> const& unloaded,
-                                    std::vector<std::string> const& failed) {
+                                    std::vector<std::string> const& failed, std::string_view leveled = "c3") {
     table::GenericPage page = pageAt(std::move(revision), offset, count, total, columns);
+    if (auto const found = std::ranges::find(columns, leveled); found != columns.end()) {
+        auto const at = static_cast<std::size_t>(found - columns.begin());
+        for (auto const& row : unloaded) {
+            page.rows.at(static_cast<std::size_t>(row.index)).at(at) = table::Cell{};
+        }
+    }
     page.unloadedRows = unloaded;
     page.failed = failed;
     return glz::write_json(page).value_or("");

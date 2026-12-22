@@ -73,7 +73,7 @@ TEST_CASE("covg window fetch: a level the row has not loaded leaves its cell unl
     auto const rows = h.windowRows("samples", withLevel(samplesDescription(3), "name", "recipe"));
     auto const got = fetched(h, rows, {"id", "name"},
                              R"({"revision":")" + h.described.revision +
-                                 R"(","columns":["id","name"],"keys":[1],"rows":[[1,"x"]],"indices":[0],)"
+                                 R"(","columns":["id","name"],"keys":[1],"rows":[[1,null]],"indices":[0],)"
                                  R"("unloadedRows":[{"index":0,"levels":["recipe"]}],"total":1})");
     REQUIRE(got.has_value());
     REQUIRE(got->has_value());

@@ -285,6 +285,9 @@ struct QueryLimits {
     std::int64_t maxSelectedRows = 1'000'000;
     /// @brief Entries of `TableQuery::retain`, counted as received, duplicates included.
     std::size_t maxRetained = 10'000;
+    /// @brief Data levels one table's columns name, the base level not counted; a description naming more is
+    ///        refused, and so is a page read against one.
+    std::size_t maxLevels = 32;
 };
 
 /// @brief A digest of a set of row keys: what names a view's membership.
@@ -455,6 +458,24 @@ namespace detail {
 /// @param levels Level names, views into strings that outlive the call.
 /// @return The levels as strings.
 [[nodiscard]] MORPH_API std::vector<std::string> sortedLevels(std::vector<std::string_view> levels);
+
+/// @brief Why a page's members that say what is unloaded break the shapes a writer produces, or nothing.
+///
+/// The closed set: `unloadedRows` indices ascending, without duplicates, each a row of the page; a row's `levels`
+/// not empty, sorted, without duplicates, never the base level, each one of @p knownLevels; its `failed` sorted,
+/// without duplicates and within its `levels`; the page's `awaiting` and `failed` sorted, without duplicates, never
+/// the base level, each known, and sharing no level. @p knownLevels holds at most `limits.maxLevels` names, each at
+/// most `limits.maxTextLength` bytes.
+/// @param unloadedRows The page's `unloadedRows`.
+/// @param rows         The page's row count.
+/// @param awaiting     The page's `awaiting`.
+/// @param failed       The page's `failed`.
+/// @param knownLevels  The levels the table's columns name, in any order.
+/// @param limits       The bounds on the levels.
+/// @return The broken rule, worded for a `TableError` message; nothing when every rule holds.
+[[nodiscard]] MORPH_API std::optional<std::string> partialPageProblem(
+    std::span<UnloadedRow const> unloadedRows, std::size_t rows, std::span<std::string const> awaiting,
+    std::span<std::string const> failed, std::span<std::string const> knownLevels, QueryLimits const& limits);
 
 }  // namespace detail
 
@@ -1614,6 +1635,9 @@ struct WindowReply {
     std::span<std::string const> failed;
     /// @brief The reply's `indices`.
     std::span<std::int64_t const> indices;
+    /// @brief Why the reply's unloaded-level members are malformed (`partialPageProblem`); empty when they are not,
+    ///        or when the reply was already checked where it was decoded.
+    std::string malformed;
 };
 
 /// @brief The rows of one page of a typed window.
@@ -1946,6 +1970,11 @@ protected:
                                            std::to_string(reply.rows) + " rows"};
             return true;
         }
+        if (!reply.malformed.empty()) {
+            invalidate();
+            _error = TableError{.code = TableErrorCode::InvalidValue, .column = {}, .message = reply.malformed};
+            return true;
+        }
         bool const replyEmpty = reply.rows == 0;
         bool stored = false;
         if (kind == WindowFetchKind::Columns) {
@@ -2010,7 +2039,7 @@ protected:
         if (fetch.query != _query || !_keyed) {
             return {};
         }
-        if (reply.keys.size() != reply.rows || reply.indices.size() != reply.rows) {
+        if (reply.keys.size() != reply.rows || reply.indices.size() != reply.rows || !reply.malformed.empty()) {
             invalidate();
             return {};
         }
@@ -2428,7 +2457,22 @@ private:
         return keys;
     }
 
+    /// The levels `Row::columnLevels()` names, sorted, each once: the only levels a reply of this window may name.
+    [[nodiscard]] static std::vector<std::string> declaredLevels() {
+        std::vector<std::string_view> named;
+        if constexpr (detail::HasColumnLevels<Row>) {
+            for (auto const& entry : Row::columnLevels()) {
+                named.push_back(entry.level);
+            }
+        }
+        return detail::sortedLevels(std::move(named));
+    }
+
+    // A typed page is decoded with no description, so its unloaded-level members are checked here, against the
+    // levels the row type declares, by the rules `readGenericPage` applies to a generic page.
     [[nodiscard]] static detail::WindowReply replyOf(Page<Row> const& page, std::vector<RowId> const& keys) {
+        auto problem = detail::partialPageProblem(page.unloadedRows, page.rows.size(), page.awaiting, page.failed,
+                                                  declaredLevels(), QueryLimits{});
         return detail::WindowReply{.keys = keys,
                                    .rows = page.rows.size(),
                                    .unloadedRows = page.unloadedRows,
@@ -2437,7 +2481,8 @@ private:
                                    .undecided = page.undecided,
                                    .awaiting = page.awaiting,
                                    .failed = page.failed,
-                                   .indices = page.indices};
+                                   .indices = page.indices,
+                                   .malformed = std::move(problem).value_or(std::string{})};
     }
 
     RowKey<Row> _key;

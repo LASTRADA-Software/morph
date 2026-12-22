@@ -57,6 +57,7 @@ using morph::ui::testing::RowsFixture;
 using morph::ui::testing::samplesDescription;
 using morph::ui::testing::TestRowsSource;
 using morph::ui::testing::valueToJsonText;
+using morph::ui::testing::withLevel;
 using namespace std::chrono_literals;
 using morph::ui::testing::answerPages;
 using morph::ui::testing::diagnosticsMentioning;
@@ -119,9 +120,11 @@ TEST_CASE("window rows: a scroll that passes sends no fetch until it rests, and 
 
 TEST_CASE("window rows: an awaited order is throttled", "[ui][table]") {
     RowsFixture h;
-    auto const rows = h.windowRows("samples");
+    auto const leveled = withLevel(samplesDescription(3), "name", "recipe");
+    auto const rows = h.windowRows("samples", leveled);
     // One full page and no other, so each refetch is one fetch.
-    std::string const awaited = pageJson(0, 200, 200, h.columns, table::TotalKind::Exact, 0, {"recipe"});
+    std::string const awaited =
+        pageJsonAt(leveled.revision, 0, 200, 200, h.columns, table::TotalKind::Exact, 0, {"recipe"});
     rows->visible(0, 30, h.columns);
     h.replyPage(awaited);  // the order awaits `recipe`
     std::size_t const before = h.dispatcher.count("Table.samples");
@@ -481,8 +484,10 @@ TEST_CASE("window rows: a row that came and a row that went are an insert and a 
 
 TEST_CASE("window rows: a retry held back by the awaited spacing still carries the flag", "[ui][table]") {
     RowsFixture h;
-    auto const rows = h.windowRows("samples");
-    std::string const awaited = pageJson(0, 200, 200, h.columns, table::TotalKind::Exact, 0, {"recipe"});
+    auto const leveled = withLevel(samplesDescription(3), "name", "recipe");
+    auto const rows = h.windowRows("samples", leveled);
+    std::string const awaited =
+        pageJsonAt(leveled.revision, 0, 200, 200, h.columns, table::TotalKind::Exact, 0, {"recipe"});
     rows->visible(0, 30, h.columns);
     h.replyPage(awaited);
     h.change({0});
@@ -593,7 +598,7 @@ TEST_CASE("model table: a literal filter and the element values reach the query 
     TableHarness h;
     auto const screen =
         h.mount(withTableKey(kModelTable, R"("filters":{"columns":{"name":{"include":[{"contains":"a"}]}}})"));
-    replyDescribe(h);
+    replyDescribe(h, withLevel(samplesDescription(3), "c3", "recipe"));
     REQUIRE(h.dispatcher.count("Table.samples") == 1);
     REQUIRE(lastQuery(h).filters.columns.contains("name"));
     CHECK(lastQuery(h).filters.columns.at("name").include.size() == 1);
