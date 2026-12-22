@@ -24,6 +24,7 @@
 #include "../../util/datetime.hpp"
 #include "../backend.hpp"
 #include "../mount.hpp"
+#include "../table_rows.hpp"
 #include "../view.hpp"
 
 /// @file
@@ -3227,6 +3228,71 @@ struct SelectionReport {
     return checks.result();
 }
 
+/// @brief Case: a `TableSource` table of rows `a`, a summary row, `b` and `c`, every row realized, under `Multiple`
+///        selection. A click on `a` selects it; a Ctrl-click and then a click on the summary row change nothing and
+///        report nothing; a Ctrl-click on `b` then adds `b`. A summary row is passive, as a heading row is. Only the
+///        clicks a backend resolves itself are driven: over a source, a range and Ctrl+A go to the host as view rows
+///        (`TableOptions::onSelectRange`), and the mount resolves them.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> clickPassesOverSummary(ConformanceProbe& probe) {
+    constexpr std::int64_t summaryId = 0;
+    auto const source =
+        std::make_shared<ValueRowsSource>(probe.runtime(), std::vector<ValueColumn>{ValueColumn{.id = "name"}},
+                                          [](Value const& row) { return Key{*row.field("id")->asInt()}; });
+    ValueList records;
+    for (auto const& [id, name] :
+         {std::pair<std::int64_t, char const*>{1, "a"}, {summaryId, "total"}, {2, "b"}, {3, "c"}}) {
+        ValueRecord record;
+        record.emplace("id", Value{id});
+        record.emplace("name", Value{std::string{name}});
+        records.emplace_back(std::move(record));
+    }
+    source->assign(records);
+    TableSource mounted;
+    mounted.rows = std::make_shared<EngineRows>(source, ValueRowsSource::recordOf(),
+                                                table::EngineOptions{.owner = &probe.runtime().owner()});
+    mounted.alwaysWindowed = false;
+    mounted.cellView = [](std::size_t, reactive::Signal<Value> const& row) {
+        return ui::text({.text = [&row] {
+            Value const* const name = row.get().field("name");
+            return name != nullptr && name->asString() != nullptr ? *name->asString() : std::string{};
+        }});
+    };
+    mounted.rowView = [](reactive::Signal<Value> const& row) {
+        return TableRowLook{.summary = *row.peek().field("id")->asInt() == summaryId};
+    };
+    std::vector<SelectionReport> reports;
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::table({TableColumn{.id = "name", .label = "Name"}}, std::move(mounted),
+                  TableOptions{.selectionMode = SelectionMode::Multiple,
+                               .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                                   std::ranges::sort(keys);
+                                   reports.push_back({.keys = std::move(keys), .change = change});
+                               }})};
+    probe.settle();
+    Checks checks;
+    probe.clickRow(view.root(), 0, RowClick::Only);
+    probe.settle();
+    checks.text("the rows a click on a selects", "0", rowTexts(probe.selectedRows(view.root())));
+    checks.text("the click's report", "1/replace", lastReport(reports));
+    std::size_t const before = reports.size();
+    probe.clickRow(view.root(), 1, RowClick::Toggle);
+    probe.settle();
+    checks.text("the rows selected after a Ctrl-click on the summary row", "0",
+                rowTexts(probe.selectedRows(view.root())));
+    probe.clickRow(view.root(), 1, RowClick::Only);
+    probe.settle();
+    checks.text("the rows selected after a click on the summary row", "0", rowTexts(probe.selectedRows(view.root())));
+    checks.that(reports.size() == before, "a click or a Ctrl-click on the summary row reported a selection");
+    probe.clickRow(view.root(), 2, RowClick::Toggle);
+    probe.settle();
+    checks.text("the rows selected after a Ctrl-click on b", "0,2", rowTexts(probe.selectedRows(view.root())));
+    checks.text("the Ctrl-click's report on b", "1,2/extend", lastReport(reports));
+    return checks.result();
+}
+
 /// @brief Case: a windowed table of 500 data rows and then a heading, whose row lies far outside the realized window
 ///        and is never realized. Ctrl+A reports every data row in row order, realized or not, and never the heading's
 ///        key: select-all passes over a passive row the backend has not built. Then 500 more data rows go in front,
@@ -5502,7 +5568,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 76> const cases{{
+    static std::array<ConformanceCase, 77> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5617,6 +5683,7 @@ struct MinColumnGridSpec {
          .run = detail::keyboardRangeFromReleasedAnchor},
         {.name = "Shift with an arrow passes over a heading row, also in a windowed table",
          .run = detail::shiftArrowPassesOverHeading},
+        {.name = "a click and a Ctrl-click on a summary row select nothing", .run = detail::clickPassesOverSummary},
     }};
     return cases;
 }

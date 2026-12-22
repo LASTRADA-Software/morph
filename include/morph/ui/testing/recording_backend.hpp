@@ -2495,7 +2495,7 @@ public:
         this->store().at(id()).onChildDestroyed = [this](int childId) {
             _rowKeys.erase(childId);
             _viewRows.erase(childId);
-            _headings.erase(childId);
+            _passiveRows.erase(childId);
             std::erase_if(_loads, [childId](auto const& entry) { return entry.first.first == childId; });
             remark();
         };
@@ -2590,16 +2590,17 @@ public:
             throw std::logic_error{"RecordingBackend: setRowHeading of a widget that is not this table's row"};
         }
         store().set(rowId, "heading", "true");
-        _headings.insert(rowId);
+        _passiveRows.insert(rowId);
         remark();
     }
 
-    /// @brief Whether the current row with @p key is a heading.
+    /// @brief Whether the current row with @p key is passive: a heading or a summary row, which is never marked,
+    ///        selected or activated.
     /// @param key The key.
     /// @return False when no current row has it, or the row is a data row.
-    [[nodiscard]] bool headingKey(Key const& key) const {
+    [[nodiscard]] bool passiveKey(Key const& key) const {
         std::optional<int> const row = rowOf(key);
-        return row.has_value() && _headings.contains(*row);
+        return row.has_value() && _passiveRows.contains(*row);
     }
 
     /// @brief Records the row's property `rowSpans`: `column:rows` pairs joined by commas, a span across columns as
@@ -2631,6 +2632,8 @@ public:
             throw std::logic_error{"RecordingBackend: setRowSummary of a widget that is not this table's row"};
         }
         store().set(rowId, "summary", "true");
+        _passiveRows.insert(rowId);
+        remark();
     }
 
     /// @brief Records the row's property `tone` (`none` for no tone).
@@ -3520,7 +3523,7 @@ public:
                 }
             }
         }
-        std::erase_if(order, [this](Key const& key) { return _passive.contains(key) || headingKey(key); });
+        std::erase_if(order, [this](Key const& key) { return _passive.contains(key) || passiveKey(key); });
         if (order.empty()) {
             return std::nullopt;
         }
@@ -3545,12 +3548,12 @@ public:
         return every ? std::vector<Key>{} : rows;
     }
 
-    /// @brief The keys of the current data rows, in row order: a heading row is not one.
+    /// @brief The keys of the current data rows, in row order: a heading or a summary row is not one.
     /// @return The keys.
     [[nodiscard]] std::vector<Key> rowKeys() const {
         std::vector<Key> keys;
         for (int const child : store().at(id()).children) {
-            if (auto const found = _rowKeys.find(child); found != _rowKeys.end() && !_headings.contains(child)) {
+            if (auto const found = _rowKeys.find(child); found != _rowKeys.end() && !_passiveRows.contains(child)) {
                 keys.push_back(found->second);
             }
         }
@@ -3567,7 +3570,7 @@ public:
         }
         std::vector<Key> keys;
         for (Key const& key : _existingOrder) {
-            if (!_passive.contains(key) && !headingKey(key)) {
+            if (!_passive.contains(key) && !passiveKey(key)) {
                 keys.push_back(key);
             }
         }
@@ -3588,7 +3591,7 @@ public:
             return keys;
         }
         for (Key const& key : _requested.value_or(std::vector<Key>{})) {
-            if ((rowOf(key).has_value() || _existing.contains(key)) && !headingKey(key)) {
+            if ((rowOf(key).has_value() || _existing.contains(key)) && !passiveKey(key)) {
                 keys.push_back(key);
             }
         }
@@ -3608,7 +3611,7 @@ private:
 
     SelectionMode _mode = SelectionMode::None;
     std::vector<bool> _sortable;  // per column, as setColumns gave them
-    std::set<int> _headings;      // the heading rows' ids
+    std::set<int> _passiveRows;   // the heading and summary rows' ids
     std::map<int, Key> _rowKeys;  // row id -> key, as setRowKey told it
     // Every key in the data, realized or not; empty below a windowed table's threshold.
     std::unordered_set<Key> _existing;
@@ -4373,7 +4376,7 @@ public:
         }
         std::unordered_set<Key> seen;
         for (Key const& key : keys) {
-            if (!table->rowOf(key).has_value() || table->headingKey(key) || !seen.insert(key).second) {
+            if (!table->rowOf(key).has_value() || table->passiveKey(key) || !seen.insert(key).second) {
                 throw std::logic_error{"RecordingBackend: selectRows of " + detail::formatKey(key) + where +
                                        ", which has no such row or selects it twice"};
             }
@@ -4405,7 +4408,7 @@ public:
                                    ", which has no such row"};
         }
         // A click on a heading row selects nothing, as a user's does.
-        if (!reachable(record) || !reachable(_store->at(*rowId)) || table->headingKey(key)) {
+        if (!reachable(record) || !reachable(_store->at(*rowId)) || table->passiveKey(key)) {
             return;
         }
         auto [keys, change] = table->clicked(key, click);
@@ -4538,7 +4541,7 @@ public:
         if (!reachable(record) || !reachable(_store->at(*rowId))) {
             return {};
         }
-        if (table->mode() != SelectionMode::None && !table->headingKey(key) &&
+        if (table->mode() != SelectionMode::None && !table->passiveKey(key) &&
             !std::ranges::contains(table->markedKeys(), key)) {
             table->selectByUser({key});
             invoke(record.callbacks.selection, std::vector<Key>{key}, SelectionChange::Replace);
@@ -4996,7 +4999,7 @@ public:
         detail::Record const& record = expectKind(widgetId, "activateRow", {"Table"});
         auto const* const table = dynamic_cast<detail::FakeTable const*>(record.widget);
         std::optional<int> const rowId = table == nullptr ? std::nullopt : table->rowOf(key);
-        if (!rowId.has_value() || table->headingKey(key)) {
+        if (!rowId.has_value() || table->passiveKey(key)) {
             throw std::logic_error{"RecordingBackend: activateRow of " + detail::formatKey(key) + ", which Table#" +
                                    std::to_string(widgetId) + " has no data row for"};
         }
@@ -5386,7 +5389,7 @@ private:
         }
         std::optional<Key> const target = arrow ? table->step(chord.ends_with("Down")) : table->current();
         bool const selects = chord == "Space" || (shifted && table->mode() == SelectionMode::Multiple);
-        if (!selects || !target || table->headingKey(*target)) {
+        if (!selects || !target || table->passiveKey(*target)) {
             return true;
         }
         auto [keys, change] = table->clicked(*target, shifted ? RowClick::Range : RowClick::Toggle);

@@ -2499,6 +2499,67 @@ TEST_CASE("summary: a summary row is drawn as one, outside the rows", "[ui][moun
     CHECK(backend.prop(cells.front(), "text") == "bb");
 }
 
+// Mutation: setRowSummary recording the property alone, so the recording table treats the row as a data row (Ctrl+A
+// selects it, a click selects it, a range covers it).
+TEST_CASE("summary: the recording table never selects a summary row", "[ui][mount][summary]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    auto const source = std::make_shared<ui::ValueRowsSource>(
+        runtime, std::vector<ui::ValueColumn>{ui::ValueColumn{.id = "name"}},
+        [](Value const& row) { return Key{*row.field("id")->asInt()}; }, nullptr);
+    ui::ValueList records;
+    for (auto const& [id, name] : {std::pair{1, "a"}, {0, "total"}, {2, "b"}, {3, "c"}}) {
+        ui::ValueRecord record;
+        record.emplace("id", Value{std::int64_t{id}});
+        record.emplace("name", Value{std::string{name}});
+        records.emplace_back(std::move(record));
+    }
+    source->assign(records);
+    ui::TableSource mounted;
+    mounted.rows = std::make_shared<ui::EngineRows>(source, morph::ui::ValueRowsSource::recordOf(),
+                                                    table::EngineOptions{.owner = &owner});
+    mounted.alwaysWindowed = false;
+    mounted.cellView = [](std::size_t, Signal<Value> const& row) {
+        return ui::text({.text = [&row] { return fieldText(row.get(), "name"); }});
+    };
+    mounted.rowView = [](Signal<Value> const& row) {
+        return ui::TableRowLook{.summary = *row.peek().field("id")->asInt() == 0};
+    };
+    std::vector<std::vector<Key>> reports;
+    ui::TableOptions options;
+    options.selectionMode = ui::SelectionMode::Multiple;
+    options.onSelectionChange = [&reports](std::vector<Key> keys, ui::SelectionChange) {
+        reports.push_back(std::move(keys));
+    };
+    ui::Mounted const view{
+        runtime, backend,
+        ui::table({ui::TableColumn{.id = "name", .label = "Name"}}, std::move(mounted), std::move(options))};
+    while (owner.runAll() > 0) {
+    }
+    int const widget = backend.all("Table").front();
+    REQUIRE(backend.prop(rowWith(backend, widget, "0"), "summary") == "true");
+    auto const settle = [&owner] {
+        while (owner.runAll() > 0) {
+        }
+    };
+    backend.press(widget, "Ctrl+A");
+    settle();
+    CHECK(backend.prop(widget, "selection") == "[1,2,3]");
+    std::size_t const before = reports.size();
+    backend.clickRow(widget, Key{std::int64_t{0}}, ui::RowClick::Toggle);
+    backend.clickRow(widget, Key{std::int64_t{0}}, ui::RowClick::Only);
+    settle();
+    CHECK(backend.prop(widget, "selection") == "[1,2,3]");
+    CHECK(reports.size() == before);
+    backend.clickRow(widget, Key{std::int64_t{1}}, ui::RowClick::Only);
+    backend.clickRow(widget, Key{std::int64_t{3}}, ui::RowClick::Range);
+    settle();
+    REQUIRE_FALSE(reports.empty());
+    CHECK(reports.back() == std::vector<Key>{Key{std::int64_t{1}}, Key{std::int64_t{2}}, Key{std::int64_t{3}}});
+    CHECK_THROWS_AS(backend.activateRow(widget, Key{std::int64_t{0}}), std::logic_error);
+}
+
 // Mutations: the resolve tracking cover in the span's own place only (row 2's span over a covered place is kept); the
 // resolve checking only where a span starts (row 2's wide span over a covered place is kept in the second table).
 TEST_CASE("spans: a span across columns refuses a later span over the cells it covers", "[ui][mount][spans]") {
