@@ -935,7 +935,8 @@ constructor throw `std::invalid_argument`. See
 [wire.md](wire.md#protocol-version-negotiation) for the full negotiation story,
 including how `SimulatedRemoteBackend` (synchronously, over `handleInline`)
 and `QtWebSocketBackend` (as a `Completion` settled by the reply) each expose
-an opt-in `negotiateProtocolVersion`.
+`negotiateProtocolVersion`; the socket transports also send `"hello"` on every
+connect.
 
 ### Serving action schemas
 
@@ -1745,6 +1746,8 @@ in the reply (see wire.md).
 | `initialReconnectDelay` | `500 ms` | Delay before the first reconnect attempt. |
 | `maxReconnectDelay` | `30 s` | Upper bound on the exponential backoff. |
 | `backoffMultiplier` | `2.0` | Multiplier applied to the delay after each failed attempt. |
+| `helloOnConnect` | `true` | Whether to send `"hello"` on every connect, the first included, learning `"cancel"` and `rawBody` from the reply. A refusal is logged, never a failure of the connection. |
+| `rawBody` | `true` | Whether that `"hello"` offers `wire::kCapabilityRawBody`, so bodies go raw once the reply names it. |
 
 The state machine:
 - On **`connected`**: sets `_connected`, resets the backoff delay to
@@ -1798,9 +1801,9 @@ the connect is queued) or reacts to `setConnectHandler`.
 
 <a id="protocol-negotiation"></a>**`negotiateProtocolVersion(replyExec)`** sends
 a `"hello"` and returns a `Completion` the reply settles, classified via
-`wire::interpretHelloReply`. Opt-in: intended to be sent once, after the
-socket connects and before any `bindModel`/`execute`, but nothing enforces that
-ordering and nothing sends it automatically. Rejects with `std::runtime_error`
+`wire::interpretHelloReply`. With `Config::helloOnConnect` on (the default)
+the backend already sends a `"hello"` on every connect, ahead of the calls
+queued for it; this call is for an application that wants the answer. Rejects with `std::runtime_error`
 if the server explicitly rejects the version or the socket is not connected,
 and with `DisconnectedError` if it drops before the reply. See
 [wire.md](wire.md#protocol-version-negotiation). The reply also tells the
@@ -2327,11 +2330,18 @@ Connections already accepted are untouched.
 `execute`, by sending `cancel {cancelCallId}` (see
 [wire.md](wire.md#cancelling-a-call)), so a server-side Task handler stops
 instead of running on for a reply nobody reads. Each sends one only to a
-server that advertised `"cancel"` in its `"hello"` reply, so each sends none
-until the application has called `negotiateProtocolVersion` — opt-in, like
-the handshake itself. Once called, the backend re-sends `"hello"` after every
-reconnect and forgets the capability on every disconnect: a new connection may
-reach a different server.
+server that advertised `"cancel"` in its `"hello"` reply. Each sends
+`"hello"` on every connect (`Config::helloOnConnect`, default on; see
+[wire.md](wire.md#morphs-transports-negotiate-on-every-connect)), and
+`negotiateProtocolVersion` sends one too; with `helloOnConnect` off, nothing
+is learned until that call. The backend forgets the capability on every
+disconnect: a new connection may reach a different server.
+
+The default is on, and it has one cost against an older server, one that does
+not know `"hello"`: that server answers `err "unknown envelope kind: hello"`
+and logs that error on every connect and every reconnect. The backend reads the
+answer as a legacy peer and carries on. A deployment that talks only to such
+servers, and wants their logs quiet, sets `helloOnConnect = false`.
 
 A call is cancelled on the server when:
 
@@ -2770,6 +2780,8 @@ server: each call is a loop task, so the loop serialises them.
 | `initialReconnectDelay` | `std::chrono::milliseconds` | `500 ms` |
 | `maxReconnectDelay` | `std::chrono::milliseconds` | `30 s` |
 | `backoffMultiplier` | `double` | `2.0` |
+| `helloOnConnect` | `bool` | `true` — sends `"hello"` on every connect, learning `"cancel"` and `rawBody` from the reply |
+| `rawBody` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityRawBody`; bodies go raw once the reply names it |
 
 ### `QtWebSocketBackend` (namespace `morph::qt`)
 
@@ -2783,7 +2795,7 @@ server: each call is a loop task, so the loop serialises them.
 | `instances(typeId, cbExec)` | Sends `instances` through the same path; the reply's body is decoded into the key list. Rejects with `"disconnected"` when not connected. |
 | `request(envelope, cbExec)` | `IEnvelopeTransport`: sends the envelope through the same path with the session it carries, held in `_queuedRequests` while not connected; resolves with the reply, `ok` or `err`. `cancelPending` rejects what is pending or held. |
 | `waitForConnected(timeoutMs = 5000)` | Pumps a local `QEventLoop` until connected or timeout; returns `_connected`. Not for a WASM main thread. |
-| `negotiateProtocolVersion(replyExec)` | Opt-in: sends `hello` through the same path and settles the returned `Completion` with `wire::interpretHelloReply`'s classification; records whether the server advertised `"cancel"`, and re-sends `hello` after every reconnect. Rejects on an explicit version rejection, when not connected, or on a drop. |
+| `negotiateProtocolVersion(replyExec)` | Sends `hello` through the same path and settles the returned `Completion` with `wire::interpretHelloReply`'s classification; records whether the server advertised `"cancel"` and `rawBody`, and re-sends `hello` after every reconnect. Rejects on an explicit version rejection, when not connected, or on a drop. `Config::helloOnConnect` already sends one per connect; this call is for an application that wants the answer. |
 | `registerModel(typeId, factory)`, `assignPrimary(...)`, `listInstances(typeId)` | Throw `std::logic_error`: each would have to wait for a reply. `registerModelWithContext` is `IBackend`'s default, which forwards to `registerModel`. |
 | `deregisterModel(mid)` | **Fire-and-forget** — sends only if connected, does not wait for the ack. Carries a non-zero `callId` from the same counter `execute` uses, recorded in `_pendingDeregisters` so `onTextMessage` recognises the reply and drops it. |
 | `execute(mid, call, cbExec)` | Assigns a `callId`, sends `execute`, returns a `Completion`. Immediate `DisconnectedError` if not connected. |
@@ -2835,6 +2847,8 @@ loopback.
 | `connectTimeout` | `std::chrono::milliseconds` | `5 s` |
 | `sendTimeout` | `std::chrono::milliseconds` | `30 s` |
 | `handshakeTimeout` | `std::chrono::milliseconds` | `10 s` |
+| `helloOnConnect` | `bool` | `true` — sends `"hello"` on every connect, learning `"cancel"` and `rawBody` from the reply |
+| `rawBody` | `bool` | `true` — the `"hello"` offers `wire::kCapabilityRawBody`; bodies go raw once the reply names it |
 
 ### `SocketBackend` (namespace `morph::net`)
 
@@ -2853,7 +2867,7 @@ loopback.
 | `execute(mid, call, cbExec)` | Serialises the action on the calling thread and posts the envelope; the loop assigns a `callId`, files the pending record and writes the frame. Returns a `Completion`, already rejected with `DisconnectedError` if not connected; rejected with `DisconnectedError` if the connection refuses the frame, and with `DisconnectedAfterSendError` if the connection drops or the backend closes after the frame was accepted. Callable from any thread; any number may be in flight. |
 | `notifyBackendChanged()` | No-op. |
 | `cancelPending(exc)` | Posted: the loop drains **both** pending tables — the `execute` calls and the `bindModel`/`promoteModel` control calls — and delivers `exc` to each state. Covers every call issued before it. When the server advertised `"cancel"`, sends one for each drained `execute` first. |
-| `negotiateProtocolVersion(replyExec)` | Opt-in: posts a `hello` on the callId-multiplexed path and settles the returned `Completion` with `wire::interpretHelloReply`'s classification; records whether the server advertised `"cancel"`, and re-sends `hello` after every reconnect. Rejects on an explicit version rejection, and with `DisconnectedError` when the socket is down or drops. |
+| `negotiateProtocolVersion(replyExec)` | Posts a `hello` on the callId-multiplexed path and settles the returned `Completion` with `wire::interpretHelloReply`'s classification; records whether the server advertised `"cancel"` and `rawBody`, and re-sends `hello` after every reconnect. Rejects on an explicit version rejection, and with `DisconnectedError` when the socket is down or drops. `Config::helloOnConnect` already sends one per connect; a refusal of that one is logged, never a failure of the connection. |
 | `setReconnectHandler(handler, exec)` | Posted: the loop stores the handler and its executor, and after every *subsequent* connect posts the handler to `exec` — never runs it on the loop. `nullptr` clears. |
 | `setSession(session)` | Posted: the loop stores the session it stamps onto every control envelope it builds afterwards. |
 

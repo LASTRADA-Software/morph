@@ -3403,8 +3403,14 @@ TEST_CASE("qt_event_is_routed_before_reply_matching", "[push][channel]") {
     std::unique_ptr<QWebSocket> peer{fake.nextPendingConnection()};
     REQUIRE(peer != nullptr);
     std::vector<std::string> received;
-    QObject::connect(peer.get(), &QWebSocket::textMessageReceived,
-                     [&](const QString& msg) { received.push_back(msg.toStdString()); });
+    // The hello the backend sends on connect is answered by nobody here, and
+    // is no part of what this case counts.
+    QObject::connect(peer.get(), &QWebSocket::textMessageReceived, [&](const QString& msg) {
+        std::string text = msg.toStdString();
+        if (morph::wire::decode(text).kind != "hello") {
+            received.push_back(std::move(text));
+        }
+    });
 
     PushCountingExec exec;
     PushEventLog log;
@@ -3878,4 +3884,195 @@ TEST_CASE("qt_channel_conformance", "[push][channel]") {
             }};
         body(fixture);
     });
+}
+
+// ── The raw body form ────────────────────────────────────────────────────────
+//
+// The backend offers `rawBody` in the hello it sends on every connect, and
+// writes an execute's body raw only once the server's reply named it too. A
+// fake server records what the backend writes and answers only what a case
+// tells it to.
+
+namespace {
+
+/// A fake server that keeps every connection it accepts and records the text
+/// frames of the latest one. The frames are captured from the moment the
+/// connection is accepted, so the hello a connect sends is never missed.
+struct RawBodyFake {
+    QWebSocketServer server{QStringLiteral("fake"), QWebSocketServer::NonSecureMode};
+    std::vector<std::unique_ptr<QWebSocket>> peers;
+    std::vector<std::string> received;
+
+    RawBodyFake() {
+        REQUIRE(server.listen(QHostAddress::LocalHost, 0));
+        QObject::connect(&server, &QWebSocketServer::newConnection, [this] {
+            while (server.hasPendingConnections()) {
+                peers.emplace_back(server.nextPendingConnection());
+                received.clear();
+                QObject::connect(peers.back().get(), &QWebSocket::textMessageReceived,
+                                 [this](const QString& msg) { received.push_back(msg.toStdString()); });
+            }
+        });
+    }
+
+    [[nodiscard]] QUrl url() const { return QUrl{QString("ws://127.0.0.1:%1").arg(server.serverPort())}; }
+
+    /// The latest connection's frame at @p index, waiting for it.
+    std::string frame(std::size_t index) {
+        pumpUntil([&] { return received.size() > index; }, 200);
+        REQUIRE(received.size() > index);
+        return received.at(index);
+    }
+
+    /// Answers the hello @p helloText with `ok`, listing @p capabilities.
+    void answerHello(std::string const& helloText, std::vector<std::string> capabilities) {
+        auto const hello = morph::wire::decode(helloText);
+        REQUIRE(hello.kind == "hello");
+        morph::wire::ProtocolRange const range{.min = 1, .max = 1, .capabilities = std::move(capabilities)};
+        peers.back()->sendTextMessage(QString::fromStdString(
+            morph::wire::encode(morph::wire::makeOk(hello.callId, glz::write_json(range).value_or(std::string{})))));
+        // Lets the backend read the reply before the case's next call.
+        pumpUntil([] { return false; }, 10);
+    }
+};
+
+constexpr std::string_view kRawEcho = R"("body":{"value":7})";
+constexpr std::string_view kEscapedEcho = R"("body":"{\"value\":7}")";
+
+/// Sends an echo whose body is `{"value":7}`; nothing waits for its reply.
+void sendEcho(morph::qt::QtWebSocketBackend& backend, morph::exec::IExecutor& owner) {
+    morph::backend::detail::ActionCall call;
+    call.modelTypeId = "WsEchoModel";
+    call.actionTypeId = "WsEchoAction";
+    call.serializeAction = [](const void*) { return std::string{R"({"value":7})"}; };
+    call.deserializeResult = [](std::string_view) -> std::shared_ptr<void> { return nullptr; };
+    backend.execute(morph::exec::detail::ModelId{1}, std::move(call), &owner)
+        .then([](const std::shared_ptr<void>&) {})
+        .onError([](const std::exception_ptr&) {});
+}
+
+/// Executes `WsEchoAction{value}` through a bridge over @p backend and returns the result, or -1.
+int echoThrough(std::unique_ptr<morph::qt::QtWebSocketBackend> backend, int value) {
+    morph::qt::QtExecutor qtExec;
+    morph::bridge::Bridge bridge{std::move(backend), qtExec};
+    std::atomic<int> result{-1};
+    morph::bridge::BridgeHandler<WsEchoModel> handler{bridge, &qtExec};
+    handler.execute(WsEchoAction{value})
+        .then([&](int val) { result.store(val); })
+        .onError([](const std::exception_ptr&) {});
+    pumpUntil([&] { return result.load() != -1; }, 300);
+    return result.load();
+}
+
+}  // namespace
+
+TEST_CASE(
+    "QtWebSocketBackend raw body: the hello on connect offers rawBody, and executes go raw once the reply names it",
+    "[qt][ws][protocol][raw-body]") {
+    ensureApp();
+    RawBodyFake fake;
+    morph::exec::MainThreadExecutor owner;
+    morph::qt::QtWebSocketBackend backend{fake.url()};
+    REQUIRE(backend.waitForConnected());
+
+    std::string const helloText = fake.frame(0);
+    auto const hello = morph::wire::decode(helloText);
+    REQUIRE(hello.kind == "hello");
+    CHECK(morph::wire::helloOffers(hello, morph::wire::kCapabilityRawBody));
+
+    // Before the reply, a call goes out escaped.
+    sendEcho(backend, owner);
+    CHECK(fake.frame(1).contains(kEscapedEcho));
+
+    fake.answerHello(helloText, {std::string{morph::wire::kCapabilityRawBody}});
+    sendEcho(backend, owner);
+    CHECK(fake.frame(2).contains(kRawEcho));
+}
+
+TEST_CASE("QtWebSocketBackend raw body: executes stay escaped unless both sides named rawBody",
+          "[qt][ws][protocol][raw-body]") {
+    ensureApp();
+    morph::exec::MainThreadExecutor owner;
+    SECTION("the server's reply does not list it") {
+        RawBodyFake fake;
+        morph::qt::QtWebSocketBackend backend{fake.url()};
+        REQUIRE(backend.waitForConnected());
+        fake.answerHello(fake.frame(0), {std::string{morph::wire::kCapabilityCancel}});
+        sendEcho(backend, owner);
+        CHECK(fake.frame(1).contains(kEscapedEcho));
+    }
+    SECTION("Config::rawBody is off, though the server lists it") {
+        RawBodyFake fake;
+        morph::qt::QtWebSocketBackend backend{fake.url(), morph::qt::QtWebSocketBackendConfig{.rawBody = false}};
+        REQUIRE(backend.waitForConnected());
+        std::string const helloText = fake.frame(0);
+        CHECK_FALSE(morph::wire::helloOffers(morph::wire::decode(helloText), morph::wire::kCapabilityRawBody));
+        fake.answerHello(helloText, {std::string{morph::wire::kCapabilityRawBody}});
+        sendEcho(backend, owner);
+        CHECK(fake.frame(1).contains(kEscapedEcho));
+    }
+}
+
+TEST_CASE("QtWebSocketBackend raw body: a reconnect writes escaped until the new hello reply",
+          "[qt][ws][protocol][raw-body][disconnect]") {
+    ensureApp();
+    RawBodyFake fake;
+    morph::exec::MainThreadExecutor owner;
+    morph::qt::QtWebSocketBackend backend{
+        fake.url(), morph::qt::QtWebSocketBackendConfig{.initialReconnectDelay = std::chrono::milliseconds{20}}};
+    REQUIRE(backend.waitForConnected());
+    fake.answerHello(fake.frame(0), {std::string{morph::wire::kCapabilityRawBody}});
+    sendEcho(backend, owner);
+    REQUIRE(fake.frame(1).contains(kRawEcho));
+
+    fake.peers.back()->close();
+    pumpUntil([&] { return fake.peers.size() == 2U && !fake.received.empty(); }, 300);
+    REQUIRE(fake.peers.size() == 2U);
+    std::string const helloText = fake.frame(0);
+    REQUIRE(morph::wire::decode(helloText).kind == "hello");
+    REQUIRE(backend.waitForConnected());
+
+    sendEcho(backend, owner);
+    CHECK(fake.frame(1).contains(kEscapedEcho));
+    fake.answerHello(helloText, {std::string{morph::wire::kCapabilityRawBody}});
+    sendEcho(backend, owner);
+    CHECK(fake.frame(2).contains(kRawEcho));
+}
+
+TEST_CASE("QtWebSocketBackend raw body: with Config::helloOnConnect off, no hello is sent",
+          "[qt][ws][protocol][raw-body]") {
+    ensureApp();
+    RawBodyFake fake;
+    morph::exec::MainThreadExecutor owner;
+    morph::qt::QtWebSocketBackend backend{fake.url(), morph::qt::QtWebSocketBackendConfig{.helloOnConnect = false}};
+    REQUIRE(backend.waitForConnected());
+    sendEcho(backend, owner);
+    auto const first = morph::wire::decode(fake.frame(0));
+    CHECK(first.kind == "execute");
+    CHECK(fake.frame(0).contains(kEscapedEcho));
+}
+
+TEST_CASE("QtWebSocketBackend raw body: mixed peers answer every call", "[qt][ws][protocol][raw-body]") {
+    ensureApp();
+    struct Pairing {
+        bool client;
+        bool server;
+    };
+    for (Pairing const pairing : {Pairing{.client = false, .server = true}, Pairing{.client = true, .server = false},
+                                  Pairing{.client = true, .server = true}}) {
+        INFO("client rawBody " << pairing.client << ", server rawBody " << pairing.server);
+        morph::exec::ThreadPoolExecutor serverPool{2};
+        morph::backend::ServerConfig config;
+        config.rawBody = pairing.server;
+        auto server = std::make_shared<morph::backend::RemoteServer>(serverPool, std::move(config));
+        morph::qt::QtWebSocketServer wsServer{*server, 0};
+        REQUIRE(wsServer.listen());
+        QUrl const url{QString("ws://127.0.0.1:%1").arg(wsServer.port())};
+        auto backend = std::make_unique<morph::qt::QtWebSocketBackend>(
+            url, morph::qt::QtWebSocketBackendConfig{.rawBody = pairing.client});
+        REQUIRE(backend->waitForConnected());
+        // Long enough for the hello exchange to settle before the calls.
+        pumpUntil([] { return false; }, 10);
+        CHECK(echoThrough(std::move(backend), 41) == 41);
+    }
 }

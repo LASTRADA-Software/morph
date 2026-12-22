@@ -53,6 +53,22 @@ struct QtWebSocketBackendConfig {
 
     /// @brief Multiplier applied to the delay after each failed attempt.
     double backoffMultiplier = 2.0;
+
+    /// @brief Whether to send `"hello"` on every connect, the first included.
+    ///
+    /// The reply says whether the server honours `"cancel"` and takes the raw
+    /// body form. Calls made before it arrives go out as they would without it.
+    /// A server that does not know `"hello"` answers with an error the
+    /// backend reads as a legacy peer; any other refusal is logged and the
+    /// connection carries on. Off: no `"hello"` until `negotiateProtocolVersion`.
+    bool helloOnConnect = true;
+
+    /// @brief Whether the `"hello"` offers `wire::kCapabilityRawBody`, so that
+    ///        this backend writes bodies raw once the server's reply names it.
+    ///
+    /// The backend reads both body forms whatever this says. See "Raw JSON
+    /// bodies" in docs/spec/core/wire.md.
+    bool rawBody = true;
 };
 
 /// @brief `IBackend` implementation that communicates with a `RemoteServer` over WebSocket.
@@ -190,9 +206,11 @@ public:
     ///
     /// Intended to be sent once, after the socket connects and before any
     /// `bindModel`/`execute`; nothing enforces that ordering. The reply also
-    /// says whether the server honours `"cancel"`, which is the only way this
-    /// backend ever sends one; once called, `"hello"` is re-sent on every
-    /// reconnect, since a new connection may reach a different server.
+    /// says whether the server honours `"cancel"` and takes the raw body form;
+    /// `Config::helloOnConnect` already sends a `"hello"` on every connect,
+    /// so this one is for a caller that wants the answer. Once called,
+    /// `"hello"` is re-sent on every reconnect even with `helloOnConnect` off,
+    /// since a new connection may reach a different server.
     ///
     /// @param replyExec Executor the answer is delivered on. Borrowed: it must
     ///        outlive the returned `Completion`.
@@ -487,9 +505,25 @@ private:
     /// @param callerSession Session the execute carried.
     void sendCancel(uint64_t target, const ::morph::session::Context& callerSession);
 
-    /// @brief Re-sends `"hello"` after a reconnect, recording only whether the
-    ///        server advertises `"cancel"`.
+    /// @brief Sends the `"hello"` a connect sends, recording what the server
+    ///        advertises; a refusal is logged, never thrown.
     void resendHello();
+
+    /// @brief The `"hello"` this backend sends: `kProtocolVersion`, offering
+    ///        the raw body form when `Config::rawBody` is on.
+    /// @return The envelope.
+    [[nodiscard]] ::morph::wire::Envelope helloEnvelope() const;
+
+    /// @brief Records what a `"hello"` reply advertises: `"cancel"`, and the
+    ///        raw body form when this backend offered it.
+    /// @param reply The decoded reply.
+    void learnCapabilities(const ::morph::wire::Envelope& reply);
+
+    /// @brief The form this backend writes bodies in.
+    /// @return `Raw` once the connection's `"hello"` exchange named it on both sides, else `Escaped`.
+    [[nodiscard]] ::morph::wire::BodyForm bodyForm() const noexcept {
+        return _rawBody ? ::morph::wire::BodyForm::Raw : ::morph::wire::BodyForm::Escaped;
+    }
 
     /// @brief Asserts, in a debug build, that @p site runs on the socket's
     ///        thread — where every table this backend keeps belongs.
@@ -529,6 +563,10 @@ private:
     /// Whether this connection's server advertised `"cancel"`. Cleared on
     /// every disconnect, learned again from the next `"hello"` reply.
     bool _cancelAdvertised{false};
+    /// Whether this connection's `"hello"` exchange named the raw body form on
+    /// both sides. Cleared on every disconnect, learned again from the next
+    /// `"hello"` reply.
+    bool _rawBody{false};
 
     /// The stop callback a stoppable execute registers. Runs on whichever
     /// thread requested the stop, so it touches no table: it marks its call

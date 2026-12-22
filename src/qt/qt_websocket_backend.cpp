@@ -9,12 +9,15 @@
 #include <cctype>
 #include <iterator>
 #include <morph/core/detail/reply_router.hpp>
+#include <morph/core/logger.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/qt/qt_websocket_backend.hpp>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace morph::qt {
 
@@ -46,9 +49,10 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
         _connected = true;
         _everConnected = true;
         _currentReconnectDelay = _cfg.initialReconnectDelay;
-        if (_negotiate) {
-            // A new connection may reach another server: learn again whether
-            // it honours "cancel".
+        if (_cfg.helloOnConnect || _negotiate) {
+            // A new connection may reach another server: learn again what it
+            // honours. Before anything else is sent, so the server reads the
+            // offer before any call it could answer raw.
             resendHello();
         }
         // Fires on every successful connect, first included -- the general
@@ -70,6 +74,7 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
     QObject::connect(&_socket, &QWebSocket::disconnected, [this]() {
         _connected = false;
         _cancelAdvertised = false;
+        _rawBody = false;
         // Fires before reconnect scheduling below, so an observer sees the
         // disconnected state even when a retry follows immediately.
         if (_disconnectHandler) {
@@ -228,7 +233,7 @@ void QtWebSocketBackend::sendControl(::morph::wire::Envelope env, PendingControl
     try {
         // Encoded before filing: a throw after filing would leave the entry
         // waiting for a reply to a message that was never sent.
-        encoded = QString::fromStdString(::morph::wire::encode(env));
+        encoded = QString::fromStdString(::morph::wire::encode(env, bodyForm()));
     } catch (...) {
         // Rejected rather than rethrown: every request verb gives its caller
         // one failure channel, the returned `Completion`.
@@ -284,11 +289,10 @@ void QtWebSocketBackend::flushQueuedRegistrations() {
     }
     _negotiate = true;
     auto shared = std::make_shared<::morph::async::Completion<Result>::Promise>(std::move(promise));
-    sendControl(::morph::wire::makeHello(),
+    sendControl(helloEnvelope(),
                 PendingControl{.reply =
                                    [this, shared](const ::morph::wire::Envelope& env) {
-                                       _cancelAdvertised =
-                                           ::morph::wire::helloAdvertises(env, ::morph::wire::kCapabilityCancel);
+                                       learnCapabilities(env);
                                        try {
                                            shared->resolve(::morph::wire::interpretHelloReply(env));
                                        } catch (...) {
@@ -300,12 +304,32 @@ void QtWebSocketBackend::flushQueuedRegistrations() {
 }
 
 void QtWebSocketBackend::resendHello() {
-    sendControl(::morph::wire::makeHello(), PendingControl{.reply =
-                                                               [this](const ::morph::wire::Envelope& env) {
-                                                                   _cancelAdvertised = ::morph::wire::helloAdvertises(
-                                                                       env, ::morph::wire::kCapabilityCancel);
-                                                               },
-                                                           .fail = [](const std::exception_ptr&) {}});
+    sendControl(helloEnvelope(), PendingControl{.reply =
+                                                    [this](const ::morph::wire::Envelope& env) {
+                                                        learnCapabilities(env);
+                                                        try {
+                                                            static_cast<void>(::morph::wire::interpretHelloReply(env));
+                                                        } catch (const std::exception& exc) {
+                                                            // Reported, not failed: the connection works as
+                                                            // it would without a hello.
+                                                            ::morph::log::logWarn("[QtWebSocketBackend] {}",
+                                                                                  exc.what());
+                                                        }
+                                                    },
+                                                .fail = [](const std::exception_ptr&) {}});
+}
+
+::morph::wire::Envelope QtWebSocketBackend::helloEnvelope() const {
+    std::vector<std::string> offer;
+    if (_cfg.rawBody) {
+        offer.emplace_back(::morph::wire::kCapabilityRawBody);
+    }
+    return ::morph::wire::makeHello(::morph::wire::kProtocolVersion, std::move(offer));
+}
+
+void QtWebSocketBackend::learnCapabilities(const ::morph::wire::Envelope& reply) {
+    _cancelAdvertised = ::morph::wire::helloAdvertises(reply, ::morph::wire::kCapabilityCancel);
+    _rawBody = _cfg.rawBody && ::morph::wire::helloAdvertises(reply, ::morph::wire::kCapabilityRawBody);
 }
 
 void QtWebSocketBackend::CancelOnStop::operator()() const noexcept {
@@ -451,7 +475,7 @@ void QtWebSocketBackend::deregisterModel(::morph::exec::detail::ModelId mid) {
     }
     auto const stop = pending.stop;
 
-    _socket.sendTextMessage(QString::fromStdString(::morph::wire::encode(env)));
+    _socket.sendTextMessage(QString::fromStdString(::morph::wire::encode(env, bodyForm())));
     if (stop) {
         // After the frame is sent, so a cancel never precedes its execute. A
         // stop already requested runs the callback here; it queues the drain.

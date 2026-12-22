@@ -435,7 +435,8 @@ refused and unwinds inline, and closing them drops only what was queued before
 
 - **Cancellation across the wire is negotiated.** A client-side deadline or stop
   reaches a remote handler only over `SocketBackend` or `QtWebSocketBackend`,
-  after `negotiateProtocolVersion` has found the server's `"cancel"` capability.
+  once a `"hello"` reply — the one each sends on connect, or
+  `negotiateProtocolVersion`'s — has named the server's `"cancel"` capability.
   Otherwise only the server's own `executeTimeout` stops it. In a
   `MORPH_CLIENT_ONLY` build every typed call carries a stop source, since the
   client cannot tell a Task handler from an ordinary one, so a deadline or a
