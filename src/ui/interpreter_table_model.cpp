@@ -1167,8 +1167,8 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
     FormatContext const& format = scope.formatting();
     std::string_view const style = series.name("style");
     // A line or a scatter is reduced to what its pixels show, so it reads many points; each bar, bin and box is drawn,
-    // so those read as many as are drawn.
-    bool const reducible = style.empty() || style == "line" || style == "scatter";
+    // so those read as many as are drawn. An application type reads its points as a line does.
+    bool const reducible = style.empty() || style == "line" || style == "scatter" || style.contains('.');
     std::size_t const limit = reducible ? kChartMaxRead : kChartMaxBins;
     ExprPtr const pointsExpr = series.prop("points");
     Value const listed = evalIn(scope, bindings, pointsExpr);

@@ -2288,6 +2288,25 @@ struct ChartRawPoint {
     std::optional<math::Rational> base;
     /// @brief A `box` point's whiskers and box; none for every other style and for a box with a `null` part.
     std::optional<ChartRawBox> box;
+    /// @brief A composed point's position on the horizontal axis, which it keeps whether or not the chart is placed by
+    ///        `x`; none for a point read from a document, which sits at its `x` or its index.
+    std::optional<math::Rational> at;
+};
+
+/// @brief One series a chart draws, as the lowering reads it: a document's series, or one shape an application series
+///        type composed from it.
+struct ChartRawSeries {
+    /// @brief The document's series it comes from.
+    DocNode const* part = nullptr;
+    /// @brief How it is drawn: `line`, `scatter`, `bars`, `histogram` or `box`; a series of an application type names
+    ///        that type until it is composed.
+    std::string_view style;
+    /// @brief Its name in the legend; none reads the document series' `label`.
+    std::optional<std::string> label;
+    /// @brief Whether a line joins its points.
+    bool joined = false;
+    /// @brief Its points, in order.
+    std::vector<ChartRawPoint> points;
 };
 
 /// @brief One mounted screen's interpreter: its document, diagnostics, slots and preferences, and the code that
@@ -2779,10 +2798,14 @@ private:
     /// @p positioned, else at its index, clipped to @p range. False, with nothing drawn, when the positions' range,
     /// a bar's half slot beyond the outermost included, overflows.
     [[nodiscard]] static bool chartSeries(ChartData& data, DocNode const& node, RtScope const& scope,
-                                          Bindings const* bindings,
-                                          std::vector<std::vector<detail::ChartRawPoint>>& series, bool positioned,
-                                          ChartRange const& range, ChartScale yScale, ChartScale xScale,
-                                          detail::ChartRawXMarks& marks);
+                                          Bindings const* bindings, std::vector<detail::ChartRawSeries>& series,
+                                          bool positioned, ChartRange const& range, ChartScale yScale,
+                                          ChartScale xScale, detail::ChartRawXMarks& marks);
+    /// Replaces each series of an application type in @p series by the shapes its composer draws, adding its bands to
+    /// @p bands. A series whose type is not registered here, whose composer throws, or whose composition breaks a
+    /// chart rule is drawn as its points unjoined, and why is reported at its `style`.
+    void chartCompose(std::vector<detail::ChartRawSeries>& series, std::vector<detail::ChartRawBand>& bands,
+                      bool positioned, ChartScale xScale, ChartScale yScale);
     /// A form field's control drawn by the host component its overlay names, with the built-in control as the
     /// fallback.
     Node fieldComponent(forms::FieldView const& view, DocNode const& overlay, LowerCtx const& ctx);

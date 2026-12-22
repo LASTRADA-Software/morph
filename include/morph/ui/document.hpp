@@ -156,6 +156,13 @@ struct Catalog {
 [[nodiscard]] MORPH_API std::map<std::string, std::string, std::less<>> actionSchemas(
     std::string_view schemasDocument);
 
+/// @brief Which application series types (`chart_type.hpp`) a document may name.
+enum class ChartTypes : std::uint8_t {
+    Registered,  ///< Those registered in this process; any other is refused at load, at the series' `style`.
+    Any,  ///< Any name of the form `<application>.<type>`; one not registered here draws as its points unjoined.
+          ///< For a process that draws documents an application it does not link shipped.
+};
+
 /// @brief Options of `loadDocument`.
 struct LoadOptions {
     /// @brief The catalog facts.
@@ -163,6 +170,8 @@ struct LoadOptions {
     /// @brief The forms and functions the document's expressions may use. A document that uses one outside it is
     ///        refused at load, at the expression's path (`checkExpression`). `full()` by default.
     ExpressionProfile profile = ExpressionProfile::full();
+    /// @brief Which application series types a chart may name.
+    ChartTypes chartTypes = ChartTypes::Registered;
 };
 
 /// @brief How a model alias binds its instance (spec 5 §5).

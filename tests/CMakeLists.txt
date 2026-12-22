@@ -361,6 +361,7 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_conformance.cpp
     test_ui_chart_bars.cpp
     test_ui_chart_kinds.cpp
+    test_ui_chart_type.cpp
     test_ui_value.cpp
     test_ui_include_order.cpp
     test_ui_messages.cpp
