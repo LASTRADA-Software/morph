@@ -196,8 +196,11 @@ arise here>`. A bare `n/a` is not an answer.
   some CI leg, or the gap is filed.
 - **Limits and closed sets.** A limit is enforced before the resource it
   bounds is spent, and a test shows it. A dispatch over node kinds or ops is a
-  `switch` over an `enum` without `default` (the build already runs
-  `-Wswitch-enum`), never a fallback that silently accepts a new kind. The
+  `switch` over an `enum` that lists every enumerator, so `-Wswitch-enum` names
+  it when a kind is added; never a fallback that silently accepts a new kind.
+  The build also runs `-Wswitch-default`, so the switch keeps a `default:`
+  beside the last case, with a comment saying it is there only for that
+  warning. The
   return of every C call that can fail (`sqlite3_step`, `fflush`, `fsync`) is
   checked.
 
