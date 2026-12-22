@@ -3,8 +3,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 
+#include "stub/stub_screens.hpp"
 #include "stub_harness.hpp"
-#include "stub_screens.hpp"
 
 using lims::screens::stub::testing::StubScreen;
 
