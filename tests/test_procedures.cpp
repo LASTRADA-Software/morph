@@ -906,3 +906,41 @@ TEST_CASE("a journal entry's touched and commit fields round-trip, and a line wi
     REQUIRE(old.touched.empty());
     REQUIRE(old.commit.empty());
 }
+
+namespace {
+
+/// A `LocalBackend` that records whether, and where, it was told its owner.
+struct OwnerSeen final : morph::backend::LocalBackend {
+    using LocalBackend::LocalBackend;
+    std::atomic<bool> told{false};
+    std::atomic<bool> toldOnOwner{false};
+
+    void setOwner(const morph::exec::detail::OwnerAffinity& owner) override {
+        toldOnOwner = owner.here();
+        told = true;
+        LocalBackend::setOwner(owner);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("SynchronousBackendAdapter names its control strand to the wrapped backend as its owner",
+          "[procedure][backend]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::ThreadPoolExecutor control{1};
+    morph::exec::MainThreadExecutor exec;
+    auto inner = std::make_shared<OwnerSeen>(pool);
+    proc_test::reset(&exec);
+    {
+        Bridge bridge{std::make_unique<morph::backend::SynchronousBackendAdapter>(inner, control), exec};
+        REQUIRE(pumpUntil(exec, [&] { return inner->told.load(); }));
+        REQUIRE(inner->toldOnOwner.load());
+
+        // A procedure's keyed acquire posts to the wrapped backend's owner, which is the strand.
+        BridgeHandler<Procedures> procedures{bridge, &exec};
+        auto const moved = valueOf(exec, procedures.execute(proc_test::PtTransfer{.from = 901, .to = 902, .amount = 2}));
+        REQUIRE(moved.from == -2);
+        REQUIRE(moved.to == 2);
+    }
+    proc_test::clear();
+}

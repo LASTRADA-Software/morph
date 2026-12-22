@@ -2673,7 +2673,7 @@ server: each call is a loop task, so the loop serialises them.
 | `bindModel(request, cbExec)` | Posts `inner->bindModel(request, inlineExecutor())` onto the control strand; settles the returned `Completion` on `cbExec` from there. Never blocks the caller. |
 | `promoteModel(request, cbExec)` | Posts `inner->promoteModel(request, inlineExecutor())` onto the control strand; settles on `cbExec`. |
 | `cancelPending(exc)` | On the caller's owner: sets each still-unsettled `bindModel`/`promoteModel` record's `cancelled` flag and rejects its promise with `exc`, **then** posts `inner->cancelPending(exc)` to the strand. Not a plain forward: those promises are settled from `_control` tasks the wrapped backend has never heard of. The flag is what stops a task still *queued* on `_control` from making its control call after the caller was told the bind was cancelled; a task already inside that call is unaffected. |
-| `setOwner(affinity)` | Records the caller's owner; not forwarded (the wrapped backend's owner is the control strand). |
+| `setOwner(affinity)` | Records the caller's owner, and tells the wrapped backend, on the control strand, that its owner is the control strand. Every verb the adapter queues runs inside that owner's scope, so a wrapped backend that posts to its owner (a procedure's keyed `acquire` on `LocalBackend`) reaches the strand. |
 | every other `IBackend` verb | Run on the control strand. The synchronous ones (`registerModel`, `registerModelWithContext`, `assignPrimary`, `listInstances`) wait for it, so they must not be called from the executor's only thread. |
 
 ### Error types
