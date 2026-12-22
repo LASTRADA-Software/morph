@@ -780,14 +780,14 @@ Windowing must not change what a keyboard or a screen reader can reach.
   becomes its value, and focus stays where it was. An arrival is not announced on its own: a page of 200 rows
   whose level arrives at once would be 200 announcements. The status line's "40 loading" is how the table says
   that values are still coming.
-  - **Qt Quick** (desktop and WebAssembly): the mark is a `StaticText` named as above; the hidden content is
-    `Accessible.ignored` while the cell's load is not `Loaded`.
+  - **Qt Quick** (desktop and WebAssembly): the table's cell node is named as above, and the mark is a
+    `StaticText` of the same name; the hidden content is `Accessible.ignored` while the cell's load is not
+    `Loaded`, and exposed again when it is.
   - **Terminal**: a terminal has no accessibility tree. The marks are text, `···` for an unloaded cell and `!`
     for a failed one, drawn in place of the content, so a terminal reader reads the mark and never the value.
 
-  **Decision needed:** the name "Loading", and whether an arrival on the *focused* cell is announced. Recommended:
-  "Loading", the word the placeholder row already uses, and no announcement, the focused cell's name changing in
-  place, which a reader reads on the next move.
+  "Loading" is the word the placeholder row already uses. An arrival on the *focused* cell is not announced
+  either: the cell's name changes in place, and a reader reads it on the next move.
 - **Counts.** The table reports its row count as the view's total when that is exact and as unknown when it is
   a lower bound, and its column count as the visible columns. Every realized row and cell reports its view row
   and its column's place in the layout, so "row 5,012 of 9,093" is read out although fifty rows exist.
@@ -3429,7 +3429,7 @@ Each case names the mutation it was seen to fail on, as the module's other tests
 | Columns by session | Two principals get different descriptions of one table; a page's `columns` are the caller's; a changed `revision` makes the client fetch the description again. | `tests/net/test_push_tables.cpp` |
 | The generic page | Every kind of cell round-trips: empty, unloaded, a quantity with a factor and with none, a measure; a typed table served through `table::typed` writes the same page as the generic source of the same rows. | `test_table_description.cpp` |
 | Reading a partial page | Each rule of [Reading a partial page](#reading-a-partial-page) is broken alone on an otherwise valid page (indices out of order and repeated, an empty `levels`, unsorted or repeated levels, the base level, `failed` outside `levels`, a level both awaited and failed, a level no column has, a value at an unloaded position), and each is refused as `InvalidValue`; every shape the writer produces reads, writes back to the same bytes, and holds `null` at exactly the sidecar's positions. A typed window refuses a reply breaking a rule against its row's declared levels. Mutation: the reader skipping the base-level check, under which a page naming `""` reads with every base column unloaded. | `test_table_description.cpp` |
-| An unloaded cell is announced | Qt Quick, offscreen: a typed row whose unloaded member holds `0`; the focused cell's accessible name is "Loading" and no accessible item under it is named "0"; a failed cell's name is "Could not be loaded"; after the level arrives the name is the value and focus has not moved. Mutation: the content left in the accessibility tree while hidden, under which a reader finds "0". | `tests/qt_quick` |
+| An unloaded cell is announced | Qt Quick, offscreen: a row whose unloaded cell still holds its value; the cell's accessible name is "Loading" and no node of the table is named with the value; a failed cell's name is "Could not be loaded"; after the level arrives the name is the value. Mutation: the content left in the accessibility tree while hidden, under which the walk finds the value. | `test_qt_quick_table.cpp` |
 | Bounds of levels | A description of 32 levels is accepted and of 33 refused as `LimitExceeded`; a level name of 256 bytes accepted and of 257 refused. Mutation: the bound checked after the description is served. | `test_table_description.cpp` |
 | Column layout | A stored layout with unknown ids, a new column and every column hidden yields the fitted layout; hiding and moving create no cell widgets (gate D8). Mutation: `apply` ignoring `hidden`. | `tests/table/test_table_columns.cpp`; `tests/qt_quick` |
 | Sort chains | `Shift`+click adds a key and flips one in the chain; a plain click replaces; a key past the table's `maxSortKeys` is refused. Mutation: `Shift` ignored. | `tests/test_ui_table_model_*.cpp`; `tests/qt_quick` |

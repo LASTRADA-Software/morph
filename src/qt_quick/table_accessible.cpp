@@ -128,6 +128,20 @@ QString cellText(QQuickItem& cell) {
     return parts.join(QLatin1Char{' '});
 }
 
+/// How @p row draws its cell in @p column: 0 loaded, 1 not loaded, 2 failed to load (the row's `cellLoads`, which C++
+/// writes by column as text).
+int loadOf(QQuickItem const& row, int column) {
+    QVariant loads = row.property("cellLoads");
+    if (loads.metaType() == QMetaType::fromType<QJSValue>()) {
+        loads = loads.value<QJSValue>().toVariant();
+    }
+    return loads.toMap().value(QString::number(column)).toInt();
+}
+
+/// What a cell that has not loaded reads as, by its load: a cell's content stays bound while it is hidden, and a
+/// typed row holds a default there, so reading it would announce a value that has not arrived.
+QString loadText(int load) { return load == 2 ? QStringLiteral("Could not be loaded") : QStringLiteral("Loading"); }
+
 /// The table's data rows as a screen reader counts them: every shown row of the table, a heading and a summary row
 /// included. Over a source they are numbered by view row, so a row not realized has a number and no item; otherwise
 /// by their order.
@@ -272,6 +286,9 @@ public:
     [[nodiscard]] QString text(QAccessible::Text type) const override {
         if (!isValid() || (type != QAccessible::Name && type != QAccessible::Value)) {
             return {};
+        }
+        if (int const load = loadOf(*_row, _column); load != 0) {
+            return type == QAccessible::Name ? loadText(load) : QString{};
         }
         return cellText(*_cell);
     }

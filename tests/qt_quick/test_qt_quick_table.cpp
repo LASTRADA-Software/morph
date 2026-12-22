@@ -5,6 +5,7 @@
 
 #include <QAccessible>
 #include <QAccessibleInterface>
+#include <QAccessibleTableInterface>
 #include <QColor>
 #include <QFont>
 #include <QFontMetricsF>
@@ -2819,6 +2820,59 @@ TEST_CASE("qt_quick table: an unloaded cell is a placeholder and a failed one an
     CHECK(f.call("cellLoadAt", 1, 1).toInt() == 2);
     CHECK(f.call("cellLoadAt", 2, 1).toInt() == 0);
     CHECK(f.call("columnWidth", 1).toInt() == widthBefore);  // a placeholder widens nothing
+}
+
+// Mutations: MorphTableRow.qml leaving an unloaded cell's content exposed (a walk of the table's nodes reads its
+// value); the table's cell node reading the hidden content (its name is the value, not "Loading").
+TEST_CASE("qt_quick table: an unloaded or failed cell reads as its state, and hides the value under it",
+          "[qt_quick]") {
+    QuickWindowFixture f{100, 4, {.levels = {{.column = 1, .level = "recipe"}}}};
+    bool const wasActive = QAccessible::isActive();
+    QAccessible::setActive(true);
+    f.rows->unload(0, "recipe");
+    f.rows->fail(1, "recipe");
+    f.settle();
+    REQUIRE(f.call("cellLoadAt", 0, 1).toInt() == 1);
+    REQUIRE(f.call("cellLoadAt", 1, 1).toInt() == 2);
+
+    QAccessibleInterface* const tableNode = QAccessible::queryAccessibleInterface(f.item());
+    REQUIRE(tableNode != nullptr);
+    QAccessibleTableInterface* const table = tableNode->tableInterface();
+    REQUIRE(table != nullptr);
+    auto const nameAt = [&](int row, int column) {
+        QAccessibleInterface const* const cell = table->cellAt(row, column);
+        return cell != nullptr ? cell->text(QAccessible::Name) : QStringLiteral("<no cell>");
+    };
+    CHECK(nameAt(0, 1) == QStringLiteral("Loading"));
+    CHECK(nameAt(1, 1) == QStringLiteral("Could not be loaded"));
+    CHECK(nameAt(2, 1) == QStringLiteral("r2c1"));
+    CHECK(nameAt(0, 0) == QStringLiteral("r0c0"));  // a column of the base level is loaded
+
+    // Every name the table's nodes expose, its rows and what they hold.
+    QStringList names;
+    std::function<void(QAccessibleInterface*, int)> const walk = [&](QAccessibleInterface* node, int depth) {
+        if (node == nullptr || !node->isValid() || depth > 16) {
+            return;
+        }
+        names.append(node->text(QAccessible::Name));
+        for (int index = 0; index < node->childCount(); ++index) {
+            walk(node->child(index), depth + 1);
+        }
+    };
+    walk(tableNode, 0);
+    CAPTURE(names.join(QStringLiteral(" | ")).toStdString());
+    CHECK_FALSE(names.contains(QStringLiteral("r0c1")));
+    CHECK_FALSE(names.contains(QStringLiteral("r1c1")));
+    CHECK(names.contains(QStringLiteral("r2c1")));
+    CHECK(names.contains(QStringLiteral("Loading")));
+    CHECK(names.contains(QStringLiteral("Could not be loaded")));
+
+    // Once the row arrives, its value is read again and exposed.
+    f.rows->load(0);
+    f.settle();
+    REQUIRE(f.call("cellLoadAt", 0, 1).toInt() == 0);
+    CHECK(nameAt(0, 1) == QStringLiteral("r0c1"));
+    QAccessible::setActive(wasActive);
 }
 
 // Mutations: the tint painted opaque over the row's selection fill (its alpha is 1); the slot under the row's
