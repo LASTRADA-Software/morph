@@ -1164,9 +1164,12 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
                                                            Bindings const* bindings, std::optional<std::string>& unit,
                                                            detail::ChartAxisKinds& kinds, ChartScale xScale,
                                                            ChartScale yScale) {
-    // A chart is a picture of a few hundred values; a larger set is a table's.
-    static constexpr std::size_t kMaxPoints = 1000;
     FormatContext const& format = scope.formatting();
+    std::string_view const style = series.name("style");
+    // A line or a scatter is reduced to what its pixels show, so it reads many points; each bar, bin and box is drawn,
+    // so those read as many as are drawn.
+    bool const reducible = style.empty() || style == "line" || style == "scatter";
+    std::size_t const limit = reducible ? kChartMaxRead : kChartMaxBins;
     ExprPtr const pointsExpr = series.prop("points");
     Value const listed = evalIn(scope, bindings, pointsExpr);
     ValueList const* const list = listed.asList();
@@ -1177,9 +1180,10 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
         }
         return {};
     }
-    std::size_t const first = list->size() > kMaxPoints ? list->size() - kMaxPoints : 0;
+    std::size_t const first = list->size() > limit ? list->size() - limit : 0;
     if (first > 0) {
-        report(pointsExpr->path, "a series draws its last 1000 points");
+        report(pointsExpr->path, reducible ? "a line or scatter series reads its last 100000 points"
+                                           : "a series draws its last 1000 points");
     }
     ExprPtr const yExpr = series.prop("y");
     ExprPtr const xExpr = series.prop("x");
@@ -1187,7 +1191,6 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
     ExprPtr const toneExpr = series.prop("tone");
     ExprPtr const noteExpr = series.prop("note");
     ExprPtr const xToExpr = series.prop("xTo");
-    std::string_view const style = series.name("style");
     bool const histogram = style == "histogram";
     bool const box = style == "box";
     // The upper edge of the last bin kept, which the next bin may not start below.
@@ -1234,7 +1237,19 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
         point.tone = toneExpr ? chartToneOf(evaluate(*toneExpr, env), toneExpr->path) : std::nullopt;
         points.push_back(std::move(point));
     }
-    return points;
+    if (!reducible || points.size() <= kChartMaxDrawn) {
+        return points;
+    }
+    std::vector<ChartReduceItem> items;
+    items.reserve(points.size());
+    for (detail::ChartRawPoint const& point : points) {
+        items.push_back(ChartReduceItem{.x = point.x, .y = point.y, .marked = point.tone || !point.note.empty()});
+    }
+    std::vector<detail::ChartRawPoint> reduced;
+    for (std::size_t const index : chartReduce(items)) {
+        reduced.push_back(std::move(points.at(index)));
+    }
+    return reduced;
 }
 
 bool ScreenCore::chartBin(detail::ChartRawPoint& point, Expr const& xTo, ScopeEnv const& env,

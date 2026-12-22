@@ -231,7 +231,9 @@ throws is logged and goes no further. Only the user's own actions fire: Qt Quick
 
 - **The chart.** `MorphChart` paints the whole chart on one `Canvas`, part of `QtQuick`, which the frontend already
   links: Qt Graphs and Qt Charts are separate modules (a package for every build and the WASM client), and
-  `QtQuick.Shapes` is a QML module to deploy, and a chart of a few hundred points paints in well under a frame.
+  `QtQuick.Shapes` is a QML module to deploy. A series reaches the backend with at most 1000 points, a long line
+  reduced by the interpreter (`interpreter.md`, Large series), so a chart paints at most 4000; the paint time at that
+  size is not measured.
   `ChartImpl` writes the `ChartData` as one `chart` map of numbers and strings (a tone or clip as its index, `-1`
   for no tone, a gap as `gap`; `ticks`, `xTicks`, `lines`, `xLines` and `bands` as lists of maps) and the `summary`
   text; the item draws none of `xTicks`, `xLines` and `bands` when the map lacks the key; the item repaints when either, its size or its scheme

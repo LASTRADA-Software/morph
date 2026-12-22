@@ -359,7 +359,8 @@ enum class ChartScale : std::uint8_t {
     return linear;
 }
 
-/// @brief The most bins `chartHistogram` counts into, which is also the most points a chart's series draws.
+/// @brief The most bins `chartHistogram` counts into, which is also the most points a `bars`, `histogram` or `box`
+///        series draws.
 inline constexpr std::size_t kChartMaxBins = 1000;
 
 /// @brief How many values fall in each bin of a histogram of equal bins, and how many fall outside them.
@@ -507,6 +508,102 @@ struct ChartBoxStats {
         stats.high = value;
     }
     return stats;
+}
+
+/// @brief The most points of a line or scatter series a chart draws; a longer series is reduced by `chartReduce`.
+inline constexpr std::size_t kChartMaxDrawn = 1000;
+
+/// @brief The runs `chartReduce` divides a long series into, each keeping at most four points of its own.
+inline constexpr std::size_t kChartReduceRuns = kChartMaxDrawn / 4;
+
+/// @brief The most points of a line or scatter series a chart reads; past it, it reads the last ones.
+inline constexpr std::size_t kChartMaxRead = 100000;
+
+/// @brief What `chartReduce` reads of one point.
+struct ChartReduceItem {
+    /// @brief Its `x`; none when the series is placed by index.
+    std::optional<math::Rational> x;
+    /// @brief Its value; none is a gap.
+    std::optional<math::Rational> y;
+    /// @brief Whether a tone or a note marks it.
+    bool marked = false;
+};
+
+/// @brief The points a long line or scatter series keeps: what its pixels can show, its extremes and its marks.
+///
+/// A series of at most `kChartMaxDrawn` points keeps every one. A longer one of *n* points is divided into
+/// `kChartReduceRuns` runs of consecutive points, run *r* holding the points `⌊r × n ÷ runs⌋` up to but not
+/// including `⌊(r + 1) × n ÷ runs⌋`. Each run keeps its first and its last point and the first of its least and of
+/// its greatest values. Wherever they are, the series also keeps every marked point, the first gap of every run of
+/// gaps (so no line joins across it), and the first of its least and of its greatest `x`. Values are compared
+/// exactly, so the same points are kept on every platform, and the kept points hold the series' least and greatest
+/// value and `x`, so the axes are those of the whole series.
+/// @param items The series' points, in order.
+/// @return The indexes of the points kept, ascending.
+[[nodiscard]] inline std::vector<std::size_t> chartReduce(std::span<ChartReduceItem const> items) {
+    std::size_t const count = items.size();
+    std::vector<std::size_t> kept;
+    if (count <= kChartMaxDrawn) {
+        kept.reserve(count);
+        for (std::size_t index = 0; index < count; ++index) {
+            kept.push_back(index);
+        }
+        return kept;
+    }
+    std::vector<bool> keep(count, false);
+    std::optional<std::size_t> leastX;
+    std::optional<std::size_t> greatestX;
+    for (std::size_t index = 0; index < count; ++index) {
+        ChartReduceItem const& item = items[index];
+        bool const gapStarts = !item.y && (index == 0 || items[index - 1].y);
+        if (item.marked || gapStarts) {
+            keep.at(index) = true;
+        }
+        if (item.x) {
+            if (!leastX || *item.x < *items[*leastX].x) {
+                leastX = index;
+            }
+            if (!greatestX || *items[*greatestX].x < *item.x) {
+                greatestX = index;
+            }
+        }
+    }
+    for (std::optional<std::size_t> const extreme : {leastX, greatestX}) {
+        if (extreme) {
+            keep.at(*extreme) = true;
+        }
+    }
+    for (std::size_t run = 0; run < kChartReduceRuns; ++run) {
+        std::size_t const begin = run * count / kChartReduceRuns;
+        std::size_t const end = (run + 1) * count / kChartReduceRuns;
+        keep.at(begin) = true;
+        keep.at(end - 1) = true;
+        std::optional<std::size_t> least;
+        std::optional<std::size_t> greatest;
+        for (std::size_t index = begin; index < end; ++index) {
+            std::optional<math::Rational> const& value = items[index].y;
+            if (!value) {
+                continue;
+            }
+            if (!least || *value < *items[*least].y) {
+                least = index;
+            }
+            if (!greatest || *items[*greatest].y < *value) {
+                greatest = index;
+            }
+        }
+        for (std::optional<std::size_t> const extreme : {least, greatest}) {
+            if (extreme) {
+                keep.at(*extreme) = true;
+            }
+        }
+    }
+    for (std::size_t index = 0; index < count; ++index) {
+        if (keep.at(index)) {
+            kept.push_back(index);
+        }
+    }
+    return kept;
 }
 
 /// @brief Where a value lies on a logarithmic axis: its decimal logarithm.
