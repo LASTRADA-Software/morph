@@ -1418,6 +1418,9 @@ target_compile_definitions(morph_client_only_tests PRIVATE MORPH_CLIENT_ONLY)
 target_link_libraries(morph_client_only_tests PRIVATE morph_guard_probe_deps_client Catch2::Catch2WithMain)
 apply_warnings(morph_client_only_tests)
 morph_suppress_test_dialogs(morph_client_only_tests)
+if(AF_COVERAGE)
+    apply_coverage(morph_client_only_tests)
+endif()
 catch_discover_tests(morph_client_only_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
 
 # A program whose translation units disagree on MORPH_CLIENT_ONLY must not link: MSVC and clang-cl refuse it through
