@@ -28,7 +28,21 @@ MorphWidget {
     // the caption is drawn.
     property string captionHint: ""
     property bool labelShown: false
-    readonly property real captionHeight: captionLabel.visible ? captionLabel.implicitHeight : 0
+    // The caption, the required mark, the hint, the messages and the description are each made the first time the
+    // field has one, not with every field: most fields show none of them, and an item made and never shown still
+    // costs its creation and its bindings. Once made, each stays and hides with its value.
+    property Label captionLabel: null
+    property Label marker: null
+    property Label hintLabel: null
+    property Label messages: null
+    property Label descriptionLabel: null
+    readonly property bool captionDrawn: captionLabel !== null && captionLabel.visible
+    readonly property bool messagesShown: messages !== null && messages.visible
+    readonly property bool descriptionDrawn: descriptionLabel !== null && descriptionLabel.visible
+    readonly property real captionHeight: captionDrawn ? captionLabel.implicitHeight : 0
+    readonly property real captionContentWidth: captionLabel !== null ? captionLabel.contentWidth : 0
+    readonly property string hintText: "\u00b7 " + root.captionHint
+    readonly property bool hintShown: root.captionHint !== "" && root.captionDrawn
     // The required mark follows the caption while one is drawn; a kind whose control is text it lays out itself
     // (`markerFollowsText`) has the mark follow the text's last line, at `textEndX`, `textEndY`; otherwise the mark
     // sits beside the control, at the field's right edge.
@@ -36,13 +50,14 @@ MorphWidget {
     property real textEndX: 0
     property real textEndY: 0
     readonly property bool markerAfterCaption: captionHeight > 0
+    readonly property real markerWidth: marker !== null ? marker.implicitWidth : 0
     // The room the mark takes on the line it follows: a space step, then the mark.
-    readonly property real markerRoom: Theme.spaceOf(1) + marker.implicitWidth
+    readonly property real markerRoom: Theme.spaceOf(1) + markerWidth
     // The room the hint takes after the caption and its mark: the hint's text and a step before it, at most half the
     // field, so a long hint cannot push the caption out.
-    readonly property real hintRoom: hintLabel.visible ? Math.min(hintMetrics.advanceWidth + Theme.spaceOf(1), root.width / 2) : 0
+    readonly property real hintRoom: hintShown ? Math.min(hintMetrics.advanceWidth + Theme.spaceOf(1), root.width / 2) : 0
     readonly property real controlWidth: width - (!required || markerAfterCaption ? 0
-                                                  : markerFollowsText ? markerRoom : marker.implicitWidth)
+                                                  : markerFollowsText ? markerRoom : markerWidth)
     // The unit a kind shows beside its value, announced last, so a listener hears the value with its unit; and the
     // prefix it shows before the value, announced first.
     property string announcedUnit: ""
@@ -58,33 +73,59 @@ MorphWidget {
     // A required field is the one whose error comes and goes as the user types, so it keeps the room under its
     // control whether or not the error shows: the description's height, or one line of messages, whichever is more.
     // While the error shows it takes the description's place, so what is below the field does not move.
-    readonly property real reservedRoom: required ? Math.max(descriptionLabel.implicitHeight, messageLine.height) : 0
+    readonly property real reservedRoom: required ? Math.max(descriptionLabel !== null ? descriptionLabel.implicitHeight
+                                                                                      : 0, messageLine.height) : 0
     readonly property bool descriptionShown: root.description !== "" && !(required && errors.length > 0)
+    readonly property real messagesY: captionHeight + (control ? control.height : 0)
     focusTarget: control ? control : root
-    implicitWidth: Math.max(captionLabel.visible ? captionLabel.implicitWidth + (required ? markerRoom : 0)
-                                                   + (hintLabel.visible ? hintMetrics.advanceWidth + Theme.spaceOf(1) : 0)
-                                                 : 0,
+    implicitWidth: Math.max(captionDrawn ? captionLabel.implicitWidth + (required ? markerRoom : 0)
+                                           + (hintShown ? hintMetrics.advanceWidth + Theme.spaceOf(1) : 0)
+                                         : 0,
                             (control ? control.implicitWidth : 0) + (!required || markerAfterCaption ? 0
                                                                      : markerFollowsText ? markerRoom
-                                                                                         : marker.implicitWidth))
+                                                                                         : markerWidth))
     implicitHeight: captionHeight + (control ? control.implicitHeight : 0) +
-                    (required ? Math.max(reservedRoom, messages.visible ? messages.implicitHeight : 0)
-                              : (messages.visible ? messages.implicitHeight : 0) +
-                                (descriptionLabel.visible ? descriptionLabel.implicitHeight : 0))
+                    (required ? Math.max(reservedRoom, messagesShown ? messages.implicitHeight : 0)
+                              : (messagesShown ? messages.implicitHeight : 0) +
+                                (descriptionDrawn ? descriptionLabel.implicitHeight : 0))
     opacity: stale ? Theme.staleOpacity : 1.0
     Accessible.description: accessibleDescription
 
-    Label {
-        textFormat: Text.PlainText
-        font: Theme.fieldCaptionFont
-        id: captionLabel
-        objectName: "caption"
-        // Elided short of the mark and the hint, so both stay visible after it.
-        width: Math.max(0, root.width - (root.required ? root.markerRoom : 0) - root.hintRoom)
-        visible: root.labelShown && root.caption !== ""
-        text: root.caption
-        color: root.scheme.text
-        elide: Text.ElideRight
+    // Makes each part the field now has and has not made yet. The description is made for a required field too: the
+    // room it keeps under the control is sized by it.
+    function makeParts() {
+        if (root.captionLabel === null && root.caption !== "")
+            root.captionLabel = captionComponent.createObject(root) as Label
+        if (root.marker === null && root.required)
+            root.marker = markerComponent.createObject(root) as Label
+        if (root.hintLabel === null && root.captionHint !== "")
+            root.hintLabel = hintComponent.createObject(root) as Label
+        if (root.messages === null && root.errors.length > 0)
+            root.messages = messagesComponent.createObject(root) as Label
+        if (root.descriptionLabel === null && (root.description !== "" || root.required))
+            root.descriptionLabel = descriptionComponent.createObject(root) as Label
+    }
+    onCaptionChanged: root.makeParts()
+    onRequiredChanged: root.makeParts()
+    onCaptionHintChanged: root.makeParts()
+    onErrorsChanged: root.makeParts()
+    onDescriptionChanged: root.makeParts()
+    Component.onCompleted: root.makeParts()
+
+    Component {
+        id: captionComponent
+
+        Label {
+            textFormat: Text.PlainText
+            font: Theme.fieldCaptionFont
+            objectName: "caption"
+            // Elided short of the mark and the hint, so both stay visible after it.
+            width: Math.max(0, root.width - (root.required ? root.markerRoom : 0) - root.hintRoom)
+            visible: root.labelShown && root.caption !== ""
+            text: root.caption
+            color: root.scheme.text
+            elide: Text.ElideRight
+        }
     }
 
     // The control sits under the caption only while one is drawn, so a kind's own placement stands otherwise.
@@ -95,39 +136,45 @@ MorphWidget {
         when: root.control !== null && root.captionHeight > 0
     }
 
-    Label {
-        textFormat: Text.PlainText
-        font: Theme.bodyFont
-        id: marker
-        objectName: "requiredMark"
-        x: root.markerAfterCaption ? captionLabel.contentWidth + Theme.spaceOf(1)
-                                   : root.markerFollowsText ? Math.min(root.textEndX + Theme.spaceOf(1),
-                                                                       root.width - implicitWidth)
-                                                            : root.width - implicitWidth
-        y: root.markerAfterCaption ? 0 : root.markerFollowsText ? root.textEndY : root.captionHeight
-        visible: root.required
-        text: "*"
-        color: root.scheme.error
+    Component {
+        id: markerComponent
+
+        Label {
+            textFormat: Text.PlainText
+            font: Theme.bodyFont
+            objectName: "requiredMark"
+            x: root.markerAfterCaption ? root.captionContentWidth + Theme.spaceOf(1)
+                                       : root.markerFollowsText ? Math.min(root.textEndX + Theme.spaceOf(1),
+                                                                           root.width - implicitWidth)
+                                                                : root.width - implicitWidth
+            y: root.markerAfterCaption ? 0 : root.markerFollowsText ? root.textEndY : root.captionHeight
+            visible: root.required
+            text: "*"
+            color: root.scheme.error
+        }
     }
 
     // The hint's own width: its label elides, so its implicit width follows the room it is given.
     TextMetrics {
         id: hintMetrics
         font: Theme.captionFont
-        text: hintLabel.text
+        text: root.hintText
     }
 
-    Label {
-        textFormat: Text.PlainText
-        font: Theme.captionFont
-        id: hintLabel
-        objectName: "captionHint"
-        x: captionLabel.contentWidth + (root.required ? root.markerRoom : 0) + Theme.spaceOf(1)
-        width: Math.max(0, root.hintRoom - Theme.spaceOf(1))
-        visible: root.captionHint !== "" && captionLabel.visible
-        text: "\u00b7 " + root.captionHint
-        color: root.scheme.text
-        elide: Text.ElideRight
+    Component {
+        id: hintComponent
+
+        Label {
+            textFormat: Text.PlainText
+            font: Theme.captionFont
+            objectName: "captionHint"
+            x: root.captionContentWidth + (root.required ? root.markerRoom : 0) + Theme.spaceOf(1)
+            width: Math.max(0, root.hintRoom - Theme.spaceOf(1))
+            visible: root.hintShown
+            text: root.hintText
+            color: root.scheme.text
+            elide: Text.ElideRight
+        }
     }
 
     // One line of messages, to size the room a required field keeps for them.
@@ -136,28 +183,35 @@ MorphWidget {
         font: Theme.bodyFont
     }
 
-    Label {
-        textFormat: Text.PlainText
-        font: Theme.bodyFont
-        id: messages
-        y: root.captionHeight + (root.control ? root.control.height : 0)
-        width: root.width
-        visible: root.errors.length > 0
-        text: root.errors.join("\n")
-        color: root.scheme.error
-        wrapMode: Text.Wrap
+    Component {
+        id: messagesComponent
+
+        Label {
+            objectName: "messages"
+            textFormat: Text.PlainText
+            font: Theme.bodyFont
+            y: root.messagesY
+            width: root.width
+            visible: root.errors.length > 0
+            text: root.errors.join("\n")
+            color: root.scheme.error
+            wrapMode: Text.Wrap
+        }
     }
 
-    Label {
-        id: descriptionLabel
-        objectName: "description"
-        textFormat: Text.PlainText
-        font: Theme.bodyFont
-        y: messages.y + (root.required ? root.reservedRoom : messages.visible ? messages.height : 0)
-        width: root.width
-        visible: root.descriptionShown
-        text: root.description
-        color: root.tone !== 0 ? root.toneOf(root.tone) : root.scheme.muted
-        wrapMode: Text.Wrap
+    Component {
+        id: descriptionComponent
+
+        Label {
+            objectName: "description"
+            textFormat: Text.PlainText
+            font: Theme.bodyFont
+            y: root.messagesY + (root.required ? root.reservedRoom : root.messagesShown ? root.messages.height : 0)
+            width: root.width
+            visible: root.descriptionShown
+            text: root.description
+            color: root.tone !== 0 ? root.toneOf(root.tone) : root.scheme.muted
+            wrapMode: Text.Wrap
+        }
     }
 }
