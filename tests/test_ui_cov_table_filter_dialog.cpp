@@ -86,6 +86,33 @@ TEST_CASE("cov filter dialog: a date-time condition keeps the time of day", "[ui
     CHECK(propOf(h, "DateTimeInput", "table_filter_operand_1", "value").contains("08:30"));
 }
 
+// Timestamps to the second: a picked instant is the operand's second, or its day, rounded down as a table's cells
+// hold it, so -1 ms is 1969-12-31T23:59:59 and the day 1969-12-31. A backend's picker may report any instant; the
+// recording backend reports the one the test sets. The expected operands are fixed values.
+// Mutation: truncate the instant toward zero (-1 ms writes 1970-01-01T00:00:00Z, and the day 1970-01-01).
+TEST_CASE("cov filter dialog: a picked instant before 1970 is its second and its day, rounded down",
+          "[ui][table][config][cov]") {
+    morph::time::Timestamp const justBefore{
+        morph::time::DateTime{std::chrono::sys_time<std::chrono::milliseconds>{std::chrono::milliseconds{-1}}}};
+    TableHarness h;
+    SECTION("a date-time column") {
+        auto const screen = mountDescribed(h, withDateTime());
+        clickFilter(h, h.backend.all("Table").front(), 4);
+        chooseOption(h, "table_filter_op_1", ">");
+        pick(h, "table_filter_operand_1", justBefore);
+        h.advance(250ms);
+        CHECK(readJson(*screen, R"({"ref":"t.filters.columns.d.include"})") == R"([{"gt":"1969-12-31T23:59:59Z"}])");
+    }
+    SECTION("a date column") {
+        auto const screen = mountDescribed(h, kindsDescription());
+        clickFilter(h, h.backend.all("Table").front(), 4);
+        chooseOption(h, "table_filter_op_1", ">");
+        pick(h, "table_filter_operand_1", justBefore);
+        h.advance(250ms);
+        CHECK(readJson(*screen, R"({"ref":"t.filters.columns.d.include"})") == R"([{"gt":"1969-12-31"}])");
+    }
+}
+
 TEST_CASE("cov filter dialog: two conditions join by and or or", "[ui][table][config][cov]") {
     TableHarness h;
     auto const screen = mountDescribed(h, kindsDescription());

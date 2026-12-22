@@ -1260,10 +1260,9 @@ std::optional<time::Timestamp> instantOf(std::string_view text) {
 }
 
 std::string operandOfInstant(time::DateTime const& instant, bool dateTime) {
-    std::int64_t const seconds =
-        std::chrono::duration_cast<std::chrono::seconds>(instant.value.time_since_epoch()).count();
-    return dateTime ? table::detail::isoDateTime(seconds)
-                    : table::detail::isoDate(table::detail::dayOfSeconds(seconds));
+    // The second, or the day, the table's cells hold for the instant, so the operand names the cell it filters on.
+    return dateTime ? table::detail::isoDateTime(ui::detail::timestampCell(instant, table::ColumnKind::DateTime))
+                    : table::detail::isoDate(ui::detail::timestampCell(instant, table::ColumnKind::Date));
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one line's controls, by condition kind.
