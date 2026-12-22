@@ -545,9 +545,10 @@ smallest row changes.
 - **Timestamps to the second.** A timestamp becomes a `DateTime` cell of whole seconds, rounded down (toward
   negative infinity, so −1 ms is −1 s), as a model's `DateTime` column holds it; in a column of kind `date` it is
   the whole day, rounded down the same way. The cell a table shows, the cell its menu filters by and the cell it
-  sorts and filters on **agree**: each is read by one function, `detail::timestampCell`, which owns the rule. Two
-  timestamps within one second tie and keep their source order, so a `rows` table orders them as a model's table
-  does, where the expression language's `sort` orders them to the millisecond.
+  sorts and filters on **agree**: each is read by one function, `detail::timestampCell`, which owns the rule. A
+  model's table reads its epoch-seconds fields through it too: the `DateTime` cell of such a field and the second
+  its editor opens on **agree**. Two timestamps within one second tie and keep their source order, so a `rows`
+  table orders them as a model's table does, where the expression language's `sort` orders them to the millisecond.
 - **Text order.** The source orders text with a collator whose sort key is the default collator's fold followed
   by the text itself, which is the expression language's order for text: case-folded first, then by its own
   bytes. `null` is an empty cell and sorts last in either direction, as the expression language's `sort` places
