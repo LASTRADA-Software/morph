@@ -1047,7 +1047,8 @@ the list's own price.
 publishes, with the event id `lab.AnalysisPublished:<result>:<sample version>`; a unique index refuses a second row
 with the same id. `lims::app::relayLabEvents` runs one `morph::journal::OutboxRelay` pass: `drainOutbox` and
 `markRelayed` are lab's (`drainLabOutbox`, `markLabOutboxRelayed`, which deletes the delivered rows), and the sink is
-`lims::app::BillingEventSink`, which decodes the event and dispatches `RecordBillableLine` through
+the `morph::journal::EventRouter` that `lims::app::labEventRouter` builds, whose route for the event decodes it and
+dispatches `RecordBillableLine` through
 `lims::app::InternalClient`. The client is a `Bridge` over `SimulatedRemoteBackend` into the server's own
 `RemoteServer`, acting as `system:events` with a token the server mints from its own secret, so the line is written
 inside a dispatch: authorized at the edge and by its declared rule (the service role at the site's company, and a
@@ -1560,9 +1561,9 @@ An analysis's reagent use is declared in inventory, per company: a quantity of a
 analysis by its shared id, because lab cannot know items. Lab writes `lab.ResultCaptured` into its outbox in the
 capture's transaction (every capture path writes it: entry, replayed offline capture, a conflict applied anyway), with
 the event id `lab.ResultCaptured:<result>:<sample version>`, so a re-capture is a new event and consumes again. The
-relay's one sink is now `lims::app::LabEventRouter`, which hands each event to the consumer its type is routed to,
-analysis-published to billing and result-captured to inventory, and refuses a type with no route rather than let the
-relay delete it unconsumed. `RecordConsumption`, sent only by the server's own client, takes each recipe line from the
+relay's one sink, the `morph::journal::EventRouter` of `lims::app::labEventRouter`, hands each event to the consumer its
+type is routed to, analysis-published to billing and result-captured to inventory, and refuses a type with no route
+rather than let the relay delete it unconsumed. `RecordConsumption`, sent only by the server's own client, takes each recipe line from the
 lots of the item at the event's site that have not expired (a lot is usable through its expiry instant), first-expiring
 first, each lot's movement conditional on its stock as read; what the lots cannot cover is a shortfall movement (a
 negative quantity naming no lot), not a refusal, because a refused event holds back every event behind it. The cost of

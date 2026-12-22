@@ -823,6 +823,7 @@ target_sources(morph
         include/morph/forms/sections.hpp
         include/morph/forms/views.hpp
         include/morph/forms/widget_hints.hpp
+        include/morph/journal/event_router.hpp
         include/morph/journal/outbox.hpp
         include/morph/offline/reconnect_coordinator.hpp
         include/morph/session/session_auth.hpp

@@ -238,6 +238,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_journal_format_versioning.cpp
     test_journal_payload_evolution.cpp
     test_outbox.cpp
+    test_event_router.cpp
     test_reactive_signal.cpp
     test_reactive_links.cpp
     test_reactive_computed.cpp
