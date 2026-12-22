@@ -1040,12 +1040,17 @@ void TableImpl::selectAll() {
         return;
     }
     std::vector<ui::Key> keys = rowKeys();
-    // Each of these keys exists, so one that is requested is selected.
-    bool const every = std::ranges::all_of(keys, [this](ui::Key const& key) { return _requestedSet.contains(key); });
+    // Each of these keys exists, so one that is marked is selected: with a selection of the view, every key it does
+    // not leave out.
+    bool const every = std::ranges::all_of(keys, [this](ui::Key const& key) {
+        return _viewExcept ? !_viewExcept->contains(key) : _requestedSet.contains(key);
+    });
     select(every ? std::vector<ui::Key>{} : std::move(keys), ui::SelectionChange::Extend);
 }
 
 void TableImpl::select(std::vector<ui::Key> next, ui::SelectionChange change) {
+    // A change names the whole selection, so it replaces a selection of the view.
+    _viewExcept.reset();
     _requested = std::move(next);
     _requestedSet = {_requested.begin(), _requested.end()};
     mark();

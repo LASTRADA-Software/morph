@@ -3021,6 +3021,109 @@ struct SelectionReport {
     return checks.result();
 }
 
+/// @brief A `Multiple` table over @p rows whose selection is of the view, every row but @p except, with each
+///        report recorded in @p reports with its keys sorted.
+/// @param rows     The rows.
+/// @param reports  Where each report goes.
+/// @param except   The keys the view leaves out.
+/// @param windowed Whether the table is windowed from its first row on, two rows of overscan.
+/// @return The node.
+[[nodiscard]] inline Node viewSelectingTable(reactive::Signal<std::vector<Entry>> const& rows,
+                                             std::vector<SelectionReport>& reports, std::vector<Key> except,
+                                             bool windowed = false) {
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             std::ranges::sort(keys);
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.selectionView = std::optional<std::vector<Key>>{std::move(except)};
+    if (windowed) {
+        options.virtualize.threshold = 1;
+        options.virtualize.overscan = 2;
+    }
+    return entryTable(rows, std::move(options));
+}
+
+/// @brief Case: a windowed table of 200 rows whose selection is of the view, nothing left out. A Ctrl-click on
+///        row 1 reports `Extend` with every other key, realized or not, so it acts on that key alone, and the view
+///        stays: rows 0 and 1 are still marked.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> viewToggleActsOnItsKey(ConformanceProbe& probe) {
+    constexpr std::int64_t count = 200;
+    std::vector<Entry> entries;
+    std::vector<Key> expected;
+    for (std::int64_t id = 1; id <= count; ++id) {
+        entries.push_back({.id = id, .label = "row " + std::to_string(id)});
+        if (id != 2) {
+            expected.emplace_back(id);
+        }
+    }
+    reactive::Signal<std::vector<Entry>> const rows{probe.runtime(), std::move(entries)};
+    std::vector<SelectionReport> reports;
+    Mounted const view{probe.runtime(), probe.backend(), viewSelectingTable(rows, reports, {}, true)};
+    probe.settle();
+    Checks checks;
+    probe.clickRow(view.root(), 1, RowClick::Toggle);
+    probe.settle();
+    checks.that(!reports.empty() && reports.back().change == SelectionChange::Extend,
+                "a Ctrl-click on a selection of the view did not report Extend");
+    checks.that(!reports.empty() && reports.back().keys == expected,
+                "a Ctrl-click on a selection of the view did not report every other key, realized or not; it "
+                "reported " +
+                    std::to_string(reports.empty() ? 0 : reports.back().keys.size()) + " keys");
+    std::vector<std::size_t> const marked = probe.selectedRows(view.root());
+    checks.that(std::ranges::contains(marked, std::size_t{0}) && std::ranges::contains(marked, std::size_t{1}),
+                "a Ctrl-click ended the selection of the view before the caller set it: marked " + rowTexts(marked));
+    return checks.result();
+}
+
+/// @brief Case: a table of a, b, c and d whose selection is of the view, d left out. A Ctrl-click on a reports
+///        `2,3/extend` and keeps the view (rows 0 to 2 marked); a Shift-click on b then reports `1,2/replace` and
+///        ends the view: rows 0 and 1 are marked before the caller answers.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> viewRangeEndsTheView(ConformanceProbe& probe) {
+    reactive::Signal<std::vector<Entry>> const rows{probe.runtime(), fourEntries()};
+    std::vector<SelectionReport> reports;
+    Mounted const view{probe.runtime(), probe.backend(), viewSelectingTable(rows, reports, {Key{std::int64_t{4}}})};
+    probe.settle();
+    Checks checks;
+    checks.text("the rows the view marks", "0,1,2", rowTexts(probe.selectedRows(view.root())));
+    probe.clickRow(view.root(), 0, RowClick::Toggle);
+    probe.settle();
+    checks.text("a Ctrl-click's report on the view", "2,3/extend", lastReport(reports));
+    checks.text("the rows marked after the Ctrl-click", "0,1,2", rowTexts(probe.selectedRows(view.root())));
+    probe.clickRow(view.root(), 1, RowClick::Range);
+    probe.settle();
+    checks.text("the Shift-click's report", "1,2/replace", lastReport(reports));
+    checks.text("the rows marked after the Shift-click", "0,1", rowTexts(probe.selectedRows(view.root())));
+    return checks.result();
+}
+
+/// @brief Case: a table of a, b, c and d whose selection is of the view, nothing left out, and no select-all
+///        handler. Every row is marked, so Ctrl+A clears the selection: it reports `/extend` with no keys and ends
+///        the view, no row marked. Ctrl+A again selects every row.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> viewSelectAllReadsItsMarks(ConformanceProbe& probe) {
+    reactive::Signal<std::vector<Entry>> const rows{probe.runtime(), fourEntries()};
+    std::vector<SelectionReport> reports;
+    Mounted const view{probe.runtime(), probe.backend(), viewSelectingTable(rows, reports, {})};
+    probe.settle();
+    Checks checks;
+    checks.text("the rows the view marks", "0,1,2,3", rowTexts(probe.selectedRows(view.root())));
+    probe.press(view.root(), "Ctrl+A");
+    probe.settle();
+    checks.text("Ctrl+A's report with every row marked by the view", "/extend", lastReport(reports));
+    checks.text("the rows marked after Ctrl+A", "", rowTexts(probe.selectedRows(view.root())));
+    probe.press(view.root(), "Ctrl+A");
+    probe.settle();
+    checks.text("a second Ctrl+A's report", "1,2,3,4/extend", lastReport(reports));
+    checks.text("the rows marked after a second Ctrl+A", "0,1,2,3", rowTexts(probe.selectedRows(view.root())));
+    return checks.result();
+}
+
 /// @brief Case: the keyboard on a focused table of text cells. Ctrl+A on a `Multiple` table selects every row, and
 ///        pressed again clears them, each reported as `Extend`. On a `Single` table Ctrl+A selects nothing and
 ///        reaches the enclosing column's chord, and after a click on row 1, Enter activates row 1.
@@ -5661,7 +5764,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 78> const cases{{
+    static std::array<ConformanceCase, 81> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5726,6 +5829,11 @@ struct MinColumnGridSpec {
          .run = detail::clickSelectsCtrlClickToggles},
         {.name = "a Shift-click selects the rows from the anchor, in place of the rest",
          .run = detail::shiftClickSelectsRange},
+        {.name = "a Ctrl-click on a selection of the view reports every other marked key and keeps the view",
+         .run = detail::viewToggleActsOnItsKey},
+        {.name = "a Shift-click on a selection of the view ends it", .run = detail::viewRangeEndsTheView},
+        {.name = "Ctrl+A on a selection of the view reads its marks and ends it",
+         .run = detail::viewSelectAllReadsItsMarks},
         {.name = "a focused table takes Ctrl+A in multiple mode, passes it on in single mode, and Enter activates",
          .run = detail::tableTakesItsKeys},
         {.name = "a click on a sortable header asks to sort by it, and no other header or setter does",

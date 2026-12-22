@@ -3577,6 +3577,18 @@ public:
             _anchor = key;
             return {{key}, SelectionChange::Replace};
         }
+        if (click == RowClick::Toggle && _viewExcept) {
+            // A selection of the view: every key the table knows that is now marked, the clicked one toggled, so
+            // the report leaves no marked key out, realized or not.
+            _anchor = key;
+            std::vector<Key> next;
+            for (Key const& known : selectableKeys()) {
+                if ((known == key) == std::ranges::contains(*_viewExcept, known)) {
+                    next.push_back(known);
+                }
+            }
+            return {next, SelectionChange::Extend};
+        }
         if (click == RowClick::Toggle) {
             _anchor = key;
             std::vector<Key> next = markedKeys();
@@ -3594,6 +3606,11 @@ public:
         auto const [low, high] = std::minmax(first, last);
         return {std::vector<Key>{low, std::next(high)}, SelectionChange::Replace};
     }
+
+    /// @brief Whether the selection is of the view (`setSelectionView`), until the next `setSelection` or a change
+    ///        that replaces it.
+    /// @return Whether it is.
+    [[nodiscard]] bool viewing() const noexcept { return _viewExcept.has_value(); }
 
     /// @brief The current row's key: the row last clicked, or the one Up and Down moved to, which Space and Shift with
     ///        an arrow act on. It is kept by key, so it stays the same row when rows move or its row is released.
@@ -3635,8 +3652,10 @@ public:
     [[nodiscard]] std::vector<Key> allOrNone() const {
         std::vector<Key> const rows = selectableKeys();
         std::vector<Key> const marked = markedKeys();
-        bool const every =
-            std::ranges::all_of(rows, [&marked](Key const& key) { return std::ranges::contains(marked, key); });
+        // With a selection of the view, a key is selected unless the view leaves it out, realized or not.
+        bool const every = std::ranges::all_of(rows, [this, &marked](Key const& key) {
+            return _viewExcept ? !std::ranges::contains(*_viewExcept, key) : std::ranges::contains(marked, key);
+        });
         return every ? std::vector<Key>{} : rows;
     }
 
@@ -4518,7 +4537,10 @@ public:
             return;
         }
         auto [keys, change] = table->clicked(key, click);
-        table->select(keys);
+        // A Ctrl-click on a selection of the view reports it and keeps the view; anything else replaces it.
+        if (change != SelectionChange::Extend || !table->viewing()) {
+            table->select(keys);
+        }
         invoke(record.callbacks.selection, std::move(keys), change);
     }
 
@@ -5508,7 +5530,10 @@ private:
             return true;
         }
         auto [keys, change] = table->clicked(*target, shifted ? RowClick::Range : RowClick::Toggle);
-        table->select(keys);
+        // A Ctrl-click on a selection of the view reports it and keeps the view; anything else replaces it.
+        if (change != SelectionChange::Extend || !table->viewing()) {
+            table->select(keys);
+        }
         invoke(record.callbacks.selection, std::move(keys), change);
         return true;
     }
