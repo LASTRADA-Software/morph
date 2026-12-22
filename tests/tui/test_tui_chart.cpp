@@ -268,3 +268,76 @@ TEST_CASE("tui chart: a band in shade under the lines, an x line as a column, an
                                  "                │", "   " + repeat("─", 5) + "●" + repeat("─", 20) + "b",
                                  "   " + repeat("─", 26) + "a", " 0              │", "        2               8"});
 }
+
+// Mutation: give a bin a bar group's width centred on its `x` (its columns then start left of column 1), or grow
+// the bins side by side as bars (the second then starts under the first).
+TEST_CASE("tui chart: a histogram's bins span the columns of their edges, grown from the baseline in eighths",
+          "[tui][chart]") {
+    Harness harness{30, 6};
+    auto const chart = harness.make<ChartImpl>(nullptr);
+    ui::ChartData data;
+    data.xMin = 0.0;
+    data.xMax = 28.0;
+    data.yMin = 0.0;
+    data.yMax = 5.0;
+    // Six rows: a value v has its tip v + 1/2 rows above the bottom edge; column 1 + x holds position x.
+    data.series = {{.label = {},
+                    .joined = false,
+                    .style = ui::ChartStyle::Histogram,
+                    .points = {{.x = 0.0, .y = 5.0, .xTo = 7.0},
+                               {.x = 7.0, .y = 2.5, .xTo = 14.0},
+                               {.x = 14.0, .y = 1.0, .xTo = 21.0}}}};
+    chart->setData(data);
+    CHECK(harness.draw() == Rows{" " + blocks("▄", 7), " " + blocks("█", 7), " " + blocks("█", 7),
+                                 " " + blocks("█", 14), " " + blocks("█", 14) + blocks("▄", 7),
+                                 " " + blocks("█", 21)});
+}
+
+// Mutation: draw the median as shade (its row is then `▒`), or skip the whiskers (no `┬` or `┴`).
+TEST_CASE("tui chart: a box is shade between its quartiles, its median a heavy row, its whiskers capped",
+          "[tui][chart]") {
+    Harness harness{30, 8};
+    auto const chart = harness.make<ChartImpl>(nullptr);
+    ui::ChartData data;
+    data.xMin = -1.0;
+    data.xMax = 1.0;
+    data.yMin = 0.0;
+    data.yMax = 7.0;
+    data.barSlot = 1.0;
+    // Eight rows: value v is on row 7 - v. The slot is 14 columns, so the box is 11 wide, centred on column 15.
+    data.series = {
+        {.label = {},
+         .joined = false,
+         .style = ui::ChartStyle::Box,
+         .points = {{.x = 0.0, .y = 3.0, .box = ui::ChartBox{.low = 1.0, .q1 = 2.0, .q3 = 5.0, .high = 6.0}}}}};
+    chart->setData(data);
+    std::string const shade = std::string(10, ' ') + blocks("▒", 11);
+    CHECK(harness.draw() == Rows{"", std::string(15, ' ') + "┬", shade, shade, std::string(10, ' ') + blocks("━", 11),
+                                 shade, std::string(15, ' ') + "┴"});
+}
+
+// Mutation: stack from the baseline whatever the base (the second bar then covers the first's cells), or put a
+// stacked bar's cross beyond its tip (it then lands on row 1).
+TEST_CASE("tui chart: stacked bars stand on one another in eighths, a marked one crossed at its middle",
+          "[tui][chart]") {
+    Harness harness{30, 7};
+    auto const chart = harness.make<ChartImpl>(nullptr);
+    ui::ChartData data;
+    data.xMin = -1.0;
+    data.xMax = 1.0;
+    data.yMin = 0.0;
+    data.yMax = 5.0;
+    data.barSlot = 1.0;
+    data.stacked = true;
+    // Six plot rows: value v is 8v + 4 eighths above the bottom edge. A spans eighths 0 to 18, B 18 to 36.
+    data.series = {
+        {.label = "A", .joined = false, .style = ui::ChartStyle::Bars, .points = {{.x = 0.0, .y = 1.75, .base = 0.0}}},
+        {.label = "B",
+         .joined = false,
+         .style = ui::ChartStyle::Bars,
+         .points = {{.x = 0.0, .y = 4.0, .tone = ui::Tone::Err, .note = "hi", .base = 1.75}}}};
+    chart->setData(data);
+    std::string const pad(10, ' ');
+    CHECK(harness.draw() == Rows{"", pad + blocks("▄", 11), pad + blocks("█", 5) + "✕" + blocks("█", 5) + " hi",
+                                 pad + blocks("▂", 11), pad + blocks("█", 11), pad + blocks("█", 11), " █ A  █ B"});
+}

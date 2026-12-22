@@ -324,7 +324,7 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `steps` | `items` (an expression evaluating to a list of records `{label, state, detail}`; `state` is `pending`, `active`, `done` or `failed`, absent or `null` for pending, and a state of any other value draws its step pending and is reported once at `items`; `detail` is an optional field of each record, as `label` is, shown as text the same way: a number in the locale's format, a timestamp as ISO 8601, `null` or absent as nothing, so a screen formats a date it wants shown otherwise itself, with the expression language's `date` or `dateTime`; a step with no detail draws none; a client that does not know `detail` shows the step without it), `current`, `labelled` (a condition, default true: false draws only the marks and the connectors; labelled or not, each step keeps its label, its detail and its state as its accessible name, joined by `, `) | |
 | `keyValue` | `items` (a list of `{label, value, spans, tone}` records: `spans` as on `text`, shown in place of `value` by a client that knows them; `tone` (`ok`, `warn`, `err`, `info`; `neutral` or `null` for none) draws the value in the tone's colour and strong weight, and a name that is none of them is reported once and drawn as none), `fieldLayout` (`inline`, the default: each caption beside its value; `stacked`: each caption above it, as a `form`'s), `captionWidth` (the width of the caption column in units, a literal integer from 1 to 64, refused with `stacked`: absent, the column is as wide as the widest caption; a longer caption wraps on Qt Quick and is cut with an ellipsis in the terminal) | |
 | `emptyState` | `title`, `text`, `icon`, `action` | |
-| `chart` | `summary` (required: the text alternative), `series` (required, 1 to 4 parts `{points, y ⓘ, x ⓘ, xLabel ⓘ, tone ⓘ, note ⓘ, label, joined}`), `lines` (0 to 16 parts `{value, label, tone, style}`), `xLines` (0 to 16 parts `{value, label, tone, style}`), `bands` (0 to 8 parts `{from, to, label, tone}`), `xTicks` and `yTicks` (each 0 to 24 parts `{value, label}`), `xScale` and `yScale` (`linear` or `log`), `yMin`, `yMax`, `yPlaces` (a literal integer, 0 to 18), `yLabel`; see [Charts](#charts) | |
+| `chart` | `summary` (required: the text alternative), `series` (required, 1 to 4 parts `{points, y ⓘ, x ⓘ, xTo ⓘ, low ⓘ, q1 ⓘ, q3 ⓘ, high ⓘ, xLabel ⓘ, tone ⓘ, note ⓘ, label, joined, style}`), `lines` (0 to 16 parts `{value, label, tone, style}`), `xLines` (0 to 16 parts `{value, label, tone, style}`), `bands` (0 to 8 parts `{from, to, label, tone}`), `xTicks` and `yTicks` (each 0 to 24 parts `{value, label}`), `xScale` and `yScale` (`linear` or `log`), `yMin`, `yMax`, `yPlaces` (a literal integer, 0 to 18), `yLabel`, `stacked` (a literal `bool`); see [Charts](#charts) | |
 | `splitter` | `orientation` (`horizontal`, the default, or `vertical`: a literal of any other value is refused, and a computed one that is not `horizontal` is vertical, a percent pane of it reported once and sized to content, and one that is neither name is itself reported once at its path), `sizes` (a list of integers in units, one per pane; a list of another length places each pane of a horizontal splitter by its own `sizing` and a vertical splitter's equally), `children` (a pane's `minWidth`/`maxWidth` bound it; a pane is usually `percent(n)` with a `maxWidth`; a literal `sizes` that matches the panes places them, and a pane sized `fixed` or `percent` is then reported once as not used) | |
 | `collapsible` | `title`, `gap` (as a panel's, default 2), `open`, `header`, `children`, `onToggle` | |
 | `dropZone` | `accept`, `multiple`, `children`, `onDrop` | |
@@ -388,8 +388,9 @@ renamed element would read as one removed and another added. How a copy is compa
 
 ### Charts
 
-A `chart` plots points against a numeric axis, joined or as bars, with horizontal and vertical reference lines and
-shaded bands, on linear or logarithmic axes: a control chart, a trend, a stability plot, a particle-size curve. It is a palette node rather than a host component, so it reaches every client and
+A `chart` plots points against a numeric axis, joined, scattered, as bars side by side or stacked, as a histogram
+or as box plots, with horizontal and vertical reference lines and shaded bands, on linear or logarithmic axes: a
+control chart, a trend, a stability plot, a particle-size curve, a distribution, a comparison of laboratories. It is a palette node rather than a host component, so it reaches every client and
 backend, and what it plots, marks and says is the interpreter's ([`interpreter.md`](interpreter.md#charts)).
 
 - A **series** draws one point per element of `points`. `y` (required), `x`, `xLabel`, `tone` and `note` are read
@@ -398,10 +399,33 @@ backend, and what it plots, marks and says is the interpreter's ([`interpreter.m
   instant, and without `x` on any series a point sits at its index; `xLabel` labels the point on the horizontal
   axis; `tone` (`neutral`, `info`, `ok`, `warn`, `err`, or `null`) marks it; `note` is text beside it. `label` is
   the series' name in the legend, required when there are two or more series. `joined` (a literal `bool`, default
-  `true`) joins the points. `style` (a literal name, `line` by default, or `bars`) draws the series as a line of
+  `true`) joins the points. `style` (a literal name, `line` by default; the five are below) draws the series as a line of
   points or as bars (`view_tree.md`, Bars): a bar stands at each point's position from the baseline to its `y`, and a
   series with `style: bars` has no joining line, so `joined: true` beside it is refused (`joined: false` is accepted). A client that predates `style`
   ignores it and draws the series as a joined line; a document that must not be drawn so writes `!style`, which such a client refuses.
+- A series' `style` is one of a closed set of five; any other name is refused:
+  - `line` (the default): points, joined unless `joined: false`.
+  - `bars`: a bar from the baseline to each `y` (above).
+  - `scatter`: points placed by `x`, which it requires, and never joined. It is how a correlation is drawn: one
+    quantity against another, with a fitted line as a second, `line` series the document gives.
+  - `histogram`: one bar per bin. Each point is a bin: `x` (required) its lower edge, `xTo` (required) its upper
+    edge, both read as a point's `x` is, and `y` its height, a count or a density, at or above 0. The bins are the
+    document's: the chart counts nothing ([`interpreter.md`](interpreter.md#series-kinds) states the rule a server
+    bins by). A chart has at most one `histogram` series, never beside a `bars` series; a fitted curve is a `line`
+    series and limits are `xLines`.
+  - `box`: one box plot per point. `y` is the median, `q1` and `q3` (required) the box's ends, and `low` and `high`
+    (required) the whiskers' ends, all numbers or quantities converted as values are, ascending from `low` to
+    `high`. The five numbers are the document's: the chart computes no statistic. Outliers, where the document has
+    them, are a second series (`scatter`, or `line` with `joined: false`) at the same positions. A chart has at
+    most one `box` series, never beside a `bars` or `histogram` series.
+
+  `xTo` is read by a `histogram` series alone and `low`, `q1`, `q3` and `high` by a `box` series alone; on any
+  other style they are refused. A series of any style other than `line` is not joined, so `joined: true` beside it
+  is refused (`joined: false` is accepted).
+- `stacked` (a literal `bool`, default `false`) stands the `bars` series on one another at each position instead of
+  side by side: at each position, in series order, a value at or above 0 starts where the values at or above 0
+  before it end and a value below 0 where the values below 0 before it end, both stacks starting at 0. It needs
+  two or more `bars` series. `line` series beside them are drawn over the stacks, as over bars.
 - A **line** is drawn at `value` (required, a number or a quantity), in its `tone` (default `neutral`), with
   `style` `solid` (the default), `dashed` or `dotted`; `label` defaults to the value at `yPlaces`.
 - `yMin` and `yMax` fix the ends of the value axis; `yPlaces` is the places its labels are shown at; `yLabel` names
@@ -422,7 +446,7 @@ backend, and what it plots, marks and says is the interpreter's ([`interpreter.m
 
 The loader refuses, each at its path: a chart without `summary` or `series`; a series without `points` or `y`; two
 or more series where one has no `label`; `x` on some series and not on others; more than 4 series or 16 lines; a
-`yPlaces` that is not a literal integer from 0 to 18; a line `style` other than the three; a series `style` other than `line` and `bars`; `joined: true` beside `style: bars`; a literal `tone` that names no
+`yPlaces` that is not a literal integer from 0 to 18; a line `style` other than the three; a literal `tone` that names no
 tone; literal `yMin` above literal `yMax`. A computed value that breaks one of these is reported when it is
 evaluated.
 
@@ -436,9 +460,22 @@ It also refuses, each at its path:
 - a band whose literal `from` is not below its literal `to`;
 - `xScale: log` on a chart whose series have no `x`: an index starts at 0, which a logarithmic axis cannot hold;
 - a `bars` series on a chart with a `log` axis: a bar grows from 0, which a logarithmic axis cannot hold;
+- a `histogram` series on a chart with a `log` axis: its bins grow from 0 and are spaced linearly;
 - on a `log` axis, a literal number at or below 0 where that axis reads one: on the value axis `yMin`, `yMax`, a
-  series' `y`, a line's `value`, a band's `from` or `to`, a `yTicks` value; on the horizontal axis a series' `x`,
-  an `xLines` value, an `xTicks` value.
+  series' `y`, `low`, `q1`, `q3` or `high`, a line's `value`, a band's `from` or `to`, a `yTicks` value; on the
+  horizontal axis a series' `x`, an `xLines` value, an `xTicks` value.
+
+And, for the series kinds, each at its path:
+
+- a series `style` other than `line`, `bars`, `scatter`, `histogram` and `box`, so a misspelt kind is never drawn as a line;
+- `joined: true` beside any `style` other than `line`;
+- a `scatter` series without `x`;
+- a `histogram` series without `x` or without `xTo`; a `box` series without `low`, `q1`, `q3` or `high`;
+- `xTo` on a series that is not a `histogram`; `low`, `q1`, `q3` or `high` on a series that is not a `box`;
+- a second `histogram` series, or a second `box` series;
+- a `histogram` series beside a `bars` series; a `box` series beside a `bars` or `histogram` series;
+- `stacked: true` on a chart with fewer than two `bars` series;
+- literal `low`, `q1`, `y`, `q3` and `high` of one box that do not ascend (each may equal the one before it).
 
 A computed value that breaks a rule of this list is reported when it is evaluated, as
 [`interpreter.md`](interpreter.md#charts) says per rule.

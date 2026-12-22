@@ -114,7 +114,8 @@ TEST_CASE("chart bars: the loader refuses an unknown style and a joined bars ser
     };
     CHECK(one(R"(, "style": "bars")") == "loads");
     CHECK(one(R"(, "style": "bars", "joined": false)") == "loads");
-    CHECK(one(R"(, "style": "dots")") == "/view/series/0/style: a series `style` is `line` or `bars`");
+    CHECK(one(R"(, "style": "dots")") ==
+          "/view/series/0/style: a series `style` is `line`, `bars`, `scatter`, `histogram` or `box`");
     CHECK(one(R"(, "style": "bars", "joined": true)") == "/view/series/0/joined: a `bars` series is not joined");
     CHECK(one(R"(, "joined": true)") == "loads");
 }

@@ -230,7 +230,9 @@ private:
 /// with its note after it, a clipped one `△` or `▽` on the edge row. Points are not joined: a cell is twice as tall as
 /// it is wide, so box characters between cells would draw slopes that are not there. A `Bars` series is a run of block
 /// characters per position (`█`, and `▁` to `▇` for a partial end cell), drawn before the lines, which leave the cells
-/// a bar covers alone. A band shades its rows `░` in its tone under everything, its label at the left of its top row;
+/// a bar covers alone; stacked bars stand on one another, a histogram's bins span their edges' columns, and a box is
+/// `▒` between its quartiles with its median `━` and whiskers `│` out to `┬` and `┴`, all in the same layer as bars.
+/// A band shades its rows `░` in its tone under everything, its label at the left of its top row;
 /// an x line is a column of `│`, `╎` or `┆` drawn with the lines, its label on the top row beside it. Below the plot,
 /// the horizontal axis's ticks and the points' labels and, for two or more series, the legend. Smaller than 20 by 5
 /// cells, it shows its summary, muted, in place of the plot.
@@ -257,6 +259,11 @@ private:
     /// The cells the `Bars` series cover and the marks beyond their tips.
     struct BarLayout;
     [[nodiscard]] BarLayout barLayout(::core::tui::Theme const& theme, Plot const& plot) const;
+    /// Adds the cells and marks of a stacked chart's bars, @p width columns each, from the baseline's @p boundary.
+    void stackLayout(BarLayout& layout, ::core::tui::Theme const& theme, Plot const& plot, int boundary,
+                     int width) const;
+    /// Adds the cells and marks of the boxes, @p width columns each.
+    void boxLayout(BarLayout& layout, ::core::tui::Theme const& theme, Plot const& plot, int width) const;
     void paintSummary(::core::tui::Canvas& canvas) const;
     void paintBands(::core::tui::Canvas& canvas, Plot const& plot) const;
     void paintLines(::core::tui::Canvas& canvas, Plot const& plot, bool byLines, BarLayout const& bars) const;

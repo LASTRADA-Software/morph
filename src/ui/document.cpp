@@ -537,7 +537,7 @@ constexpr std::array<KeySpec, 3> kKeyValueKeys = {
 constexpr std::array<KeySpec, 4> kEmptyStateKeys = {
     {{"title", Shape::Expr}, {"text", Shape::Expr}, {"icon", Shape::Expr}, {"action", Shape::Part, "action"}}};
 /// @brief The keys of `chart`.
-constexpr std::array<KeySpec, 13> kChartKeys = {{{"summary", Shape::Expr, {}, kRequired},
+constexpr std::array<KeySpec, 14> kChartKeys = {{{"summary", Shape::Expr, {}, kRequired},
                                                  {"series", Shape::Parts, "series", kRequired},
                                                  {"lines", Shape::Parts, "line"},
                                                  {"xLines", Shape::Parts, "line"},
@@ -549,18 +549,24 @@ constexpr std::array<KeySpec, 13> kChartKeys = {{{"summary", Shape::Expr, {}, kR
                                                  {"yMin", Shape::Expr},
                                                  {"yMax", Shape::Expr},
                                                  {"yPlaces", Shape::Expr},
-                                                 {"yLabel", Shape::Expr}}};
+                                                 {"yLabel", Shape::Expr},
+                                                 {"stacked", Shape::Flag}}};
 /// @brief The keys of a chart's `series` part. The keys read per point are evaluated in the part's row scope, with
 ///        `row` the point's element.
-constexpr std::array<KeySpec, 9> kSeriesKeys = {{{"points", Shape::Expr, {}, kRequired},
-                                                 {"y", Shape::Expr, {}, kRequired | kInner},
-                                                 {"x", Shape::Expr, {}, kInner},
-                                                 {"xLabel", Shape::Expr, {}, kInner},
-                                                 {"tone", Shape::Expr, {}, kInner},
-                                                 {"note", Shape::Expr, {}, kInner},
-                                                 {"label", Shape::Expr},
-                                                 {"joined", Shape::Flag},
-                                                 {"style", Shape::Text}}};
+constexpr std::array<KeySpec, 14> kSeriesKeys = {{{"points", Shape::Expr, {}, kRequired},
+                                                  {"y", Shape::Expr, {}, kRequired | kInner},
+                                                  {"x", Shape::Expr, {}, kInner},
+                                                  {"xTo", Shape::Expr, {}, kInner},
+                                                  {"low", Shape::Expr, {}, kInner},
+                                                  {"q1", Shape::Expr, {}, kInner},
+                                                  {"q3", Shape::Expr, {}, kInner},
+                                                  {"high", Shape::Expr, {}, kInner},
+                                                  {"xLabel", Shape::Expr, {}, kInner},
+                                                  {"tone", Shape::Expr, {}, kInner},
+                                                  {"note", Shape::Expr, {}, kInner},
+                                                  {"label", Shape::Expr},
+                                                  {"joined", Shape::Flag},
+                                                  {"style", Shape::Text}}};
 /// @brief The keys of a chart's reference `line` part.
 constexpr std::array<KeySpec, 4> kLineKeys = {
     {{"value", Shape::Expr, {}, kRequired}, {"label", Shape::Expr}, {"tone", Shape::Expr}, {"style", Shape::Text}}};
@@ -3540,14 +3546,9 @@ private:
                 refuse(one.path, "`x` is on every series of a chart or on none");
             }
             checkChartTone(one);
-            std::string_view const style = one.name("style");
-            if (!style.empty() && style != "line" && style != "bars") {
-                refuse(pointerAppend(one.path, "style"), "a series `style` is `line` or `bars`");
-            }
-            if (style == "bars" && one.flag("joined")) {
-                refuse(pointerAppend(one.path, "joined"), "a `bars` series is not joined");
-            }
+            checkSeriesStyle(one);
         }
+        checkSeriesMix(node);
         for (DocNodePtr const& line : node.partList("lines")) {
             checkChartTone(*line);
             std::string_view const style = line->name("style");
@@ -3571,6 +3572,92 @@ private:
             }
         }
         checkChartAxes(node);
+    }
+
+    // A series' `style` names one of the five, and the keys beside it are the ones that style reads.
+    static void checkSeriesStyle(DocNode const& one) {
+        static constexpr std::array<std::string_view, 5> kStyles = {"line", "bars", "scatter", "histogram", "box"};
+        static constexpr std::array<char const*, 4> kBoxKeys = {"low", "q1", "q3", "high"};
+        std::string_view const style = one.name("style");
+        if (!style.empty() && !listed(kStyles, style)) {
+            refuse(pointerAppend(one.path, "style"),
+                   "a series `style` is `line`, `bars`, `scatter`, `histogram` or `box`");
+        }
+        if (!style.empty() && style != "line" && one.flag("joined")) {
+            refuse(pointerAppend(one.path, "joined"), "a `" + std::string{style} + "` series is not joined");
+        }
+        if (style == "scatter" && one.prop("x") == nullptr) {
+            refuse(one.path, "a `scatter` series places its points by `x`");
+        }
+        if (style == "histogram" && (one.prop("x") == nullptr || one.prop("xTo") == nullptr)) {
+            refuse(one.path, "a `histogram` series gives each bin's lower edge as `x` and its upper edge as `xTo`");
+        }
+        if (style != "histogram" && one.prop("xTo") != nullptr) {
+            refuse(one.prop("xTo")->path, "`xTo` is read by a `histogram` series alone");
+        }
+        for (char const* const key : kBoxKeys) {
+            if (style == "box" && one.prop(key) == nullptr) {
+                refuse(one.path, "a `box` series gives `low`, `q1`, `q3` and `high` beside `y`, its median");
+            }
+            if (style != "box" && one.prop(key) != nullptr) {
+                refuse(one.prop(key)->path, std::string{"`"} + key + "` is read by a `box` series alone");
+            }
+        }
+        if (style == "box") {
+            checkBoxOrder(one);
+        }
+    }
+
+    // Literal parts of one box are in ascending order, as every box is.
+    static void checkBoxOrder(DocNode const& one) {
+        std::array<ExprPtr, 5> const parts = {one.prop("low"), one.prop("q1"), one.prop("y"), one.prop("q3"),
+                                              one.prop("high")};
+        std::optional<math::Rational> previous;
+        for (ExprPtr const& part : parts) {
+            std::optional<Number> const number =
+                part && part->kind == ExprKind::Literal ? numeric(part->literal) : std::nullopt;
+            if (!number) {
+                continue;
+            }
+            if (previous && number->value < *previous) {
+                refuse(part->path, "a box's `low`, `q1`, `y`, `q3` and `high` ascend");
+            }
+            previous = number->value;
+        }
+    }
+
+    // Which series styles a chart draws together, and `stacked`, which needs two `bars` series to stack.
+    static void checkSeriesMix(DocNode const& node) {
+        std::size_t bars = 0;
+        DocNode const* histogram = nullptr;
+        DocNode const* box = nullptr;
+        for (DocNodePtr const& part : node.partList("series")) {
+            std::string_view const style = part->name("style");
+            std::string const stylePath = pointerAppend(part->path, "style");
+            if (style == "bars") {
+                ++bars;
+            } else if (style == "histogram") {
+                if (histogram != nullptr) {
+                    refuse(stylePath, "a chart draws at most one `histogram` series");
+                }
+                histogram = part.get();
+            } else if (style == "box") {
+                if (box != nullptr) {
+                    refuse(stylePath, "a chart draws at most one `box` series");
+                }
+                box = part.get();
+            }
+        }
+        if (histogram != nullptr && bars > 0) {
+            refuse(pointerAppend(histogram->path, "style"), "a `histogram` series is not drawn beside `bars` series");
+        }
+        if (box != nullptr && (bars > 0 || histogram != nullptr)) {
+            refuse(pointerAppend(box->path, "style"),
+                   "a `box` series is not drawn beside `bars` or `histogram` series");
+        }
+        if (node.flag("stacked") && bars < 2) {
+            refuse(pointerAppend(node.path, "stacked"), "`stacked` stacks two or more `bars` series");
+        }
     }
 
     // A literal number of a chart's that is not above 0, which a logarithmic axis cannot hold.
@@ -3604,7 +3691,11 @@ private:
                 refuse(pointerAppend(part->path, "style"),
                        "a `bars` series grows from 0, which a logarithmic axis does not hold");
             }
-            for (auto const& [key, onLog] : {std::pair{"x", logX}, std::pair{"y", logY}}) {
+            if ((logX || logY) && part->name("style") == "histogram") {
+                refuse(pointerAppend(part->path, "style"), "a `histogram` series is drawn on linear axes");
+            }
+            for (auto const& [key, onLog] : {std::pair{"x", logX}, std::pair{"y", logY}, std::pair{"low", logY},
+                                             std::pair{"q1", logY}, std::pair{"q3", logY}, std::pair{"high", logY}}) {
                 if (ExprPtr const value = part->prop(key); onLog && notAboveZero(value)) {
                     refuse(value->path, logRefusal);
                 }

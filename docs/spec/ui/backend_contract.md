@@ -457,7 +457,7 @@ The backend never reorders rows for a sort: it shows `setSort`, and what a click
 | `StepsWidget` | `setSteps(vector<Step>)` (each `Step` is `{label, state, detail}`. A nonempty `detail` is the step's muted second line. Qt Quick: under the label in the muted colour at the small size, on one line; the circle and the connectors stay centred on the label's line and the indicator is as tall as its tallest step; a step's natural and minimum width are its label's, and a detail wider than that is cut at its end with an ellipsis, so it never widens a step. Terminal: after the label, one space and the detail in brackets, in the muted style; the natural width includes the bracketed detail, and a row narrower than the label plus the whole bracketed detail drops the detail, before the label is cut. An empty detail draws nothing. Unlabelled, no detail is drawn. A step's accessible name, labelled or not, is its label, its detail when nonempty and its state when it has one (`current`, `done`, `failed`), joined by `, `; the indicator's own name, `shownText` and probe text stay the current step's label alone), `setCurrent(optional<size_t>)`, `setLabelled(bool)` (pure; the mount calls it only when the document gives `labelled`) | — |
 | `KeyValueWidget` | `setItems(vector<KeyValueItem>)`, `setCaptionPlacement` (once, only for `Above`), `setCaptionWidth` (once, only when the node gives a width) | — |
 | `EmptyStateWidget` | `setTitle`, `setText`, `setIcon` (once), `setActionLabel` | `setOnAction` |
-| `ChartWidget` | `setData(ChartData)`, at mount and on every change (`view_tree.md`, Chart data); it takes no focus. A `Bars` series is drawn as `view_tree.md`, Bars, lays out (the terminal's cell rules are in `tui/frontend.md`, Qt Quick's in `qt_quick/backend.md`), on the baseline that `ChartData` implies: 0 clamped into `yMin`..`yMax` | — |
+| `ChartWidget` | `setData(ChartData)`, at mount and on every change (`view_tree.md`, Chart data); it takes no focus. A `Histogram`, a `Box` series and stacked bars are drawn as `view_tree.md` lays them out (Histogram, Box, Stacked bars), in the drawing order it fixes. A `Bars` series is drawn as `view_tree.md`, Bars, lays out (the terminal's cell rules are in `tui/frontend.md`, Qt Quick's in `qt_quick/backend.md`), on the baseline that `ChartData` implies: 0 clamped into `yMin`..`yMax` | — |
 | `DrawerWidget` | `setOpen`, `setTitle`, `setDescription` and `setDescriptionSpans` (as a dialog's), `footer()` | `setOnDismiss` (Esc on the TUI), for an open drawer |
 | `SplitterWidget` | `setSizes(vector<int>)` | `setOnResize(sizes)` (at the end of a drag, and after each key that moves a handle) |
 | `CollapsibleWidget` | `setTitle`, `setHeader(child)` (at most once), `setOpen` | `setOnToggle(open)`, with the state the user asked for |
@@ -779,9 +779,10 @@ The headless reference backend and the test double for everything above the cont
   before the focused widget's own keys except Enter and Space, and, while the focus is outside the card, after the ringed
   widget's own handling of the key);
   `accept`, `multiple` (DropZone); `component`, `minVersion` and each prop as `prop.<name>` (Custom);
-  `yRange`, `xRange`, `barSlot`, `yLabel`, `yTicks`, `xTicks`, `lines`, `xLines`, `bands`, `series`, `summary`
-  (Chart, each set only when its text changed, so a test sees which parts of the data moved; `xTicks`, `xLines` and
-  `bands` not until they are first not empty, so a chart without them logs nothing for them).
+  `yRange`, `xRange`, `barSlot`, `yLabel`, `yTicks`, `xTicks`, `lines`, `xLines`, `bands`, `stacked`, `series`,
+  `summary` (Chart, each set only when its text changed, so a test sees which parts of the data moved; `xTicks`,
+  `xLines` and `bands` not until they are first not empty, and `stacked` not until it is first `true`, so a chart
+  without them logs nothing for them).
 - **Components.** `createCustom` loads only the components named by `loadsComponents(names)`, none
   until it is called, so a custom node shows its fallback by default. A loaded one is a `Custom`
   widget, and `raiseEvent(id, event, payload)` raises its event as the component would.
@@ -794,9 +795,10 @@ The headless reference backend and the test double for everything above the cont
   as `[label:value,…]`, a value with spans as its runs in brackets and a tone other than `Neutral` following as
   `;tone=<Tone>` (`[Serial number:[DEAB-902114;mono],Containers:180 needed;tone=Err]`), with `;` escaped in a caption
   or value so it cannot forge a tone; sizes as `[n,…]`; a chart's ranges as `[lo,hi]`, its ticks as `[text@value,…]`, its lines and x lines
-  as `[label@value;tone;style,…]` (`err`, `dashed`), its bands as `[label@from..to;tone,…]`, and its series as `[label;joined;[point|…],…]` (a `Bars` series followed by `;bars` after its points, a `Line` series by nothing: `[Revenue;false;[Jan@0,12;;|Feb@1,15;;];bars]`), each point
+  as `[label@value;tone;style,…]` (`err`, `dashed`), its bands as `[label@from..to;tone,…]`, and its series as `[label;joined;[point|…],…]` (a `Bars` series followed by `;bars` after its points, a `Histogram` by `;histogram`, a `Box` by `;box`, a `Line` series by nothing: `[Revenue;false;[Jan@0,12;;|Feb@1,15;;];bars]`), each point
   `xLabel@x,y;tone;note` with `y` as a number, `gap` for none, or the axis end followed by `↑` or `↓` for a clipped
-  point, and the tone empty for an unmarked one; every chart number shortest-round-trip, so a log is the same on
+  point, and the tone empty for an unmarked one; a bin's `x` as `x..xTo`, a stacked bar's `y` as `base..y`, and a
+  box's `y` followed by `{low/q1/q3/high}` (`@0,3{1/2/4/4};;`); every chart number shortest-round-trip, so a log is the same on
   every platform; runs as `[Lot ,L-26-0381;mono]`, each run's text followed by `;strong` and
   `;mono` when set (a node with spans records `spans` and no `text`); a
   menu as `[label;attr=value…,…]`, where an entry's attributes follow its label only when they

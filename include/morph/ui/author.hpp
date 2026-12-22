@@ -5569,8 +5569,12 @@ using PointExpression = std::function<AnyHandle(AnyHandle const& point)>;
 
 /// @brief How a `chart` series is drawn.
 enum class SeriesStyle : std::uint8_t {
-    Line,  ///< Points, joined by a line unless `joined` is false.
-    Bars,  ///< A bar from the baseline to each value, beside the other `Bars` series at each position.
+    Line,       ///< Points, joined by a line unless `joined` is false.
+    Bars,       ///< A bar from the baseline to each value, beside the other `Bars` series at each position, or on them
+                ///< in a `stacked` chart.
+    Scatter,    ///< Points placed by `x`, never joined.
+    Histogram,  ///< One bar per bin, from its `x` to its `xTo`; at most one per chart.
+    Box,        ///< One box per point, from `low`, `q1`, `y` (the median), `q3` and `high`; at most one per chart.
 };
 
 /// @brief One series of a `chart`.
@@ -5590,7 +5594,17 @@ struct ChartSeries {
     PointExpression tone;
     /// @brief Text drawn beside the point.
     PointExpression note;
-    /// @brief Whether a line joins the points; a `Bars` series is never joined, whatever this says.
+    /// @brief A `Histogram` bin's upper edge; its lower edge is `x`.
+    PointExpression xTo;
+    /// @brief A `Box` point's lower whisker end.
+    PointExpression low;
+    /// @brief A `Box` point's first quartile.
+    PointExpression q1;
+    /// @brief A `Box` point's third quartile.
+    PointExpression q3;
+    /// @brief A `Box` point's upper whisker end.
+    PointExpression high;
+    /// @brief Whether a line joins the points; only a `Line` series is ever joined, whatever this says.
     bool joined = true;
     /// @brief Whether the series is drawn as a line of points or as bars.
     SeriesStyle style = SeriesStyle::Line;
@@ -5669,13 +5683,17 @@ struct ChartOptions {
     std::vector<ChartBandOptions> bands;
     /// @brief The vertical reference lines, at most sixteen; a line's absent label draws none.
     std::vector<ReferenceLine> xLines;
+    /// @brief Whether the `Bars` series, two or more, stand on one another at each position.
+    bool stacked = false;
 };
 
-/// @brief A `chart` node: points against linear or logarithmic axes, with reference lines, bands and given ticks.
+/// @brief A `chart` node: points, bars, histograms and box plots against linear or logarithmic axes, with reference
+///        lines, bands and given ticks.
 /// @param options The summary, the series, the lines and the axis.
 /// @return The node.
 [[nodiscard]] inline Node chart(ChartOptions const& options) {
     static constexpr std::array<char const*, 3> kStyles = {"solid", "dashed", "dotted"};
+    static constexpr std::array<char const*, 5> kSeriesStyles = {"line", "bars", "scatter", "histogram", "box"};
     AnyHandle const point = row();
     auto const each = [&point](Json& part, char const* key, PointExpression const& read) {
         if (read) {
@@ -5697,11 +5715,16 @@ struct ChartOptions {
         each(part, "xLabel", one.xLabel);
         each(part, "tone", one.tone);
         each(part, "note", one.note);
+        each(part, "xTo", one.xTo);
+        each(part, "low", one.low);
+        each(part, "q1", one.q1);
+        each(part, "q3", one.q3);
+        each(part, "high", one.high);
         if (!one.joined) {
             detail::put(part, "joined", false);
         }
-        if (one.style == SeriesStyle::Bars) {
-            detail::put(part, "style", "bars");
+        if (one.style != SeriesStyle::Line) {
+            detail::put(part, "style", std::string{kSeriesStyles.at(static_cast<std::size_t>(one.style))});
         }
         series.push_back(std::move(part));
     }
@@ -5776,6 +5799,9 @@ struct ChartOptions {
     }
     if (!options.xLines.empty()) {
         node.raw("xLines", linesOf(options.xLines));
+    }
+    if (options.stacked) {
+        node.raw("stacked", true);
     }
     return node.done();
 }

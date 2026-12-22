@@ -1186,6 +1186,12 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
     ExprPtr const labelExpr = series.prop("xLabel");
     ExprPtr const toneExpr = series.prop("tone");
     ExprPtr const noteExpr = series.prop("note");
+    ExprPtr const xToExpr = series.prop("xTo");
+    std::string_view const style = series.name("style");
+    bool const histogram = style == "histogram";
+    bool const box = style == "box";
+    // The upper edge of the last bin kept, which the next bin may not start below.
+    std::optional<math::Rational> lastEdge;
     std::vector<detail::ChartRawPoint> points;
     for (std::size_t index = first; index < list->size(); ++index) {
         ScopeEnv const env{scope, bindings, &list->at(index)};
@@ -1217,12 +1223,77 @@ std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series
                 continue;
             }
         }
+        if (histogram && !chartBin(point, *xToExpr, env, kinds, lastEdge)) {
+            continue;
+        }
+        if (box && point.y && !chartBox(point, series, env, unit, yScale)) {
+            continue;
+        }
         point.xLabel = labelExpr ? textOf(evaluate(*labelExpr, env), format) : std::string{};
         point.note = noteExpr ? textOf(evaluate(*noteExpr, env), format) : std::string{};
         point.tone = toneExpr ? chartToneOf(evaluate(*toneExpr, env), toneExpr->path) : std::nullopt;
         points.push_back(std::move(point));
     }
     return points;
+}
+
+bool ScreenCore::chartBin(detail::ChartRawPoint& point, Expr const& xTo, ScopeEnv const& env,
+                          detail::ChartAxisKinds& kinds, std::optional<math::Rational>& lastEdge) {
+    Value const edge = evaluate(xTo, env);
+    point.xTo = chartPosition(edge, xTo.path, kinds);
+    if (!point.xTo || !point.x) {
+        return false;
+    }
+    if (!(*point.x < *point.xTo)) {
+        report(xTo.path, "a histogram bin's `x` is below its `xTo`; this bin is left out");
+        return false;
+    }
+    if (lastEdge && *point.x < *lastEdge) {
+        report(xTo.path, "a histogram's bins ascend without overlapping; this bin is left out");
+        return false;
+    }
+    if (point.y && point.y->numerator < 0) {
+        report(xTo.path, "a histogram bin's `y` is not below 0; this bin is left out");
+        return false;
+    }
+    lastEdge = point.xTo;
+    return true;
+}
+
+bool ScreenCore::chartBox(detail::ChartRawPoint& point, DocNode const& series, ScopeEnv const& env,
+                          std::optional<std::string>& unit, ChartScale yScale) {
+    std::array<std::optional<math::Rational>, 4> parts;
+    std::array<char const*, 4> const keys = {"low", "q1", "q3", "high"};
+    bool gap = false;
+    for (std::size_t at = 0; at < keys.size(); ++at) {
+        ExprPtr const expr = series.prop(keys.at(at));
+        Value const value = evaluate(*expr, env);
+        if (value.isNull()) {
+            gap = true;
+            continue;
+        }
+        std::optional<math::Rational> const part = chartMagnitude(value, expr->path, unit);
+        if (!part) {
+            return false;
+        }
+        if (yScale == ChartScale::Log && part->numerator <= 0) {
+            report(expr->path, kChartLogRefusal);
+            return false;
+        }
+        parts.at(at) = part;
+    }
+    // A box with a part missing is a gap, as a `null` `y` is.
+    if (gap) {
+        point.y.reset();
+        return true;
+    }
+    auto const& [whiskerLow, boxLow, boxHigh, whiskerHigh] = parts;
+    if (*whiskerHigh < *boxHigh || *boxHigh < *point.y || *point.y < *boxLow || *boxLow < *whiskerLow) {
+        report(series.prop("y")->path, "a box's `low`, `q1`, `y`, `q3` and `high` ascend; this box is left out");
+        return false;
+    }
+    point.box = detail::ChartRawBox{.low = *whiskerLow, .q1 = *boxLow, .q3 = *boxHigh, .high = *whiskerHigh};
+    return true;
 }
 
 }  // namespace morph::ui::detail

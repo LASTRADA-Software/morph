@@ -51,6 +51,52 @@ DocNode const* summaryPartOf(DocNode const& table, Value const& record);
     return {value, ChartClip::None};
 }
 
+/// @brief Where a point sits on the horizontal axis before its scale is applied: its `x` when the chart is placed by
+///        `x`, else its index.
+/// @param point      The point.
+/// @param positioned Whether the chart is placed by `x`.
+/// @return The position.
+[[nodiscard]] math::Rational chartAt(detail::ChartRawPoint const& point, bool positioned) {
+    return positioned && point.x ? *point.x
+                                 : math::Rational{static_cast<std::int64_t>(point.index), math::DecimalPlaces{0}};
+}
+
+/// @brief Stacks the `bars` series of a `stacked` chart: at each position, in series order, a value at or above 0
+///        starts where the values at or above 0 before it end, from 0, and a value below 0 where the values below 0
+///        before it end, from 0. Each stacked point's `base` is set to its start and its `y` to its end; a gap adds
+///        nothing.
+/// @param node       The chart.
+/// @param series     Each series' points, in document order.
+/// @param positioned Whether the chart is placed by `x`.
+/// @return False when a sum overflows.
+[[nodiscard]] bool stackBars(DocNode const& node, std::vector<std::vector<detail::ChartRawPoint>>& series,
+                             bool positioned) {
+    math::Rational const zero{0, math::DecimalPlaces{0}};
+    // At each position, the end of the stack at or above 0 and the end of the one below 0.
+    std::map<math::Rational, std::pair<math::Rational, math::Rational>> ends;
+    std::size_t index = 0;
+    for (DocNodePtr const& part : node.partList("series")) {
+        if (part->name("style") == "bars") {
+            for (detail::ChartRawPoint& point : series.at(index)) {
+                if (!point.y) {
+                    continue;
+                }
+                auto& [rising, falling] = ends.try_emplace(chartAt(point, positioned), zero, zero).first->second;
+                math::Rational& from = point.y->numerator < 0 ? falling : rising;
+                auto const end = math::checkedAdd(from, *point.y);
+                if (!end) {
+                    return false;
+                }
+                point.base = from;
+                point.y = *end;
+                from = *end;
+            }
+        }
+        ++index;
+    }
+    return true;
+}
+
 }  // namespace
 
 std::vector<detail::ChartRawLine> ScreenCore::chartLines(DocNode const& node, RtScope const& scope,
@@ -264,8 +310,13 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
                              ChartRange const& range, ChartScale yScale, ChartScale xScale,
                              detail::ChartRawXMarks& marks) {
     auto const positionOf = [positioned](detail::ChartRawPoint const& point) {
-        return positioned && point.x ? *point.x
-                                     : math::Rational{static_cast<std::int64_t>(point.index), math::DecimalPlaces{0}};
+        return detail::chartAt(point, positioned);
+    };
+    // A bin's upper edge; where the points sit at their index, the next index.
+    auto const edgeOf = [positioned](detail::ChartRawPoint const& point) {
+        return positioned && point.xTo
+                   ? *point.xTo
+                   : math::Rational{static_cast<std::int64_t>(point.index) + 1, math::DecimalPlaces{0}};
     };
     // Positions read from `x` mean nothing on an axis whose points sit at their index because the kinds mixed.
     if (!positioned && !node.partList("series").empty() && node.partList("series").front()->prop("x") != nullptr) {
@@ -274,6 +325,11 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
     std::vector<math::Rational> positions;
     for (auto const& points : series) {
         std::ranges::transform(points, std::back_inserter(positions), positionOf);
+        for (detail::ChartRawPoint const& point : points) {
+            if (point.xTo) {
+                positions.push_back(edgeOf(point));
+            }
+        }
     }
     std::ranges::transform(marks.ticks, std::back_inserter(positions), &detail::ChartRawTick::value);
     std::ranges::transform(marks.lines, std::back_inserter(positions), &detail::ChartRawLine::value);
@@ -283,7 +339,7 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
     {
         std::size_t seriesIndex = 0;
         for (DocNodePtr const& part : node.partList("series")) {
-            if (part->name("style") == "bars") {
+            if (part->name("style") == "bars" || part->name("style") == "box") {
                 std::ranges::transform(series.at(seriesIndex), std::back_inserter(barPositions), positionOf);
             }
             ++seriesIndex;
@@ -352,16 +408,28 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
     }
     // Ticks label the horizontal axis alone, so it is never labelled twice.
     bool const ticked = !data.xTicks.empty();
+    // A part of a bar or a box beyond a fixed end is drawn at that end.
+    auto const clampedAt = [&range, &yAt](math::Rational const& value) {
+        return yAt(std::clamp(value, range.low, range.high));
+    };
+    data.stacked = node.flag("stacked");
     std::size_t index = 0;
     for (DocNodePtr const& part : node.partList("series")) {
         ChartSeries drawn;
-        if (part->name("style") == "bars") {
+        std::string_view const style = part->name("style");
+        if (style == "bars") {
             drawn.style = ChartStyle::Bars;
+        } else if (style == "histogram") {
+            drawn.style = ChartStyle::Histogram;
+        } else if (style == "box") {
+            drawn.style = ChartStyle::Box;
         }
         if (ExprPtr const label = part->prop("label")) {
             drawn.label = textOf(evalIn(scope, bindings, label), format);
         }
-        drawn.joined = drawn.style == ChartStyle::Line && (!part->flags.contains("joined") || part->flag("joined"));
+        // A scatter series is a line series that is never joined.
+        drawn.joined = drawn.style == ChartStyle::Line && style != "scatter" &&
+                       (!part->flags.contains("joined") || part->flag("joined"));
         for (detail::ChartRawPoint& point : series.at(index)) {
             ChartPoint out{
                 .x = xAt(positionOf(point)),
@@ -370,11 +438,34 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
                 .xLabel = ticked ? std::string{} : std::move(point.xLabel),
                 .tone = point.tone,
                 .note = std::move(point.note),
+                .xTo = std::nullopt,
+                .base = std::nullopt,
+                .box = std::nullopt,
             };
             if (point.y) {
                 auto const [shown, clip] = detail::chartClipped(*point.y, range);
                 out.y = yAt(shown);
                 out.clip = clip;
+            }
+            if (point.xTo) {
+                out.xTo = xAt(edgeOf(point));
+            }
+            if (point.base) {
+                out.base = clampedAt(*point.base);
+            }
+            if (point.box && point.y) {
+                ChartRawBox const& box = *point.box;
+                out.y = clampedAt(*point.y);
+                out.box = ChartBox{.low = clampedAt(box.low),
+                                   .q1 = clampedAt(box.q1),
+                                   .q3 = clampedAt(box.q3),
+                                   .high = clampedAt(box.high)};
+                out.clip = ChartClip::None;
+                if (range.high < box.high) {
+                    out.clip = ChartClip::Above;
+                } else if (box.low < range.low) {
+                    out.clip = ChartClip::Below;
+                }
             }
             drawn.points.push_back(std::move(out));
         }
@@ -404,12 +495,21 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
     std::vector<detail::ChartRawTick> givenTicks = chartYTicks(node, scope, bindings, unit, yScale);
     std::vector<detail::ChartRawBand> const bands = chartBands(node, scope, bindings, unit, yScale);
     detail::ChartRawXMarks xMarks = chartXMarks(node, scope, bindings, kinds, xScale);
-    // The values the axis must hold, and the places they are shown at.
+    bool const positioned = kinds.numbers != kinds.instants;
+    if (node.flag("stacked") && !detail::stackBars(node, series, positioned)) {
+        report(node.path, "the chart's values overflow its arithmetic; it draws nothing");
+        return data;
+    }
+    // The values the axis must hold, and the places they are shown at: a box's whiskers hold its other parts.
     std::vector<math::Rational> values;
     for (auto const& points : series) {
         for (detail::ChartRawPoint const& point : points) {
             if (point.y) {
                 values.push_back(*point.y);
+            }
+            if (point.box && point.y) {
+                values.push_back(point.box->low);
+                values.push_back(point.box->high);
             }
         }
     }
@@ -433,7 +533,7 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
         std::size_t seriesIndex = 0;
         for (DocNodePtr const& part : node.partList("series")) {
             barsHaveValues =
-                barsHaveValues || (part->name("style") == "bars" &&
+                barsHaveValues || ((part->name("style") == "bars" || part->name("style") == "histogram") &&
                                    std::ranges::any_of(series.at(seriesIndex), [](detail::ChartRawPoint const& point) {
                                        return point.y.has_value();
                                    }));
@@ -513,8 +613,7 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
         report(pointerAppend(node.path, "series"),
                "a chart's `x` values are all numbers or all dates and instants; the points are spaced by index");
     }
-    if (!chartSeries(data, node, scope, bindings, series, kinds.numbers != kinds.instants, range, yScale, xScale,
-                     xMarks)) {
+    if (!chartSeries(data, node, scope, bindings, series, positioned, range, yScale, xScale, xMarks)) {
         report(node.path, "the chart's positions overflow its arithmetic; it draws nothing");
         ChartData summaryAlone;
         summaryAlone.summary = std::move(data.summary);

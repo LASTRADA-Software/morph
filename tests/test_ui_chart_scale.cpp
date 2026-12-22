@@ -235,3 +235,62 @@ TEST_CASE("A chart counts a label's characters as code points", "[ui][chart]") {
     CHECK(ui::chartCodePoints("\xE2\x88\x92"
                               "1 SD") == 5);
 }
+
+// Mutation: count the last edge as beyond the bins (15 is then `above`), or compute the bin through `double` (0.3 is
+// then in the bin from 0.2, as (0.3 - 0.1) / 0.1 is 1.9999999999999998 in binary).
+TEST_CASE("A histogram counts each value into the bin it starts, the last bin closed, exactly", "[ui][chart]") {
+    std::vector<math::Rational> const values = {whole(0),  fraction(5, 2, 1),     fraction(49999, 10000, 4),
+                                                whole(5),  fraction(999, 100, 2), whole(10),
+                                                whole(15), fraction(-1, 10, 1),   fraction(151, 10, 1)};
+    std::optional<ui::ChartBins> const bins = ui::chartHistogram(values, whole(0), whole(5), 3);
+    REQUIRE(bins.has_value());
+    CHECK(bins->counts == std::vector<std::int64_t>{3, 2, 2});
+    CHECK(bins->below == 1);
+    CHECK(bins->above == 1);
+    std::vector<math::Rational> const tenths = {fraction(2, 10, 1), fraction(3, 10, 1)};
+    std::optional<ui::ChartBins> const fine = ui::chartHistogram(tenths, fraction(1, 10, 1), fraction(1, 10, 1), 3);
+    REQUIRE(fine.has_value());
+    CHECK(fine->counts == std::vector<std::int64_t>{0, 1, 1});
+}
+
+// Mutation: accept a width of 0 or a count past 1000 (each then counts).
+TEST_CASE("A histogram refuses a width not above 0 and a count outside 1 to 1000", "[ui][chart]") {
+    std::vector<math::Rational> const values = {whole(1)};
+    CHECK_FALSE(ui::chartHistogram(values, whole(0), whole(0), 3).has_value());
+    CHECK_FALSE(ui::chartHistogram(values, whole(0), whole(-1), 3).has_value());
+    CHECK_FALSE(ui::chartHistogram(values, whole(0), whole(1), 0).has_value());
+    CHECK(ui::chartHistogram(values, whole(0), whole(1), 1000).has_value());
+    CHECK_FALSE(ui::chartHistogram(values, whole(0), whole(1), 1001).has_value());
+    CHECK_FALSE(ui::chartHistogram(std::vector<math::Rational>{whole(kMax)}, whole(-kMax), whole(1), 3).has_value());
+}
+
+// Mutation: take the quartiles at the nearest rank (q1 of 1 to 4 is then 1 or 2, not 1.75), or reach the whiskers
+// past 1.5 times the box (100 is then inside).
+TEST_CASE("A box plot takes definition 7 quartiles and Tukey's whiskers, exactly", "[ui][chart]") {
+    std::vector<math::Rational> const four = {whole(4), whole(1), whole(3), whole(2)};
+    std::optional<ui::ChartBoxStats> const interpolated = ui::chartBoxStats(four);
+    REQUIRE(interpolated.has_value());
+    CHECK(interpolated->q1 == fraction(175, 100, 2));
+    CHECK(interpolated->median == fraction(25, 10, 1));
+    CHECK(interpolated->q3 == fraction(325, 100, 2));
+    CHECK(interpolated->low == whole(1));
+    CHECK(interpolated->high == whole(4));
+    CHECK(interpolated->outliers.empty());
+    std::vector<math::Rational> const skewed = {whole(1), whole(2), whole(3), whole(4), whole(100), whole(-6)};
+    std::optional<ui::ChartBoxStats> const stats = ui::chartBoxStats(skewed);
+    REQUIRE(stats.has_value());
+    // Sorted -6 1 2 3 4 100: q1 at h = 1.25 is 1.25, the median 2.5, q3 at h = 3.75 is 3.75; the fences are -2.5 and
+    // 7.5.
+    CHECK(stats->q1 == fraction(125, 100, 2));
+    CHECK(stats->median == fraction(25, 10, 1));
+    CHECK(stats->q3 == fraction(375, 100, 2));
+    CHECK(stats->low == whole(1));
+    CHECK(stats->high == whole(4));
+    CHECK(stats->outliers == std::vector<math::Rational>{whole(-6), whole(100)});
+    std::optional<ui::ChartBoxStats> const one = ui::chartBoxStats(std::vector<math::Rational>{whole(7)});
+    REQUIRE(one.has_value());
+    CHECK(one->low == whole(7));
+    CHECK(one->q1 == whole(7));
+    CHECK(one->high == whole(7));
+    CHECK_FALSE(ui::chartBoxStats(std::vector<math::Rational>{}).has_value());
+}

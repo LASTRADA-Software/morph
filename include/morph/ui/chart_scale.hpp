@@ -359,6 +359,156 @@ enum class ChartScale : std::uint8_t {
     return linear;
 }
 
+/// @brief The most bins `chartHistogram` counts into, which is also the most points a chart's series draws.
+inline constexpr std::size_t kChartMaxBins = 1000;
+
+/// @brief How many values fall in each bin of a histogram of equal bins, and how many fall outside them.
+struct ChartBins {
+    /// @brief The count of each bin, in order of its lower edge.
+    std::vector<std::int64_t> counts;
+    /// @brief The values below the first bin's lower edge.
+    std::int64_t below = 0;
+    /// @brief The values above the last bin's upper edge.
+    std::int64_t above = 0;
+};
+
+/// @brief Counts values into @p count bins of equal @p width from @p from: bin *i* holds the values *v* with
+///        `from + i × width ≤ v < from + (i + 1) × width`, and the last bin also holds the value equal to its upper
+///        edge, so `[from, from + count × width]` is covered whole.
+///
+/// The bin of a value is `⌊(v − from) ÷ width⌋`, computed exactly, so a value on an edge lands in the same bin on
+/// every platform. A server that bins for a chart's `histogram` series counts with this, so the bins it sends and
+/// the bins a reader is told about agree.
+/// @param values The values.
+/// @param from   The first bin's lower edge.
+/// @param width  Each bin's width, above 0.
+/// @param count  The number of bins, 1 to `kChartMaxBins`.
+/// @return The counts, or empty when @p width is not above 0, @p count lies outside 1 to `kChartMaxBins`, or the
+///         arithmetic overflows.
+[[nodiscard]] inline std::optional<ChartBins> chartHistogram(std::span<math::Rational const> values,
+                                                             math::Rational const& from, math::Rational const& width,
+                                                             std::size_t count) {
+    if (width.numerator <= 0 || count == 0 || count > kChartMaxBins) {
+        return std::nullopt;
+    }
+    ChartBins bins{.counts = std::vector<std::int64_t>(count, 0), .below = 0, .above = 0};
+    auto const last = static_cast<std::int64_t>(count);
+    for (math::Rational const& value : values) {
+        auto const offset = math::checkedSub(value, from);
+        auto const steps = offset ? math::checkedDiv(*offset, width) : offset;
+        if (!steps) {
+            return std::nullopt;
+        }
+        if (steps->numerator < 0) {
+            ++bins.below;
+            continue;
+        }
+        std::int64_t const bin = chartFloor(*steps);
+        if (bin < last) {
+            ++bins.counts.at(static_cast<std::size_t>(bin));
+        } else if (*steps == math::Rational{last, math::DecimalPlaces{0}}) {
+            ++bins.counts.back();
+        } else {
+            ++bins.above;
+        }
+    }
+    return bins;
+}
+
+/// @brief The five numbers of a box plot and the values beyond its whiskers.
+struct ChartBoxStats {
+    /// @brief The lower whisker's end: the least value at or above `q1 − 1.5 × (q3 − q1)`.
+    math::Rational low;
+    /// @brief The first quartile.
+    math::Rational q1;
+    /// @brief The median.
+    math::Rational median;
+    /// @brief The third quartile.
+    math::Rational q3;
+    /// @brief The upper whisker's end: the greatest value at or below `q3 + 1.5 × (q3 − q1)`.
+    math::Rational high;
+    /// @brief The values below `low` or above `high`, ascending.
+    std::vector<math::Rational> outliers;
+};
+
+/// @brief The quantile @p p of sorted values by linear interpolation between the closest ranks (Hyndman and Fan's
+///        definition 7, the default of R and of NumPy): with `h = (n − 1) × p`, `x[⌊h⌋] + (h − ⌊h⌋) × (x[⌊h⌋ + 1] −
+///        x[⌊h⌋])`, counting from 0.
+/// @param sorted The values, ascending.
+/// @param p      The quantile, from 0 to 1.
+/// @return The quantile, or empty when there are no values or the arithmetic overflows.
+[[nodiscard]] inline std::optional<math::Rational> chartQuantile(std::vector<math::Rational> const& sorted,
+                                                                 math::Rational const& p) {
+    if (sorted.empty()) {
+        return std::nullopt;
+    }
+    auto const h =
+        math::checkedMul(math::Rational{static_cast<std::int64_t>(sorted.size()) - 1, math::DecimalPlaces{0}}, p);
+    if (!h) {
+        return std::nullopt;
+    }
+    auto const rank = static_cast<std::size_t>(chartFloor(*h));
+    math::Rational const& below = sorted.at(rank);
+    if (rank + 1 >= sorted.size()) {
+        return below;
+    }
+    auto const fraction =
+        math::checkedSub(*h, math::Rational{static_cast<std::int64_t>(rank), math::DecimalPlaces{0}});
+    auto const step = math::checkedSub(sorted.at(rank + 1), below);
+    auto const part = fraction && step ? math::checkedMul(*fraction, *step) : fraction;
+    auto const value = part ? math::checkedAdd(below, *part) : part;
+    if (!value) {
+        return std::nullopt;
+    }
+    return *value;
+}
+
+/// @brief The box plot of values: the quartiles by `chartQuantile` (definition 7), the whiskers at the most extreme
+///        values within 1.5 times the interquartile range of the box (Tukey's rule), and the values beyond them.
+///
+/// Computed exactly, so the five numbers agree on every platform. A server that sends a chart's `box` series computes
+/// them with this, so the box a reader sees is the one this rule names.
+/// @param values The values, in any order.
+/// @return The statistics, or empty when there are no values or the arithmetic overflows.
+[[nodiscard]] inline std::optional<ChartBoxStats> chartBoxStats(std::span<math::Rational const> values) {
+    if (values.empty()) {
+        return std::nullopt;
+    }
+    std::vector<math::Rational> sorted(values.begin(), values.end());
+    std::ranges::sort(sorted);
+    static math::Rational const kQuarter{math::Numerator{1}, math::Denominator{4}, math::DecimalPlaces{2}};
+    static math::Rational const kHalf{math::Numerator{1}, math::Denominator{2}, math::DecimalPlaces{1}};
+    static math::Rational const kThreeQuarters{math::Numerator{3}, math::Denominator{4}, math::DecimalPlaces{2}};
+    static math::Rational const kReach{math::Numerator{3}, math::Denominator{2}, math::DecimalPlaces{1}};
+    std::optional<math::Rational> const q1 = chartQuantile(sorted, kQuarter);
+    std::optional<math::Rational> const median = chartQuantile(sorted, kHalf);
+    std::optional<math::Rational> const q3 = chartQuantile(sorted, kThreeQuarters);
+    if (!q1 || !median || !q3) {
+        return std::nullopt;
+    }
+    auto const spread = math::checkedSub(*q3, *q1);
+    auto const reach = spread ? math::checkedMul(*spread, kReach) : spread;
+    auto const lowFence = reach ? math::checkedSub(*q1, *reach) : reach;
+    auto const highFence = reach ? math::checkedAdd(*q3, *reach) : reach;
+    if (!lowFence || !highFence) {
+        return std::nullopt;
+    }
+    ChartBoxStats stats{.low = *q1, .q1 = *q1, .median = *median, .q3 = *q3, .high = *q3, .outliers = {}};
+    bool lowSet = false;
+    for (math::Rational const& value : sorted) {
+        if (value < *lowFence || *highFence < value) {
+            stats.outliers.push_back(value);
+            continue;
+        }
+        if (!lowSet) {
+            stats.low = value;
+            lowSet = true;
+        }
+        stats.high = value;
+    }
+    return stats;
+}
+
 /// @brief Where a value lies on a logarithmic axis: its decimal logarithm.
 ///
 /// The factors of ten of the numerator and the denominator are counted exactly, so a power of ten is placed at its
