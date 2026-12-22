@@ -23,6 +23,7 @@ and is its `InterpreterHost` for `navigate`.
 - [Route history](#route-history)
 - [A shell of its own](#a-shell-of-its-own)
 - [Design decisions](#design-decisions)
+- [Host screens](#host-screens)
 - [Not yet](#not-yet)
 
 ## The contract
@@ -30,9 +31,9 @@ and is its `InterpreterHost` for `navigate`.
 | Type | Role |
 |---|---|
 | `ParamMap` | A screen's params by name: `ValueRecord`, what `Interpreter::mount` takes. |
-| `MountError` | `{screenId, reason}`: an unknown screen, a refused param, a refused mount. |
+| `MountError` | `{screenId, reason, pointer}`: an unknown screen, a refused param, a refused mount. `pointer` is the JSON Pointer of the refused part of the document when the refusal is about one, and empty otherwise. |
 | `ScreenHandle` | One mounted screen: `title()`, `dirty()` and `identity()` as `reactive::Computed`, `requestClose(done)`, `forceClose()`, the save seam `canSave()` and `save(done)`, and `head()`. |
-| `ScreenHead` | A screen's head beside its title: `pageEdge()` (whether the shown root lays itself at the page's edges), `headJoined()` (whether the shown root continues the head's block), `leadPlacement()` (a nullable `reactive::Computed<LeadPlacement>`: where the lead sits), `titleRole()` (a nullable `reactive::Computed<TextRole>`: `Heading` or `Headline`), `headSurface()` and `pageSurface()` (nullable `reactive::Computed<std::string>`s: the surfaces the screen asks the top bar and the page area to be drawn on), `eyebrow()`, `eyebrowSpans()` and `titleSpans()`, nullable `reactive::Computed` pointers to the line above the title and the title's runs, `subtitle()`, `status()` (the visible `HeadBadge{text, tone, icon}`s) and `actions()` (the visible `HeadAction{id, label, icon, iconOnly, emphasis, enabled}`s) as `reactive::Computed`, and `run(actionId)`; the head's own menu, `menu()` (the visible `HeadMenuEntry`s) and `menuLabel()`, nullable `reactive::Computed` pointers, and `choose(entryId)`; `tools()` (the visible `HeadTool`s), a nullable `reactive::Computed` pointer, and `edit(toolId, value)` and `submit(toolId)`; the menu and tool members have defaults for a head without them. |
+| `ScreenHead` | A screen's head beside its title: `pageEdge()` (whether the shown root lays itself at the page's edges), `headJoined()` (whether the shown root continues the head's block), `leadPlacement()` (a nullable `reactive::Computed<LeadPlacement>`: where the lead sits), `titleRole()` (a nullable `reactive::Computed<TextRole>`: `Heading` or `Headline`), `headSurface()` and `pageSurface()` (nullable `reactive::Computed<std::string>`s: the surfaces the screen asks the top bar and the page area to be drawn on), `eyebrow()`, `eyebrowSpans()` and `titleSpans()`, nullable `reactive::Computed` pointers to the line above the title and the title's runs, `subtitle()`, `subtitleSpans()` (a nullable `reactive::Computed` pointer to the subtitle's runs), `status()` (the visible `HeadBadge{text, tone, icon}`s) and `actions()` (the visible `HeadAction{id, label, icon, iconOnly, emphasis, enabled}`s) as `reactive::Computed`, and `run(actionId)`; the head's own menu, `menu()` (the visible `HeadMenuEntry`s) and `menuLabel()`, nullable `reactive::Computed` pointers, and `choose(entryId)`; `tools()` (the visible `HeadTool`s), a nullable `reactive::Computed` pointer, and `edit(toolId, value)` and `submit(toolId)`; the menu and tool members have defaults for a head without them. |
 | `ScreenHost` | `mount(screenId, params)`, `identityOf(screenId, params)`, and `onNavigate(screenId, params)`, which the host implements. |
 
 `identity()` is beside spec 6 §4's `title` and `dirty` because a host re-keys a tab when a screen's identity
@@ -329,6 +330,6 @@ A catalog entry may name a `host` screen instead of a document (spec 6 §15).
 
 ## Not yet
 
-- **The guard's dialog** (§15) is the host's drawing, given as `guard`. The generic client installs none, so a dirty
-  screen without `onClose` stays open there.
+- **The guard's dialog** (§15) is the host's drawing, given as `guard`. The generic client's asks only about a tab that
+  holds a draft, so any other dirty screen without `onClose` stays open there.
 - **The Qt Quick renderer as a `ScreenHost`** (§4), exposing each screen's root item.

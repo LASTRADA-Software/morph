@@ -18,7 +18,9 @@ desktop and web; the terminal is best effort.
 - [Pointer and drag](#pointer-and-drag)
 - [Field state](#field-state)
 - [The conformance probe](#the-conformance-probe)
+- [Document page](#document-page)
 - [Design decisions](#design-decisions)
+- [Popover](#popover)
 - [The spotlight](#the-spotlight)
 
 ## Packaging

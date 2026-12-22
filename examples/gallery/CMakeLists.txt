@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# The gallery (spec 1 §8): one screen that uses every node kind, its model, and the server that serves both.
+# The gallery: one screen that uses every node kind, one with every form field kind, their model, and the server.
 # gallery_screens is Qt-free and is linked by the server, by the generic client for local mode, and by the tests.
 
-add_library(gallery_screens STATIC src/gallery.cpp include/gallery/gallery.hpp include/gallery/screens.hpp)
+add_library(gallery_screens STATIC src/gallery.cpp include/gallery/form_fields.hpp include/gallery/gallery.hpp
+                                   include/gallery/screens.hpp)
 target_include_directories(gallery_screens PUBLIC include)
 target_link_libraries(gallery_screens PUBLIC morph::morph morph::client)
 apply_warnings(gallery_screens)

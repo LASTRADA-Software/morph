@@ -6,7 +6,7 @@
 // invoke BRIDGE_REGISTER_MODEL/BRIDGE_REGISTER_ACTION on the same line number produce the same
 // generated identifier once both are `#include`d into one translation unit. Since C++ unnamed
 // namespaces are per-translation-unit (not per-file), that is a hard redefinition error -- this
-// is exactly what broke the WASM demo build (multiple bank model headers, each registering on
+// is exactly what broke the WASM client build (multiple model headers, each registering on
 // the same line number, all pulled into one autogen TU). issue21_same_line_a.hpp and
 // issue21_same_line_b.hpp each invoke BRIDGE_REGISTER_MODEL on line 19; this file must compile
 // (and both models must be independently registered) for the fix (`__COUNTER__` instead of

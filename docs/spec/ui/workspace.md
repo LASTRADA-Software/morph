@@ -12,6 +12,7 @@ tab logic with no widgets, for an application's own tab strip; `Workspace` is th
 - [Opening in place](#opening-in-place)
 - [Closing](#closing)
 - [Switching](#switching)
+- [The head row](#the-head-row)
 - [Captions](#captions)
 - [Start and record](#start-and-record)
 - [Overlays](#overlays)
@@ -206,7 +207,7 @@ otherwise false exactly when the active screen's head reports `pageEdge` (a host
 page is inset). `activeTitleSpans()` is a tracked read of the active tab's title runs, empty while the screen gives none: a shell
 draws them in its top bar in place of the tab's caption, and follows them as the screen's state changes, which the
 `onChanged` callback on a caption does not report. `activeHeadShown()` is a tracked read: true while the active
-tab's head has a subtitle, a badge, a tool, an action or a menu entry. It and the parts' own visibility share one rule,
+tab's head has an eyebrow, a subtitle, a badge, a tool, an action or a menu entry. It and the parts' own visibility share one rule,
 so the two cannot disagree. It reads
 `WorkspaceModel::active()` directly, not the public `Workspace::active()` index, since the index is a position in
 the tab bar, not an identity, and is unsafe to compare across a close. With no tab open it returns two defined,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# Shoots the screens the layout vocabulary was checked against: the bank, lims and bookmarks sign-ins, bank.move and
+# Shoots the screens the layout vocabulary was checked against: the lims and bookmarks sign-ins and
 # bookmarks.main, each drawn by the example client on Qt Quick's offscreen platform and saved with `--grab`.
 #
 #   scripts/shoot_screens.sh OUT_DIR [CLIENT]
@@ -28,10 +28,8 @@ out_dir=$(cd "$out_dir" && pwd)
 
 # name, then the client's arguments.
 shots=(
-    "bank-signin|--app bank"
     "lims-signin|--app lims"
     "bookmarks-signin|--app bookmarks"
-    "bank-move|--app bank --user alice --screen bank.move"
     "bookmarks-main|--app bookmarks --user alice --screen bookmarks.main"
 )
 

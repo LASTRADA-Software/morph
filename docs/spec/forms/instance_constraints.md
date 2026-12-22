@@ -92,10 +92,9 @@ Two boundaries, both inherited from the framework rather than chosen here:
 
 - **`Quantity` fields only**, matching `checkAction`. A client that gated a key
   the model does not check would be a fresh divergence, not a repair of one.
-- **The client compares a `double`** quotient of the bound's `{num,den}`,
-  exactly as it already does for the compiled `minimum`/`maximum`. The exact
-  comparison is `checkValue`'s, against a `Rational`. The renderer's gate is an
-  approximation everywhere; the model is the floor.
+- **The client's gate is not the check.** It compares exactly, reading the
+  bound's `{num,den}` as a `Rational` as `checkValue` does, but any client can
+  submit any body; the model is the floor.
 
 ### `checkValue` vs `checkAction`
 

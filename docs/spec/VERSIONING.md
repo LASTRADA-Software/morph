@@ -69,10 +69,11 @@ including a patch.
 
 ## Semantic versioning applies to source compatibility, not ABI
 
-morph's core is a static library over headers that carry its templates, and its optional
-compiled parts (the Qt integration, the frontends, the generic client) are static libraries
-([ARCHITECTURE.md](../ARCHITECTURE.md)): there is no shared-object ABI to
-preserve, and none is promised — every consumer recompiles against the
+morph's core is a compiled library over headers that carry its templates, static by default and
+shared with `MORPH_BUILD_SHARED=ON`, and its optional compiled parts (the Qt integration, the
+frontends, the generic client) are static libraries
+([ARCHITECTURE.md](../ARCHITECTURE.md)). No ABI is promised, for the shared build
+either: every consumer recompiles against the
 headers on every release. What semantic versioning
 governs here is **source** compatibility of the stable surface — whether a
 consumer's existing `#include`s and call sites still compile and behave the

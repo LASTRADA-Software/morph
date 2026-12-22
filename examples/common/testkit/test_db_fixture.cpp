@@ -37,10 +37,10 @@ struct LadderTestkitProbe {
     // migration ever creates. Suppressed rather than taken.
     //
     // Per declaration, and deliberately not a directory .clang-tidy.
-    // examples/bank/include/.clang-tidy exempts the same spelling with
+    // examples/bookmarks/include/.clang-tidy exempts the same spelling with
     // `readability-identifier-naming.VariableIgnoredRegexp: '^TableName$'`,
     // and its own reasoning is what argues against copying it here: that file
-    // covers twelve declarations in a header-only tree, reached as main files
+    // covers the declarations of a header-only tree, reached as main files
     // and nothing else. This directory is the opposite shape. It holds
     // twenty-one Catch2 translation units and exactly two of these
     // declarations, and a .clang-tidy here is resolved for every one of them —

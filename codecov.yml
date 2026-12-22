@@ -281,7 +281,7 @@ component_management:
           informational: true
 
     # One component per rung, scoped to the rung's DTOs, models and screens
-    # (bookmarks) or to its models (bank, lims), each informational with its
+    # (bookmarks) or to its models (lims), each informational with its
     # target at the rung's measured floor: an informational status is a
     # reference line, and a line drawn where coverage is makes a regression
     # legible at once, where an aspirational one would read as noise.
@@ -297,28 +297,13 @@ component_management:
           target: 86%
           informational: true
 
-    # Bank's models. `auto` compares each upload with its base until the
-    # rung's first measured floor replaces it.
-    - component_id: bank
-      name: "application ladder rung 2 (examples/bank models)"
-      paths:
-        - examples/bank/src/models/**
-        - examples/bank/include/bank/models/**
-      statuses:
-        - type: project
-          target: auto
-          informational: true
-        - type: patch
-          target: auto
-          informational: true
-
     # lims: one component per module, each target 0.5 points below that module's coverage as Codecov counts it
     # (hits / (hits + misses + partials) over the uploaded coverage.lcov, after scripts/coverage.sh over every
     # test but the stress ones): lab 98.14, org 98.05, ledger 98.73, billing 98.75. llvm-cov's line figure is
     # higher, because it counts a line that runs as covered even when a branch arm on it is never taken.
     # Inventory is Part C's and joins when Part C's definition of done is measured.
     - component_id: lims_lab
-      name: "application ladder rung 3 (examples/lims lab models)"
+      name: "application ladder rung 2 (examples/lims lab models)"
       paths:
         - examples/lims/lab/src/models/**
         - examples/lims/lab/include/lims/lab/models/**
@@ -331,7 +316,7 @@ component_management:
           informational: true
 
     - component_id: lims_org
-      name: "application ladder rung 3 (examples/lims org models)"
+      name: "application ladder rung 2 (examples/lims org models)"
       paths:
         - examples/lims/org/src/models/**
         - examples/lims/org/include/lims/org/models/**
@@ -344,7 +329,7 @@ component_management:
           informational: true
 
     - component_id: lims_ledger
-      name: "application ladder rung 3 (examples/lims ledger models)"
+      name: "application ladder rung 2 (examples/lims ledger models)"
       paths:
         - examples/lims/ledger/src/models/**
         - examples/lims/ledger/include/lims/ledger/models/**
@@ -357,7 +342,7 @@ component_management:
           informational: true
 
     - component_id: lims_billing
-      name: "application ladder rung 3 (examples/lims billing models)"
+      name: "application ladder rung 2 (examples/lims billing models)"
       paths:
         - examples/lims/billing/src/models/**
         - examples/lims/billing/include/lims/billing/models/**
@@ -400,7 +385,6 @@ comment:
 ignore:
   - "tests/**"
   - "src/**"
-  - "examples/bank/memory/**"
   - "examples/forms/**"
   - "examples/concepts/**"
   - "examples/vetted_hmac/**"
@@ -409,6 +393,4 @@ ignore:
   - "examples/common/testkit/testkit_main.cpp"
   # Each rung's own test sources, on the same terms as examples/common's.
   - "examples/bookmarks/tests/**"
-  - "examples/bank/tests/**"
-  - "examples/bank/screens/tests/**"
   - "examples/lims/tests/**"

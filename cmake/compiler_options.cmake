@@ -81,7 +81,7 @@ set(MORPH_WARNING_SENTINEL "")       # the one flag morph_verify_warning_flags()
 # with "unknown warning option", turning a *suppression* flag into the very
 # error it exists to silence: Emscripten's bundled clang (pinned to an older
 # release than the Linux/Windows Clang this project otherwise builds with --
-# see .github/workflows/wasm-demo.yml's EMSDK_VERSION) for most of them, and
+# see .github/workflows/wasm-client.yml's EMSDK_VERSION) for most of them, and
 # Apple clang 17 (the stock macOS toolchain, LLVM 19-era) for -Wno-nrvo. A
 # version-number cutoff would be equally correct but more fragile (would need
 # updating every time any of those toolchains moves); probing the actual
@@ -224,7 +224,7 @@ elseif(MORPH_COMPILER_FAMILY STREQUAL "Clang")
     # per-site suppressions. Dropping it entirely is a real cleanup, not a
     # one-line diff: measured on this tree with every optional feature
     # configured (clang 22.1.8, clang-debug + NET/QT/OFFLINE_SQLITE/
-    # LOAD_TESTS/HMAC_EXAMPLES/LADDER/BANK_EXAMPLE, -Werror off), removing this
+    # LOAD_TESTS/HMAC_EXAMPLES/LADDER, -Werror off), removing this
     # line yields **4856 diagnostics over 41 distinct sites in 16 first-party
     # files** — the emission count is that much larger than the site count
     # because 35 of the 41 are in headers, re-reported once per translation

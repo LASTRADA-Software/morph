@@ -18,8 +18,7 @@
 
 /// @file
 /// Real on-disk SQLite database, shared per test binary — mirrors
-/// Lightweight's own `SqlTestFixture` (Lightweight/src/tests/Utils.hpp) and
-/// examples/bank/tests/bank_test_support.hpp's `ensureDatabase()`, not a
+/// Lightweight's own `SqlTestFixture` (Lightweight/src/tests/Utils.hpp), not a
 /// per-fixture temp file. Every rung's LIGHTWEIGHT_SQL_MIGRATION-registered
 /// schema (examples/IMPLEMENTATION.md rule 4) is picked up automatically:
 /// MigrationManager is a process-wide singleton every linked-in schema.cpp

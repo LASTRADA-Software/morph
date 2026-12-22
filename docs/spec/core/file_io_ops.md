@@ -8,11 +8,12 @@ FileActionLog` and `morph::offline::FileOfflineQueue` both call:
 member is a `std::function` defaulting to the real syscall/stdlib call it
 stands in for.
 
-The header also hosts four **free functions** that are not part of the struct
+The header also hosts **free functions** that are not part of the struct
 and are not injectable — shared file-handling logic common to both classes,
 or logic that exists to paper over a platform difference:
-`wideFtell`, `positionAtEnd`, `rollBackShortWrite`, `repairTornTail`, plus the
-`classifyDirectorySync` helper and its `DirectorySync` enum. See
+`wideFtell`, `positionAtEnd`, `rollBackShortWrite`, `repairTornTail`, the
+`classifyDirectorySync` helper and its `DirectorySync` enum, and `retryOnEintr`,
+which reissues a syscall while it fails with `EINTR`. See
 [Free functions](#free-functions).
 
 ## Contents

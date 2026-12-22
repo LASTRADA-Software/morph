@@ -90,9 +90,7 @@ foreach(_rung ${_morph_known_rungs})
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_rung}/CMakeLists.txt")
         continue()
     endif()
-    # MORPH_BUILD_BANK_EXAMPLE asks for bank whichever rungs are selected; the root adds it only without the ladder.
-    if(MORPH_LADDER_RUNGS STREQUAL "all" OR _rung IN_LIST MORPH_LADDER_RUNGS
-       OR (_rung STREQUAL "bank" AND MORPH_BUILD_BANK_EXAMPLE))
+    if(MORPH_LADDER_RUNGS STREQUAL "all" OR _rung IN_LIST MORPH_LADDER_RUNGS)
         add_subdirectory(${_rung})
     endif()
 endforeach()

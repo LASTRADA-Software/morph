@@ -66,8 +66,11 @@ every other kind.
 ### `session` — authorization context
 
 The `session` field carries a `morph::session::Context` for authorization and
-routing. Populated on `"execute"` and on the UI service's `"ui-*"` kinds;
-ignored on every other kind.
+routing. A client backend populates it on `"execute"` and `"cancel"`, on every
+control request (`"register"`, `"attach"`, `"assign"`, `"instances"`,
+`"schemas"`, `"deregister"`, `"watch"`/`"unwatch"`) and on the UI service's
+`"ui-*"` kinds; the server authorizes each of them against it. Ignored on
+`"hello"` and on replies.
 
 The `principal` sub-field a client sends is a *claim*, not a fact: a configured
 `session::IAuthorizer` may verify the accompanying `token` and **overwrite**
@@ -77,7 +80,7 @@ session — they round-trip it verbatim; enforcement lives in the server.
 
 ## Factory functions
 
-Twelve free functions construct `Envelope` instances with the correct `kind` and
+Thirteen free functions construct `Envelope` instances with the correct `kind` and
 relevant fields. Callers never set `kind` manually.
 
 | Function | `kind` | Parameters |
@@ -698,7 +701,7 @@ and returns the raw document, throwing on an `"err"` reply. Like
 ## The UI service's kinds
 
 The UI service (`morph::ui::UiService`, [ui/service.md](../ui/service.md))
-adds five kinds through `RemoteServer`'s envelope services
+adds six kinds through `RemoteServer`'s envelope services
 ([backend.md](backend.md#envelope-services)). `hello` and `kProtocolVersion`
 are unchanged: `hello` is unauthorised and names no model, so it cannot carry
 an application's inventory.
@@ -913,7 +916,7 @@ client.
 |---|---|---|---|
 | `kind` | `std::string` | `""` | All — the discriminator. |
 | `callId` | `uint64_t` | `0` | Every request and reply — correlation id for async matching; always written, `0` included. `0` on an `"event"`. |
-| `typeId` | `std::string` | `""` | `"register"` — model type id. |
+| `typeId` | `std::string` | `""` | `"register"`, `"attach"`, `"assign"`, `"instances"`, `"schemas"` — model type id. |
 | `contextKey` | `std::string` | `""` | `"register"`, `"attach"` — stable identity for the new instance. |
 | `primary` | `std::string` | `""` | `"register"` (when `shared`), `"attach"`, `"assign"` — canonical string encoding of the instance's primary key. Empty means "no primary": the instance is anonymous and cannot be shared. Ignored on every other kind. |
 | `shared` | `bool` | `false` | `"register"` — whether the register joins the shared instance directory. When set, the server returns the live instance for `(typeId, primary)` if one exists, otherwise creates it and enters it in the directory. |
@@ -922,7 +925,7 @@ client.
 | `actionType` | `std::string` | `""` | `"execute"`, `"ui-evaluate"` — second routing key. |
 | `body` | `std::string` | `""` | `"execute"`, `"ok"`, `"event"`, `"watch"`/`"unwatch"` and the `"ui-*"` kinds — serialized JSON payload; a `"ui-fetch"` reply's is the file's exact bytes. |
 | `message` | `std::string` | `""` | `"err"` — free-text error message. From a `RemoteServer`, it is the server's own text, an `ActionRefusal`'s, or, for any other exception, a redacted text with a reference the server logged the exception under — never that exception's `what()` ([What an error text holds](#what-an-error-text-holds)). |
-| `session` | `::morph::session::Context` | default | `"execute"`, `"cancel"`, `"schemas"`, `"watch"`/`"unwatch"` and the `"ui-*"` kinds — authorization and routing context. |
+| `session` | `::morph::session::Context` | default | Every request but `"hello"` — authorization and routing context. |
 | `protocolVersion` | `uint32_t` | `0` | `"hello"` — protocol version the sender speaks. `0` means unspecified/legacy peer; not otherwise inspected. |
 | `cancelCallId` | `uint64_t` | `0` | `"cancel"` — the `callId` of the `execute` to stop. `0` names no call. |
 | `refusal` | `std::optional<RefusalBody>` | absent | `"err"` — the code and arguments of the `ActionRefusal` an `execute` failed with. Omitted when absent. |

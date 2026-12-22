@@ -2,19 +2,16 @@
 
 ## Toolchain
 
-morph is a header-only C++23 library. One kind of component is compiled: an
-optional frontend that wraps a compiled toolkit — `morph::tui`
-(`MORPH_BUILD_TUI`) over core-cpp's `core::tui`, and `morph::qt_quick`
-(`MORPH_BUILD_QT_QUICK`) over Qt Quick with its private `MorphUi` QML module,
-like `morph_qt_impl` for Qt's MOC — is a static library, so its widgets compile
-once rather than in every consumer.
+morph is a C++23 library built as `morph::morph`: a static library by default,
+or a shared one with `MORPH_BUILD_SHARED=ON`. Templates and the macro-sensitive
+core headers stay in `include/morph`; everything else is compiled from `src`.
+The generic client and the frontends (`morph::client`, `morph::tui`,
+`morph::qt_quick`) are separate static libraries.
 
-You need a C++23 compiler, CMake with Ninja, and the dependencies declared in
-`vcpkg.json` (Glaze, Catch2; Qt 6 only when building the optional Qt
-integration, `-DMORPH_BUILD_QT=ON`). CMake presets are provided — `cmake
---list-presets` shows the configured matrix; [`docs/BUILDING.md`](docs/BUILDING.md)
-documents the full set of build options (`MORPH_BUILD_TESTS`, `MORPH_BUILD_EXAMPLES`,
-`MORPH_BUILD_QT`, `MORPH_BUILD_TUI`, `MORPH_BUILD_QT_QUICK`, …).
+You need a C++23 compiler, CMake and Ninja. The build finds or fetches Glaze,
+core-cpp and Catch2; Qt 6 is needed only for `-DMORPH_BUILD_QT=ON`. `cmake
+--list-presets` shows the supported configurations, and
+[`docs/BUILDING.md`](docs/BUILDING.md) lists every build option.
 
 A plain configure/build/test loop:
 
@@ -34,9 +31,9 @@ type or subsystem. The rules, from `AGENTS.md`:
 - **If a change invalidates any part of a spec, update the spec in the same
   change** — never the other way around. Where `docs/ARCHITECTURE.md` (the
   cross-cutting map) and a spec disagree, the spec wins.
-- **Feature docs** (`docs/superpowers/`) are compressed reference docs — one
-  file per feature, under 500 lines, present tense only, no changelogs or
-  migration notes (git history covers that).
+- **`docs/superpowers/` holds dated design documents and plans.** They record
+  what was decided when a feature was built and are not kept current; where one
+  disagrees with `docs/spec/`, the spec wins.
 
 ## The changelog
 
@@ -94,8 +91,8 @@ serialising independent rungs behind one file.
   If those two lines are missing, or the first names a compiler family you did
   not expect, your local build is not enforcing what CI enforces — say so on
   the issue rather than working around it. A compiler id the file does not
-  recognise now fails the configure outright instead of quietly building with
-  no diagnostics.
+  recognise fails the configure outright rather than quietly building with no
+  diagnostics.
 - **Formatting/linting:** `.clang-format` and `.clang-tidy` govern C++;
   markdown follows `.markdownlint.yaml` (119-column limit; code blocks and
   tables exempt). `pre-commit run --all-files` runs the configured hooks.
@@ -106,7 +103,7 @@ serialising independent rungs behind one file.
 
   ```sh
   cmake --preset clang-debug -DMORPH_BUILD_NET=ON -DMORPH_BUILD_QT=ON \
-        -DMORPH_BUILD_LADDER=ON -DMORPH_BUILD_BANK_EXAMPLE=ON   # see ci.yml for the full set
+        -DMORPH_BUILD_LADDER=ON   # see ci.yml for the full set
   git fetch origin master
   git diff -U0 origin/master...HEAD > /tmp/changed.diff
 
@@ -126,9 +123,8 @@ serialising independent rungs behind one file.
   what `github.event.pull_request.base.sha` names and therefore the same file
   set CI analyses. `git diff -U0 HEAD`, the form that suggests itself, compares
   the *working tree* to the current commit: after you commit it is **empty**,
-  `clang-tidy-diff.py` is handed no files, analyses nothing and exits 0. Five
-  lanes ran that command and read the exit code as a green gate (morph#776);
-  one of them had 345 changed lines against CI and zero locally.
+  `clang-tidy-diff.py` is handed no files, analyses nothing and exits 0,
+  which reads as a green gate.
 
   That is also why the file count is printed and asserted rather than assumed.
   Checking the gate by injecting a deliberate finding does **not** catch this:
@@ -145,11 +141,10 @@ serialising independent rungs behind one file.
   the framework's documented API and contributors read them as reference, so
   the continuation backslashes are hand-aligned and the body stays legible as
   a block; leaving them to the formatter means any unrelated edit nearby
-  re-wraps the whole definition, and in one case it broke a token-paste
-  (`##`) invocation apart. Freeze them, and realign by hand if a body changes.
-  The sites carry a one-line pointer back here rather than repeating this
-  paragraph — it used to be copy-pasted at all seventeen of them, and two of
-  those copies had drifted into describing code that was not there.
+  re-wraps the whole definition, and can break a token-paste (`##`) invocation
+  apart. Freeze them, and realign by hand if a body changes. The sites carry a
+  one-line pointer back here rather than repeating this paragraph, so there is
+  one copy to keep true.
 - **Do not trust an absolute path in a test failure when several worktrees
   share one compiler cache.** `__FILE__` is expanded at compile time and baked
   into the object; Catch2 records it per `TEST_CASE`. `pace-cc` serves
@@ -168,28 +163,25 @@ serialising independent rungs behind one file.
   assumed: it does normalise the path, and it takes the cross-worktree hit
   rate to zero doing it, because the flag carries the absolute source root
   into the cache key. The numbers are in `cmake/compiler_options.cmake` beside
-  the same trade for coverage (morph#426, morph#775). So: read the line number,
+  the same trade for coverage. So: read the line number,
   not the directory, and re-run in your own worktree before believing where a
   failure points.
 - **Keep mechanical facts honest:** `docs/spec/pinned_facts.toml` pins the
   mechanical facts that recur across specs — enum cardinalities, key
   constants (`kMaxEnvelopeBytes`, `kMaxDecimalPlaces`, `kClockSkewMs`),
   canonical error/reply strings, and glaze parsing behavior
-  (`error_on_unknown_keys = false`, duplicate-key last-wins). Two CI checks
-  enforce it:
-  - `tests/test_pinned_facts.cpp` asserts the real code symbols against a
-    header `cmake/pinned_facts.cmake` generates from the manifest at
-    configure time — a `static_assert`/exhaustive-`switch` compile-time gate
-    where the type system allows it, a Catch2 runtime `REQUIRE` where it
-    does not (an exception's `what()`, a `RemoteServer` reply string, a
-    glaze option that has no reachable symbol). It runs as part of the
-    normal unit-test targets, so it is checked under every compiler in
-    the CI matrix.
-  - a gate removed on 2026-09-23 (the "Drift guard" workflow) asserts
-    every pinned value is still cited in the spec file that documents it,
-    and that no banned, superseded terminology (e.g. the pipe-delimited-era
-    "*N*-part protocol" wording) has crept back into `docs/spec/`,
-    `docs/ARCHITECTURE.md`, or `include/`.
+  (`error_on_unknown_keys = false`, duplicate-key last-wins).
+  `tests/test_pinned_facts.cpp` asserts the real code symbols against a
+  header `cmake/pinned_facts.cmake` generates from the manifest at
+  configure time — a `static_assert`/exhaustive-`switch` compile-time gate
+  where the type system allows it, a Catch2 runtime `REQUIRE` where it
+  does not (an exception's `what()`, a `RemoteServer` reply string, a
+  glaze option that has no reachable symbol). It runs as part of the
+  normal unit-test targets, so it is checked under every compiler in
+  the CI matrix.
+
+  Nothing checks the prose: that every pinned value is still cited correctly in
+  its spec is a review question.
 
   If you change a pinned constant, enum cardinality, or canonical error
   string, update the code, `docs/spec/pinned_facts.toml`, and the spec prose
@@ -210,17 +202,15 @@ ctest --preset clang-tsan
 ```
 
 Substitute `clang-asan`/`asan` or `clang-ubsan`/`ubsan` throughout for the
-other two. Two things that recipe hides, both of which used to have to be
-rediscovered:
+other two. Two things that recipe hides:
 
 - **`TSAN_OPTIONS` is wired into the test preset, absolutely, and it carries
   two settings rather than one.** The authoritative value is the one in
   `CMakePresets.json` on the `clang-tsan` **test** preset — read it there
-  rather than from a copy, because this paragraph quoting a *prefix* of it is
-  the mistake that produced morph#783. What the two settings are for:
+  rather than from a copy. What the two settings are for:
 
   - `suppressions=${sourceDir}/cmake/tsan.supp` — the known-false-positive
-    entries for libstdc++'s refcounted exception teardown (morph#476); the
+    entries for libstdc++'s refcounted exception teardown; the
     file itself carries the evidence for each. `${sourceDir}` makes the path
     absolute, so `ctest --preset clang-tsan` resolves it from any working
     directory.
@@ -230,11 +220,11 @@ rediscovered:
     here:` stack for each **already-held** mutex, which is what names the
     fixture or short-lived object holding it. Measured on a two-mutex
     inversion under clang 22.1.8: the report goes from 36 lines to 55, the
-    extra 19 being those two stacks (morph#736). Without the flag TSan prints
+    extra 19 being those two stacks. Without the flag TSan prints
     only `Hint: use TSAN_OPTIONS=second_deadlock_stack=1 to get more
     informative warning message` — advice nobody can act on after the fact,
-    because morph#578 and morph#717 are intermittent and the run that fires is
-    the only evidence there will ever be. CI's two TSan legs pass it, so a
+    because a lock-order inversion can be intermittent, and the run that fires
+    may be the only evidence there will ever be. CI's two TSan legs pass it, so a
     local reproduction that did not would be less informative than the run it
     is reproducing.
 
@@ -285,21 +275,20 @@ rediscovered:
   new`/`delete`, which the ASan and TSan runtimes also define, so the file
   compiles its overrides out under `__SANITIZE_ADDRESS__`/`__SANITIZE_THREAD__`
   and every test that arms the injector then throws `OomInjector: unusable
-  under ASan/TSan`. Measured on both presets: five `OomInjector` cases plus the
-  morph#108 allocation-failure case. Both test presets carry
-  `filter.exclude.name` = `OomInjector|morph#108` so the plain `ctest --preset`
-  above is green; CI passes the same regex as `-E` explicitly, which overrides
-  the preset field with the same value. Every non-sanitizer leg runs those
+  under ASan/TSan`. Every test that arms it has `OomInjector` in its name, and
+  both test presets exclude that name through `filter.exclude.name`, so the
+  plain `ctest --preset` above is green; CI passes the same regex as `-E`
+  explicitly, which overrides the preset field with the same value. Every non-sanitizer leg runs those
   tests normally.
 
 The `check_sanitizer_instrumentation.sh` line is not a formality. A sanitizer
 run over binaries that were never instrumented passes the whole suite and
-reports nothing, which reads exactly like a clean run (morph#542, morph#679).
+reports nothing, which reads exactly like a clean run.
 The sweep above walks every binary ctest will run and asserts each carries the
 mode's symbols:
 
 ```text
-check_sanitizer_instrumentation: 4 ctest binaries all carry __tsan_ symbols (0 allowlisted).
+check_sanitizer_instrumentation: <N> ctest binaries all carry __tsan_ symbols (0 allowlisted).
 ```
 
 If you built a single target rather than the whole preset, the sweep refuses

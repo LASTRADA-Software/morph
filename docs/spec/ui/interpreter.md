@@ -13,6 +13,7 @@ Read this before changing what a mounted document does. What a document may say 
 ## Contents
 
 - [The seams](#the-seams)
+- [The app root scope](#the-app-root-scope)
 - [Mounting](#mounting)
 - [Scopes](#scopes)
 - [Queries and the cache](#queries-and-the-cache)
@@ -20,11 +21,12 @@ Read this before changing what a mounted document does. What a document may say 
 - [Relations](#relations)
 - [Commands](#commands)
 - [Lowering](#lowering)
-- [Diagnostics](#diagnostics)
 - [Development tools](#development-tools)
+- [Diagnostics](#diagnostics)
 - [Lifetimes](#lifetimes)
 - [Design decisions](#design-decisions)
 - [Not yet lowered](#not-yet-lowered)
+- [Where a screen says what it holds](#where-a-screen-says-what-it-holds)
 
 ## The seams
 
@@ -33,7 +35,7 @@ Read this before changing what a mounted document does. What a document may say 
 | `Dispatcher` | Binds a model by type id, privately or to a shared instance (`bind`), and returns a `ModelChannel` whose `execute(actionId, bodyJson, CallOptions)` sends one action and resolves with the reply's JSON text on the runtime's owner. |
 | `BridgeDispatcher` | The application's `Dispatcher`: `bind` makes a `bridge::RawHandler` (`bindByType`, and `attach` for a key), `execute` is `executeRaw`. An `evaluate` query goes through the `Evaluator` it was built with (`ui::evaluatorOver`, the UI service's `ui-evaluate`); without one it is refused with a `std::runtime_error`. It has no offline queue of its own: `queueOffline` is ignored unless a `QueueingDispatcher` wraps it. A shared binding without a key is left unattached, which the bridge refuses at the first call. |
 | `QueueingDispatcher` | The client's offline queue (`include/morph/ui/queueing_dispatcher.hpp`), around any `Dispatcher`. A call made with `queueOffline` that fails with `backend::DisconnectedError` is held; one that fails with its subtype `backend::DisconnectedAfterSendError` was sent before the connection dropped, so the server may have applied it, and its caller fails, on the first send and on a replay alike, and it is never sent again. A held call's completion stays pending, so the mutation stays `pending` and its elements `stale`. While anything is held, a later queued call joins the queue unsent, so the server sees calls in the order they were made. `replay()` re-sends the held calls oldest first, one at a time, and settles each caller with its replay: a refusal runs the mutation's `onError`, and a call still unreachable stops the replay and stays held with every call behind it. A call without `queueOffline`, and an evaluation, are never held. `held()` and `setOnHeld` report the count. When to replay is the host's: it calls `replay()` once its transport reconnects. |
-| `InterpreterHost` | What only the application can do: `navigate`, `closeSelf` (`return`, `close: self`), `hostCommand`, `switchBackend` (asynchronous: it answers whether the backend is listed and calls `done` once the switch committed or failed), `resetPrefs`, `setLocale`, `notify`, `signIn`, `signOut`, `setAppValue` (`set` of `app.name`), `uploadFor` (an `UploadRequest`: the file, and the model type and action of the mutation that will reference it; its default calls `upload(file, …)`), `download`, `readFile(file, maxBytes, done)` and `saveFile(InlineFile{name, mediaType, bytes}, option, done)` (a file's bytes moved inline; a host reads a file's size before its bytes and refuses one over `maxBytes`), `preferenceChanged`, `permissionsStale`. Every default answers "not supported", and the interpreter reports it — `notify`'s own default is still this safe no-op. `client::ApplicationHost` (the generic client's host, [`client/client.md`](../client/client.md)) has a working `notify`, wired through its `ShellFrame`'s toast; an application building its own host without `ApplicationHost` still gets the safe default unless it wires its own sink the same way. A session with host commands (`Session::setHostCommands`, filled by `HostVocabulary`, [`host_vocabulary.md`](host_vocabulary.md)) runs `{"host": …}` itself and answers `{"can": "host:…"}` from them. |
+| `InterpreterHost` | What only the application can do: `navigate`, `closeSelf` (`return`, `close: self`), `hostCommand`, `switchBackend` (asynchronous: it answers whether the backend is listed and calls `done` once the switch committed or failed), `resetPrefs`, `setLocale`, `notify`, `signIn`, `signOut`, `setAppValue` (`set` of `app.name`), `uploadFor` (an `UploadRequest`: the file, and the model type and action of the mutation that will reference it; its default calls `upload(file, …)`), `download`, `readFile(file, maxBytes, done)` and `saveFile(InlineFile{name, mediaType, bytes}, option, done)` (a file's bytes moved inline; a host reads a file's size before its bytes and refuses one over `maxBytes`), `fetchFile(file, maxBytes, …)` (an image's bytes by reference, [Images](#images)), `preferenceChanged`, `permissionsStale`. Every default answers "not supported", and the interpreter reports it — `notify`'s own default is still this safe no-op. `client::ApplicationHost` (the generic client's host, [`client/client.md`](../client/client.md)) has a working `notify`, wired through its `ShellFrame`'s toast; an application building its own host without `ApplicationHost` still gets the safe default unless it wires its own sink the same way. A session with host commands (`Session::setHostCommands`, filled by `HostVocabulary`, [`host_vocabulary.md`](host_vocabulary.md)) runs `{"host": …}` itself and answers `{"can": "host:…"}` from them. |
 | `Session` | What screens of one client session share: the query cache, the mounted queries, the permitted action ids `can` reads (`setPermitted`), the formatting facts (`setFormatting`, `setLocale`), and the `env`, `session` and `host` values: `setEnvironment` replaces the `env` record but for `locale`, which is always the formatting facts' locale, and `setEnvironmentValue(name, value)` sets one value and keeps the others, as a committed backend switch keeps the width class. `clear()` is `signOut` and a principal change; `backendChanged(backend)` carries out a committed backend switch. `appScope()` is the mounted app document's scope. |
 | `Interpreter` | `mount(doc, params, backend, MountOptions)` → `Screen`. |
 | `Screen` | A mounted screen: `root()`, `title()`, `identity()`, `dirty()`, `requestClose()` (runs `onClose`; false when it ran `cancelClose`), `beginClose()` (runs `onClose` and returns the `cancelClose` flag it shares with what it starts; null without `onClose`), `pending()` (a tracked read: an open dialog or drawer, a mutation run, or an upload or download in flight), `declares(key)`, `runtime()`, `runLifecycle(key)`, `setPreference(point, value)`, `document()`, `lend(alias)`, `read(expression)`, `diagnostics()`. Destroying it runs `onUnmount` and unmounts. A host mounts and closes screens through [host.md](host.md). |
@@ -711,7 +713,7 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   non-null key, once a description is held, is located by one keyed fetch (`Table.<table>`, or a typed list
   action itself, `keys` the key, `columns` none, the table's sort and filters; `WindowRows::locate`), which stops
   the one an earlier key still has in flight; the reply's `indices[0]` is the row's view index, and `Table::highlight` becomes
-  `TableHighlight{key, index}`, which the mount scrolls to and marks. A reply with no row, and a `null` key, set it
+  `TableHighlight{key, row}`, which the mount scrolls to and marks. A reply with no row, and a `null` key, set it
   to nothing. A reset of the rows (a new sort or filter) clears it and locates the key again. It never changes
   the selection or the keyboard focus. An element in a column's `cell` is focused by the row the cell shows now
   (`RtScope::rowKeyNow`), since the mount rebinds a pooled cell to other rows.
@@ -1098,8 +1100,8 @@ state.
 
 ### Document pages and locale scopes
 
-`page` and `pageRegion` lower to `ui::Page` and `ui::PageRegion`. `localeScope` lowers to a holder column whose children
-mount in a child `RtScope` carrying a formatting context: the session's with the scope's tag, its row of the locale
+`page` and `pageRegion` lower to `ui::Page` and `ui::PageRegion`. `localeScope` lowers to a slot keyed by the tag over a holder column whose children
+mount in a child `RtScope`, again whenever the tag changes, carrying a formatting context: the session's with the scope's tag, its row of the locale
 table and the date patterns the application declared, else the row's, as a reactive value of the session's facts and the
 `locale` expression evaluated in the enclosing scope. `RtScope::formatting()` walks to the innermost scope with a context
 and answers the session's otherwise; `ScopeEnv::formatting()` and every node-level conversion use it, while entry (the
@@ -1152,8 +1154,6 @@ Reported when met, and shown as a muted text naming the kind:
   `forms::Overrides`.
 - A `form` node's `showErrors`: a field's error shows on its control as soon as its draft does not
   encode.
-- A `table` declared from a model's list action (`model` with `action`) rather than one of its tables.
-- Prefetching on hover: the host starts a screen's `prefetch` queries through `Session::prefetch`.
 
 ## Where a screen says what it holds
 

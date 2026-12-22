@@ -70,6 +70,7 @@ struct HandlerBinding {
     std::string contextKey;
     std::string primary;   // shared bindings only — see shared_instances.md
     bool shared = false;
+    bool probe = false;    // see BindSharing::Probe
     InstanceCell currentId;  // an atomic id, 0 while unbound
 
     // The bind rule's state — see "Registration readiness" below.
@@ -150,7 +151,8 @@ with no instance and nothing to wait for — an `AllowShared` handler never
 attached — rejects the call with `"handler not bound"`. Constructs an `ActionCall`
 holding one `make_shared<Action>` and three stateless function pointers — the
 serialiser, the deserialiser, and a `localOp` that, on
-`LocalBackend`, first overwrites any declared computed fields from their
+`LocalBackend`, first value-initialises every derived member
+(`morph::forms::clearDerived`), then overwrites any declared computed fields from their
 inputs (`morph::forms::recomputeAll`, [forms.md](../forms/forms.md), a no-op
 for actions with no `computedFields`) — the authoritative recompute for
 `LocalBackend`, mirroring `ActionDispatcher::registerAction`'s runner
@@ -500,13 +502,14 @@ the `void* this` back to the instantiation it actually is (see
 and dispatches. The
 registry's executor deserializes the JSON body via
 `ActionTraits<Action>::fromJson`, then — before invoking the handler —
-**reconciles Quantity precision, overwrites any declared computed fields
+**reconciles Quantity precision, enforces the units' bounds, clears derived
+members, overwrites any declared computed fields
 (`morph::forms::recomputeAll`, [forms.md](../forms/forms.md)), and enforces
 the action's validator** (see below), calls `execute<Action>`, and serializes
 the result back to JSON. Throws `std::runtime_error` if the action was never
 registered.
 
-Between decode and dispatch the registry executor applies four
+Between decode and dispatch the registry executor applies five
 normalisations, in order, so the request/reply path matches the schema and
 `morph::flows::FlowSession::set<>`'s gate rather than trusting the raw wire
 body:
@@ -528,6 +531,9 @@ body:
   handler. No-op for actions with no `Quantity` members, or whose units
   declare no `bounds()`. See [forms.md](../forms/forms.md), "Pre-decode wire
   validation".
+- **Derived members.** `morph::forms::clearDerived` value-initialises every
+  member marked `derived()`: it is the model's to set, so a value the caller
+  sent reaches neither the model nor a computed field over it.
 - **Computed-field recompute.** `morph::forms::recomputeAll` overwrites every
   `A::computedFields` destination from its declared inputs, discarding
   whatever value the wire carried for it — a computed field is never trusted
@@ -774,9 +780,9 @@ is one extra closure per registered action at static-init time, not per call.
 
 **`execute<Sharing>(modelId, actionId, handler, bodyJson)`** looks up the
 executor and invokes it. The executor `static_cast`s the `void*` back to
-`BridgeHandler<Model, Sharing>*`, deserializes the JSON body, applies the four
+`BridgeHandler<Model, Sharing>*`, deserializes the JSON body, applies the five
 normalisations listed under [`BridgeHandler<Model>`](#bridgehandlermodel)
-(precision reconciliation, bounds, computed-field recompute, and
+(precision reconciliation, bounds, derived members, computed-field recompute, and
 `ActionValidator<Action>::ready`, throwing `ValidationError` on failure),
 calls `handler->execute<Action>()`, and serializes the result back to JSON.
 Throws `std::runtime_error` if no executor is registered for the key — which
@@ -807,9 +813,10 @@ returns `true`.
 
 The `BRIDGE_REGISTER_ACTION` macro is defined in `registry.hpp`. Its
 expansion (a) specialises `morph::model::ActionTraits<Action>` with JSON
-codecs, `typeId()`, and a `loggable` flag, and (b) emits two anonymous-
+codecs, `typeId()`, and a `loggable` flag, and (b) emits three anonymous-
 namespace `const bool` initializers that call
-`morph::model::detail::registerActionOnce<M, A>` (server-side dispatcher) and
+`morph::model::detail::registerActionOnce<M, A>` (server-side dispatcher),
+`morph::model::detail::registerActionResultOnce<A>` (the action's result slots) and
 `morph::model::detail::registerActionExecutorOnce<M, A>` (this registry) at
 static-init time. The `inline` keyword lets the definition in this header be
 included and instantiated across many translation units without an ODR/link
@@ -821,7 +828,7 @@ violation; the registration itself runs from the macro's static initializer.
 per-TU registration cost is worth moving out (see
 [registry.md, "Moving a registrar out of the
 header"](registry.md#moving-a-registrar-out-of-the-header)) — emits
-exactly the same two initializers as (b) above, so it carries the identical
+exactly the same three initializers as (b) above, so it carries the identical
 `#include <morph/core/bridge.hpp>` requirement: the translation unit calling
 `BRIDGE_REGISTER_ACTION_SOURCE` must include this header, or the link fails
 on the same unresolved `registerActionExecutorOnce<M, A>` symbol.
@@ -1075,7 +1082,7 @@ is tolerated, as above.
 | ctor (custom binding) | `BridgeHandler(Bridge&, IExecutor*, shared_ptr<HandlerBinding>)` | Registers the pre-built binding the same way. |
 | dtor | `~BridgeHandler()` | On the owner. Deregisters via `Bridge::deregisterHandler` (rejecting held calls with `HandlerDestroyedError`), but only if the bridge's `CallbackToken` is still active; a no-op if the `Bridge` was already destroyed. |
 | `execute<Action>` | `Completion<R> execute(Action)` | Typed dispatch through the bridge; held until the handler's bind settles when one is in flight. For a shared handler, a payload-/result-keyed action's attach or promote step never throws synchronously — a backend refusal (e.g. `LimitPolicy::maxLiveModels`) resolves the returned `Completion` via `.onError(...)`. |
-| `execute<Action>` (cancellable) | `Completion<R> execute(Action, core::async::StopToken stop)` | As `execute(Action)`, with a caller's cancel. A stop on `stop` before the call settles rejects the `Completion` with `core::async::OperationCancelled` — posted from the thread that requested the stop — and requests stop on the call's `StopSource`, so a Task handler on a `LocalBackend` sees it; a synchronous handler runs to its end, and a remote server's handler runs on, since no cancel crosses the wire. The call stays pending until the backend settles it, as for a fired deadline. A token already stopped rejects the call without dispatching it. See the cancellation policy in [concurrency_and_lifetimes.md](../concurrency_and_lifetimes.md#cancellation-policy). |
+| `execute<Action>` (cancellable) | `Completion<R> execute(Action, core::async::StopToken stop)` | As `execute(Action)`, with a caller's cancel. A stop on `stop` before the call settles rejects the `Completion` with `core::async::OperationCancelled` — posted from the thread that requested the stop — and requests stop on the call's `StopSource`, so a Task handler on a `LocalBackend` sees it, and one on a server does when the backend relays the stop as a `cancel` ([backend.md](backend.md#cancelling-a-remote-call-on-the-server)); a synchronous handler runs to its end. The call stays pending until the backend settles it, as for a fired deadline. A token already stopped rejects the call without dispatching it. See the cancellation policy in [concurrency_and_lifetimes.md](../concurrency_and_lifetimes.md#cancellation-policy). |
 | `executeJson` | `Completion<string> executeJson(string_view actionType, string_view bodyJson)` | Type-erased dispatch through `ActionExecuteRegistry`. |
 | `subscribe<R>(cb)` | `void subscribe(function<void(R)>)` | Fire `cb` whenever an `R` is produced on the attached instance. |
 | `subscribe<R>(scope, cb)` | `void subscribe(CallbackScope const&, function<void(R)>)` | As above, gated on the scope's liveness and stop state ([callback_scope.md](callback_scope.md)). Dead sinks are refused, not pruned. |

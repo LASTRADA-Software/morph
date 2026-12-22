@@ -44,10 +44,12 @@
 #include "lims/org/models/auth_model.hpp"
 #include "lims/org/models/org_model.hpp"
 #include "lims_shell_parts.hpp"
+#include "lims_theme.hpp"
 #include "org_screens.hpp"
 #include "scenario/scenario.hpp"
 #include "scenario/scenario_client.hpp"
 #include "shell_screens.hpp"
+#include "stub/stub_screens.hpp"
 
 namespace lims::screens {
 
@@ -587,8 +589,13 @@ void addLegacyScreens(ui::ScreenRegistry& screens, std::vector<ListedScreen>& li
 /// @return The name in English.
 [[nodiscard]] std::string groupOf(std::string const& module) {
     static std::map<std::string, std::string> const names{
-        {"org", "Organisation"}, {"lab", "Laboratory"},      {"billing", "Billing"},
-        {"ledger", "Ledger"},    {"inventory", "Inventory"}, {"shell", "Home"},
+        {"org", "Organisation"},
+        {"lab", "Laboratory"},
+        {"billing", "Billing"},
+        {"ledger", "Ledger"},
+        {"inventory", "Inventory"},
+        {"shell", "Home"},
+        {"stub", "Laboratory (sample data)"},
     };
     auto const found = names.find(module);
     return found == names.end() ? module : found->second;
@@ -615,7 +622,7 @@ void addLegacyScreens(ui::ScreenRegistry& screens, std::vector<ListedScreen>& li
 std::vector<std::string> allScreenIds() {
     std::vector<std::string> ids;
     for (auto const& module : {legacyScreenIds(), orgScreenIds(), labScreenIds(), billingScreenIds(),
-                               ledgerScreenIds(), inventoryScreenIds(), shellScreenIds()}) {
+                               ledgerScreenIds(), inventoryScreenIds(), shellScreenIds(), stubScreenIds()}) {
         for (std::string_view const id : module) {
             ids.emplace_back(id);
         }
@@ -623,9 +630,13 @@ std::vector<std::string> allScreenIds() {
     return ids;
 }
 
-std::expected<void, morph::ui::Refusal> addApplicationDocument(morph::ui::UiRegistry& served) {
-    return served.addFile(morph::ui::BundleFile{.kind = "app", .id = "app", .bytes = R"({ "vocab": "ui/1", "id": "app",
-  "formatting": { "date": "dd-MMM-yyyy", "dateTime": "dd-MMM-yyyy HH:mm" } })"});
+std::expected<void, morph::ui::Refusal> addApplicationDocument(morph::ui::UiRegistry& served,
+                                                               std::string_view members) {
+    return served.addFile(morph::ui::BundleFile{.kind = "app",
+                                                .id = "app",
+                                                .bytes = R"({ "vocab": "ui/1", "id": "app",
+  "formatting": { "date": "dd-MMM-yyyy", "dateTime": "dd-MMM-yyyy HH:mm" })" +
+                                                         std::string{members} + " }"});
 }
 
 std::expected<void, morph::ui::Refusal> addCatalogues(morph::ui::UiRegistry& served) {
@@ -681,6 +692,7 @@ std::expected<std::shared_ptr<morph::ui::ServedBundle const>, morph::ui::Refusal
     addLedgerScreens(screens, listed);
     addInventoryScreens(screens, listed);
     addShellScreens(screens, listed);
+    addStubScreens(screens, listed);
     for (ListedScreen const& screen : listed) {
         if (!screen.registered) {
             return std::unexpected(screen.registered.error());
@@ -702,7 +714,10 @@ std::expected<std::shared_ptr<morph::ui::ServedBundle const>, morph::ui::Refusal
             return std::unexpected(std::move(added.error()));
         }
     }
-    if (auto added = addApplicationDocument(served); !added) {
+    if (auto added = addApplicationDocument(served, stubNavigation()); !added) {
+        return std::unexpected(std::move(added.error()));
+    }
+    if (auto added = addTheme(served); !added) {
         return std::unexpected(std::move(added.error()));
     }
     if (auto added = addCatalogues(served); !added) {

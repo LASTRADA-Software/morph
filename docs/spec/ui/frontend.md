@@ -92,7 +92,7 @@ calls it:
 
 1. It calls `source.open(context, ready)`.
 2. `ready`, whenever it comes, calls `mountShell(context, opened)` with the bundle or the connect error, and keeps
-   the `MountedShell` it returns (null mounts nothing). In a build with the development tools, a shell overrides
+   the `MountedShell` it returns (null mounts nothing). A shell overrides
    `MountedShell::inspectFocused(visit)` to hand the inspector over its focused screen to a frontend's inspector
    window ([`inspector.md`](inspector.md)); the default has no screen and calls nothing. `MountedShell::startTour(id)`
    starts one of the application's guided tours and answers why not as text, so the frontend seam stays free of the
@@ -129,8 +129,8 @@ shell, close, runtime — after a loop that returns, and after one that throws.
    loop and the toolkit. A binding or a handler never outlives what it points at.
 
 A frontend keeps that order by leaving the first two to `runApp` and by declaring its members or locals in
-construction order. A host with its own shell mounts screens through `ScreenHost` instead (application hosting
-design, §4), which lands with hosting.
+construction order. A host with its own shell mounts screens through `ScreenHost` instead
+([`host.md`](host.md#a-shell-of-its-own)).
 
 ## Choosing a frontend
 

@@ -1,4 +1,4 @@
-# lims — rung 3 of the [application ladder](../LADDER.md)
+# lims — rung 2 of the [application ladder](../LADDER.md)
 
 The ladder's large application, and **the rung that grows**: new screens,
 modules and models are added here, so the ladder always has one application
@@ -11,7 +11,7 @@ design (`docs/superpowers/specs/2026-11-09-lims-erp-design.md`) is built: module
 roles, declared authorization, scoped lists and the administration screens (decisions 21–27). Part B of the ERP
 design is built: the posting contract, the ledger (accounts, periods, entries, rates, reports) and billing (prices,
 billable lines from lab's events, invoices with approval, the edit lease, posting, the billing run) (decisions
-28–41). Models 12, actions 112, screens 8 (registered models and actions, inventory's included, and `ui::screen(` calls, tests excluded;
+28–41). Models 15, actions 145, screens 19, ten of them on sample data (registered models and actions, inventory's included, and `ui::screen(` calls, tests excluded;
 the design estimates about 16 models and 115 actions after all four parts). A
 lightweight Laboratory Information Management System:
 register samples, assign analyses, capture results with real units and
@@ -177,15 +177,15 @@ transitions; journal as regulatory audit.
   ratios are not cross-checked; (c)
   `std::optional<Quantity<U>>` silently loses all unit annotations — use
   empty `Quantity`/`optionalFields`, and lint for the optional spelling.
-- **Empty-principal audit entries**: the authorize/authenticate TOCTOU can
-  dispatch with a cleared principal; in a 21-CFR-framed audit trail that is
-  disqualifying. Deterministic test via the injectable token clock; models
+- **Empty-principal audit entries**: a call the authorizer allows without
+  vouching for the caller dispatches with a cleared principal; in a
+  21-CFR-framed audit trail that is disqualifying. Models
   refuse empty principals on mutating actions.
 - Base-version conflict detection is app logic today — evaluate whether a
   reusable morph primitive should exist.
 - Offline field capture in the browser is out of scope: `SqliteOfflineQueue`
-  needs a filesystem and `NetworkMonitor` a probe thread, neither of which
-  the single-threaded WebAssembly client has — desktop-first.
+  needs a filesystem, which the single-threaded WebAssembly client does not
+  have — desktop-first.
 
 ## Chat
 
@@ -598,8 +598,8 @@ audit — is covered without it.
 **Its one genuinely interesting property is neutralised by a decision this
 rung already took.** A worksheet writes results for samples whose own
 `SampleModel` instances may be live, which is exactly where the
-cross-*instance* staleness hazard `examples/bank`'s README documents ("The
-honest edge") lives. It does not arise here: this rung's models cache nothing
+cross-*instance* staleness hazard lives: a model that caches rows does not see
+another instance's writes to them. It does not arise here: this rung's models cache nothing
 but the id they are attached to and re-read the store on every call, so a
 second writer is visible immediately. Building a worksheet to demonstrate a
 hazard the design already forecloses would demonstrate nothing.
@@ -620,7 +620,8 @@ revisited then rather than treated as settled.
 ## The client
 
 lims' screens are UI documents served by the framework (spec 4), authored with the C++ builders in
-[`screens/lims_screens.cpp`](screens/lims_screens.cpp) and [`screens/org_screens.cpp`](screens/org_screens.cpp):
+[`screens/lims_screens.cpp`](screens/lims_screens.cpp), [`screens/org_screens.cpp`](screens/org_screens.cpp) and
+[`screens/shell_screens.cpp`](screens/shell_screens.cpp):
 
 - **`lims.register`** registers a client, then a sample for it, through mutations over a private
   instance of `SampleModel`, and opens the new sample's lifecycle.
@@ -644,6 +645,8 @@ lims' screens are UI documents served by the framework (spec 4), authored with t
   action's form.
 - **`lims.org.access`** lists the users and role assignments the viewer's roles reach, assigns a role through
   `AssignRole`'s form (the first assignment on a lab with no supervisor needs none) and revokes one per row.
+- **`lims.login`** signs in, **`lims.ignition`** edits ignition tests (see [Chat](#chat)), and **`lims.about`** names
+  the application and its version.
 
 Each action declares what it changes beside its registration (`BRIDGE_REGISTER_EFFECTS` in
 `lab/include/lims/lab/models/`): a transition updates its `Lims_Sample`, a capture changes `Lims_Result`, the sample-entry
@@ -1004,7 +1007,7 @@ of the binary include them; CI's ladder legs and its coverage leg leave them out
 every test) runs them.
 
 `ctest -L ladder-lims` needs two more executables than the rung's test, screen, render-smoke, server and client targets:
-`lims_cross_module_effects_refused` and `lims_cross_module_effects_control`, the probes behind the two
+`lims_cross_module_effects_accepted` and `lims_cross_module_effects_control`, the probes behind the two
 `lims.cross_module_effects.*` tests. Build them (or the whole tree) before the run, or those two tests report "Not
 Run".
 
@@ -1323,8 +1326,8 @@ shared transaction is itself the workaround for hypothesis 1's missing seam — 
 keeping its effects — and if that seam lands this instance goes with it. Decision 26's case, still inferred: org's `AssignRole` changes which samples lab's list returns, a change of visibility rather than a
 write, which neither dispatching nor a multi-action seam would make lab's screen hear. The one existing mechanism that
 carries a change from one record to another, `record::derivedFrom`, is refused on a keyed record, and both
-`Ledger_Entry` and `SampleView` are keyed. So cause (i) is filed against `include/morph` as a missing seam: a way for
-the code that composes modules to state that one module's action changes another module's records. A screen over these
+`Ledger_Entry` and `SampleView` are keyed. `BRIDGE_ADD_EFFECTS` in `app` could state it, as it does for `PostInvoice`;
+`app` does not declare it for `AssignRole`. A screen over these
 records, rather than a raw watching connection, was not measured; its refresh is driven by the same `changes` events,
 so it is inferred to behave the same.
 
@@ -1683,7 +1686,7 @@ recorded at company A is heard (the control). `RecordOpeningLot` declares `chang
 `changes<StockMovementView>`, which is why no key is sent; `Inventory_Lot` is registered with a key
 (`record::key<&LotStockView::lot>`) and without `privateKeys`, so an action of inventory that declares `updates<>` on
 it would send company A the lot's id, as `ApproveInvoice` does for invoices (inferred from decision 40's measurement
-of the same fan-out; no inventory action declares `updates<>` yet, so it was not measured for stock).
+of the same fan-out; no inventory action declares `updates<>` on a stock record, so it was not measured for stock).
 
 What is measured is the company-granularity leak: that the other company's lots and movements changed, and when.
 The row half (a lot's id through `updates<>`) is inferred for stock, as above. That the fan-out re-authorizes each
@@ -1698,8 +1701,8 @@ decides. A screen over these records, rather than a raw watching connection, was
 
 Every screen formats money, balances, days, quantities and states through `screens/kit/`, so no screen shows a raw
 id, an enum name or an unformatted number; English and German catalogues, kept per module and merged into the bundle,
-must hold the same keys. The width-class helpers are morph's (`ui::widthClass`, `ui::byWidth`): the gallery held the
-first copy and lims needed the second. `LIMS_SCENARIO=1` seeds the mockups' scenario through the models, and
+must hold the same keys. The width-class helpers are morph's (`ui::widthClass`, `ui::byWidth`): every screen lays out
+through them. `LIMS_SCENARIO=1` seeds the mockups' scenario through the models, and
 `scripts/shoot_lims.sh` grabs each screen at both widths beside its mockup; each module's screens, scenario,
 catalogue and grabs live in files of their own, so screen tasks merge without touching each other's lists. The design
 names the invoice editor, the goods-receipt dialog and the print view as hypothesis 9's instances in its table and
@@ -1806,6 +1809,17 @@ from the manual), and the ledger reports that as `OutOfRange`.
 The trial balance over 10^7 lines took 3,885 ms with peak memory 41 MB, one run on the same build and machine as
 above; its totals equal the independently accumulated sums exactly.
 
+### 59. Ten screens run on sample data
+
+The files under `screens/stub/` draw an e-signature, sample receipt, an instrument record, the audit trail, the sample
+list, a stability study, a plate layout, result entry, review and approval, and an operations console, each from its
+mockup in `design/mockups/stub/`. They keep their records in their own state and call no model: nothing done on one
+reaches the lab, and the e-signature checks a password written in the screen itself. They are in the bundle so the
+whole application is in one place, and in a navigator group of their own, "Laboratory (sample data)", so nobody
+takes their records for real ones. Their module is `stub` rather than `lab`, so the shell's sample count and search stay with the
+screens over the models. A screen that gets its model moves to its module's screens and leaves the group. The theme
+(`screens/lims_theme.cpp`) comes from the same mockups and applies to every screen.
+
 ## Findings raised by this rung
 
 - **A data migration that copies rows needs raw SQL.** Lightweight's migration builder inserts literal rows only, so
@@ -1863,11 +1877,11 @@ above; its totals equal the independently accumulated sums exactly.
   `SchemaMismatchError` when a recorded entry's shape disagrees with what the
   running build decodes it as, instead of silently degrading to defaults (see
   `docs/spec/journal/journal.md`, "Payload schema fingerprint"). This rung's
-  own `SampleModel`/`ResultModel` audit-trail reconstruction
+  own `SampleModel` audit-trail reconstruction
   (`sample_model.cpp`) calls `ActionTraits<X>::resultFromJson` directly rather
   than `journal::replay()`, so it still has no fingerprint check and a renamed
-  field still decodes to its default with no signal — the finding entry below,
-  §17 in "What that does not cover, stated plainly," is accordingly still
+  field still decodes to its default with no signal — decision 17's
+  "What that does not cover, stated plainly" is accordingly still
   live for this rung specifically, even though the framework question it
   raised is answered. (Filed; closed upstream.)
 - **A schema's `required` array can silently contradict its own `x-rules`.**
@@ -1917,11 +1931,11 @@ above; its totals equal the independently accumulated sums exactly.
   reimplement the vocabulary; the corpus is what keeps that reimplementation
   honest against the compiled evaluator's behavior.
 - **a ladder test whose name contains a semicolon never gets its
-  `ladder-<rung>` label.** `morph_add_rung`'s re-labelling step iterates
-  `IN LISTS`, which splits the name, so `set_tests_properties` applies to
-  nothing and nothing warns. Found here the hard way: `ctest -L ladder-lims`
-  reported 85 cases while the binary reported 87. Two lims cases were renamed;
-  12 pre-existing ones repo-wide are still affected. (Filed.)
+  `ladder-<rung>` label.** **Closed.** `catch_discover_tests` applies the rung
+  label to every case itself. Only the `journey` and `stress` labels come from
+  a step that iterates `IN LISTS`, which splits such a name, so
+  `morph_add_rung` refuses a `Journey: ` or `Stress: ` name with a semicolon at
+  configure time.
 - **a `Quantity`'s exact decimal can only be rendered with its unit appended.**
   **Closed.** `toDecimalString(quantity)` (`include/morph/util/quantity.hpp`)
   is now the public decimal-only renderer — the exact numeric half of

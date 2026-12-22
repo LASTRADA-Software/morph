@@ -174,7 +174,7 @@ a precondition that both operands are engaged** (see *Comparison with empty*).
   `int64` — i.e. it never turns a *finite, in-range* reading into empty. It
   rounds `raw` to the field's declared precision (half-away-from-zero, per
   `Rational::fromFloat`). To map an *optional* `double` to a `Quantity`, use
-  `opt.map(Quantity<U>::fromDouble).value_or(Quantity<U>{})`.
+  `opt.transform(Quantity<U>::fromDouble).value_or(Quantity<U>{})`.
 
 **Querying emptiness.** `hasValue()` returns `true` when the payload is
 present, `false` when empty. There is no implicit boolean conversion — call
@@ -351,8 +351,7 @@ inexpressible in terms of `toDecimalString` for exactly the empty case, which is
 the case that most invites a second, divergent implementation. Blank-for-absent
 is a *presentation policy*: the value type reports the fact that nothing is
 there, and the layer that has a layout decides how to show it. A caller wanting a
-blank cell writes `q.hasValue() ? toDecimalString(q) : ""`, which is what
-`examples/lims`' QML conversion layer does.
+blank cell writes `q.hasValue() ? toDecimalString(q) : ""`.
 
 **The `DecimalPlaces` flow, end to end.** The runtime tag that fixes the printed
 form flows through a calculation deterministically:
@@ -1330,7 +1329,7 @@ does `detail::nodeValue()`'s `ASTNode&` in the provenance renderer. See [concurr
   *all* of its numeric behaviour from `Rational`: the `int64` overflow envelope
   (saturation, logged, in the operators without an error channel), the `DecimalPlaces` precision
   tag and its `std::max` propagation, the half-away-from-zero rounding of
-  `fromFloat` (via `llround`) that `Quantity::fromDouble` relies on. The decimal
+  `fromFloat` (in exact integer arithmetic) that `Quantity::fromDouble` relies on. The decimal
   formatter (`formatRationalDecimal`) is a separate exact-integer long division
   over the canonical `num/den` at the runtime `DecimalPlaces`; it does **not**
   route through `Rational`'s own `std::formatter` or `toDouble`. This spec does

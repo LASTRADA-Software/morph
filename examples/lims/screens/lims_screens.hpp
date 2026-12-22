@@ -51,8 +51,8 @@ inline constexpr std::string_view kLogin = "lims.login";
 struct ListedScreen {
     /// @brief The screen's id.
     std::string id;
-    /// @brief The navigator's module: `org`, `lab`, `billing`, `ledger`, `inventory` or `shell`; empty for a screen
-    ///        that belongs to none.
+    /// @brief The navigator's module: `org`, `lab`, `billing`, `ledger`, `inventory` or `shell`, or `stub` for the
+    ///        screens on sample data; empty for a screen that belongs to none.
     std::string module;
     /// @brief The title: a string, or a catalogue reference.
     morph::ui::author::Handle<std::string> title;
@@ -75,8 +75,10 @@ struct ListedScreen {
 /// @brief Adds the application document to a bundle: the day and the date-and-time patterns every screen's `date`
 ///        function writes (`09-Nov-2026`, `09-Nov-2026 14:30`), which the mockups show on screen.
 /// @param served The bundle under construction.
+/// @param members Further JSON members of the document, each led by a comma; empty for none.
 /// @return Nothing, or the refusal of the document.
-[[nodiscard]] std::expected<void, morph::ui::Refusal> addApplicationDocument(morph::ui::UiRegistry& served);
+[[nodiscard]] std::expected<void, morph::ui::Refusal> addApplicationDocument(morph::ui::UiRegistry& served,
+                                                                             std::string_view members = {});
 
 /// @brief Prepares lims to run in process: installs a token issuer with a development secret, which `LimsLogin` mints
 ///        its tokens with and a server installs at start-up, and, in a lab with no supervisor yet, makes @p user

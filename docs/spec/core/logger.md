@@ -89,9 +89,9 @@ bury the application's own output.
 `warn` is deliberately **one value in every build configuration**, not keyed on
 `NDEBUG`. `minLevel` is a default member initializer in a header, so a
 configuration-dependent one gives translation units compiled with different
-settings two definitions of `LogState` and of the inline `logState()` — an ODR
-violation the linker resolves silently and arbitrarily, turning the observed
-default into a link-order accident. A debug build therefore does **not** enable
+settings two definitions of `LogState` — an ODR violation nothing diagnoses,
+which would leave the observed default to whichever translation unit constructs
+the state. A debug build therefore does **not** enable
 debug logging by itself; `setLogLevel(LogLevel::debug)` is the one line that
 does, and it is the only documented way to change the level.
 
@@ -253,7 +253,9 @@ thread.
 ## Lifetime
 
 `detail::logState()` returns a reference to a function-local
-`static LogState` — a Meyers singleton. First-use initialisation is
+`static LogState` — a Meyers singleton, defined once in the compiled library
+(`src/ui/process_state.cpp`) so that every module of a process shares it.
+First-use initialisation is
 thread-safe (the C++ runtime guards the static's construction), and the object
 lives until static-destruction at program exit.
 
@@ -284,6 +286,7 @@ during static teardown.
 | `setLogger` | `void setLogger(std::function<void(LogLevel, std::string_view)>)` | Replaces the global sink. Thread-safe: **takes `mtx`**. Pass a no-op lambda (or `nullptr`) to silence all output — a null sink is skipped by the emit path. |
 | `setLogLevel` | `void setLogLevel(LogLevel)` | Sets the minimum level. Messages below this level are silently dropped. Thread-safe and **lock-free** — a relaxed atomic `store`, does not take `mtx`. |
 | `getLogLevel` | `LogLevel getLogLevel()` | Returns the current minimum level. Thread-safe and **lock-free** — a relaxed atomic `load`, does not take `mtx`. |
+| `droppedLogRecords` | `std::uint64_t droppedLogRecords() noexcept` | Records lost to a throwing sink or a formatting error since process start; level-suppressed messages are not counted. Never reset. Thread-safe. |
 
 ### Level helpers
 

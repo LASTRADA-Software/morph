@@ -34,23 +34,29 @@ The public surface is split per topic so callers always know whether a name is p
 
 | Namespace | Purpose | Public symbols |
 |---|---|---|
-| `morph::` | Macros only at this level | `BRIDGE_REGISTER_MODEL`, `BRIDGE_REGISTER_ACTION`, `BRIDGE_REGISTER_VALIDATOR` (at file scope, but specialise `morph::model::*` templates) |
+| `morph::` | Macros only at this level | `BRIDGE_REGISTER_MODEL`, `BRIDGE_REGISTER_ACTION`, `BRIDGE_REGISTER_VALIDATOR` and the other `BRIDGE_*` registration macros (at file scope, but specialise `morph::model::*` templates) |
 | `morph::version` | Release version constants | `kMajor`, `kMinor`, `kPatch`, `kString` (see `docs/spec/VERSIONING.md`) |
 | `morph::log` | Configurable logging | `LogLevel`, `setLogger`, `setLogLevel`, `getLogLevel`, `logDebug`, `logInfo`, `logWarn`, `logError` |
-| `morph::exec` | Executor primitives | `IExecutor`, `ThreadPoolExecutor`, `MainThreadExecutor` |
-| `morph::async` | Async result handle | `Completion<T>` |
+| `morph::exec` | Executor primitives | `IExecutor`, `ThreadPoolExecutor`, `MainThreadExecutor`, `OwnerStrand`, `IoLoop` |
+| `morph::async` | Async result handle | `Completion<T>`, `CallbackScope`, `CallbackToken`, `callHost`, `settleWith` |
+| `morph::observe` | Metric and trace hooks (see `docs/spec/core/observability.md`) | `Metric`, `MetricEvent`, `TraceSink`, `setMetricSink`, `setTraceSink`, `ScopedObserveOverride` |
+| `morph::core` | File-durability primitives the file-backed queue and journal share (see `docs/spec/core/file_io_ops.md`) | `FileIoOps`, `DirectorySync`, `RollBack` |
+| `morph::wire` | The JSON envelope (see `docs/spec/core/wire.md`) | `Envelope`, `encode`, `decode`, `kMaxEnvelopeBytes`, `kProtocolVersion` |
 | `morph::model` | Model & action traits | `ModelTraits<>`, `ActionTraits<>`, `ActionValidator<>`, `ActionLogPolicy<>`, `Loggable`, `EffectsRegistrationError` |
 | `morph::record` | Result types that are shared data (see `docs/KEEPING-SCREENS-CURRENT.md`) | `BRIDGE_REGISTER_RECORD`, `key<&T::m>`, `keyless`, `derivedFrom<S...>`, `privateKeys`, `RecordInfo` |
 | `morph::effects` | What an action changes, and the changes an execute made | `BRIDGE_REGISTER_EFFECTS`, `updates<R>`, `changes<R>`, `changesInstance`, `none`, `Effect`, `ActionRecord`, `effectsOf`, `recordsOf`, `recordNamed`, `actionsHolding`, `deriveChanges`, `Changes`, `kMaxChangeKeys` |
 | `morph::backend` | Pluggable backends | `LocalBackend`, `RemoteServer`, `SimulatedRemoteBackend` |
 | `morph::bridge` | Bridge between handler and backend | `Bridge`, `BridgeHandler<M>` |
-| `morph::offline` | Connectivity + replay | `NetworkMonitor`, `NetworkMonitorConfig`, `IOfflineQueue`, `QueueItem`, `OfflineQueueFullError`, `InMemoryOfflineQueue`, `FileOfflineQueue`, `FileOfflineQueueError`, `SqliteOfflineQueue`, `SqliteOfflineQueueError`, `SyncWorker` (incl. `DeadLetterSink`), `SyncResult`, `ReconnectCoordinator`, `ReconnectOutcome`, `ReconnectCoordinatorConfig` |
-| `morph::session` | Per-call session context + authentication | `Context`, `IAuthorizer`, `AllowAllAuthorizer`, `allowAllAuthorizer`, `current`; authenticated sessions (`session_auth.hpp`): `SessionToken`, `TokenIssuer`, `TokenVerifier`, `SigningAuthorizer`, `MacFunction`, `hmacSha256`, `AuthError` |
-| `morph::journal` | Ordered, replayable action log | `LogEntry`, `IActionLog`, `InMemoryActionLog`, `FileActionLog`, `SessionLog`, `OutboxRelay`, `OutboxRelayResult`, `PayloadMigrationRegistry`, `SchemaMismatchError`, `SerializationError`, `NullSinkError`, `replay()`, `toJson`/`fromJson`, `setActionLog`, `defaultActionLog`, `ScopedActionLog` |
+| `morph::offline` | Connectivity + replay | `NetworkMonitor`, `NetworkMonitorConfig`, `IOfflineQueue`, `QueueItem`, `Attempts`, `OfflineQueueFullError`, `InMemoryOfflineQueue`, `FileOfflineQueue`, `FileOfflineQueueError`, `SqliteOfflineQueue`, `SqliteOfflineQueueError`, `SyncWorker` (incl. `DeadLetterSink`), `SyncResult`, `ReplayOutcome`, `IReplayLedger`, `InMemoryReplayLedger`, `ReconnectCoordinator`, `ReconnectOutcome`, `ReconnectCoordinatorConfig` |
+| `morph::session` | Per-call session context + authentication | `Context`, `IAuthorizer`, `AllowAllAuthorizer`, `allowAllAuthorizer`, `current`, `Principal`, `RunOrigin`, `currentOrigin`; authenticated sessions (`session_auth.hpp`): `SessionToken`, `TokenIssuer`, `TokenVerifier`, `SigningAuthorizer`, `MacFunction`, `hmacSha256`, `AuthError` |
+| `morph::journal` | Ordered, replayable action log | `LogEntry`, `Outcome`, `IActionLog`, `InMemoryActionLog`, `FileActionLog`, `SessionLog`, `OutboxRelay`, `OutboxRelayResult`, `PayloadMigrationRegistry`, `SchemaMismatchError`, `SerializationError`, `NullSinkError`, `UnstampedPayloadPolicy`, `replay()`, `isReplaying()`, `toJson`/`fromJson`, `setActionLog`, `defaultActionLog`, `ScopedActionLog` |
 | `morph::math` | Exact numeric values for actions | `Rational`, `DecimalPlaces`, `RationalError`, `kMaxDecimalPlaces`, `abs`/`ceil`/`floor`/`trunc` |
 | `morph::units` | Unit-tagged, optionally-empty values | `Quantity<U>`, `UnitMeta`, `UnitTraits<E>` (app-specialised), `UnitAlternative<E>`, `HasUnitRelations`, `UnitEnum`, `isQuantity` |
 | `morph::time` | UTC timestamps for actions | `DateTime`, `Timestamp` |
+| `morph::util` | Named newtypes for protocol scalars (see `docs/spec/util/tagged.md`) | `Tagged<T, "Name">`, `isTagged` |
+| `morph::json` | The escaping glaze writer (see `docs/spec/util/json_write.md`) | `write`, `EscapingWriteOpts` |
 | `morph::forms` | JSON-Schema generation for auto-built GUIs, and the forms engine that reads it back and renders it through the view tree (see `docs/spec/forms/engine.md`) | `schemaJson<A>()`, `allRequiredEngaged()`, `Choice<T, ...>`, `FixedString`, `isChoice`, `EmptyCapableField`, `BlankAs`; `FormModel`, `FieldSpec`, `RuleExpr`, `FormSession`, `FieldState`, `Submitter`, `ChoiceFetcher`, `handlerSubmitter`, `Form<A, M, S>`, `CollectionSession`, `WizardSession`, `formView`, `collectionView`, `wizardView` |
+| `morph::views`, `morph::flows`, `morph::app` | View, wizard and app-shell descriptors over registered actions (see `docs/spec/forms/views.md`, `docs/spec/forms/workflows_navigation.md`) | `CollectionView`, `MasterDetailView`, `ViewRegistry`; `Wizard`, `WizardStep`, `FlowSession`; `App`, `MenuEntry`, `FormScreen`, `WizardScreen` |
 | `morph::reactive` | Signal graph, view state and declarative control (see `docs/spec/reactive/`) | `Runtime`, `RuntimeOptions`, `Signal<T>`, `Computed<T>`, `Effect`, `Scope`, `EqualityPolicy`, `kEqualityUsable`, `Store<ViewState, Msg>`, `ExhaustiveUpdate`, `request()`, `Query<A, R>`, `QueryOptions`, `InvalidationLink`, `Mutation<A, R>`, `MutationOptions<A>`, `Concurrency`, `Subscription<R>`, `Refetchable`, `errorMessage`, `Scheduler`, `TimerHandle`; `testing::ManualScheduler` |
 | `morph::ui` | The UI document and `expr/1`, its interpreter, the view tree, mount and the frontend seam (see `docs/spec/ui/`) | `Value`, `Type`, `Document`, `DocNode`, `Command`, `Catalog`, `loadDocument`, `Interpreter`, `Screen`, `Session`, `Dispatcher`, `BridgeDispatcher`, `ModelChannel`, `InterpreterHost`, `Expr`, `parseExpression`, `checkExpression`, `evaluate`, `Environment`, `StaticEnvironment`, `parseMessage`, `formatMessage`, `Node`, `Prop<T>`, `SlotId`, `slot()`, `Key`, `Common`, `Accessibility`, `KeyBinding`, `FieldState`, `MenuItem`, `ActionButton`, `Step`, `KeyValueItem`, the node kinds and their builders, `forEach`, `table`, `switchOn`; `Widget`, `ContainerWidget`, `FieldWidget`, the widget interfaces, `MenuEntry`, `IViewBackend`; `Mounted`; `AppContext`, `AppSource`, `Bundle`, `ConnectError`, `Backend`, `Frontend`, `FrontendOption`, `FrontendError`, `EnvironmentReader`, `processEnvironment`, `selectFrontend`, `MountedShell`, `ShellFactory`, `runApp`; `testing::RecordingBackend`, `testing::ConformanceProbe`, `testing::conformanceCases`; the UI service's `UiRegistry`, `ServedBundle`, `UiService`, `UiClient`, `VerifiedCache`, `IBundleStore`, `MemoryBundleStore`, `Manifest`, `CatalogReply`, `contentHash`; `author::` — `Handle`, `Scope`, `DeclScope`, `Screen`, `ScreenRegistry`, `checkAccessibility`, `MORPH_REGISTER_SCREEN` |
 | `morph::testing` | The installed owner test kit | `StepExecutor`, `OwnerProbeRecorder` |
@@ -309,7 +315,7 @@ morph::offline::NetworkMonitor monitor{
 
 ### IOfflineQueue + InMemoryOfflineQueue
 
-`morph::offline::IOfflineQueue` provides an interface over three operations:
+`morph::offline::IOfflineQueue` is an interface built on three operations (the rest, such as `size()`, `maxDepth()` and `setAttempts()`, have defaults):
 
 | Method | Semantics |
 |---|---|
@@ -317,7 +323,7 @@ morph::offline::NetworkMonitor monitor{
 | `drain()` | Return all pending items in enqueue order; does **not** remove them |
 | `markDone(id)` | Remove item by id; no-op if unknown |
 
-`drain()` returning items without removing them is deliberate — items survive a crash between `drain()` and `markDone()`. A SQL-backed implementation can persist items across process restarts by storing them in a table with a UNIQUE constraint on the payload.
+`drain()` returning items without removing them is deliberate — items survive a crash between `drain()` and `markDone()`. `FileOfflineQueue` and the opt-in `SqliteOfflineQueue` persist items across process restarts, and drop a repeated enqueue of a pending item's idempotency key.
 
 `InMemoryOfflineQueue` implements the interface with a `std::deque` that belongs to the executor the queue is given at construction: its verbs run there, and a caller elsewhere posts its writes and asks its reads through completion overloads (see `docs/spec/offline/offline.md`, "One owner"). It does not deduplicate.
 
@@ -325,7 +331,7 @@ morph::offline::NetworkMonitor monitor{
 
 `morph::journal` records executed actions as an ordered, replayable log, distinct in purpose from `IOfflineQueue` above: `IOfflineQueue` holds pending writes awaiting retry and deletes them once delivered; the action log is a permanent audit/replay trail — entries are never removed by the framework.
 
-**`IActionLog`** is the durable-sink interface (`append`, `flush`, `entries`), implemented by `InMemoryActionLog` and `FileActionLog` (append-only NDJSON, `flush()` fsyncs). Each `LogEntry` carries `modelType`, `entityKey`, `actionType`, `payload`/`result` JSON, `principal`, and a sink-assigned `seq`. `FileActionLog::entries()` **tolerates a torn trailing line**: a crash between `append`'s write and the next flush can leave a truncated final line, so a malformed *last* line is logged and skipped rather than throwing — but a malformed line mid-file is genuine corruption and is re-thrown.
+**`IActionLog`** is the durable-sink interface (`append`, `flush`, `entries`), implemented by `InMemoryActionLog`, `FileActionLog` (append-only NDJSON, `flush()` fsyncs) and `SessionLog` (below). Each `LogEntry` carries `modelType`, `entityKey`, `actionType`, `payload`/`result` JSON, `principal`, and a sink-assigned `seq`. `FileActionLog::entries()` **tolerates a torn trailing line**: a crash between `append`'s write and the next flush can leave a truncated final line, so a malformed *last* line is logged and skipped rather than throwing — but a malformed line mid-file is genuine corruption and is re-thrown.
 
 **Set the sink once, in `main()` — every model uses it automatically.** `morph::journal::setActionLog(log)` installs a process-wide default. `ModelFactory::create<Model>()` — the factory behind every ordinary model registration, local *or* remote — attaches that default to each new instance automatically (empty `entityKey`). No per-model, per-handler, or per-backend wiring is required; `RemoteServer`-owned instances get it exactly the same way, since they're constructed through the same factory. `defaultActionLog()` reads the current sink back; `ScopedActionLog` (RAII, mirrors `morph::log::ScopedLoggerOverride`) installs one temporarily and restores the previous one on scope exit — the tool tests use it to avoid leaking a sink across test cases.
 
@@ -346,7 +352,7 @@ Because these are mutually exclusive per topology, recording is automatically se
 
 **Replay/undo never records into the live default log.** `journal::replay()` builds the reconstructed holder through `ModelRegistryFactory::create`, which (like every factory-built model) auto-attaches the process-wide default action log. Before replaying, `replay()` immediately **detaches** it (`attachActionLog(nullptr, {})`), so re-running the recorded actions does not re-record each one into the live sink — which would corrupt the very audit trail being read from. The suppression is scoped to the replay pass only: once replay finishes, the reconstructed instance becomes the live model, and any new action executed on it goes through the normal dispatch path (with the log attached) and is recorded as a new entry appended after the surviving entries — e.g. journal `[A, B, C]`, undo `C`, execute `D` leaves `[A, B, D]`.
 
-**Remote-mode per-instance identity** (`ServerConfig::logProvider`) is the advanced escape hatch for when the global default isn't granular enough: `RemoteServer` owns the actual model instances behind any remote/simulated-remote client, so it is the only place able to attach a *different* log (or a specific `entityKey`) to a *specific* instance. `HandlerBinding::contextKey` (client-side) travels through the `register` wire envelope's `contextKey` field; if a `LogProvider` is installed, `RemoteServer` calls it with `(modelType, contextKey)` and attaches whatever `IActionLog` it returns (or nothing, if it returns `nullptr` or no `contextKey` was sent) before the instance ever executes an action — overriding whatever the global default would have attached.
+**Remote-mode per-instance identity** (`ServerConfig::logProvider`) is the advanced escape hatch for when the global default isn't granular enough: `RemoteServer` owns the actual model instances behind any remote/simulated-remote client, so it is the only place able to attach a *different* log (or a specific `entityKey`) to a *specific* instance. `HandlerBinding::contextKey` (client-side) travels through the `register` wire envelope's `contextKey` field; if a `LogProvider` is installed, `RemoteServer` calls it with `(modelType, contextKey)` and attaches whatever `IActionLog` it returns before the instance ever executes an action, overriding the global default. If it returns `nullptr`, or no `contextKey` was sent, the instance keeps the global default.
 
 **Transactional outbox (opt-in)**: a model that also owns its own durable store can avoid the log and the store's committed state silently diverging by writing its own outbox row inside its own transaction, calling `IModelHolder::setOutboxManaged(true)` to suppress the automatic append, and draining that outbox through a `journal::OutboxRelay` into the real sink — see `docs/spec/journal/journal.md`'s "Transactional outbox (opt-in)" section. `examples/bookmarks`' `BulkEdit` adopts the pattern; a model that does not keeps the two independent writes (its store, then the log).
 
@@ -355,8 +361,8 @@ Because these are mutually exclusive per topology, recording is automatically se
 `morph::offline::SyncWorker` drains an `IOfflineQueue` on reconnect. The caller supplies a `ReplayFunction` (`bool(const std::string& payload)`) that knows how to process each item — the framework has no knowledge of what replay means (insert to DB, POST to API, etc.).
 
 - Returns `true` → `markDone` called, item removed.
-- Returns `false` or throws → item left in queue for the next `run()`.
-- `stop()` signals the current `run()` to abort after the current item. Resets at the start of each `run()`, so it is one-shot.
+- Returns `false` or throws → item left in queue for the next `run()`, until its 5th failed attempt: then it goes to the optional `DeadLetterSink` (or the log) and is removed. A `DetailedReplayFunction` can report `Undelivered`, which spends no attempt.
+- `stop()` signals the current `run()` to abort after the current item. It is one-shot: a `run()` that starts with the flag set clears it and drains nothing.
 - A worker belongs to the executor it is given, which runs one task at a time (typically the coordinator's offline strand). `run()` drains there — at once when already on it, posted otherwise — and returns a `Completion<SyncResult>`, so two `run()`s never overlap.
 
 ### ReconnectCoordinator
@@ -559,8 +565,8 @@ The user guide is `docs/KEEPING-SCREENS-CURRENT.md`; the rules are in
 Three headers extend actions from "any aggregate" to *self-describing*
 aggregates a client can build its GUI from a runtime: `rational.hpp` (exact
 numbers), `quantity.hpp` (unit-tagged, optionally-empty values) and
-`forms.hpp` (JSON Schema generation). Nothing else in the framework includes
-them — they are an opt-in layer that composes with registration, validators,
+`forms.hpp` (JSON Schema generation). An action opts in by using
+their types; they compose with registration, validators,
 and the wire. `examples/forms` demonstrates the whole loop with two
 renderers: a self-contained HTML page and the forms engine's screens in the
 generic client, both driven purely by the generated schemas.
@@ -719,7 +725,9 @@ indexes the spec for every one.
 
 | Header | Responsibility |
 |---|---|
-| `journal/action_log.hpp` | `LogEntry`, `IActionLog`, `InMemoryActionLog`, `toJson`/`fromJson`, `SerializationError`, `setActionLog`, `defaultActionLog`, `ScopedActionLog` (`morph::journal::`) — the durable-sink interface and the process-wide default sink, with zero dependency on `core/model.hpp`/`core/registry.hpp` |
+| `journal/action_log.hpp` | `LogEntry`, `IActionLog`, `InMemoryActionLog`, `SerializationError`, `setActionLog`, `defaultActionLog`, `ScopedActionLog` (`morph::journal::`) — the durable-sink interface and the process-wide default sink, with zero dependency on `core/model.hpp`/`core/registry.hpp` |
+| `journal/action_log_json.hpp` | `toJson`/`fromJson` (`morph::journal::`) — the `LogEntry` codec, separate so that `action_log.hpp` does not include glaze |
+| `journal/outbox.hpp` | `OutboxRelay`, `OutboxRelayResult`, `NullSinkError` (`morph::journal::`) — drains an application's transactional outbox into a sink |
 | `journal/journal.hpp` | `SessionLog`, `replay()` (`morph::journal::`) — full-fidelity session log with `checkpoint()` coalescing and `undoLast()`, built on `action_log.hpp` + the existing `ActionDispatcher`/`ModelRegistryFactory` |
 | `journal/file_action_log.hpp` | `FileActionLog` (`morph::journal::`) — append-only NDJSON `IActionLog`, `flush()` fsyncs |
 
@@ -727,8 +735,11 @@ indexes the spec for every one.
 
 | Header | Responsibility |
 |---|---|
-| `offline/network_monitor.hpp` | `NetworkMonitorConfig`, `NetworkMonitor` — background probe thread, online/offline state machine |
+| `offline/network_monitor.hpp` | `NetworkMonitorConfig`, `NetworkMonitor` — probe timer on an `IoLoop`, online/offline state machine |
 | `offline/offline_queue.hpp` | `IOfflineQueue`, `QueueItem`, `InMemoryOfflineQueue` — durable write queue abstraction |
+| `offline/file_offline_queue.hpp` | `FileOfflineQueue`, `FileOfflineQueueError` — append-only NDJSON `IOfflineQueue`, no extra dependency |
+| `offline/sqlite_offline_queue.hpp` | `SqliteOfflineQueue`, `SqliteOfflineQueueError` — SQLite `IOfflineQueue`, built only when `MORPH_BUILD_OFFLINE_SQLITE=ON` |
+| `offline/replay_ledger.hpp` | `IReplayLedger`, `InMemoryReplayLedger` — the server-side record of applied operation ids |
 | `offline/sync_worker.hpp` | `SyncWorker`, `SyncResult` — drains offline queue on reconnect via caller-supplied replay |
 | `offline/reconnect_coordinator.hpp` | `ReconnectCoordinator`, `ReconnectOutcome`, `ReconnectCoordinatorConfig` — sequences reconnect → activate → bind → replay on connectivity return; all side effects injected via `Deps` |
 
@@ -766,6 +777,8 @@ indexes the spec for every one.
 | `util/rational.hpp` | `Rational`, `DecimalPlaces`, `RationalError` (`morph::math::`) — exact int64 rational arithmetic with a decimal-precision tag; Glaze wire codec (`{"num","den","dp"}`, canonicalised on read) and `std::formatter` |
 | `util/quantity.hpp` | `Quantity<U>`, `UnitMeta`, `UnitTraits` (`morph::units::`) — unit-tagged optional value over `Rational`; units are application enum NTTPs, schemas get `ExtUnits` automatically. See `docs/spec/util/quantity_type.md` for the full design. |
 | `util/datetime.hpp` | `DateTime`, `Timestamp` (`morph::time::`) — UTC instant (ms precision) with a strict ISO-8601 wire codec (malformed input is a read *error*) and the optionally-empty field wrapper; schemas carry `"format": "date-time"` |
+| `util/tagged.hpp` | `Tagged<T, "Name">`, `isTagged` (`morph::util::`) — a named newtype over a protocol scalar. See `docs/spec/util/tagged.md`. |
+| `util/json_write.hpp` | `write`, `EscapingWriteOpts` (`morph::json::`) — glaze writing with control bytes escaped. See `docs/spec/util/json_write.md`. |
 
 #### `reactive/` — signal graph, view state, declarative control
 
@@ -863,6 +876,7 @@ Built only when `MORPH_BUILD_QT=ON`.
 | `qt_executor.hpp` | `QtExecutor` — posts callables via `QMetaObject::invokeMethod` |
 | `qt_websocket_backend.hpp` | `QtWebSocketBackend` — WebSocket client; implements `IBackend` |
 | `qt_websocket_server.hpp` | `QtWebSocketServer` — QObject server; forwards messages to `RemoteServer` |
+| `qt_tls.hpp` | `tlsVerifyingConfig`, `tlsPinnedConfig`, `tlsInsecureNoVerify` — client TLS configurations. See `docs/spec/security.md`. |
 
 ### Qt Quick renderer headers (`include/morph/qt_quick/`, sources in `src/qt_quick/`)
 
@@ -909,7 +923,7 @@ commitment morph makes **starting at 1.0** is fully specified in
 `docs/spec/VERSIONING.md` — this section is only a
 pointer, not a substitute. In short: the per-topic public namespaces above
 (everything outside a `detail` namespace) are the stable surface; because
-morph is a set of headers and static libraries there is no shared-object ABI to preserve, so the promise is *source*
+no ABI is promised, for the shared build either, the promise is *source*
 compatibility, checked against both a symbol's signature and its `docs/spec/`
 documented behavior.
 
@@ -917,7 +931,7 @@ documented behavior.
 
 | Decision | Rationale |
 |---|---|
-| Mostly-header core library | Templates and the macro-sensitive core headers stay in headers, so consumers compile them under their own configuration; what does not depend on that is compiled once into `morph::morph`, a static library. core-cpp's static modules are built with it, as are the optional frontends, client and Qt transport. |
+| Mostly-header core library | Templates and the macro-sensitive core headers stay in headers, so consumers compile them under their own configuration; what does not depend on that is compiled once into `morph::morph`, a static library by default. core-cpp's static modules are built with it, as are the optional frontends, client and Qt transport. |
 | core-cpp for timers, base64 and wakeup | One implementation shared with the other Contour Terminal projects, including a WebAssembly subset whose host-driven loop runs `TimeoutScheduler` on the browser's main thread. |
 | Per-topic public namespaces with per-topic `detail::` | Minimal public surface — callers see only what they need; internals are clearly walled off. |
 | A strand per `ModelId` | Parallelism across models; serial within one model — model authors write single-threaded code. |
@@ -948,7 +962,7 @@ What morph deliberately does not build, and why. morph is a UI bridge with one s
 | **Server-authoritative per-instance action availability** ("see it, use it, do it") | A real gap — a client cannot ask "may I?" before invoking an action — but not worth the surface area it would add. |
 | **Paging / sorting contract on view schemas** | `views.md` already records "no server-side query language" as a non-goal; paging stays a field on the query action. |
 | **Result-type presentation metadata** (money, enum labels, badge severity) | Every GUI controller hand-writes a `toMap()` projection. Genuine duplication, but it is a forms-layer concern, not a model-layer one. |
-| **Field- and row-level permissions** (Jmix, Causeway SecMan) | They own the ORM and the whole app; morph owns a seam. Per-principal schema redaction would break the one-cached-schema-per-type design. The model is the right place, and `bank`'s `loadOwned` guard shows it works. |
+| **Field- and row-level permissions** (Jmix, Causeway SecMan) | They own the ORM and the whole app; morph owns a seam. Per-principal schema redaction would break the one-cached-schema-per-type design. The model is the right place, and `bookmarks`, whose queries filter on the row's owner, shows it works. |
 | **BPM / BPMN engine** (Axelor, Jmix) | A process engine without a store is meaningless, and morph does not own the store. |
 | **Grain call filters / interceptor pipeline** (Orleans) | morph already has validator + authorizer + `observe` + journal on every dispatch path. No observed friction. |
 | **Clustering, silos, placement, grain versioning, stateless workers, distributed ACID transactions** (Orleans) | morph is a UI bridge with one server, not a distributed runtime. |

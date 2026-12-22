@@ -241,8 +241,7 @@ function(morph_add_rung)
             target_compile_features(ladder_${_rung}_lib PUBLIC cxx_std_23)
             set_target_properties(ladder_${_rung}_lib PROPERTIES AUTOMOC ON)
             apply_bigobj(ladder_${_rung}_lib)
-            # Lightweight's headers are not -Werror clean (bank's own caveat,
-            # examples/bank/CMakeLists.txt) — no apply_warnings() here.
+            # Lightweight's headers are not -Werror clean — no apply_warnings() here.
             if(AF_COVERAGE)
                 apply_coverage(ladder_${_rung}_lib)
             endif()

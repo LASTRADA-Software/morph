@@ -117,7 +117,7 @@ struct TableDescription {
     std::vector<TableColumn> columns;      // in the declared order
     std::string key;                       // the id of the column that is the row's key
     std::vector<ColumnGroupInfo> groups;
-    std::vector<BandInfo> bands;           // header bands over columns: {label, columns, bands} (editing.md)
+    std::vector<BandInfo> bands;           // header bands over columns: {label, unit, columns, bands} (editing.md)
     std::vector<std::string> levels;       // every level a column names, base excluded
     std::vector<UnitInfo> units;           // the units its `Measure` columns may hold
     std::string rowTone;                   // the id of a companion column holding each row's tone, or empty
@@ -507,8 +507,8 @@ There is one of each stage. A surface chooses a source; the action's shape choos
   ([below](#a-documents-rows-as-a-source)).
 - **`VectorSource`** holds a collection's rows, as [`../forms/engine.md`](../forms/engine.md) specifies.
 - **A model's table** ([A table is a description](#a-table-is-a-description)) is the server-mode source: its
-  `Table.<id>` action takes a `TableQuery`. The framework answers through `apply` over the table's `DataSource`,
-  or through a translated plan; a slow level is served from a `LevelCache`.
+  `Table.<id>` action takes a `TableQuery`. The framework answers through `apply` over the table's `DataSource`;
+  a slow level is served from a `LevelCache`.
 
 ### A document's rows as a source
 
@@ -583,6 +583,8 @@ struct TableCountsView {
     bool pending = false;                  // a sort, filter or fetch is in flight
     std::vector<std::string> awaiting;     // levels the order still waits for
     std::vector<std::string> failed;       // levels whose load failed for a row the table shows or orders by
+    std::int64_t retained = 0;             // held retained rows that no longer match the filter
+    std::int64_t busy = 0;                 // rows an action of this session is working on
 };
 
 class TableRows {
@@ -599,10 +601,12 @@ public:
     virtual async::Completion<std::expected<std::vector<table::RowId>, table::TableError>>
         keysOf(std::int64_t first, std::int64_t count) = 0;
     /// Where the row with a key is in the view, fetched or not: its view index, or nothing when the view lacks it.
-    virtual void locateRow(table::RowId key, std::stop_token stop, std::function<void(RowLocation const&)> done) = 0;
+    virtual void locateRow(table::RowId key, ::core::async::StopToken stop,
+                           std::function<void(RowLocation const&)> done) = 0;
     virtual std::expected<void, table::TableError> setSort(SortChain sort) = 0;
     virtual std::expected<void, table::TableError> setFilter(table::FilterSpec filter) = 0;
     [[nodiscard]] virtual TableCountsView counts() const = 0;
+    // … distinctValues, fetchRows, and what acting on rows needs: selectView, retain, states, moveKey, …
     /// Called after the rows changed, with the operations that turn the old view into the new one.
     virtual void onChange(std::function<void(table::ViewChange const&)> handler) = 0;
 };
@@ -1436,6 +1440,11 @@ public:
     [[nodiscard]] virtual std::shared_ptr<LevelSnapshot const> snapshot() const = 0;
     /// Says the keys are needed. `Unavailable` when an order use cannot fit (rule 10).
     virtual std::expected<void, TableError> want(std::span<RowId const> keys, LevelUse use, bool retry = false) = 0;
+    /// `want` for a shared, unchanging set of keys, which a level may recognise by its address. Default: `want`.
+    virtual std::expected<void, TableError> wantSet(std::shared_ptr<std::vector<RowId> const> const& keys,
+                                                    LevelUse use, bool retry = false);
+    /// Ends the leases an order use's want gave, when a later level refuses the query. Default: nothing.
+    virtual void unwant(std::span<RowId const> keys, bool retry = false);
 };
 
 struct LevelCacheOptions {
@@ -1452,6 +1461,8 @@ struct LevelCacheOptions {
     std::chrono::seconds retryAfter{30};       // before a failed key is loaded again; doubles to `retryMax`
     std::chrono::seconds retryMax{600};
     std::function<std::chrono::steady_clock::time_point()> clock;   // empty: the steady clock
+    /// The registry the loader's measures are numbered in now. Empty: the level holds no measures.
+    std::function<std::shared_ptr<UnitRegistry const>()> units;
 };
 
 struct LevelCacheStats {
@@ -1643,8 +1654,8 @@ so a straggler never undoes a newer view.
 - **Bound.** Over `maxBytes` the least recently used entries go. An entry is also dropped when it is found
   invalid.
 - **What it does not hold.** Cells: a reply reads them from the source and the level snapshots. Distinct
-  values: a values list runs the filter again without the column's own entry, and its reply is cached by the
-  client's query cache.
+  values: a values list runs the filter again without the column's own entry, and its reply is kept by the
+  client's table rows ([Filters from the header](#filters-from-the-header)).
 
 A scoped table whose `scope` is left empty would share views between callers who see different rows. The
 framework cannot see that from the outside, so `table::rowScoped` and an empty `scope` together are refused
@@ -1697,7 +1708,7 @@ without an entry:
 /// one, and drops the reply in either case.
 async::Completion<std::string>
 Session::read(std::shared_ptr<ModelChannel> const& channel, std::string const& actionId, Value const& body,
-              ::core::async::StopToken stop = {});
+              ::core::async::StopToken const& stop = {});
 
 /// Watches `record` for as long as the returned holder lives, and hands its events to `handler` on the
 /// runtime's owner. Resolves when the server has the watch.
@@ -1765,7 +1776,7 @@ A browser client is the Qt WebAssembly build, which is single-threaded. That dec
   held to the bound of rule 4 below, 20,000 rows, and B1 holds the worst step at that size.
 - **A 32-bit address space.** The heap cannot exceed 4 GiB and is usually configured lower.
 - **Slower code.** WebAssembly runs this kind of code slower than native; the factor is measured by benchmark B2
-  and taken as 1.5 to 3 until it is.
+  ([Recorded baselines](#recorded-baselines)).
 
 **What the table weighs.** A `Cell` is as large as its largest alternative, two `Rational`s, about 56 bytes. A
 `VectorSource` of 100,000 rows and 300 columns is 30 million cells: about 1.7 GB before any text. A page of rows
@@ -2866,18 +2877,16 @@ and no store translator is in any benchmark's path.
   100,000 × 300 table; `small`, 1,000 × 30 over the same generator; and `scoped`, whose description adds and
   removes columns by the caller's principal. `wide` and `small` share the rows they have in common and one level
   cache. `EditWideRow` changes one cell, declares `updatesTable` on `wide` and on `small`, and returns a
-  `ChangedRows` for each; `ReplaceWideRows` regenerates the rows and declares `changesTable`; `EditWideRecipe`
-  changes a record the slow level depends on.
+  `ChangedRows` for each; `ReplaceWideRows` regenerates the rows, empties and preloads the level cache, and
+  declares `changesTable`.
   Together they exercise descriptions, pages, keyed replies, distinct values, effects, invalidation and
   arrivals, and a model with more than one table.
 - Its rows are a column store: one typed array per column, generated from `WideTableOptions{rows, columns,
   seed}`, read by a `DataSource` whose snapshot hands the arrays out in runs. The same seed gives the same table
   on every machine. There is no row type anywhere in it: the description is built from the options, and a reply
   is the generic page written from the arrays.
-- It is built in the order the design lands ([Delivery order](#delivery-order)): its rows and generator
-  first, as `bench::WideTableSource`, which needs nothing but a `DataSource`; registered as a model with its
-  three tables when the generic contract lands; its slow level with the level cache. A benchmark is recorded
-  from the step that lands what it measures. No baseline is taken of a thing that does not exist.
+- Its rows and generator are `bench::WideTableSource`, which needs nothing but a `DataSource`, so the engine's
+  benchmarks run without the model.
 - Its slow level is a `LevelCache` whose loader waits a configured time per key (`WideTableOptions::loadDelay`)
   or on a gate a test holds, so a load's duration is known and can be subtracted, held or released.
 
@@ -3271,8 +3280,6 @@ spread reflects. *Machine B* is a Linux workstation, AMD Ryzen 5 7600X (6 cores,
 
 ## API surface
 
-Headers marked (new) do not exist before the step that lands them ([Delivery order](#delivery-order)).
-
 | Header | Holds |
 |---|---|
 | `table/data_source.hpp` | `struct Unloaded`; `Cell`'s alternatives `Unloaded` and then `Measure`, last; `ColumnInfo::level`, `dimensions`; `ColumnKind::Measure`; `TableErrorCode::SourceContract` (`"sourceContract"`); `displayText` returns empty text for `Unloaded`; `UnitInfo`, `UnitId`, `UnitRegistry` with `lineage()`, `UnitRegistryBuilder` (from a previous registry), `addUnitsOf<E>`, `Measure`; `Services::units`; `DataSource::groups()`; `cellBytes`. |
@@ -3281,22 +3288,21 @@ Headers marked (new) do not exist before the step that lands them ([Delivery ord
 | `table/engine.hpp` | `detail::JobInput::previousUndecided`, `detail::JobResult::undecided`; `Engine::undecidedRowCount()`, `undecidedRows()` (source rows), `onUndecidedChange(std::function<void(std::size_t)>)`; `Engine::distinctValues`; `ColumnLayout::setWidth`, `widths`, `setPinned`, `pinned`, `value`, `apply`, and `rebuild` placing a column by the fitting rule. |
 | `table/query.hpp` | `TableQuery::columns`, `keys`, `distinct`, `retry`; `QueryLimits::maxColumns`, `maxKeys`, `maxSetValues`, `maxQuerySetValues`, `maxQuerySetBytes`; `ColumnLevel` and the row type's `columnLevels()`; `LevelLoaded<Row>` as a trailing parameter of `RowsSource` and the typed `apply`; `LevelsNeeded`, `levelsNeeded`; `PageRows::totalKind`, `undecided`, `awaiting`, `failed`, `indices`; `UnloadedRow`, `UnloadedLevels`; `Page::unloadedRows`, `undecided`, `awaiting`, `failed`, `indices`, `distinct`; `DistinctRequest`, `DistinctValue`, `DistinctValues`, `DateBucket`, `distinctValues`; `changeKeys`, `rowIdOf`; `PageFetch::columns`, `revision`; `RowsFetch`, `Refresh`, `RefreshPlan`; `PageWindow`'s key function, `maxKeys` and `maxColumns`; `PageWindow::visible` with columns, `superseded`, `cancelled`, `refresh`, `owed`, `invalidate`, `patch`, `unloadedLevels`, `undecided`, `awaiting`, `failed`; the specialisation `PageWindow<GenericRow>`. |
 | `table/edits.hpp` | `CellEdits::commit` refuses an unloaded cell. |
-| `table/description.hpp` (new) | `TableColumn`, `ColumnGroupInfo`, `TableCapabilities`, `TableDescription`, `TableContext`, `ServedTable`, `GenericRow`, `GenericPage`, `ChangedRow`, `ChangedRows<fn>`, `TableOf<fn>`, `table::typed<Row>` and the model's `tableUnits` hook it calls, `table::scoped`, `table::rowScoped`, `table::derivedFrom`; the generic page's writer and reader. `ColumnDisplay`, `Rounding`, `ValueLabel`; `TableColumn::display`, `tone`, `tooltip`, `edit` and `EditInfo` ([`editing.md`](editing.md)); `TableDescription::rowTone`, `rowLock`, `bands` and `BandInfo`; `TableCapabilities::maxSortKeys`; `ResolveRequest` and the `Table.<id>.resolve` action; `ChangedRow::from`, `FailedRow`, `ChangedRows::failed`. |
-| `table/row_selection.hpp` (new) | `RowSelection<fn>` and its schema's `x-selectionOf`, `SelectionPolicy`, `SelectedRows`, `resolve`, `ResolveRequest`; `RowRef<fn>` and its schema's `x-rowOf`. |
-| `table/data_source.hpp`, `table/query.hpp`, `table/engine.hpp` (additions) | `TableErrorCode::ViewChanged`; the view cache entry's membership digest; `QueryLimits::maxSelectedRows`, `maxRetained`; `TableQuery::retain`, `Page::unmatched`, `Page::viewRevision` and their generic-page members; `Engine::retain`. |
-| `table/query.hpp`, `table/filter.hpp` (removals) | `QueryPlan` and the planned types, `PlanUse`, `planQuery`, and `plan_conformance.hpp` whole: no table is paged in a database. |
-| `ui/cell_format.hpp` (new) | `ui::formatCell`, the one formatter of a cell's text from its column's display and the session's `ui::FormatContext`. |
-| `table/level_cache.hpp` (new) | `LevelRead`, `LevelUse`, `LevelSnapshot`, `LevelSource`, `LevelCacheOptions`, `LevelCacheStats`, `LevelCache<Value>`, `CellLevelCache`. |
-| `table/view_cache.hpp` (new) | `ViewCacheOptions`, `ViewCacheStats`, `ViewCache`. |
-| `table/state_store.hpp` (new) | `TableStateKey`, `StoredTableState`, `SaveOutcome`, `SaveResult`, `kNoDocument`, `ITableStateStore` with `shares()` and `publish`, `Sharing`, `MemoryTableStateStore`; the views operations; the state's and the views' readers, writers, version migration and fitting. |
+| `table/description.hpp` | `TableColumn`, `ColumnGroupInfo`, `TableCapabilities`, `TableDescription`, `TableContext`, `ServedTable`, `GenericRow`, `GenericPage`, `ChangedRow`, `ChangedRows<fn>`, `TableOf<fn>`, `table::typed<Row>` and the model's `tableUnits` hook it calls, `table::scoped`, `table::rowScoped`, `table::derivedFrom`; the generic page's writer and reader. `ColumnDisplay`, `Rounding`, `ValueLabel`; `TableColumn::display`, `tone`, `tooltip`, `edit` and `EditInfo` ([`editing.md`](editing.md)); `TableDescription::rowTone`, `rowLock`, `bands` and `BandInfo`; `TableCapabilities::maxSortKeys`; `ResolveRequest` and the `Table.<id>.resolve` action; `ChangedRow::from`, `FailedRow`, `ChangedRows::failed`. |
+| `table/row_selection.hpp` | `RowSelection<fn>` and its schema's `x-selectionOf`, `SelectionPolicy`, `SelectedRows`, `resolve`, `ResolveRequest`; `RowRef<fn>` and its schema's `x-rowOf`. |
+| `table/data_source.hpp`, `table/query.hpp`, `table/engine.hpp` | `TableErrorCode::ViewChanged`; the view cache entry's membership digest; `QueryLimits::maxSelectedRows`, `maxRetained`; `TableQuery::retain`, `Page::unmatched`, `Page::viewRevision` and their generic-page members; `Engine::retain`. |
+| `ui/cell_format.hpp` | `ui::formatCell`, the one formatter of a cell's text from its column's display and the session's `ui::FormatContext`. |
+| `table/level_cache.hpp` | `LevelRead`, `LevelUse`, `LevelSnapshot`, `LevelSource`, `LevelCacheOptions`, `LevelCacheStats`, `LevelCache<Value>`, `CellLevelCache`. |
+| `table/view_cache.hpp` | `ViewCacheOptions`, `ViewCacheStats`, `ViewCache`. |
+| `table/state_store.hpp` | `TableStateKey`, `StoredTableState`, `SaveOutcome`, `SaveResult`, `kNoDocument`, `ITableStateStore` with `shares()` and `publish`, `Sharing`, `MemoryTableStateStore`; the views operations; the state's and the views' readers, writers, version migration and fitting. |
 | `forms/views.hpp`, `forms/engine/collection.hpp` | The schema carries `x-level` from `columnLevels()` and `x-column-group` from `columnGroups()`; `deriveColumns` copies them; `CollectionColumn::level`. |
 | `core/change_types.hpp` | `effects::IChangeObserver` (`changed(Changes const&)`, `bind(AnnounceSink)`); `effects::AnnounceSink`. |
 | `core/remote.hpp` | `RemoteServer::announce`, `RemoteServer::attach(std::shared_ptr<effects::IChangeObserver>)`; `ServerConfig::tableWork`, `views`. |
 | `core/registry.hpp`, `core/effects.hpp` | `BRIDGE_REGISTER_TABLE` and its options; the actions `Table.<id>` and `Table.<id>.describe`; the table's record; `effects::updatesTable<fn>`, `effects::changesTable<fn>`; the result walk's slot for `ChangedRows<fn>`, collecting each row's `key` and `from` and no `failed` key, and its record of a holder's `openMembers()` and `partialMember()`; `ActionRecordInfo::open`, `partial`, `opaque`. `Page<Row>` declares both members. |
-| `ui/table_rows.hpp` (new) | `SortChain`, `TableTotal`, `TableRowRef`, `TableCountsView`, `TableRows`, `EngineRows`, `WindowRows`, `ValueRowsSource`; `ui::parseMeasure`; a selection of the view, retained, busy, failed and locked rows, and key moves by `from`, in both `TableRows`; `TableCountsView::retained`, `busy`; `SessionOptions::retainHold`; the element value `selectedCountKind`. |
+| `ui/table_rows.hpp` | `SortChain`, `TableTotal`, `TableRowRef`, `TableCountsView`, `TableRows`, `EngineRows`, `WindowRows`, `ValueRowsSource`; `ui::parseMeasure`; a selection of the view, retained, busy, failed and locked rows, and key moves by `from`, in both `TableRows`; `TableCountsView::retained`, `busy`; `SessionOptions::retainHold`; the element value `selectedCountKind`. |
 | `ui/interpreter.hpp` | `Session::read`, `Session::watchRecord`, `WatchHolder`; the query cache's rules for open, partial and opaque entries; `SessionOptions::tableState`, `tableStateTimeout`, `tableStateDebounce`, `tableSettle`, `tableAwaitedRefetch`, `maxRangeRows`, `maxCopyRows`; the lowering of every table node onto `TableRows`; a table node's `cellMenu`, `headerMenu`, `retainChanged`, `headerEnabled` and element values `selectionSet`, `busyCount`; a column's display parts, `tone` and `tooltip`; a table node's `status`, `persist`, a column's `kind` and `locked`. |
 | `ui/view.hpp`, `ui/mount.hpp`, `ui/backend.hpp` | `Virtualization::columnThreshold`, `cellThreshold`, `columnOverscan`, `realizePerFrame`; `ColumnExtents`; the column window, cell pools and the frame budget; `Table::status`; `IViewBackend::copyText`; the range-selection report by view rows. |
-| `ui/table_state.hpp` (new), `ui/table_state_model.hpp` (new) | `PreferencesTableStateStore`; `TableStateModel` (`morph.tableState`) with its `publish` action for shared views, `TableStateOptions`. |
+| `ui/table_state.hpp`, `ui/table_state_model.hpp` | `PreferencesTableStateStore`; `TableStateModel` (`morph.tableState`) with its `publish` action for shared views, `TableStateOptions`. |
 | `qt_quick` and the terminal backend | Cells and header cells for columns in the window only; pinned columns; header menus, drag, resize, the sort dialog, the column chooser, the filter menu, the status line. |
 
 A caller that passes nothing new gets what it gets without this design, with one exception, stated where it
@@ -3584,7 +3590,7 @@ with the lowering, as cases U6, F6 and F7 of [Performance](#performance).
 | A keyed reply after a later fetch for the same key | That row is ignored. |
 | A page reply older than the current revision | Accepted when newer than what is held; the page stays stale. |
 | More event keys and probes than `maxKeys` | The window invalidates instead of asking for rows. |
-| A keyed query to a model that does not translate keys | `Unavailable`; the window invalidates. |
+| A keyed query to a table whose `capabilities.keys` is false | `Unavailable`; the window invalidates. |
 | `announce` for an unregistered record | Refused; nothing is sent. |
 | `announce` after the server is gone | The cache's sink finds no server and does nothing. |
 | The loader throws, or returns no value for a key it was given | The keys are `Failed`: their cells stay unloaded, replies name the level in `failed` and not in `awaiting`, `LevelCacheStats::failedLoads` counts them, `onLoadFailed` is told and the keys are announced once. They are loaded again after `retryAfter`, by a `retry` query, or after an invalidation. |
@@ -3611,7 +3617,7 @@ with the lowering, as cases U6, F6 and F7 of [Performance](#performance).
 | A sort key past the table's `maxSortKeys` | Refused, with a message in the table's status line. |
 | A table whose `limits` set `maxSortKeys` above 32 | `SourceContract` when the table is first served. |
 | A `oneOf` over `maxSetValues` | `LimitExceeded`; the menu sends the smaller side, and disables the list when both exceed it. |
-| A distinct request to a model that does not translate it | `Unavailable`; the menu offers conditions only. |
+| A distinct request to a table whose `capabilities.distinct` is false | `Unavailable`; the menu offers conditions only. |
 | A values list while the column's level loads | The loaded values with `partial`; the list refreshes on each arrival. |
 | A saved view with a filter on a removed column | That filter is dropped when the view is applied. |
 | No table state store is injected | Tables keep their state while mounted and persist nothing. |
@@ -3671,14 +3677,10 @@ with the lowering, as cases U6, F6 and F7 of [Performance](#performance).
   A hook for it belongs with local mode's effects.
 - **Frame timing in CI.** Whether `QQuickRenderControl` with the software backend gives stable step times on the
   CI image is settled by the first baseline.
-- **The shard count of a level cache.** 256 shards make a batch of 64 keys copy about a quarter of the cache's
-  key entries at 100,000 rows; L6 measures it, and the count is a constant to tune from that figure.
 
 ## Neighbouring specs
 
-This document is the design. The specs below describe the code, so each takes its part when the step that
-builds it lands, and until then says nothing of it; a link from here to one of them is to the file, not to a
-section that does not exist yet.
+This document is the design. The specs below describe the code, each its part.
 
 | Spec | Takes | With step |
 |---|---|---|
@@ -3691,7 +3693,6 @@ section that does not exist yet.
 | [`../qt_quick/backend.md`](../qt_quick/backend.md) | The column window, cell pools, pinned columns, the status line; the menus and dialogs | 5, 7 |
 | [`../forms/views.md`](../forms/views.md) | `x-level`, `x-column-group` and `x-measure` on a schema property, and the `measure` kind | 2a, 3 |
 | [`engine.md`](engine.md) | Its "Not here yet" entries for the model-backed table and the single-threaded steps; `ColumnLayout`'s fitting rule | 4, 6, 7 |
-| [`engine.md`](engine.md), `database_pages.md` | `planQuery`, `QueryPlan` and the conformance helper leave `engine.md`; `database_pages.md` is removed | 0a |
 | [`editing.md`](editing.md) | Editing cells in place, grids, spans, header bands and summary rows, on this pipeline | its own order |
 
 ## Delivery order
@@ -3702,7 +3703,6 @@ gate runs as an ordinary test; a timing is recorded in [Performance](#performanc
 | Step | Lands | Gates and records |
 |---|---|---|
 | 0 | The fixture's rows, with nothing that does not exist yet: the column-store `DataSource` and its generator (`bench::WideTableSource`), and a baseline of what the code does today. The table tests are built for WebAssembly and run under Node. | Gate: S3. Recorded: S1 and S2 with every cell loaded; S7 as ten `apply` calls; S8; B1 at 10,000, 20,000 and 100,000 rows; B2; B5; U1 to U5; W7 as a typed page; F2 to F5 on a `rows` table of 2,000 × 300, the size a mount without a column window holds |
-| 0a | Store paging goes: `QueryPlan`, `planQuery`, `PlanUse` and `plan_conformance.hpp`, their tests, and the example models that page in SQLite, which serve their rows as a `DataSource` instead. | The table, net and example suites green without them |
 | 1 | The generic table contract: `TableDescription`, `ServedTable` over a `source`, `BRIDGE_REGISTER_TABLE`, its options and its two actions, the table's record with `updatesTable`, `changesTable` and `ChangedRows`, the generic page with every cell encoding, `TableQuery::columns`, `table::typed<Row>`, requests answered on `tableWork`. The fixture becomes the registered model `bench::WideTableModel` with its three tables and no slow level. | W1, W2, W5, W7; W6's bytes and codec |
 | 2a | The engine's part of slow columns: the `Unloaded` cell and its rank, the three-valued filter and the undecided set, `ColumnInfo::level`, `levelsNeeded`, `LevelLoaded`, `unloadedRows` on `PageRows` and the typed `Page`. | S1 to S6 |
 | 2b | The wire's part: `unloadedRows`, `undecided`, `awaiting`, `failed` and `indices` on the generic page; `TableQuery::keys` and the keyed reply with its totals. `TableQuery::columns` is step 1's. | W3, W4 |

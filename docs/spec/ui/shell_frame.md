@@ -7,6 +7,7 @@ and the page the workspace's tabs sit on. It is built from backend widgets, so e
 
 - [Shape](#shape)
 - [Signed in and signed out](#signed-in-and-signed-out)
+- [The top bar's surface](#the-top-bars-surface)
 - [The compact form](#the-compact-form)
 - [Declared parts](#declared-parts)
 - [Module groups](#module-groups)
@@ -28,7 +29,7 @@ and the page the workspace's tabs sit on. It is built from backend widgets, so e
 | a row that wraps, gap 3 (compact: 2), `align: start` (`center` while the head is one line), `justify: end`, stretch | `shell_topbar_main` | the navigation menu (`shell_nav_menu`, shown only in [the compact form](#the-compact-form)); a lead block, a column that stretches from `kShellHeadLeadMinimum` (32) units, holding the eyebrow slot (`shell_head_eyebrow`), the title line (`shell_title_line`, a row that wraps, gap 2, centred) and the lead slot (`shell_head_lead`), in that order; the title line holds the shown screen's title (`shell_title`, a heading, or a headline where `setTitleRole` says) and the inline lead slot (`shell_head_inline`, hidden unless the lead is inline); then the trail (`shell_head_trail`). Every line of it is padded at both ends by the pad spacers |
 | a row that wraps, gap 3, `align: center`, content-sized, hidden unless the head or the principal shows | `shell_head_trail` | the trail slot (`shell_head`), then the principal: the two wrap as one block, and a wrapping row gives no gap to an item with no width, so a shown slot with nothing mounted leaves no space before the principal |
 | a text, muted, hidden unless the principal sits in the head | `shell_head_principal` | the principal, the trail's last item (`setPrincipalInHead`), centred on the actions on whichever line the trail is |
-| a row, gap 2, of two zero-width spacers, shown only compact and only while the trail ends framed | `shell_trail_end_inset` | the top line's item after the wrapping row: with the line's gap on either side it adds step 3 after the trail (`setTrailEndInset`) |
+| a row, gap 2, of two zero-width spacers, shown only compact and hidden while the trail ends unframed | `shell_trail_end_inset` | the top line's item after the wrapping row: with the line's gap on either side it adds step 3 after the trail (`setTrailEnd`) |
 | a column, surface `page` (or the one `setPageSurface` names), stretch × stretch | `shell_page` | the page: zero-sized spacers above and either side of the content, each a gap of step 4 away, so the content is padded by step 4; the spacers hide while `setPageInset(false)`, and a hidden spacer takes no gap, so the content then fills the page |
 | a row, surface `sidebar`, `fixed(kShellChatWidth)` (32) × stretch, gap 3, its content padded by spacers, after the main column | `shell_chat` | the chat's column: `chatSlot()` is where a client mounts a panel. Hidden unless `setChatShown(true)`, and always while signed out or compact, since a compact window has no width to spare beside the page |
 

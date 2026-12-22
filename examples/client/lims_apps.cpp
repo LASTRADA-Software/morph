@@ -2,7 +2,7 @@
 //
 // morph_lims_client links lims alone for local mode, so scripts/shoot_lims.sh opens lims without the other rungs.
 // lims registers its own action ids (`ListLimsSamples`, `ListLedgerAccounts`) because the registry refuses one id on
-// two action types and examples/forms and examples/bank register `ListSamples` and `ListAccounts`.
+// two action types and examples/forms registers `ListSamples` too.
 
 #include <lims_screens.hpp>
 #include <morph/client/source.hpp>

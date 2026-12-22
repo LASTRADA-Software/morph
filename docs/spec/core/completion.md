@@ -454,7 +454,7 @@ same thread the Qt event loop and every `QtExecutor`-posted completion
 callback already run on.
 This is not a degradation switch: deadlines still fire, with the same
 first-result-wins race and the same `ClientTimeoutError`. It exists because a
-`wasm_singlethread` Qt build (what `.github/workflows/wasm-demo.yml` installs,
+`wasm_singlethread` Qt build (what `.github/workflows/wasm-client.yml` installs,
 with no `-pthread`) links Emscripten's non-pthread `pthread_create` stub, so
 constructing a `std::thread` throws `std::system_error` at runtime — which
 would make `setExecuteDeadline` unusable from a browser tab. One behavioural difference: callbacks are never concurrent
@@ -467,7 +467,7 @@ callback. A
 caller that must work in both builds gets the weaker of the two: every
 scheduled callback has to stay safe to run after its own `cancel()`, which the
 deadline callback here does by settling a write-once `CompletionState` it
-holds a `shared_ptr` to. The `wasm-demo` workflow compiles and links this
+holds a `shared_ptr` to. The `wasm-client` workflow compiles and links this
 build; no test in this repository runs it.
 
 **Mechanics.** Every `executeVia()` call made while a non-zero deadline is
@@ -512,8 +512,9 @@ The practical consequence for callers: `TimeoutError` confirms the action is
 in flight server-side, so a blind retry risks a duplicate. `ClientTimeoutError`
 confirms nothing, so a retry must be idempotent (or reconciled) either way.
 
-A deadline bounds the *caller's wait*, never the work. It does not cancel the
-request — see [Limitations](#limitations), "No cancellation". The server-side
+A deadline bounds the *caller's wait*, never the work. It asks a Task handler to
+stop, where a stop can reach it, and interrupts nothing — see
+[Limitations](#limitations), "No cancel API on `Completion` itself". The server-side
 counterpart is documented in [`backend.md`](backend.md) under `LimitPolicy`.
 
 ## Lifetime and stop gating
@@ -706,9 +707,11 @@ future/promise or a monadic async type. Its scope is narrow by design:
   `co_await`, the execute deadline and the token given to
   `BridgeHandler::execute(action, stop)` all request. That token also settles
   the call with `core::async::OperationCancelled`; the deadline settles it with
-  `ClientTimeoutError`. A synchronous handler, or a server across the wire, is
-  not reached by any of them: the token and the deadline settle the state
-  early, and the work runs on underneath (see
+  `ClientTimeoutError`. A server across the wire is reached only when the
+  backend relays the stop as a `cancel`
+  ([backend.md](backend.md#cancelling-a-remote-call-on-the-server)). Where it
+  does not, and for a synchronous handler, the token and the deadline settle the
+  state early, and the work runs on underneath (see
   [Client-side execute deadline](#client-side-execute-deadline) and the
   cancellation policy in
   [concurrency_and_lifetimes.md](../concurrency_and_lifetimes.md#cancellation-policy)).

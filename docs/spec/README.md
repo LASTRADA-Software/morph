@@ -37,7 +37,7 @@ sequenceDiagram
         BE->>M: post call.localOp on the model's strand,<br/>under ScopedContext
     else RemoteServer (over the wire)
         BE->>BE: serialise ActionCall, send "execute"
-        BE->>M: dispatchMessage admits the call and looks the model up on the server strand,<br/>then ActionDispatcher::dispatch on the model's strand,<br/>under ScopedContext
+        BE->>M: dispatchEnvelope admits the call and looks the model up on the server strand,<br/>then ActionDispatcher::dispatch on the model's strand,<br/>under ScopedContext
         BE->>BE: reply resolves the pending callId
     end
 
@@ -223,7 +223,8 @@ glaze write of a value that can hold text goes through
 
 **Process**
 [`VERSIONING.md`](VERSIONING.md) ·
-[`testing_strategy.md`](testing_strategy.md)
+[`testing_strategy.md`](testing_strategy.md) ·
+[`benchmarks.md`](benchmarks.md)
 
 ## Reading order
 

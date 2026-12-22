@@ -38,14 +38,21 @@ guarantees**, for example:
   envelope/action decoding;
 - log sanitisation failures that let untrusted input forge log lines.
 
-**Out of scope** are the *documented* limitations, which are known and tracked
-as planned hardening work under `docs/planned/` (or, once addressed, folded
-into `docs/spec/`) — among them the reference `hmacSha256` not being hardened
-beyond a constant-time compare unless a vetted `MacFunction` is injected (see
-`spec/security.md`, "Recommended production wiring: a vetted library"), the
-self-signed/`VerifyNone` TLS example (`tls_peer_verification.md`), absent
-rate/resource limits (`transport_limits.md`), unauthenticated `register` and
-sequential model ids (`instance_authorization.md`), and server-side model
-leaks on client disconnect (`connection_scoped_cleanup.md`). Reports that a
+**Out of scope** are the *documented* limitations, listed in
+`docs/spec/security.md` under "Residual limitations & hardening checklist".
+Among them:
+
+- the default authorizer, and the default of every authorization hook, allows
+  everything;
+- `RemoteServer`'s limits and the Qt transport's connection, size and rate
+  limits are off until configured, and `morph::net` has no TLS and none of those
+  transport limits;
+- `tlsInsecureNoVerify()` does not verify the peer;
+- a bearer token is not bound to its connection, so a stolen one can be replayed
+  until it expires;
+- the reference `hmacSha256` is not hardened beyond a constant-time compare;
+  inject a vetted `MacFunction` instead.
+
+Reports that a
 documented limitation exists are appreciated but are not vulnerabilities; a
 way to make one of them *worse than documented* is.

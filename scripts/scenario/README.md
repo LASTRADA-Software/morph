@@ -39,15 +39,12 @@ deliberately does not own. It needs the rung servers built:
 cmake --preset clang-release -B build/ladder-srv -DMORPH_BUILD_LADDER=ON \
     -DMORPH_LADDER_RUNGS=all -DMORPH_BUILD_NET=ON -DMORPH_BUILD_QT=ON \
     -DMORPH_BUILD_TESTS=ON
-cmake --build build/ladder-srv --target ladder_bookmarks_server ladder_bank_server
+cmake --build build/ladder-srv --target ladder_bookmarks_server
 
 python3 scripts/scenario/run_scenarios.py                     # every rung
 python3 scripts/scenario/run_scenarios.py --rung bookmarks
-python3 scripts/scenario/run_scenarios.py --rung bank --twice --mutate
+python3 scripts/scenario/run_scenarios.py --rung bookmarks --twice --mutate
 ```
-
-With the ladder on, `-DMORPH_LADDER_RUNGS=all` builds bank too: it is rung 2,
-with its own `CMakeLists.txt` rather than `morph_add_rung()`.
 
 Note that `--build-dir` applies to *every* rung in the run. With no
 `--build-dir` the runner globs `build/*/examples/<name>/`, so servers built in
@@ -83,24 +80,11 @@ workflow. lims has no scenarios yet.
 | Directory | Server | What it covers |
 |---|---|---|
 | `bookmarks/` | `ladder_bookmarks_server` | sign-in and forged tokens, CRUD, archive, atomic bulk edit, tag rename/merge, filters, the changes-since poll, import/export, two users and a shared feed; the live-model cap; an envelope the server cannot decode |
-| `bank/` | `ladder_bank_server` | registration and password-only sign-in, accounts and the ledger behind them, overdraft boundaries, transfers, bills and scheduled/standing instructions, cards, loans and amortisation, budgets, notifications, statements; two customers, the anonymous session, and the stateful account cache |
 
-Some of the bank files assert behaviour that is **wrong**, deliberately, and
-say so in their own header comments: `GenerateStatement` reporting a live
-balance in a field named `closingBalanceMinor` is one, and a DTO's `validate()`
-shadowing the model's own error message is another. An `expect ok` over a defect
-records what the server does today so the day it changes is not a silent one; it
-is not an endorsement, and the fix is meant to turn those assertions red. That
-is the opposite arrangement from `broken-on-purpose.scenario`, which fails today
-by design.
-
-`bank/an-owner-named-outright-is-checked-against-the-session.scenario` is what
-that arrangement looks like when the ownership gate holds. Were
-`bank::resolveOwner()` to prefer a caller-supplied owner name over the session
-principal, ten actions would serve a signed-in customer another customer's
-data, and every assertion in that file would have to read `expect ok`. It reads
-`expect err` instead, and pins the
-enforcement in the same shape it once pinned the defect.
+An `expect ok` over a defect records what the server does today, so the day it
+changes is not a silent one; it is not an endorsement, and such a file says so
+in its header comment. That is the opposite arrangement from
+`broken-on-purpose.scenario`, which fails today by design.
 
 The rung a scenario belongs to is its parent directory name — that is how
 per-rung action coverage is attributed, so a file loose in `scenarios/` is
@@ -306,7 +290,7 @@ what a failure report looks like.
 
 ## In CI
 
-`.github/workflows/ci.yml`'s `ladder-tests` job which runs the whole corpus against real servers. It builds them anyway
+`.github/workflows/ci.yml`'s `ladder-tests` job runs the whole corpus against real servers. It builds them anyway
 for its own ladder tests, so the build the corpus needs is already paid for:
 `-DMORPH_LADDER_RUNGS=all` gives it every rung's `ladder_<rung>_server`. The final
 step then passes `--rung` once per directory under `scenarios/`, so the set
@@ -343,11 +327,3 @@ corpus still reaches the job that runs it.
   therefore *possible* and merely not done.
 - **It does not replace the C++ tests.** Model behaviour is tested in-process
   and stays there. This covers the seam those tests assume away.
-
-## Spec drift found while writing this
-
-`docs/spec/core/wire.md`'s envelope tables omit the `primary` and `shared`
-fields and the `attach`, `assign` and `instances` kinds that
-`include/morph/core/wire.hpp` and `RemoteServer::dispatchMessage` actually
-carry. A client written from the spec alone gets an incomplete envelope; this
-one sends the full field set taken from the header.

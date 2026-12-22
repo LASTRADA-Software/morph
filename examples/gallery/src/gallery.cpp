@@ -20,6 +20,7 @@ BRIDGE_REGISTER_MODEL(gallery::GalleryModel, "Gallery_Model")
 BRIDGE_REGISTER_ACTION(gallery::GalleryModel, gallery::ListFacts, "Gallery_ListFacts")
 BRIDGE_REGISTER_ACTION(gallery::GalleryModel, gallery::AddFact, "Gallery_AddFact")
 BRIDGE_REGISTER_ACTION(gallery::GalleryModel, gallery::ConfirmFact, "Gallery_ConfirmFact")
+BRIDGE_REGISTER_ACTION(gallery::GalleryModel, gallery::SubmitFields, "Gallery_SubmitFields")
 
 namespace gallery {
 
@@ -47,6 +48,9 @@ Fact GalleryModel::execute(AddFact const& action) const {
 
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static): the bridge calls an action on a model instance.
 bool GalleryModel::execute(ConfirmFact const& action) const { return action.keep; }
+
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): the bridge calls an action on a model instance.
+std::string GalleryModel::execute(SubmitFields const& /*action*/) const { return "The form was sent"; }
 
 ui::Screen homeScreen() {
     return ui::screen(std::string{kHomeScreen}, [](ui::Scope& screen) {
@@ -211,18 +215,41 @@ ui::Screen homeScreen() {
     });
 }
 
+ui::Screen fieldsScreen() {
+    return ui::screen(std::string{kFieldsScreen}, [](ui::Scope& screen) {
+        screen.title("Form fields");
+        auto const model = screen.model<GalleryModel>("gallery");
+        auto const reply = screen.state<std::string>("reply");
+        return ui::column({ui::form<SubmitFields>(model, {.onSuccess = {ui::set(reply, ui::event())}})
+                               .id(ui::element("fields"))
+                               .testId("fields"),
+                           ui::text({.text = reply}).testId("reply").visible(ui::engaged(reply))},
+                          {.gap = 2});
+    });
+}
+
 std::expected<std::shared_ptr<morph::ui::ServedBundle const>, morph::ui::Refusal> bundle() {
     ui::ScreenRegistry screens;
-    auto registered = screens.add(homeScreen());
-    if (!registered) {
-        return std::unexpected(std::move(registered.error()));
+    auto home = screens.add(homeScreen());
+    if (!home) {
+        return std::unexpected(std::move(home.error()));
+    }
+    auto fields = screens.add(fieldsScreen());
+    if (!fields) {
+        return std::unexpected(std::move(fields.error()));
     }
     morph::ui::UiRegistry served{morph::ui::ApplicationInfo{.id = std::string{kApplicationId}, .version = "1.0"},
                                  screens.catalog()};
-    morph::ui::CatalogEntry entry;
-    entry.id = std::string{kHomeScreen};
-    entry.title = "Gallery";
-    if (auto added = served.addScreen(std::move(entry), (*registered)->text); !added) {
+    morph::ui::CatalogEntry homeEntry;
+    homeEntry.id = std::string{kHomeScreen};
+    homeEntry.title = "Gallery";
+    if (auto added = served.addScreen(std::move(homeEntry), (*home)->text); !added) {
+        return std::unexpected(std::move(added.error()));
+    }
+    morph::ui::CatalogEntry fieldsEntry;
+    fieldsEntry.id = std::string{kFieldsScreen};
+    fieldsEntry.title = "Form fields";
+    if (auto added = served.addScreen(std::move(fieldsEntry), (*fields)->text); !added) {
         return std::unexpected(std::move(added.error()));
     }
     return served.build();

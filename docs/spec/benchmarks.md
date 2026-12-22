@@ -493,8 +493,9 @@ Two workflows run the suite, and a git branch keeps what the nightly one measure
 **Per pull request.** `benchmark-gate` builds the `bench` preset (core benchmarks only: the lims application benchmarks
 need the ladder and Qt Quick) inside the shared CI image, builds just the targets the manifest names, and then:
 
-1. runs `ctest -L bench`, the absolute ceilings registered in `tests/bench/CMakeLists.txt` (allocation and instruction
-   budgets, teardown scaling). The instruction budget skips itself where the runner has no hardware counter;
+1. runs `ctest -L bench`, the absolute ceilings registered in `tests/bench/CMakeLists.txt` and `tests/bench/core/CMakeLists.txt`
+   (dispatch latency and throughput, allocation and instruction budgets, teardown scaling, thread pool context
+   switches). The instruction budget skips itself where the runner has no hardware counter;
 2. runs `run.py` and fetches the newest result on the `bench-results` branch;
 3. runs `scripts/bench/pr_gate.py`, which is `compare.py --gate --changes-only` with the rows of times and rates left
    out (`--counts-only`): it writes the Markdown to the job summary and exits 1 when a count or size regressed.
@@ -552,7 +553,7 @@ and register the binary with `morph_add_benchmark(<target> [ARGS ...])`, which
 is what puts it in the manifest the runner reads. A count is recorded with
 `bench.count("allocations", perCall)`, a throughput with `bench.rate(...)`.
 
-Three headers in `tests/bench` serve the benchmarks that count:
+Four headers in `tests/bench` serve the benchmarks that count:
 
 - `bench_alloc_counter.hpp` replaces the global `operator new`, so it is included from one translation unit of a
   binary whose job is to count. `startAllocCount()` and `stopAllocCount()` bracket a window and count the allocations

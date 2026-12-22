@@ -1,6 +1,6 @@
 # The generic client (`morph::client`)
 
-`include/morph/client/{args,source,shell,transport,mcp}.hpp`, `src/client/`. The generic client opens an application's
+`include/morph/client/{args,source,shell,transport,browser_files,mcp}.hpp`, `src/client/`. The generic client opens an application's
 screens from a server or from the application linked in-process, mounts them in a shell of tabs, and answers the
 commands a document cannot carry out alone. An application with a shell of its own uses the same source and
 application host.
@@ -45,8 +45,7 @@ window 1280×900 (from `FrontendConfig::onEngine`), and once the first screen mo
 for a second, saves `QQuickWindow::grabWindow()` to the file and quits as `--exit-after-mount` does, with 1 when the
 image is empty, cannot be written, or the frontend is not Qt Quick. A grab in the mount's own turn or the next shows
 the items where they were made, before the scene is polished. `scripts/shoot_screens.sh OUT_DIR [CLIENT]` grabs the
-sign-ins of bank, lims and bookmarks, `bank.move` and `bookmarks.main` on the offscreen platform, each over a fresh
-database.
+sign-ins of lims and bookmarks and `bookmarks.main` on the offscreen platform, each over a fresh database.
 
 ## Sources
 
@@ -219,8 +218,9 @@ there itself. An empty mapper is `std::invalid_argument`.
   `notify`'s role (`"info"`, `"success"`, `"warning"`, `"error"`; empty or unknown default to `Tone::Info`) to a
   `Tone`.
 
-- `fetchFile(reference, done)` reads a file's bytes by reference through the source's file store, a chunk at a time
-  (`FileTransfer::download`), and answers them with the file's media type: what an `image` shows.
+- `fetchFile(file, maxBytes, done)` reads a file's bytes by reference through the source's file store, a chunk at a
+  time (`FileTransfer::download`), fails one larger than `maxBytes`, and answers the bytes with the file's media type:
+  what an `image` shows.
 
 ## Files in the browser
 

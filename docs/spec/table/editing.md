@@ -350,10 +350,9 @@ row's header draws the row's modified mark while any of its cells does.
 - Arrow keys move to any cell, editable or not, and `Ctrl` with an arrow to the last cell in that direction, as
   in [`table.md`](table.md#keyboard-focus-and-assistive-technology).
 
-**What the walk needs from the view tree.** Leaving the table moves focus to another node, which the view tree
-cannot do yet: it is why the forms engine lists a grid widget as not supported. The view tree gains a focus
-chain in document order and `focusNext`/`focusPrevious` from a node ([Neighbouring specs](#neighbouring-specs));
-step 1 of this design lands it.
+**What the walk needs from the view tree.** Leaving the table moves focus to another node. The view tree has a focus
+chain in document order and `focusNext`/`focusPrevious` from a node for it
+([Neighbouring specs](#neighbouring-specs)).
 
 ## Selecting cells, clipboard and fill
 
@@ -530,12 +529,13 @@ Every key is optional, and a table that names none of them is what [`table.md`](
 | Header | Holds |
 |---|---|
 | `table/edits.hpp` | `CellEdit<fn, T>` and `x-cellEditOf`, `RowEdit<fn, Values>` and `x-rowEditOf`; `checkEdits`; `CellEdits` committing a row's cells as one request in `row` mode, and holding drafts by row key and column, moved by a key change. |
-| `table/description.hpp` | `EditInfo` and `TableColumn::edit` (`edits.hpp` includes this header, so `EditInfo` is declared here); `TableDescription::bands` and `BandInfo` ([`table.md`](table.md#api-surface)). |
-| `forms/derive.hpp` (new) | `DeriveOf<Action>`, `Derived`; the `derived()` field metadata and `x-derived`. |
+| `table/description.hpp` | `EditInfo` and `TableColumn::edit` (`edits.hpp` includes this header, so `EditInfo` is declared here); `TableDescription::bands` ([`table.md`](table.md#api-surface)). |
+| `table/bands.hpp` | `BandInfo`, which `table/description.hpp` includes. |
+| `forms/derive.hpp` | `DeriveOf<Action>`, `Derived`; the `derived()` field metadata and `x-derived`. |
 | `forms/engine` | `FormSession::loadDerived`, the round's debounce, sequence and row-key mapping, over `evaluate` and the derive action; per-cell snapshots of `ObjectArray` rows, `modified(path)`, `revert(path)`; `computedFields` on a row type, recomputed by `recomputeAll`; options of a `Choice` depending on its row. |
-| `ui/form_rows.hpp` (new) | `FormRowsSource`: a `DataSource` over an `ObjectArray` field's rows. |
-| `ui/grid.hpp` (new) | The cell editor host (`GridController` over a `GridSource`), the walk, cell-range selection and its value, paste, fill and clear, row operations; summary rows. It does not include the forms engine. |
-| `ui/grid_sources.hpp` (new) | The sources that edit through a form: `FormGridSource` and `makeFormGrid`, `FixedGridSource` (fixed grids' lowering, with blocks), `ModelGridSource`. Apart from `ui/grid.hpp` because each needs the forms engine, which is a large part of what a translation unit that includes them parses. |
+| `ui/form_rows.hpp` | `FormRowsSource`: a `DataSource` over an `ObjectArray` field's rows. |
+| `ui/grid.hpp` | The cell editor host (`GridController` over a `GridSource`), the walk, cell-range selection and its value, paste, fill and clear, row operations; summary rows. It does not include the forms engine. |
+| `ui/grid_sources.hpp` | The sources that edit through a form: `FormGridSource` and `makeFormGrid`, `FixedGridSource` (fixed grids' lowering, with blocks), `ModelGridSource`. Apart from `ui/grid.hpp` because each needs the forms engine, which is a large part of what a translation unit that includes them parses. |
 | `ui/view.hpp`, `ui/mount.hpp`, `ui/backend.hpp` | The focus chain and `focusNext` / `focusPrevious`. |
 | `ui/interpreter.hpp` | The lowering of a grid, a fixed grid and an editable model column; the keys of [Document vocabulary](#document-vocabulary) and its element values. |
 | `ui/view.hpp`, `ui/mount.hpp` | Bands, spans and summary rows in the mount; the read-only, modified, stale and locked cell and row marks. |
@@ -646,8 +646,7 @@ Every key is optional, and a table that names none of them is what [`table.md`](
 
 ## Neighbouring specs
 
-This document is the design. The specs below describe the code, so each takes its part when the step that
-builds it lands, and until then says nothing of it.
+This document is the design. The specs below describe the code, each its part.
 
 | Spec | Takes | With step |
 |---|---|---|

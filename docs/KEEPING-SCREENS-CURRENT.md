@@ -188,18 +188,18 @@ which it holds each record type. The result type itself counts, at the path `""`
 records. `morph::effects::recordsOf("ListBookmarks")` answers what an action holds, with each record's key field and
 paths, and the explorer shows the same.
 
-A derived record, from [`examples/bank`](../examples/bank):
+A derived record, from [`examples/lims`](../examples/lims):
 
 ```cpp
-// A spending report sums the ledger, so whatever adds a transaction changes every report.
-BRIDGE_REGISTER_RECORD(bank::dto::SpendingReport, "Bank_SpendingReport", ::morph::record::keyless,
-                       ::morph::record::derivedFrom<bank::dto::TxnInfo>)
+// The open work is computed from samples, sites and role assignments, so a change to any of them changes it.
+BRIDGE_REGISTER_RECORD(lims::OpenWork<lims::SampleView>, "Lims_OpenSampleWork", ::morph::record::keyless,
+                       ::morph::record::derivedFrom<lims::SampleView, lims::SiteView, lims::RoleAssignmentView>)
 ```
 
 Where to put the macros: `BRIDGE_REGISTER_RECORD` beside the DTO, and `BRIDGE_REGISTER_EFFECTS` directly under the
 action's `BRIDGE_REGISTER_ACTION`. A header is fine for both: every translation unit that includes it registers the
 same declaration again, which is a no-op, and one that does not include it still reads the same effects. Wire names
-follow the application's prefix, as `Bookmarks_Bookmark` and `Bank_Account` do. Under
+follow the application's prefix, as `Bookmarks_Bookmark` and `Lims_Sample` do. Under
 `MORPH_CLIENT_ONLY` both expand to nothing.
 
 ## What refreshes, and when
@@ -317,7 +317,7 @@ server, so a refused screen shows up in the server's own tests.
   ([`examples/common/testkit/bundle_warnings.hpp`](../examples/common/testkit/bundle_warnings.hpp)):
 
   ```cpp
-  auto const bundle = bank::screens::bundle();
+  auto const bundle = bookmarks::screens::bundle();
   REQUIRE(bundle.has_value());
   CHECK(morph::examples::testing::bundleLoadFindings(**bundle).empty());
   ```
@@ -338,15 +338,14 @@ GUI's calls get, and every open screen watching what it changes refreshes. `morp
 per action the agent's principal may run, plus an `evaluate` dry run. `serveStdio` serves it over MCP's stdio
 transport.
 
-Bank's server serves one with `--mcp-stdio`:
+The generic client serves one with `--mcp-stdio`:
 
 ```sh
-claude mcp add bank -e MORPH_MCP_PRINCIPAL=alice \
-    -e BANK_DB="DRIVER=SQLite3;Database=$PWD/bank.db" -e BANK_PORT=0 \
-    -- ./build/examples/bank/ladder_bank_server --mcp-stdio
+claude mcp add lims -- ./build/examples/client/morph_examples_client \
+    --mcp-stdio --app lims --db "$PWD/lims.db" --user alice
 ```
 
-See [`examples/bank/README.md`](../examples/bank/README.md) for the full setup, and
+See [`docs/spec/client/client.md`](spec/client/client.md#mcp-on-stdio) for the options, and
 [`docs/spec/ui/agent.md`](spec/ui/agent.md) for the adapter.
 
 A chat built into the client works the same way from the server's side. Its assistant calls the open screen's actions
@@ -355,7 +354,7 @@ Nothing about a screen changes for it. See [`docs/spec/ui/chat.md`](spec/ui/chat
 
 ## Seeing it in the explorer
 
-The app explorer's facts for an action show its effects (`changes Bank_Account`, `updates Lims_Result`,
+The app explorer's facts for an action show its effects (`changes Lims_Sample`, `updates Lims_Result`,
 `changes its instance`, `none`, or `reads`) and the records its result holds, each with its key field and paths. Use
 it to check what a screen will refresh before wiring one up.
 

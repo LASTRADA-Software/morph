@@ -18,9 +18,11 @@ token set, and applied to the renderer. This implements the token parts of spec 
 - [The theme index](#the-theme-index)
 - [At registration](#at-registration)
 - [What the client reads](#what-the-client-reads)
+- [Surfaces](#surfaces)
 - [The closed set](#the-closed-set)
 - [On Qt Quick](#on-qt-quick)
 - [High contrast](#high-contrast)
+- [Icons](#icons)
 - [Design decisions](#design-decisions)
 - [Not yet](#not-yet)
 

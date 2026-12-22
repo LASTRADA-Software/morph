@@ -60,8 +60,9 @@ by `contextKey`; see [Attaching a log to remote instances](#attaching-a-log-to-r
 `LogEntry` is produced automatically by
 `morph::model::detail::IModelHolder::recordIfAttached` after every loggable
 action attempt — **both** a successful `Model::execute` and one that throws
-(a validator rejection, a rejected write). Application and model code never
-construct or append these directly.
+(a validator rejection, a rejected write). Application code builds one itself
+only where the automatic append does not fit: a transactional outbox row, or a
+follow-on entry that names its `causalParentId`.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -172,7 +173,7 @@ of three, with the codec in `action_log.hpp` and with it split out:
 Split, `model.hpp` is within 0.10 CPU-s of the async primitives it sits beside;
 unsplit it costs more than twice as much.
 
-**What this costs.** Dropping a transitive include from a header-only library is
+**What this costs.** Dropping a transitive include from a public header is
 a source-breaking change for consumers, and this one is: a translation unit that
 includes `action_log.hpp` and calls `journal::toJson` must also include
 `action_log_json.hpp`. Inside morph one header does (`file_action_log.hpp`),
@@ -204,7 +205,7 @@ producing invalid JSON — or, when the same string also holds an escaped `\`/`"
 silently corrupted JSON (glaze's chunked writer path rewrites the control byte
 as two `0x00` bytes in that case). Mirrors `morph::wire::detail::EscapingWriteOpts`
 (`core/wire.hpp`) exactly; duplicated locally rather than shared so this header
-stays free of a `core/` dependency. Defined in `action_log_json.hpp`. Throws `SerializationError` on failure (not
+does not pull in `core/wire.hpp`. Defined in `action_log_json.hpp`. Throws `SerializationError` on failure (not
 realistically reachable for a flat struct of strings/integers — see
 `detail::throwOnGlazeError`).
 
@@ -282,7 +283,7 @@ halves of the rename are invisible: the old key is an unknown key, silently
 ignored; the new one is an absent key, silently default-constructed. The entry
 decodes, the model reconstructs, `replay()` returns normally — and reports a
 state that was never recorded. Without a record of which shape wrote the
-entry, nothing *could* notice. For rungs 5 and 6, whose definition of done is
+entry, nothing *could* notice. For an application whose requirement is
 "every state X was ever in is reconstructible from the journal alone", that
 is the disqualifying case: not a reconstruction that fails, but one that
 succeeds and is wrong.
@@ -1282,15 +1283,17 @@ config.logProvider = provider;          // given to the RemoteServer constructor
 ```
 
 - **Where `contextKey` comes from.** The client sets
-  `HandlerBinding::contextKey`; `SimulatedRemoteBackend::registerModelWithContext`
-  (the default `Backend` override drops it) carries it in the `register`
+  `HandlerBinding::contextKey`; every wire backend (`SimulatedRemoteBackend`,
+  `SocketBackend`, `QtWebSocketBackend`) carries it in the `register`
   wire envelope as `wire::Envelope::contextKey` (`wire::makeRegister(typeId,
-  contextKey)`), defaulting to empty.
+  contextKey)`), defaulting to empty. `IBackend::registerModelWithContext`'s
+  default, which `LocalBackend` keeps, drops it.
 - **When the provider is consulted.** On each `register` envelope whose
   `contextKey` is **non-empty**, `RemoteServer` invokes the provider on its
   server strand with `(typeId, contextKey)`. An empty `contextKey` skips the
-  provider entirely — the instance is registered with no log. A provider that
-  returns `nullptr` also attaches no log; otherwise the returned sink is attached
+  provider entirely, and a provider that returns `nullptr` attaches nothing:
+  either way the instance keeps the process default log, if one is set, that
+  `ModelFactory::create` attached. Otherwise the returned sink is attached
   via `holder->attachActionLog(log, contextKey)`, so `contextKey` becomes the
   entry `entityKey`.
 - **Also reaches a model-level `attachActionLog`, if the model declares one.**
@@ -1307,7 +1310,8 @@ config.logProvider = provider;          // given to the RemoteServer constructor
   auto-append), never the model. A model with no `attachActionLog` of its own
   is unaffected — the hook resolves to a no-op for it.
 - **Configuring.** The provider is a `ServerConfig` field, fixed at
-  construction; a server with none attaches no log. It is called only on the
+  construction; a server with none leaves each instance on the process default
+  log, if one is set. It is called only on the
   server strand, one call at a time, so it needs no synchronisation of its own.
   The log it returns is appended to from each instance's own strand, so it is
   an aggregate with an owner of its own ([One owner](#one-owner)): an
@@ -1497,9 +1501,8 @@ no-op regardless of `sink`, exactly as it is when `sink` is real.
 - **Not distributed transactions.** The model's own store commit (business
   tables + outbox row) is one local transaction; the relay to `sink` is a
   separate, at-least-once-plus-dedup step, not 2PC.
-- **Not every example opts in.** `examples/bookmarks` uses the outbox;
-  `examples/bank` keeps the default two independent writes, and so still has
-  the divergence this section closes for models that opt in.
+- **A model that does not opt in keeps the divergence.** The default stays two
+  independent writes; `examples/bookmarks` is the worked example of opting in.
 
 ## API reference
 
@@ -1549,7 +1552,7 @@ and `ServerConfig::logProvider`, declared in `remote.hpp`. See
 |---|---|---|
 | `replay` | free function | `std::unique_ptr<IModelHolder> replay(modelTypeId, entries, registry, dispatcher, migrations, unstamped)`. Verifies each entry's payload fingerprint before dispatching it. Sets `isReplaying()` to `true` for its dispatch loop — see below. |
 | `isReplaying` | free function | `[[nodiscard]] bool isReplaying() noexcept` — `true` while the calling thread is inside `replay()`'s dispatch loop, `false` otherwise. See [Causal links and replay-mode signaling](#causal-links-and-replay-mode-signaling). |
-| `detail::tlsIsReplaying` | inline function | `bool& tlsIsReplaying()` — thread-local slot backing `isReplaying()`. Not part of the public API; installed/restored only by `detail::ScopedReplayFlag`. |
+| `detail::tlsIsReplaying` | function | `bool& tlsIsReplaying()` — thread-local slot backing `isReplaying()`. Not part of the public API; installed/restored only by `detail::ScopedReplayFlag`. |
 | `detail::ScopedReplayFlag` | class | RAII: sets the thread-local replay flag `true`, restores the previous value on destruction. Copy/move deleted. |
 
 ## Design decisions
@@ -1681,8 +1684,8 @@ alone implies. Understand these before relying on the log for recovery:
   is what fsyncs; before it, entries may sit in stdio/OS buffers. A crash before
   `checkpoint()` loses the entire uncheckpointed session's history.
 - **No transactional link to the model's own store, unless it opts in.** By
-  default the log and a model's own durable store (e.g. the SQLite in
-  `examples/bank`) commit as two independent steps. A crash can leave the store
+  default the log and a model's own durable store (such as an SQLite
+  database) commit as two independent steps. A crash can leave the store
   committed but the log missing the corresponding entries (uncheckpointed), or —
   with a separately-flushed file — the log ahead of the store. A model that
   writes its own outbox row in its own transaction and calls

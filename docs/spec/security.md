@@ -95,8 +95,8 @@ application. Be explicit about the boundary:
   public-internet server *unless* you install an authorizer that overrides
   `authorizeRegister` and `authorizeInstance`.
 - **Local-path authorization.** `LocalBackend` installs the session
-  context around each action but never calls the authorizer (the authorizer is a remote-only gate,
-  `remote.hpp` `dispatchExecute` is the sole call site). Security-critical checks
+  context around each action but never calls the authorizer (the authorizer is a remote-only gate:
+  every call site is in `RemoteServer` or the UI service it hosts). Security-critical checks
   must be enforced inside the model so they hold in both modes. A check that
   reads the payload or the instance is declared as the action's guard
   ([core/action_guards.md](core/action_guards.md)), which the framework runs on
@@ -142,7 +142,7 @@ The claims are JSON (Glaze); adding application claims is compatible because
 unknown fields are ignored on read. `TokenIssuer::issue` writes the claims
 with the same control-byte-escaping option `morph::wire::encode` uses
 (`detail::EscapingWriteOpts`, duplicated locally in `session_auth.hpp` rather
-than shared, to keep this header free of a `core/` dependency): a raw ASCII
+than shared, so this header does not pull in `core/wire.hpp`): a raw ASCII
 control byte (0x00-0x1F) in `principal`/`roles` — most plausibly one embedded
 in an application-supplied identity string — round-trips through
 `TokenVerifier::verify` instead of producing JSON that either fails to decode
@@ -595,8 +595,8 @@ struct OwnershipAuthorizer : morph::session::SigningAuthorizer {
 Because the owner is captured from the *verified* principal at register time,
 this is only meaningful with a verifying authorizer installed; with allow-all
 every instance is unowned and the hook (if overridden as above) admits all.
-Register itself remains type-unauthorized — bounding *who may create* instances
-is still the transport's/app's responsibility.
+Bounding *who may create* instances is a separate hook, `authorizeRegister`
+(next section).
 
 ## The register-authorization hook (`authorizeRegister`)
 
@@ -628,8 +628,11 @@ On every `register` envelope, in order:
 4. Only on `true` does the server construct the instance and record
    `env.session.principal` (already verified) as its owner.
 
+`attach` and `assign` stamp the principal and consult `authorizeRegister` the
+same way: each lets a caller reach or file an instance under a shared key.
+
 `handleInline` — the synchronous control path `SimulatedRemoteBackend` uses for
-`register` — runs through the same `dispatchMessage` code path, so the gate
+`register` — runs through the same `dispatchEnvelope` code path, so the gate
 holds identically on both entry points.
 
 ### Composing with `authorizeInstance`
@@ -746,9 +749,9 @@ because it needs no Qt gets none of it.
   `allowPlaintextExposure` left at its default `false` makes `listen()` return
   `false` and log at `morph::log::LogLevel::error` instead of silently starting
   a plaintext, off-host-reachable server. Passing a TLS configuration, or
-  explicitly setting `allowPlaintextExposure = true`, allows the bind. This is
-  in addition to the authorization the base `RemoteServer` does not enforce
-  (control messages, model ids — see the threat model).
+  explicitly setting `allowPlaintextExposure = true`, allows the bind. This guards
+  the transport only: the `RemoteServer` behind it still admits everyone until
+  an authorizer is installed (see the threat model).
 - **Client peer verification is the default-safe path.** `qt_tls.hpp` ships three
   factory helpers: `tlsVerifyingConfig()` (verify against the system/CA trust
   store — the recommended production default), `tlsPinnedConfig(cert)` (verify
@@ -895,8 +898,7 @@ responsibility:
   send timeouts: no connection, size or rate limit (above). See
   [backend.md](core/backend.md#limitpolicy--opt-in-resource-limits).
 - **Do not rely on the authorizer for correctness inside models.** It runs only
-  on the remote path and only for `execute`. Enforce invariants in the model so
-  they also hold locally and for control messages.
+  on the remote path. Enforce invariants in the model so they also hold locally.
 - **All three authorization hooks are opt-in.** `execute`/`deregister` can be
   bound to the registering principal via `authorizeInstance`, and `register`
   itself can be bounded via `authorizeRegister` (both above) — but every hook
@@ -1005,7 +1007,7 @@ construction relying on the default, still allows one with an explicit
 Four opt-in suites generalise this coverage from single-shot examples to
 distributions of input and time: `tests/fuzz/fuzz_wire_decode.cpp` and
 `tests/fuzz/fuzz_dispatch_execute.cpp` (`MORPH_BUILD_FUZZERS=ON`) coverage-fuzz
-`wire::decode`, the inner `body` re-parse, and `RemoteServer::dispatchMessage`;
+`wire::decode`, the inner `body` re-parse, and `RemoteServer::dispatchEnvelope`;
 `tests/soak/` (`MORPH_BUILD_LOAD_TESTS=ON`) cycles `switchBackend` and the
 `NetworkMonitor`/`ReconnectCoordinator`/`SyncWorker` pipeline for hundreds of
 cycles, checking resource stability rather than a single transition;

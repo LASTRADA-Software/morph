@@ -896,15 +896,17 @@ Read [`docs/spec/`](spec/) before relying on any of these; the short version:
   screens current ([`docs/KEEPING-SCREENS-CURRENT.md`](KEEPING-SCREENS-CURRENT.md)).
   No streaming and no general bidirectional channel.
 - **`Completion<T>` is a leaf callback primitive, not a future.** No `T→U`
-  chaining, no `co_await`, and no cancellation; lifetime binding is the opt-in
-  `CallbackScope` of section 8.
+  chaining, and no cancel on the handle itself: a call is cancelled through the
+  stop token given to `execute(action, stop)`. A coroutine can `co_await` one
+  ([`docs/spec/core/coroutines.md`](spec/core/coroutines.md)); lifetime binding
+  is the opt-in `CallbackScope` of section 8.
 - **Security is app-supplied.** There is no built-in authentication: a
   `Context`'s identity is whatever the client claims until an `IAuthorizer`
   verifies it, and the default authorizer allows everything. Signed tokens,
   version negotiation, size and timeout bounds, opaque model ids and
   register/instance authorization hooks all ship, but they are **opt-in**.
-  bookmarks turns on signed tokens and a live-model cap and leaves the rest at
-  the default; a server that configures none of them assumes a trusted,
+  bookmarks turns on signed tokens, an instance-ownership check and a live-model
+  cap and leaves the rest at the default; a server that configures none of them assumes a trusted,
   authenticated transport and is not a hardened public-internet server.
 - **Instance subscriptions are best-effort and in-process.** `subscribe<R>`
   fans out to handlers on the same `Bridge`, with no replay and no durability.
@@ -942,11 +944,11 @@ You now have a question rather than a topic, which is what the map is for.
 | what serialises access to my model? | `docs/spec/concurrency_and_lifetimes.md` |
 | how do I keep several screens on one model instance? | `docs/spec/core/shared_instances.md` |
 | how do screens refresh after an action, and what do I declare? | [`docs/KEEPING-SCREENS-CURRENT.md`](KEEPING-SCREENS-CURRENT.md) |
-| how does an AI agent drive my app? | `docs/spec/ui/agent.md`, and bank's `--mcp-stdio` ([`examples/bank/README.md`](../examples/bank/README.md)) |
+| how does an AI agent drive my app? | `docs/spec/ui/agent.md`, and the generic client's `--mcp-stdio` ([`docs/spec/client/client.md`](spec/client/client.md#mcp-on-stdio)) |
 | how do I generate a form? | `docs/spec/forms/forms.md`, and [`examples/forms`](../examples/forms) |
 | how do I test all this? | [`examples/TESTING.md`](../examples/TESTING.md) |
 | what are the rules for an app built on morph? | [`examples/IMPLEMENTATION.md`](../examples/IMPLEMENTATION.md) |
-| what does a bigger app look like? | [`examples/LADDER.md`](../examples/LADDER.md) — bank (medium) and lims (large), and what each is for |
+| what does a bigger app look like? | [`examples/LADDER.md`](../examples/LADDER.md) — bookmarks (small) and lims (large), and what each is for |
 
 For the production-hardening features this guide skipped — the action log and
 transactional outbox, offline queue durability, register authorization,

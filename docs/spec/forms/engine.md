@@ -21,6 +21,7 @@ which is the host's contract ([../ui/host.md](../ui/host.md)).
 - [Submitters and typed forms](#submitters-and-typed-forms)
 - [The field overlay](#the-field-overlay)
 - [Rendering](#rendering)
+- [What changed, and edits not yet committed](#what-changed-and-edits-not-yet-committed)
 - [Derived values](#derived-values)
 - [Collections](#collections)
 - [Wizards](#wizards)
@@ -30,7 +31,8 @@ which is the host's contract ([../ui/host.md](../ui/host.md)).
 
 ## Packaging
 
-Header-only, in the base `morph` target:
+In the base `morph` target. What does not depend on a consumer's types is compiled in `src/forms/`
+(`form_session.cpp`, `field_control.cpp`); the rest is in the headers:
 
 | Header | Holds |
 |---|---|
@@ -42,6 +44,7 @@ Header-only, in the base `morph` target:
 | `typed_form.hpp` | `Form<A, M, S>`, and the definition of `FormModel::forAction<A>()` |
 | `overrides.hpp` | `FieldView`, `Overrides` |
 | `field_layout.hpp` | `FieldLayout` (shared with the authoring API, which names it without including the engine) |
+| `field_control.hpp` | `detail::engine::scalarControl`, the control of a scalar field a form's cell and a grid's cell editor both draw |
 | `form_view.hpp` | `FormViewOptions`, `formView` |
 | `collection.hpp` | `CollectionModel`, `CollectionColumn`, `CollectionAction`, `CollectionRow`, `PendingConfirm`, `SchemaLookup`, `CollectionSession` |
 | `wizard.hpp` | `WizardModel`, `WizardStepSpec`, `WizardSession` |
@@ -575,7 +578,7 @@ to every form they draw, so `Overrides` reach the editor's and every step's fiel
 
 Measured, not asserted, by `tests/test_forms_engine_corpora.cpp` and the corpus cases of the other suites:
 
-- **Rule corpus** (`tests/data/rule_corpus.json`, 46 rows): every row's `ready`, `visible` and `readonly`, and the
+- **Rule corpus** (`tests/data/rule_corpus.json`, 54 rows): every row's `ready`, `visible` and `readonly`, and the
   engine's `ready` against `allRulesSatisfied` on the same row, so the client and the server cannot disagree.
 - **Body corpus** (`tests/data/body_corpus.json`): each case is a schema, a locale, a display offset, an optional
   prefill and the text typed per field, and its body is the exact bytes the engine sends — or `null` when the form

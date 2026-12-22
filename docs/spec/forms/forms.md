@@ -226,7 +226,7 @@ lists every key:
 
 | Annotation | Scope | Contents |
 |---|---|---|
-| `required` | Top-level, and every nested-aggregate object schema (see [Nested aggregates (recursive, cycle-safe)](#nested-aggregates-recursive-cycle-safe)) | Array of field names that are **not** `std::optional<...>` and not listed in `A::optionalFields`. Always written, overwriting whatever glaze produced: glaze never derives `required` from member types — it emits one only where a type declares `meta<V>::required` (and for a tagged variant's discriminator) — so morph does not rely on its absence. |
+| `required` | Top-level, and every nested-aggregate object schema (see [Nested aggregates (recursive, cycle-safe)](#nested-aggregates-recursive-cycle-safe)) | Array of field names that are not optional by the [Required-ness rule](#required-ness-rule). Always written, overwriting whatever glaze produced: glaze never derives `required` from member types — it emits one only where a type declares `meta<V>::required` (and for a tagged variant's discriminator) — so morph does not rely on its absence. |
 | `x-order` | Every property | The member's declaration index (0‑based), so a renderer lays fields out in declaration order regardless of JSON key ordering. |
 | `x-decimalPlaces` | `Quantity` properties | The field's declared precision (`Quantity<U, Dec>::declaredDecimals`). |
 | `x-unitAlternatives` | `Quantity` properties | Convertible display/entry units derived from `UnitTraits::relations`, each with `{id, display, decimals, num, den}` — `id`/`display`/`decimals` come from the alternative unit's `UnitMeta`, and `num`/`den` are the exact alternative-to-canonical ratio. Omitted entirely when the field's unit declares no convertible units. |
@@ -253,6 +253,8 @@ when the action registers:
   `optionsAction` on a `Choice` member; see [Field metadata](#field-metadata--fieldmeta).
 - `InvalidSinceError` — a `FieldMeta::since` that is not a version; see
   [Field versions](#field-versions--since).
+- `UnknownRecordRefError` — a `FieldMeta::ref` naming no registered record; see
+  [Record keys and references](#record-keys-and-references--x-key-x-ref).
 
 ### Required-ness rule
 
@@ -267,7 +269,9 @@ to mark a field optional loses data rather than silently accepting a gap (see
    read-only field is never something the user must fill in; see
    [Computed fields](#computed-fields), or
 4. Its type's field metadata marks it `derived()` — the model sets it; see
-   [Derived members](#derived-members--derived-and-x-derived).
+   [Derived members](#derived-members--derived-and-x-derived), or
+5. Its type is `Blankable<...>`; see
+   [Clearing a field in an edit form](#clearing-a-field-in-an-edit-form--blankable).
 
 Required-ness is derived here, and `x-rules` is derived from `A::formRules`,
 **independently**. They can therefore disagree; the one disagreement that makes
@@ -400,7 +404,9 @@ struct FieldMeta {
     std::string_view optionsAction{};            // "" = no options; see below
     std::string_view valueField{};               // the options row's value field
     std::string_view labelField{};               // the options row's label field
+    bool derived{false};                         // the model sets it; see "Derived members"
     std::string_view since{};                    // "" = the first version; see "Field versions"
+    std::string_view ref{};                      // "" = infer from the member's type; "-" = none
 };
 
 struct RecordMeasurement {
@@ -821,8 +827,8 @@ member of the action at all.
 | `x-displayDecimals` | property node (sibling of `$ref`) | non-negative integer | A plain number's display and entry precision, from `FieldMeta::decimals`. Omitted when disengaged, above `kMaxDecimalPlaces`, or on a `Quantity` member. |
 | `x-blankAs` | property node (sibling of `$ref`) | string | `"empty"`, on every `Blankable<std::string>` member: once engaged, a blank field is sent as cleared (`null`) instead of being omitted. See [Clearing a field in an edit form](#clearing-a-field-in-an-edit-form--blankable). |
 | `x-since` | property node (sibling of `$ref`) | string | The version the field first ships in, as `FieldMeta::since` writes it. Omitted for the first version. See [Field versions](#field-versions--since). |
-| `x-key` | the object schema of a registered record | string | The wire name of the record's key member, from the record registry (`RecordInfo::keyField`): `"id"` by default, or the member `record::key<&T::m>` names. Written on the root and on a nested aggregate that is itself a registered record. Omitted for a keyless or unregistered type. See [Record keys and references](#record-keys-and-references--x-key--x-ref). |
-| `x-ref` | property node (sibling of `$ref`, `anyOf` or `items`) | string | The wire name of the registered record the member refers to; on a list-typed property it applies to the elements. Inferred, or declared by `FieldMeta::ref`. See [Record keys and references](#record-keys-and-references--x-key--x-ref). |
+| `x-key` | the object schema of a registered record | string | The wire name of the record's key member, from the record registry (`RecordInfo::keyField`): `"id"` by default, or the member `record::key<&T::m>` names. Written on the root and on a nested aggregate that is itself a registered record. Omitted for a keyless or unregistered type. See [Record keys and references](#record-keys-and-references--x-key-x-ref). |
+| `x-ref` | property node (sibling of `$ref`, `anyOf` or `items`) | string | The wire name of the registered record the member refers to; on a list-typed property it applies to the elements. Inferred, or declared by `FieldMeta::ref`. See [Record keys and references](#record-keys-and-references--x-key-x-ref). |
 
 All sixteen keys are additive and non-breaking, extending the renderer-contract
 table below without renaming or retyping any existing key, per the versioning
@@ -973,7 +979,14 @@ ignores an `x-*` key
 still produces a usable form — it just loses the affordance that key carries
 (unit selector, field order, combo box, decimal step).
 
-This table is the complete reference for every key; two rows (`x-rules`,
+This table is the reference for the keys every form uses. The remaining keys are
+listed with the feature that writes them: `description`, `x-i18nKey`,
+`x-blankAs`, `x-key` and `x-ref` under
+[Field metadata](#field-metadata--fieldmeta), `x-level`, `x-column-group` and
+`x-measure` in [views.md](views.md#column-derivation), and the keys a table's
+actions carry (`x-table`, `x-selectionOf`, `x-rowOf`, `x-rowEditOf`,
+`x-cellEditOf`) in the table specs
+([../table/table.md](../table/table.md), [../table/editing.md](../table/editing.md)). Two rows (`x-rules`,
 `x-computed`/`inputs`) name concepts — cross-field rules and computed fields —
 that get their own full explanation later in this document
 ([Cross-field rules](#cross-field-rules--the-x-rules-vocabulary),
@@ -1021,7 +1034,7 @@ this dual read.
 
 | Key | Where | JSON type | Meaning / renderer obligation |
 |---|---|---|---|
-| `required` | top-level (object), and every nested-aggregate object schema (inlined property or `$defs` entry) — see [Nested aggregates (recursive, cycle-safe)](#nested-aggregates-recursive-cycle-safe) | array of strings | Names of members that must be engaged before submit. A member is listed unless it is a `std::optional<...>`, appears in `A::optionalFields`, is a `computedFields` destination, or is a derived member (see the [Required-ness rule](#required-ness-rule)). Always emitted (an explicit `[]` when nothing is required). The renderer blocks submission until every listed field has a value. |
+| `required` | top-level (object), and every nested-aggregate object schema (inlined property or `$defs` entry) — see [Nested aggregates (recursive, cycle-safe)](#nested-aggregates-recursive-cycle-safe) | array of strings | Names of members that must be engaged before submit. A member is listed unless it is a `std::optional<...>`, appears in `A::optionalFields`, is a `computedFields` destination, is a derived member, or is a `Blankable<...>` (see the [Required-ness rule](#required-ness-rule)). Always emitted (an explicit `[]` when nothing is required). The renderer blocks submission until every listed field has a value. |
 | `x-order` | property node (sibling of `$ref`) | non-negative integer | The member's 0-based **declaration index**. Renderers lay fields out in ascending `x-order`, not in JSON key order (object key order is not preserved across DOMs). |
 | `x-decimalPlaces` | property node (sibling of `$ref`) | non-negative integer | The field's *declared* precision (`Quantity<U, Dec>::declaredDecimals`, unit default unless the type overrides it; or a bare `math::Rational` member's `FieldMeta::decimals`, which is not rounded to on dispatch). The numeric input step / rounding granularity for entry in the canonical unit. **Enforced, not merely advisory:** the request/reply dispatch path *rounds* each submitted `Quantity` to this precision before storing it — the stored value, not just its tag, is reduced (see [Advertised precision is enforced on dispatch](#advertised-precision-is-enforced-on-dispatch)). A model serving one *instance* of an action may overwrite this with a value from data — see [Per-instance constraints](#per-instance-constraints--values-that-live-in-data); `x-instanceConstraints` (below) says when it did. |
 | `x-unitAlternatives` | property node (sibling of `$ref`) | array of objects | Convertible display/entry units for the field, derived from `UnitTraits<E>::relations`. **Omitted entirely** when the unit declares no convertible peers. Each element has the five subfields below. The renderer offers these as a unit selector and recomputes the entered value *exactly* on switch; the submitted payload is always in the canonical unit (the one named by `ExtUnits`). |
@@ -1513,11 +1526,14 @@ built-in).
 | array | any other `std::vector<T>` |
 | enum | a closed set (`oneOf` of `const`s, or `enum`) |
 | choice | a `Choice` (`x-optionsAction`) |
-| date-time | a `Timestamp` (`format: "date-time"`) |
-| quantity | a `Quantity`, or any property with `x-decimalPlaces` |
+| date-time / date | a `Timestamp` (`format: "date-time"`) / `format: "date"` |
+| quantity / decimal | a property with `x-decimalPlaces`, with / without `ExtUnits` |
+| slider | a number with `x-widget: "slider"`, `x-min` and `x-max` |
+| epoch date-time / epoch date | an integer with `x-widget: "epochSeconds"` / `"epochDays"` |
 | integer / boolean / number | `type` of that name |
 | object | a nested aggregate, plain or `std::optional` |
-| string | everything else |
+| multiline | `x-widget: "textarea"` |
+| text | everything else |
 
 Overrides never appear in the schema or on the wire — two renderers of the same
 schema may register different ones. This is the "escape hatch always available"
@@ -1602,15 +1618,12 @@ changes zero bytes of any schema.
 
 **Declare to override.** A field declares an explicit key stem via
 `FieldMeta::i18nKey` (see [Field metadata](#field-metadata--fieldmeta)),
-emitted as `x-i18nKey` on its schema node; group, rule, wizard step, and menu
-descriptors gain the same optional `i18nKey` member on their own types, owned
-by each descriptor's own spec. For a **field**, the override replaces only
+emitted as `x-i18nKey` on its schema node. The override replaces only
 the `<actionTypeId>.<wireField>` stem; each of the three per-field suffixes
 (`.label` / `.help` / `.placeholder`) still applies on top of it —
 `morph::forms::i18n::explicitFieldKey(i18nKeyOverride, slot)` computes
-`"<i18nKeyOverride>.<slot>"`. For a group, rule, wizard step, or menu entry —
-each of which carries exactly one piece of text — the override *is* the
-complete key, used in place of the derived one.
+`"<i18nKeyOverride>.<slot>"`. Group, rule, wizard-step and menu descriptors
+have no such member: their keys are always the derived ones.
 
 ### The catalog seam
 
@@ -1951,16 +1964,18 @@ template <typename A>
 
 Returns `true` when every **required** empty-capable member of `action` has
 `hasValue() == true`. Required has the same meaning as in the
-[Required-ness rule](#required-ness-rule): not `std::optional<...>`, not
-listed in `A::optionalFields`, and not a `computedFields` destination.
+[Required-ness rule](#required-ness-rule): not `std::optional<...>` or
+`Blankable<...>`, not listed in `A::optionalFields`, not a `computedFields`
+destination, and not a derived member.
 Non-empty-capable members (plain ints, strings, etc.) are skipped — they
 cannot express "not filled in". Intended as the body of the action's
 `validate()` (the `ActionValidator` machinery picks it up automatically).
 
-The two exclusions are enforced by **different mechanisms**, and only one is an
-explicit test. A member is inspected at all only when it satisfies
-`EmptyCapableField` (`.hasValue()` exists); the sole explicit check inside the
-loop is `!declaredOptional<A>(name)` against `A::optionalFields`. A
+The two exclusions — by declaration and by type — are enforced by **different
+mechanisms**. A member is inspected at all only when it satisfies
+`EmptyCapableField` (`.hasValue()` exists) and is not a `Blankable`; the loop then
+tests explicitly for a name in `A::optionalFields`, a `computedFields`
+destination and a derived member. A
 `std::optional<...>` member is *not* excluded by an `isStdOptional` test here —
 it is skipped because `std::optional` exposes `has_value()`, not `hasValue()`,
 so it never satisfies `EmptyCapableField` in the first place. (This differs from
@@ -2628,10 +2643,10 @@ Two boundaries follow the framework's own:
 
 - **`Quantity` fields only**, matching `checkAction`. A client that gated a key
   the model does not check would be a new divergence, not a repair of one.
-- **The client comparison is a `double` quotient of the bound's `{num,den}`**,
-  exactly like the compiled `minimum`/`maximum` beside it. The exact comparison
-  is `checkValue`'s, against a `Rational`; as everywhere else in the renderer,
-  the live gate is an approximation and the model is the floor.
+- **The client comparison is exact**: the bound's `{num,den}` is read as a
+  `Rational` and compared with the entered value in the canonical unit, as
+  `checkValue` does. It is still a convenience, since any client can submit any
+  body: the model is the floor.
 
 ## Comparing schemas
 
@@ -2748,7 +2763,7 @@ schema and expect no report, and change each shape keyword and expect one.
 | `detail::findMember(node, key)` | function template | The checked read over a `glz::generic_u64` object node: a pointer to the member, or `nullptr` when `node` is not an object or has no such key. Never inserts, never throws; `const`-preserving. See [Reading the DOM with `findMember`](#reading-the-dom-with-findmember). |
 | `detail::mergeSchemaExtras<A>(raw)` | function | Post-processes a glaze-generated schema to inject `required`, `x-decimalPlaces`, `x-order`, `x-unitAlternatives`, `x-optionsAction`, `title`, `description`/`x-placeholder`/`x-readonly`/`x-hidden` etc. onto the property nodes. Called by `schemaJson<A>()`. |
 | `reconcileDeclaredPrecision<A>(action)` | function | **Rounds** every `Quantity` member of `action`, and of every nested aggregate in it (a nested struct, each element of a `std::vector` of them, either inside an engaged `std::optional`), in place to its declared precision (`atDeclaredPrecision()`, an exact `Rational` re-rounding — not a retag), so a decoded wire value *equals* the schema's advertised `x-decimalPlaces`, not merely displays at it. Empty members stay empty. No-op for non-`Quantity` members and for action types glaze cannot reflect. Under a `glz::meta` only the members the meta lists are rounded. Called on both wire dispatch paths (`bridge.hpp`, `registry.hpp`); not on the in-process `localOp` path, which decodes no JSON. |
-| `FieldMeta` | struct | Per-field descriptor: `field`, `label`, `help`, `placeholder`, `i18nKey`, `widget` (control-selection override, see [Widget hints](#widget-hints--multiline--ranged)), `readOnly`, `hidden`, the scalar bounds `minimum`/`maximum`/`multipleOf`, `unit`/`decimals`, `blankAs`, and `optionsAction`/`valueField`/`labelField`, plus the `withPlaceholder`/`withReadOnly`/`withHidden`/`withMinimum`/`withMaximum`/`withMultipleOf`/`withUnit`/`withDecimals`/`withBlankAs` fluent copies. See "Field metadata" above. |
+| `FieldMeta` | struct | Per-field descriptor: `field`, `label`, `help`, `placeholder`, `i18nKey`, `widget` (control-selection override, see [Widget hints](#widget-hints--multiline--ranged)), `readOnly`, `hidden`, the scalar bounds `minimum`/`maximum`/`multipleOf`, `unit`/`decimals`, `blankAs`, `optionsAction`/`valueField`/`labelField`, `derived`, `since` and `ref`, plus the `withPlaceholder`/`withReadOnly`/`withHidden`/`withMinimum`/`withMaximum`/`withMultipleOf`/`withUnit`/`withDecimals`/`withBlankAs`/`withSince`/`withRef`/`withDerived` fluent copies. See "Field metadata" above. |
 | `detail::HasFieldMetadata<A>` | concept | `true` when `A` has a `static constexpr`/`static const` iterable `fieldMetadata`. |
 | `detail::findFieldMeta<A>(name)` | function | Returns the `FieldMeta` entry naming `name`, or `nullptr`. |
 | `detail::BoundCheckableInteger<T>` | concept | `true` for an integral `T` (never `bool`) every value of which is exactly representable as a `Rational` numerator — every signed type, plus every unsigned type narrower than 64 bits. Decides which integral members `allFieldBoundsSatisfied` checks. |
@@ -2763,7 +2778,7 @@ schema and expect no report, and change each shape keyword and expect one.
 
 | Signature | Returns |
 |---|---|
-| `template <typename A> const std::string& schemaJson()` | The merged schema JSON. Cached per type and returned **by reference** (the same shape `model::payloadFingerprint<A>()` and `model::payloadShapeString<A>()` use): the cache is built once per type per process, is never mutated afterwards, and lives until the process exits, so the reference stays valid for as long as any caller could hold it. A caller that needs its own mutable copy asks for one (`std::string mine = schemaJson<A>();`); an *explicit specialisation* of this template must likewise return a reference to something that outlives the call, not to a temporary. On internal failure returns the raw glaze schema, or an empty string if glaze's own schema generation failed — it never throws over malformed *input*. Throws `UnsatisfiableFormError` for a self-contradicting *declaration* ([Unsatisfiable declarations](#unsatisfiable-declarations--required-contradicting-x-rules)), `IncompleteOptionsError`/`ConflictingOptionsError` for a malformed options declaration in `FieldMeta` ([Field metadata](#field-metadata--fieldmeta)), and `InvalidSinceError` for a `FieldMeta::since` that is not a version ([Field versions](#field-versions--since)). |
+| `template <typename A> const std::string& schemaJson()` | The merged schema JSON. Cached per type and returned **by reference** (the same shape `model::payloadFingerprint<A>()` and `model::payloadShapeString<A>()` use): the cache is built once per type per process, is never mutated afterwards, and lives until the process exits, so the reference stays valid for as long as any caller could hold it. A caller that needs its own mutable copy asks for one (`std::string mine = schemaJson<A>();`); an *explicit specialisation* of this template must likewise return a reference to something that outlives the call, not to a temporary. On internal failure returns the raw glaze schema, or an empty string if glaze's own schema generation failed — it never throws over malformed *input*. Throws `UnsatisfiableFormError` for a self-contradicting *declaration* ([Unsatisfiable declarations](#unsatisfiable-declarations--required-contradicting-x-rules)), `IncompleteOptionsError`/`ConflictingOptionsError` for a malformed options declaration in `FieldMeta` ([Field metadata](#field-metadata--fieldmeta)), `InvalidSinceError` for a `FieldMeta::since` that is not a version ([Field versions](#field-versions--since)), and `UnknownRecordRefError` for a `FieldMeta::ref` that names no registered record ([Record keys and references](#record-keys-and-references--x-key-x-ref)). |
 
 ### Field versions
 
@@ -2903,8 +2918,8 @@ annotated once per route to it. Nothing is carried in the type system.
 
 Each step also carries the **whole DOM** alongside the node it is annotating,
 because resolving a `$ref` means looking its key up under the DOM's `$defs`.
-Those two were both plain `glz::generic_u64&` and adjacent in the parameter
-list, so transposing them at a call site compiled silently and annotated
+Were both plain `glz::generic_u64&` and adjacent in the parameter
+list, transposing them at a call site would compile silently and annotate
 against the wrong root — a defect with no diagnostic of any kind. The DOM is
 therefore passed as `detail::SchemaDomRef`, a non-owning handle whose only job
 is to be a *different type* from a node, which turns that transposition into a
@@ -3099,9 +3114,8 @@ unavailable" and refuse to build a form from it. Because the fallback path
 carries no diagnostic, an empty result is **indistinguishable** from any other
 failure mode (there is no error code, message, or partial schema to inspect).
 The empty string is the only failure signal a caller receives on this path;
-schema generation throws instead only for a self-contradicting declaration
-([Unsatisfiable declarations](#unsatisfiable-declarations--required-contradicting-x-rules))
-or a malformed options declaration ([Field metadata](#field-metadata--fieldmeta)),
+schema generation throws instead only for the declaration errors listed under
+[`schemaJson<A>()` — schema generation](#schemajsona--schema-generation),
 which are author errors in the action type, not failures of the input schema.
 
 ## Limitations

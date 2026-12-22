@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Global, build-wide: the Lightweight ORM (fetched into examples/common's
-# ladder testkit and examples/bank) includes <Windows.h> from SqlStatement.hpp
+# ladder testkit) includes <Windows.h> from SqlStatement.hpp
 # with no NOMINMAX/WIN32_LEAN_AND_MEAN guard of its own, so its `min`/`max`
 # macros leak into every translation unit that (transitively) includes it and
 # break any later std::min/std::max/std::numeric_limits<T>::min() call in the
@@ -63,7 +63,6 @@ if(MORPH_BUILD_SHARED)
     endif()
 endif()
 option(MORPH_BUILD_EXAMPLES      "Build examples"      ON)
-option(MORPH_BUILD_BANK_EXAMPLE  "Build the SQLite/Lightweight bank example (heavy deps)" OFF)
 option(MORPH_BUILD_HMAC_EXAMPLES "Build vetted-HMAC adapter examples (libsodium/OpenSSL, heavy deps)" OFF)
 
 # The application ladder (examples/LADDER.md): a shared testkit + GUI
@@ -1206,11 +1205,6 @@ if(MORPH_BUILD_EXAMPLES)
         add_subdirectory(examples/concepts)
     endif()
 
-    # With the ladder on, bank is a rung and examples/CMakeLists.txt adds it.
-    if(MORPH_BUILD_BANK_EXAMPLE AND NOT MORPH_BUILD_LADDER)
-        add_subdirectory(examples/bank)
-    endif()
-
     if(MORPH_BUILD_HMAC_EXAMPLES)
         add_subdirectory(examples/vetted_hmac)
     endif()
@@ -1245,7 +1239,7 @@ if(MORPH_BUILD_TESTS)
     # QCoreApplication-owning one) and routes through the same helper.
     #
     # Defined here rather than in tests/CMakeLists.txt because
-    # examples/{concepts,bank,vetted_hmac} are add_subdirectory()'d *above*,
+    # examples/{concepts,vetted_hmac} are add_subdirectory()'d *above*,
     # before this Tests block runs, and link these targets;
     # target_link_libraries() resolution is deferred to generate time, which is
     # the same property those directories already rely on for
@@ -1403,7 +1397,7 @@ if(MORPH_BUILD_QT)
     #
     # Safe here, unlike morph_test_main above, because every consumer of this
     # archive is itself instrumented on a sanitizer preset -- the ladder
-    # targets, examples/common, examples/bank, tests/qt,
+    # targets, examples/common, tests/qt,
     # tests/net_qt_interop and examples/qt_tls_client all carry an
     # AF_SANITIZER block. apply_sanitizers()'s link options are PRIVATE and do
     # not propagate out of a static library, so a consumer that did not would
@@ -1503,7 +1497,7 @@ endif()
 # Here, after every optional component and the Tests section: the library links
 # the transports that were built (morph_qt_impl, morph::net), and its tests use
 # Catch2 and morph_test_main. Under Emscripten too: the generic client runs in
-# the browser, over bank's in-memory models.
+# the browser.
 if(MORPH_BUILD_CLIENT)
     add_subdirectory(src/client)
     if(MORPH_BUILD_TESTS)
@@ -1512,23 +1506,15 @@ if(MORPH_BUILD_CLIENT)
 endif()
 
 # ── Examples on server-defined screens (spec 4) ─────────────────────────────
-# The gallery, the screens of the forms and bank examples, and the generic
-# client, all over morph::client. The client is built when a frontend is (Qt
+# The gallery, the forms example's screens, and the generic client,
+# all over morph::client. The client is built when a frontend is (Qt
 # Quick or the terminal).
 if(MORPH_BUILD_EXAMPLES)
     add_subdirectory(examples/gallery)
-    add_subdirectory(examples/lims_gallery)
     add_subdirectory(examples/forms/screens)
-    if(TARGET bank_lib OR TARGET bank_memory_lib)
-        add_subdirectory(examples/bank/screens)
-    endif()
     if(MORPH_BUILD_QT_QUICK OR MORPH_BUILD_TUI)
         add_subdirectory(examples/client)
     endif()
-elseif(TARGET ladder_bank_server)
-    # The bank server serves bank's screens, so it needs them without the generic examples; their tests, which use
-    # the generic app, are built only with them.
-    add_subdirectory(examples/bank/screens)
 endif()
 
 # ── Documentation ───────────────────────────────────────────────────────────

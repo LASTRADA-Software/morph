@@ -21,6 +21,7 @@ and [`expressions.md`](expressions.md); the builders add no meaning of their own
 - [Expression handles](#expression-handles)
 - [Scopes and declarations](#scopes-and-declarations)
 - [Commands](#commands)
+- [Width class](#width-class)
 - [View nodes](#view-nodes)
 - [Registration](#registration)
 - [The catalog](#the-catalog)
@@ -222,7 +223,7 @@ expression of one),
   size, mono, weight}`: an absent `style` writes no key, and `selected`, a condition, is written as given: an item's current
   entry, a push button pressed in. `shape` (`ControlShape::Round`), `size` (`ButtonSize::Small`) and `mono` are
   written only when not the default; `weight` is a DTCG weight name (`"semi-bold"`), written only when not empty.
-- **`textInput`** takes `TextInputOptions{value, label, placeholder, mode, icon, unit, emphasis, prefix, mono, wrap, align,
+- **`textInput`** takes `TextInputOptions{value, label, placeholder, mode, icon, unit, decimals, emphasis, prefix, mono, wrap, align,
   commitOn, onChange, onCommit, onSubmit}`; `prefix` is an expression, and `mono`, `wrap` (`false` writes `wrap: false`)
   and `align` (`Align::Start`, `Center`, `End`; absent writes no key) are written only when given.
 - **`column`, `row` and `grid`** take their children and `ContainerOptions{gap, padding (a column or row; a step, or `padding(vertical, horizontal)`), pageEdge (a column or row), selected (a column or row: a condition), columns, tracks, minColumnWidth (a grid: a literal number of units, the least width of a column), align, justify, wrap, divided}`; an
@@ -233,8 +234,10 @@ expression of one),
   takes the same `wrap`, for a horizontal `axis`, and `divided`, for a vertical one, in its `ForEachOptions`.
 - **`actionBar`** takes its buttons and `ActionBarOptions{align, justify, wrap}`: an absent `align` or `justify` is left out and `wrap` is written only when true. It takes no `gap`: its buttons are the theme's `actions.gap` apart, and so are the rows of a horizontal `forEach` that is a direct child. `wrap` continues the buttons on the next line when they do not fit; the mount refuses it in an overlay's footer.
 - **`table`** takes its rows, its options (`key`, `columns` (each `TableColumn{name, label, width, role, align,
-  valign, cell, sortable, sortBy}`; an absent `align` or `valign` is left out and a present one is written by name,
-  `sortable` only when `true`), `selectionMode` (a
+  valign, cell, sortable, sortBy, wrap, shrink, filterable}`; an absent `align` or `valign` is left out and a present
+  one is written by name, `sortable` and `shrink` only when `true`, `wrap` and `filterable` only when `false`),
+  `showHeader` (written only when `false`), `virtualizeThreshold` and `virtualizeOverscan` (written only when not the
+  defaults, 2000 and 10), `selectionMode` (a
   `Selection`, written as `selectionMode`), `selection` (the selected keys, controlled when given), `onSelectionChange`
   (with `event` the new keys), `sort` (a list of `sortKey`s, controlled when given), `onSortChange` (with `event` the
   new sort), `pageSize` and `page`, `group` (a `TableGroup{by, heading}`: a heading row before each run of rows

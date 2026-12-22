@@ -222,7 +222,6 @@ jobs:
             -DMORPH_BUILD_LOAD_TESTS=ON \
             -DMORPH_BUILD_HMAC_EXAMPLES=ON \
             -DMORPH_BUILD_FUZZERS=${{ matrix.fuzzers }} \
-            -DMORPH_BUILD_BANK_EXAMPLE=ON \
             -DMORPH_REQUIRE_VETTED_HMAC=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache \

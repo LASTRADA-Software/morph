@@ -39,8 +39,11 @@ writing a renderer list model or a server list action against it.
  RowSnapshot (immutable)  ◄── DataSource (owner-affine): columns, snapshot(), change notifications
 ```
 
-Header-only, in the base `morph` target. Nothing here includes a GUI toolkit
-or the reactive runtime.
+In the base `morph` target, `include/morph/table`, with the non-template parts
+compiled from `src/table`. Nothing here includes a GUI toolkit or the reactive
+runtime. The headers of model-backed tables (`description.hpp`,
+`level_cache.hpp`, `view_cache.hpp`, `row_selection.hpp`, `state_store.hpp`)
+are specified in [table.md](table.md#api-surface).
 
 | Header | Holds |
 |---|---|
@@ -75,14 +78,16 @@ implements `RowPatcher`, replacing a row by key. `RowsSource<Row>` (in
 run, not per cell, and stops cleanly between ranges.
 
 A `Cell` is `monostate` (empty), `int64`, `Rational`, `double`, `string`,
-`bool` or `QuantityCell` (`amount` in its own unit and the `toCanonical`
-factor). A string in a non-text column is parsed for the column's kind.
+`bool`, `QuantityCell` (`amount` in its own unit and the `toCanonical`
+factor), `Unloaded` ([table.md](table.md#the-unloaded-cell)) or `Measure`
+([table.md](table.md#values-with-units)). A string in a non-text column is
+parsed for the column's kind.
 
 ## Keys and ordering
 
 Each column a sort or filter uses gets a `KeyColumn`, built once per snapshot
 and shared immutably between jobs: one typed array and a `CellState` (`Valid`,
-`Empty`, `Invalid`) per row.
+`Empty`, `Invalid`, `Unloaded`) per row.
 
 | Kind | Key | Read from |
 |---|---|---|
@@ -93,6 +98,7 @@ and shared immutably between jobs: one typed array and a `CellState` (`Valid`,
 | `Bool` | 0 / 1 | `bool`, `0`/`1`, `"true"`/`"false"` |
 | `Text` | collation key, fold, raw text: [the parts asked for](#key-parts) | any cell's display text |
 | `Custom` | the cell, or the display text's collation key | through the named comparator, or by text when the name is unknown |
+| `Measure` | the dimension's place, then the amount in its base unit | `Measure`, through `Services::units` ([table.md](table.md#order-of-values-with-units)) |
 
 <a id="key-parts"></a>**Parts of a text column.** A text column can keep three strings a row, and
 `KeyColumn::parts` says which it has. A reader names what it reads (`KeyParts`), and only that is built:
@@ -128,7 +134,7 @@ that one:
 Normative ordering rules (`compareKeys`, `RowOrder`):
 
 - Empty and invalid cells sort **after** valid ones in either direction; among
-  themselves they tie.
+  themselves they tie. Unloaded cells sort after both, and tie among themselves.
 - Each key of a chain has its own direction.
 - Ties break by source row, so `RowOrder` is a strict total order and every
   sort is stable.
@@ -142,14 +148,15 @@ or a stop request and resumes from the same place.
 ## Filters
 
 `FilterSpec` is data, glaze-readable in this shape:
-`{ "columns": { id: { "combine", "include", "exclude" } }, "groups": [ { "columns", "combine", "include" } ] }`.
+`{ "columns": { id: { "combine", "include", "exclude" } }, "groups": [ { "group" | "columns", "mode", "match", "combine", "include", "exclude" } ] }`.
 A `FilterEntry` sets exactly one operator.
 
 | Kind | Operators |
 |---|---|
 | `Text` | `eq`, `ne`, `contains`, `startsWith`, `endsWith` |
-| `Integer`, `Key`, `Decimal`, `Quantity`, `Number`, `Date`, `DateTime` | `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `between` (inclusive) |
+| `Integer`, `Key`, `Decimal`, `Quantity`, `Number`, `Date`, `DateTime`, `Measure` | `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `between` (inclusive) |
 | `Bool` | `eq`, `ne` |
+| every kind that has `eq` | `oneOf` |
 | every kind | `isEmpty`, `notEmpty` |
 
 Semantics, normative:
@@ -163,7 +170,9 @@ Semantics, normative:
   columns compare against exact decimals.
 - Text operators compare the collator's `fold` of both sides; an entry with
   `caseSensitive` compares the raw text. `%` and `_` are ordinary characters.
-- A group matches a row when its entries match on any of its columns. An entry
+- A group that sets only `columns`, `combine` and `include` matches a row when
+  its entries match on any of its columns; `mode`, `match` and `exclude` are
+  specified in [table.md](table.md#column-groups). An entry
   that a group column cannot evaluate (operator undefined for the kind, or a
   value that does not parse) does not apply to that column; it is an error only
   when it applies to none.
@@ -336,11 +345,15 @@ nothing.
 - `TableQuery { sort, filters, page }`, `PageRequest { offset = 0, limit = 200 }`,
   `Page<Row> { rows, total, offset }` — glaze-readable under those member
   names. A sort key is `{ "column", "dir" }` with `dir` `"asc"` or `"desc"`;
-  `total` is optional.
+  `total` is optional. Both structs have further members, specified in table.md:
+  the query's `columns`, `keys`, `distinct`, `retry` and `retain`
+  ([Data levels](table.md#data-levels)), and what a page says of unloaded,
+  undecided and retained rows ([Partial pages](table.md#partial-pages)).
 - `validate(query, columns, limits, mayRead)` applies `QueryLimits`:
   `page.limit` is clamped to `maxLimit` (1,000); a negative limit, an offset
   outside `[0, maxOffset]`, too many sort keys, filtered columns, entries,
-  groups or group columns, or a value longer than `maxTextLength`, is
+  groups, group columns, named columns, keys, retained keys or `oneOf` members,
+  or a value longer than `maxTextLength`, is
   `LimitExceeded`; a column that is not one of the row's is `UnknownColumn`;
   one `mayRead` refuses is `ColumnNotReadable`. A hidden column is not a
   security control, so the check is here.
@@ -443,8 +456,9 @@ with. `Table.<id>.describe` runs it over the schemas the server serves
   `TableQuery::schemaMarker()` is `"x-table"`: a client recognises a list
   action that takes a table query from its schema.
 - `morph::views::detail::deriveColumns` emits each column's `kind` in the
-  `ColumnKind` names, plus `title`, `x-unitAlternatives`, `x-comparator` and
-  `enum`, and skips `x-hidden` members. A `std::optional` member, which
+  `ColumnKind` names, plus `title`, `x-unitAlternatives`, `x-comparator`,
+  `x-level`, `x-column-group` and `enum`, and skips `x-hidden` members. A
+  `std::optional` member, which
   glaze writes as `anyOf` its type and `null`, derives from its type's
   alternative
   ([../forms/views.md](../forms/views.md#column-derivation)).

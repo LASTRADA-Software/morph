@@ -81,7 +81,7 @@ struct RunOrigin {
 /// a process happens to hold.
 ///
 /// @warning Populate this only from data the server actually returned (e.g. an
-/// action's `Result`, such as the bank example's `AuthResult`), never from a
+/// action's `Result`, such as a login's), never from a
 /// client-side guess — the server remains the sole authority for what a
 /// principal may do; this is a read-only cache of what it last told the
 /// client, not a second, independently-decided permission set. Roles can

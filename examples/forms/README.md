@@ -83,9 +83,8 @@ ok:  {"num":5301,"den":2,"dp":3}          # 2650.5 kg/m³, exact
 ```
 
 Error paths are part of the demo: submit `RecordMeasurement {"sampleId":7}`
-(required `density` missing) and the model rejects it with the same
-`validate()` predicate the GUI gates on — the dispatcher itself does not run
-validators, so models guard their own preconditions.
+(required `density` missing) and the dispatcher rejects it before the model
+runs, with the same `validate()` predicate the GUI gates on.
 
 ## 3. Server-defined screens
 

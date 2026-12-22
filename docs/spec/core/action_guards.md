@@ -124,7 +124,7 @@ so the guard needs no call of its own there.
 1. decode (server paths only);
 2. `forms::reconcileDeclaredPrecision` and `forms::enforceQuantityBounds`
    (server paths only — the in-process path decodes no JSON);
-3. `forms::recomputeAll`;
+3. `forms::clearDerived`, then `forms::recomputeAll`;
 4. `ActionValidator<Action>::ready`, throwing `ValidationError`;
 5. **the guard's `check`**;
 6. `Model::execute` (for a `Task` handler, creating the Task; the guard runs
