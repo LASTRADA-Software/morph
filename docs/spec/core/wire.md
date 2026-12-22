@@ -93,7 +93,7 @@ relevant fields. Callers never set `kind` manually.
 | `makeInstances(typeId)` | `"instances"` | Model type id whose live shared primary keys are wanted. |
 | `makeSchemas(typeId)` | `"schemas"` | Model type id whose action descriptions are wanted. See [Serving action schemas](#serving-action-schemas). |
 | `makeDeregister(modelId)` | `"deregister"` | Instance id to destroy. |
-| `makeHello(protocolVersion = kProtocolVersion)` | `"hello"` | Protocol version the sender speaks. See [Protocol version negotiation](#protocol-version-negotiation). |
+| `makeHello(protocolVersion = kProtocolVersion, capabilities = {})` | `"hello"` | Protocol version the sender speaks, and the capabilities it offers as a `HelloOffer` in `body`. See [Protocol version negotiation](#protocol-version-negotiation). |
 | `makeCancel(targetCallId)` | `"cancel"` | `callId` of the `execute` to stop, stored in `cancelCallId`. The caller assigns the cancel's own `callId` and `session`. See [Cancelling a call](#cancelling-a-call). |
 | `makeOk(callId = 0, body = {}, modelId = 0)` | `"ok"` | Correlation id, serialized result (stored in the `body` field), optional model id (for register-replies). |
 | `makeErr(message, callId = 0)` | `"err"` | Error message, optional correlation id. |
@@ -443,7 +443,7 @@ A dedicated `kind` negotiates the protocol version once, before any
 
 | `kind` | Direction | Fields used | Reply |
 |---|---|---|---|
-| `"hello"` | request | `protocolVersion` (the sender's version, from `makeHello()`) | `"ok"` with `body` = the server's `ProtocolRange` (`{min, max}`), or `"err"` |
+| `"hello"` | request | `protocolVersion` (the sender's version, from `makeHello()`); `body` = a `HelloOffer` (`{capabilities}`) listing what the client offers, or empty for nothing | `"ok"` with `body` = the server's `ProtocolRange` (`{min, max, capabilities}`), or `"err"` |
 
 `ServerConfig::minProtocolVersion`/`maxProtocolVersion`, given to the
 `RemoteServer` constructor, set the inclusive range a server advertises; it defaults to `{kProtocolVersion, kProtocolVersion}`
@@ -565,25 +565,43 @@ the body as well, then the body's text before the closing brace.
 
 ### Selecting the form per connection
 
-**Decision needed — per-connection selection.** Recommended:
-
 - `encode` takes the form as an input, `encode(env, BodyForm)`, where
   `BodyForm` is a closed `enum class` of `Escaped` and `Raw`, dispatched by a
-  `switch` with no `default`. `encode(env)` keeps meaning `Escaped`.
-- A client lists `rawBody` in its `"hello"` request; a server that supports it
-  lists `rawBody` in its reply. Each side writes the raw form to a connection
-  only after that exchange named it on both sides; until then, and on a
-  connection that never exchanged `"hello"`, both write `Escaped`.
-- `RemoteServer` keeps the form per connection, beside the connection's other
-  negotiated state, and ends it with the connection. A reconnect starts
-  `Escaped` again until its own `"hello"` reply.
-- An event fanned out to many connections is encoded once per form in use
-  among its recipients, so at most twice, never once per recipient.
+  `switch` that lists both. `encode(env)` means `Escaped`.
+- A client lists `rawBody` (`kCapabilityRawBody`) in its `"hello"` request,
+  as a `HelloOffer` in `body` (`makeHello(version, capabilities)`); a server
+  that supports it lists `rawBody` in its reply's `ProtocolRange`. Each side
+  writes the raw form to a connection only after that exchange named it on
+  both sides; until then, and on a connection that never exchanged `"hello"`,
+  both write `Escaped`. A server that predates the offer ignores the request's
+  body and never lists `rawBody`, so neither side writes raw to it.
+- `RemoteServer` keeps the form per connection (`settleBodyForm`), beside the
+  connection's other negotiated state, and ends it with the connection
+  (`closeConnection`). A reconnect is a new connection, so it starts
+  `Escaped` until its own `"hello"`. A later `"hello"` on the same connection
+  settles the form again: one without the offer returns it to `Escaped`. An
+  unscoped message (`ConnectionId` `0`) keeps no form and is always answered
+  escaped. `ServerConfig::rawBody` `false` leaves `rawBody` out of the reply,
+  so every connection stays `Escaped`.
+- The `"hello"` reply itself is written escaped; the form applies to what the
+  server writes after it.
+- An `execute`'s reply is written in the form its connection had when the
+  call was **admitted**, read on the server strand. A call admitted before the
+  `"hello"` replies escaped even when it finishes after the switch. Replies
+  that carry no body, or one only the server builds (`register`, `err`,
+  `schemas`, `instances`, a watch reply, an envelope service's reply), are
+  written escaped.
+- A `changes` event fanned out to many connections is encoded once per form
+  in use among the recipients sent the same topics, so at most twice, never
+  once per recipient (`detail::SharedChanges::events`). A `resync` event is
+  written escaped.
 
-*Cost:* a new public overload of `encode`, per-connection state on the server,
-and up to two encodes per event. *State and interleaving:* a message written
-before the switch arrives escaped after it; the decoder reads both forms, so
-no message is misread across the switch in either direction.
+*State and interleaving:* a message written before the switch arrives escaped
+after it; the decoder reads both forms, so no message is misread across the
+switch in either direction. Tested by `tests/test_remote_raw_body.cpp` (each
+rule above by name, the reconnect and the call admitted before the `"hello"`
+among them) and `changes_event_takes_each_recipients_body_form` in
+`tests/test_push_watch.cpp`.
 
 ### Empty bodies
 
@@ -1159,7 +1177,7 @@ client.
 | `makeInstances` | `Envelope makeInstances(std::string typeId)` |
 | `makeSchemas` | `Envelope makeSchemas(std::string typeId)` |
 | `makeDeregister` | `Envelope makeDeregister(uint64_t modelId)` |
-| `makeHello` | `Envelope makeHello(uint32_t protocolVersion = kProtocolVersion)` |
+| `makeHello` | `Envelope makeHello(uint32_t protocolVersion = kProtocolVersion, std::vector<std::string> capabilities = {})` |
 | `makeCancel` | `Envelope makeCancel(uint64_t targetCallId)` |
 | `makeEvent` | `Envelope makeEvent(std::string_view topic, std::string payloadJson)` |
 | `readWatchBody` | `std::expected<WatchBody, std::string> readWatchBody(std::string_view)` |
@@ -1179,6 +1197,9 @@ client.
 | `interpretHelloReply` | `ProtocolNegotiationResult interpretHelloReply(const Envelope& reply)` | Throws `std::runtime_error` if `reply` is an `"err"` other than `"unknown envelope kind: hello"`. |
 | `helloAdvertises` | `bool helloAdvertises(const Envelope& reply, std::string_view capability)` | `true` only for an `"ok"` whose `ProtocolRange` lists `capability`; never throws on a body it cannot read. |
 | `kCapabilityCancel` | `std::string_view` = `"cancel"` | The capability a server lists when it honours `"cancel"`. |
+| `kCapabilityRawBody` | `std::string_view` = `"rawBody"` | The capability both sides list to write bodies raw; see [Raw JSON bodies](#raw-json-bodies). |
+| `HelloOffer` | `struct { std::vector<std::string> capabilities; }` | The `body` of a `"hello"` request: what the client offers. |
+| `helloOffers` | `bool helloOffers(const Envelope& hello, std::string_view capability)` | `true` only when the request's `HelloOffer` names `capability`; never throws on a body it cannot read. |
 
 ### Serialization
 

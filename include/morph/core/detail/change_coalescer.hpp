@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -32,7 +33,8 @@ namespace morph::backend::detail {
 inline constexpr std::size_t kCoalesceKeyLimit = 256;
 
 /// @brief One fan-out's body for every recipient sent the same topics, merged
-///        once, and the `changes` event that carries it, encoded once.
+///        once, and the `changes` event that carries it, encoded once per
+///        body form in use among its recipients.
 ///
 /// Its body is what `ChangeCoalescer::take` returns after the same topics are
 /// queued on an empty queue, so a connection whose queue holds only this
@@ -43,8 +45,10 @@ struct SharedChanges {
     ::morph::wire::ChangesBody body;
     /// @brief `ChangeCoalescer::keyCount()` of a queue holding only `body`.
     std::size_t keyCount{0};
-    /// @brief The encoded event, filled by the first recipient whose queue is sent.
-    std::optional<std::string> event;
+    /// @brief The encoded event in each body form, indexed by `wire::BodyForm`:
+    ///        each filled by the first recipient taking that form whose queue
+    ///        is sent, so a fan-out is encoded at most once per form.
+    std::array<std::optional<std::string>, 2> events;
 };
 
 /// @brief The changes queued for one connection, merged into the body of its

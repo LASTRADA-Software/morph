@@ -820,6 +820,7 @@ changes it.
 | `tableWork` | null (the worker pool) | Where a table's reply is built ([table.md, "A model's tables"](../table/table.md#a-models-tables)): a `Table.<id>` action runs its table's function on the model's strand and pins the source's snapshot there, then sorts, filters and pages on this executor, and resumes on the strand with the page. The server installs a `table::TableRuntimeScope` naming it around every dispatch, beside the session's. |
 | `errorText` | null (the default text) | `std::function<std::string(std::exception const&, std::string_view reference)>`: the text of the `err` reply for an exception the framework did not raise itself. See [What an `err` reply's text holds](#what-an-err-replys-text-holds). |
 | `views` | `maxBytes` 64 MiB, no `onCompute` | `table::ViewCacheOptions`: the bound of the server's one view cache across its tables, and a hook called on the thread that computes a view. |
+| `rawBody` | `true` | Whether the `hello` reply offers `rawBody`, so the server writes bodies raw to a connection whose `hello` offered it too. `false` writes every message escaped. The server reads both forms either way. See [wire.md, "Raw JSON bodies"](wire.md#raw-json-bodies). |
 
 ```cpp
 using LogProvider = std::function<std::shared_ptr<morph::journal::IActionLog>(
@@ -2745,6 +2746,7 @@ server: each call is a loop task, so the loop serialises them.
 | `tableWork` | `std::shared_ptr<morph::exec::IExecutor>`, default null (the server's worker pool): where a `Table.<id>` reply is built, off the model's strand. |
 | `views` | `morph::table::ViewCacheOptions`, default `maxBytes` 64 MiB and no `onCompute`: the bound of the server's one view cache across its tables, and a hook called on the thread that computes a view. |
 | `errorText` | `std::function<std::string(std::exception const&, std::string_view)>`, default null: the `err` text for an exception the framework did not raise itself, given the reference it was logged under. See [What an `err` reply's text holds](#what-an-err-replys-text-holds). |
+| `rawBody` | `bool`, default `true`: offer `rawBody` in the `hello` reply and write the raw body form to a connection that offered it too. |
 
 ### `SimulatedRemoteBackend`
 
