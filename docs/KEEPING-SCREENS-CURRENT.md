@@ -166,6 +166,27 @@ BRIDGE_REGISTER_CHANGES_AT(lims::ProcurementModel, lims::NextRequisitionDeadline
   refused with the other registry problems.
 - In a local-mode client there is no server, so nothing is told at the instant: use `refreshEvery` there.
 
+### Facts that end with an instance
+
+A claim an instance holds on shared rows (an edit lease, a reservation) ends when the instance does, and the instance
+ends outside any action: its connection closes, its screen unmounts. Release the claim in an action the server runs
+then, so its effects are told like any action's:
+
+```cpp
+BRIDGE_DECLARE_ACTION(lims::InvoiceEditModel, lims::ReleaseInvoice, "ReleaseInvoice")
+BRIDGE_REGISTER_EFFECTS(lims::ReleaseInvoice, ::morph::effects::changes<lims::InvoiceLeaseView>)
+BRIDGE_REGISTER_RECLAIM(lims::InvoiceEditModel, lims::ReleaseInvoice)
+```
+
+- When the server destroys an instance of the model because its last reference went, it runs the action on it first,
+  with no fields, under the principal the instance was registered for, after any action still in flight there.
+- The action must declare effects; one that declares none, or only `none`, is refused with the other registry
+  problems. A failure is logged and the instance goes anyway.
+- A destructor is not an action, and a release there is told to nobody. On a server the reclaim action runs before the
+  instance is destroyed, so a destructor that releases only what is still held finds nothing; keep one only for a
+  `LocalBackend`, which runs no reclaim action. The rules are in
+  [`spec/core/shared_instances.md`](spec/core/shared_instances.md), "Reclaim actions".
+
 ## Records
 
 ```cpp

@@ -2038,6 +2038,15 @@ for every action, which records its result holds.
   Resolution refuses, with the other problems, a reporter that is no registered action, one
   that also declares effects (it reads, and the server runs it unprompted), and one naming a
   record that is not registered. `Resolved::changeTimes` lists the reporters and `effects::changeTimesOf()` reads them.
+- **Reclaim actions.** `BRIDGE_REGISTER_RECLAIM(Model, A)` registers action `A` as what an
+  instance of `Model` runs when `RemoteServer` destroys it because its last reference went. The
+  registrar stores `{actionId, modelId, std::type_index of Model}` in
+  `detail::mutableReclaimsRegistry()`, lazily matched like the effects, and compiles out under
+  `MORPH_CLIENT_ONLY`. `A` must be default-constructible and executed by `Model`, checked at
+  compile time. Resolution refuses a reclaim action that is no registered action, one that
+  declares no effects or only `none`, and a model with two different ones; `Resolved::reclaimOf`
+  finds a model's by its type. What the server does with it is in
+  [shared_instances.md](shared_instances.md), "Reclaim actions".
 - **Idempotent per action.** Each action id keeps its distinct declarations;
   one equal to a stored one, in any order, is not added again. Two distinct
   declarations are a conflict, recorded rather than thrown so the registrar

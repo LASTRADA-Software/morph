@@ -186,6 +186,11 @@ std::vector<DeclaredChangeTime>& mutableChangeTimesRegistry() {
     return entries;
 }
 
+std::vector<ReclaimSource>& mutableReclaimsRegistry() {
+    static std::vector<ReclaimSource> entries;
+    return entries;
+}
+
 AddedEffectsMap& mutableAddedEffectsRegistry() {
     static AddedEffectsMap entries;
     return entries;
@@ -203,7 +208,8 @@ Resolved const& resolved() {
         try {
             state.value.emplace(resolve(record::detail::recordRegistry(), model::detail::actionResultSlots(),
                                         mutableEffectsRegistry(), model::detail::actionResultConflicts(),
-                                        mutableAddedEffectsRegistry(), mutableChangeTimesRegistry()));
+                                        mutableAddedEffectsRegistry(), mutableChangeTimesRegistry(),
+                                        mutableReclaimsRegistry()));
         } catch (model::EffectsRegistrationError const& error) {
             state.error.emplace(error);
         }

@@ -2299,8 +2299,130 @@ private:
     /// last attachment goes away, so one client's `deregister` or dropped
     /// connection never tears an instance out from under another client still
     /// using it.
+    ///
+    /// The release that destroys an instance whose model registered a reclaim action (`BRIDGE_REGISTER_RECLAIM`)
+    /// hands the instance to `reclaim`, which runs that action on it before it goes.
     /// @param mid Instance to release.
-    void releaseInstance(::morph::exec::detail::ModelId mid) { (void)_instances.release(mid); }
+    void releaseInstance(::morph::exec::detail::ModelId mid) {
+        auto const* inst = _instances.find(mid);
+        if (inst == nullptr) {
+            return;
+        }
+        std::shared_ptr<::morph::model::detail::IModelHolder> holder = inst->holder;
+        std::string owner = inst->owner;
+        std::optional<detail::DirectoryKey> sharedKey = inst->sharedKey;
+        if (_instances.release(mid) == detail::InstanceDirectory::Release::destroyed) {
+            reclaim(mid, std::move(holder), std::move(owner), std::move(sharedKey));
+        }
+    }
+
+    /// @brief Runs the reclaim action of a destroyed instance's model on it, then lets the instance go. On the
+    ///        server strand.
+    ///
+    /// Without a reclaim action the instance goes here, as the directory's release left it. With one, the action is
+    /// posted to the instance's strand and enters its action gate behind any action still running there, under the
+    /// principal the instance was registered for, with the origin `reclaim`. Its declared effects are fanned out with
+    /// no caller, as an execute's are. A failure is logged; the instance goes either way, on its strand, once the
+    /// action is done. The directory no longer holds the instance, so nothing new reaches it meanwhile.
+    /// @param mid       The destroyed instance's id.
+    /// @param holder    The instance; the last reference to it.
+    /// @param owner     The principal the instance was registered for; empty for a shared instance.
+    /// @param sharedKey The key it was filed under; empty for a private instance.
+    void reclaim(::morph::exec::detail::ModelId mid, std::shared_ptr<::morph::model::detail::IModelHolder> holder,
+                 std::string owner, std::optional<detail::DirectoryKey> sharedKey) {
+        ::morph::effects::ReclaimSource const* source = nullptr;
+        try {
+            source = ::morph::effects::detail::resolved().reclaimOf(holder->type());
+        } catch (const std::exception& exc) {
+            ::morph::log::logError("[reclaim] the reclaim actions are not readable: {}", exc.what());
+        }
+        if (source == nullptr) {
+            return;
+        }
+        if (_dispatcher.dispatchesAsync(source->model, source->action)) {
+            ::morph::log::logError("[reclaim] {} is a Task handler and does not run on reclaim; {} goes without it",
+                                   source->action, source->model);
+            return;
+        }
+        // A server no one holds any more is being torn down, and its instances go with it.
+        std::shared_ptr<RemoteServer> self = weak_from_this().lock();
+        if (self == nullptr) {
+            return;
+        }
+        auto run = std::make_shared<ReclaimRun>(ReclaimRun{.self = std::move(self),
+                                                           .holder = std::move(holder),
+                                                           .source = *source,
+                                                           .owner = std::move(owner),
+                                                           .sharedKey = std::move(sharedKey),
+                                                           .mid = mid});
+        _strands->post(mid, [run] {
+            auto& gate = run->holder->actionGate();
+            if (gate.tryEnter()) {
+                runReclaim(run);
+                return;
+            }
+            gate.enter([run] { runReclaim(run); });
+        });
+    }
+
+    /// Everything a reclaim carries from the server strand to the instance's strand.
+    struct ReclaimRun {
+        std::shared_ptr<RemoteServer> self;
+        /// The instance, until the reclaim lets it go.
+        std::shared_ptr<::morph::model::detail::IModelHolder> holder;
+        ::morph::effects::ReclaimSource source;
+        std::string owner;
+        std::optional<detail::DirectoryKey> sharedKey;
+        ::morph::exec::detail::ModelId mid{};
+    };
+
+    /// Runs a reclaim action once it holds the instance's action gate, announces what it changed, leaves the gate,
+    /// and lets the instance go in a task of its own on the same strand. On the instance's strand.
+    ///
+    /// The instance goes in a later task, not here: this may be running inside the gate's own queue, which belongs
+    /// to the instance.
+    static void runReclaim(const std::shared_ptr<ReclaimRun>& run) {
+        MORPH_ZONE("RemoteServer::reclaim");
+        std::string result;
+        bool succeeded = false;
+        try {
+            ::morph::session::Context context;
+            context.principal = run->owner;
+            ::morph::session::RunOrigin const origin{.kind = "reclaim", .text = {}};
+            ::morph::session::detail::ScopedContext const scoped{context};
+            ::morph::session::detail::ScopedOrigin const originScope{&origin};
+            ::morph::table::TableRuntimeScope const tableScope{run->self->_tableRuntime};
+            result = run->self->_dispatcher.dispatch(run->source.model, run->source.action, *run->holder, "{}");
+            succeeded = true;
+        } catch (const std::exception& exc) {
+            ::morph::log::logError("[reclaim] {} on a reclaimed {} failed: {}", run->source.action, run->source.model,
+                                   exc.what());
+        } catch (...) {
+            ::morph::log::logError("[reclaim] {} on a reclaimed {} failed: unknown exception", run->source.action,
+                                   run->source.model);
+        }
+        if (succeeded) {
+            try {
+                auto changes = ::morph::effects::detail::deriveChangesWith(
+                    ::morph::effects::detail::resolved(), run->source.action, result, [&run] {
+                        return ::morph::effects::InstanceChange{
+                            .modelType = run->source.model,
+                            .instance = run->mid.v,
+                            .primary = run->sharedKey ? run->sharedKey->second : std::string{}};
+                    });
+                if (!changes.empty()) {
+                    run->self->_strand.postTask(
+                        [self = run->self, changes = std::move(changes), principal = run->owner]() mutable {
+                            self->fanOut(std::move(changes), 0, principal);
+                        });
+                }
+            } catch (const std::exception& exc) {
+                ::morph::log::logError("[reclaim] changes of {} not derived: {}", run->source.action, exc.what());
+            }
+        }
+        run->holder->actionGate().leave();
+        run->self->_strands->post(run->mid, [gone = std::move(run->holder)] {});
+    }
 
     /// @brief Drops one of @p cid's references to @p mid and releases the
     ///        instance by that one reference. On the server strand.

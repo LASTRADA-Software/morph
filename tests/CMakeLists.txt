@@ -208,6 +208,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_remote_extra.cpp
     test_remote_server_strand.cpp
     test_remote_connection_scope.cpp
+    test_remote_reclaim.cpp
     test_remote_cancel.cpp
     test_remote_step_interleaving.cpp
     test_remote_execute_ordering.cpp

@@ -15,6 +15,7 @@
 - [Ownership and authorization](#ownership-and-authorization)
 - [Watching a keyed instance](#watching-a-keyed-instance)
 - [Lifetime: an attachment is a reference](#lifetime-an-attachment-is-a-reference)
+- [Reclaim actions](#reclaim-actions)
 - [API reference](#api-reference)
 - [Design decisions](#design-decisions)
 - [Failure modes](#failure-modes)
@@ -493,6 +494,83 @@ destroyed at once, even if another client is about to re-attach.
 `LimitPolicy::maxLiveModels` counts instances, not attachments, so sharing
 strictly reduces pressure on it.
 
+## Reclaim actions
+
+An instance can hold a claim on rows other instances and other principals see:
+an edit lease on a record, a reservation of stock. The claim is the instance's
+own state, so it ends when the instance does, and the instance ends outside any
+action: a connection closes, a screen deregisters its handler. A destructor can
+delete the claim's rows, but a destructor is not an action, declares no effects,
+and its release reaches no watcher; it also runs on whatever thread drops the
+last reference, which is the server strand when a connection closes with
+nothing in flight. `BRIDGE_REGISTER_RECLAIM(M, A)` makes the end of an
+instance an action:
+
+```cpp
+BRIDGE_DECLARE_ACTION(lims::InvoiceEditModel, lims::ReleaseInvoice, "ReleaseInvoice")
+BRIDGE_REGISTER_EFFECTS(lims::ReleaseInvoice, ::morph::effects::changes<lims::InvoiceLeaseView>)
+BRIDGE_REGISTER_RECLAIM(lims::InvoiceEditModel, lims::ReleaseInvoice)
+```
+
+The rules, each tested in `tests/test_remote_reclaim.cpp`:
+
+- **When it runs.** `RemoteServer` must run the reclaim action of `M` on an
+  instance exactly when a release destroys that instance: the release by
+  `closeConnection`, by `deregister`, or by an attach undone because its
+  connection closed, whichever drops the last reference.
+  A release that leaves the instance alive (a shared instance another
+  connection still holds) never runs it. A model with no reclaim action is
+  destroyed where the release happens.
+- **How it runs.** The action is dispatched as `A{}` (the body `{}`), through
+  the same dispatcher an `execute` uses, on the instance's strand, through its
+  action gate: an action in flight on the instance when it is reclaimed always
+  finishes first. It runs under the principal the instance was registered for
+  (`session::current()->principal`; empty for a shared instance, which has no
+  owner) and with the origin `reclaim` (`session::currentOrigin()->kind`), so
+  the model and its journal can tell it from a client's call of the same action.
+- **What it announces.** On success the action's declared effects are derived
+  from its result and fanned out exactly as an execute's are, with no caller
+  connection: every connection watching a changed record is told, once per
+  reclaim. An `updates<R>` effect announces only the rows the result holds, so
+  a reclaim that releases nothing can announce nothing.
+- **Failure.** A reclaim action that throws is logged (`[reclaim] ...`),
+  announces nothing, and the instance is destroyed anyway. Nobody is waiting
+  for it: there is no reply and no retry. The claim then lasts until it lapses
+  by its own rule (a lease's expiry, which `BRIDGE_REGISTER_CHANGES_AT`
+  announces).
+- **Lifetime.** The directory forgets the instance at the release, so no new
+  request reaches it: an `execute` against its id is answered
+  `model not found` while the reclaim is still queued. The instance itself is
+  destroyed on its strand, in a task of its own after the reclaim action.
+  The server keeps itself alive until that task has run.
+- **Validation (closed set).** On the first read of the effects registry, a
+  reclaim action that is not a registered action, one that declares no effects
+  or only `none` (it would release in silence, which a destructor already
+  does), and a model that registers two different reclaim actions are each
+  refused with `EffectsRegistrationError`. The same registration repeated is
+  one registration. The action must be default-constructible and one `M`
+  executes, which the macro checks at compile time.
+- **Key scope.** One reclaim action per model type. The registration is
+  process-wide, like every action registration; two models may name actions
+  with the same reclaim shape, each its own.
+
+What it does not do:
+
+- **A Task handler is not run.** The reclaim has no caller to resume and no
+  timeout to stop it, so a reclaim action whose handler is a Task is logged and
+  skipped, and the instance goes without it.
+- **Not on `LocalBackend`.** A local backend has no watchers to tell, and its
+  `deregisterModel` destroys the instance where it is called. A model that
+  must release a claim there too does it in its destructor, which on a
+  server runs after the reclaim action and finds nothing left to release.
+- **Not at server teardown.** Instances still live when the `RemoteServer` is
+  destroyed go with it; no reclaim action runs.
+- **No timeout and no in-flight slot.** A reclaim is not counted against
+  `LimitPolicy::maxInFlightExecutes` and is not ended by `executeTimeout`.
+- **The claim's identity is the model's.** The framework does not issue a
+  token per instance; an instance names its claim with state of its own, which
+  is still there when its reclaim action runs.
+
 ## API reference
 
 | Symbol | Signature | Meaning |
@@ -507,6 +585,7 @@ strictly reduces pressure on it.
 | `handler.attach(key)` | `void` | Attaches (or re-points) without executing an action. Never throws or waits; a refused attach, an empty key included, is logged — see [Register-or-attach and attach go through the bind rule](#register-or-attach-and-attach-go-through-the-bind-rule). |
 | `handler.primary()` | `std::optional<PrimaryKey>` | The handler's current primary; empty if unattached. |
 | `handler.instances()` | `Completion<std::vector<PrimaryKey>>` | Snapshot of live shared keys for this model type. |
+| `BRIDGE_REGISTER_RECLAIM(M, A)` | macro | Registers `A` as the action an instance of `M` runs when the server destroys it — see [Reclaim actions](#reclaim-actions). Once per model. |
 | `handler.execute(keyedAction)` | `Completion<R>` | The same signature and contract as an unkeyed `execute`. Its **attach** step (payload-keyed), and the **bind** and **promote** steps of the result-keyed path, go through `IBackend::bindModel` / `promoteModel`, so none blocks on a round trip. See [Register-or-attach and attach go through the bind rule](#register-or-attach-and-attach-go-through-the-bind-rule). |
 | `IBackend::bindModel` | `Completion<ModelId>` | The one non-blocking acquire verb; its `BindRequest`'s shape selects private / register-or-attach / re-point. The default implementation has no directory: it binds a private instance for every shape through `registerModelWithContext`, releases a non-zero `current` once the replacement is acquired, and settles before returning. |
 | `IBackend::promoteModel` | `Completion<ModelId>` | Files a live, anonymous instance under a key. The default calls `assignPrimary` and settles before returning. |

@@ -15,12 +15,14 @@
 #include <glaze/glaze.hpp>
 #include <latch>
 #include <map>
+#include <morph/core/effects.hpp>
 #include <morph/session/session_auth.hpp>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -116,6 +118,14 @@ TEST_CASE("reservation: a bench that goes away releases its reservation", "[lims
         CHECK(holderOf(101) == "alice");
     }
     CHECK(holderOf(101).empty());
+}
+
+// Mutation: drop BRIDGE_REGISTER_RECLAIM from the model's header (the server destroys a bench without releasing it by
+// an action).
+TEST_CASE("reservation: a bench the server reclaims runs ReleaseReservation", "[lims][inventory][reservation]") {
+    auto const* reclaim = morph::effects::detail::resolved().reclaimOf(typeid(lims::ReservationModel));
+    REQUIRE(reclaim != nullptr);
+    CHECK(reclaim->action == "ReleaseReservation");
 }
 
 // Two benches at once give one reservation and one refusal naming its holder, never a raw SQL error.
@@ -718,8 +728,8 @@ TEST_CASE("reservation: a reservation for two analyses shrinks with each capture
     CHECK(stock.at("L-LATE").first == milli(950));
 }
 
-// Hypothesis 3. Mutation: remove the release from ~ReservationModel (bob's reservation is refused until the hour
-// passes).
+// Hypothesis 3. Mutation: drop BRIDGE_REGISTER_RECLAIM from the model's header (bob hears nothing, and his reservation
+// is refused until the hour passes).
 TEST_CASE("Hypothesis 3: a reservation lapses when its holder's connection closes",
           "[lims][inventory][reservation][h3]") {
     DbFixture fixture;
@@ -741,11 +751,13 @@ TEST_CASE("Hypothesis 3: a reservation lapses when its holder's connection close
     auto const heardBefore = bob->changes().size();
 
     alice->close();
-    // What bob's connection is told of the lapse itself, before bob acts: the lapse runs no action, so the expected
-    // outcome is nothing. If this CHECK_FALSE fails, the lapse was told: record what carried it in decision 47.
-    bool const toldOfLapse = ServerConnection::eventually([&] { return bob->changes().size() > heardBefore; },
-                                                          std::chrono::milliseconds{1000});
-    CHECK_FALSE(toldOfLapse);
+    // The server reclaims alice's bench by running ReleaseReservation on it, whose effects bob's connection hears
+    // before bob acts.
+    bool const toldOfLapse = ServerConnection::eventually([&] {
+        return bob->changes().size() > heardBefore && bob->heardOf("Inventory_Reservation") &&
+               bob->heardOf("Inventory_Lot");
+    });
+    CHECK(toldOfLapse);
 
     bool const lapsed = ServerConnection::eventually([&] {
         return bob->execute(bobBench, "ReservationModel", "ReserveForSample", bobAction, as("bob")).kind == "ok";

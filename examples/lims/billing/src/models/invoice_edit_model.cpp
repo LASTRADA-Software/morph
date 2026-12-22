@@ -144,8 +144,8 @@ InvoiceEditModel::~InvoiceEditModel() {
     if (!_invoice.has_value()) {
         return;
     }
-    // A destructor runs wherever the last reference drops: a screen's unmount, or the server reclaiming a closed
-    // connection's instances. A failure here is logged, never thrown.
+    // On a server the reclaim action has released the lease already and this finds nothing; on a local backend this
+    // is the release, told to nobody, wherever the last reference drops. A failure here is logged, never thrown.
     try {
         Lightweight::DataMapper mapper;
         deleteLeases(mapper, _token, std::nullopt);

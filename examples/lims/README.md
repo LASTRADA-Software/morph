@@ -1247,6 +1247,12 @@ submission writes conditionally on the gross it read (a line removed in between 
 amount) and the editor's later edits fail their draft check. A lease outlives submission and the holder's role until
 it lapses. Decision 47 is the second instance.
 
+**The release on reclaim is an action.** `BRIDGE_REGISTER_RECLAIM(lims::InvoiceEditModel, lims::ReleaseInvoice)`
+has the server run `ReleaseInvoice` on an editor's instance when it reclaims the instance, on the instance's strand and
+as the principal it was registered for; its destructor's release then finds nothing, and stays for a local backend.
+The lapse on disconnect is therefore told: in `tests/test_invoice_lease.cpp` (hypothesis 3) the second clerk's
+connection hears `Billing_Lease` before it acts. Decision 47's reservation is moved onto the same registration.
+
 ### 38. Posting an invoice: two commits in sequence keep each module's action; one transaction gives the ledger's up (hypothesis 1, first instance)
 
 `PostInvoice` builds the invoice's `PostingRequest` (`lims::postingFor`: receivable debit, revenue and tax credits,
@@ -1658,6 +1664,10 @@ from `closeConnection`'s documentation; not measured for either lease), a failur
 released by a crash. And again the lapse is not told: a bench watching `Inventory_Reservation` and `Inventory_Lot` hears
 nothing of a lapse on disconnect over a one-second window, measured on the same connection; a release, which is an
 action, is heard.
+
+The release on reclaim is now an action too: `BRIDGE_REGISTER_RECLAIM(lims::ReservationModel, lims::ReleaseReservation)`,
+as in decision 37, and `tests/test_reservation.cpp` (hypothesis 3) measures the second bench hearing
+`Inventory_Reservation` and `Inventory_Lot` when the holder's connection closes.
 
 The second lease copied the first's mechanism. By a hand count, 42 lines: the token generator (8: `newToken` in
 `inventory/src/models/reservation_model.cpp`), the destructor's release (17: `ReservationModel::~ReservationModel`), the
