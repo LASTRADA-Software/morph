@@ -556,9 +556,9 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
     // Held by the table's handlers; a range's reply, which may come after the table is gone, holds it weakly, so it
     // keeps no scope of the screen alive.
     auto const select = std::make_shared<std::function<void(std::vector<Key> const&)>>(selectRows);
-    // While the selection is of the view, the backend marks every row but `except`. A `Ctrl`+click reports the keys
-    // now selected among the rows it holds: each held key absent from the report is left out, each present one is
-    // selected again. A plain click ends the selection of the view.
+    // While the selection is of the view, the backend marks every row but `except`. A `Ctrl`+click reports every key
+    // the backend knows that is now marked: each held key absent from the report is left out, each present one is
+    // selected again. A plain click, a range and Ctrl+A end the selection of the view.
     options.keyMoves = slotProp<KeyMoves>([&model] { return model.keyMoves.get(); });
     options.selectionView = slotProp<std::optional<std::vector<Key>>>([&model]() -> std::optional<std::vector<Key>> {
         auto const& view = model.viewSelection.get();

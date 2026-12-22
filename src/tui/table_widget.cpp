@@ -1667,17 +1667,14 @@ bool TableImpl::choose(WidgetBase const& row, ui::RowClick click) {
     if (click == ui::RowClick::Range) {
         return change(rangeTo(row), ui::SelectionChange::Replace);
     }
-    // A selection of the view: the keys now marked among the rows held, the clicked one toggled.
+    // A selection of the view: every key the table knows that is now marked, realized or not, the clicked one
+    // toggled.
     if (_viewExcept) {
         std::vector<ui::Key> next;
-        for (WidgetBase const* const shown : shownChildren()) {
-            auto const key = keyOf(shown);
-            if (key && !isPassive(shown) && !std::ranges::contains(*_viewExcept, *key) && *key != *rowKey) {
-                next.push_back(*key);
+        for (ui::Key const& key : selectableKeys()) {
+            if ((key == *rowKey) == std::ranges::contains(*_viewExcept, key)) {
+                next.push_back(key);
             }
-        }
-        if (std::ranges::contains(*_viewExcept, *rowKey)) {
-            next.push_back(*rowKey);
         }
         _anchor = *rowKey;
         auto const handler = _onSelectionChange;
@@ -1750,15 +1747,19 @@ std::vector<ui::Key> TableImpl::selectableKeys() const {
 
 std::vector<ui::Key> TableImpl::allOrNone() const {
     std::vector<ui::Key> const keys = selectableKeys();
-    bool const every = std::ranges::all_of(
-        keys, [this](ui::Key const& rowKey) { return std::ranges::find(_selection, rowKey) != _selection.end(); });
+    // With a selection of the view, a key is selected unless the view leaves it out.
+    bool const every = std::ranges::all_of(keys, [this](ui::Key const& rowKey) {
+        return _viewExcept ? !std::ranges::contains(*_viewExcept, rowKey) : std::ranges::contains(_selection, rowKey);
+    });
     return every ? std::vector<ui::Key>{} : keys;
 }
 
 bool TableImpl::change(std::vector<ui::Key> next, ui::SelectionChange change) {
-    if (next == _selection) {
+    // A change replaces a selection of the view, even with the keys requested before it.
+    if (!_viewExcept && next == _selection) {
         return true;
     }
+    _viewExcept.reset();
     _selection = next;
     refresh();
     return report(std::move(next), change);
