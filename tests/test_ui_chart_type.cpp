@@ -119,6 +119,19 @@ bool registered() {
             }
             return ui::ChartComposition{.shapes = {std::move(bars)}, .bands = {}};
         }));
+        // A point at position 0, which a logarithmic horizontal axis cannot hold.
+        results.push_back(ui::registerChartType("test.origin", [](Points points) {
+            ui::ChartShape line = shape(ui::ChartShapeKind::Line, "", points);
+            line.points.push_back(
+                ui::ChartTypePoint{.at = whole(0), .y = whole(1), .xLabel = "", .tone = std::nullopt, .note = ""});
+            return ui::ChartComposition{.shapes = {std::move(line)}, .bands = {}};
+        }));
+        // A band from 0, which a logarithmic value axis cannot hold.
+        results.push_back(ui::registerChartType("test.floor", [](Points points) {
+            return ui::ChartComposition{
+                .shapes = {shape(ui::ChartShapeKind::Line, "", points)},
+                .bands = {ui::ChartShapeBand{.from = whole(0), .to = whole(5), .label = "", .tone = {}}}};
+        }));
         return std::ranges::all_of(results, [](bool one) { return one; });
     }();
     return once;
@@ -367,4 +380,33 @@ TEST_CASE("chart type: the author builder writes a type as the series' style", "
     CHECK(written.contains(R"("style":"test.lollipop")"));
     CHECK(refusal(R"({"vocab": "ui/1", "id": "a", "state": {"runs": {"init": {"lit": []}}}, "view": )" + written +
                   "}") == "loads");
+}
+
+// Mutation: leave the horizontal axis out of the logarithmic check of composed points (`test.origin` then draws), or
+// leave composed bands out of it (`test.floor` then draws its band cut at the axis's lower end).
+TEST_CASE("chart type: a composed position or band end at or below 0 on a logarithmic axis draws the fallback",
+          "[ui][interpreter][chart][chart-type]") {
+    REQUIRE(registered());
+    struct Case {
+        std::string_view style;
+        std::string_view scale;
+    };
+    for (Case const& one : {Case{.style = "test.origin", .scale = R"(, "xScale": "log")"},
+                            Case{.style = "test.floor", .scale = R"(, "yScale": "log")"}}) {
+        INFO(one.style);
+        std::string const series =
+            std::format(R"({{ "points": {{ "lit": [ {{"x": 1, "v": 2}}, {{"x": 2, "v": 3}} ] }},
+            "x": {{ "row": "x" }}, "y": {{ "row": "v" }} {} }})",
+                        std::format(R"(, "style": "{}")", one.style));
+        std::string const plain = R"({ "points": { "lit": [ {"x": 1, "v": 2}, {"x": 2, "v": 3} ] },
+            "x": { "row": "x" }, "y": { "row": "v" }, "joined": false })";
+        Harness reference;
+        auto const shown = reference.mount(chartOf(plain, one.scale));
+        Harness h;
+        auto const screen = h.mount(chartOf(series, one.scale));
+        CHECK(prop(h, "series") == prop(reference, "series"));
+        CHECK(prop(h, "bands") == prop(reference, "bands"));
+        CHECK(reportedAt(h, "/view/series/0/style") ==
+              fallbackReport(one.style, "it composes a value a logarithmic axis cannot hold"));
+    }
 }
