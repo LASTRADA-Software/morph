@@ -1148,6 +1148,78 @@ TEST_CASE("Client shell: with parts, a screen's page surface is the page area's,
     source.close();
 }
 
+namespace {
+
+/// A screen whose title asks for the headline role, is runs that follow its state, and has an inline lead.
+constexpr std::string_view kPageTitled = R"({
+  "vocab": "ui/1", "id": "probe.pagetitled", "title": "Plate PL-0193", "titleRole": "headline",
+  "leadPlacement": "inline", "subtitle": "Sub",
+  "titleSpans": { "list": [ "Plate ", { "obj": { "text": { "ref": "plate" }, "mono": true } } ] },
+  "state": { "plate": { "init": "PL-0193" } },
+  "view": { "kind": "button", "testId": "rename", "label": "rename",
+            "onClick": [ { "set": "plate", "value": "PL-0200" } ] } })";
+
+/// That screen and the plain one, with a help button: a declared part, so the heads are in the page.
+/// @return It, or the refusal.
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> partsTitleBundle() {
+    ui::UiRegistry served{ui::ApplicationInfo{.id = "probe", .version = "1"}};
+    for (auto const& [screenId, text] :
+         {std::pair{"probe.pagetitled", kPageTitled}, std::pair{"probe.plain", kPlain}}) {
+        ui::CatalogEntry entry;
+        entry.id = screenId;
+        entry.title = screenId;
+        if (auto added = served.addScreen(std::move(entry), std::string{text}); !added) {
+            return std::unexpected(std::move(added.error()));
+        }
+    }
+    ui::ShellParts parts;
+    parts.help = ui::HelpEntry{.screen = "probe.plain", .model = {}, .action = {}, .params = {}};
+    if (auto set = served.setShellParts(std::move(parts)); !set) {
+        return std::unexpected(std::move(set.error()));
+    }
+    return served.build();
+}
+
+}  // namespace
+
+// With parts the top bar holds no title, so the page's head draws it, also for a lone tab whose strip is hidden.
+// Control: build the workspace `InPage` (no `head_title`), or leave the role, the runs or the inline lead off the
+// title line.
+TEST_CASE("Client shell: with parts, the page's head draws the title in its role and runs, the inline lead beside it",
+          "[client][shell][parts]") {
+    FakeAppContext context;
+    ui::testing::RecordingBackend backend;
+    client::LocalSource source{client::LocalApp{.name = "probe", .bundle = &partsTitleBundle},
+                               client::LocalSetup{.db = {}, .user = "Dr. A. Meyer"}};
+    std::optional<std::expected<ui::Bundle, ui::ConnectError>> opened;
+    source.open(context,
+                [&opened](std::expected<ui::Bundle, ui::ConnectError> result) { opened = std::move(result); });
+    REQUIRE(pumpUntil(context.owner(), [&opened] { return opened.has_value(); }));
+    REQUIRE(opened->has_value());
+    {
+        auto const shell = client::mountShell(context, backend, std::move(*opened), source,
+                                              client::ShellOptions{.startScreen = "probe.pagetitled"});
+        REQUIRE(pumpUntil(context.owner(),
+                          [&backend] { return backend.find("Text", "testId", "head_title").has_value(); }));
+        CHECK(propOf(backend, "Column", "head_block", "visible") != "false");
+        CHECK(propOf(backend, "Text", "head_title", "visible") != "false");
+        CHECK(pumpUntil(context.owner(),
+                        [&backend] { return propOf(backend, "Text", "head_title", "role") == "Headline"; }));
+        auto const runs = [&backend] { return propOf(backend, "Text", "head_title", "spans"); };
+        CHECK(pumpUntil(context.owner(), [&runs] { return runs() == "[Plate ,PL-0193;mono]"; }));
+        backend.click(*backend.find("Button", "testId", "rename"));
+        CHECK(pumpUntil(context.owner(), [&runs] { return runs() == "[Plate ,PL-0200;mono]"; }));
+        // The inline lead is on the title line.
+        int const line = backend.find("Row", "testId", "head_title_line").value();
+        int const lead = backend.find("Row", "testId", "head_lead_inline").value();
+        CHECK(std::ranges::contains(backend.children(line), lead));
+        CHECK(propOf(backend, "Row", "head_lead_inline", "visible") == "true");
+        // With no trail, the head row under the title line has nothing to show.
+        CHECK(propOf(backend, "Row", "head", "visible") == "false");
+    }
+    source.close();
+}
+
 // Control: a client that never calls `setTitleRole`, or one that calls it outside the head's layout effect, which a
 // tab change recreates (the role stays `Headline` on the plain screen).
 TEST_CASE("Client shell: a screen's title role is the top bar's title, and the next screen restores the heading",

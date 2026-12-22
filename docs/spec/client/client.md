@@ -132,7 +132,8 @@ first visible badge is its count; a count no longer given is taken away. A count
 list is reported once per screen, while the navigator lists anything (a signed-out frame lists nothing).
 
 When the app document declares [shell parts](../ui/shell_parts.md), the shell builds the workspace with
-`HeadPlacement::InPage` (the page area is still the frame's: one effect draws it on the active screen's page
+`HeadPlacement::InPageTitled` (the page's head draws the screen's title, its role, runs and inline lead, since the top
+bar holds none; the page area is still the frame's: one effect draws it on the active screen's page
 surface, `setPageSurface(activePageSurface())`, whose read tracks the active tab) and reads the parts from the app root's queries (`AppRoot::query`), each in an effect made
 after the root and the frame and destroyed before either goes: the switcher's options, the module counts (onto
 `Navigator::setModuleBadge`), the inbox sources, the principal's reply and the search hits (onto

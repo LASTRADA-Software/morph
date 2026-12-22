@@ -186,13 +186,22 @@ and the placement), so a hidden copy is in neither the layout nor the accessibil
 | `end` | inside `HeadParts::trail`, between the tools and the actions | `head_lead_end`, `head_subtitle_end`, `head_status_end_<n>` | content-sized |
 
 A shell whose application declares [parts](shell_parts.md) (search, inbox or the principal's menu) builds its workspace
-with `HeadPlacement::InPage`: the head is in the page, the top bar holds the parts, and `headPartsForActive()` is not
-mounted into the frame. A screen reads the shell's scope as `{"env": "context"}`, and the workspace opens the screens a
+with `HeadPlacement::InPageTitled`: the head is in the page, the top bar holds the parts, and `headPartsForActive()` is
+not mounted into the frame. A screen reads the shell's scope as `{"env": "context"}`, and the workspace opens the screens a
 search hit names as tabs (`navigate`, `as: tab`) in the order given, the first one active. `Workspace::dirtyTabs()` counts
 the tabs with unsaved changes and `closeDirtyTabs()` closes them without asking, for the shell's scope switch.
 
-A lead at the `end` counts as trail content. In the page (`HeadPlacement::InPage`) the tab bar carries the title, so
-`inline` draws as `below` there, and `end` sits in the trail. `activeLeadPlacement()` is a tracked read of the active
+A lead at the `end` counts as trail content. With `HeadPlacement::InPage` the tab bar carries the title, so `inline`
+draws as `below` there, and `end` sits in the trail; with one tab the strip is hidden and no title is drawn, which suits
+a host that draws the title itself.
+
+With `HeadPlacement::InPageTitled` the page's head draws the title itself, so it shows with one tab too: the head
+block (`head_block`) is the eyebrow, then a title line (`head_title_line`, a row of gap 2, `align: center`, stretched),
+then the head row. The title line holds the title (`head_title`: the tab's caption, with ` •` while it has unsaved
+changes, in the role the screen's `titleRole` asks for, `Heading` without one, and drawn as the screen's `titleSpans`
+when it gives them, each followed as the screen's state changes) and the `inline` lead (`head_lead_inline`), so
+`inline` is honoured there and the head row shows for its trail alone while the lead is inline. The block always shows,
+since a title always has a caption; a handle without a head (a host screen) still gets no head. `activeLeadPlacement()` is a tracked read of the active
 head's place (`Below` with no active tab), `activeHeadOneLine()` of whether the head has no eyebrow and nothing under the
 title (`true` with no active tab), `activeTitleRole()` of the role the screen asks for its title (`Heading` with no active tab), `activeHeadJoined()` of whether the page continues the head's block (the screen's
 `headJoined`, and the page not inset: two tabs inset it), and `activeHeadSurface()` of the surface the screen asks the

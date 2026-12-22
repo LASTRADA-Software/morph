@@ -64,7 +64,7 @@ and the page the workspace's tabs sit on. It is built from backend widgets, so e
   them, so it cannot tell when the head is empty: the client says, and a new frame starts with them hidden. An
   application that mounts something else into the slots calls it itself.
 - `setPageInset(inset)` insets the page's content by step 4, or lets it fill the page. The generic client sets it from
-  `Workspace::activePageInset()`. With the head in the page (`HeadPlacement::InPage`) there is no shell inset and the
+  `Workspace::activePageInset()`. With the head in the page (`HeadPlacement::InPageTitled`) there is no shell inset and the
   flag changes nothing.
 - `setTitleRole` sets the role the top bar's title is drawn in, `Heading` or `Headline`; a tab's caption, the window's
   title and an overlay's title keep theirs.
@@ -155,7 +155,7 @@ and its error marker, `shell_help` (a button captioned `?`, named by `labels.hel
 (`Success`, muted or `Error` by state), `shell_connection` (the state's words, stretching) and `shell_version`.
 `shell_search_popover` is a `PopoverWidget` whose dismissal closes the panel; its rows are `shell_search_busy`,
 `shell_search_source_<n>`, `shell_search_failed_<n>`, `shell_search_hit_<source>_<place>` and `shell_search_empty`. With
-parts, the top bar's title and head slots are not used: the client mounts the workspace `HeadPlacement::InPage`, and
+parts, the top bar's title and head slots are not used: the client mounts the workspace `HeadPlacement::InPageTitled`, whose page head draws the title, and
 `shell_head_trail` and `shell_head_principal` stay hidden. The sidebar's principal text and sign-out button are hidden
 while a principal menu is shown; the navigator's search field is hidden while a search part is shown
 (`Navigator::setSearchShown`).

@@ -702,9 +702,9 @@ private:
                                   _appDocument->shell->principal || _appDocument->shell->help);
         _headInPage = declaredBar || (_appDocument && !_appDocument->tours.empty());
         ++_workspaceNumber;
-        _workspace =
-            std::make_unique<ui::Workspace>(_context->runtime(), *_backend, *_host, std::move(tabs), &_frame->page(),
-                                            _headInPage ? ui::HeadPlacement::InPage : ui::HeadPlacement::External);
+        _workspace = std::make_unique<ui::Workspace>(
+            _context->runtime(), *_backend, *_host, std::move(tabs), &_frame->page(),
+            _headInPage ? ui::HeadPlacement::InPageTitled : ui::HeadPlacement::External);
         if (_customChrome) {
             _customChrome->attach(&_workspace->model());
             probeCustomScreens();
