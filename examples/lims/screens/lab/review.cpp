@@ -130,7 +130,7 @@ ui::Screen labReviewScreen() {
                                      .emphasis = ButtonEmphasis::Danger,
                                      .enabled = !ui::isEmpty(reason),
                                      .onClick = ui::run(rework)}}})
-            .testId("reworkDialog");
+                .testId("reworkDialog");
         // The queue stands beside the results on a wide window, and above them on a phone.
         return ui::column(
             {lab::failureBanner(

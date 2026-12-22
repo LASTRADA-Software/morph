@@ -173,7 +173,7 @@ TEST_CASE("client-only Bridge: an execute deadline stops the call's stop source,
 TEST_CASE("client-only Bridge: a stop on execute(action, stop) stops the call's stop source",
           "[client-only][bridge][cancel]") {
     Rig rig;
-    // NOLINTNEXTLINE(misc-const-correctness): request_stop is const in libstdc++ only, not in the standard.
+    // NOLINTNEXTLINE(misc-const-correctness): request_stop is const only in libstdc++.
     core::async::StopSource caller;
     Outcome outcome;
     Rig::observe(rig.handler.execute(ClientOnlyCancelAction{.x = 1}, caller.get_token()), outcome);
@@ -191,7 +191,7 @@ TEST_CASE("client-only Bridge: neither a deadline nor a stop reaches a call its 
           "[client-only][bridge][cancel]") {
     Rig rig;
     rig.bridge.setExecuteDeadline(std::chrono::milliseconds{50});
-    // NOLINTNEXTLINE(misc-const-correctness): request_stop is const in libstdc++ only, not in the standard.
+    // NOLINTNEXTLINE(misc-const-correctness): request_stop is const only in libstdc++.
     core::async::StopSource caller;
     Outcome outcome;
     Rig::observe(rig.handler.execute(ClientOnlyCancelAction{.x = 1}, caller.get_token()), outcome);

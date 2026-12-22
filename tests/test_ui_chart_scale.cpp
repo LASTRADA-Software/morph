@@ -232,5 +232,6 @@ TEST_CASE("A chart counts a label's characters as code points", "[ui][chart]") {
     CHECK(ui::chartCodePoints("") == 0);
     CHECK(ui::chartCodePoints("mm") == 2);
     CHECK(ui::chartCodePoints("\xC2\xB5m") == 2);
-    CHECK(ui::chartCodePoints("\xE2\x88\x92" "1 SD") == 5);
+    CHECK(ui::chartCodePoints("\xE2\x88\x92"
+                              "1 SD") == 5);
 }

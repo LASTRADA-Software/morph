@@ -229,8 +229,9 @@ std::string menuPageOf(std::vector<std::string> columns, table::TableDescription
     }
     for (table::UnloadedRow const& row : unloaded) {
         for (std::size_t at = 0; at < page.columns.size(); ++at) {
-            auto const column = std::ranges::find(description.columns, page.columns.at(at),
-                                                  [](table::TableColumn const& entry) -> auto const& { return entry.info.id; });
+            auto const column =
+                std::ranges::find(description.columns, page.columns.at(at),
+                                  [](table::TableColumn const& entry) -> auto const& { return entry.info.id; });
             if (column != description.columns.end() && std::ranges::contains(row.levels, column->info.level)) {
                 page.rows.at(static_cast<std::size_t>(row.index)).at(at) = table::Cell{};
             }

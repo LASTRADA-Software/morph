@@ -137,7 +137,7 @@ ui::Screen labReceiptScreen() {
                                      .label = ui::t("lims.lab.receipt.confirmReject", "Reject sample"),
                                      .emphasis = ButtonEmphasis::Danger,
                                      .onClick = ui::run(reject)}}})
-            .testId("rejectDialog");
+                .testId("rejectDialog");
         auto const outcomes =
             ui::panel({ui::table(handledRows, {.key = ui::row(&SampleView::id), .columns = lab::queueColumns()})
                            .a11y("Received and rejected")
