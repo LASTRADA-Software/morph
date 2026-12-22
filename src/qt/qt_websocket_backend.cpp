@@ -9,6 +9,7 @@
 #include <cctype>
 #include <iterator>
 #include <morph/core/detail/reply_router.hpp>
+#include <morph/core/detail/utf8_validator.hpp>
 #include <morph/core/logger.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/qt/qt_websocket_backend.hpp>
@@ -16,6 +17,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -75,6 +77,7 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
         _connected = false;
         _cancelAdvertised = false;
         _rawBody = false;
+        _binaryFrames = false;
         // Fires before reconnect scheduling below, so an observer sees the
         // disconnected state even when a retry follows immediately.
         if (_disconnectHandler) {
@@ -104,7 +107,18 @@ QtWebSocketBackend::QtWebSocketBackend(QUrl serverUrl, ::morph::model::detail::A
             scheduleReconnect();
         }
     });
-    QObject::connect(&_socket, &QWebSocket::textMessageReceived, [this](const QString& msg) { onTextMessage(msg); });
+    QObject::connect(&_socket, &QWebSocket::textMessageReceived,
+                     [this](const QString& msg) { onMessage(msg.toStdString()); });
+    // A binary message carries an envelope too, held to the UTF-8 check a text
+    // message gets inside QWebSocket, which closes with 1007 when it fails.
+    QObject::connect(&_socket, &QWebSocket::binaryMessageReceived, [this](const QByteArray& bytes) {
+        std::string_view const message{bytes.constData(), static_cast<std::size_t>(bytes.size())};
+        if (!::morph::wire::detail::isValidUtf8(message)) {
+            _socket.close(QWebSocketProtocol::CloseCodeWrongDatatype, QStringLiteral("invalid UTF-8"));
+            return;
+        }
+        onMessage(message);
+    });
 
     _socket.open(_serverUrl);
 }
@@ -231,11 +245,11 @@ void QtWebSocketBackend::sendControl(::morph::wire::Envelope env, PendingControl
     if (!pending.keepSession) {
         env.session = _session;
     }
-    QString encoded;
+    std::string encoded;
     try {
         // Encoded before filing: a throw after filing would leave the entry
         // waiting for a reply to a message that was never sent.
-        encoded = QString::fromStdString(::morph::wire::encode(env, bodyForm()));
+        encoded = ::morph::wire::encode(env, bodyForm());
     } catch (...) {
         // Rejected rather than rethrown: every request verb gives its caller
         // one failure channel, the returned `Completion`.
@@ -243,7 +257,16 @@ void QtWebSocketBackend::sendControl(::morph::wire::Envelope env, PendingControl
         return;
     }
     _pendingControl.insert_or_assign(callId, std::move(pending));
-    _socket.sendTextMessage(encoded);
+    sendEncoded(encoded);
+}
+
+void QtWebSocketBackend::sendEncoded(const std::string& encoded) {
+    if (_binaryFrames) {
+        // The UTF-8 bytes as they are: no conversion to UTF-16 and back.
+        _socket.sendBinaryMessage(QByteArray{encoded.data(), static_cast<qsizetype>(encoded.size())});
+    } else {
+        _socket.sendTextMessage(QString::fromStdString(encoded));
+    }
 }
 
 void QtWebSocketBackend::flushQueuedRegistrations() {
@@ -326,12 +349,16 @@ void QtWebSocketBackend::resendHello() {
     if (_cfg.rawBody) {
         offer.emplace_back(::morph::wire::kCapabilityRawBody);
     }
+    if (_cfg.binaryFrames) {
+        offer.emplace_back(::morph::wire::kCapabilityBinaryFrames);
+    }
     return ::morph::wire::makeHello(::morph::wire::kProtocolVersion, std::move(offer));
 }
 
 void QtWebSocketBackend::learnCapabilities(const ::morph::wire::Envelope& reply) {
     _cancelAdvertised = ::morph::wire::helloAdvertises(reply, ::morph::wire::kCapabilityCancel);
     _rawBody = _cfg.rawBody && ::morph::wire::helloAdvertises(reply, ::morph::wire::kCapabilityRawBody);
+    _binaryFrames = _cfg.binaryFrames && ::morph::wire::helloAdvertises(reply, ::morph::wire::kCapabilityBinaryFrames);
 }
 
 void QtWebSocketBackend::CancelOnStop::operator()() const noexcept {
@@ -358,7 +385,7 @@ void QtWebSocketBackend::sendCancel(uint64_t target, const ::morph::session::Con
     env.callId = ++_nextCallId;
     env.session = callerSession;
     try {
-        _socket.sendTextMessage(QString::fromStdString(::morph::wire::encode(env)));
+        sendEncoded(::morph::wire::encode(env));
     } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch)
         // Best effort, like a deregister: without the cancel the server's
         // handler runs to its end, as it did before cancels.
@@ -443,7 +470,7 @@ void QtWebSocketBackend::deregisterModel(::morph::exec::detail::ModelId mid) {
     auto env = ::morph::wire::makeDeregister(mid.v);
     env.callId = callId;
     env.session = _session;
-    _socket.sendTextMessage(QString::fromStdString(::morph::wire::encode(env)));
+    sendEncoded(::morph::wire::encode(env));
 }
 
 ::morph::async::Completion<std::shared_ptr<void>> QtWebSocketBackend::execute(
@@ -477,7 +504,7 @@ void QtWebSocketBackend::deregisterModel(::morph::exec::detail::ModelId mid) {
     }
     auto const stop = pending.stop;
 
-    _socket.sendTextMessage(QString::fromStdString(::morph::wire::encode(env, bodyForm())));
+    sendEncoded(::morph::wire::encode(env, bodyForm()));
     if (stop) {
         // After the frame is sent, so a cancel never precedes its execute. A
         // stop already requested runs the callback here; it queues the drain.
@@ -660,10 +687,10 @@ void QtWebSocketBackend::routeReply(const ::morph::wire::Envelope& env) {
     static_cast<void>(tryRouteDeregisterReply(env));
 }
 
-void QtWebSocketBackend::onTextMessage(const QString& message) {
+void QtWebSocketBackend::onMessage(std::string_view message) {
     ::morph::wire::Envelope env;
     try {
-        env = ::morph::wire::decode(message.toStdString());
+        env = ::morph::wire::decode(message);
     } catch (const std::exception&) {
         // With the callId unreadable, this reply cannot be matched to the
         // request it belongs to, and every message on this socket is one

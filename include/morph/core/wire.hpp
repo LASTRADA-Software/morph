@@ -231,6 +231,16 @@ inline constexpr std::string_view kCapabilityCancel = "cancel";
 /// docs/spec/core/wire.md.
 inline constexpr std::string_view kCapabilityRawBody = "rawBody";
 
+/// @brief The capability a peer lists in the `"hello"` exchange when it reads
+///        an envelope sent in a binary WebSocket frame.
+///
+/// A client lists it in its `"hello"` request, a server in its reply. A
+/// sender writes binary frames to the connection only once the exchange named
+/// it on both sides; until then it writes text frames. Every morph receiver
+/// reads both opcodes, holding a binary message to the UTF-8 check a text
+/// message gets. See "Binary frames" in docs/spec/core/wire.md.
+inline constexpr std::string_view kCapabilityBinaryFrames = "binaryFrames";
+
 /// @brief The `body` of a `"hello"` request: the capabilities the client
 ///        offers.
 ///
@@ -502,7 +512,7 @@ struct EscapingWriteOpts : glz::opts {
 /// - **`callId` is a correlation field, and `0` is a value rather than an
 ///   absence.** Both transports route on it: a reply is matched against the
 ///   pending request filed under its `callId`, and `0` names none, so such a
-///   reply is dropped (`QtWebSocketBackend::onTextMessage`,
+///   reply is dropped (`QtWebSocketBackend::onMessage`,
 ///   `SocketBackend::dispatchIncomingEnvelope`). A peer therefore cannot treat
 ///   an absent `callId` as "no information"; it has to *reconstruct* the
 ///   value before it can route the frame at all. morph's own `decode` does

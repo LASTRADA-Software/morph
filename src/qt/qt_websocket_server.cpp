@@ -11,6 +11,7 @@
 #include <chrono>
 #include <memory>
 #include <morph/core/connection_writer.hpp>
+#include <morph/core/detail/utf8_validator.hpp>
 #include <morph/core/logger.hpp>
 #include <morph/core/profiler.hpp>
 #include <morph/qt/qt_executor.hpp>
@@ -199,6 +200,7 @@ void QtWebSocketServer::onNewConnection() {
         socket->setMaxAllowedIncomingFrameSize(std::min(messageLimit, QWebSocket::maxIncomingFrameSize()));
     }
     connect(socket, &QWebSocket::textMessageReceived, this, &QtWebSocketServer::onTextMessage);
+    connect(socket, &QWebSocket::binaryMessageReceived, this, &QtWebSocketServer::onBinaryMessage);
     // Every data frame is activity for `idleTimeout`, a binary one too, whatever is then done with it, and each
     // fragment of a message as it arrives. A ping from the peer is answered inside QWebSocket, which has no signal
     // for it, so it cannot count.
@@ -277,7 +279,24 @@ void QtWebSocketServer::onNewConnection() {
                              throw std::runtime_error("no Qt application to write the connection from");
                          }
                      },
-                 .backlog = [backlog] { return backlog->load(); }});
+                 .backlog = [backlog] { return backlog->load(); },
+                 .binaryFrames =
+                     [self, weakSocket](bool binary) {
+                         // Queued like a frame, so it lands after the frames
+                         // already on their way, the hello reply among them.
+                         auto* app = QCoreApplication::instance();
+                         if (app == nullptr) {
+                             return;
+                         }
+                         QMetaObject::invokeMethod(
+                             app,
+                             [self, weakSocket, binary] {
+                                 if (self) {
+                                     self->setBinaryFrames(weakSocket.data(), binary);
+                                 }
+                             },
+                             Qt::QueuedConnection);
+                     }});
     MORPH_PLOT("QtWebSocketServer::connections", _clients.size());
 }
 
@@ -318,7 +337,12 @@ void QtWebSocketServer::writeNow(QWebSocket* socket, ClientState& state, std::st
 }
 
 void QtWebSocketServer::writeCounted(QWebSocket* socket, ClientState& state, std::string const& envelope) {
-    if (socket->sendTextMessage(QString::fromStdString(envelope)) <= 0) {
+    qint64 const sent =
+        state.binaryFrames
+            // The UTF-8 bytes as they are: no conversion to UTF-16 and back.
+            ? socket->sendBinaryMessage(QByteArray{envelope.data(), static_cast<qsizetype>(envelope.size())})
+            : socket->sendTextMessage(QString::fromStdString(envelope));
+    if (sent <= 0) {
         // Not connected any more: nothing reached the socket.
         releaseBacklog(state, envelope.size());
         return;
@@ -455,6 +479,34 @@ void QtWebSocketServer::onTextMessage(const QString& message) {
     if (socket == nullptr) {
         return;
     }
+    // The one UTF-16 -> UTF-8 conversion of this frame: the size cap, the
+    // call-id peek and the dispatched string all read these bytes, because on
+    // a busy server the conversions run on the thread that owns every socket.
+    handleMessage(socket, message.toUtf8());
+}
+
+void QtWebSocketServer::onBinaryMessage(const QByteArray& message) {
+    MORPH_ZONE("QtWebSocketServer::onBinaryMessage");
+    auto* socket = qobject_cast<QWebSocket*>(sender());
+    if (socket == nullptr) {
+        return;
+    }
+    if (!::morph::wire::detail::isValidUtf8(
+            std::string_view{message.constData(), static_cast<std::size_t>(message.size())})) {
+        socket->close(QWebSocketProtocol::CloseCodeWrongDatatype, QStringLiteral("invalid UTF-8"));
+        return;
+    }
+    handleMessage(socket, message);
+}
+
+void QtWebSocketServer::setBinaryFrames(QWebSocket* socket, bool binary) {
+    auto iter = _clients.find(socket);
+    if (socket != nullptr && iter != _clients.end()) {
+        iter->second.binaryFrames = binary;
+    }
+}
+
+void QtWebSocketServer::handleMessage(QWebSocket* socket, const QByteArray& utf8) {
     auto iter = _clients.find(socket);
     if (iter == _clients.end()) {
         return;  // disconnected/untracked socket; drop
@@ -467,10 +519,6 @@ void QtWebSocketServer::onTextMessage(const QString& message) {
         state.handshakeTimer = nullptr;
     }
 
-    // The one UTF-16 -> UTF-8 conversion of this frame: the size cap, the
-    // call-id peek and the dispatched string all read these bytes, because on
-    // a busy server the conversions run on the thread that owns every socket.
-    const QByteArray utf8 = message.toUtf8();
     const auto peekedCallId = [&utf8] {
         // Address the rejection to the call it answers. The frame is never
         // decoded (that is the point of the cap), so the id is recovered by a

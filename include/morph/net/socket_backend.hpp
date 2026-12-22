@@ -90,6 +90,13 @@ struct SocketBackendConfig {
     /// The backend reads both body forms whatever this says. See "Raw JSON
     /// bodies" in docs/spec/core/wire.md.
     bool rawBody = true;
+    /// @brief Whether the `"hello"` offers `wire::kCapabilityBinaryFrames`,
+    ///        telling the server this backend reads binary frames.
+    ///
+    /// This backend always writes text frames, and reads both opcodes whatever
+    /// this says, a binary message held to the UTF-8 check a text one gets.
+    /// See "Binary frames" in docs/spec/core/wire.md.
+    bool binaryFrames = true;
 };
 
 /// @brief `IBackend` implementation that communicates with a `RemoteServer`
@@ -942,6 +949,9 @@ private:
             if (cfg.rawBody) {
                 offer.emplace_back(::morph::wire::kCapabilityRawBody);
             }
+            if (cfg.binaryFrames) {
+                offer.emplace_back(::morph::wire::kCapabilityBinaryFrames);
+            }
             fileControl(::morph::wire::makeHello(::morph::wire::kProtocolVersion, std::move(offer)),
                         PendingControl{.state = nullptr,
                                        .what = "hello",
@@ -1173,7 +1183,7 @@ private:
                 // means the peer's framing is no longer trustworthy: fail the
                 // pending calls rather than wait on a stream that may never
                 // produce a matching reply. Mirrors
-                // QtWebSocketBackend::onTextMessage.
+                // QtWebSocketBackend::onMessage.
                 cancelAll(std::make_exception_ptr(
                     std::runtime_error("protocol error: server sent a message that is not a valid envelope")));
                 return;
@@ -1266,7 +1276,12 @@ private:
                         connection, ::morph::net::detail::encodeWsFrame(WsOpcode::kPong, frame->payload, true)));
                     continue;
                 }
-                if (frame->opcode == WsOpcode::kText) {
+                if (frame->opcode == WsOpcode::kBinary && !::morph::wire::detail::isValidUtf8(frame->payload)) {
+                    // The check the reader gives a text message: failing it
+                    // ends the connection as an invalid text message does.
+                    return false;
+                }
+                if (frame->opcode == WsOpcode::kText || frame->opcode == WsOpcode::kBinary) {
                     dispatchIncomingEnvelope(frame->payload);
                     // A settle may have run user code that destroyed the
                     // backend, closing this core.

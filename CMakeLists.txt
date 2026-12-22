@@ -917,6 +917,7 @@ target_sources(morph
         include/morph/core/detail/watch_table.hpp
         include/morph/core/detail/change_coalescer.hpp
         include/morph/core/detail/saturating_deadline.hpp
+        include/morph/core/detail/utf8_validator.hpp
         include/morph/forms/detail/session_common.hpp
         include/morph/forms/detail/schema_name.hpp
         include/morph/forms/engine/detail/text.hpp

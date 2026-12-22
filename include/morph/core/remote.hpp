@@ -420,6 +420,16 @@ struct ServerConfig {
     /// escaped form. Either way the server reads both forms. See "Raw JSON
     /// bodies" in docs/spec/core/wire.md.
     bool rawBody = true;
+
+    /// @brief Whether the server lists `wire::kCapabilityBinaryFrames` in its
+    ///        `"hello"` reply, saying its transport reads binary frames, and
+    ///        tells a connection whose `"hello"` offered it too through
+    ///        `ConnectionWriter::binaryFrames`.
+    ///
+    /// Every morph server transport reads both opcodes; turn this off for a
+    /// transport that reads text frames only. See "Binary frames" in
+    /// docs/spec/core/wire.md.
+    bool binaryFrames = true;
 };
 
 /// @brief Server-side message handler that owns model instances and dispatches actions.
@@ -1605,11 +1615,14 @@ private:
     }
 
     /// @brief Settles the body form connection @p cid takes once its `"hello"`
-    ///        @p hello is answered. On the server strand.
+    ///        @p hello is answered, and tells its writer whether the peer
+    ///        reads binary frames. On the server strand.
     ///
     /// Raw only when this server offers `rawBody` and @p hello offered it too,
     /// and only for an open connection: an unscoped message has no connection
-    /// to keep a form for. A later `"hello"` on the connection settles it again.
+    /// to keep a form for. Binary likewise for `binaryFrames`, told to a
+    /// writer that has a `binaryFrames` callable. A later `"hello"` on the
+    /// connection settles both again.
     /// @param hello The `"hello"` request just answered.
     /// @param cid   Connection it arrived on.
     void settleBodyForm(const ::morph::wire::Envelope& hello, ConnectionId cid) {
@@ -1620,6 +1633,17 @@ private:
             _rawBodies.insert(cid);
         } else {
             _rawBodies.erase(cid);
+        }
+        // After the reply was handed over, so the reply itself goes out as a
+        // text frame and the peer reads it before anything binary.
+        if (auto found = _writers.find(cid); found != _writers.end() && found->second.writer.binaryFrames) {
+            bool const binary =
+                _config.binaryFrames && ::morph::wire::helloOffers(hello, ::morph::wire::kCapabilityBinaryFrames);
+            try {
+                found->second.writer.binaryFrames(binary);
+            } catch (const std::exception& exc) {
+                ::morph::log::logWarn("[RemoteServer] connection {}: binaryFrames threw: {}", cid, exc.what());
+            }
         }
     }
 
@@ -3266,6 +3290,9 @@ private:
                         .min = minV, .max = maxV, .capabilities = {std::string{::morph::wire::kCapabilityCancel}}};
                     if (_config.rawBody) {
                         range.capabilities.emplace_back(::morph::wire::kCapabilityRawBody);
+                    }
+                    if (_config.binaryFrames) {
+                        range.capabilities.emplace_back(::morph::wire::kCapabilityBinaryFrames);
                     }
                     std::string body = ::morph::json::write(range).value_or(std::string{});
                     // The reply itself is escaped: the client switches when it

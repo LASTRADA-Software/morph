@@ -662,7 +662,8 @@ original. That test is the one owner of the rule that the two forms agree.
 
 `SocketBackend` and `QtWebSocketBackend` send `"hello"` on every connect, the
 first included (`Config::helloOnConnect`, default on), offering `rawBody`
-(`Config::rawBody`, default on). The hello is the first message on the
+(`Config::rawBody`, default on) and `binaryFrames` (`Config::binaryFrames`,
+default on; see [Binary frames](#binary-frames)). The hello is the first message on the
 connection, ahead of the calls queued for it, so the server reads the offer
 before any call it could answer raw. `negotiateProtocolVersion()` stays for an
 application that wants the answer; it sends a hello of its own, with the same
@@ -701,34 +702,58 @@ against a server with it, the reverse, and both) answer every call. The Qt
 case `a reconnect writes escaped until the new hello reply` covers the
 reconnect.
 
-### Binary frames on the Qt transports (not built)
+### Binary frames
 
-Every transport sends text frames today, and every receiver dispatches text
-frames only. The Qt transports convert each message between UTF-8 and
-`QString`'s UTF-16 on send and again on receive; sending the UTF-8 bytes as a
-binary WebSocket frame avoids both conversions. The design chosen, for when it
-is built:
+The Qt transports convert each message between UTF-8 and `QString`'s UTF-16
+on send and again on receive; a binary WebSocket frame carries the UTF-8 bytes
+as they are and avoids both conversions. Whether a frame is text or binary
+never changes what it carries: one encoded envelope.
 
-- A separate capability, `binaryFrames`, negotiated in the same `"hello"`
-  exchange. A sender writes a binary frame only to a peer that listed it;
-  `rawBody` and `binaryFrames` are independent, since a peer may support one
-  without the other.
-- Every receiver — `SocketServer`, `SocketBackend`, `QtWebSocketServer`,
-  `QtWebSocketBackend` — accepts an envelope in a binary frame on every
-  connection, and treats its payload exactly as a text frame's.
-- **Platform.** RFC 6455 requires a text frame to hold valid UTF-8 and lets a
-  binary frame hold any bytes. The receiver applies to a binary frame's
-  payload the same UTF-8 check a text frame gets, so a message refused as text
-  is refused as binary too, and tests cover both opcodes against that check.
+- **Negotiated as `binaryFrames`** (`kCapabilityBinaryFrames`), in the same
+  `"hello"` exchange and independent of `rawBody`: a peer lists it when it
+  reads binary frames. A sender writes binary frames to a connection only once
+  the exchange named it on both sides; until then, after a disconnect, and on
+  a connection that never exchanged `"hello"`, it writes text frames.
+- **Every receiver reads both opcodes, always** — `SocketServer`,
+  `SocketBackend`, `QtWebSocketServer`, `QtWebSocketBackend` — whatever was
+  negotiated, and treats a binary message's payload exactly as a text one's.
+- **The same UTF-8 check on both.** RFC 6455 requires a text message to be
+  valid UTF-8 and lets a binary one hold any bytes. Each receiver holds a
+  binary message to the check a text one gets
+  (`wire::detail::isValidUtf8`, the validator the socket transports' frame
+  reader uses for text): the Qt transports close with 1007, as `QWebSocket`
+  does for invalid text, and the socket transports end the connection, as
+  their reader does for invalid text. A message refused as text is refused as
+  binary.
+- **Who sends binary.** `QtWebSocketBackend` (`Config::binaryFrames`, default
+  on, offers it) and `QtWebSocketServer`. The socket transports offer and
+  list it, because they read binary frames, and always write text frames.
+- **The server's side.** `RemoteServer` lists `binaryFrames` in its reply
+  unless `ServerConfig::binaryFrames` is off — off for a transport that reads
+  text frames only — and, after each `"hello"` on a connection, tells the
+  connection's writer whether the peer reads binary frames
+  (`ConnectionWriter::binaryFrames`). It tells it after the reply is handed
+  over, so the reply itself goes out as text. A writer without that callable
+  writes text frames; one whose callable throws is logged and the connection
+  carries on.
 
-Until then no peer lists `binaryFrames`, and a binary frame is dropped as it is
-today.
+Tests: `QtWebSocketBackend binary frames: ...` and `QtWebSocketServer binary
+frames: ...` (`tests/qt/test_qt_websocket.cpp`) — the offer, binary only after
+both sides named it, text when either did not, a reconnect returning to text,
+a binary reply settling its call, and a binary message that is not UTF-8
+closing with 1007; `RemoteServer binary frames: ...`
+(`tests/test_remote_raw_body.cpp`) — the reply's list, what the writer is told
+after each hello, and a writer whose callable throws; `SocketServer binary
+frames: ...` and `SocketBackend binary frames: ...` (`tests/net/`) for the
+socket transports.
 
 ### Closed sets
 
 - `BodyForm` has two values; a new one is a build error at every `switch`.
 - A capability string a peer does not know is ignored; a peer never infers
-  `rawBody` from anything but the string itself.
+  `rawBody` or `binaryFrames` from anything but the string itself.
+- A data frame is text or binary; both carry one envelope. Control frames are
+  handled as before.
 - A raw `body` of any JSON value kind is accepted; which form it is is decided
   by the string-or-not rule above, never by guessing from its contents.
 
@@ -753,8 +778,10 @@ today.
 - **Transports.** `QtWebSocketBackend raw body: ...` and `SocketBackend raw
   body: ...`: the hello on connect, raw only after the reply names it, mixed
   peers (a client without `rawBody` against a server with it, the reverse, and
-  both) answering every call, and a reconnect returning to `Escaped` until the
-  new `"hello"` reply.
+  both) answering every call, a reconnect returning to `Escaped` until the
+  new `"hello"` reply, and a server that refuses the hello on connect still
+  answering calls, escaped.
+- **Binary frames.** The cases listed under [Binary frames](#binary-frames).
 
 Not applicable: accessibility — nothing here is shown to a person or operated
 from a keyboard.
@@ -1232,6 +1259,7 @@ client.
 | `helloAdvertises` | `bool helloAdvertises(const Envelope& reply, std::string_view capability)` | `true` only for an `"ok"` whose `ProtocolRange` lists `capability`; never throws on a body it cannot read. |
 | `kCapabilityCancel` | `std::string_view` = `"cancel"` | The capability a server lists when it honours `"cancel"`. |
 | `kCapabilityRawBody` | `std::string_view` = `"rawBody"` | The capability both sides list to write bodies raw; see [Raw JSON bodies](#raw-json-bodies). |
+| `kCapabilityBinaryFrames` | `std::string_view` = `"binaryFrames"` | The capability a peer lists when it reads binary frames; a sender writes them once both sides listed it. See [Binary frames](#binary-frames). |
 | `HelloOffer` | `struct { std::vector<std::string> capabilities; }` | The `body` of a `"hello"` request: what the client offers. |
 | `helloOffers` | `bool helloOffers(const Envelope& hello, std::string_view capability)` | `true` only when the request's `HelloOffer` names `capability`; never throws on a body it cannot read. |
 

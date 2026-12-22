@@ -21,6 +21,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -69,6 +70,15 @@ struct QtWebSocketBackendConfig {
     /// The backend reads both body forms whatever this says. See "Raw JSON
     /// bodies" in docs/spec/core/wire.md.
     bool rawBody = true;
+
+    /// @brief Whether the `"hello"` offers `wire::kCapabilityBinaryFrames`, so
+    ///        that this backend writes binary frames once the server's reply
+    ///        names it.
+    ///
+    /// The backend reads both opcodes whatever this says, a binary message
+    /// held to the UTF-8 check a text one gets. See "Binary frames" in
+    /// docs/spec/core/wire.md.
+    bool binaryFrames = true;
 };
 
 /// @brief `IBackend` implementation that communicates with a `RemoteServer` over WebSocket.
@@ -443,8 +453,16 @@ private:
     /// @return The pending entry that settles @p promise.
     static PendingControl modelIdReply(::morph::async::Completion<::morph::exec::detail::ModelId>::Promise promise);
 
-    /// @brief Slot called by `QWebSocket` when a text frame arrives.
-    void onTextMessage(const QString& message);
+    /// @brief Decodes one message, from a text frame or a binary one that
+    ///        passed the UTF-8 check, and routes it.
+    /// @param message The message's UTF-8 bytes.
+    void onMessage(std::string_view message);
+
+    /// @brief Writes @p encoded as a binary frame once the connection's
+    ///        `"hello"` exchange named `binaryFrames` on both sides, and as a
+    ///        text frame otherwise.
+    /// @param encoded One encoded envelope.
+    void sendEncoded(const std::string& encoded);
 
     /// @brief Dispatches a reply to whichever pending table holds its `callId`,
     ///        and drops it when none does.
@@ -515,7 +533,7 @@ private:
     [[nodiscard]] ::morph::wire::Envelope helloEnvelope() const;
 
     /// @brief Records what a `"hello"` reply advertises: `"cancel"`, and the
-    ///        raw body form when this backend offered it.
+    ///        raw body form and binary frames when this backend offered them.
     /// @param reply The decoded reply.
     void learnCapabilities(const ::morph::wire::Envelope& reply);
 
@@ -567,6 +585,10 @@ private:
     /// both sides. Cleared on every disconnect, learned again from the next
     /// `"hello"` reply.
     bool _rawBody{false};
+    /// Whether this connection's `"hello"` exchange named `binaryFrames` on
+    /// both sides. Cleared on every disconnect, learned again from the next
+    /// `"hello"` reply.
+    bool _binaryFrames{false};
 
     /// The stop callback a stoppable execute registers. Runs on whichever
     /// thread requested the stop, so it touches no table: it marks its call

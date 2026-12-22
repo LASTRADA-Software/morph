@@ -472,7 +472,12 @@ private:
                         client->conn, ::morph::net::detail::encodeWsFrame(WsOpcode::kPong, frame->payload, false)));
                     continue;
                 }
-                if (frame->opcode == WsOpcode::kText && server != nullptr) {
+                if (frame->opcode == WsOpcode::kBinary && !::morph::wire::detail::isValidUtf8(frame->payload)) {
+                    // The check the reader gives a text message: failing it
+                    // ends the connection as an invalid text message does.
+                    return Drain::Failed;
+                }
+                if ((frame->opcode == WsOpcode::kText || frame->opcode == WsOpcode::kBinary) && server != nullptr) {
                     dispatch(client, std::move(frame->payload));
                     if (client->done) {
                         return Drain::Failed;

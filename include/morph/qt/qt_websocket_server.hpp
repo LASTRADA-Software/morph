@@ -230,6 +230,14 @@ public:
     /// @param message Raw text frame received from the client.
     Q_SLOT void onTextMessage(const QString& message);
 
+    /// @brief Qt slot called when a connected client sends a binary message.
+    ///
+    /// Read as an envelope exactly as a text message is, once its bytes pass
+    /// the UTF-8 check `QWebSocket` applies to a text message; one that fails
+    /// closes the connection with 1007, as an invalid text message does.
+    /// @param message Raw binary message received from the client.
+    Q_SLOT void onBinaryMessage(const QByteArray& message);
+
     /// @brief Qt slot called when a client disconnects.
     Q_SLOT void onDisconnected();
 
@@ -289,7 +297,23 @@ private:
         /// @brief One-shot timer enforcing `sendTimeout` on the oldest
         ///        unwritten frame; `nullptr` if `sendTimeout == 0`.
         QTimer* sendTimer = nullptr;
+
+        /// @brief Whether this connection's `"hello"` exchange named
+        ///        `binaryFrames` on both sides, so frames go out binary.
+        ///        Set from `ConnectionWriter::binaryFrames`.
+        bool binaryFrames = false;
     };
+
+    /// @brief Answers or dispatches one message from @p socket, from a text
+    ///        frame or a binary one that passed the UTF-8 check.
+    /// @param socket The client's socket.
+    /// @param utf8   The message's UTF-8 bytes.
+    void handleMessage(QWebSocket* socket, const QByteArray& utf8);
+
+    /// @brief Makes @p socket's replies binary frames or text frames from now on.
+    /// @param socket The client's socket; null or no longer tracked does nothing.
+    /// @param binary Whether its peer reads binary frames.
+    void setBinaryFrames(QWebSocket* socket, bool binary);
 
     /// @brief Counts @p envelope against the connection's backlog, then
     ///        queues it to the Qt thread to be written to @p socket.
