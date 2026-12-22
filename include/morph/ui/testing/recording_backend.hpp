@@ -3019,11 +3019,13 @@ public:
     /// @return False for an index past the last column.
     [[nodiscard]] bool sortable(std::size_t column) const { return column < _sortable.size() && _sortable.at(column); }
 
-    /// @brief Records property `realizedWindow` as `<first>+<count>/<total>`.
+    /// @brief Records property `realizedWindow` as `<first>+<count>/<total>`, and keeps @p total, the view's row
+    ///        count, which Ctrl+A over a source covers.
     /// @param first The view index of the first realized row.
     /// @param count How many rows are realized, starting at `first`.
     /// @param total How many rows the table's data has, realized or not.
     void setRealizedWindow(std::size_t first, std::size_t count, std::size_t total) override {
+        _total = total;
         set("realizedWindow", std::to_string(first) + "+" + std::to_string(count) + "/" + std::to_string(total));
     }
 
@@ -3116,9 +3118,18 @@ public:
         set("pinnedShown", std::to_string(pinned));
     }
 
-    /// @brief Stores the handler `RecordingBackend::scrollTableColumns` calls.
+    /// @brief Stores the handler `RecordingBackend::scrollTableColumns` calls. Only a table over a `TableSource` is
+    ///        given one, so it also marks the table as one over a source, whose range and select-all gestures go to
+    ///        `setOnSelectRange`'s handler.
     /// @param handler The handler.
-    void setOnHorizontalRange(std::function<void(int, int)> handler) override { _onHorizontal = std::move(handler); }
+    void setOnHorizontalRange(std::function<void(int, int)> handler) override {
+        _onHorizontal = std::move(handler);
+        _source = true;
+    }
+
+    /// @brief Whether the table is over a `TableSource`: `setOnHorizontalRange` was called.
+    /// @return True for a table over a source.
+    [[nodiscard]] bool sourced() const noexcept { return _source; }
 
     /// @brief Records property `horizontalOffset`, which `RecordingBackend::horizontalOffset` reads.
     /// @param scrollX The offset.
@@ -3127,7 +3138,7 @@ public:
         set("horizontalOffset", std::to_string(scrollX));
     }
 
-    /// @brief Stores the handler `RecordingBackend::selectTableRange` calls.
+    /// @brief Stores the handler a range and Ctrl+A over a source call, and `RecordingBackend::selectTableRange`.
     /// @param handler The handler.
     void setOnSelectRange(std::function<void(std::size_t, std::size_t, SelectionChange)> handler) override {
         _onSelectRange = std::move(handler);
@@ -3342,8 +3353,64 @@ public:
     /// @param change Whether the range replaces the selection or is added to it.
     void selectRange(std::size_t anchor, std::size_t focus, SelectionChange change = SelectionChange::Replace) {
         if (_onSelectRange) {
-            _onSelectRange(anchor, focus, change);
+            // A copy: the handler may destroy this table.
+            auto const handler = _onSelectRange;
+            handler(anchor, focus, change);
         }
+    }
+
+    /// @brief A Shift-click on the row with @p key over a source in a `Multiple` table: `setOnSelectRange`'s handler
+    ///        gets the view rows from the anchor (the view row last clicked or toggled, else this one) to this one,
+    ///        as `Replace`. Nothing is selected here; without a handler nothing is selected at all.
+    /// @param key A current row's key.
+    void rangeOverSource(Key const& key) {
+        std::optional<std::size_t> const viewRow = viewRowOf(key);
+        if (!viewRow) {
+            return;
+        }
+        _current = key;
+        selectRange(_anchorRow.value_or(*viewRow), *viewRow, SelectionChange::Replace);
+    }
+
+    /// @brief Ctrl+A over a source in a `Multiple` table without a select-all handler: the view's rows, `0` to the
+    ///        last, go to `setOnSelectRange`'s handler as `Extend`, and row 0 becomes the anchor. Nothing is
+    ///        selected here, and nothing at all while the view is empty or no handler is stored.
+    void selectAllOverSource() {
+        if (_total > 0) {
+            _anchorRow = 0;
+            selectRange(0, _total - 1, SelectionChange::Extend);
+        }
+    }
+
+    /// @brief Shift+Up or Shift+Down over a source: the anchor starts at the focused row when there is none (row 0
+    ///        without a focus), the focus moves through `setOnFocusMove`'s handler, and in a `Multiple` table the
+    ///        rows from the anchor to the newly focused row go to `setOnSelectRange`'s handler as `Replace`.
+    /// @param down Down rather than up.
+    /// @return False when the table has no focus-move handler, and the key is not taken.
+    bool shiftArrowOverSource(bool down) {
+        if (!_onFocusMove) {
+            return false;
+        }
+        if (!_anchorRow) {
+            _anchorRow = _focusSet ? _focusCell.first : 0;
+        }
+        moveFocus(down ? FocusMove::Down : FocusMove::Up);
+        if (_mode == SelectionMode::Multiple && _focusSet) {
+            selectRange(*_anchorRow, _focusCell.first, SelectionChange::Replace);
+        }
+        return true;
+    }
+
+    /// @brief The view row of the current row with @p key, as `setRowIndex` told it.
+    /// @param key The key.
+    /// @return It; none when no current row has @p key or its row was given no view row.
+    [[nodiscard]] std::optional<std::size_t> viewRowOf(Key const& key) const {
+        std::optional<int> const row = rowOf(key);
+        if (!row) {
+            return std::nullopt;
+        }
+        auto const found = _viewRows.find(*row);
+        return found == _viewRows.end() ? std::nullopt : std::optional{found->second};
     }
 
     /// @brief Calls the handler `setOnColumnMeasured` stored, as a cell's layout would.
@@ -3475,12 +3542,18 @@ public:
     }
 
     /// @brief What a click on the row with @p key selects, as every backend's selection model has it, and makes
-    ///        the clicked row the anchor unless the click was a range.
+    ///        the clicked row the anchor unless the click was a range; over a source, its view row is then the anchor
+    ///        of a range that goes to `setOnSelectRange`'s handler.
     /// @param key   A current row's key.
     /// @param click How the click was modified.
     /// @return The keys then selected, in row order for a range, and the kind of change.
     [[nodiscard]] std::pair<std::vector<Key>, SelectionChange> clicked(Key const& key, RowClick click) {
         _current = key;
+        if (_source && click != RowClick::Range) {
+            if (std::optional<std::size_t> const viewRow = viewRowOf(key)) {
+                _anchorRow = viewRow;
+            }
+        }
         if (_mode != SelectionMode::Multiple || click == RowClick::Only) {
             _anchor = key;
             return {{key}, SelectionChange::Replace};
@@ -3631,6 +3704,10 @@ private:
     std::optional<Key> _anchor;
     // The row Space and Shift with an arrow act on.
     std::optional<Key> _current;
+    // Over a source: the view row a range sent to `_onSelectRange` starts from.
+    std::optional<std::size_t> _anchorRow;
+    bool _source = false;    // whether setOnHorizontalRange ran: the table is over a `TableSource`
+    std::size_t _total = 0;  // the view's row count, as setRealizedWindow last told it
     std::function<void(std::size_t, std::size_t)> _onVisibleRangeChanged;
     std::function<void()> _onSelectAll;
     std::vector<TableSort> _chain;
@@ -4037,7 +4114,10 @@ public:
     /// `Multiple` table's `Ctrl+A` calls its select-all handler when it has one (`setOnSelectAll`), and otherwise
     /// selects every row, or clears them when every row is selected, as `Extend`; in a selecting table `Up` and
     /// `Down` move the current row (the row last clicked), `Space` selects it as a Ctrl-click would, and `Shift+Up`
-    /// and `Shift+Down` move it and, in a `Multiple` table, select as a Shift-click on it would. Then
+    /// and `Shift+Down` move it and, in a `Multiple` table, select as a Shift-click on it would. Over a
+    /// `TableSource` a range and `Ctrl+A` select nothing themselves: `Ctrl+A` without a select-all handler hands
+    /// the view's rows to the handler `setOnSelectRange` stored as `Extend`, and `Shift+Up` and `Shift+Down` move
+    /// the focused cell through the mount and hand the view rows from the anchor to it as `Replace`. Then
     /// the chords of its ancestors, innermost first. A handler that destroys the focused widget stops the key there.
     /// Like every helper it acts only when a user could reach @p widgetId.
     /// @param widgetId The widget focus is on.
@@ -4389,8 +4469,10 @@ public:
 
     /// @brief Clicks a row of a table as the user would with the click's modifiers: the table marks what the click
     ///        selects (`TableWidget`'s selection model), then `onSelectionChange` gets the keys and the kind of
-    ///        change, `Replace` for a plain click or a range and `Extend` for a toggle. A click on a heading row
-    ///        does nothing, as a user's does.
+    ///        change, `Replace` for a plain click or a range and `Extend` for a toggle. A click on a heading or a
+    ///        summary row does nothing, as a user's does. Over a `TableSource`, a Shift-click in a `Multiple` table
+    ///        selects nothing itself: the handler `setOnSelectRange` stored gets the view rows from the anchor to
+    ///        the clicked row, as `Replace`.
     /// @param widgetId The table.
     /// @param key The row's key.
     /// @param click How the click is modified.
@@ -4409,6 +4491,11 @@ public:
         }
         // A click on a heading row selects nothing, as a user's does.
         if (!reachable(record) || !reachable(_store->at(*rowId)) || table->passiveKey(key)) {
+            return;
+        }
+        // Over a source the backend does not hold every row, so a range goes to the host as view rows.
+        if (table->sourced() && click == RowClick::Range && table->mode() == SelectionMode::Multiple) {
+            table->rangeOverSource(key);
             return;
         }
         auto [keys, change] = table->clicked(key, click);
@@ -5357,6 +5444,11 @@ private:
                 selectAll();
                 return true;
             }
+            // Over a source the backend does not hold every row, so the view goes to the host as view rows.
+            if (table->sourced()) {
+                table->selectAllOverSource();
+                return true;
+            }
             std::vector<Key> keys = table->allOrNone();
             table->select(keys);
             invoke(record.callbacks.selection, std::move(keys), SelectionChange::Extend);
@@ -5386,6 +5478,10 @@ private:
         bool const arrow = shifted || chord == "Up" || chord == "Down";
         if (table == nullptr || table->mode() == SelectionMode::None || (!arrow && chord != "Space")) {
             return false;
+        }
+        // Over a source the focus moves through the mount, and a range goes to the host as view rows.
+        if (shifted && table->sourced()) {
+            return table->shiftArrowOverSource(chord == "Shift+Down");
         }
         std::optional<Key> const target = arrow ? table->step(chord.ends_with("Down")) : table->current();
         bool const selects = chord == "Space" || (shifted && table->mode() == SelectionMode::Multiple);

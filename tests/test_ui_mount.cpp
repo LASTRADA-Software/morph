@@ -2499,12 +2499,10 @@ TEST_CASE("summary: a summary row is drawn as one, outside the rows", "[ui][moun
     CHECK(backend.prop(cells.front(), "text") == "bb");
 }
 
-// Mutation: setRowSummary recording the property alone, so the recording table treats the row as a data row (Ctrl+A
-// selects it, a click selects it, a range covers it).
-TEST_CASE("summary: the recording table never selects a summary row", "[ui][mount][summary]") {
-    Owner owner;
-    Runtime runtime{owner};
-    RecordingBackend backend;
+namespace {
+
+// A `TableSource` of rows `a`, a summary row (key 0), `b` and `c`, keyed 1, 0, 2 and 3, every row realized.
+ui::TableSource summarySource(Runtime& runtime, Owner& owner) {
     auto const source = std::make_shared<ui::ValueRowsSource>(
         runtime, std::vector<ui::ValueColumn>{ui::ValueColumn{.id = "name"}},
         [](Value const& row) { return Key{*row.field("id")->asInt()}; }, nullptr);
@@ -2526,38 +2524,135 @@ TEST_CASE("summary: the recording table never selects a summary row", "[ui][moun
     mounted.rowView = [](Signal<Value> const& row) {
         return ui::TableRowLook{.summary = *row.peek().field("id")->asInt() == 0};
     };
+    return mounted;
+}
+
+// A range handed to `onSelectRange`, as `<anchor>-<focus>/<replace|extend>`.
+std::string rangeText(std::size_t anchor, std::size_t focus, ui::SelectionChange change) {
+    return std::to_string(anchor) + "-" + std::to_string(focus) +
+           (change == ui::SelectionChange::Replace ? "/replace" : "/extend");
+}
+
+}  // namespace
+
+// Mutation: setRowSummary recording the property alone, so the recording table treats the row as a data row (a click
+// selects it, a toggle adds it, it can be activated).
+TEST_CASE("summary: the recording table never selects a summary row", "[ui][mount][summary]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
     std::vector<std::vector<Key>> reports;
     ui::TableOptions options;
     options.selectionMode = ui::SelectionMode::Multiple;
     options.onSelectionChange = [&reports](std::vector<Key> keys, ui::SelectionChange) {
         reports.push_back(std::move(keys));
     };
-    ui::Mounted const view{
-        runtime, backend,
-        ui::table({ui::TableColumn{.id = "name", .label = "Name"}}, std::move(mounted), std::move(options))};
-    while (owner.runAll() > 0) {
-    }
-    int const widget = backend.all("Table").front();
-    REQUIRE(backend.prop(rowWith(backend, widget, "0"), "summary") == "true");
+    ui::Mounted const view{runtime, backend,
+                           ui::table({ui::TableColumn{.id = "name", .label = "Name"}}, summarySource(runtime, owner),
+                                     std::move(options))};
     auto const settle = [&owner] {
         while (owner.runAll() > 0) {
         }
     };
-    backend.press(widget, "Ctrl+A");
     settle();
-    CHECK(backend.prop(widget, "selection") == "[1,2,3]");
+    int const widget = backend.all("Table").front();
+    REQUIRE(backend.prop(rowWith(backend, widget, "0"), "summary") == "true");
+    backend.clickRow(widget, Key{std::int64_t{1}}, ui::RowClick::Only);
+    backend.clickRow(widget, Key{std::int64_t{2}}, ui::RowClick::Toggle);
+    settle();
+    CHECK(backend.prop(widget, "selection") == "[1,2]");
     std::size_t const before = reports.size();
     backend.clickRow(widget, Key{std::int64_t{0}}, ui::RowClick::Toggle);
     backend.clickRow(widget, Key{std::int64_t{0}}, ui::RowClick::Only);
     settle();
-    CHECK(backend.prop(widget, "selection") == "[1,2,3]");
+    CHECK(backend.prop(widget, "selection") == "[1,2]");
     CHECK(reports.size() == before);
-    backend.clickRow(widget, Key{std::int64_t{1}}, ui::RowClick::Only);
-    backend.clickRow(widget, Key{std::int64_t{3}}, ui::RowClick::Range);
-    settle();
-    REQUIRE_FALSE(reports.empty());
-    CHECK(reports.back() == std::vector<Key>{Key{std::int64_t{1}}, Key{std::int64_t{2}}, Key{std::int64_t{3}}});
     CHECK_THROWS_AS(backend.activateRow(widget, Key{std::int64_t{0}}), std::logic_error);
+}
+
+// Mutations: the recording backend resolving a Shift-click, Ctrl+A or Shift+Down over a source over the rows it holds
+// (each then selects rows and reports them, and onSelectRange is never called); a Ctrl-click leaving the view-row
+// anchor where it was (the last range starts at 0).
+TEST_CASE("source: the recording table hands a range and Ctrl+A to onSelectRange as view rows",
+          "[ui][mount][summary]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    std::vector<std::vector<Key>> reports;
+    std::vector<std::string> ranges;
+    ui::TableOptions options;
+    options.selectionMode = ui::SelectionMode::Multiple;
+    options.onSelectionChange = [&reports](std::vector<Key> keys, ui::SelectionChange) {
+        reports.push_back(std::move(keys));
+    };
+    options.onSelectRange = [&ranges](std::size_t anchor, std::size_t focus, ui::SelectionChange change) {
+        ranges.push_back(rangeText(anchor, focus, change));
+    };
+    ui::Mounted const view{runtime, backend,
+                           ui::table({ui::TableColumn{.id = "name", .label = "Name"}}, summarySource(runtime, owner),
+                                     std::move(options))};
+    auto const settle = [&owner] {
+        while (owner.runAll() > 0) {
+        }
+    };
+    settle();
+    int const widget = backend.all("Table").front();
+    backend.clickRow(widget, Key{std::int64_t{1}}, ui::RowClick::Only);
+    settle();
+    REQUIRE(backend.prop(widget, "selection") == "[1]");
+    std::size_t const before = reports.size();
+    backend.clickRow(widget, Key{std::int64_t{3}}, ui::RowClick::Range);
+    backend.clickRow(widget, Key{std::int64_t{0}}, ui::RowClick::Range);  // the summary row: nothing handed
+    CHECK(backend.press(widget, "Ctrl+A"));
+    settle();
+    CHECK(ranges == Lines{"0-3/replace", "0-3/extend"});
+    backend.focusMove(widget, ui::FocusMove::First);
+    settle();
+    REQUIRE(backend.focusCell(widget).first == 0);
+    CHECK(backend.press(widget, "Shift+Down"));
+    settle();
+    CHECK(backend.focusCell(widget).first == 1);
+    CHECK(ranges == Lines{"0-3/replace", "0-3/extend", "0-1/replace"});
+    CHECK(backend.prop(widget, "selection") == "[1]");
+    CHECK(reports.size() == before);
+    // A Ctrl-click makes its row the anchor, so the next range starts there.
+    backend.clickRow(widget, Key{std::int64_t{3}}, ui::RowClick::Toggle);
+    backend.clickRow(widget, Key{std::int64_t{2}}, ui::RowClick::Range);
+    settle();
+    CHECK(ranges == Lines{"0-3/replace", "0-3/extend", "0-1/replace", "3-2/replace"});
+    CHECK(backend.prop(widget, "selection") == "[1,3]");
+}
+
+// Mutation: the recording backend falling back to its own rows when no onSelectRange is given (Ctrl+A and the
+// Shift-click then select rows and report them).
+TEST_CASE("source: without onSelectRange a range and Ctrl+A over a source select nothing", "[ui][mount][summary]") {
+    Owner owner;
+    Runtime runtime{owner};
+    RecordingBackend backend;
+    std::vector<std::vector<Key>> reports;
+    ui::TableOptions options;
+    options.selectionMode = ui::SelectionMode::Multiple;
+    options.onSelectionChange = [&reports](std::vector<Key> keys, ui::SelectionChange) {
+        reports.push_back(std::move(keys));
+    };
+    ui::Mounted const view{runtime, backend,
+                           ui::table({ui::TableColumn{.id = "name", .label = "Name"}}, summarySource(runtime, owner),
+                                     std::move(options))};
+    auto const settle = [&owner] {
+        while (owner.runAll() > 0) {
+        }
+    };
+    settle();
+    int const widget = backend.all("Table").front();
+    backend.clickRow(widget, Key{std::int64_t{1}}, ui::RowClick::Only);
+    settle();
+    std::size_t const before = reports.size();
+    backend.clickRow(widget, Key{std::int64_t{3}}, ui::RowClick::Range);
+    CHECK(backend.press(widget, "Ctrl+A"));
+    CHECK(backend.press(widget, "Shift+Down"));
+    settle();
+    CHECK(backend.prop(widget, "selection") == "[1]");
+    CHECK(reports.size() == before);
 }
 
 // Mutations: the resolve tracking cover in the span's own place only (row 2's span over a covered place is kept); the

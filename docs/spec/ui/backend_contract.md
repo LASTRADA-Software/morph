@@ -584,6 +584,27 @@ the list it refers to may arrive in either order.
   recording, terminal and Qt Quick backends take it, over a `TableSource` too, where it stands in for the range
   through `setOnSelectRange`; a backend that does not, selects as the table above says.
 
+  **Over a `TableSource`** the backend holds only the rows the mount realized, so it resolves no range and no
+  select-all itself. Every backend, the recording one included, must agree on these rules, which the conformance
+  suite checks with an `onSelectRange` that records the view rows it is given:
+
+  - In a `Multiple` table, a Shift+click on a keyed row must call `setOnSelectRange` with the anchor's view row and
+    the clicked row's, as `Replace`, and must never select or report rows itself.
+  - Shift with an arrow must move the focused cell through `setOnFocusMove` and then, in a `Multiple` table, call
+    `setOnSelectRange` with the anchor's view row and the newly focused row's, as `Replace`; without an anchor, the
+    range starts at the row the focus leaves.
+  - Ctrl+A in a `Multiple` table without `setOnSelectAll` must call `setOnSelectRange` with view rows `0` and the
+    view's last row (`setRealizedWindow`'s `total` less one), as `Extend`, and makes row `0` the anchor; it does
+    nothing while the view is empty. In a `Single` table it goes on outwards, as over `rows`.
+  - The anchor is a view row: a click, a Ctrl+click or Space on a keyed row makes that row's view row the anchor;
+    a range never moves it.
+  - A Shift+click on a passive row changes nothing and calls nothing, as everywhere.
+  - With no `setOnSelectRange` handler, a range and Ctrl+A select nothing and report nothing.
+
+  A table over `rows`, windowed or not, holds every key (`setExistingKeys`) and keeps resolving a range and
+  select-all itself, as the table above says. The recording backend tells the two apart as the terminal one does:
+  only a table over a `TableSource` is given `setOnHorizontalRange`.
+
   A **select column** (`setSelectColumn(true)`) draws the same selection as a leading column of check boxes. A row's
   box is checked while the row is selected, and toggling it is a Ctrl-click on the row. The header box is checked
   while every row shown is selected, partly checked while some are, clear while none are, and disabled while the
@@ -826,7 +847,8 @@ The headless reference backend and the test double for everything above the cont
     password `TextInput`'s `Enter` commits, then submits and stops when the field has a submit handler, and goes on
     when it has none; a `Checkbox`'s `Space` toggles it; a `Table`'s `Enter` activates its first marked row, and
     stops there whether or not one is marked; a `Multiple` table's `Ctrl+A` selects every row or clears them, as
-    `Extend`, and a `Single` one's goes on — a recording table keeps no current row, so it takes no arrow or Space); then the innermost ancestor that declares the chord. A handler that
+    `Extend`, and a `Single` one's goes on; over a `TableSource`, `Ctrl+A`, `Shift+Up`, `Shift+Down` and
+    `clickRow` with `RowClick::Range` go to `setOnSelectRange` as **Over a `TableSource`** above says); then the innermost ancestor that declares the chord. A handler that
     destroys `id` stops the key there. `press` returns whether any step took the key. It changes no recorded
     focus.
   - A helper used on a kind it does not apply to throws `std::logic_error`, and so does an action
@@ -1107,6 +1129,10 @@ Each case is named by the rule it checks:
 73. In a `Multiple` table of rows `a`, a heading, `b` and `c`, once holding every row and once windowed (its
     threshold below its row count), Ctrl+A selects `a`, `b` and `c`; a Ctrl-click on the heading changes nothing and
     reports nothing; a click on `a` and a Shift-click on `c` select `a`, `b` and `c`, reported as `Replace`.
+74. In a `Multiple` table over a `TableSource` of rows `a`, a summary row, `b` and `c`, every row realized, with an
+    `onSelectRange` that records what it is given: a click on `a` and a Shift-click on `c` hand `0-3` as `Replace`;
+    a Shift-click on the summary row hands nothing; Ctrl+A hands `0-3` as `Extend`; a Ctrl-click on `b` and a
+    Shift-click on `a` hand `2-0` as `Replace`. Only the click and the Ctrl-click change the selection or report one.
 
 Cases 55 and 56 read bounds, so they are among `layoutConformanceCases()`; every other one is in `conformanceCases()`.
 
