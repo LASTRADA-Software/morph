@@ -490,13 +490,27 @@ void ChartImpl::setData(ui::ChartData const& data) {
     for (ui::ChartSeries const& one : data.series) {
         QVariantList points;
         for (ui::ChartPoint const& point : one.points) {
-            points.append(QVariantMap{{QStringLiteral("x"), point.x},
-                                      {QStringLiteral("y"), point.y.value_or(0.0)},
-                                      {QStringLiteral("gap"), !point.y.has_value()},
-                                      {QStringLiteral("clip"), static_cast<int>(point.clip)},
-                                      {QStringLiteral("xLabel"), toQString(point.xLabel)},
-                                      {QStringLiteral("tone"), point.tone ? static_cast<int>(*point.tone) : -1},
-                                      {QStringLiteral("note"), toQString(point.note)}});
+            QVariantMap item{{QStringLiteral("x"), point.x},
+                             {QStringLiteral("y"), point.y.value_or(0.0)},
+                             {QStringLiteral("gap"), !point.y.has_value()},
+                             {QStringLiteral("clip"), static_cast<int>(point.clip)},
+                             {QStringLiteral("xLabel"), toQString(point.xLabel)},
+                             {QStringLiteral("tone"), point.tone ? static_cast<int>(*point.tone) : -1},
+                             {QStringLiteral("note"), toQString(point.note)}};
+            // Present only where they apply, so the item tells a bin, a stacked bar and a box by their keys.
+            if (point.xTo) {
+                item.insert(QStringLiteral("xTo"), *point.xTo);
+            }
+            if (point.base) {
+                item.insert(QStringLiteral("base"), *point.base);
+            }
+            if (point.box) {
+                item.insert(QStringLiteral("box"), QVariantMap{{QStringLiteral("low"), point.box->low},
+                                                               {QStringLiteral("q1"), point.box->q1},
+                                                               {QStringLiteral("q3"), point.box->q3},
+                                                               {QStringLiteral("high"), point.box->high}});
+            }
+            points.append(item);
         }
         series.append(QVariantMap{{QStringLiteral("label"), toQString(one.label)},
                                   {QStringLiteral("joined"), one.joined},
@@ -509,6 +523,7 @@ void ChartImpl::setData(ui::ChartData const& data) {
                                {QStringLiteral("yMin"), data.yMin},
                                {QStringLiteral("yMax"), data.yMax},
                                {QStringLiteral("barSlot"), data.barSlot},
+                               {QStringLiteral("stacked"), data.stacked},
                                {QStringLiteral("yLabel"), toQString(data.yLabel)},
                                {QStringLiteral("ticks"), ticksOf(data.yTicks)},
                                {QStringLiteral("xTicks"), ticksOf(data.xTicks)},

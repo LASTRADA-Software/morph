@@ -1129,10 +1129,96 @@ and this lowering; a backend maps `ChartData`'s positions linearly onto its plot
 - **X lines.** An x line is a vertical `ChartLine` at its position, in its tone and stroke; one whose `value` is
   `null` is not drawn. Its label is its `label`, else empty.
 - **Drawing order.** `view_tree.md`, Chart data, fixes it for every backend: the bands under everything, then the
-  bars, then the lines and x lines, then the `Line` series, then the clipped and marked points.
+  bars, bins and boxes, then the lines and x lines, then the `Line` series, then the clipped and marked points.
 - **The text alternative.** The chart's `summary` is the document's text alone: bands, x lines and ticks add
   nothing to it, as lines and points add nothing. A band or a line that carries a finding a reader needs (a run
   in the action zone) is named in the `summary` by the document, which knows what it means.
+
+#### Series kinds
+
+A series lowers by its `style` ([`document.md`](document.md#charts)) to one `ChartStyle`; the loader has refused every
+other name, so the lowering never meets one.
+
+| `style` | `ChartStyle` | `joined` |
+|---|---|---|
+| `line` | `Line` | the document's, `true` by default |
+| `scatter` | `Line` | always `false` |
+| `bars` | `Bars` | `false` |
+| `histogram` | `Histogram` | `false` |
+| `box` | `Box` | `false` |
+
+**Statistics come from the document.** A chart never computes a statistic: a histogram's bins and counts and a box's
+five numbers are values the document reads, as a control chart's limits are, so what a reader sees is exactly what
+the server decided. `chart_scale.hpp` states the rules a server computes them by, `chartHistogram` and
+`chartBoxStats`, exact in `math::Rational`, so every server that uses them agrees with every other on every
+platform; the chart itself calls neither.
+
+- **The bin rule** (`chartHistogram`). `count` bins of equal `width` from `from`: bin *i* holds the values *v* with
+  `from + i × width ≤ v < from + (i + 1) × width`, and the last bin also holds the value equal to its upper edge, so
+  `[from, from + count × width]` is covered whole and every value in it is counted once. The bin of *v* is
+  `⌊(v − from) ÷ width⌋` computed exactly, so a value on an edge (`10` with bins of 5 from 0) lands in the bin it
+  starts (`[10, 15)`) on every platform. Values below `from` and above the last edge are counted apart, as `below`
+  and `above`. `width` at or below 0, a `count` of 0 or above 1000, and an overflowing quotient return nothing.
+- **The box rule** (`chartBoxStats`). The quartiles are `chartQuantile` at ¼, ½ and ¾: linear interpolation between
+  the closest ranks, Hyndman and Fan's definition 7 (the default of R and of NumPy): over the values sorted ascending
+  and counted from 0, with `h = (n − 1) × p`, the quantile is `x[⌊h⌋] + (h − ⌊h⌋) × (x[⌊h⌋ + 1] − x[⌊h⌋])`. The
+  whiskers follow Tukey: `low` is the least value at or above `q1 − 1.5 × (q3 − q1)` and `high` the greatest at or
+  below `q3 + 1.5 × (q3 − q1)`; every other value is an outlier, listed ascending. No values, or an overflow, return
+  nothing. For `1, 2, 3, 4, 100`: `q1` 2, median 3, `q3` 4, `low` 1, `high` 4, outlier 100.
+
+**Scatter.** A `scatter` series is a `line` series that is never joined: its points are drawn as its series' marker
+where they lie, in document order, and nothing joins them. The loader requires `x`, so a scatter plots one quantity
+against another; a point whose `x` is `null` is left out, as on any series.
+
+**Histogram.** Each point of a `histogram` series is a bin, read in the series' row scope as any point is:
+
+- `x` and `xTo` are read as positions, as a point's `x` is, and count towards the numbers-or-dates rule; a bin whose
+  `x` or `xTo` is `null` is left out without a report.
+- A bin is reported at its `xTo` and left out, each with its own text, when its `x` is not below its `xTo` (`a
+  histogram bin's `x` is below its `xTo``), when it starts below the upper edge of the last bin kept before it (`a
+  histogram's bins ascend without overlapping`), or when its `y` is below 0 (`a histogram bin's `y` is not below 0`).
+  Bins that touch (one's `xTo` equal to the next one's `x`) are kept, and so are bins with a gap between them: the
+  gap is drawn as nothing.
+- A `null` `y` is a gap: the bin is kept and draws no bar.
+- `ChartPoint.x` is the lower edge's position and `ChartPoint.xTo` the upper edge's. Where the points sit at their
+  index because the kinds mixed, bin *i* spans *i* to *i* + 1.
+- The horizontal axis holds both edges of every bin, padded by 5 % as any position is; a bin takes no bar slot. The
+  value axis holds the baseline, 0, with the padding of the baseline's side as for bars.
+- A bin's `y` beyond a fixed end is clipped as a bar's is.
+
+**Box.** Each point of a `box` series is one box plot:
+
+- `low`, `q1`, `q3` and `high` are read beside `y`, the median, as numbers or quantities in the chart's unit. A
+  `null` in any of the five makes the point a gap, which draws nothing. A part that is not a number is reported as a
+  value is and the point is left out. Parts that do not ascend from `low` through `q1`, `y` and `q3` to `high` are
+  reported at `y` (`a box's `low`, `q1`, `y`, `q3` and `high` ascend`) and the point is left out. On a `log` value
+  axis a part at or below 0 is reported as any value there is, and the point is left out.
+- `ChartPoint.y` is the median and `ChartPoint.box` the other four, each as a position on the value axis.
+- The value axis holds every box's `low` and `high`. The positions of a `box` series set `barSlot` as a `bars`
+  series' do, and the horizontal axis holds half a slot beyond the outermost box. A box is `0.8 × barSlot` wide.
+- Beside a fixed `yMin` or `yMax`, each part is drawn clamped to the axis, and `clip` is `Above` when `high` lies
+  above the upper end, else `Below` when `low` lies below the lower end, else `None`.
+
+**Stacked bars.** On a chart with `stacked: true`:
+
+- At each position, the `bars` series are taken in series order: a value at or above 0 starts where the values at or
+  above 0 before it at that position end, and a value below 0 where the values below 0 before it end, each stack
+  starting at 0. A gap adds nothing and draws nothing. Positions are matched exactly: two points share a stack when
+  their `x` values are equal, or, without `x`, their indexes.
+- `ChartPoint.base` is a bar's start and `ChartPoint.y` its end. The value axis holds every end and the baseline, 0,
+  with the padding of the baseline's side as for bars; the places are the widest of the values', so a stack's end
+  shows at the places its parts do.
+- A sum the checked arithmetic cannot hold is reported once (`the chart's values overflow its arithmetic; it draws
+  nothing`) and the chart draws nothing, as any overflow.
+- Beside a fixed end, a bar's start is clamped to the axis and its end is clipped as a bar's tip is.
+- `ChartData.stacked` is set, and `barSlot` is computed as for bars side by side.
+
+**Limits.** A series draws its last 1000 points whatever its style, so a histogram draws its last 1000 bins and a box
+series its last 1000 boxes, reported once past that, as any series. The series limit (4), the line, band and tick
+limits are unchanged; a histogram and a box series each count as one series.
+
+**The text alternative.** No series kind adds to `summary`: the document names what a distribution or a comparison
+shows, which it knows and the chart does not.
 
 ### Trees
 

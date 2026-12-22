@@ -1907,14 +1907,17 @@ public:
 }
 
 /// @brief A chart point's value: the number, `gap` for none, and the number followed by `↑` or `↓` for a point
-///        clipped at the axis's upper or lower end.
+///        clipped at the axis's upper or lower end. A stacked bar's value is `base..y`, a box's `y{low/q1/q3/high}`.
 /// @param point The point.
 /// @return The text.
 [[nodiscard]] inline std::string formatChartValue(ChartPoint const& point) {
     if (!point.y.has_value()) {
         return "gap";
     }
-    std::string text = std::format("{}", *point.y);
+    std::string text = point.base ? std::format("{}..{}", *point.base, *point.y) : std::format("{}", *point.y);
+    if (point.box) {
+        text += std::format("{{{}/{}/{}/{}}}", point.box->low, point.box->q1, point.box->q3, point.box->high);
+    }
     if (point.clip == ChartClip::Above) {
         text += "↑";
     } else if (point.clip == ChartClip::Below) {
@@ -1923,8 +1926,9 @@ public:
     return text;
 }
 
-/// @brief A chart's series: `[entry,…]`, each entry `label;joined;[point|…]`, followed by `;bars` for a `Bars` series,
-///        and each point `xLabel@x,y;tone;note`, the tone empty for an unmarked point.
+/// @brief A chart's series: `[entry,…]`, each entry `label;joined;[point|…]`, followed by `;bars`, `;histogram` or
+///        `;box` for a series of that style, and each point `xLabel@x,y;tone;note`, the tone empty for an unmarked
+///        point, and `x` as `x..xTo` for a histogram's bin.
 /// @param series The series.
 /// @return The text.
 [[nodiscard]] inline std::string formatChartSeries(std::vector<ChartSeries> const& series) {
@@ -1936,20 +1940,36 @@ public:
         for (ChartPoint const& point : one.points) {
             text += first ? "" : "|";
             first = false;
-            text += formatChartText(point.xLabel) + "@" + std::format("{}", point.x) + "," + formatChartValue(point) +
+            text += formatChartText(point.xLabel) + "@" + std::format("{}", point.x) +
+                    (point.xTo ? std::format("..{}", *point.xTo) : std::string{}) + "," + formatChartValue(point) +
                     ";" + (point.tone.has_value() ? chartToneName(*point.tone) : std::string{}) + ";" +
                     formatChartText(point.note);
         }
-        text += std::string{"]"} + (one.style == ChartStyle::Bars ? ";bars" : "");
+        text += "]";
+        switch (one.style) {
+            case ChartStyle::Bars:
+                text += ";bars";
+                break;
+            case ChartStyle::Histogram:
+                text += ";histogram";
+                break;
+            case ChartStyle::Box:
+                text += ";box";
+                break;
+            case ChartStyle::Line:
+            default:  // -Wswitch-default only: every enumerator is listed.
+                break;
+        }
     }
     return text + "]";
 }
 
 /// @brief A fake `ChartWidget`: properties `yRange` and `xRange` (`[lo,hi]`), `yLabel`, `yTicks` and `xTicks`
 ///        (`[text@value,…]`), `barSlot` (a number), `lines` and `xLines` (`[label@value;tone;style,…]`), `bands`
-///        (`[label@from..to;tone,…]`), `series` (as `formatChartSeries` gives it) and `summary`, each set only when
-///        it changed, and `xTicks`, `xLines` and `bands` not until they are first not empty. Numbers are written
-///        shortest-round-trip, so a log is the same on every platform.
+///        (`[label@from..to;tone,…]`), `stacked` (`true` or `false`), `series` (as `formatChartSeries` gives it)
+///        and `summary`, each set only when it changed, and `xTicks`, `xLines`, `bands` and `stacked` not until they
+///        are first not empty or true. Numbers are written shortest-round-trip, so a log is the same on every
+///        platform.
 class FakeChart final : public FakeLeaf<ChartWidget> {
 public:
     using FakeLeaf<ChartWidget>::FakeLeaf;
@@ -1974,6 +1994,9 @@ public:
                             return formatChartText(band.label) + "@" + std::format("{}..{}", band.from, band.to) +
                                    ";" + chartToneName(band.tone);
                         }));
+        if (data.stacked || store().at(id()).props.contains("stacked")) {
+            update("stacked", formatBool(data.stacked));
+        }
         update("series", formatChartSeries(data.series));
         update("summary", formatText(data.summary));
     }

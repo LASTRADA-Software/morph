@@ -137,7 +137,7 @@ lowers them to the kinds below.
 | `Splitter` | `splitter` | `children` (a null child is skipped), `orientation` (`Axis`, set once), `sizes` (`std::vector<int>`; empty, or of a length other than the pane count, places each pane of a horizontal splitter by its own width sizing: fixed in units, percent as a share of the splitter's width, stretch by weight, content as a stretch of weight 1, so equal panes share equally; a vertical splitter shares its height equally; every pane's `minWidth`/`maxWidth` (`minHeight`/`maxHeight` for a vertical splitter) bound it, a user's drag included; matching `sizes` place the panes and the bounds still apply), `onResize` (every pane's size after the user dragged a handle) |
 | `Collapsible` | `collapsible` | `title`, `open`, `onToggle` (the state the user asked for), `header` (shown beside the title, usable while closed), `child` (mounted once, hidden while closed) |
 | `DropZone` | `dropZone` | `accept` (extensions such as `".csv"`, without regard to case; empty takes every file), `multiple` (both set once), `onDrop` (the paths of a drop it took; a drop with a refused file, or several files when not `multiple`, is refused whole), `child` |
-| `Chart` | `chart` | `data` (`ChartData`, below): points, joined or as bars, against linear or logarithmic axes, with horizontal and vertical reference lines and bands. It takes no focus and calls no handler |
+| `Chart` | `chart` | `data` (`ChartData`, below): points, joined or as bars side by side or stacked, histograms and box plots, against linear or logarithmic axes, with horizontal and vertical reference lines and bands. It takes no focus and calls no handler |
 | `Page` | `page` | `geometry` (`PageGeometry{width, height, margins}`, millimetres, set once), `children` (`PageRegion` nodes only; the mount refuses any other). A sheet of fixed physical size, drawn on the `paper` surface and displayed scaled down to the width its container offers, never up; its `layout` hints are refused, its `alignSelf` places it. [`document_page.md`](document_page.md) |
 | `PageRegion` | `pageRegion` | `geometry` (`RegionGeometry{anchor, x, y, width, height}`, millimetres, set once; `anchor` a `PageAnchor` of `Top`, `Bottom` or `Offset`), `children` (laid out as a vertical stack whose width is definite and whose height is when given). A rectangle of a page, anchored to its margin box or placed at an offset from the sheet's edges; regions draw in node order. Only inside a `Page`; its `layout` hints are refused. [`document_page.md`](document_page.md) |
 | `Custom` | `custom` | `name`, `fallback` (never null: `custom` throws `std::invalid_argument`), `props` (`CustomProp`: a name and a `Prop` of text, `bool` or `double`), `minVersion`, `onEvent(event, payload)`. `Mounted` asks `IViewBackend::createCustom` for the component and mounts the fallback only when it returns null; `Custom` has no `Common` of its own |
@@ -194,15 +194,16 @@ Everything in it is computed before the backend sees it ([`interpreter.md`](inte
 | Field | Meaning |
 |---|---|
 | `xMin`, `xMax`, `yMin`, `yMax` | The plotted range of each axis, padding included, as positions: on a logarithmic axis every position of that axis in `ChartData` is the decimal logarithm of its value ([`interpreter.md`](interpreter.md#charts)), so a backend maps every position linearly and never applies a scale; with a `Bars` series, `xMin`/`xMax` also hold half a bar slot beyond the outermost position, and `yMin`/`yMax` hold the baseline, which is the end itself when nothing lies beyond it |
-| `barSlot` | The width, in `x` units, of the room one position gives its bars (the smallest distance between two positions of `Bars` series, gaps included, or 1 for one position); 0 when no series is `Bars` or none has a point |
+| `barSlot` | The width, in `x` units, of the room one position gives its bars or its box (the smallest distance between two positions of `Bars` or `Box` series, gaps included, or 1 for one position); 0 when no series is `Bars` or `Box` or none has a point |
+| `stacked` | Whether the `Bars` series stand on one another at each position (Stacked bars, below) rather than side by side |
 | `yLabel` | The value axis's unit or name; empty for none |
 | `yTicks` | `ChartTick{value, text}`s labelling the value axis, ascending; empty when three or more reference lines label it. A backend labels the axis by the lines exactly when `yTicks` is empty and there are three or more lines |
 | `xTicks` | `ChartTick{value, text}`s labelling the horizontal axis, ascending, drawn in the row of the points' `xLabel`s; when it is not empty, every point's `xLabel` is |
 | `bands` | `ChartBand{from, to, label, tone}`: the value axis shaded from `from` to `to` across the plot, `from` below `to`, in its `Tone`'s colour made translucent so what lies under it shows; its label inside the band at the plot's left |
 | `xLines` | `ChartLine{value, label, tone, style}`: a vertical reference line at the position `value`, from the plot's top to its bottom, as a line is stroked; its label beside it at the plot's top |
 | `lines` | `ChartLine{value, label, tone, style}`: a horizontal reference line in its `Tone`'s colour, `ChartLineStyle{Solid, Dashed, Dotted}` |
-| `series` | `ChartSeries{label, joined, style, points}`, at most four, in drawing order; `label` names it in the legend; `style` is `ChartStyle{Line, Bars}`, `Line` by default; `joined` is false for a `Bars` series and a backend reads it for a `Line` series only |
-| `series[].points` | `ChartPoint{x, y, clip, xLabel, tone, note}`: `x` is an index, a number or an instant's milliseconds since the epoch; `y` empty is a gap no line joins across; `clip` (`ChartClip{None, Below, Above}`) marks a value beyond an axis end the document fixed, and `y` is then that end; `tone` engaged marks the point; `note` is text beside it |
+| `series` | `ChartSeries{label, joined, style, points}`, at most four, in drawing order; `label` names it in the legend; `style` is `ChartStyle{Line, Bars, Histogram, Box}`, `Line` by default; `joined` is false for every style but `Line` and a backend reads it for a `Line` series only |
+| `series[].points` | `ChartPoint{x, y, clip, xLabel, tone, note, xTo, base, box}`: `x` is an index, a number or an instant's milliseconds since the epoch; `y` empty is a gap no line joins across; `clip` (`ChartClip{None, Below, Above}`) marks a value beyond an axis end the document fixed, and `y` is then that end; `tone` engaged marks the point; `note` is text beside it; `xTo` is engaged for a `Histogram` bin alone, its upper edge (`x` its lower); `base` is engaged for a stacked bar alone, its start (`y` its end); `box` is engaged for a `Box` point alone, `ChartBox{low, q1, q3, high}` as positions (`y` its median) |
 | `summary` | The text alternative: the accessible description, and what a probe reads as the chart's text |
 
 A series is told apart by its shape as well as its colour (`color.chart.1` to `.4`, [`theme.md`](theme.md)), a
@@ -210,8 +211,8 @@ marked point by a shape no series uses, and a clipped point by an open triangle 
 says rests on colour alone.
 
 **Bands and x lines.** Every backend draws, in this order, so a later part is never hidden by an earlier one: the
-bands, then the bars, then the horizontal and vertical reference lines, then the `Line` series, then the clipped and
-marked points. A band is told apart from the plot by its edge as well as by its translucent fill where the backend
+bands, then the bars, the histogram's bins and the boxes, then the horizontal and vertical reference lines, then the
+`Line` series, then the clipped and marked points. A band is told apart from the plot by its edge as well as by its translucent fill where the backend
 can draw both, and always by its label when it has one; it is never the only way a value is told (the summary and
 the points carry the values). A chart takes no focus and calls no handler whatever it draws: bands, x lines and
 ticks are not interactive. The accessible description stays the summary alone.
@@ -244,8 +245,33 @@ marker's place, or the tip's where there is no marker, as a point's note is besi
   shape no point marker has.
 - **Axis labels.** A point's `xLabel` is drawn under the centre of its group, as under a point.
 
+**Stacked bars.** When `stacked` is set, every `Bars` bar has `base` engaged and runs from `base` to `y` instead of
+from the baseline; the bars at one position are one stack, each `0.8 × barSlot` wide and centred on the position, in
+series order from the baseline outward (above it for values at or above 0, below it for values below 0). A bar of
+the later series is drawn over an earlier one where they meet. A stacked bar is told apart from the one under it by
+the legend's order, which is the stack's order from the baseline, as well as by colour; a marked one is in its tone
+with the cross at its middle, and a clipped one has its open triangle at the axis end.
+
+**Histogram.** A `Histogram` series draws, for each bin with a value, a bar from the baseline to `y` spanning `x`
+to `xTo` on the horizontal axis, in the series' colour (a marked bin's in its tone). On Qt Quick a 1 px seam is
+left between two bins that touch, so each is told apart; in the terminal they touch, each told by its height, and a
+bin narrower than a column still takes one. A bin's `xLabel` is drawn under its middle, `(x + xTo) ÷ 2`; a bin's cross and note are placed as a
+bar's, over the bin's middle. A bin has no group and no slot. The legend marks it with a bar-shaped swatch.
+
+**Box.** A `Box` series draws, for each point with a value and a `box`, a box from `q1` to `q3`, `0.8 × barSlot`
+wide and centred on `x`, its median `y` a heavier line across it, and whiskers from the box out to `low` and to
+`high`, each ending in a cap; in the series' colour, a marked box's in its tone, with the cross on the median. A
+clipped box (a whisker beyond a fixed end) has its open triangle at the end that whisker reaches. A box is told
+apart from a bar by its outline and its median line, and the legend marks a `Box` series with an outlined swatch, a
+shape no other series has. Outliers are not part of the box: the document draws them as a series of points.
+
+**Accessibility of every kind.** No series kind takes focus or calls a handler, and none adds to the accessible
+description, which stays the `summary`; every kind is told apart without colour (by shape, place or outline, as
+above), and every kind has a terminal form (`tui/frontend.md`), or, smaller than the terminal's minimum, the summary.
+
 A client older than this vocabulary ignores the `style` key and draws the series as a joined line, so a document that
-may reach one gives the chart a `summary` that carries the values.
+may reach one gives the chart a `summary` that carries the values; a client older than the histogram and box keys
+refuses `xTo`, `low`, `q1`, `q3`, `high` and `stacked` as unknown keys.
 
 The builder for a Switch is `switchOf` because `switch` is a keyword. `switchOn<E>(selector, cases,
 fallback)` is the enumeration form: `selector` is a `std::function<E()>`, `cases` pairs enumerators
@@ -818,7 +844,7 @@ rows appear at the next change of the rows.
 
 ## Out of scope
 
-Not in the palette: themes beyond `TextRole`, charts other than points and bars against a numeric axis (histograms,
-areas, pies, stacked bars), chart interaction, and translation catalogues — a
+Not in the palette: themes beyond `TextRole`, charts other than points, bars, histograms and box plots against a
+numeric axis (areas, pies), chart interaction, and translation catalogues — a
 binding produces translated text. The document's further kinds and properties join with the
 interpreter ([The palette](#the-palette)).

@@ -2256,6 +2256,18 @@ struct ChartRawXMarks {
     std::vector<ChartRawLine> lines;
 };
 
+/// @brief A `box` point's whiskers and box as the lowering reads them, in the chart's unit.
+struct ChartRawBox {
+    /// @brief The lower whisker's end.
+    math::Rational low;
+    /// @brief The first quartile.
+    math::Rational q1;
+    /// @brief The third quartile.
+    math::Rational q3;
+    /// @brief The upper whisker's end.
+    math::Rational high;
+};
+
 /// @brief One point of a chart's series as the lowering reads it, before the range is known.
 struct ChartRawPoint {
     /// @brief The element's position in the series' list.
@@ -2270,6 +2282,12 @@ struct ChartRawPoint {
     std::optional<Tone> tone;
     /// @brief The text beside it.
     std::string note;
+    /// @brief A `histogram` bin's upper edge, read as `x` is; none for every other style.
+    std::optional<math::Rational> xTo;
+    /// @brief A stacked bar's start, the end of the bars under it; `y` is then its end. None when not stacked.
+    std::optional<math::Rational> base;
+    /// @brief A `box` point's whiskers and box; none for every other style and for a box with a `null` part.
+    std::optional<ChartRawBox> box;
 };
 
 /// @brief One mounted screen's interpreter: its document, diagnostics, slots and preferences, and the code that
@@ -2715,6 +2733,15 @@ private:
                                                    Bindings const* bindings, std::optional<std::string>& unit,
                                                    detail::ChartAxisKinds& kinds, ChartScale xScale,
                                                    ChartScale yScale);
+    /// A `histogram` point's upper edge read from @p xTo, noting its kind in @p kinds. False, with a report, for a bin
+    /// whose `x` is not below its `xTo`, that starts below @p lastEdge (the last kept bin's upper edge, which a kept
+    /// bin moves to its own), or whose `y` is below 0; false without one for a `null` edge.
+    bool chartBin(detail::ChartRawPoint& point, Expr const& xTo, ScopeEnv const& env, detail::ChartAxisKinds& kinds,
+                  std::optional<math::Rational>& lastEdge);
+    /// A `box` point's whiskers and box read in @p unit beside its median `y`. A `null` part makes the point a gap;
+    /// false, with a report, for parts that are not in ascending order or, on a logarithmic @p yScale, not above 0.
+    bool chartBox(detail::ChartRawPoint& point, DocNode const& series, ScopeEnv const& env,
+                  std::optional<std::string>& unit, ChartScale yScale);
     /// A chart value as an exact magnitude in @p unit, which the first value read fixes; a value that is not a number
     /// or does not convert is reported at @p path and read as none.
     std::optional<math::Rational> chartMagnitude(Value const& value, std::string const& path,

@@ -1260,3 +1260,90 @@ TEST_CASE("qt_quick interpreter: a document chart's ticks, x line and band reach
     }
     CHECK(wideRows >= 2);
 }
+
+namespace {
+
+// The theme's default first chart colour, which the box below is outlined in.
+bool isChartOneColour(QColor const& colour) {
+    constexpr QRgb kChartOne = 0x0072b2;
+    return std::abs(colour.red() - qRed(kChartOne)) <= 8 && std::abs(colour.green() - qGreen(kChartOne)) <= 8 &&
+           std::abs(colour.blue() - qBlue(kChartOne)) <= 8;
+}
+
+}  // namespace
+
+// Mutation: leave `box` out of the point ChartImpl::setData writes (the item then has none and draws nothing), or skip
+// the boxes in MorphChart.qml (no row then holds the box's edges or its median).
+TEST_CASE("qt_quick interpreter: a document box plot reaches the item with its five numbers and is drawn",
+          "[qt_quick][interpreter][chart]") {
+    QtHarness h;
+    h.scene.window().resize(400, 300);
+    auto const screen = h.mount(R"({
+      "vocab": "ui/1", "id": "box",
+      "view": { "kind": "chart", "testId": "chart", "summary": "One laboratory", "yMin": 0, "yMax": 10,
+        "series": [ { "points": { "lit": [ { "lo": 1, "a": 3, "m": 5, "b": 7, "hi": 9 } ] }, "y": { "row": "m" },
+                      "style": "box", "low": { "row": "lo" }, "q1": { "row": "a" }, "q3": { "row": "b" },
+                      "high": { "row": "hi" } } ] } })");
+    QQuickItem const* const item = QtHarness::widget("chart").item();
+    REQUIRE(item != nullptr);
+    QVariantMap const chart = item->property("chart").toMap();
+    QVariantList const series = chart.value(QStringLiteral("series")).toList();
+    REQUIRE(series.size() == 1);
+    CHECK(series.at(0).toMap().value(QStringLiteral("style")).toInt() == static_cast<int>(ui::ChartStyle::Box));
+    QVariantList const points = series.at(0).toMap().value(QStringLiteral("points")).toList();
+    REQUIRE(points.size() == 1);
+    QVariantMap const box = points.at(0).toMap().value(QStringLiteral("box")).toMap();
+    CHECK(box.value(QStringLiteral("low")).toDouble() == 1.0);
+    CHECK(box.value(QStringLiteral("q1")).toDouble() == 3.0);
+    CHECK(box.value(QStringLiteral("q3")).toDouble() == 7.0);
+    CHECK(box.value(QStringLiteral("high")).toDouble() == 9.0);
+    CHECK(points.at(0).toMap().value(QStringLiteral("y")).toDouble() == 5.0);
+    CHECK_FALSE(points.at(0).toMap().contains(QStringLiteral("base")));
+    // Drawn: the box's two edges and its median are rows of the series colour across most of the plot's width.
+    QImage const image = h.scene.window().grabWindow();
+    int wideRows = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        int count = 0;
+        for (int x = 0; x < image.width(); ++x) {
+            count += isChartOneColour(image.pixelColor(x, y)) ? 1 : 0;
+        }
+        wideRows += count > image.width() / 2 ? 1 : 0;
+    }
+    CHECK(wideRows >= 3);
+}
+
+// Mutation: leave `stacked`, `base` or `xTo` out of the map ChartImpl::setData writes (the item then lacks the key).
+TEST_CASE("qt_quick interpreter: a stacked chart and a histogram reach the item with their bases and edges",
+          "[qt_quick][interpreter][chart]") {
+    QtHarness h;
+    auto stacked = h.mount(R"({
+      "vocab": "ui/1", "id": "stacked",
+      "view": { "kind": "chart", "testId": "chart", "summary": "Two plants", "stacked": true,
+        "series": [ { "label": "A", "points": { "lit": [ { "v": 2 } ] }, "y": { "row": "v" }, "style": "bars" },
+                    { "label": "B", "points": { "lit": [ { "v": 3 } ] }, "y": { "row": "v" }, "style": "bars" } ] } })");
+    QVariantMap const chart = QtHarness::widget("chart").item()->property("chart").toMap();
+    CHECK(chart.value(QStringLiteral("stacked")).toBool());
+    QVariantList const series = chart.value(QStringLiteral("series")).toList();
+    REQUIRE(series.size() == 2);
+    QVariantMap const top = series.at(1).toMap().value(QStringLiteral("points")).toList().at(0).toMap();
+    CHECK(top.value(QStringLiteral("base")).toDouble() == 2.0);
+    CHECK(top.value(QStringLiteral("y")).toDouble() == 5.0);
+    stacked.reset();
+    h.scene.settle();
+    auto const histogram = h.mount(R"({
+      "vocab": "ui/1", "id": "bins",
+      "view": { "kind": "chart", "testId": "bins", "summary": "Results",
+        "series": [ { "points": { "lit": [ { "x": 0, "t": 5, "v": 2 } ] }, "y": { "row": "v" }, "x": { "row": "x" },
+                      "xTo": { "row": "t" }, "style": "histogram" } ] } })");
+    QVariantMap const binChart = QtHarness::widget("bins").item()->property("chart").toMap();
+    QVariantMap const bin = binChart.value(QStringLiteral("series"))
+                                .toList()
+                                .at(0)
+                                .toMap()
+                                .value(QStringLiteral("points"))
+                                .toList()
+                                .at(0)
+                                .toMap();
+    CHECK(bin.value(QStringLiteral("xTo")).toDouble() == 5.0);
+    CHECK_FALSE(binChart.value(QStringLiteral("stacked")).toBool());
+}

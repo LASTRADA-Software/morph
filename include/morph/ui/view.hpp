@@ -427,8 +427,11 @@ enum class ChartClip : std::uint8_t {
 
 /// @brief How a chart's series is drawn.
 enum class ChartStyle : std::uint8_t {
-    Line,  ///< Points, joined by a line when the series is `joined`.
-    Bars,  ///< A bar from the baseline to each value, side by side with the other `Bars` series at each position.
+    Line,       ///< Points, joined by a line when the series is `joined`.
+    Bars,       ///< A bar from the baseline to each value, side by side with the other `Bars` series at each position,
+                ///< or on them when the chart is `stacked`.
+    Histogram,  ///< One bar per bin, from the bin's `x` to its `xTo` and from the baseline to its value.
+    Box,        ///< One box per point: whiskers from `low` to `high`, a box from `q1` to `q3`, the median at `y`.
 };
 
 /// @brief How many rows of a `Table` the user can select.
@@ -2278,6 +2281,22 @@ struct KeyValueItem {
     bool operator==(KeyValueItem const&) const = default;
 };
 
+/// @brief The whiskers and the box of a `Box` point, as positions on the value axis, ascending.
+struct ChartBox {
+    /// @brief The lower whisker's end.
+    double low = 0.0;
+    /// @brief The box's lower end, the first quartile.
+    double q1 = 0.0;
+    /// @brief The box's upper end, the third quartile.
+    double q3 = 0.0;
+    /// @brief The upper whisker's end.
+    double high = 0.0;
+
+    /// @brief Memberwise equality.
+    /// @return Whether every member matches.
+    bool operator==(ChartBox const&) const = default;
+};
+
 /// @brief One point of a chart's series.
 struct ChartPoint {
     /// @brief The position along the horizontal axis: the point's index, a number, or an instant's milliseconds
@@ -2294,6 +2313,14 @@ struct ChartPoint {
     std::optional<Tone> tone;
     /// @brief Text drawn beside the point; empty for none.
     std::string note;
+    /// @brief A `Histogram` bin's upper edge on the horizontal axis; its lower edge is `x`. Empty for every other
+    ///        style.
+    std::optional<double> xTo;
+    /// @brief A stacked bar's start on the value axis, where the bars under it end; it reaches `y`. Empty for a bar
+    ///        that grows from the baseline and for every other style.
+    std::optional<double> base;
+    /// @brief A `Box` point's whiskers and box, on the value axis; its median is `y`. Empty for every other style.
+    std::optional<ChartBox> box;
 
     /// @brief Memberwise equality.
     /// @return Whether every member matches.
@@ -2378,9 +2405,12 @@ struct ChartData {
     double yMin = 0.0;
     /// @brief The upper end of the value axis, padding included.
     double yMax = 0.0;
-    /// @brief The width, in horizontal-axis units, of the room one position gives its bars; 0 when no series is
-    ///        `Bars`.
+    /// @brief The width, in horizontal-axis units, of the room one position gives its bars or its box; 0 when no
+    ///        series is `Bars` or `Box`.
     double barSlot = 0.0;
+    /// @brief Whether the `Bars` series stand on one another at each position, each a whole group wide, rather than
+    ///        side by side.
+    bool stacked = false;
     /// @brief The value axis's unit or name, drawn above its labels; empty for none.
     std::string yLabel;
     /// @brief The value axis's ticks, ascending; empty when three or more reference lines label the axis.
@@ -2403,8 +2433,8 @@ struct ChartData {
     bool operator==(ChartData const&) const = default;
 };
 
-/// @brief Points, joined or as bars, against linear or logarithmic axes, with reference lines and bands. Takes no
-///        focus and calls no handler.
+/// @brief Points, joined or as bars, side by side or stacked, histograms and box plots, against linear or logarithmic
+///        axes, with reference lines and bands. Takes no focus and calls no handler.
 struct Chart {
     /// @brief What the chart draws.
     Prop<ChartData> data;

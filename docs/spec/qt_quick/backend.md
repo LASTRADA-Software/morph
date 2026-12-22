@@ -255,6 +255,16 @@ throws is logged and goes no further. Only the user's own actions fire: Qt Quick
   and at least 1 px, the bars touching and in series order from the left, and where bars overlap the one whose tip is nearer the
   baseline is drawn over the other, the later series over the earlier on a tie. A reference line crosses a bar on top of it. A marked bar's cross is centred
   half a unit beyond its tip, a clipped bar's open triangle on the axis end, and a note beside that place.
+  `stacked` is in the map; a point carries `xTo`, `base` and `box` (`{low, q1, q3, high}`) only where `ChartData`
+  engages them, and a series' `style` is 0 line, 1 bars, 2 histogram, 3 box. Stacked bars are each the whole
+  `0.8 × barSlot` wide, filled from `base` to the value in series order (no reordering by height), a marked one's
+  cross at its middle. A bin is a filled rectangle from `x` to `xTo`, inset half a pixel at each side so touching
+  bins show a 1 px seam, from the baseline to the value, with a bar's marks over its middle. A box, drawn with the
+  bars, is `0.8 × barSlot` wide: its fill in its colour at 15 % opacity and a 1 px outline from `q1` to `q3`, a 2 px
+  median line across it, 1 px whiskers from the box to `low` and `high` each ending in a cap half the box wide; a
+  marked box's cross is on the median, a clipped box's open triangle at the end its whisker reaches. The legend's
+  swatch is the bar-shaped one for a histogram and the same rectangle outlined, not filled, for a box. A bin's
+  `xLabel` is centred under its middle.
   Its content size is 40 units by 8, so a chart in a stretching column is readable before any `sizing`. It is
   `Accessible.Chart`, named by the node's `a11y` name or else the summary; the summary is the description only
   when the name is not, so a screen reader reads it once. `shownText()`, the probe's `textOf`, is the summary. A

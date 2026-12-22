@@ -731,6 +731,33 @@ constexpr double kBarShare = 0.8;
     return style;
 }
 
+/// The mark of a clipped or marked bar or box: an open triangle beyond the end it lies past, else a cross.
+std::string_view markGlyph(ui::ChartClip clip) {
+    switch (clip) {
+        case ui::ChartClip::Above:
+            return "△";
+        case ui::ChartClip::Below:
+            return "▽";
+        case ui::ChartClip::None:
+        default:  // -Wswitch-default only: every enumerator is listed.
+            return "✕";
+    }
+}
+
+/// The legend's mark of a series: a block for bars and bins, a shaded block for boxes, else its point glyph.
+std::string_view legendGlyph(ui::ChartStyle style, std::size_t index) {
+    switch (style) {
+        case ui::ChartStyle::Bars:
+        case ui::ChartStyle::Histogram:
+            return "█";
+        case ui::ChartStyle::Box:
+            return "▒";
+        case ui::ChartStyle::Line:
+        default:  // -Wswitch-default only: every enumerator is listed.
+            return kSeriesGlyphs.at(index % kSeriesGlyphs.size());
+    }
+}
+
 /// A line's tone style: a neutral line is muted, as on Qt Quick.
 ::core::tui::Style const& lineStyle(::core::tui::Theme const& theme, ui::Tone tone) {
     return tone == ui::Tone::Neutral ? theme.textMuted : toneStyle(theme, tone);
@@ -852,7 +879,7 @@ ChartImpl::BarLayout ChartImpl::barLayout(::core::tui::Theme const& theme, Plot 
         }
     }
     double const span = _data.yMax - _data.yMin;
-    if (barSeries.empty() || span <= 0 || _data.xMax <= _data.xMin || plot.columns < 1) {
+    if (span <= 0 || _data.xMax <= _data.xMin || plot.columns < 1) {
         return layout;
     }
     int const rows = plot.rows;
@@ -864,35 +891,50 @@ ChartImpl::BarLayout ChartImpl::barLayout(::core::tui::Theme const& theme, Plot 
     } else if (baseline > _data.yMin) {
         boundary = static_cast<int>(std::floor(heightOf(baseline) + 0.5));
     }
-    auto const count = static_cast<int>(barSeries.size());
+    // Stacked bars take a whole group's width each, on one another.
+    int const count = _data.stacked ? 1 : std::max(1, static_cast<int>(barSeries.size()));
     double const slotColumns = _data.barSlot / (_data.xMax - _data.xMin) * (plot.columns - 1);
     int const width = std::max(1, static_cast<int>(std::floor(kBarShare * slotColumns / count)));
     struct Bar {
         std::size_t series;
         ui::ChartPoint const* point;
         int firstColumn;
+        int width;
         int eighths;  // signed: up from the baseline when positive
     };
-    std::vector<Bar> bars;
-    for (int place = 0; place < count; ++place) {
-        std::size_t const series = barSeries.at(static_cast<std::size_t>(place));
+    // Every bar of a `Bars` series, and every bin of a `Histogram` series, which spans the columns of its edges.
+    std::vector<std::pair<std::size_t, ui::ChartPoint const*>> grown;
+    for (std::size_t series = 0; series < _data.series.size(); ++series) {
+        ui::ChartStyle const style = _data.series.at(series).style;
         for (ui::ChartPoint const& point : _data.series.at(series).points) {
-            if (!point.y.has_value()) {
-                continue;
+            if (point.y.has_value() &&
+                (style == ui::ChartStyle::Histogram || (style == ui::ChartStyle::Bars && !point.base.has_value()))) {
+                grown.emplace_back(series, &point);
             }
-            int eighths = 0;
-            if (*point.y > baseline) {
-                eighths = std::max(1, static_cast<int>(std::lround(8 * (heightOf(*point.y) - boundary))));
-                eighths = std::min(eighths, (rows - boundary) * 8);
-            } else if (*point.y < baseline) {
-                eighths = -std::max(1, static_cast<int>(std::lround(8 * (boundary - heightOf(*point.y)))));
-                eighths = std::max(eighths, -boundary * 8);
-            }
-            bars.push_back(Bar{.series = series,
-                               .point = &point,
-                               .firstColumn = plot.columnOf(_data, point.x) - ((count * width) / 2) + (place * width),
-                               .eighths = eighths});
         }
+    }
+    std::vector<Bar> bars;
+    for (auto const& [series, pointPtr] : grown) {
+        ui::ChartPoint const& point = *pointPtr;
+        int firstColumn = 0;
+        int barWidth = width;
+        if (point.xTo.has_value()) {
+            firstColumn = plot.columnOf(_data, point.x);
+            barWidth = std::max(1, plot.columnOf(_data, *point.xTo) - firstColumn);
+        } else {
+            auto const place = static_cast<int>(std::ranges::find(barSeries, series) - barSeries.begin());
+            firstColumn = plot.columnOf(_data, point.x) - ((count * width) / 2) + (place * width);
+        }
+        int eighths = 0;
+        if (*point.y > baseline) {
+            eighths = std::max(1, static_cast<int>(std::lround(8 * (heightOf(*point.y) - boundary))));
+            eighths = std::min(eighths, (rows - boundary) * 8);
+        } else if (*point.y < baseline) {
+            eighths = -std::max(1, static_cast<int>(std::lround(8 * (boundary - heightOf(*point.y)))));
+            eighths = std::max(eighths, -boundary * 8);
+        }
+        bars.push_back(
+            Bar{.series = series, .point = &point, .firstColumn = firstColumn, .width = barWidth, .eighths = eighths});
     }
     std::ranges::stable_sort(bars,
                              [](Bar const& a, Bar const& b) { return std::abs(a.eighths) > std::abs(b.eighths); });
@@ -911,7 +953,7 @@ ChartImpl::BarLayout ChartImpl::barLayout(::core::tui::Theme const& theme, Plot 
         auto const rowOfCell = [&](int cell) { return plot.top + rows - 1 - cell; };
         int const full = extent / 8;
         int const part = extent % 8;
-        for (int column = bar.firstColumn; column < bar.firstColumn + width; ++column) {
+        for (int column = bar.firstColumn; column < bar.firstColumn + bar.width; ++column) {
             if (!inPlotColumns(column)) {
                 continue;
             }
@@ -941,11 +983,11 @@ ChartImpl::BarLayout ChartImpl::barLayout(::core::tui::Theme const& theme, Plot 
         if (marked && extent > 0 && beyond >= 0 && beyond < rows) {
             markCell = beyond;
         }
-        int const lastColumn = bar.firstColumn + width - 1;
+        int const lastColumn = bar.firstColumn + bar.width - 1;
         if (point.clip != ui::ChartClip::None || marked) {
             layout.marks.push_back(BarLayout::Mark{
                 .row = rowOfCell(markCell),
-                .column = std::clamp(bar.firstColumn + ((width - 1) / 2), plot.left, plot.left + plot.columns - 1),
+                .column = std::clamp(bar.firstColumn + ((bar.width - 1) / 2), plot.left, plot.left + plot.columns - 1),
                 .glyph = point.clip == ui::ChartClip::Above ? "△" : (point.clip == ui::ChartClip::Below ? "▽" : "✕"),
                 .style = style,
                 .noteRow = rowOfCell(markCell),
@@ -961,7 +1003,144 @@ ChartImpl::BarLayout ChartImpl::barLayout(::core::tui::Theme const& theme, Plot 
                                                    .note = point.note});
         }
     }
+    stackLayout(layout, theme, plot, boundary, width);
+    boxLayout(layout, theme, plot, width);
     return layout;
+}
+
+// A stacked bar spans the eighths of a row between its start and its end, each counted from the plot's bottom edge
+// as a bar's tip is; a start on the baseline is the baseline's boundary. A cell it covers whole is `█`, one it covers
+// from the bottom the lower block of the eighths covered, and one it covers from the top the lower block of those it
+// leaves, inverse. Where two bars share a cell the later series' is drawn. A marked bar is in its tone with `✕` in
+// the cell at its middle, a clipped one has its open triangle in its end cell.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity,bugprone-easily-swappable-parameters): one pass per bar over its cells and its mark; the baseline's row and the bar's width are both ints.
+void ChartImpl::stackLayout(BarLayout& layout, ::core::tui::Theme const& theme, Plot const& plot, int boundary,
+                            int width) const {
+    if (!_data.stacked) {
+        return;
+    }
+    int const rows = plot.rows;
+    double const span = _data.yMax - _data.yMin;
+    double const baseline = std::clamp(0.0, _data.yMin, _data.yMax);
+    auto const eighthOf = [&](double value) {
+        return std::clamp(static_cast<int>(std::lround(8 * (((rows - 1) * (value - _data.yMin) / span) + 0.5))), 0,
+                          rows * 8);
+    };
+    auto const rowOfCell = [&](int cell) { return plot.top + rows - 1 - cell; };
+    for (std::size_t series = 0; series < _data.series.size(); ++series) {
+        for (ui::ChartPoint const& point : _data.series.at(series).points) {
+            if (!point.y.has_value() || !point.base.has_value()) {
+                continue;
+            }
+            int start = *point.base == baseline ? boundary * 8 : eighthOf(*point.base);
+            int end = eighthOf(*point.y);
+            bool const rising = *point.y >= *point.base;
+            // A bar of a nonzero value shows at least one eighth.
+            if (start == end && *point.y != *point.base) {
+                end = rising ? std::min(end + 1, rows * 8) : std::max(end - 1, 0);
+                start = rising ? end - 1 : end + 1;
+            }
+            int const low = std::min(start, end);
+            int const high = std::max(start, end);
+            ::core::tui::Style const style =
+                point.tone.has_value() ? toneStyle(theme, *point.tone) : seriesStyle(theme, series);
+            int const firstColumn = plot.columnOf(_data, point.x) - (width / 2);
+            for (int cell = low / 8; cell < rows && cell * 8 < high; ++cell) {
+                int const from = std::max(low, cell * 8) - (cell * 8);
+                int const until = std::min(high, (cell * 8) + 8) - (cell * 8);
+                std::string_view glyph = "█";
+                ::core::tui::Style cellStyle = style;
+                if (from > 0 && until == 8) {
+                    glyph = kLowerBlocks.at(static_cast<std::size_t>(from));
+                    cellStyle.inverse = true;
+                } else if (from > 0 || until < 8) {
+                    glyph = kLowerBlocks.at(static_cast<std::size_t>(std::max(1, until)));
+                }
+                for (int column = firstColumn; column < firstColumn + width; ++column) {
+                    if (column >= plot.left && column < plot.left + plot.columns) {
+                        layout.cells[{rowOfCell(cell), column}] = {.glyph = glyph, .style = cellStyle};
+                    }
+                }
+            }
+            bool const marked = point.tone.has_value() && point.clip == ui::ChartClip::None;
+            int const tipCell = std::clamp(rising ? (high - 1) / 8 : low / 8, 0, rows - 1);
+            int const markCell =
+                point.clip != ui::ChartClip::None ? tipCell : std::clamp((low + high) / 16, 0, rows - 1);
+            int const column = std::clamp(firstColumn + ((width - 1) / 2), plot.left, plot.left + plot.columns - 1);
+            if (point.clip != ui::ChartClip::None || marked || !point.note.empty()) {
+                bool const drawn = point.clip != ui::ChartClip::None || marked;
+                layout.marks.push_back(BarLayout::Mark{.row = drawn ? rowOfCell(markCell) : -1,
+                                                       .column = column,
+                                                       .glyph = markGlyph(point.clip),
+                                                       .style = style,
+                                                       .noteRow = rowOfCell(markCell),
+                                                       .noteColumn = firstColumn + width + 1,
+                                                       .note = point.note});
+            }
+        }
+    }
+}
+
+// A box is `▒` from the row of `q3` to the row of `q1`, as wide as a group of bars and centred on its position, with
+// its median a row of `━` across it; its whiskers are a column of `│` at its centre out to `┬` on the row of `high`
+// and `┴` on the row of `low`. A marked box is in its tone with `✕` at the median's centre; a clipped one has its open
+// triangle at the end its whisker reaches. Its note is two cells after it on the median's row.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one pass per box over its whiskers, its rows and its mark.
+void ChartImpl::boxLayout(BarLayout& layout, ::core::tui::Theme const& theme, Plot const& plot, int width) const {
+    for (std::size_t series = 0; series < _data.series.size(); ++series) {
+        if (_data.series.at(series).style != ui::ChartStyle::Box) {
+            continue;
+        }
+        for (ui::ChartPoint const& point : _data.series.at(series).points) {
+            if (!point.y.has_value() || !point.box.has_value()) {
+                continue;
+            }
+            ui::ChartBox const& box = *point.box;
+            ::core::tui::Style const style =
+                point.tone.has_value() ? toneStyle(theme, *point.tone) : seriesStyle(theme, series);
+            int const centre = plot.columnOf(_data, point.x);
+            int const firstColumn = centre - ((width - 1) / 2);
+            int const high = plot.rowOf(_data, box.high);
+            int const boxTop = plot.rowOf(_data, box.q3);
+            int const median = plot.rowOf(_data, *point.y);
+            int const boxBottom = plot.rowOf(_data, box.q1);
+            int const low = plot.rowOf(_data, box.low);
+            auto const put = [&](int row, int column, std::string_view glyph) {
+                if (column >= plot.left && column < plot.left + plot.columns) {
+                    layout.cells[{row, column}] = {.glyph = glyph, .style = style};
+                }
+            };
+            for (int row = high; row < boxTop; ++row) {
+                put(row, centre, row == high ? "┬" : "│");
+            }
+            for (int row = boxBottom + 1; row <= low; ++row) {
+                put(row, centre, row == low ? "┴" : "│");
+            }
+            for (int row = boxTop; row <= boxBottom; ++row) {
+                for (int column = firstColumn; column < firstColumn + width; ++column) {
+                    put(row, column, row == median ? "━" : "▒");
+                }
+            }
+            bool const marked = point.tone.has_value() && point.clip == ui::ChartClip::None;
+            int markRow = median;
+            if (point.clip == ui::ChartClip::Above) {
+                markRow = high;
+            } else if (point.clip == ui::ChartClip::Below) {
+                markRow = low;
+            }
+            if (point.clip != ui::ChartClip::None || marked || !point.note.empty()) {
+                bool const drawn = point.clip != ui::ChartClip::None || marked;
+                layout.marks.push_back(
+                    BarLayout::Mark{.row = drawn ? markRow : -1,
+                                    .column = std::clamp(centre, plot.left, plot.left + plot.columns - 1),
+                                    .glyph = markGlyph(point.clip),
+                                    .style = style,
+                                    .noteRow = median,
+                                    .noteColumn = firstColumn + width + 1,
+                                    .note = point.note});
+            }
+        }
+    }
 }
 
 // A line's row is drawn once, by the most severe line on it; its label is that line's. A cell a bar covers keeps the
@@ -1074,7 +1253,7 @@ void ChartImpl::paintPoints(::core::tui::Canvas& canvas, Plot const& plot) const
     };
     std::vector<Cell> cells;
     for (std::size_t series = 0; series < _data.series.size(); ++series) {
-        if (_data.series.at(series).style == ui::ChartStyle::Bars) {
+        if (_data.series.at(series).style != ui::ChartStyle::Line) {
             continue;
         }
         for (ui::ChartPoint const& point : _data.series.at(series).points) {
@@ -1126,8 +1305,10 @@ void ChartImpl::paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const 
     }
     for (ui::ChartSeries const& series : _data.series) {
         for (ui::ChartPoint const& point : series.points) {
+            // A bin's label is under its middle.
             if (!point.xLabel.empty()) {
-                labels.emplace_back(plot.columnOf(_data, point.x), &point.xLabel);
+                labels.emplace_back(plot.columnOf(_data, point.xTo ? (point.x + *point.xTo) / 2 : point.x),
+                                    &point.xLabel);
             }
         }
     }
@@ -1152,11 +1333,7 @@ void ChartImpl::paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const 
     if (_data.series.size() >= 2) {
         int column = plot.left;
         for (std::size_t index = 0; index < _data.series.size(); ++index) {
-            canvas.put(row, column,
-                       _data.series.at(index).style == ui::ChartStyle::Bars
-                           ? "█"
-                           : kSeriesGlyphs.at(index % kSeriesGlyphs.size()),
-                       seriesStyle(theme, index));
+            canvas.put(row, column, legendGlyph(_data.series.at(index).style, index), seriesStyle(theme, index));
             column += 2;
             column += canvas.putString(row, column, _data.series.at(index).label, theme.textNormal) + 2;
         }
