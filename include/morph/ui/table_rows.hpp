@@ -883,13 +883,24 @@ struct ConvertedCell {
     bool invalid = false;
 };
 
+/// @brief A timestamp as the cell a column of @p kind holds for it: whole UTC days since 1970-01-01 in a `Date`
+///        column, and whole UTC seconds since 1970-01-01T00:00:00Z in any other.
+///
+/// Both are rounded down, toward negative infinity: −1 ms is second −1 and day −1, as a model's `DateTime` and
+/// `Date` columns hold them. Every reader that turns a timestamp into a table cell calls this, so the cell a table
+/// shows and the cell it sorts and filters on agree.
+/// @param instant The timestamp.
+/// @param kind    The column's kind.
+/// @return The days in a `Date` column, else the seconds.
+[[nodiscard]] MORPH_API std::int64_t timestampCell(time::DateTime const& instant, table::ColumnKind kind);
+
 /// @brief @p value as a cell of a column of @p kind.
 ///
 /// `null` is an empty cell. A value not of the kind is invalid: an empty cell in a `Text` column, which reads any
 /// other cell as text, and elsewhere a measure in no unit, which every other kind reads as invalid. A timestamp is
-/// UTC seconds rounded down (a `Date`'s days, rounded down); an integer in a `Decimal` column is a decimal of 0
-/// places; under `Number` an integer or a decimal is the nearest `double`; a measure is its amount in its unit's
-/// number in @p units, invalid when @p units is null or lacks the unit.
+/// `timestampCell` of it: UTC seconds rounded down (a `Date`'s days, rounded down); an integer in a `Decimal` column
+/// is a decimal of 0 places; under `Number` an integer or a decimal is the nearest `double`; a measure is its amount
+/// in its unit's number in @p units, invalid when @p units is null or lacks the unit.
 /// @param value The value.
 /// @param kind  The column's kind.
 /// @param units The registry a measure's unit is found in; null for none.

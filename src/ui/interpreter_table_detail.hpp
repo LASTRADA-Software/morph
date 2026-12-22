@@ -767,7 +767,8 @@ struct SortKey {
 
 /// A record's field as a cell of its column: what `formatCell` reads. The record holds a `Date` as `YYYY-MM-DD`, a
 /// `DateTime` as a timestamp and a measure as a `Quantity` named by its unit's id, and holds `null` for an empty
-/// cell and for an unloaded one alike: the placeholder of an unloaded cell is the mount's (`setCellLoad`).
+/// cell and for an unloaded one alike: the placeholder of an unloaded cell is the mount's (`setCellLoad`). A timestamp
+/// is `timestampCell` of it, as the cells a table sorts and filters on read it.
 /// @param value  The field; null when the record lacks it.
 /// @param column The column.
 /// @param units  The registry a measure's unit is found in; null for none.

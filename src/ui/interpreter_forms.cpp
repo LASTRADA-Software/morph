@@ -1171,8 +1171,7 @@ std::shared_ptr<RtScope> ScreenCore::rowScope(DocNode const& node, LowerCtx cons
         return quantity->value;
     }
     if (time::DateTime const* const instant = value->asTimestamp()) {
-        return std::int64_t{
-            std::chrono::duration_cast<std::chrono::seconds>(instant->value.time_since_epoch()).count()};
+        return timestampCell(*instant, column.info.kind);
     }
     if (std::string const* const text = value->asString()) {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): `text->size() == 10` is the previous operand of this condition, so indices 4 and 7 are in range

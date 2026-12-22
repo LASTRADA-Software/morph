@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // A rows table's `rowSpans`: the spans a row names reach the table, and a value that is no list of spans is reported.
+// The text a column shows for each kind of value, and a timestamp's second or day as it shows and filters by it.
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <morph/ui/mount.hpp>
+#include <morph/util/datetime.hpp>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "ui_interpreter_support.hpp"
@@ -41,6 +46,60 @@ std::string spansOfRow(Harness const& h, std::string const& key) {
 std::size_t reportsOf(Harness const& h, std::string const& text) {
     return static_cast<std::size_t>(std::ranges::count_if(
         h.diagnostics, [&text](ui::Refusal const& refusal) { return refusal.reason.contains(text); }));
+}
+
+// A table `t` over @p count rows, keyed 1 to @p count, whose `at` is the timestamp a date input sets: the
+// input `t<key>` writes the state `t<key>`, as no literal holds a timestamp. The column `at` shows its value to the
+// second and has the members @p atMembers.
+std::string stampsDocument(std::size_t count, std::string_view atMembers) {
+    std::string state;
+    std::string inputs;
+    std::string rows;
+    for (std::size_t key = 1; key <= count; ++key) {
+        std::string const name = "t" + std::to_string(key);
+        std::string const separator = key == 1 ? "" : ",";
+        state.append(separator).append(R"(")").append(name).append(R"(":{"type":"timestamp"})");
+        inputs.append(R"({"kind":"dateTimeInput","testId":")")
+            .append(name)
+            .append(R"(","value":{"ref":")")
+            .append(name)
+            .append(R"("},"onChange":[{"set":")")
+            .append(name)
+            .append(R"(","value":{"ref":"event"}}]},)");
+        rows.append(separator)
+            .append(R"({"obj":{"id":)")
+            .append(std::to_string(key))
+            .append(R"(,"at":{"ref":")")
+            .append(name)
+            .append(R"("}}})");
+    }
+    return R"({"vocab":"ui/1","id":"stamps","state":{)" + state + R"(},"view":{"kind":"column","children":[)" +
+           inputs + R"({"kind":"table","id":"list","testId":"t","rows":{"list":[)" + rows +
+           R"(]},"key":{"row":"id"},"columns":[{"id":"id","label":"Id"},{"id":"at","label":"At",)" +
+           std::string{atMembers} + "}]}]}}";
+}
+
+// Sets each row's timestamp, the row keyed n taking `millis[n - 1]` milliseconds from 1970-01-01T00:00:00Z.
+void setStamps(morph::ui::testing::TableHarness& h, std::vector<std::int64_t> const& millis) {
+    for (std::size_t at = 0; at < millis.size(); ++at) {
+        morph::time::DateTime const instant{
+            std::chrono::sys_time<std::chrono::milliseconds>{std::chrono::milliseconds{millis.at(at)}}};
+        h.backend.setDateTime(h.byTestId("DateTimeInput", "t" + std::to_string(at + 1)),
+                              morph::time::Timestamp{instant});
+        h.settle();
+    }
+}
+
+// The keys of the rows the table `t` shows, of the keys 1 to @p count.
+std::vector<std::int64_t> shownKeys(morph::ui::testing::TableHarness& h, std::int64_t count) {
+    int const table = h.byTestId("Table", "t");
+    std::vector<std::int64_t> keys;
+    for (std::int64_t key = 1; key <= count; ++key) {
+        if (h.backend.tableRow(table, ui::Key{key})) {
+            keys.push_back(key);
+        }
+    }
+    return keys;
 }
 
 }  // namespace
@@ -106,4 +165,47 @@ TEST_CASE("cov rows: a column shows and copies each kind of value by its display
     CHECK(morph::ui::testing::clipboardText(h) ==
           "1\t12.35\t2 g\tYes\t2026-11-20\tthree\t-\tx\n"
           "2\t7.00\t2.5\tfalse\tjunk\t4\t-\ty");
+}
+
+// Timestamps to the second: the cell a rows table shows and filters by and the cell it sorts and filters on are both
+// the second rounded down, so -1 ms is -1 s. The expected texts and rows are fixed values, not ones computed here.
+// The column declares its kind, so the menu reads its cell as a `DateTime` whether or not the column is in use.
+// Mutation: truncate the seconds toward zero in either reader (-1 ms shows and filters as 1970-01-01 00:00:00).
+TEST_CASE("cov rows: timestamps to the second, a row shows and filters by the second it sorts on",
+          "[ui][interpreter][table][cov]") {
+    morph::ui::testing::TableHarness h;
+    auto const screen = h.mount(stampsDocument(5, R"("kind":"dateTime","date":"yyyy-MM-dd HH:mm:ss")"));
+    setStamps(h, {-1001, -1000, -1, 0, 999});
+    CHECK(morph::ui::testing::cellText(h, 1, "at") == "1969-12-31 23:59:58");
+    CHECK(morph::ui::testing::cellText(h, 2, "at") == "1969-12-31 23:59:59");
+    CHECK(morph::ui::testing::cellText(h, 3, "at") == "1969-12-31 23:59:59");
+    CHECK(morph::ui::testing::cellText(h, 4, "at") == "1970-01-01 00:00:00");
+    CHECK(morph::ui::testing::cellText(h, 5, "at") == "1970-01-01 00:00:00");
+    // The menu's filter takes the cell the row shows; the rows it keeps are those whose sorted cell is that second.
+    int const table = h.byTestId("Table", "t");
+    std::size_t const at = 1;  // the columns are `id` and `at`
+    h.backend.chooseCellMenu(table, ui::Key{std::int64_t{3}}, at, {"Filter by this value"});
+    h.settle();
+    CHECK(shownKeys(h, 5) == std::vector<std::int64_t>{2, 3});
+}
+
+// A column that declares itself `date` holds a timestamp as its day, rounded down, in the cell it filters on and in
+// the cell a menu opens on, so filtering by a row's value keeps that row. Mutation: read the menu's cell as seconds
+// (no row is kept), or truncate the day toward zero (-1 ms keeps the rows of 1970-01-01).
+TEST_CASE("cov rows: a date column filters a timestamp by its day, rounded down", "[ui][interpreter][table][cov]") {
+    morph::ui::testing::TableHarness h;
+    auto const screen = h.mount(stampsDocument(4, R"("kind":"date")"));
+    setStamps(h, {86'400'000, 86'399'999, -1, 0});
+    int const table = h.byTestId("Table", "t");
+    std::size_t const at = 1;  // the columns are `id` and `at`
+    SECTION("1970-01-02") {
+        h.backend.chooseCellMenu(table, ui::Key{std::int64_t{1}}, at, {"Filter by this value"});
+        h.settle();
+        CHECK(shownKeys(h, 4) == std::vector<std::int64_t>{1});
+    }
+    SECTION("1969-12-31") {
+        h.backend.chooseCellMenu(table, ui::Key{std::int64_t{3}}, at, {"Filter by this value"});
+        h.settle();
+        CHECK(shownKeys(h, 4) == std::vector<std::int64_t>{3});
+    }
 }
