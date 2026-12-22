@@ -65,7 +65,8 @@ then B, then A — run the Effect once, and it sees A: with `==` that issues not
 A is issued again.
 
 Issuing a call supersedes the one in flight: its reply is dropped, success and failure alike, and
-a call that carries a stop source — a bridge call whose handler returns a `Task` — is asked to stop.
+a call that carries a stop source — a bridge call whose handler returns a `Task`, or any typed call in a
+`MORPH_CLIENT_ONLY` build — is asked to stop.
 `refetch()` supersedes the same way. Destroying the query does the same to the call in flight.
 
 The fetcher runs untracked whoever issues the call — the key's Effect, `refetch()`, an

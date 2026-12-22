@@ -437,8 +437,9 @@ refused and unwinds inline, and closing them drops only what was queued before
   reaches a remote handler only over `SocketBackend` or `QtWebSocketBackend`,
   after `negotiateProtocolVersion` has found the server's `"cancel"` capability.
   Otherwise only the server's own `executeTimeout` stops it. In a
-  `MORPH_CLIENT_ONLY` build a typed call carries no stop source, so it is
-  cancelled on the server only by the backend's `cancelPending`.
+  `MORPH_CLIENT_ONLY` build every typed call carries a stop source, since the
+  client cannot tell a Task handler from an ordinary one, so a deadline or a
+  stop sends a cancel for each; the server ignores one it cannot act on.
 - **Teardown.** `Bridge::switchBackend` and `~Bridge` fail every pending call
   through `cancelPending` and, holding its last reference, destroy the
   outgoing `LocalBackend`. `Bridge::pendingCalls()` reaching zero says nothing

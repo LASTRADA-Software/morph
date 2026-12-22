@@ -2226,8 +2226,9 @@ private:
     }
 
     /// @brief Builds the sink for one call: counts it pending and gives a
-    ///        Task-handler call its stop source. The deadline is armed
-    ///        separately, by `armDeadline`, once the call's `Completion` exists.
+    ///        stoppable call (`isStoppableCall`) its stop source. The deadline
+    ///        is armed separately, by `armDeadline`, once the call's
+    ///        `Completion` exists.
     /// @tparam Model  Model type.
     /// @tparam Action Action type.
     /// @param onResult Optional owner-side observer of the result.
@@ -2235,7 +2236,7 @@ private:
     template <typename Model, typename Action>
     std::shared_ptr<detail::BridgeSink<typename ::morph::model::ActionTraits<Action>::Result>> makeSink(
         std::function<void(const typename ::morph::model::ActionTraits<Action>::Result&)> onResult) {
-        return makeSinkFor(std::move(onResult), isTaskHandlerCall<Model, Action>(), detail::Publish::Typed);
+        return makeSinkFor(std::move(onResult), isStoppableCall<Model, Action>(), detail::Publish::Typed);
     }
 
     /// @brief `makeSink`'s body, for a caller that decides the stop source and
@@ -2296,6 +2297,26 @@ private:
 #else
         // A client-only build never runs a handler locally (see makeActionCall).
         return false;
+#endif
+    }
+
+    /// @brief Whether a call of `Action` on `Model` gets a stop source.
+    ///
+    /// A stop reaches only a Task handler, so a build that runs handlers
+    /// locally gives one to a Task-handler call alone. A client-only build
+    /// gives one to every call: its calls are all remote, the server's handler
+    /// is not visible to it, and the remote backends tell the server about a
+    /// stop only through the call's stop source. A server answers a cancel for
+    /// a handler it cannot stop with the same no-op `ok` as for any other.
+    /// @tparam Model  Model type.
+    /// @tparam Action Action type.
+    /// @return True when the call gets a stop source.
+    template <typename Model, typename Action>
+    static consteval bool isStoppableCall() {
+#ifndef MORPH_CLIENT_ONLY
+        return isTaskHandlerCall<Model, Action>();
+#else
+        return true;
 #endif
     }
 
@@ -2375,7 +2396,8 @@ private:
     /// @tparam Model  Model type.
     /// @tparam Action Action type.
     /// @param action     The action, moved in.
-    /// @param stopSource The call's stop source, for a Task handler; else null.
+    /// @param stopSource The call's stop source, for a stoppable call
+    ///                   (`isStoppableCall`); else null.
     /// @return The call, without its session.
     template <typename Model, typename Action>
     // One block: the lambdas below are the whole of the local path's contract
@@ -2449,7 +2471,13 @@ private:
             };
         }
         if constexpr (!taskHandler) {
+#ifdef MORPH_CLIENT_ONLY
+            // Every client-only call is remote and stoppable (isStoppableCall):
+            // the backend relays a stop on this source to the server.
+            call.stopSource = std::move(stopSource);
+#else
             static_cast<void>(stopSource);
+#endif
         }
         return call;
     }
@@ -2745,10 +2773,11 @@ public:
     /// to the GUI executor from the thread that requested the stop, and the
     /// call's stop source is asked to stop. A handler returning a `Task`, on a
     /// `LocalBackend`, sees that stop at its next stop-aware `co_await`; a
-    /// synchronous handler runs to its end, and a remote server's handler runs
-    /// on, since no cancel crosses the wire. Either way the call's own outcome,
-    /// later, reaches nobody. A token already stopped rejects the call the same
-    /// way without dispatching it.
+    /// remote backend whose server advertised `"cancel"` sends the server one,
+    /// which stops a `Task` handler there the same way. A synchronous handler
+    /// runs to its end. Either way the call's own outcome, later, reaches
+    /// nobody. A token already stopped rejects the call the same way without
+    /// dispatching it.
     ///
     /// The call stays counted as pending until the backend settles it, as a
     /// call the execute deadline settled does.

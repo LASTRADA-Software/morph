@@ -1370,6 +1370,16 @@ morph_suppress_test_dialogs(morph_client_only_facade)
 add_test(NAME morph_client_only_facade COMMAND morph_client_only_facade)
 set_tests_properties(morph_client_only_facade PROPERTIES TIMEOUT 60)
 
+# Catch2 cases for a MORPH_CLIENT_ONLY client's runtime behaviour. Every translation unit of the binary is built with
+# the macro, so it links morph's dependencies through morph_guard_probe_deps_client, not morph::morph and
+# morph_test_main, and takes Catch2's own main.
+add_executable(morph_client_only_tests client_only/test_client_only_cancel.cpp)
+target_compile_definitions(morph_client_only_tests PRIVATE MORPH_CLIENT_ONLY)
+target_link_libraries(morph_client_only_tests PRIVATE morph_guard_probe_deps_client Catch2::Catch2WithMain)
+apply_warnings(morph_client_only_tests)
+morph_suppress_test_dialogs(morph_client_only_tests)
+catch_discover_tests(morph_client_only_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
+
 # A program whose translation units disagree on MORPH_CLIENT_ONLY must not link: MSVC and clang-cl refuse it through
 # the `detect_mismatch` record in core/detail/client_only_mismatch.hpp. Not part of the build, since it must fail; the
 # ctest case builds it and passes only on the linker's mismatch message, so a build that failed for another reason, or
@@ -1397,7 +1407,8 @@ if(DEFINED AF_SANITIZER)
     foreach(_morph_guard_probe IN ITEMS morph_client_only_guard_links morph_client_only_runtime_throw
                                         morph_client_only_facade morph_declare_source_canary
                                         morph_effects_unseen_links morph_duplicate_model_id
-                                        morph_client_only_schema_ref morph_client_only_declared_codecs)
+                                        morph_client_only_schema_ref morph_client_only_declared_codecs
+                                        morph_client_only_tests)
         apply_sanitizers(${_morph_guard_probe} ${AF_SANITIZER})
     endforeach()
     unset(_morph_guard_probe)

@@ -702,7 +702,8 @@ future/promise or a monadic async type. Its scope is narrow by design:
   handler.
 - **No cancel API on `Completion` itself.** A `Completion` cannot cancel the
   operation it reports on. The call's producer can link a cancel to it: a
-  `Bridge` call whose handler returns a `Task` carries a stop source, which a
+  `Bridge` call whose handler returns a `Task` (in a `MORPH_CLIENT_ONLY` build,
+  every typed call) carries a stop source, which a
   stopped `CallbackScope` a callback was attached through, a stopped
   `co_await`, the execute deadline and the token given to
   `BridgeHandler::execute(action, stop)` all request. That token also settles

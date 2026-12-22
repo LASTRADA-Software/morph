@@ -80,7 +80,7 @@ used locally or serialised for a remote round-trip:
 | `deserializeResult` | `std::shared_ptr<void> (*)(std::string_view)` | Deserialises a JSON reply into the opaque result. Only called on the remote path. Never reads the action. |
 | `localOp` | `std::shared_ptr<void> (*)(IModelHolder&, void* action)` | Executes `action` directly against a model holder. Only called on the local path. |
 | `localOpAsync` | `void (*)(IModelHolder&, std::shared_ptr<void> action, const std::shared_ptr<TaskResumer>&, core::async::StopToken, LocalDone)` | Set instead of `localOp` when the action's handler returns `core::async::Task`: starts it on the model's strand and reports the result or exception through `LocalDone` when the Task completes. Only called on the local path. See [`coroutines.md`](coroutines.md). |
-| `stopSource` | `std::shared_ptr<core::async::StopSource>` | The stop source a Task handler's token comes from, or null. `Bridge` sets one on every typed call whose handler is a Task (none in a `MORPH_CLIENT_ONLY` build, which cannot tell) and on every raw call; `LocalBackend` makes its own for a Task run that has none, so its destructor can stop it (see [coroutines.md](coroutines.md#execute-deadlines)). |
+| `stopSource` | `std::shared_ptr<core::async::StopSource>` | The stop source a Task handler's token comes from, or null. `Bridge` sets one on every typed call whose handler is a Task, on every typed call in a `MORPH_CLIENT_ONLY` build (which cannot tell, and whose calls are all remote), and on every raw call; `LocalBackend` makes its own for a Task run that has none, so its destructor can stop it (see [coroutines.md](coroutines.md#execute-deadlines)). |
 | `session` | `morph::session::Context` | Session context. Local backends thread it through a thread-local before invoking `localOp`; remote backends serialise it into the wire envelope. |
 
 There is one member function, `serializeBody()`, which pairs
@@ -2336,8 +2336,15 @@ A call is cancelled on the server when:
   sends the cancel only if the call is still waiting for its reply, and the
   pending table stays the owner's alone, with no lock. A stop after the reply sends
   nothing: the callback is deregistered with the pending entry. A call with no
-  stop source — `Bridge` gives one only to a call whose handler is a Task,
-  the one kind a server can stop — never registers one.
+  stop source never registers one. `Bridge` gives one to a typed call whose
+  handler is a Task, the one kind a server can stop, and to every typed call
+  in a `MORPH_CLIENT_ONLY` build, which cannot see the server's handler: there
+  a deadline or a stop always sends a cancel, and the server answers one for
+  a handler it cannot stop with the same no-op `ok`. In a client-only build a
+  deadline and a stop through `BridgeHandler::execute(action, stop)` must each
+  stop the call's stop source while it waits for its reply, and neither may
+  stop it once the reply has settled the call
+  (`tests/client_only/test_client_only_cancel.cpp`).
 - **`cancelPending` sweeps it** — `~Bridge` and `Bridge::switchBackend` call it.
   Every drained execute is cancelled, with or without a stop source: in a
   client-only build `Bridge` cannot tell a Task handler from an ordinary one,
