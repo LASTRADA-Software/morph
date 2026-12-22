@@ -8,7 +8,6 @@
 // container logs when its content is wider than it is one of those, so a screen that does not fit its window at any
 // of the sizes below fails the smoke naming the container.
 
-#include <QPointF>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -46,10 +45,6 @@ constexpr std::array<std::pair<std::string_view, double>, 2> kWidths{{{"compact"
 // The windows a screen is also shown in, in pixels: the expanded shell at a desktop's size, and a phone.
 constexpr std::array<std::pair<std::string_view, std::pair<int, int>>, 2> kWindows{
     {{"expanded", {1000, 830}}, {"compact", {390, 844}}}};
-
-// The window of the footer probe, in pixels: a phone.
-constexpr int kProbeWidth = 390;
-constexpr int kProbeHeight = 844;
 
 // The review worksheet's window for the tag probe, in pixels: the width at which the mockups are drawn.
 constexpr int kTagProbeWidth = 1215;
@@ -95,29 +90,10 @@ struct WidthReport {
     // and window that logged it.
     std::vector<std::pair<std::size_t, std::string>> marks;
     int exitCode = -1;
-    // The footer probe: the receipt page's Receive button at the probe window's size.
-    bool footerFound = false;
-    double footerBottom = 0.0;
-    double windowHeight = 0.0;
-    double unitHeight = 0.0;
     // The review probe: whether the longest Evaluation tag was found at 1215 px, and whether Qt Quick elided it.
     bool tagFound = false;
     bool tagElided = false;
 };
-
-// The first item under @p root whose object name is @p name, depth first.
-// NOLINTNEXTLINE(misc-no-recursion): the walk follows the item tree to any depth.
-QQuickItem* findItem(QQuickItem* root, QString const& name) {
-    if (root->objectName() == name) {
-        return root;
-    }
-    for (QQuickItem* child : root->childItems()) {
-        if (QQuickItem* const found = findItem(child, name); found != nullptr) {
-            return found;
-        }
-    }
-    return nullptr;
-}
 
 // The first item under @p root that shows @p text and reports whether it is elided, depth first.
 // NOLINTNEXTLINE(misc-no-recursion): the walk follows the item tree to any depth.
@@ -173,9 +149,6 @@ public:
                                 .pixels = {kTagProbeWidth, kTagProbeHeight},
                                 .tagProbe = true});
         _report->expected.emplace_back("lims.stub.review@expanded");
-        // Last, so the window is left at the probe's size only after every other mount.
-        _mounts.push_back(Mount{.screen = "lims.stub.receipt", .width = "compact", .units = 0.0, .probe = true});
-        _report->expected.emplace_back("lims.stub.receipt@compact");
         next();
     }
 
@@ -186,7 +159,6 @@ private:
         double units = 0.0;
         // The window's size in pixels, when the mount names one in place of a width in units.
         std::pair<int, int> pixels{0, 0};
-        bool probe = false;
         bool tagProbe = false;
     };
 
@@ -197,9 +169,7 @@ private:
             return;
         }
         Mount const& mount = _mounts.at(_index++);
-        if (mount.probe) {
-            _shown->window->resize(kProbeWidth, kProbeHeight);
-        } else if (mount.pixels.first > 0) {
+        if (mount.pixels.first > 0) {
             _shown->window->resize(mount.pixels.first, mount.pixels.second);
         } else {
             _shown->window->resize(pixelsFor(*_shown->engine, mount.units), 900);
@@ -229,28 +199,11 @@ private:
                         _report->mounted.push_back(mounted + "@" + _backend->widthClass());
                     }});
         later(std::chrono::milliseconds{200}, [this, &mount] {
-            if (mount.probe) {
-                probe();
-            }
             if (mount.tagProbe) {
                 probeTag();
             }
             next();
         });
-    }
-
-    // Reads where the receipt page's Receive button ended up in the probe window.
-    void probe() {
-        QQuickItem const* const button = findItem(_shown->window->contentItem(), QStringLiteral("receive"));
-        _report->footerFound = button != nullptr;
-        if (button == nullptr) {
-            return;
-        }
-        _report->footerBottom = button->mapToScene(QPointF{0.0, button->height()}).y();
-        _report->windowHeight = _shown->window->height();
-        auto const* const theme =
-            _shown->engine->singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
-        _report->unitHeight = theme != nullptr ? theme->property("unitHeight").toDouble() : 0.0;
     }
 
     // Reads whether the review worksheet's longest Evaluation tag is shown whole.
@@ -341,13 +294,6 @@ TEST_CASE("lims stub and lab screens render smoke: each at both width classes, o
         UNSCOPED_INFO(failure);
     }
     CHECK(report.failures.empty());
-    // The compact receipt page is a pinned page in a switch case: its bottom bar sits at the window's bottom, so
-    // "Receive" is on the screen at a phone's size. A case that does not stretch cuts the page short, and the bar
-    // ends far above the bottom.
-    REQUIRE(report.footerFound);
-    CHECK(report.footerBottom <= report.windowHeight);
-    // The page's padding is a few units.
-    CHECK(report.footerBottom >= report.windowHeight - (4.0 * report.unitHeight));
     // At 1215 px the review worksheet's Evaluation column keeps its longest tag whole: Analyte and Change give width
     // before it does.
     REQUIRE(report.tagFound);

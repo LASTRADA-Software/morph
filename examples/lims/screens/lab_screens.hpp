@@ -16,9 +16,16 @@ namespace lims::screens {
 /// @brief Every sample the caller can see, in a table the engine sorts, filters and pages on the server.
 inline constexpr std::string_view kLabSamples = "lims.lab.samples";
 
+/// @brief Sample receipt at the bench: scan a reference, then receive or reject that sample.
+inline constexpr std::string_view kLabReceipt = "lims.lab.receipt";
+
 /// @brief The sample list.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen labSamplesScreen();
+
+/// @brief Sample receipt.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labReceiptScreen();
 
 /// @brief Registers the lab module's screens and lists them for the bundle.
 /// @param screens The registry the screens are added to.

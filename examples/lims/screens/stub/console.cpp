@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "lab_screens.hpp"
 #include "lims_screens.hpp"
 #include "screen_layout.hpp"
 #include "stub_screens.hpp"
@@ -404,7 +405,7 @@ Console declare(ui::Scope& screen) {
 
 // ── The head ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-ui::Command open(char const* screen) { return ui::navigate(screen); }
+ui::Command open(std::string_view screen) { return ui::navigate(std::string{screen}); }
 
 ui::Commands findSample(Console const& console) {
     auto const matching = ui::filter(console.samples, "sample", [](ui::AnyHandle const& sample) {
@@ -429,7 +430,7 @@ void declareHead(ui::Scope& screen, Console const& console) {
                    .iconOnly = true,
                    .emphasis = ButtonEmphasis::Ghost,
                    .visible = ui::eq(console.width, "compact"),
-                   .onClick = open("lims.stub.receipt")});
+                   .onClick = open(kLabReceipt)});
     auto const labs = ui::list({ui::obj({{"key", "qc-chem-a"}, {"label", "QC chemistry, site A"}}),
                                 ui::obj({{"key", "qc-micro-a"}, {"label", "QC microbiology, site A"}})});
     Flag const expanded = !Flag{ui::eq(console.width, "compact")};

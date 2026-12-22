@@ -20,9 +20,8 @@ struct StubEntry {
     morph::ui::author::Screen (*make)() = nullptr;
 };
 
-constexpr std::array<StubEntry, 9> kStubs{{
+constexpr std::array<StubEntry, 8> kStubs{{
     {.id = "lims.stub.esignature", .title = "E-signature", .make = &stub::eSignatureScreen},
-    {.id = "lims.stub.receipt", .title = "Sample receipt", .make = &stub::receiptScreen},
     {.id = "lims.stub.instrument", .title = "Instrument record", .make = &stub::instrumentScreen},
     {.id = "lims.stub.audit", .title = "Audit trail", .make = &stub::auditScreen},
     {.id = "lims.stub.stability", .title = "Stability study setup", .make = &stub::stabilityScreen},

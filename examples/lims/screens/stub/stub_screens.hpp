@@ -33,10 +33,6 @@ namespace stub {
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen eSignatureScreen();
 
-/// @brief Sample receipt at the bench: scan, check, receive, next.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen receiptScreen();
-
 /// @brief An instrument's record, with its status, tabs and actions.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen instrumentScreen();
