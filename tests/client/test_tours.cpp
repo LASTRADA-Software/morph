@@ -44,10 +44,18 @@ namespace {
 
 using BundleFn = std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> (*)();
 
-/// The generic client over the tours application, signed in locally as `ann`, until the Tours menu is made.
+/// The generic client over the tours application, signed in locally as `ann`, until the Tours menu is made. Its models
+/// are its own unless the test gives others, so what one case registers reaches no other.
 struct Window {
-    explicit Window(BundleFn bundle = &tours::toursBundle, std::string locale = {}, bool waitForMenu = true)
-        : source{client::LocalApp{.name = "tours", .bundle = bundle}, client::LocalSetup{.db = {}, .user = "ann"}} {
+    explicit Window(BundleFn bundle = &tours::toursBundle, std::string locale = {}, bool waitForMenu = true,
+                    tours::Models const& models = tours::ownModels())
+        : source{client::LocalApp{.name = "tours",
+                                  .bundle = bundle,
+                                  .setUp = {},
+                                  .serverAuthorizer = {},
+                                  .dispatcher = models.dispatcher,
+                                  .registry = models.registry},
+                 client::LocalSetup{.db = {}, .user = "ann"}} {
         std::optional<std::expected<ui::Bundle, ui::ConnectError>> opened;
         source.open(context,
                     [&opened](std::expected<ui::Bundle, ui::ConnectError> result) { opened = std::move(result); });
@@ -462,9 +470,10 @@ TEST_CASE("Client shell tours: a sign-out whose reload fails closes the spotligh
 // Mutation: drop the `_tourSync->list()` call from `buildFrame` (the runtime tour never reaches the menu).
 TEST_CASE("Client shell tours: a runtime tour registered on the server is offered after the app document's",
           "[client][tours][runtime]") {
-    std::shared_ptr<ui::TourRegistry> const registry = tours::toursRegistry();
+    tours::Models const models = tours::ownModels();
+    std::shared_ptr<ui::TourRegistry> const registry = tours::toursRegistry(models);
     REQUIRE(registry->add(tours::runtimeTour("whats-new")).has_value());
-    Window window;
+    Window window{&tours::toursBundle, {}, true, models};
     REQUIRE(window.wait([&window] { return window.prop("Menu", "shell_tours", "items").contains("What's new"); }));
     std::string const items = window.prop("Menu", "shell_tours", "items");
     CHECK(items.find("Locked away") < items.find("What's new"));
@@ -494,4 +503,24 @@ TEST_CASE("Client shell tours: without the runtime tours model the app document'
     CHECK(items.contains("Getting started"));
     CHECK_FALSE(items.contains("What's new"));
     CHECK_FALSE(window.reported("morph.tours"));
+}
+
+// Two in-process sources in one process, each over models of its own that register the same model, `morph.tours`, with
+// a different tour: each offers its own tour and never the other's.
+// Mutation: build the source's bridge without the transport's dispatcher and registry (neither offers a runtime tour).
+TEST_CASE("Client shell tours: two local sources registering the same model each run their own",
+          "[client][tours][runtime]") {
+    tours::Models const first = tours::ownModels();
+    tours::Models const second = tours::ownModels();
+    REQUIRE(tours::toursRegistry(first)->add(tours::runtimeTour("whats-new")).has_value());
+    REQUIRE(tours::toursRegistry(second)
+                ->add(R"({"id":"other-news","title":"Other news","summary":"Added to the other application",)"
+                      R"("steps":[{"title":"Elsewhere"},{"title":"And more"}]})")
+                .has_value());
+    Window one{&tours::toursBundle, {}, true, first};
+    Window two{&tours::toursBundle, {}, true, second};
+    REQUIRE(one.wait([&one] { return one.prop("Menu", "shell_tours", "items").contains("What's new"); }));
+    REQUIRE(two.wait([&two] { return two.prop("Menu", "shell_tours", "items").contains("Other news"); }));
+    CHECK_FALSE(one.prop("Menu", "shell_tours", "items").contains("Other news"));
+    CHECK_FALSE(two.prop("Menu", "shell_tours", "items").contains("What's new"));
 }

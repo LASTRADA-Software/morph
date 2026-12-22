@@ -16,6 +16,7 @@
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/logger.hpp>
+#include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/session/session.hpp>
 #include <morph/testing/owner_probe_recorder.hpp>
@@ -144,6 +145,26 @@ TEST_CASE("RawHandler: an unknown model type fails the bind and rejects the call
     REQUIRE(reply.error);
     CHECK(message(reply.error).contains("Raw_Missing"));
     CHECK_FALSE(handler.isBound());
+}
+
+// Mutation: let `bindByType` resolve in the process registry whatever the bridge was given (the model binds).
+TEST_CASE("RawHandler: a bridge given its own registry resolves a model by id there and nowhere else",
+          "[bridge][raw]") {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor owner;
+    // Raw_Counter is registered in the process registry, not in this one.
+    morph::bridge::Bridge own{std::make_unique<morph::backend::LocalBackend>(pool), owner,
+                              std::make_shared<morph::model::detail::ActionDispatcher>(),
+                              std::make_shared<morph::model::detail::ModelRegistryFactory>()};
+    RawHandler handler{own, &owner, "Raw_Counter"};
+    auto reply = await(owner, handler.execute("Raw_Add", R"({"by":1})"));
+    REQUIRE(reply.error);
+    CHECK(message(reply.error).contains("Raw_Counter"));
+    CHECK_FALSE(handler.isBound());
+
+    RawRig process{Mode::Local};
+    RawHandler counted{*process.bridge, &process.owner, "Raw_Counter"};
+    CHECK(await(process, counted.execute("Raw_Add", R"({"by":1})")).value == "1");
 }
 
 // Typed counterpart: test_bridge_owner.cpp, "a handler constructed inside a

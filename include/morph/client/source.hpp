@@ -54,13 +54,22 @@ struct LocalApp {
     ///        them the same way; empty for one that lets every request through. `makeLocalServer` calls it, which
     ///        a local MCP server and a test's simulated source run the application on.
     std::function<std::shared_ptr<session::IAuthorizer>()> serverAuthorizer;
+    /// @brief The dispatcher its actions run through, in process: a `LocalSource`'s calls, schemas and evaluations,
+    /// and
+    ///        `makeLocalServer`'s server. Null for the process's (`model::detail::defaultDispatcher`), where
+    ///        `BRIDGE_REGISTER_ACTION` registers. One of its own keeps what is registered on it, such as
+    ///        `ui::registerTours`, from reaching any other source in the process.
+    std::shared_ptr<model::detail::ActionDispatcher> dispatcher = nullptr;
+    /// @brief The registry its models are made from, in process, on the same terms as `dispatcher`; null for the
+    ///        process's (`model::detail::defaultRegistry`).
+    std::shared_ptr<model::detail::ModelRegistryFactory> registry = nullptr;
 };
 
 /// @brief The in-process server for @p app: a `RemoteServer` whose services hold a `ui::UiService` over the
 ///        application's bundle, checked by the application's `serverAuthorizer` when it has one and by allow-all
-///        otherwise. What a local MCP server and a simulated test source run the application on. It does not run
-///        `setUp`, which stays the caller's.
-/// @param app     The application.
+///        otherwise, and running the application's `dispatcher` and `registry`. What a local MCP server and a
+///        simulated test source run the application on. It does not run `setUp`, which stays the caller's.
+/// @param app     The application. Its `dispatcher` and `registry` must outlive the server.
 /// @param workers The pool the server's strands run on. Borrowed: it must outlive the server.
 /// @param config  The server's other settings; the UI service is appended to its services.
 /// @return The server, or why the bundle did not build.
@@ -242,6 +251,10 @@ protected:
         /// @brief Whether the server behind the transport sends events and handles `watch`: true for a server, false
         ///        in process.
         bool serverEvents = false;
+        /// @brief Where the bridge runs an action sent by id on a local backend; null for the process's.
+        std::shared_ptr<model::detail::ActionDispatcher> dispatcher = nullptr;
+        /// @brief Where the bridge makes a model bound by id on a local backend; null for the process's.
+        std::shared_ptr<model::detail::ModelRegistryFactory> registry = nullptr;
     };
 
     /// @brief Makes the transport on @p context.

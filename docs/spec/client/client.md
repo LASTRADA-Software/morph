@@ -57,6 +57,15 @@ file side channel, the watcher, and the schemas of every model the catalog names
   `ui-hello` again on each reconnect and calls its `onConnected` listeners.
 - `LocalSource(LocalApp, LocalSetup)` runs a linked application in-process: its models over a `LocalBackend`, its
   bundle answered by a `UiService` in the same process and verified by the same client as a remote one.
+- **An in-process application's models are scoped to its `LocalApp`.** `LocalApp::dispatcher` and `LocalApp::registry`,
+  when set, are the only place a `LocalSource` over it, and `makeLocalServer`'s server, resolve a model or action by id:
+  the bridge's raw calls and bindings, the schemas, `ui-evaluate`. A model registered on one application's pair is
+  never reached by another source in the process, and two applications may register the same model id, each with its
+  own. Unset, each is the process's (`model::detail::defaultDispatcher()`, `defaultRegistry()`), where
+  `BRIDGE_REGISTER_ACTION` and `BRIDGE_REGISTER_MODEL` register, so an application that does not set them is unchanged.
+  Not scoped: the record and effects declarations (`BRIDGE_REGISTER_RECORD`, `BRIDGE_REGISTER_EFFECTS`) and the result
+  slots, which are process-wide and register at static initialisation. A custom `Source` gives its pair through
+  `Transport::dispatcher` and `Transport::registry`.
 - `makeSource(args, apps)` answers the one the arguments name; an `--app` that names no linked application is
   refused, naming the linked ones.
 - `signIn(principal, token, done)` and `signOut(done)` install a session and reload the catalog for it; `poll`

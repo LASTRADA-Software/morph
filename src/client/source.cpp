@@ -42,6 +42,16 @@ constexpr std::string_view kStartLocale = "en";
 // The refusal of a server that has no UI service for `ui-texts`: an older one, which serves no texts and is not wrong.
 constexpr std::string_view kUnknownTextsKind = "unknown envelope kind: ui-texts";
 
+// The dispatcher @p app's actions run through in process: its own, or the process's.
+model::detail::ActionDispatcher& dispatcherOf(LocalApp const& app) {
+    return app.dispatcher ? *app.dispatcher : model::detail::defaultDispatcher();
+}
+
+// The registry @p app's models are made from in process: its own, or the process's.
+model::detail::ModelRegistryFactory& registryOf(LocalApp const& app) {
+    return app.registry ? *app.registry : model::detail::defaultRegistry();
+}
+
 }  // namespace
 
 std::expected<std::shared_ptr<backend::RemoteServer>, std::string> makeLocalServer(LocalApp const& app,
@@ -54,11 +64,11 @@ std::expected<std::shared_ptr<backend::RemoteServer>, std::string> makeLocalServ
     if (!bundle) {
         return std::unexpected(bundle.error().message());
     }
-    config.services.push_back(std::make_shared<ui::UiService>(std::move(*bundle)));
-    if (app.serverAuthorizer) {
-        return std::make_shared<backend::RemoteServer>(workers, app.serverAuthorizer(), std::move(config));
-    }
-    return std::make_shared<backend::RemoteServer>(workers, std::move(config));
+    config.services.push_back(std::make_shared<ui::UiService>(std::move(*bundle), dispatcherOf(app)));
+    std::shared_ptr<session::IAuthorizer> authorizer =
+        app.serverAuthorizer ? app.serverAuthorizer() : session::allowAllAuthorizer();
+    return std::make_shared<backend::RemoteServer>(workers, std::move(authorizer), std::move(config),
+                                                   dispatcherOf(app), registryOf(app));
 }
 
 std::vector<std::string> clientVocabularies() {
@@ -312,7 +322,8 @@ void Source::open(ui::AppContext& context, std::function<void(std::expected<ui::
             }
         });
     });
-    _bridge = std::make_unique<bridge::Bridge>(std::move(transport->backend), owner);
+    _bridge = std::make_unique<bridge::Bridge>(std::move(transport->backend), owner, std::move(transport->dispatcher),
+                                               std::move(transport->registry));
     _bridge->setDefaultSession(_session);
     // A reply already queued when the source closes still reaches the exchange's continuation; from then on it sends
     // nothing, because the transport it borrows is gone with the bridge.
@@ -619,7 +630,7 @@ void LocalSource::fetchSchemas(std::string const& modelType,
     // whose schemas cannot be emitted (an unsatisfiable form) is reported as not described, as a refusal would be.
     std::expected<std::string, std::string> document;
     try {
-        document = model::detail::defaultDispatcher().schemasJson(modelType);
+        document = dispatcherOf(_app).schemasJson(modelType);
     } catch (std::exception const& error) {
         document = std::unexpected(std::string{error.what()});
     }
@@ -647,7 +658,7 @@ std::expected<Source::Transport, ui::ConnectError> LocalSource::connect(ui::AppC
     }
     _served = *bundle;
     // In process, the files a screen uploads are kept in memory for the run, as a server's store keeps them.
-    _service = std::make_shared<ui::UiService>(std::move(*bundle), model::detail::defaultDispatcher(),
+    _service = std::make_shared<ui::UiService>(std::move(*bundle), dispatcherOf(_app),
                                                std::make_shared<ui::MemoryFileStore>());
     // The UI service answers in process, synchronously, exactly as the server's strand would. Its reply is handed over
     // as an envelope: encoding it only to decode it at once would escape and parse every document it carries.
@@ -662,11 +673,18 @@ std::expected<Source::Transport, ui::ConnectError> LocalSource::connect(ui::AppC
 #ifdef __EMSCRIPTEN__
     // A single-threaded build has no worker to run the models on: they run on the owner, between frames.
     return Transport{.backend = std::make_unique<backend::LocalBackend>(context.executor()),
-                     .exchange = std::move(exchange)};
+                     .exchange = std::move(exchange),
+                     .serverEvents = false,
+                     .dispatcher = _app.dispatcher,
+                     .registry = _app.registry};
 #else
     static_cast<void>(context);
     _workers = std::make_unique<exec::ThreadPoolExecutor>(2);
-    return Transport{.backend = std::make_unique<backend::LocalBackend>(*_workers), .exchange = std::move(exchange)};
+    return Transport{.backend = std::make_unique<backend::LocalBackend>(*_workers),
+                     .exchange = std::move(exchange),
+                     .serverEvents = false,
+                     .dispatcher = _app.dispatcher,
+                     .registry = _app.registry};
 #endif
 }
 

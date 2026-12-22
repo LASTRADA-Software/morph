@@ -3,6 +3,7 @@
 
 #include <expected>
 #include <memory>
+#include <morph/core/registry.hpp>
 #include <morph/ui/service.hpp>
 #include <morph/ui/tour_registry.hpp>
 #include <string>
@@ -25,11 +26,23 @@ namespace tours {
 /// @return It, or the registry's refusal.
 [[nodiscard]] std::expected<std::shared_ptr<morph::ui::ServedBundle const>, morph::ui::Refusal> noToursBundle();
 
-/// @brief A runtime tour registry over `toursBundle()`, its model registered on the process's default dispatcher and
-///        registry, where an in-process source's and a local backend's model calls run. ctest runs each case in a
-///        process of its own, so the registration reaches no other case.
+/// @brief An application's own dispatcher and model registry; null members stand for the process's.
+struct Models {
+    /// @brief The dispatcher.
+    std::shared_ptr<morph::model::detail::ActionDispatcher> dispatcher;
+    /// @brief The model registry.
+    std::shared_ptr<morph::model::detail::ModelRegistryFactory> registry;
+};
+
+/// @brief A fresh, empty pair of the application's own, which nothing else in the process registers on.
+/// @return It.
+[[nodiscard]] Models ownModels();
+
+/// @brief A runtime tour registry over `toursBundle()`, its model registered on @p models, which a source over them
+///        reaches and no other does.
+/// @param models Where the model is registered; both members set.
 /// @return The registry.
-[[nodiscard]] std::shared_ptr<morph::ui::TourRegistry> toursRegistry();
+[[nodiscard]] std::shared_ptr<morph::ui::TourRegistry> toursRegistry(Models const& models);
 
 /// @brief A general runtime tour @p id with one step titled @p stepTitle, and a second.
 /// @param id        The tour's id.
