@@ -378,7 +378,7 @@ enum class ChartScale : std::uint8_t {
         denominator /= 10;
         --exponent;
     }
-    double position = static_cast<double>(exponent);
+    auto position = static_cast<double>(exponent);
     if (numerator != 1) {
         position += std::log10(static_cast<double>(numerator));
     }

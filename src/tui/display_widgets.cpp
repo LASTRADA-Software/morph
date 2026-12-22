@@ -966,6 +966,7 @@ ChartImpl::BarLayout ChartImpl::barLayout(::core::tui::Theme const& theme, Plot 
 
 // A line's row is drawn once, by the most severe line on it; its label is that line's. A cell a bar covers keeps the
 // bar, a terminal cell holding one glyph; the label is written over it.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per line kind, label and covered cell.
 void ChartImpl::paintLines(::core::tui::Canvas& canvas, Plot const& plot, bool byLines, BarLayout const& bars) const {
     auto const& theme = canvas.theme();
     std::vector<ui::ChartLine const*> rows(static_cast<std::size_t>(plot.top + plot.rows), nullptr);
@@ -1119,6 +1120,7 @@ void ChartImpl::paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const 
     auto const& theme = canvas.theme();
     int row = plot.top + plot.rows;
     std::vector<std::pair<int, std::string const*>> labels;
+    labels.reserve(_data.xTicks.size());
     for (ui::ChartTick const& tick : _data.xTicks) {
         labels.emplace_back(plot.columnOf(_data, tick.value), &tick.text);
     }

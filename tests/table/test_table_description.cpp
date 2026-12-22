@@ -1353,9 +1353,9 @@ TEST_CASE("generic page: the levels of a table are bounded", "[table][descriptio
     REQUIRE_FALSE(many.has_value());
     CHECK(many.error().message.contains("more than 32"));
     CHECK(readGenericPage(json, withLevels(1, 256)).has_value());
-    auto const long_ = readGenericPage(json, withLevels(1, 257));
-    REQUIRE_FALSE(long_.has_value());
-    CHECK(long_.error().message.contains("longer than 256"));
+    auto const nameTooLong = readGenericPage(json, withLevels(1, 257));
+    REQUIRE_FALSE(nameTooLong.has_value());
+    CHECK(nameTooLong.error().message.contains("longer than 256"));
 
     auto const served = [&](std::size_t count, std::size_t nameBytes) {
         ServedTable table;
@@ -1416,7 +1416,9 @@ namespace {
 // A typed row with one level, as a server's `typed<Row>` table declares it.
 struct LeveledRow {
     std::int64_t id = 0;
-    static constexpr std::array<ColumnLevel, 1> columnLevels() noexcept { return {{{"recipe", "recipe"}}}; }
+    static constexpr std::array<ColumnLevel, 1> columnLevels() noexcept {
+        return {{{.column = "recipe", .level = "recipe"}}};
+    }
 };
 
 }  // namespace
@@ -1428,7 +1430,8 @@ TEST_CASE("window: a typed reply with a malformed sidecar is refused, against th
     REQUIRE_FALSE(fetches.empty());
     Page<LeveledRow> bad{.rows = std::vector<LeveledRow>(10), .total = 10, .offset = 0};
     bad.unloadedRows = {{.index = 2, .levels = {"stock"}, .failed = {}}};
-    CHECK(window.accept(fetches[0], std::move(bad)));
+    bool const badAccepted = window.accept(fetches[0], std::move(bad));
+    CHECK(badAccepted);
     REQUIRE(window.error().has_value());
     CHECK(window.error()->code == TableErrorCode::InvalidValue);
     CHECK(window.error()->message.contains("no column has"));
@@ -1438,7 +1441,8 @@ TEST_CASE("window: a typed reply with a malformed sidecar is refused, against th
     REQUIRE_FALSE(again.empty());
     Page<LeveledRow> good{.rows = std::vector<LeveledRow>(10), .total = 10, .offset = 0};
     good.unloadedRows = {{.index = 2, .levels = {"recipe"}, .failed = {}}};
-    CHECK(window.accept(again[0], std::move(good)));
+    bool const goodAccepted = window.accept(again[0], std::move(good));
+    CHECK(goodAccepted);
     CHECK_FALSE(window.error().has_value());
     REQUIRE(window.row(0) != nullptr);
     std::vector<std::string> const recipe{"recipe"};
@@ -1449,7 +1453,8 @@ TEST_CASE("window: a typed reply with a malformed sidecar is refused, against th
     auto const plainFetches = plain.visible(0, 5);
     Page<int> named{.rows = std::vector<int>(10, 1), .total = 10, .offset = 0};
     named.unloadedRows = {{.index = 0, .levels = {"recipe"}, .failed = {}}};
-    CHECK(plain.accept(plainFetches[0], std::move(named)));
+    bool const namedAccepted = plain.accept(plainFetches[0], std::move(named));
+    CHECK(namedAccepted);
     CHECK(plain.error().has_value());
 }
 

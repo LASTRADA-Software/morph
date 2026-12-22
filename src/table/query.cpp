@@ -354,11 +354,14 @@ std::vector<std::string> sortedLevels(std::vector<std::string_view> levels) {
     return {levels.begin(), levels.end()};
 }
 
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): a run of independent rules, one `if` each, in the order they are reported; splitting scatters that order.
+// A run of independent rules, one `if` each, in the order they are reported; splitting scatters that order. The three
+// level lists are named at the one call site that passes them.
+// NOLINTBEGIN(readability-function-cognitive-complexity,bugprone-easily-swappable-parameters)
 std::optional<std::string> partialPageProblem(std::span<UnloadedRow const> unloadedRows, std::size_t rows,
                                               std::span<std::string const> awaiting,
                                               std::span<std::string const> failed,
                                               std::span<std::string const> knownLevels, QueryLimits const& limits) {
+    // NOLINTEND(readability-function-cognitive-complexity,bugprone-easily-swappable-parameters)
     if (knownLevels.size() > limits.maxLevels) {
         return "the table names " + std::to_string(knownLevels.size()) + " levels, more than " +
                std::to_string(limits.maxLevels);

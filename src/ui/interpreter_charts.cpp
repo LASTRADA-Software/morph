@@ -129,15 +129,16 @@ std::vector<detail::ChartRawBand> ScreenCore::chartBands(DocNode const& node, Rt
             }
             drawn = drawn && end->has_value();
         }
-        if (!drawn) {
+        std::optional<math::Rational> const low = ends.at(0);
+        std::optional<math::Rational> const high = ends.at(1);
+        if (!drawn || !low.has_value() || !high.has_value()) {
             continue;
         }
-        auto const& [from, to] = ends;
-        if (!(*from < *to)) {
+        if (!(*low < *high)) {
             report(part->path, "a band's `from` is below its `to`; this one is not drawn");
             continue;
         }
-        detail::ChartRawBand band{.from = *from, .to = *to};
+        detail::ChartRawBand band{.from = *low, .to = *high};
         if (ExprPtr const label = part->prop("label")) {
             band.label = textOf(evalIn(scope, bindings, label), scope.formatting());
         }
@@ -149,6 +150,7 @@ std::vector<detail::ChartRawBand> ScreenCore::chartBands(DocNode const& node, Rt
     return bands;
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per tick and line kind on each kind of axis.
 detail::ChartRawXMarks ScreenCore::chartXMarks(DocNode const& node, RtScope const& scope, Bindings const* bindings,
                                                detail::ChartAxisKinds& kinds, ChartScale scale) {
     FormatContext const& format = scope.formatting();
@@ -501,10 +503,10 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
     }
     // A band is cut at a fixed end, and one wholly beyond it is not drawn.
     for (detail::ChartRawBand const& band : bands) {
-        math::Rational const from = std::max(band.from, range.low);
-        math::Rational const to = std::min(band.to, range.high);
-        if (from < to) {
-            data.bands.push_back(ChartBand{.from = yAt(from), .to = yAt(to), .label = band.label, .tone = band.tone});
+        math::Rational const low = std::max(band.from, range.low);
+        math::Rational const high = std::min(band.to, range.high);
+        if (low < high) {
+            data.bands.push_back(ChartBand{.from = yAt(low), .to = yAt(high), .label = band.label, .tone = band.tone});
         }
     }
     if (kinds.numbers && kinds.instants) {

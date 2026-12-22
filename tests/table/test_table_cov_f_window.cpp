@@ -38,7 +38,11 @@ std::int64_t contentOf(Entry const& entry) { return entry.key + (entry.edited ? 
 struct LeveledInt {
     int value = 0;
     static constexpr std::array<ColumnLevel, 5> columnLevels() noexcept {
-        return {{{"v", "a"}, {"v", "b"}, {"v", "broken"}, {"v", "later"}, {"v", "slow"}}};
+        return {{{.column = "v", .level = "a"},
+                 {.column = "v", .level = "b"},
+                 {.column = "v", .level = "broken"},
+                 {.column = "v", .level = "later"},
+                 {.column = "v", .level = "slow"}}};
     }
 };
 

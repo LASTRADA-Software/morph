@@ -3640,18 +3640,18 @@ private:
         }
         for (DocNodePtr const& band : bands) {
             checkChartTone(*band);
-            ExprPtr const from = band->prop("from");
-            ExprPtr const to = band->prop("to");
-            for (ExprPtr const& end : {from, to}) {
+            ExprPtr const lowEnd = band->prop("from");
+            ExprPtr const highEnd = band->prop("to");
+            for (ExprPtr const& end : {lowEnd, highEnd}) {
                 if (logY && notAboveZero(end)) {
                     refuse(end->path, logRefusal);
                 }
             }
-            if (from->kind == ExprKind::Literal && to->kind == ExprKind::Literal) {
-                std::optional<Number> const low = numeric(from->literal);
-                std::optional<Number> const high = numeric(to->literal);
+            if (lowEnd->kind == ExprKind::Literal && highEnd->kind == ExprKind::Literal) {
+                std::optional<Number> const low = numeric(lowEnd->literal);
+                std::optional<Number> const high = numeric(highEnd->literal);
                 if (low && high && !(low->value < high->value)) {
-                    refuse(from->path, "a band's `from` is below its `to`");
+                    refuse(lowEnd->path, "a band's `from` is below its `to`");
                 }
             }
         }

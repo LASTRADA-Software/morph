@@ -1159,6 +1159,7 @@ std::optional<math::Rational> ScreenCore::chartPosition(Value const& value, std:
     return std::nullopt;
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per way a point is read, refused or clipped.
 std::vector<detail::ChartRawPoint> ScreenCore::chartPoints(DocNode const& series, RtScope const& scope,
                                                            Bindings const* bindings, std::optional<std::string>& unit,
                                                            detail::ChartAxisKinds& kinds, ChartScale xScale,

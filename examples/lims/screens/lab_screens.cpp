@@ -47,6 +47,7 @@ void addLabScreens(ui::ScreenRegistry& screens, std::vector<ListedScreen>& liste
 
 std::vector<std::string_view> labScreenIds() {
     std::vector<std::string_view> ids;
+    ids.reserve(std::size(kLab));
     for (LabEntry const& entry : kLab) {
         ids.push_back(entry.id);
     }

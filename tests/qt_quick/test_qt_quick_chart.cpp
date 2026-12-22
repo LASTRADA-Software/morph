@@ -203,7 +203,7 @@ TEST_CASE("qt_quick chart: a Chart to assistive technology, its summary read onc
 namespace {
 
 // A chart map as `ChartImpl` writes it, over 0 to 10 on both axes, with no series, ticks or lines, and @p extra keys.
-QVariantMap emptyChart(QVariantMap extra) {
+QVariantMap emptyChart(QVariantMap const& extra) {
     QVariantMap chart{{QStringLiteral("xMin"), 0.0},
                       {QStringLiteral("xMax"), 10.0},
                       {QStringLiteral("yMin"), 0.0},

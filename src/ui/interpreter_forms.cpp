@@ -80,6 +80,7 @@ struct RuntimeDefinition {
         auto const items = record->find("items");
         return items == record->end() || everyPropertyOrdered(items->second);
     }
+    // NOLINTNEXTLINE(misc-no-recursion): a schema nests to a depth its loader already bounds.
     return std::ranges::all_of(*properties, [&](auto const& entry) {
         ValueRecord const* const node = entry.second.asRecord();
         if (properties->size() > 1 && (node == nullptr || !node->contains("x-order"))) {

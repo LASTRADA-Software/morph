@@ -715,7 +715,9 @@ namespace {
 // A typed row whose one column needs the `recipe` level, so its window admits a page awaiting it.
 struct RecipeRow {
     int value = 1;
-    static constexpr std::array<ColumnLevel, 1> columnLevels() noexcept { return {{{"v", "recipe"}}}; }
+    static constexpr std::array<ColumnLevel, 1> columnLevels() noexcept {
+        return {{{.column = "v", .level = "recipe"}}};
+    }
 };
 
 // Pages 0 and 1 held with an awaited order level, invalidated, one event recorded while both refetches fly: the
