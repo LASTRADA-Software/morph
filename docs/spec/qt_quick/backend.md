@@ -639,7 +639,9 @@ own `Flickable`, with leading and trailing spacer items standing in for the rows
 by an estimate (`estimatedRowHeight`) that corrects itself toward the real average height of whichever
 rows are actually realized. A document-authored `table` must therefore have an explicit height
 (`Fixed` or `Stretch` sizing) once it is large enough to virtualize — unlike every other table, which
-grows to its content's full height and relies on an ancestor to scroll it.
+grows to its content's full height and relies on an ancestor to scroll it. The range the table reports is bounded by
+its viewport's height and by its window's, so a table without a height realizes no more rows than the window shows;
+it is reported again whenever either height changes, so a window that grows always realizes the rows it now shows.
 
 Two consequences follow directly from only some rows ever being realized:
 

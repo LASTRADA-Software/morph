@@ -2712,6 +2712,59 @@ struct QuickWindowFixture {
 
 }  // namespace
 
+// The rows a table over a source realizes are bounded by the window's height as well as by its viewport's. A table
+// given no height is as tall as its content, so only the window bounds it, and a window that grows must realize the
+// rows it now shows; a stretched table's viewport grows with the window.
+// Mutation: drop MorphTable.qml's report on a change of the window's height (the unstretched table keeps the rows
+// it realized for the smaller window).
+TEST_CASE("qt_quick table window: a table over a source realizes the rows a taller window shows", "[qt_quick]") {
+    bool const stretched = GENERATE(false, true);
+    CAPTURE(stretched);
+    Scene scene;
+    scene.window().resize(1280, 400);
+    auto const rows = std::make_shared<FakeRows>(10'000, 3, scene.owner());
+    std::vector<ui::TableColumn> columns;
+    columns.reserve(3);
+    for (std::size_t index = 0; index < 3; ++index) {
+        columns.push_back(ui::TableColumn{
+            .id = "c" + std::to_string(index), .label = "C" + std::to_string(index), .width = ui::Sizing::fixed(8)});
+    }
+    ui::TableSource source;
+    source.rows = rows;
+    source.ownCell.assign(3, false);
+    source.defaultCellView = [](morph::reactive::Signal<std::size_t> const& column,
+                                morph::reactive::Signal<ui::Value> const& row) {
+        return ui::text(
+            {.text = [&column, &row] { return fieldText(row.get(), "c" + std::to_string(column.get())); }});
+    };
+    source.cellView = [](std::size_t column, morph::reactive::Signal<ui::Value> const& row) {
+        return ui::text({.text = [&row, column] { return fieldText(row.get(), "c" + std::to_string(column)); }});
+    };
+    ui::TableOptions options;
+    if (stretched) {
+        options.common.layout.height = ui::Sizing::stretch();
+    }
+    ui::Mounted const view{scene.runtime(), scene.backend(),
+                           ui::table(std::move(columns), std::move(source), std::move(options))};
+    scene.settle();
+    QQuickItem const& tableItem = Scene::itemOf(view.root());
+    double const rowHeight = tableItem.property("meanRowHeight").toReal();
+    REQUIRE(rowHeight > 0);
+    int const small = tableItem.property("realizedCount").toInt();
+    INFO("row " << rowHeight << " px, realized " << small << " in a window of 400 px");
+    REQUIRE(small > 0);
+    // The small window bounds what it realizes: its rows and the overscan, not the source's ten thousand.
+    REQUIRE(small < 100);
+
+    scene.window().resize(1280, 1200);
+    scene.settle();
+    int const tall = tableItem.property("realizedCount").toInt();
+    INFO("realized " << tall << " in a window of 1,200 px");
+    CHECK(tall > small);
+    // The table's head and status line take part of the window, so not every row height of it holds a row.
+    CHECK(tall >= static_cast<int>(800.0 / rowHeight));
+}
+
 // Mutation: MorphTable instantiating a cell per column of a realized row (cellItems is 50 × 300).  Gate F2.
 TEST_CASE("qt_quick table window: cells and header cells alive are the windows'", "[qt_quick][heavy]") {
     QuickWindowFixture f{100'000, 300, {.pinned = 2}};
