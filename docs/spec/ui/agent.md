@@ -112,8 +112,8 @@ it in the destructor. The transport constructor's link is `transport.request(env
 flushed, in order, until `in` ends. Its calling thread is the adapter's owner: it pumps the `MainThreadExecutor`
 it is given while it waits for each reply. `serveStdioOnOwner` serves the same stream when another thread turns the
 owner, such as a Qt event loop: each `handle` is posted to the owner and the calling thread waits for its reply.
-An agent launches the server process with an option that turns it on (bank's server: `--mcp-stdio`), and the
-process serves its WebSocket clients as before.
+An agent launches the server process with an option of the host's that turns it on, and the process serves its
+WebSocket clients as before.
 
 ## From the generic client
 

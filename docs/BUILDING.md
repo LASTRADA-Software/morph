@@ -46,7 +46,7 @@ need `VCPKG_ROOT` set.
 | `MORPH_BUILD_TESTS` | `ON` | The unit tests |
 | `MORPH_BUILD_UNIT_TESTS` | `ON` | With `MORPH_BUILD_TESTS`, the library's own suites in `tests/` (`morph_core_tests`, `morph_runtime_tests`, `morph_forms_tests`, `morph_ui_document_tests`, `morph_ui_shell_tests`, `morph_ui_table_tests`, `morph_table_tests`, the compile checks); a job running only the ladder or a frontend suite turns it off |
 | `MORPH_BUILD_SHARED` | `OFF` | Build `morph::morph` as a shared library. Every symbol is hidden unless `MORPH_API` marks it, on every platform; see below |
-| `MORPH_BUILD_EXAMPLES` | `ON` | The dependency-free examples (forms, concepts, gallery, LIMS gallery); the generic client when a frontend is on |
+| `MORPH_BUILD_EXAMPLES` | `ON` | The dependency-free examples (forms, concepts, gallery); the generic client when a frontend is on |
 | `MORPH_BUILD_CLIENT` | `ON` | `morph::client`, the generic client's source and shell |
 | `MORPH_BUILD_QT` | `OFF` | The Qt 6 WebSocket transport and executor |
 | `MORPH_BUILD_QT_QUICK` | `OFF` | The Qt Quick frontend (needs `MORPH_BUILD_QT`, Qt 6.5+) |
@@ -54,14 +54,18 @@ need `VCPKG_ROOT` set.
 | `MORPH_BUILD_NET` | `OFF` | `morph::net`, the raw-socket WebSocket transport (POSIX only) |
 | `MORPH_BUILD_OFFLINE_SQLITE` | `OFF` | The SQLite-backed durable offline queue |
 | `MORPH_BUILD_LADDER` | `OFF` | The application ladder; `MORPH_LADDER_RUNGS` picks the rungs |
-| `MORPH_BUILD_BANK_EXAMPLE` | `OFF` | The bank example's SQLite/Lightweight stack |
 | `MORPH_BUILD_HMAC_EXAMPLES` | `OFF` | The libsodium/OpenSSL HMAC adapter examples |
 | `MORPH_BUILD_FUZZERS` | `OFF` | libFuzzer harnesses (Clang only) |
 | `MORPH_BUILD_LOAD_TESTS` | `OFF` | Soak and throughput/latency benchmarks |
+| `MORPH_BUILD_BENCHMARKS` | `OFF` | The benchmark suite in `tests/bench`; see [`spec/benchmarks.md`](spec/benchmarks.md) |
 | `MORPH_BUILD_DOCUMENTATION` | `OFF` | The Doxygen reference (`--target doc`) |
 | `MORPH_ENABLE_TRACY` | `OFF` | Tracy profiler zones on morph's hot paths; `MORPH_TRACY_ON_DEMAND` (`ON`) records only while a profiler is connected |
 | `MORPH_ENABLE_STRICT_COMPILATION` | `ON` | Warnings as errors, with extra diagnostics |
 | `MORPH_BUILD_CLANG_TIDY` | `OFF` | clang-tidy during the build, warnings as errors |
+| `MORPH_ENABLE_DICTATION` | `ON` when found | With `MORPH_BUILD_QT`, the chat's dictation recorder; needs Qt Multimedia 6.2+, and is off for WebAssembly |
+| `MORPH_DEBUG_INFO` | `full` | Debug information: `full`, or `lines` for line tables only; the environment variable of the same name sets the default |
+| `MORPH_LINK_JOBS` | `2` | Links Ninja runs at once; `0` removes the limit |
+| `MORPH_WASM_EXCEPTIONS` | `js` | Exception handling of a WebAssembly build: `js` or `wasm` |
 | `MORPH_INSTALL` | top-level project | Install and export rules |
 
 Three options change what the library itself compiles, for deployments that need

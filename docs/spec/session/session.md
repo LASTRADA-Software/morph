@@ -125,8 +125,8 @@ struct Principal {
 ```
 
 An application installs it once — typically right after a successful login
-dispatch, from data the server actually returned (e.g. the bank example's
-`AuthResult`) — via `Bridge::setPrincipal(principal)`, and UI code reads it
+dispatch, from data the server actually returned (such as the reply
+of its sign-in action) — via `Bridge::setPrincipal(principal)`, and UI code reads it
 back with `Bridge::currentPrincipal()`, outside any dispatch:
 
 ```cpp
@@ -302,7 +302,9 @@ the *verified* identity of the register call (`authenticate(env.session)`), neve
 the client's raw claim; empty when the authorizer does not authenticate. It then
 consults `authorizeInstance` on **every `execute`** (after `authorize` succeeds
 and the verified principal is stamped) and on **every `deregister`** (with empty
-type/action ids), passing the target instance id and its recorded owner. A
+type/action ids), passing the target instance id and its recorded owner. An
+`assign` is checked the same way with an empty action id, and a `cancel` with
+the cancelled call's ids. A
 `false` return replies `err "unauthorized"` and the operation does not proceed.
 
 The **default returns `true`**, so `AllowAllAuthorizer` and a plain
@@ -328,7 +330,8 @@ instance in the first place.
     std::string_view modelType) const { return true; }   // DEFAULT: allow
 ```
 
-`RemoteServer` consults it on every `register` envelope, **after**
+`RemoteServer` consults it on every `register`, `attach` and `assign` envelope
+(each creates an instance or files one under a shared key), **after**
 authenticating the caller (so `ctx.principal` is already the verified
 identity — never the client's raw claim — when the hook runs) and **before**
 constructing the instance. A `false` return replies `err "unauthorized"` and
@@ -439,7 +442,7 @@ context is live while the model's `execute()` runs. `ActionDispatcher::dispatch`
 itself does not touch the thread-local pointer — it only looks up and invokes the
 registered runner.
 
-A usage example from the bank example (`examples/bank/include/bank/core/principal.hpp`):
+A model reads it through `current()`:
 
 ```cpp
 if (const auto* ctx = morph::session::current(); ctx != nullptr) {
@@ -500,8 +503,8 @@ above and [bridge.md](../core/bridge.md).
 | `authorize` | `[[nodiscard]] virtual bool authorize(const Context&, std::string_view modelType, std::string_view actionType) const = 0` | Returns `true` to allow, `false` to reject. Called on `execute` (through `admit`), `instances`, `schemas` and `deregister` envelopes, on `cancel` and watch admission, and by the UI service — `instances` and `schemas` pass an **empty** `actionType`, and `deregister` passes both ids empty, so an implementation matching on either must handle that case. Sees only type ids. |
 | `authenticate` | `[[nodiscard]] virtual std::optional<std::string> authenticate(const Context&) const` | Optional. Default returns `nullopt`. A returned value overwrites `Context::principal` (making it authoritative), and `nullopt` clears it so an unverified claim is never presented to the model. On `execute` it is reached through `admit`; on other envelopes it runs before the other hooks. Its answer at `register` time is recorded as the instance's owner principal. |
 | `admit` | `[[nodiscard]] virtual Admission admit(const Context&, std::string_view modelType, std::string_view actionType) const` | Called once per `execute`. Default: `authenticate`, then `authorize`. Returns `Admission{allowed, principal}`. Override to answer both from one verification. |
-| `authorizeInstance` | `[[nodiscard]] virtual bool authorizeInstance(const Context&, std::string_view modelType, std::string_view actionType, std::uint64_t modelId, std::string_view ownerPrincipal) const` | Optional. Default returns `true` (allow). Consulted per `execute` and per `deregister` with the target instance id and its recorded owner. Override to enforce per-instance ownership; `modelType`/`actionType` are empty for `deregister`. |
-| `authorizeRegister` | `[[nodiscard]] virtual bool authorizeRegister(const Context&, std::string_view modelType) const` | Optional. Default returns `true` (allow). Consulted on every `register`, after authentication, before the instance is constructed. Override to bound *who may create* an instance. |
+| `authorizeInstance` | `[[nodiscard]] virtual bool authorizeInstance(const Context&, std::string_view modelType, std::string_view actionType, std::uint64_t modelId, std::string_view ownerPrincipal) const` | Optional. Default returns `true` (allow). Consulted per `execute`, `deregister`, `assign` and `cancel` with the target instance id and its recorded owner, and on watch admission with id 0 and no owner. Override to enforce per-instance ownership; `modelType`/`actionType` are empty for `deregister`, and `actionType` is empty for `assign` and a watch. |
+| `authorizeRegister` | `[[nodiscard]] virtual bool authorizeRegister(const Context&, std::string_view modelType) const` | Optional. Default returns `true` (allow). Consulted on every `register`, `attach` and `assign`, after authentication, before an instance is constructed or filed under a key. Override to bound *who may create* an instance. |
 
 ### `AllowAllAuthorizer`
 

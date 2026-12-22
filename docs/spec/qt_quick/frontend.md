@@ -9,6 +9,7 @@ on the thread that runs Qt's event loop. The widgets are [`backend.md`](backend.
 
 - [Shape](#shape)
 - [Run](#run)
+- [Garbage collection](#garbage-collection)
 - [Quit](#quit)
 - [Choosing it](#choosing-it)
 - [Scheduler](#scheduler)

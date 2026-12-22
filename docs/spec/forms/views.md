@@ -92,8 +92,7 @@ maps one target-action wire field to one row wire field; `bind` is a pure
 client-side prefill — the wire payload the action eventually fires is the
 ordinary action body. `bind` *can* name more than one field, but see
 "Limitations" below before binding every required field of a row-opener
-action: combined with an auto-fire-on-ready form, that fires the action the
-instant the row opens.
+action.
 
 ## Declaring a view in C++
 
@@ -139,7 +138,7 @@ optional — absence falls back to the defaults below. This exact descriptor is
 `viewSchemaJson<V>()` finds the query action's **row element type** — the
 result itself when it is a `std::vector<Row>`, otherwise its first
 `std::vector<Row>`-typed member in declaration order (the same two shapes
-`Choice`'s renderer-side `optionRows` reads) — and derives one column per
+`Choice`'s renderer-side `parseOptions` reads) — and derives one column per
 `Row` field by calling **`morph::forms::schemaJson<Row>()` directly**: `Row`
 need not be a registered action, only a reflectable, default-constructible
 aggregate, which is exactly what `schemaJson<A>()` already requires of any
@@ -396,19 +395,14 @@ pattern:
 - **No i18n.** Like every other cached-per-type schema in this layer, labels
   (`title`, column labels, action labels) are fixed at first call; a renderer
   translates them client-side.
-- **Binding every required field of a row-opener, on a no-submit-button
-  renderer, fires the action the instant the row opens.** A view schema
-  itself has no notion of "submit" — a row-opener form fires exactly when
-  the renderer decides it is ready, and a form in automatic submit mode
-  decides that the moment every required field is engaged, with no submit
-  button to hold it back. If `bind` prefills *every*
-  required field (not just the row key), the freshly-opened editor is
-  already "ready" and auto-fires before the user reviews or changes
-  anything. `examples/forms/lab_schemas.hpp`'s `SamplesView` avoids this by
-  binding only `id` — `name` starts blank, so the edit fires only once the
-  user actually types a new name. A renderer with an explicit submit step
-  would not have this hazard; a no-submit-button renderer's authors must bind
-  deliberately.
+- **Binding every required field of a row-opener makes its editor ready as it
+  opens.** A view schema itself has no notion of "submit": when a ready form
+  fires is the renderer's decision. The forms engine submits nothing for a
+  prefill, but in automatic submit mode the first valid edit of any field then
+  submits; a renderer that fires every ready form would run the action before
+  the user reviews anything. `examples/forms/lab_schemas.hpp`'s `SamplesView`
+  binds only `id` — `name` starts blank, so the edit fires only once the user
+  actually types a new name.
 
 ## Non-goals
 

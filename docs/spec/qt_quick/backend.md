@@ -24,6 +24,7 @@ the frontend around it is [`frontend.md`](frontend.md).
 - [Layout and theme](#layout-and-theme)
 - [Components](#components)
 - [Tests](#tests)
+- [Document page](#document-page)
 - [Design decisions](#design-decisions)
 - [Not yet](#not-yet)
 
@@ -711,7 +712,7 @@ room in its parent's layout.
 ## Layout and theme
 
 A `MorphWidget`'s sizing maps to `QtQuick.Layouts`: content to the implicit size, `fixed(n)` to a preferred size of
-`n` units, `stretch(w)` to fill with stretch factor `w`, `percent(n)` (`widthKind` 3) to a preferred width of n percent of the width inside the padding of the `MorphStack` two levels up from the child (the stack, its layout, the child: `MorphWidget.shareWidth` reads that stack's `width` and `insetX`, never the layout between them, whose width in a row packed at its natural length is its own implicit width, which includes the share), with no fill and no stretch factor, so a percent child is placed as a fixed one: a stack's or a panel's content minimum still raises it, a table, a scroll or a leaf takes its own overflow. While a shown child of a row is a percent, `MorphStack.implicitWidth` is the sum of `naturalLengths` (a percent child counted at its natural width) plus the gaps and the padding, never `layout.implicitWidth`, which sums the shares and would follow the width a parent derives from it; `shownLengths`, which counts the share, feeds `betweenSpacing`. A percent select draws at its implicit width, as a fixed one does; a percent dialog, drawer, grid track or table column is refused before it gets here. The bounds map to `Layout.minimumWidth`, `maximumWidth`,
+`n` units, `stretch(w)` to fill with stretch factor `w`, `percent(n)` (`widthKind` 3) to a preferred width of n percent of the width inside the padding of the `MorphStack` two levels up from the child (the stack, its layout, the child: `MorphWidget.shareWidth` reads that stack's `width` and `insetX`, never the layout between them, whose width in a row packed at its natural length is its own implicit width, which includes the share), with no fill and no stretch factor, so a percent child is placed as a fixed one: a stack's or a panel's content minimum still raises it, a table, a scroll or a leaf takes its own overflow. While a shown child of a row is a percent, `MorphStack.implicitWidth` is `naturalLength` (the children's lengths, a percent child counted at its natural width, and the gaps) plus the padding, never `layout.implicitWidth`, which sums the shares and would follow the width a parent derives from it; `shownLengths`, which counts the share, feeds `betweenSpacing`. A percent select draws at its implicit width, as a fixed one does; a percent dialog, drawer, grid track or table column is refused before it gets here. The bounds map to `Layout.minimumWidth`, `maximumWidth`,
 `minimumHeight` and `maximumHeight` of `n` units (`MorphWidget`'s `minWidthUnits`, `maxWidthUnits`,
 `minHeightUnits`, `maxHeightUnits`; −1 for none, which resets the layout's default): `QtQuick.Layouts` shares the
 length a capped item leaves among the others, and places a fill item its maximum stops at the start. `showLayout`
@@ -978,7 +979,6 @@ with `…` over its last line. See [`ui/document_page.md`](../ui/document_page.m
 
 ## Not yet
 
-- The WebAssembly build, its smoke executable and the browser history (spec 3 §10), which come separately.
 - A runtime density from theme tokens; the units come from the body font, not the scale tokens.
 - A per-template QML generator in place of per-kind components, which needs the interpreter to lower without
   mounting and to number slots per template.

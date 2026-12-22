@@ -145,10 +145,10 @@ owner, where their replies arrive.
 
 ## Not yet
 
-- **App-scope points.** `pins` and the `app` scope wait for the app root scope (spec 6 §5), which nothing mounts
-  yet, and for a settings screen that can name an app point (spec 6 §19).
+- **App-scope points.** The app root scope (`AppRoot`) has no `setPreference`, so nothing loads or saves the app
+  document's own points, `pins` included, and no settings screen can name an app point (spec 6 §19).
 - **Offline.** Spec 5 §12b keeps choices locally while offline and writes them on reconnect; that is the backend
   switch's (spec 6 §9).
 - **The fit of `layout`, and of `columns` and `saved` points that hold a plain preference.** Their stored
-  shapes are their editors', and the interpreter lowers only `choice` and string `value` editors, so
+  shapes are their editors', and the interpreter lowers only `arrange`, `choice` and string `value` editors, so
   `setPreference` accepts any value for them.

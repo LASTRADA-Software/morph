@@ -247,9 +247,9 @@ Measured, 20 processes per configuration, best-of-five figures:
 | Debug idle | 0.0325 / 0.0343 / 0.0360 | 42560 / 43150 / 43996 |
 | Debug loaded | 0.0598 / 0.0608 / 1.8717 | 1549 / 22684 / 22990 |
 
-The Debug rows are the ones the defaults must hold for: the only CI leg setting
-`MORPH_BUILD_LOAD_TESTS=ON` is the nightly `linux-all-features` job
-(`nightly-slow-checks.yml`), on the `gcc-debug` / `clang-debug` presets, and its `ctest --preset` passes no label filter. **The
+The Debug rows are the ones the defaults must hold for: the nightly
+`linux-all-features` job (`nightly-slow-checks.yml`) runs this benchmark in Debug, on the `gcc-debug` /
+`clang-debug` presets, and its `ctest --preset` passes no label filter. **The
 two ceilings are therefore unchanged, and that is a measurement rather than
 timidity**: Debug-under-load still spans 28x on throughput and 57x on p99 for
 the same binary, so no pair of constants separates a regression from a
@@ -720,7 +720,7 @@ trusted.
 
 ## Rung bundles load without warnings
 
-Each rung's screen tests hold one case, `<rung>_bundle_loads_without_warnings` (`bookmarks`, `bank`, `lims`), in
+Each rung's screen tests hold one case, `<rung>_bundle_loads_without_warnings` (`bookmarks`, `lims`), in
 `examples/<rung>/screens/tests/`. It builds the bundle the rung's server serves and loads every screen and app
 document in it against the catalog facts the bundle carries, which include each action's effects and records
 (`examples/common/testkit/bundle_warnings.hpp`). The case fails on any refusal and on any load-time warning
@@ -759,6 +759,6 @@ These are scope decisions about what this library is, not gaps.
 |---|---|
 | [wire.md](core/wire.md) | `decode`, `kMaxEnvelopeBytes`, and the `body` double-parse / duplicate-key caveats `fuzz_wire_decode` and the adversarial run target. |
 | [backend.md](core/backend.md) | `RemoteServer::handle` (`fuzz_dispatch_execute`'s target), `switchBackend`/`cancelPending` (the switch-backend soak test), the transports the load benchmark drives, and `LimitPolicy`/`QtWebSocketServerConfig` (the resource limits the adversarial run's default-config scenarios exercise). |
-| [offline/offline.md](offline/offline.md) | `NetworkMonitor`/`ReconnectCoordinator`/`SyncWorker`, the pipeline `test_soak_reconnect_churn.cpp` drives through thousands of flaps. |
+| [offline/offline.md](offline/offline.md) | `NetworkMonitor`/`ReconnectCoordinator`/`SyncWorker`, the pipeline `test_soak_reconnect_churn.cpp` drives through repeated flaps (150 by default). |
 | [security.md](security.md) | The hardening tests (`test_wire_hardening.cpp`, `test_server_limits.cpp`, `test_qt_websocket.cpp`) these suites generalise from single-shot examples to distributions/time/a real adversary. |
 | [core/observability.md](core/observability.md) | The `morph::observe` metrics/trace seam already instruments the same dispatch paths these suites exercise; the soak tests deliberately instrument themselves directly rather than depend on a `MetricSink` being installed in the test process — see "Soak tests" above. |

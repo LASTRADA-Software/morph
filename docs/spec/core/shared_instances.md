@@ -30,8 +30,7 @@ out which ones are alive. Several screens showing one entity through plain
 handlers therefore hold one instance each — and, where each model opens its own
 database connection, one connection each — for what is logically one thing.
 
-Once models hold state ([the bank example](../../../examples/bank/README.md))
-that stops being wasteful and starts being wrong: five instances of account 42
+Once models hold state, that stops being wasteful and starts being wrong: five instances of account 42
 are five divergent copies of that account's balance. Keyed, shareable instances
 let every handler naming account 42 reach the one instance that holds it.
 
@@ -523,8 +522,8 @@ strictly reduces pressure on it.
   drift. `BRIDGE_MODEL_KEY` reads it off the member pointer it is already given,
   which is why a keyed model's class body is indistinguishable from an unkeyed
   one's.
-- **The directory is server-side.** A client-side cache would solve the bank's
-  five-connections problem but not the one that matters — two clients diverging
+- **The directory is server-side.** A client-side cache would solve the
+  one-connection-per-handler problem but not the one that matters — two clients diverging
   on the same entity. Server-side is the whole reason this needs wire changes.
 - **Instances never change key.** Re-pointing the handler achieves the same user
   goal with none of the collision, merge, or directory-consistency cases.
@@ -620,13 +619,12 @@ strictly reduces pressure on it.
 - **No cross-instance transactions.** Two shared instances are two strands; an
   operation spanning both is a domain concern.
 - **No state persistence provider.** What an instance holds and how it is loaded
-  is entirely the model's business — see
-  [the bank example](../../../examples/bank/README.md).
+  is entirely the model's business.
 
 ## Cross-references
 
-- [the bank example](../../../examples/bank/README.md) — the demonstrator; a key
-  identifies nothing until models hold state.
+- [the lims example](../../../examples/lims/README.md) — its `SampleModel` is keyed
+  by the sample and shared by every client that has it open.
 - [bridge.md's subscription semantics](bridge.md#subscription-semantics) — how attached handlers
   learn that a shared instance changed.
 - [bridge.md](bridge.md) — `HandlerBinding`, `contextKey`,

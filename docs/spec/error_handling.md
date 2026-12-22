@@ -63,10 +63,13 @@ handler.execute(action)
 ```
 
 The remote path (`SimulatedRemoteBackend::execute`, and real WebSocket
-backends) is identical from the caller's side: the reply-handling lambda calls
-`state->setValue(deser(reply.body))` on an `"ok"` reply, or throws
-`std::runtime_error(reply.message)` (caught into `setException`) for **any**
-non-`ok` reply — substituting `"malformed reply"` when `reply.message` is empty.
+backends) is identical from the caller's side: the reply handling settles with
+`deser(reply.body)` on an `"ok"` reply, and with `wire::executeFailure(reply)`
+on an `"err"` one — a `model::ActionRefusal` with its code and arguments when
+the envelope carries a `refusal`, otherwise a
+`std::runtime_error(reply.message)`. An `err "timeout"` settles with
+`TimeoutError` instead. `SimulatedRemoteBackend` substitutes `"malformed reply"`
+when `reply.message` is empty; the socket backends do not.
 See [Remote wire errors](#remote-wire-errors) for how the server side produces
 those `err` messages.
 
@@ -127,13 +130,16 @@ silently (a value no one is waiting for denotes nothing); an undelivered
 
 Executors (`executor.hpp`, `strand.hpp`) are the thread boundaries. A task that
 throws must not kill its worker, must not abort sibling tasks, and must not
-vanish. Every executor catches and logs.
+vanish. The executors below catch and log. `QtExecutor` and `InlineExecutor` do
+not: a throw reaches Qt's event loop, or the caller of `post()` (see
+[executor.md](core/executor.md#failure-modes)).
 
 | Executor | Catch behavior | Log prefix |
 |---|---|---|
 | `ThreadPoolExecutor` | Catches `std::exception` and `...` per task; worker loops on | `[thread-pool] task threw: <what>` / `[thread-pool] task threw unknown exception` |
 | `ModelStrands` | `LoggedTask` catches `std::exception` and `...` around every posted callable; next queued task for the same key still runs | `[strand] task threw: <what>` / `[strand] task threw unknown exception` |
 | `MainThreadExecutor` (`runFor`, `runOnce`, `drain`) | Catches `std::exception` and `...` per task; the pump continues with the next task | `[main-thread] callback threw: <what>` / `[main-thread] callback threw unknown exception` |
+| `IoLoop` (`post`, `weak().post`) | Catches `std::exception` and `...` per task; the loop goes on | `[io-loop] task threw: <what>` / `[io-loop] task threw an unknown exception` |
 
 Notes that matter:
 
@@ -144,11 +150,11 @@ Notes that matter:
   exceptions escaping the backend's own lambda body (e.g. a throw from
   `setValue`/`setException` machinery itself), not for ordinary action
   failures.
-- No executor lets a task exception propagate: a non-`std::exception` throw
+- None of these lets a task exception propagate: a non-`std::exception` throw
   (e.g. a bare `throw 42;`) is logged as an unknown exception like any other.
 - The base `IExecutor::post` contract documents that exceptions are "silently
-  swallowed unless the implementation documents otherwise" — the two concrete
-  executors above document otherwise (they log).
+  swallowed unless the implementation documents otherwise" — every concrete
+  executor documents otherwise.
 
 ## Backend error types
 
@@ -181,10 +187,12 @@ error class for it. The remote path has an analogous plain
 
 The wire protocol (`wire.hpp`) uses a single `Envelope` struct with a `kind`
 discriminator. Failures come back as `kind == "err"` envelopes carrying a
-free-text `message` and an echoed `callId`. `RemoteServer` (`remote.hpp`)
+free-text `message` and an echoed `callId`; one that answers an action's
+`model::ActionRefusal` also carries the refusal's code and arguments in
+`refusal` ([ui/refusals.md](ui/refusals.md)). `RemoteServer` (`remote.hpp`)
 produces them.
 
-**The envelope kinds.** `dispatchMessage` gives each of these kinds a branch
+**The envelope kinds.** `dispatchEnvelope` gives each of these kinds a branch
 of its own:
 
     assign  attach  cancel  deregister  execute  hello  instances  register  schemas  watch  unwatch
@@ -194,7 +202,7 @@ A kind none of them names goes to the `IEnvelopeService` registered for it in
 service claims either is the fall-through, which produces `unknown envelope
 kind:`. The request and reply shape of each is tabulated in
 [`core/wire.md`](core/wire.md), "Discriminator values", and what
-`dispatchMessage` does with each in [`core/backend.md`](core/backend.md),
+`dispatchEnvelope` does with each in [`core/backend.md`](core/backend.md),
 "`RemoteServer` — server-side message handler"; only the refusals are
 enumerated here. A service's own refusals are its spec's concern.
 
@@ -215,14 +223,14 @@ refusal.
 
 | Error `message` | Raised in | Cause |
 |---|---|---|
-| `"envelope decode failed: <detail>"` | `wire::decode`, caught by `dispatchMessage` | Malformed request JSON |
-| `"unknown envelope kind: <kind>"` | `dispatchMessage`'s final `else` | `kind` is none of those listed above, and no registered service claims it |
-| `"register requires a typeId"` | `dispatchMessage` (`register`) | `register` envelope with empty `typeId` |
-| `"attach requires a typeId"` | `dispatchMessage` (`attach`) | `attach` envelope with empty `typeId` |
-| `"assign requires a typeId"` | `dispatchMessage` (`assign`) | `assign` envelope with empty `typeId` |
-| `"instances requires a typeId"` | `dispatchMessage` (`instances`) | `instances` envelope with empty `typeId` |
-| `"schemas requires a typeId"` | `dispatchMessage` (`schemas`) | `schemas` envelope with empty `typeId` |
-| `"protocol version unsupported"` | `dispatchMessage` (`hello`) | `env.protocolVersion` outside the server's negotiated `[min, max]` range |
+| `"envelope decode failed: <detail>"` | `wire::decode`, answered by `replyUndecodable` | Malformed request JSON |
+| `"unknown envelope kind: <kind>"` | `dispatchEnvelope`'s final `else` | `kind` is none of those listed above, and no registered service claims it |
+| `"register requires a typeId"` | `dispatchEnvelope` (`register`) | `register` envelope with empty `typeId` |
+| `"attach requires a typeId"` | `dispatchEnvelope` (`attach`) | `attach` envelope with empty `typeId` |
+| `"assign requires a typeId"` | `dispatchEnvelope` (`assign`) | `assign` envelope with empty `typeId` |
+| `"instances requires a typeId"` | `dispatchEnvelope` (`instances`) | `instances` envelope with empty `typeId` |
+| `"schemas requires a typeId"` | `dispatchEnvelope` (`schemas`) | `schemas` envelope with empty `typeId` |
+| `"protocol version unsupported"` | `dispatchEnvelope` (`hello`) | `env.protocolVersion` outside the server's negotiated `[min, max]` range |
 | `"<kind> needs a connection"` | `handleWatch` (`watch`, `unwatch`) | A watch sent without a connection scope (connection id `0`), which only an in-process caller can do |
 | the watch body's decode error, e.g. `"a record list more than 4096 topics"` | `handleWatch`, from `wire::readWatchBody` | A malformed `watch`/`unwatch` body |
 | `"payload missing required field(s): <names>"` | `dispatchExecute` | The action payload omits a field its schema declares required. **Only when `PayloadCompleteness::RequireDeclaredFields` is installed**; the default is `Lenient`, under which the check never runs. See `remote.hpp`'s `PayloadCompleteness` on why turning it on is a non-additive wire change |
@@ -230,7 +238,7 @@ refusal.
 All five `requires a typeId` refusals are checked *before* authorization, so an
 unauthenticated caller sending an empty `typeId` learns only that the field is
 required. Each is a `throw morph::model::detail::RequestError`, not a direct
-`makeErr` — the outer `catch` in `dispatchMessage` is what turns it into the
+`makeErr` — the outer `catch` in `dispatchEnvelope` is what turns it into the
 `err` reply, and that type, the framework's own error about the request, is
 what lets the message reach the wire verbatim where any other exception's text
 is redacted.
@@ -242,10 +250,11 @@ server's state or policy changes.
 
 | Error `message` | Raised in | Cause |
 |---|---|---|
-| `"unauthorized"` | Nine sites: `dispatchExecute` (type-level `authorize`, then instance-level `authorizeInstance`); `dispatchMessage`'s `register`, `attach` and `assign` branches (`authorizeRegister`); its `instances` and `schemas` branches (`authorize` with an empty action id); and its `deregister` branch (type-level `authorize` with both ids empty, then `authorizeInstance` against the recorded owner) | An authorizer hook returned `false` — a bad, expired or absent token, a type/action policy denial, a caller who may not create or file an instance of this type, a caller who may not *describe* or *enumerate* it, or a caller whose principal does not own the target instance |
+| `"unauthorized"` | Ten sites: `dispatchExecute` (type-level `admit`, then instance-level `authorizeInstance`); `dispatchEnvelope`'s `register`, `attach` and `assign` branches (`authorizeRegister`, and for `assign` then `authorizeInstance` against the recorded owner); its `instances` and `schemas` branches (`authorize` with an empty action id); and its `deregister` branch (type-level `authorize` with both ids empty, then `authorizeInstance` against the recorded owner) | An authorizer hook returned `false` — a bad, expired or absent token, a type/action policy denial, a caller who may not create or file an instance of this type, a caller who may not *describe* or *enumerate* it, or a caller whose principal does not own the target instance |
+| `"assign: the instance is not of the key's model type"` | `dispatchEnvelope` (`assign`) | `assign` naming a live instance whose model type is not the envelope's `typeId` |
 | `"model not found"` | `dispatchExecute` | `execute` for a `modelId` the server does not hold (or no longer holds) |
-| `"unknown model type: <id>"` | `ModelRegistryFactory::create`, surfaced by `dispatchMessage`'s outer `catch` | `register` for a type-id with no registered factory |
-| an `ActionRefusal`'s message, with its `refusal` | The catches in `dispatchMessage`, `executeWithOrigin` and the model strand's finish, through `RemoteServer::failureReply` | A model or guard refused the action. This is the channel every application-level refusal travels on: the client words it from the code |
+| `"unknown model type: <id>"` | `ModelRegistryFactory::create`, surfaced by `dispatchEnvelope`'s outer `catch` | `register` for a type-id with no registered factory |
+| an `ActionRefusal`'s message, with its `refusal` | The catches in `dispatchEnvelope`, `executeWithOrigin` and the model strand's finish, through `RemoteServer::failureReply` | A model or guard refused the action. This is the channel every application-level refusal travels on: the client words it from the code |
 | `"internal error (reference <ref>)"`, or the host's `ServerConfig::errorText` | The same catches | Any other exception from a model, an authoriser, a model's constructor or a service. Its `what()` is logged on the server under `<ref>` and never sent ([security.md, "What an error reply reveals"](security.md#what-an-error-reply-reveals)) |
 
 ### 3. Nothing is wrong with the request; the server's condition produced it
@@ -256,18 +265,18 @@ permanent failures will discard work it could have retried.
 
 | Error `message` | Raised in | Cause | Reachable when |
 |---|---|---|---|
-| `"server shutting down"` | `dispatchMessage`'s shutdown gate, ahead of every other check for `register`, `execute` and `attach` (every other kind, `deregister` included, still flows during the drain) | `RemoteServer::shutdown()` has begun draining | Always — no configuration required |
+| `"server shutting down"` | `dispatchEnvelope`'s shutdown gate, ahead of every other check for `register`, `execute` and `attach` (every other kind, `deregister` included, still flows during the drain) | `RemoteServer::beginShutdown()` has run | Always — no configuration required |
 | `"connection closed"` | `attachExisting` and `acquireSharedInstance` (`noteScopeAttach` returning `false`), the `register` branch's closed-scope check, and `handleWatch` | The connection scope the instance or watch was being attached to closed while the request was in flight | Always; inherently a race |
-| `"too many models"` | `dispatchMessage`'s `register` branch (advisory pre-check and post-construction re-test) and `acquireSharedInstance`'s re-test under the insert lock | The live-model cap is reached | `LimitPolicy::maxLiveModels != 0` |
-| `"server busy"` | `dispatchExecute` (advisory early shed, then the compare-exchange reservation) | The in-flight execute cap is reached | `LimitPolicy::maxInFlightExecutes != 0` |
+| `"too many models"` | `dispatchEnvelope`'s `register` branch (advisory pre-check and post-construction re-test) and `acquireSharedInstance`, after the construction | The live-model cap is reached | `LimitPolicy::maxLiveModels != 0` |
+| `"server busy"` | `dispatchExecute` (one exact check: the count is the server strand's own state) | The in-flight execute cap is reached | `LimitPolicy::maxInFlightExecutes != 0` |
 | `"timeout"` | The `TimeoutScheduler` callback armed by `dispatchExecute` | The execute did not reply within the configured budget | `LimitPolicy::executeTimeout > 0` **and** a `TimeoutScheduler` installed — with either missing, no timer is armed |
 
 All three limit-gated rows are unreachable against a **default-configured**
 server, because every `LimitPolicy` field defaults to `0`, meaning unbounded.
-Across the ladder only one of them is live: `bookmarks` and `bank` each set
-`maxLiveModels = 256` and leave every other field at `0`, and `lims` installs
+Across the ladder only one of them is live: `bookmarks` sets
+`maxLiveModels = 256` and leaves every other field at `0`, and `lims` installs
 no policy at all. So `too many models` is asserted by a
-real scenario (`scenarios/bookmarks/the-live-model-cap-is-reached.scenario`),
+real scenario (`scripts/scenario/scenarios/bookmarks/the-live-model-cap-is-reached.scenario`),
 while `server busy` and `timeout` carry written exemptions in
 `scripts/scenario/coverage_allowlist.json` — as do `server shutting down` and
 `connection closed`, which need no configuration but cannot be driven without
@@ -295,8 +304,8 @@ itself fails, no envelope could be parsed, so `env.callId` is still its default
 `"envelope decode failed: ..."`). `decode` failures on the server become the
 canonical decode-error reply above; on the client side (in
 `SimulatedRemoteBackend`'s reply lambda) any throw — decode failure or an
-`"err"` reply turned into `throw std::runtime_error(reply.message)` — is caught
-and routed to `setException`, then to `.onError`.
+`"err"` reply rethrown as `wire::executeFailure(reply, "malformed reply")` — is
+caught and routed to `setException`, then to `.onError`.
 
 ## Value-codec philosophy: clamp vs. reject vs. propagate-empty
 
@@ -355,8 +364,9 @@ surface layers three separate policies:
   path's `reconcileDeclaredPrecision`) scales by `10^places` through the
   saturating multiply. A value already representable at the target scale takes an
   exact fast path and cannot saturate; anything else clamps and logs at `error`
-  like every other `Rational` overflow, with no error channel. There is no
-  `checkedRound`.
+  like every other `Rational` overflow, with no error channel. A caller that has
+  to know uses `math::checkedRoundToDecimalPlaces`, which returns `std::nullopt`
+  instead.
 
 ## Other typed failures
 
@@ -364,6 +374,10 @@ surface layers three separate policies:
 |---|---|---|
 | `journal::SerializationError` (`std::runtime_error`) | `journal::toJson` / `journal::fromJson` (`action_log_json.hpp`; the type is in `action_log.hpp`) | `LogEntry` (de)serialisation fails. `fromJson`'s path is real (malformed JSON); `toJson`'s branch is shared but structurally unreachable for `LogEntry` |
 | `model::detail::ParseError` (`std::runtime_error`) | `ActionTraits<A>::toJson`/`fromJson`/`resultToJson`/`resultFromJson` (the `BRIDGE_REGISTER_ACTION` codec) | Glaze read/write of an action payload or result fails |
+| `model::ValidationError` (`std::runtime_error`, `"action failed validation: <model>/<action>"`) | Every execution site, before `Model::execute` (`registry.hpp`, `bridge.hpp`) | `ActionValidator<A>::ready` returned `false` |
+| `model::ActionRecordingError` (`std::runtime_error`) | Every execution site, after `Model::execute` (`registry.hpp`, `bridge.hpp`) | The action ran and committed, but its result could not be serialised or its journal entry could not be appended |
+| `model::ActionRefusal` (`std::runtime_error`, `action_refusal.hpp`) | Thrown by an application's guard or `Model::execute` | The action refuses itself with a code and arguments a screen words; it reaches a remote client as an `ActionRefusal` again |
+| `wire::UnauthorizedError` (`std::runtime_error`, `"<request> failed: unauthorized"`) | `wire::controlFailure`, on the client | The server's authorizer refused a `register`, `attach` or `instances` request |
 | `std::runtime_error("unknown action: <model>/<action>")` | `ActionDispatcher::dispatch` (`registry.hpp`) | `(modelType, actionType)` pair was never registered |
 | `std::runtime_error("unknown model type: <id>")` | `ModelRegistryFactory::create` (`registry.hpp`) | Model type-id was never registered — also surfaces as the `register` wire `err` |
 | `std::runtime_error` from `journal::replay` | `journal.hpp` | Replay hits an unregistered model type-id or an entry with an unregistered action type (it delegates to `dispatch`/`create`) |
@@ -389,8 +403,8 @@ accordingly.
 
 2. **Set `morph::log::setLogger` early — before any backend or executor runs.**
    Several failure classes surface **only** through the log:
-   - executor task exceptions (`[thread-pool]` / `[strand]` / `[main-thread]`
-     prefixes) — caught, logged, and otherwise swallowed;
+   - executor task exceptions (`[thread-pool]` / `[strand]` / `[main-thread]` /
+     `[io-loop]` prefixes) — caught, logged, and otherwise swallowed;
    - orphan errors (`[orphan] ...`) — a failed `Completion` destroyed with no
      `.onError`, or with an `.onError` but a null callback executor.
 
@@ -408,7 +422,7 @@ accordingly.
 
 - [`completion.md`](core/completion.md) — `Completion<T>` / `CompletionState<T>`, orphan logging, single-shot callbacks.
 - [`executor.md`](core/executor.md) — `IExecutor`, `ThreadPoolExecutor`, `MainThreadExecutor`, and the strand.
-- [`backend.md`](core/backend.md) — `IBackend`, `LocalBackend`, `cancelPending`, the three backend error types.
+- [`backend.md`](core/backend.md) — `IBackend`, `LocalBackend`, `cancelPending`, the backend error types.
 - [`wire.md`](core/wire.md) — the `Envelope` protocol and `encode`/`decode`.
 - [`registry.md`](core/registry.md) — `ActionDispatcher`, `ModelRegistryFactory`, `ParseError`, the codec macros.
 - [`journal.md`](journal/journal.md) — `LogEntry`, `SerializationError`, `replay`, `SessionLog`.

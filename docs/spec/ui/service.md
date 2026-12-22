@@ -1,7 +1,7 @@
 # The UI service — design
 
 The UI service delivers an application's screens to a generic client: a server registers its screen documents
-and files in a `UiRegistry`, serves the built bundle through `UiService` as three envelope kinds, and a client
+and files in a `UiRegistry`, serves the built bundle through `UiService` as envelope kinds, and a client
 fetches them with `UiClient`, verifying every byte against a manifest whose digest it got from the handshake.
 It implements spec 5 §12 (delivery, versioning, discovery), §12b (the catalog filtered for the principal) and the
 delivery half of §13 (`docs/superpowers/specs/2026-10-07-ui-document-design.md`), and spec 6 §8's catalog
@@ -29,6 +29,8 @@ the kinds are in the wire kind table ([`../core/wire.md`](../core/wire.md#the-ui
 - [The registry](#the-registry)
 - [The client](#the-client)
 - [Design decisions](#design-decisions)
+- [Evaluation](#evaluation)
+- [Files](#files)
 - [Texts](#texts)
 - [Development reload](#development-reload)
 - [Not yet](#not-yet)
@@ -100,8 +102,9 @@ Every kind calls the authoriser. The pseudo-model is `ui`.
 | `ui-file` `chunk`, `end`, `read` | the upload id or file reference belongs to the session's principal |
 | `ui-texts` | `authorize(session, "ui", "texts")`; `isUiServiceRead` admits it beside `hello`, `catalog` and `fetch` |
 
-A refusal is `err "unauthorized"`. An `IAuthorizer` that switches on its model type sees `ui` for the first three
-kinds, the screen's own model types for the catalog's, and the action's model type for `ui-evaluate`.
+A refusal is `err "unauthorized"`. An `IAuthorizer` that switches on its model type sees `ui` for `ui-hello`,
+`ui-catalog`, `ui-fetch` and `ui-texts`, the screen's own model types for the catalog's rule, and the action's model
+type for `ui-evaluate` and a `ui-file` `begin`.
 
 - **The manifest is public to the `ui-hello` gate.** A client needs it before sign-in to find a public login
   screen. It lists the ids and hashes of every file, not their contents. A deployment that must not disclose
@@ -396,7 +399,8 @@ an `IFileStore` (`ui/file_store.hpp`); without one, `ui-file` is an unknown kind
   nothing. It is thread-safe: the service calls it on the server strand while an application issues references from
   its models' strands.
 - **The client.** `FileTransfer(exchange, session)` uploads bytes (`upload(info, bytes, model, action, progress,
-  done)`) and downloads a reference (`download(ref, progress, done)`), one chunk in flight, with progress after each.
+  done)`) and downloads a reference (`download(ref, progress, done, maxBytes)`; a file larger than `maxBytes`, no bound by
+  default, fails), one chunk in flight, with progress after each.
   Reading the file the user picked is the platform's: a host's `InterpreterHost::uploadFor` reads it, then hands the
   bytes to `FileTransfer`. The interpreter calls `uploadFor` with an `UploadRequest` that names the mutation of the
   document's `{"upload": e, "to": "m"}`; its default calls `upload(file, …)`, so a host that overrides only that
@@ -432,6 +436,7 @@ while the schema stays free of language and is cached once for everyone ([../for
   ([../forms/engine.md](../forms/engine.md)), so texts that arrive after a form mounted, as after a locale change,
   show on it at once, without a remount.
 
+## Development reload
 
 A client in development mode follows the server's documents as they change (spec 5 §12, spec 6 §21). The pieces
 every such client needs are in the library (`service_client.hpp`, `dev_reload.hpp`, `host.hpp`). The loop and the
@@ -470,9 +475,9 @@ switch are the client's.
    - A remount is refused while a close or a save is waiting, and on a closed screen.
 
 **The generic client** ([`../client/client.md`](../client/client.md)). `--dev`, or `MORPH_UI_DEV=1` in the environment, turns development mode on
-(`ClientArgs::dev`, `ClientShellOptions::dev`). The shell then calls `ClientSource::poll` every second. The source
+(`client::Args::dev`, `client::ShellOptions::dev`). The shell then calls `client::Source::poll` every second. The source
 keeps one poll in flight at a time, and once a changed bundle and its schemas are current, the shell hands the changed
-ids to `reloadDocuments` with the shown screen and reports each refusal as a problem. Without development mode
+ids to `reloadDocuments` with every open tab's screen and reports each refusal as a problem. Without development mode
 nothing polls, and the digest is read once per connection, by the `open` that loaded the bundle.
 
 **In every build.** The reload is compiled into every client and runs only in development mode; nothing in the build

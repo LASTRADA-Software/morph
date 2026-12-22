@@ -194,10 +194,15 @@ refused by the stopped gate like any other callback. A scope already stopped
 when the callback is attached stops the call at once. The link holds the call's
 source weakly, so a link outliving its call keeps nothing alive.
 
+On a remote backend the stop reaches the server's handler only as a `cancel`
+message: `SocketBackend` and `QtWebSocketBackend` send one, to a server that
+advertised `"cancel"` (see
+[backend.md](backend.md#cancelling-a-remote-call-on-the-server)).
+
 What is **not** stopped: a call whose handler is synchronous (it has no stop
 source; it runs to completion and its result is refused), a call on a remote
-backend (the wire carries no cancellation), and a call none of whose callbacks
-was attached through the scope.
+backend that sends no `cancel`, and a call none of whose callbacks was attached
+through the scope.
 
 `tests/test_coroutine_model.cpp` pins it: a `Task` handler suspended on a
 60-second delay, whose `.then` was attached through a scope, records
@@ -312,8 +317,9 @@ statement. `morph::flows::FlowSession` does exactly this.
 
 ## Out of scope
 
-- **Cancelling work that has no stop source.** A synchronous handler, or a
-  call on a remote backend, runs to completion; only its delivery is refused.
+- **Cancelling work that cannot be stopped.** A synchronous handler, or a call
+  on a remote backend that sends no `cancel`, runs to completion; only its
+  delivery is refused.
   See [Stopping the calls a scope owns](#stopping-the-calls-a-scope-owns).
 - **Interop with `std::stop_token`.** Constructing a `CallbackToken` from an
   externally supplied `std::stop_token` (so callbacks tie into an existing
@@ -340,5 +346,5 @@ statement. `morph::flows::FlowSession` does exactly this.
   teardown is the adjacent-but-distinct case: *the executor* going away,
   rather than the receiver.
 - [`workflows_navigation.md`](../forms/workflows_navigation.md) —
-  `morph::flows::FlowSession`, the second in-framework adopter and the worked
+  `morph::flows::FlowSession`, an in-framework adopter and the worked
   example of the "teardown that pumps" escape hatch.

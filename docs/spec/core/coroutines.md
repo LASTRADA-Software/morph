@@ -9,10 +9,11 @@ its handlers. This spec describes how coroutines built on core-cpp's
 - **Model side.** A model's action handler can itself be a coroutine that
   returns `core::async::Task<R>`. The bridge drives it on the model's strand.
 
-It adds no wire message and changes no backend protocol. A Task handler
-behind a remote backend is driven on the server exactly as it would be
-locally, and its result travels back as the same `ok` or `err` envelope a
-synchronous handler's does.
+A Task handler behind a remote backend is driven on the server exactly as it
+would be locally, and its result travels back as the same `ok` or `err` envelope
+a synchronous handler's does. The one wire message that exists for Task handlers
+is `"cancel"`, which asks the server to stop one
+([wire.md](wire.md#cancelling-a-call)).
 
 The implementation lives in `include/morph/core/coroutine.hpp`, apart from
 four pieces: the awaiter hook in `completion.hpp`, the handler detection and
@@ -176,8 +177,9 @@ a stop callback for the duration of the suspension:
   lands before the handlers are attached, a token already stopped included,
   is relayed to the call on the completion's executor. Only a call that
   carries a stop source can be stopped: a `Bridge` call whose handler returns
-  a `Task`, on a `LocalBackend`. Its handler sees `OperationCancelled` at its
-  next stop-aware `co_await`.
+  a `Task`. On a `LocalBackend` its handler sees `OperationCancelled` at its
+  next stop-aware `co_await`; `SocketBackend` and `QtWebSocketBackend` relay the
+  stop to a server that advertised `"cancel"`.
 
 The completion itself is still settled by whatever produces it — a stopped
 Task handler rejects it with `OperationCancelled` — and its other handlers
@@ -359,10 +361,12 @@ Limitations, "Teardown"). So:
   other throw.
 
 A synchronous handler cannot be interrupted, and is not. On a remote backend
-the client's deadline cannot reach the server's handler, since nothing on the
-wire carries it. The server's own `LimitPolicy::executeTimeout` stops it
-instead: `RemoteServer` creates a `StopSource` per dispatch when a timeout is
-configured, and hands its token to the handler. The timeout's timer replies
+the client's deadline reaches the server's handler as a `cancel` message, which
+`SocketBackend` and `QtWebSocketBackend` send to a server that advertised it
+([backend.md](backend.md#cancelling-a-remote-call-on-the-server)). The server's
+own `LimitPolicy::executeTimeout` stops the handler too: `RemoteServer` creates
+a `StopSource` per dispatch when a timeout is configured or the call can be
+cancelled, and hands its token to the handler. The timeout's timer replies
 `err "timeout"` to the caller, then requests stop, and the handler
 unwinds and leaves the action gate as above.
 
@@ -417,8 +421,12 @@ refused and unwinds inline, and closing them drops only what was queued before
 
 ## Limitations
 
-- **No cancellation across the wire.** A client-side deadline or stop does not
-  reach a remote handler; only the server's own `executeTimeout` does.
+- **Cancellation across the wire is negotiated.** A client-side deadline or stop
+  reaches a remote handler only over `SocketBackend` or `QtWebSocketBackend`,
+  after `negotiateProtocolVersion` has found the server's `"cancel"` capability.
+  Otherwise only the server's own `executeTimeout` stops it. In a
+  `MORPH_CLIENT_ONLY` build a typed call carries no stop source, so it is
+  cancelled on the server only by the backend's `cancelPending`.
 - **Teardown.** `Bridge::switchBackend` and `~Bridge` fail every pending call
   through `cancelPending` and, holding its last reference, destroy the
   outgoing `LocalBackend`. `Bridge::pendingCalls()` reaching zero says nothing

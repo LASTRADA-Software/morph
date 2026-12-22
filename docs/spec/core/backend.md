@@ -80,7 +80,7 @@ used locally or serialised for a remote round-trip:
 | `deserializeResult` | `std::shared_ptr<void> (*)(std::string_view)` | Deserialises a JSON reply into the opaque result. Only called on the remote path. Never reads the action. |
 | `localOp` | `std::shared_ptr<void> (*)(IModelHolder&, void* action)` | Executes `action` directly against a model holder. Only called on the local path. |
 | `localOpAsync` | `void (*)(IModelHolder&, std::shared_ptr<void> action, const std::shared_ptr<TaskResumer>&, core::async::StopToken, LocalDone)` | Set instead of `localOp` when the action's handler returns `core::async::Task`: starts it on the model's strand and reports the result or exception through `LocalDone` when the Task completes. Only called on the local path. See [`coroutines.md`](coroutines.md). |
-| `stopSource` | `std::shared_ptr<core::async::StopSource>` | The stop source a Task handler's token comes from, or null. `Bridge` sets one when an execute deadline is armed for a Task handler, for a cancellable `execute(action, stop)`, and on every raw call; `LocalBackend` makes its own for a Task run that has none, so its destructor can stop it (see [coroutines.md](coroutines.md#execute-deadlines)). |
+| `stopSource` | `std::shared_ptr<core::async::StopSource>` | The stop source a Task handler's token comes from, or null. `Bridge` sets one on every typed call whose handler is a Task (none in a `MORPH_CLIENT_ONLY` build, which cannot tell) and on every raw call; `LocalBackend` makes its own for a Task run that has none, so its destructor can stop it (see [coroutines.md](coroutines.md#execute-deadlines)). |
 | `session` | `morph::session::Context` | Session context. Local backends thread it through a thread-local before invoking `localOp`; remote backends serialise it into the wire envelope. |
 
 There is one member function, `serializeBody()`, which pairs
@@ -137,7 +137,7 @@ a literal or a string that outlives the call, not a temporary.
 ## The abstract interface — `IBackend`
 
 `detail::IBackend` is the abstract interface every backend implements. `Bridge`
-holds a `unique_ptr<IBackend>` and delegates all model operations to it.
+holds a `shared_ptr<IBackend>` and delegates all model operations to it.
 
 | Method | Purpose |
 |---|---|
@@ -192,8 +192,10 @@ it was installed with.
 `QWebSocket` signal slots invoke `_connectHandler`/`_disconnectHandler` (if
 installed) at the same points they already invoke `_reconnectHandler`/schedule
 a reconnect — see that section below. `morph::net::SocketBackend` overrides
-`setConnectHandler`, run on its I/O loop after each connect (see
-[Server-initiated events](#server-initiated-events-over-the-socket-transport)).
+both too, and runs them on its I/O loop: the connect handler after each connect
+(see [Server-initiated events](#server-initiated-events-over-the-socket-transport)),
+the disconnect handler once per drop of an established connection, before the
+pending calls are failed and before any reconnect is scheduled.
 
 ## Session propagation to control envelopes
 
@@ -647,7 +649,7 @@ external reference is dropped.
 | `kind` | Request fields | Reply | Notes |
 |---|---|---|---|
 | `register` | `typeId`, `[contextKey]` | `ok` with `modelId` (body empty) | Authenticates the caller (`_authorizer->authenticate(env.session)`), stamping the verified principal onto `env.session.principal` (clearing it when unauthenticated) exactly as `execute` does, then consults `_authorizer->authorizeRegister(env.session, typeId)` — a `false` reply is `err "unauthorized"` and **no instance is created**. Only then creates the model via the `ModelRegistryFactory` and records the (already-verified) principal as its owner. Empty `typeId` → `err "register requires a typeId"` (checked before authorization). If `contextKey` is non-empty, consults `ServerConfig::logProvider` (if set) and, when it returns a non-null log, calls `holder->attachActionLog(log, contextKey)`. The assigned `modelId` is an **opaque** (non-sequential) value — see below. |
-| `deregister` | `modelId` | `ok` or `err` | Consults `authorizeInstance` against the recorded owner (denied → `err "unauthorized"`); otherwise erases the model and its owner entry from the registry. |
+| `deregister` | `modelId`, `session` | `ok` or `err` | Stamps the verified principal, then consults `authorize(env.session, {}, {})` and `authorizeInstance` against the recorded owner (either denied → `err "unauthorized"`); otherwise releases the reference the requesting connection holds, and the last one erases the instance (see [Connection scopes](#connection-scopes)). |
 | `execute` | `modelId`, `modelType`, `actionType`, `body`, `session` | `ok` with `body` or `err` | See the execute flow below. |
 | `hello` | `protocolVersion` | `ok` with `body` = `ProtocolRange`, or `err "protocol version unsupported"` | Protocol-version negotiation, exchanged once per connection before any `register`/`execute`. Carries no `session` and is not authorized — orthogonal to `IAuthorizer`. The range's `capabilities` lists `"cancel"`. See [wire.md](wire.md#protocol-version-negotiation). |
 | `cancel` | `cancelCallId`, `session` | `ok` (the cancel's own `callId`), always | Stamps the verified principal, then requests stop on the run of the `execute` filed under `cancelCallId` **on the same connection**, if the cancel's verified principal is the execute's and the cancel passes the execute's own `authorize` and `authorizeInstance`. Anything else — unknown, finished, another connection's, another principal's, refused, unscoped — is the same `ok` and changes nothing. See [wire.md](wire.md#cancelling-a-call). |
@@ -660,27 +662,30 @@ external reference is dropped.
 action on the model's strand. Admission, in order:
 
 0. **Verify and compare, before anything can refuse.** The server calls
-   `_authorizer->authenticate(env.session)` once, on entry, and compares the
-   result (empty when it returns `nullopt`) with the connection's principal
+   `_authorizer->admit(env.session, env.modelType, env.actionType)` once, on
+   entry: it authenticates and authorizes together, so a token cannot pass one
+   check and expire before the other. The server compares the verified
+   principal (empty when there is none) with the connection's principal
    baseline ([security.md](../security.md#a-connections-principal-baseline)).
    An execute under another principal, or under none, therefore drops the
    connection's watches even when a later step refuses it, and before its own
-   fan-out when none does. The verified value is kept for step 3; `authorize`
-   still sees the session as the client sent it.
+   fan-out when none does. Both answers are kept for steps 2 and 3; the
+   default `admit` calls `authenticate`, then `authorize` with that verified
+   principal in place of the client's claim.
 1. **In-flight cap.** With `LimitPolicy::maxInFlightExecutes` set and the
    in-flight count at it → `err "server busy"`. The count is server-strand
    state, so the check and the increment in step 7 cannot be separated by
    another admission: the cap is exact.
-2. **Authorize.** `_authorizer->authorize(env.session, env.modelType, env.actionType)`.
+2. **Authorize.** The type-level answer `admit` gave in step 0.
    Denied → `err "unauthorized"` (with the request's `callId`), no dispatch.
-3. **Make the principal authoritative.** After `authorize` succeeds, the
-   server uses the `authenticate` result from step 0. If it returned a value,
+3. **Make the principal authoritative.** Once authorized, the
+   server uses the principal `admit` verified in step 0. If there is one,
    the server **overwrites** `env.session.principal` with that
    verified principal *before* building the `ScopedContext`. So model code that
    reads `session::current()->principal` on the remote path sees the identity the
    authorizer extracted from a valid token, not the client's asserted claim
-   (`Context::principal` is untrusted wire input on its own). If `authenticate`
-   returns `nullopt` — a non-verifying authorizer, including the default
+   (`Context::principal` is untrusted wire input on its own). If there is
+   none — a non-verifying authorizer, including the default
    `AllowAllAuthorizer`, or a token that had already expired when it was
    verified — the server **clears** `env.session.principal`
    to the empty string. The client's unverified claim is therefore never
@@ -693,7 +698,7 @@ action on the model's strand. Admission, in order:
    dispatch. (The remote message is the bare string `"model not found"`,
    without the id — unlike the `LocalBackend` path, which resolves the
    completion with `std::runtime_error("model not found: id=<n>")`.)
-5. **Per-instance authorize.** `authorize` above saw only the model *type*; this
+5. **Per-instance authorize.** `admit` above saw only the model *type*; this
    step consults `_authorizer->authorizeInstance(env.session, env.modelType,
    env.actionType, modelId, owner)` with the target instance id and its recorded
    owner. Denied → `err "unauthorized"` (with `callId`), no dispatch. The default
@@ -801,6 +806,7 @@ changes it.
 | `clockRecheck` | `1 s` | The longest the server sleeps before reading `clock` again; see [time-derived fan-out](#time-derived-fan-out). Not positive is refused by the constructor. |
 | `tableWork` | null (the worker pool) | Where a table's reply is built ([table.md, "A model's tables"](../table/table.md#a-models-tables)): a `Table.<id>` action runs its table's function on the model's strand and pins the source's snapshot there, then sorts, filters and pages on this executor, and resumes on the strand with the page. The server installs a `table::TableRuntimeScope` naming it around every dispatch, beside the session's. |
 | `errorText` | null (the default text) | `std::function<std::string(std::exception const&, std::string_view reference)>`: the text of the `err` reply for an exception the framework did not raise itself. See [What an `err` reply's text holds](#what-an-err-replys-text-holds). |
+| `views` | `maxBytes` 64 MiB, no `onCompute` | `table::ViewCacheOptions`: the bound of the server's one view cache across its tables, and a hook called on the thread that computes a view. |
 
 ```cpp
 using LogProvider = std::function<std::shared_ptr<morph::journal::IActionLog>(
@@ -941,7 +947,7 @@ accessor, built on the same synchronous `handleInline` path as
 `ServerConfig::services` lists `IEnvelopeService` extensions: envelope kinds a
 layer above core adds without core including it. The UI service
 (`ui::UiService`, [ui/service.md](../ui/service.md)) is the one the library
-ships; it answers `ui-hello`, `ui-catalog` and `ui-fetch`.
+ships; it answers the `ui-*` kinds.
 
 - **Built-in kinds first.** `dispatchEnvelope` answers every kind it knows
   itself, and only then asks the services, in order, whether one `serves` the
@@ -1038,8 +1044,8 @@ limit:
 
 A server-side execute timeout surfaces to a caller as `morph::backend::TimeoutError`
 (alongside `BackendChangedError`/`BridgeDestroyedError`/`DisconnectedError`) rather
-than a generic `std::runtime_error`, on both `SimulatedRemoteBackend` and
-`QtWebSocketBackend`.
+than a generic `std::runtime_error`, on `SimulatedRemoteBackend`,
+`QtWebSocketBackend` and `SocketBackend`.
 
 The timer that enforces `executeTimeout` is
 `morph::async::detail::TimeoutScheduler` (`include/morph/core/timeout_scheduler.hpp`),
@@ -1655,7 +1661,9 @@ main thread cannot spin.
 **Reply routing.** `onTextMessage` decodes each incoming frame and routes it by
 `callId`. `_pending` is checked first (an `execute` reply): `ok` →
 `deserialize(body)` into the completion's value (deserialisation exceptions
-become the completion's error), any other kind → `std::runtime_error(message)`.
+become the completion's error), `err "timeout"` → `TimeoutError`, any other →
+`wire::executeFailure`: an `ActionRefusal` when the reply carries a `refusal`,
+else `std::runtime_error(message)`.
 `_pendingControl` is checked next (every other request — same `callId`
 namespace, separate map because each settles its own value type): the entry is
 removed from the map, then its reply function settles the caller's
@@ -2087,7 +2095,7 @@ itself.
 
 | Component | Cross-thread surface | Everything else |
 |---|---|---|
-| `SocketBackend` | `execute`, `bindModel`, `promoteModel`, `deregisterModel`, `cancelPending` post; `waitForConnected` posts a waiter and blocks the caller; the synchronous control verbs post their frame and wait on a future for the reply; `setSession`, `setReconnectHandler`, `setConnectHandler`, `setEventHandler` post | socket, both pending tables, call-id counter, session, reconnect, connect and event handlers, reconnect delay and backoff timer, connect waiters: loop only |
+| `SocketBackend` | `execute`, `bindModel`, `promoteModel`, `deregisterModel`, `cancelPending` post; `waitForConnected` posts a waiter and blocks the caller; the synchronous control verbs post their frame and wait on a future for the reply; `setSession`, `setReconnectHandler`, `setConnectHandler`, `setDisconnectHandler` post; `setEventHandler` stores the handler under a mutex | socket, both pending tables, call-id counter, session, reconnect, connect and disconnect handlers, reconnect delay and backoff timer, connect waiters: loop only |
 | `SocketServer` | `listen()`, `close()` run on the loop and wait; `port()` is atomic; a `RemoteServer` reply is posted from the replying thread, an event from the server strand, each counted on the connection's atomic backlog first | listener, connections, writers: loop only |
 
 The flows are `core::async::Task`s spawned on the loop. `SocketBackend` runs
@@ -2141,9 +2149,9 @@ does with both.
 - **Events are routed before reply matching.** `SocketBackend` hands every
   decoded envelope to `routeEvent` before it looks in either pending table, so
   an `event` is never taken for a reply, whatever its `callId`. The handler
-  installed by `setEventHandler` is stored on the loop and posted to its
-  executor once per event, in arrival order; with none installed, events are
-  dropped.
+  installed by `setEventHandler` is held under a mutex, in place before that call
+  returns, and posted to its executor once per event, in arrival order; with
+  none installed, events are dropped.
 - **The connect handler** is stored on the loop and run there after every
   connect, the first included: after the requests held while the socket was
   down have been sent, and before the reconnect handler is posted. One that
@@ -2884,7 +2892,7 @@ implementation to absorb — see
 | `setConnectHandler`/`setDisconnectHandler` on `IBackend`, not only `QtWebSocketBackend` | Same no-op-default pattern as `setReconnectHandler` | Connection state is a property of any transport-backed backend; a UI observing it shouldn't have to downcast to a concrete backend type. A purely local backend has no meaningful connection state, so the base-class hook is simply inert for it — no behavior change, matching the existing `setReconnectHandler` precedent exactly. |
 | `setDisconnectHandler` fires before reconnect scheduling | Ordering choice, not incidental | An instant successful reconnect must not look, from an observer's perspective, like nothing happened — the disconnected state must be visible even when the very next thing that happens is a fresh `connected`. |
 | Strand-per-model | `ModelStrands` (core-cpp's `KeyedStrands`) serialises actions per `ModelId` | Actions against the same model run sequentially; different models can run in parallel. No global lock on the pool. |
-| Overwrite `session.principal` on remote execute | `authenticate()` result replaces the client claim before dispatch | The client-asserted `Context::principal` is untrusted; a verifying authorizer makes the token-derived identity authoritative so `session::current()->principal` inside a model is trustworthy. Non-verifying authorizers return `nullopt` and change nothing. |
+| Overwrite `session.principal` on remote execute | `authenticate()` result replaces the client claim before dispatch | The client-asserted `Context::principal` is untrusted; a verifying authorizer makes the token-derived identity authoritative so `session::current()->principal` inside a model is trustworthy. Non-verifying authorizers return `nullopt`, and the server clears the client's claim. |
 | Opaque model ids | Monotonic counter run through a keyed 4-round Feistel permutation (`detail::OpaqueIdGenerator`), key drawn from `std::random_device` at construction | Guarantees uniqueness (Feistel networks are bijections for any round function) while making ids unguessable without the key; self-contained, no external crypto dependency — same posture as the reference HMAC-SHA256 in `session_auth.hpp`. |
 | WebSocket `deregisterModel` is fire-and-forget | Send-only, no nested event loop | A synchronous deregister would need a nested `QEventLoop`, which is typically driven from a destructor (`~BridgeHandler`) and can trip Qt asserts. A lost or undelivered deregister does not leak indefinitely: the server transport's connection scope reclaims the model at the next disconnect (see Limitations). |
 | Connection-scoped cleanup bypasses `IAuthorizer` | `closeConnection` never calls `authorize`/`authorizeInstance`/`authenticate` | It is server housekeeping triggered by the transport's own connection-close event, not a caller action; synthesising a `deregister` envelope would need a token to pass ownership checks and would require the transport to learn ids by parsing replies — recording the owning connection at register time is simpler and cannot desync. |

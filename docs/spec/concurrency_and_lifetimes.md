@@ -342,9 +342,9 @@ gone) rather than resurrected, and `setException` on a still-live-but-already-
 ### Cancellation — what a cancel verb stops
 
 A call is settled **and** its work asked to stop by every cancel path that
-fails it, when the work can be stopped — today, a `Bridge` call whose handler
-returns a `core::async::Task` on `LocalBackend`, which carries a
-`core::async::StopSource`:
+fails it, when the work can be stopped — a `Bridge` call whose handler returns a
+`core::async::Task`, which carries a `core::async::StopSource`. On
+`LocalBackend`:
 
 | Verb | Settles the call with | Requests stop on |
 |---|---|---|
@@ -361,8 +361,11 @@ handler settles its own call too, from another thread: were the stop
 requested first, that `OperationCancelled` could reach the caller ahead of the
 error the verb names. A synchronous handler has nothing
 to stop and runs to completion; its result is discarded by the settled state. A
-call on a remote backend is settled locally only — the wire carries no
-cancellation. `tests/test_coroutine_model.cpp` measures the scope's
+call on a remote backend is settled locally, and the server's Task handler is
+asked to stop only by `SocketBackend` and `QtWebSocketBackend`, through a
+`cancel` message, when the server advertised it
+([backend.md](core/backend.md#cancelling-a-remote-call-on-the-server)).
+`tests/test_coroutine_model.cpp` measures the scope's
 `requestStop()`, the switch, `cancelPending` and the deadline: a handler
 suspended on a long delay records its cancellation after the verb. `~Bridge`
 reaches the handler through the same `LocalBackend::cancelPending`; a scope's
@@ -478,8 +481,9 @@ about how it sits in *this* threading model:
   the GUI executor is exactly the self-join deadlock family this document warns
   about throughout.
 
-Two framework types use it today: `Bridge` (as `_callbacks`, exposed to handlers
-and in-flight continuations through `liveness()`) and `morph::flows::FlowSession`.
+Framework types use it too, among them `Bridge` (as `_callbacks`, exposed to
+handlers and in-flight continuations through `liveness()`),
+`morph::flows::FlowSession` and the form engine's `FormSession`.
 `morph::qt::QtExecutor`'s teardown is adjacent but distinct — it covers
 *the executor* being destroyed with events still queued (they are dropped, and
 their captures destroyed, by the destruction), not the receiver going away.
@@ -606,8 +610,8 @@ since they serialise all logging.
 ### Thread-local session `Context` — valid only on the dispatch thread
 
 `session::current()` (`session.hpp`) returns a thread-local `Context*` installed
-by a `ScopedContext` around the model call — `LocalBackend::executeInto`'s strand task on the local
-path, `RemoteServer::dispatchExecute` on the remote path. It is valid **only on
+by a `ScopedContext` around the model call — `LocalBackend`'s strand task on the local
+path, `RemoteServer`'s (`startRemote`, `startTaskRemote`) on the remote path. It is valid **only on
 the dispatch (strand/pool) thread, only for the duration of that `execute()`**.
 It is **not** visible from the GUI thread or from a `Completion` callback, and
 its address dangles once the scope exits. Models read it synchronously inside

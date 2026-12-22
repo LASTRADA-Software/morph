@@ -328,7 +328,7 @@ ordinary JSON numbers, so nothing about the wire shape changes for them.
 `Choice` participates in `morph::forms` required-field validation only through
 `hasValue()`, which reports **engagement**
 ([defined in forms.md](forms.md#empty-state--emptycapablefield-concept)) — whether *some* value is selected —
-and nothing more. That leaves gaps neither the client nor the server closes:
+and nothing more. That leaves gaps:
 
 - **A required `Choice` with an empty options list is permanently
   unsubmittable.** If the `OptionsAction` returns zero rows, there is nothing to
@@ -341,14 +341,14 @@ and nothing more. That leaves gaps neither the client nor the server closes:
   payload is engaged; it never re-checks that the selected value still exists
   among the *current* options. A value chosen when the list contained id `42`
   stays "valid" to `allRequiredEngaged` even after `42` disappears from the
-  options action's result. A **stale id submits silently** — the draft looks
-  complete and goes out with a value that no current option backs.
-- **Neither side validates option membership.** The schema's `x-option*`
+  options action's result, so a **stale id passes it**.
+- **The server does not validate option membership.** The schema's `x-option*`
   annotations tell a client how to *fetch* options; they do not constrain the
-  submitted value to that set. The client renderer does not re-validate the
-  payload against a freshly fetched list, and the wire schema (a bare nullable
-  `T`) has no enumeration to check against on the server. Membership is an
-  assumption, not an enforced invariant, at both ends.
+  submitted value to that set, and the wire schema (a bare nullable `T`) has no
+  enumeration to check against. The forms engine clears a selection the options
+  it fetched do not contain ([engine.md](engine.md#formsession)), but not one
+  that disappears from the list after that fetch, and another client need not
+  check at all. Membership is an assumption, not an enforced invariant.
 
 ## Limitations
 

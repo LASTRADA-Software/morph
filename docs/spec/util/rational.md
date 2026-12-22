@@ -587,7 +587,7 @@ expected<Rational, RationalError> operator+(Left const&, Right const&) noexcept;
 | `roundToDecimalPlaces` saturates; a separate checked form reports | **`roundToDecimalPlaces` saturates and logs; `checkedRoundToDecimalPlaces` returns `std::optional`** | The unchecked form is consistent with `+`/`-`/`*`/`/`, and rounding a value already representable at the target scale — the overwhelmingly common case, and every integer — takes a fast path that cannot overflow at all. The checked form is for a caller that must not carry on with a clamped value; it scales in 128 bits, so it fails only when the result itself does not fit. |
 | 128-bit cross-product comparison | **`detail::mulU64`** | Exact ordering over the full int64 range without overflow. Uses `unsigned __int128` when available (GCC/Clang), portable 32-bit limb decomposition on MSVC. |
 | Negation limitation | **`INT64_MIN` overflows** | Documented limitation. The wire codec clamps `INT64_MIN` components away for untrusted input. |
-| `fromFloat` not `constexpr` | **Uses `std::llround` / `std::isfinite`** | These standard library functions are not `constexpr`. The `fromFloat` overloads are `inline` out-of-class, `noexcept` but not `constexpr`. |
+| `fromFloat` not `constexpr` | **Uses `std::frexp` / `std::isfinite`** | These standard library functions are not `constexpr`. The `fromFloat` overloads are `inline` out-of-class, `noexcept` but not `constexpr`. |
 
 ## Payload shape tag
 

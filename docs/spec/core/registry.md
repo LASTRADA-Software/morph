@@ -963,8 +963,9 @@ Four `detail` functions serve as static-init helpers that the macros call:
 | `registerActionExecutorOnce<Model, Action>(modelId, actionId)` | Registers with `ActionExecuteRegistry::instance()`. Only declared in `registry.hpp`; defined in `bridge.hpp` to avoid a `registry.hpp` → `bridge.hpp` include cycle. |
 
 The process-level singletons are returned by `defaultDispatcher()` and
-`defaultRegistry()` (both are `inline` functions with function-local `static`
-variables).
+`defaultRegistry()` (both are defined in the compiled library,
+`src/ui/process_state.cpp`, with function-local `static` variables, so every
+module of a process reads the same ones).
 
 All four helpers `assert` in a debug build that the
 [registration-phase latch](#the-registration-phase-latch) is still open, which
@@ -1609,7 +1610,7 @@ correctly under `MORPH_CLIENT_ONLY`.
 | Decision | Choice | Why |
 |---|---|---|
 | Trait-based registration | **Template specialisation + static-init guards** | Users never manage registry lifecycle; a macro or a hand-written specialisation is all that's needed. Static-init guarantees registrations are live before any `main()` code runs. |
-| Singleton registries | **Function-local `static` in `inline` functions** | Process-level singletons with no header-level `static` ordering issues; `inline` avoids ODR violations across translation units. |
+| Singleton registries | **Function-local `static` in functions the compiled library exports** | Process-level singletons with no header-level `static` ordering issues; one definition, in `src/ui/process_state.cpp`, means one instance for every module of a process, shared libraries included. |
 | Two registries for action execution | **`ActionDispatcher` (server) vs `ActionExecuteRegistry` (client)** | `ActionDispatcher` calls `Model::execute()` directly on an owned `IModelHolder` — the server-side path. `ActionExecuteRegistry` goes through `BridgeHandler<Model>` — sessions, backend switches, and completions work identically to hand-written call sites. Both are populated by the same macro. |
 | `registerActionExecutorOnce` forward-declared in `registry.hpp` | **Defined in `bridge.hpp`** | Avoids a `registry.hpp` → `bridge.hpp` include cycle. `bridge.hpp` already includes `registry.hpp`. The cost: every translation unit that uses `BRIDGE_REGISTER_ACTION` must also include `bridge.hpp` or the link fails. |
 | `loggable` is optional | **Defaults to `Loggable::Yes` when `loggable` is absent** | A hand-written `ActionTraits` specialisation (as tests use) need not spell it. The default of `Yes` also means new actions are captured automatically — only pure queries opt out. |
@@ -1659,19 +1660,23 @@ as intermittent map corruption with no diagnostic anywhere.
 |---|---|---|
 | `morph::model::closeRegistrationPhase()` | public function | Closes the latch. Idempotent, thread-safe, never re-opens. Call it once early in `main()`, before spawning a thread. |
 | `morph::model::registrationPhaseClosed()` | public function | Reports the latch state. |
-| `detail::registrationPhaseFlag()` | detail function | The `std::atomic<bool>` itself: a function-local `static` in an `inline` function, one per process, for the same reason the registries are. |
+| `detail::registrationPhaseFlag()` | detail function | The `std::atomic<bool>` itself: a function-local `static` in a function the compiled library exports, one per process, for the same reason the registries are. |
 | `detail::noteRegistryRead(bool isProcessRegistry)` | detail function | **Debug builds only** — closes the latch on the first read of a *process-level* registry. Empty under `NDEBUG`. |
 | `detail::reopenRegistrationPhaseForTesting()` | detail function | Re-opens it. Test-only; an application that calls it has re-created the hazard the latch exists to catch. |
 
-Three call sites feed the latch — `ActionDispatcher::dispatch`,
-`ModelRegistryFactory::create` and `ActionExecuteRegistry::execute` — each
-guarded on the instance being the process singleton. A locally constructed
+The registries' reads feed the latch — `ActionDispatcher::dispatch`,
+`dispatchAsync` and `evaluate`, `ModelRegistryFactory::create`, `contains` and
+`typeOf`, `ActionExecuteRegistry::execute` and `contains` — each
+guarded on the instance being the process singleton, and so does every read
+through `morph::effects` (see [Effects](#effects)). A locally constructed
 `ActionDispatcher` (which several tests own, and which `RemoteServer` accepts
 by reference) is outside the constraint and must not latch the whole program;
 it does not.
 
-Three asserts consume it: `registerModelOnce`, `registerActionOnce` and
-`registerActionExecutorOnce` — which is exactly what a `dlopen`ed module's
+Every static-init registrar asserts it: `registerModelOnce`,
+`registerActionOnce`, `registerActionResultOnce` and
+`registerActionExecutorOnce`, and the record, table and effects registrars —
+which is exactly what a `dlopen`ed module's
 `BRIDGE_REGISTER_*` initialisers call. A plugin loaded after dispatch has begun
 therefore aborts on a debug build with a message naming this section, instead
 of corrupting a map on a release build with no message at all.
@@ -1733,7 +1738,7 @@ testing obligation, not a compile-time guarantee.
   cannot be linked into one program, and nothing detects a peer across the
   wire that means something else by the same id. Mitigations the design does
   **not** enforce but should be adopted by convention: an
-  **id-namespacing convention** (e.g. `"bank.Account"` / `"bank.Account.Deposit"`
+  **id-namespacing convention** (e.g. `"Lims_Sample"` / `"Lims_ReceiveSample"`
   prefixes per subsystem) to make collisions structurally unlikely, and a
   **startup self-check** that iterates the intended `(model, action)` set and
   asserts each is present before serving traffic — there is otherwise **no
@@ -1788,8 +1793,9 @@ testing obligation, not a compile-time guarantee.
 server can describe changes to. `BRIDGE_REGISTER_RECORD(T, NAME, options...)` is a
 static registrar like `BRIDGE_REGISTER_ACTION`'s: it asserts the registration
 latch and compiles out under `MORPH_CLIENT_ONLY`. Each call appends one
-`morph::record::RecordInfo` (wire name, `std::type_index`, key field, sources a
-record is derived from, `privateKeys`, `keyIsString`, `keyType`) to a process-level vector,
+`morph::record::RecordInfo` (wire name, `std::type_index`, key field, previous
+key field, sources a record is derived from, `privateKeys`, `keyIsString`,
+`keyType`, `table`) to a process-level vector,
 read through `detail::recordRegistry()`. `RecordInfo` and the registry live in
 `core/record_info.hpp`, which the schema generator includes without the action
 registry; `records.hpp` adds the macro and its options.

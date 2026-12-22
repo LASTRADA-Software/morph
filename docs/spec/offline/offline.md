@@ -328,8 +328,8 @@ Three completion overloads serve a caller that is not on the queue's owner
 
 They are non-virtual, each over a protected virtual hook (`askEnqueue`,
 `askDrain`, `askSize`) whose default answers synchronously where it is asked —
-right for an implementation with no owner, such as bank's
-`LightweightOfflineQueue`. A virtual overload would be hidden by every
+right for an implementation with no owner, such as a queue a
+host writes over its own database. A virtual overload would be hidden by every
 implementation that overrides only the synchronous verb, which
 `-Woverloaded-virtual` rejects.
 
@@ -441,7 +441,7 @@ leaving it to be noticed at runtime.
 unless a concrete queue is constructed with an explicit bound. Every shipped
 implementation (`InMemoryOfflineQueue`, `FileOfflineQueue`,
 `SqliteOfflineQueue`) takes an `std::optional<std::size_t> maxDepth =
-std::nullopt` as the **last** constructor parameter; passing a value turns on
+std::nullopt` constructor parameter; passing a value turns on
 enforcement for that instance.
 
 **Policy: reject-newest.** Once a bounded queue holds `maxDepth()` items, a
@@ -1330,7 +1330,7 @@ enqueues](#ownership-who-enqueues)) before `replay` returns.
 morph::offline::NetworkMonitor monitor{
     myTcpProbe,
     [&] { gui.post([&] { bridge.switchBackend(std::make_unique<LocalBackend>(localPool)); }); },
-    [&] { gui.post([&] { bridge.switchBackend(std::make_unique<SimulatedRemoteBackend>(server)); }); }
+    [&] { gui.post([&] { bridge.switchBackend(std::make_unique<SimulatedRemoteBackend>(*server)); }); }
 };
 ```
 
@@ -1411,13 +1411,17 @@ on *transitions*, so **`onOnline` never fires at startup** — there is no
 online→online edge. Startup activation is the host's job (call `onOnline()` /
 `activatePrimary` explicitly at boot if the backend is expected up).
 
-### Null `Deps` construct successfully then crash
+### Null `Deps` construct successfully then fail when called
 
 `ReconnectCoordinator`'s constructor only *logs* null `Deps` members (in all
 builds, via `assertDepsNonNull` calling `morph::log::logError`); it does not
-throw. A coordinator built with a null `tryReconnect`/`replay`/etc. constructs
-fine and later crashes when `onOnline()`/`onOffline()` invokes the null
-`std::function`. Treat the logged error line as the only warning you get.
+throw. Calling a null `std::function` throws `std::bad_function_call`, which is
+handled like any other throwing dep: a null `tryReconnect` is a failed attempt
+every time (`GaveUp`), a null `shouldContinue` ends every `onOnline()` as
+`Aborted`, any other null dep rejects `onOnline()`'s completion when its step is
+reached, and one thrown in `onOffline()` is logged by the strand. Nothing
+terminates the process, so treat the logged error line at construction as the
+clearest warning you get.
 
 ### `onOnline()` holds the offline strand for the entire retry loop
 
@@ -1468,7 +1472,7 @@ Honest boundaries of the design:
   Either way, morph ships no concrete dead-letter store — the sink is the
   seam, not a built-in queue.
 - **Null `Deps` are not rejected at construction** (see Failure modes) — a
-  misconfigured coordinator is a latent crash, not a constructor error.
+  misconfigured coordinator fails when it is used, not at construction.
 - **`onOnline()` holds the offline strand for the whole retry loop**, so
   responsiveness to a mid-retry state change is bounded only by the
   `shouldContinue()` poll cadence, and the retry sleeps occupy one thread of
@@ -1517,7 +1521,7 @@ the worker's owner) for that object's whole life. See [concurrency_and_lifetimes
 - **[bridge.md](../core/bridge.md)** — `Bridge::switchBackend` is the mechanism the coordinator's
   `activatePrimary`/`activateLocal` dependencies drive (re-registers live
   handlers on the new backend, fires `onBackendChanged`). ARCHITECTURE.md's
-  minimal wiring calls `switchBackend` straight from the monitor callback; see
+  minimal wiring posts `switchBackend` from the monitor callback to the bridge's owner; see
   [Reconciling with ARCHITECTURE.md's direct wiring](#reconciling-with-architecturemds-direct-wiring).
   `onBackendChanged` on the freshly-reconstructed model is also the seam for the
   model-driven replay path in [Conflict resolution on replay](#conflict-resolution-on-replay)
