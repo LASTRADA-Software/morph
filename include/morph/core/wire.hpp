@@ -28,15 +28,25 @@ namespace morph::wire {
 /// @brief Maximum accepted serialized size, in bytes, of a single wire envelope.
 ///
 /// `decode` rejects any input longer than this before handing it to the JSON
-/// parser. The cap is a wire-layer denial-of-service backstop: the outer decode
-/// treats `body` as one opaque string, so a deeply-nested or enormous JSON
-/// payload smuggled *inside* `body` is invisible to any structural/depth check
-/// and would only detonate when the action codec re-parses it later (the "body
-/// double-parse"). Bounding the total message length caps that cost up
-/// front. The default of 8 MiB is generous for legitimate action payloads while
-/// keeping a single message's peak allocation bounded; transports that want a
-/// tighter bound should enforce it before calling `decode`.
+/// parser, in either body form. The cap is a wire-layer denial-of-service
+/// backstop: the outer decode applies no depth check to `body` (an escaped body
+/// is one opaque string, and glaze has no depth limit for a raw one), so a
+/// deeply-nested or enormous JSON payload inside `body` would only detonate
+/// when the action codec re-parses it later (the "body double-parse").
+/// Bounding the total message length caps that cost up front. The default of 8 MiB is generous for legitimate action
+/// payloads while keeping a single message's peak allocation bounded; transports that want a tighter bound should
+/// enforce it before calling `decode`.
 inline constexpr std::size_t kMaxEnvelopeBytes = 8u * 1024u * 1024u;
+
+/// @brief Deepest nesting of arrays and objects a raw `body` may have,
+///        inclusive.
+///
+/// `encode` writes a body nested deeper in the escaped form, whatever form was
+/// asked for, and `decode` refuses a raw body nested deeper. The bound exists
+/// because checking that a body is one JSON value recurses once per level; the
+/// depth is counted first, iteratively, so that check never runs on a body
+/// deeper than this. See "Raw JSON bodies" in docs/spec/core/wire.md.
+inline constexpr std::size_t kMaxRawBodyDepth = 256;
 
 /// @brief Protocol version this build of `morph` speaks.
 ///
@@ -149,7 +159,11 @@ struct Envelope {
     std::string actionType;
 
     /// @brief Serialized JSON of the action payload (`execute`) or of the
-    ///        deserializable result (`ok`).
+    ///        deserializable result (`ok`); empty for no body.
+    ///
+    /// The text is the same in either wire form (`BodyForm`): `encode` writes
+    /// it as an escaped JSON string or as the JSON value it holds, and `decode`
+    /// reads both back to this text.
     std::string body;
 
     /// @brief Free-text error message on `err`. Empty on success.
@@ -182,6 +196,20 @@ struct Envelope {
     ///
     /// Carried on `err` only. Omitted from the JSON when absent, and ignored by a peer that does not know it.
     std::optional<RefusalBody> refusal;
+};
+
+/// @brief The form an envelope's `body` takes on the wire.
+///
+/// A closed set: every `switch` over it lists both values. See "Raw JSON
+/// bodies" in docs/spec/core/wire.md.
+enum class BodyForm : std::uint8_t {
+    /// @brief A JSON string holding the body's text: `"body":"{\"a\":1}"`.
+    ///        Every peer reads it.
+    Escaped,
+    /// @brief The body's text in place, as the JSON value it is:
+    ///        `"body":{"a":1}`. A body that is a JSON string, or that is not
+    ///        exactly one JSON value, is still written escaped.
+    Raw,
 };
 
 /// @brief The capability a server's `"hello"` reply lists when it honours
@@ -491,11 +519,14 @@ inline constexpr std::array<std::string_view, 13> kOmittableEnvelopeKeys{
 
 /// @brief Collects the keys `encode` should leave out of @p env.
 ///
-/// @param env Envelope about to be serialised.
-/// @param out Storage for the key list; only the returned prefix is meaningful.
+/// @param env  Envelope about to be serialised.
+/// @param out  Storage for the key list; only the returned prefix is meaningful.
+/// @param form The form `body` is written in. `Raw` leaves `body` out of the
+///             list's writer altogether: the caller writes it in place.
 /// @return The keys to exclude, as a view into @p out.
 [[nodiscard]] inline std::span<const std::string_view> defaultValuedKeys(
-    const Envelope& env, std::array<std::string_view, kOmittableEnvelopeKeys.size()>& out) noexcept {
+    const Envelope& env, std::array<std::string_view, kOmittableEnvelopeKeys.size()>& out,
+    BodyForm form = BodyForm::Escaped) noexcept {
     // Every name below must be a real reflected key of `Envelope`: glaze's
     // exclude-write reports `unknown_key` for one that is not, which would turn
     // a member rename into a throw from *every* `encode` call at runtime. This
@@ -539,7 +570,7 @@ inline constexpr std::array<std::string_view, 13> kOmittableEnvelopeKeys{
     if (env.actionType.empty()) {
         omit("actionType");
     }
-    if (env.body.empty()) {
+    if (env.body.empty() || form == BodyForm::Raw) {
         omit("body");
     }
     if (env.message.empty()) {
@@ -931,11 +962,255 @@ inline Envelope makeHello(std::uint32_t protocolVersion = kProtocolVersion) {
     return env;
 }
 
+namespace detail {
+
+/// @brief Whether @p chr is JSON whitespace (RFC 8259: space, tab, line feed, carriage return).
+/// @param chr Character to test.
+/// @return `true` for the four whitespace characters.
+[[nodiscard]] constexpr bool isJsonWhitespace(char chr) noexcept {
+    return chr == ' ' || chr == '\t' || chr == '\n' || chr == '\r';
+}
+
+/// @brief Read options of the check that a body is exactly one JSON value.
+///
+/// Every value is validated as it is skipped, only whitespace may follow it,
+/// and no terminator is assumed past the end of the view.
+struct OneValueOpts : glz::opts {
+    /// @brief Validate the skipped value rather than only find its end.
+    // NOLINTNEXTLINE(readability-identifier-naming) — the name is glaze's, not ours; the option is matched by name.
+    bool validate_skipped = true;
+    /// @brief Refuse anything but whitespace after the value.
+    // NOLINTNEXTLINE(readability-identifier-naming) — the name is glaze's, not ours; the option is matched by name.
+    bool validate_trailing_whitespace = true;
+};
+
+/// @brief Whether no array or object in @p text is nested deeper than
+///        @p limit, counting brackets outside strings.
+///
+/// One pass with no recursion, so it is safe on any input; text that is not
+/// JSON at all is counted the same way and judged later.
+/// @param text  The text to scan.
+/// @param limit The deepest nesting allowed, inclusive.
+/// @return `false` as soon as a bracket opens one level past @p limit.
+[[nodiscard]] constexpr bool nestingWithin(std::string_view text, std::size_t limit) noexcept {
+    std::size_t depth = 0;
+    bool inString = false;
+    bool escaped = false;
+    for (char const chr : text) {
+        if (inString) {
+            if (escaped) {
+                escaped = false;
+            } else if (chr == '\\') {
+                escaped = true;
+            } else if (chr == '"') {
+                inString = false;
+            }
+            continue;
+        }
+        switch (chr) {
+            case '"':
+                inString = true;
+                break;
+            case '[':
+            case '{':
+                if (++depth > limit) {
+                    return false;
+                }
+                break;
+            case ']':
+            case '}':
+                if (depth > 0) {
+                    --depth;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+    return true;
+}
+
+/// @brief Whether @p text is exactly one JSON value, nested no deeper than
+///        `kMaxRawBodyDepth`, with nothing but whitespace after it.
+///
+/// The depth is counted first, iteratively, because the validating skip that
+/// follows recurses once per level. Takes a `std::string`, whose storage ends
+/// in a terminator, because that skip may look one byte past the text.
+/// @param text The text to check.
+/// @return `true` when @p text is one value within the depth bound.
+[[nodiscard]] inline bool isOneValue(const std::string& text) noexcept {
+    if (!nestingWithin(text, kMaxRawBodyDepth)) {
+        return false;
+    }
+    static constexpr OneValueOpts kOneValue{{glz::opts{.null_terminated = false}}};
+    glz::context ctx{};
+    glz::skip value{};
+    return !glz::read<kOneValue>(value, text, ctx);
+}
+
+/// @brief Whether @p body may be written in the raw form.
+///
+/// Only a body that is exactly one JSON value, not a string, with no
+/// whitespace around it, and nested no deeper than `kMaxRawBodyDepth`. A
+/// string written raw would read back as the escaped form of its contents, a
+/// different body; text that is not one value would add keys to the envelope,
+/// or break it; whitespace around the value is not part of the value a reader
+/// keeps, so it would not round-trip; a deeper body is refused by a reader.
+/// @param body The body's text.
+/// @return `true` when the raw form writes and reads back @p body unchanged.
+[[nodiscard]] inline bool writesRaw(const std::string& body) noexcept {
+    if (body.empty() || body.front() == '"' || isJsonWhitespace(body.front()) || isJsonWhitespace(body.back())) {
+        return false;
+    }
+    return isOneValue(body);
+}
+
+/// @brief The form @p body is written in when @p form is asked for.
+/// @param form The form the connection takes.
+/// @param body The body's text.
+/// @return `Raw` only when @p form is `Raw` and `writesRaw(body)` holds.
+[[nodiscard]] inline BodyForm writtenForm(BodyForm form, const std::string& body) noexcept {
+    switch (form) {
+        case BodyForm::Escaped:
+            return BodyForm::Escaped;
+        case BodyForm::Raw:
+            return writesRaw(body) ? BodyForm::Raw : BodyForm::Escaped;
+        default:
+            // Only for -Wswitch-default: both enumerators are handled above.
+            return BodyForm::Escaped;
+    }
+}
+
+/// @brief Room `writeEnvelope` reserves beside a raw body for the rest of the envelope.
+inline constexpr std::size_t kRawEnvelopeReserve = 512;
+
+/// @brief Writes @p env into @p out with its body in @p form.
+///
+/// The raw form writes every other member through glaze, then puts the body's
+/// text in before the closing brace. `kind` and `callId` are always written,
+/// so the object is never empty and the separator is always needed.
+/// @param env  Envelope to serialise.
+/// @param form `Raw` only for a body `writesRaw` accepts.
+/// @param out  Receives the JSON.
+/// @return Glaze's error context; falsy on success.
+[[nodiscard]] inline glz::error_ctx writeEnvelope(const Envelope& env, BodyForm form, std::string& out) {
+    std::array<std::string_view, kOmittableEnvelopeKeys.size()> omitted{};
+    switch (form) {
+        case BodyForm::Escaped:
+            return glz::write_json_exclude<EscapingWriteOpts{}>(env, defaultValuedKeys(env, omitted), out);
+        case BodyForm::Raw: {
+            // One allocation for the whole envelope: glaze writes into the
+            // reserved capacity, and the body is appended inside it.
+            out.reserve(env.body.size() + kRawEnvelopeReserve);
+            auto errCode =
+                glz::write_json_exclude<EscapingWriteOpts{}>(env, defaultValuedKeys(env, omitted, BodyForm::Raw), out);
+            if (errCode) {
+                return errCode;
+            }
+            // A successful object write always ends with its closing brace.
+            out.pop_back();
+            out.append(R"(,"body":)");
+            out.append(env.body);
+            out.push_back('}');
+            return errCode;
+        }
+        default:
+            // Only for -Wswitch-default: both enumerators are handled above.
+            return glz::write_json_exclude<EscapingWriteOpts{}>(env, defaultValuedKeys(env, omitted), out);
+    }
+}
+
+/// @brief `Envelope::body` as `decode` reads it: a JSON string is the escaped
+///        form, its unescaped text the body; any other value is the raw form,
+///        its exact text the body, without the whitespace after it.
+struct WireBody {
+    /// @brief The body's text.
+    std::string text;
+};
+
+/// @brief `Envelope` as `decode` reads it: the same members in the same
+///        order, with `body` read through `WireBody`.
+struct WireEnvelope {
+    /// @brief See `Envelope::kind`.
+    std::string kind;
+    /// @brief See `Envelope::callId`.
+    uint64_t callId = 0;
+    /// @brief See `Envelope::typeId`.
+    std::string typeId;
+    /// @brief See `Envelope::contextKey`.
+    std::string contextKey;
+    /// @brief See `Envelope::primary`.
+    std::string primary;
+    /// @brief See `Envelope::shared`.
+    bool shared = false;
+    /// @brief See `Envelope::modelId`.
+    uint64_t modelId = 0;
+    /// @brief See `Envelope::modelType`.
+    std::string modelType;
+    /// @brief See `Envelope::actionType`.
+    std::string actionType;
+    /// @brief See `Envelope::body`.
+    WireBody body;
+    /// @brief See `Envelope::message`.
+    std::string message;
+    /// @brief See `Envelope::session`.
+    ::morph::session::Context session;
+    /// @brief See `Envelope::protocolVersion`.
+    std::uint32_t protocolVersion = 0;
+    /// @brief See `Envelope::cancelCallId`.
+    std::uint64_t cancelCallId = 0;
+    /// @brief See `Envelope::refusal`.
+    std::optional<RefusalBody> refusal;
+};
+
+}  // namespace detail
+
+}  // namespace morph::wire
+
+/// @brief Reads `morph::wire::detail::WireBody` from either body form in one pass.
+template <>
+struct glz::from<glz::JSON, ::morph::wire::detail::WireBody> {
+    /// @brief Reads one `body` value.
+    /// @tparam Opts The read options in force.
+    /// @param value Receives the body's text.
+    /// @param ctx   Glaze's read context.
+    /// @param it    Position of the value; whitespace before it is already skipped.
+    /// @param end   End of the input.
+    template <auto Opts>
+    static void op(auto&& value, is_context auto&& ctx, auto&& it, auto end) {
+        if (it == end) {
+            ctx.error = glz::error_code::unexpected_end;
+            return;
+        }
+        if (*it == '"') {
+            parse<JSON>::op<Opts>(value.text, ctx, it, end);
+            return;
+        }
+        // Finding the value's end does not recurse; whether it is one value is
+        // checked after, on the copy, which `isOneValue` bounds in depth first.
+        glz::raw_json_view raw;
+        parse<JSON>::op<Opts>(raw, ctx, it, end);
+        if (bool(ctx.error)) {
+            return;
+        }
+        std::string_view text = raw.str;
+        while (!text.empty() && ::morph::wire::detail::isJsonWhitespace(text.back())) {
+            text.remove_suffix(1);
+        }
+        value.text.assign(text);
+        if (!::morph::wire::detail::isOneValue(value.text)) {
+            ctx.error = glz::error_code::syntax_error;
+        }
+    }
+};
+
+namespace morph::wire {
+
 /// @brief The serialisation primitive `encode` calls, as an injectable strategy.
 ///
 /// Same shape and rationale as `morph::core::FileIoOps`: the member defaults
 /// to the real call it stands in for, so a default-constructed `WireCodecOps`
-/// is byte-for-byte what `encode` did before this seam existed.
+/// is byte-for-byte what `encode` does without the seam.
 ///
 /// @par Why this exists
 /// `encode`'s write-failure arm is unreachable through any `Envelope` value.
@@ -952,14 +1227,13 @@ inline Envelope makeHello(std::uint32_t protocolVersion = kProtocolVersion) {
 /// side of the boundary — where the repository already puts it for the
 /// identical problem with file I/O.
 struct WireCodecOps {
-    /// @brief Serialises @p env into @p out. Mirrors the `glz::write` call
-    ///        `encode` would otherwise make directly.
+    /// @brief Serialises @p env into @p out with its body in @p form. Mirrors
+    ///        the `detail::writeEnvelope` call `encode` would otherwise make
+    ///        directly; `encode` passes `Raw` only for a body that may be
+    ///        written raw.
     /// @return Glaze's error context; falsy on success.
-    std::function<glz::error_ctx(const Envelope& env, std::string& out)> writeEnvelope = [](const Envelope& env,
-                                                                                            std::string& out) {
-        std::array<std::string_view, detail::kOmittableEnvelopeKeys.size()> omitted{};
-        return glz::write_json_exclude<detail::EscapingWriteOpts{}>(env, detail::defaultValuedKeys(env, omitted), out);
-    };
+    std::function<glz::error_ctx(const Envelope& env, BodyForm form, std::string& out)> writeEnvelope =
+        [](const Envelope& env, BodyForm form, std::string& out) { return detail::writeEnvelope(env, form, out); };
 };
 
 /// @brief The shared default `WireCodecOps`.
@@ -985,22 +1259,43 @@ struct WireCodecOps {
 /// failures, not caller errors. The escape is lossless, so such bytes still
 /// round-trip byte-for-byte.
 ///
-/// @param env Envelope to serialize.
-/// @param ops Serialisation strategy; defaults to the real `glz::write` call.
-///        A test injects a failing one to exercise the throw path, which no
+/// With @p form `Raw`, a body that is exactly one JSON value and not a string
+/// is written as that value; any other body is written escaped, so a string
+/// body cannot be misread and a body that is not one value cannot add or
+/// change a member of the envelope (`detail::writesRaw`). So is a body nested
+/// deeper than `kMaxRawBodyDepth`. An empty body is left out in both forms.
+///
+/// @param env  Envelope to serialize.
+/// @param form The form the receiving connection reads bodies in; `Raw` only
+///        to a peer whose `"hello"` named `kCapabilityRawBody`.
+/// @param ops  Serialisation strategy; defaults to the real write. A test
+///        injects a failing one to exercise the throw path, which no
 ///        `Envelope` value can reach — see `WireCodecOps`.
 /// @return The serialized envelope as valid, re-decodable JSON.
 /// @throws std::runtime_error on serialisation failure (should never happen for valid input).
-inline std::string encode(const Envelope& env, const WireCodecOps& ops = defaultWireCodecOps()) {
+inline std::string encode(const Envelope& env, BodyForm form, const WireCodecOps& ops = defaultWireCodecOps()) {
     MORPH_ZONE("wire::encode");
     MORPH_ZONE_TEXT(env.session.requestId);
     std::string out;
-    if (auto errCode = ops.writeEnvelope(env, out)) {
+    if (auto errCode = ops.writeEnvelope(env, detail::writtenForm(form, env.body), out)) {
         // Unreachable through any `Envelope` value -- see `WireCodecOps` for
         // why, and for how a test covers this arm anyway.
         throw std::runtime_error("envelope encode failed: " + glz::format_error(errCode, out));
     }
     return out;
+}
+
+/// @brief Encodes @p env as a single JSON line, its body escaped.
+///
+/// The same as `encode(env, BodyForm::Escaped, ops)`: the form every peer
+/// reads, and the one a connection takes until its `"hello"` exchange names
+/// `kCapabilityRawBody` on both sides.
+/// @param env Envelope to serialize.
+/// @param ops Serialisation strategy; see the three-argument `encode`.
+/// @return The serialized envelope as valid, re-decodable JSON.
+/// @throws std::runtime_error on serialisation failure (should never happen for valid input).
+inline std::string encode(const Envelope& env, const WireCodecOps& ops = defaultWireCodecOps()) {
+    return encode(env, BodyForm::Escaped, ops);
 }
 
 /// @brief Decodes @p json into an `Envelope`.
@@ -1011,6 +1306,14 @@ inline std::string encode(const Envelope& env, const WireCodecOps& ops = default
 /// `kMaxEnvelopeBytes`). This guard does **not** cap the *inner* re-parse of
 /// `body` performed later by the action codec — that codec must impose its own
 /// limits — but it does bound the total message a single `decode` will accept.
+///
+/// `body` is read in both forms on every message: a JSON string is the
+/// escaped form and decodes to its unescaped text; any other JSON value —
+/// object, array, number, `true`, `false`, `null` — is the raw form and
+/// decodes to its exact text, whitespace inside it included and whitespace
+/// after it left out. A raw body that is not exactly one JSON value, or is
+/// nested deeper than `kMaxRawBodyDepth`, is refused. An absent `body`
+/// decodes to empty; `null` decodes to the text `null`.
 ///
 /// glaze 7.4 runs with its default options here. Note the parser does **not**
 /// reject duplicate JSON object keys: a duplicated key is accepted and the last
@@ -1028,7 +1331,6 @@ inline Envelope decode(std::string_view json) {
         throw std::runtime_error("envelope decode failed: input exceeds maximum size (" + std::to_string(json.size()) +
                                  " > " + std::to_string(kMaxEnvelopeBytes) + " bytes)");
     }
-    Envelope env{};
     // Ignore unknown keys so the envelope is forward-compatible: a newer peer may
     // add fields a older peer does not know, and vice versa, without a hard parse
     // failure. Duplicate keys are still accepted last-wins (glaze offers no reject
@@ -1041,9 +1343,29 @@ inline Envelope decode(std::string_view json) {
     // docs/spec/testing_strategy.md). This costs nothing: it only disables an
     // optimization that never applied to us.
     static constexpr glz::opts kLenient{.null_terminated = false, .error_on_unknown_keys = false};
-    if (auto errCode = glz::read<kLenient>(env, json)) {
+    // Read through `WireEnvelope`, whose `body` accepts both forms, then moved
+    // member by member: the C++ shape of `Envelope` does not depend on the form.
+    static_assert(std::ranges::equal(glz::reflect<detail::WireEnvelope>::keys, glz::reflect<Envelope>::keys),
+                  "detail::WireEnvelope must list Envelope's members, in Envelope's order.");
+    detail::WireEnvelope wire{};
+    if (auto errCode = glz::read<kLenient>(wire, json)) {
         throw std::runtime_error("envelope decode failed: " + glz::format_error(errCode, json));
     }
+    Envelope env{.kind = std::move(wire.kind),
+                 .callId = wire.callId,
+                 .typeId = std::move(wire.typeId),
+                 .contextKey = std::move(wire.contextKey),
+                 .primary = std::move(wire.primary),
+                 .shared = wire.shared,
+                 .modelId = wire.modelId,
+                 .modelType = std::move(wire.modelType),
+                 .actionType = std::move(wire.actionType),
+                 .body = std::move(wire.body.text),
+                 .message = std::move(wire.message),
+                 .session = std::move(wire.session),
+                 .protocolVersion = wire.protocolVersion,
+                 .cancelCallId = wire.cancelCallId,
+                 .refusal = std::move(wire.refusal)};
     MORPH_ZONE_TEXT(env.session.requestId);
     return env;
 }

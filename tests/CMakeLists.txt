@@ -231,6 +231,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_wire_encode_fault.cpp
     test_wire_hardening.cpp
     test_wire_omitted_fields.cpp
+    test_wire_body_form.cpp
     test_remote_reply_envelopes.cpp
     test_reply_router.cpp
     test_wire_schemas.cpp
