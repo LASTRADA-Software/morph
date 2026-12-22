@@ -545,11 +545,24 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
         return keys;
     });
     // A user's change: the table's own selection takes it when no key binds one, then `onSelectionChange` runs with
-    // `event` the new selection, in the table's scope, in the same batch. The backend holds one page: a `Replace`
-    // is the whole new selection, and an `Extend` keeps the selected keys of the rows on other pages, before the
-    // reported ones. A key whose row `rows` no longer has drops on any user change.
-    options.onSelectionChange = [this, ctx, element, view, keyFn, own, commands = node.event("onSelectionChange")](
-                                    std::vector<Key> const& keys, SelectionChange change) {
+    // `event` the new selection, in the table's scope, in the same batch.
+    auto const commitSelection = [this, ctx, element,
+                                  commands = node.event("onSelectionChange")](Value const& selected) {
+        runtime().batch([&] {
+            if (element->bound == nullptr) {
+                session.asUser([&] {
+                    session.noteWrite();
+                    element->selection.set(selected);
+                });
+            }
+            runEvent(commands, ctx, selected);
+        });
+    };
+    // The backend holds one page: a `Replace` is the whole new selection, and an `Extend` keeps the selected keys of
+    // the rows on other pages, before the reported ones. A key whose row `rows` no longer has drops on any user
+    // change.
+    options.onSelectionChange = [this, element, view, keyFn, own, commitSelection](std::vector<Key> const& keys,
+                                                                                   SelectionChange change) {
         ValueList items;
         if (change == SelectionChange::Extend) {
             items = runtime().untracked([&] { return selectedOffPage(view->get(), tableSelection(*element), keyFn); });
@@ -563,21 +576,12 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
             }
             items.push_back(valueOfKey(key));
         }
-        Value const selected{std::move(items)};
-        runtime().batch([&] {
-            if (element->bound == nullptr) {
-                session.asUser([&] {
-                    session.noteWrite();
-                    element->selection.set(selected);
-                });
-            }
-            runEvent(commands, ctx, selected);
-        });
+        commitSelection(Value{std::move(items)});
     };
     // Select-all selects the engine's view, every page, through the table's selection; when every row of the view
     // is selected already it clears them, as a short table's Ctrl+A does.
     if (options.selectionMode == SelectionMode::Multiple) {
-        options.onSelectAll = [this, ctx, element, table, own, commands = node.event("onSelectionChange")] {
+        options.onSelectAll = [this, element, table, own, commitSelection] {
             auto selection = table::Selection::create(table::SelectionOptions{.mode = table::SelectionMode::Multiple,
                                                                               .pruneOnFilter = false,
                                                                               .tableMode = table::TableMode::Client});
@@ -601,16 +605,49 @@ Node ScreenCore::lowerRows(DocNode const& node, LowerCtx const& ctx, ElementStat
                     items.push_back(valueOfKey(key));
                 }
             }
-            Value const selected{std::move(items)};
-            runtime().batch([&] {
-                if (element->bound == nullptr) {
-                    session.asUser([&] {
-                        session.noteWrite();
-                        element->selection.set(selected);
-                    });
+            commitSelection(Value{std::move(items)});
+        };
+        // A range the backend reports as two view rows of the page. The page holds every entry, so the keys are read
+        // at once, realized or not: the data rows between the two, both included, and never a heading or a summary
+        // row. An `Extend` range adds the keys the selection lacks after it; a range with no data row changes
+        // nothing.
+        options.onSelectRange = [this, element, own, rows = std::weak_ptr<TableRows>{source.rows}, commitSelection](
+                                    std::size_t anchor, std::size_t focus, SelectionChange change) {
+            std::shared_ptr<TableRows> const held = rows.lock();
+            if (held == nullptr) {
+                return;
+            }
+            ValueList items;
+            std::unordered_set<Key> chosen;
+            if (change == SelectionChange::Extend) {
+                runtime().untracked([&] {
+                    if (Value const itemsValue = tableSelection(*element);
+                        ValueList const* const selected = itemsValue.asList()) {
+                        for (Value const& item : *selected) {
+                            chosen.insert(keyOf(item));
+                            items.push_back(item);
+                        }
+                    }
+                });
+            }
+            std::size_t const kept = items.size();
+            std::int64_t const last =
+                std::min(static_cast<std::int64_t>(std::max(anchor, focus)), held->mountedTotal().rows - 1);
+            for (auto at = static_cast<std::int64_t>(std::min(anchor, focus)); at <= last; ++at) {
+                std::optional<TableRowRef> const ref = held->row(at);
+                if (!ref || ref->row.field(kGroupHeadingField) != nullptr ||
+                    ref->row.field(kSummaryField) != nullptr) {
+                    continue;
                 }
-                runEvent(commands, ctx, selected);
-            });
+                Key const key = std::visit([](auto const& value) { return Key{value}; }, ref->key);
+                if (chosen.insert(key).second) {
+                    items.push_back(valueOfKey(key));
+                }
+            }
+            if (items.size() == kept) {
+                return;
+            }
+            commitSelection(Value{std::move(items)});
         };
     }
     // A copy reads the view, which holds every row; the focus names a column by its layout id.

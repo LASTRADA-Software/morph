@@ -154,9 +154,8 @@ TEST_CASE("covi rows table: a cell's menu names no filter for a column the table
     CHECK(rowKeys(h, table).empty());
 }
 
-// A `rows` table is mounted over a `TableSource` and gives no `onSelectRange`, so a Shift-click, which every backend
-// hands to that handler over a source, selects nothing.
-TEST_CASE("covi rows table: a click, a toggle and select all select rows by their keys", "[covi][ui][table]") {
+// Mutation: the rows mount giving no `onSelectRange` (the Shift-click over the source then selects nothing).
+TEST_CASE("covi rows table: a click, a range and select all select rows by their keys", "[covi][ui][table]") {
     TableHarness h;
     auto const screen = h.mount(rowsDoc(kThree, R"(,"selectionMode":"multiple")"));
     int const table = tableOf(h);
@@ -165,8 +164,8 @@ TEST_CASE("covi rows table: a click, a toggle and select all select rows by thei
     CHECK(elementValue(*screen, "list", "selection") == R"(["a"])");
     h.backend.clickRow(table, Key{std::string{"c"}}, morph::ui::RowClick::Range);
     h.settle();
-    CHECK(elementValue(*screen, "list", "selection") == R"(["a"])");
-    h.backend.ctrlClickRow(table, Key{std::string{"c"}});
+    CHECK(elementValue(*screen, "list", "selection") == R"(["a","b","c"])");
+    h.backend.ctrlClickRow(table, Key{std::string{"b"}});
     h.settle();
     CHECK(elementValue(*screen, "list", "selection") == R"(["a","c"])");
     h.backend.clickRow(table, Key{std::string{"b"}});
@@ -175,6 +174,79 @@ TEST_CASE("covi rows table: a click, a toggle and select all select rows by thei
     h.backend.selectAll(table);
     h.settle();
     CHECK(elementValue(*screen, "list", "selection") == R"(["a","b","c"])");
+}
+
+namespace {
+
+// Forty rows `k00` to `k39`, the first twenty in group `x` and the rest in `y`.
+std::string fortyGroupedRows() {
+    std::string out = "[";
+    for (int at = 0; at < 40; ++at) {
+        std::string const id = (at < 10 ? "k0" : "k") + std::to_string(at);
+        out += std::string{at == 0 ? "" : ","} + R"({"id":")" + id + R"(","name":")" + id + R"(","g":")" +
+               (at < 20 ? "x" : "y") + R"("})";
+    }
+    return out + "]";
+}
+
+// The selection's JSON text of the keys `k<first>` to `k<last>`.
+std::string keysFrom(int first, int last) {
+    std::string out = "[";
+    for (int at = first; at <= last; ++at) {
+        out += std::string{at == first ? "" : ","} + (at < 10 ? R"("k0)" : R"("k)") + std::to_string(at) + R"(")";
+    }
+    return out + "]";
+}
+
+// The ranges of the case below, on a table that holds every row or on a windowed one (threshold 5, no overscan).
+void rangeOverGroups(bool windowed) {
+    std::string extra = R"(,"selectionMode":"multiple","group":{"by":{"row":"g"},"heading":{"kind":"text",)"
+                        R"("text":{"row":"key"}},"summaries":[{"key":"n"}]})";
+    if (windowed) {
+        extra += R"(,"virtualizeThreshold":5,"virtualizeOverscan":0)";
+    }
+    TableHarness h;
+    auto const screen = h.mount(rowsDoc(fortyGroupedRows(), extra));
+    int const table = tableOf(h);
+    h.backend.scrollTable(table, 0, 5);
+    h.settle();
+    h.backend.clickRow(table, Key{std::string{"k00"}});
+    h.settle();
+    REQUIRE(elementValue(*screen, "list", "selection") == R"(["k00"])");
+    h.backend.scrollTable(table, 36, 5);
+    h.settle();
+    if (windowed) {
+        REQUIRE_FALSE(std::ranges::contains(rowKeys(h, table), std::string{"k00"}));
+    }
+    // From k00 (view row 1) to k35 (view row 38), over x's summary and y's heading.
+    h.backend.clickRow(table, Key{std::string{"k35"}}, morph::ui::RowClick::Range);
+    h.settle();
+    CHECK(elementValue(*screen, "list", "selection") == keysFrom(0, 35));
+    // A range from a heading to a summary selects the keyed rows between them.
+    h.backend.selectTableRange(table, 22, 43);
+    h.settle();
+    CHECK(elementValue(*screen, "list", "selection") == keysFrom(20, 39));
+    // An added range keeps the selection, and adds only the keys it lacks.
+    h.backend.selectTableRange(table, 0, 3, morph::ui::SelectionChange::Extend);
+    h.settle();
+    std::string expected = keysFrom(20, 39);
+    expected.pop_back();
+    expected += "," + keysFrom(0, 2).substr(1);
+    CHECK(elementValue(*screen, "list", "selection") == expected);
+}
+
+}  // namespace
+
+// The view rows: x's heading (0), k00 to k19 (1-20), x's summary (21), y's heading (22), k20 to k39 (23-42) and y's
+// summary (43). Mutations: the rows mount giving no `onSelectRange` (the range selects nothing); resolving a range
+// over the realized rows alone (the windowed range loses k00); keeping a summary's key in a range (the selection
+// names it); applying an `Extend` range as `Replace` (k20 to k39 drop).
+TEST_CASE("covi rows table: a range over the source passes over headings and summaries, realized or not",
+          "[covi][ui][table]") {
+    for (bool const windowed : {false, true}) {
+        INFO((windowed ? "windowed" : "every row realized"));
+        rangeOverGroups(windowed);
+    }
 }
 
 TEST_CASE("covi rows table: a bound sort with entries that name no column or direction still marks the keys it can",

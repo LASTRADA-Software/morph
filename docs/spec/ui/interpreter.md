@@ -565,7 +565,12 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   every field of every row for a unit the screen does not list, and above the virtualization threshold the mount
   gives the backend every key (`setExistingKeys`). A `multiple` table's `Ctrl+A` (`Table::onSelectAll`) selects
   the engine's whole view, every page, through `table::Selection::selectAll`, or clears the selection when every row
-  of the view is selected already; a backend that does not take the handler selects the rows it holds. On a user's change of the selection, an `Extend` report keeps
+  of the view is selected already; a backend that does not take the handler selects the rows it holds. A
+  `multiple` table's range (`Table::onSelectRange`, two view rows of the page, the backend's Shift+click and Shift
+  with an arrow) selects the data rows of the page between them, both included, in view order: it must pass over
+  every heading and summary row, realized or not, since the page holds every entry. A `Replace` range is the whole
+  new selection; an `Extend` range keeps the selection and adds the keys it lacks after it; a range with no data
+  row changes nothing. Either runs `onSelectionChange`, as select-all does. On a user's change of the selection, an `Extend` report keeps
   the selected keys of the rows on other pages, in their order, before the reported keys; a `Replace` report is the
   whole new selection, so a plain click or a range clears the other pages' keys as it clears the rest of its own,
   and every `Single` change is one. A key whose row `rows` no longer has drops on any user change. `empty` shows
