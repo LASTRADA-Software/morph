@@ -3,6 +3,8 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <morph/core/bridge.hpp>
 #include <morph/core/executor.hpp>
@@ -35,10 +37,20 @@ struct SquareFail {};
 struct SquareSlow {
     int ms = 0;
 };
+namespace {
+// Run by RX_SquareSlow's handler before it sleeps, when set.
+std::function<void()>& squareSlowHook() {
+    static std::function<void()> hook;
+    return hook;
+}
+}  // namespace
 struct SquareModel {
     int execute(const SquareAction& act) { return act.x * act.x; }
     int execute(const SquareFail&) { throw std::runtime_error("square failed"); }
     int execute(const SquareSlow& act) {
+        if (squareSlowHook()) {
+            squareSlowHook()();
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds{act.ms});
         return act.ms;
     }
@@ -769,6 +781,56 @@ TEST_CASE("morph::backend::RemoteServer: executeLatencyMs measures the handler's
     // A lower bound only: the measurement spans the handler, which sleeps at
     // least this long. No upper bound, so a loaded machine cannot fail it.
     CHECK(latencies.front() >= static_cast<double>(kHandlerMs));
+}
+#endif  // MORPH_OBSERVABILITY_DISABLED
+
+#ifndef MORPH_OBSERVABILITY_DISABLED
+// The rule LocalBackend's twin of this test pins, on the server: both record a dispatch through one RunInstruments.
+TEST_CASE("morph::backend::RemoteServer: an execute that started with no metric sink emits no latency sample",
+          "[remote][observability]") {
+    morph::observe::ScopedObserveOverride const guard;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto& env = sharedEnv();
+    auto const server = std::make_shared<morph::backend::RemoteServer>(pool, env.dispatcher, env.registry);
+
+    WaitReply reg;
+    server->handle(morph::wire::encode(morph::wire::makeRegister("RX_SquareModel")), std::ref(reg));
+    REQUIRE(reg.await());
+    REQUIRE(reg.env.kind == "ok");
+
+    std::atomic<int> latencies{0};
+    auto const sink = [&latencies](const morph::observe::MetricEvent& evt) {
+        if (evt.metric == morph::observe::Metric::executeLatencyMs) {
+            latencies.fetch_add(1);
+        }
+    };
+    auto const slow = [&reg](std::uint64_t callId) {
+        morph::wire::Envelope req;
+        req.kind = "execute";
+        req.callId = callId;
+        req.modelId = reg.env.modelId;
+        req.modelType = "RX_SquareModel";
+        req.actionType = "RX_SquareSlow";
+        req.body = R"({"ms":0})";
+        return morph::wire::encode(req);
+    };
+
+    // The sink appears while the handler runs, after the execute started with none installed.
+    squareSlowHook() = [&sink] { morph::observe::setMetricSink(sink); };
+    WaitReply first;
+    server->handle(slow(1), std::ref(first));
+    bool const firstAnswered = first.await();
+    squareSlowHook() = nullptr;
+    REQUIRE(firstAnswered);
+    REQUIRE(first.env.kind == "ok");
+    CHECK(latencies.load() == 0);
+
+    // The same sink is installed when the next execute starts, so that one is timed.
+    WaitReply second;
+    server->handle(slow(2), std::ref(second));
+    REQUIRE(second.await());
+    REQUIRE(second.env.kind == "ok");
+    CHECK(latencies.load() == 1);
 }
 #endif  // MORPH_OBSERVABILITY_DISABLED
 
