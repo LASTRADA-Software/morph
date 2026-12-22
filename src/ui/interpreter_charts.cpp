@@ -2,7 +2,70 @@
 
 // Charts, summaries and arranged tables.
 
+#include <functional>
+#include <map>
+#include <morph/ui/chart_type.hpp>
+#include <mutex>
+#include <shared_mutex>
+
 #include "interpreter_grid_detail.hpp"
+
+namespace morph::ui {
+
+namespace {
+
+/// The application series types registered in this process, by name. Lowering reads it on any thread that lowers a
+/// chart, so it is held under a lock; a composer is copied out and called with the lock released.
+struct ChartTypeRegistry {
+    std::shared_mutex lock;
+    std::map<std::string, ChartComposer, std::less<>> composers;
+};
+
+ChartTypeRegistry& chartTypeRegistry() {
+    static ChartTypeRegistry registry;
+    return registry;
+}
+
+/// One part of an application series type's name: an ASCII letter followed by ASCII letters, digits, `_` or `-`.
+[[nodiscard]] bool chartTypePart(std::string_view part) noexcept {
+    auto const letter = [](char one) { return (one >= 'a' && one <= 'z') || (one >= 'A' && one <= 'Z'); };
+    auto const inner = [&letter](char one) {
+        return letter(one) || (one >= '0' && one <= '9') || one == '_' || one == '-';
+    };
+    return !part.empty() && letter(part.front()) && std::ranges::all_of(part.substr(1), inner);
+}
+
+}  // namespace
+
+bool chartTypeName(std::string_view name) noexcept {
+    std::size_t const dot = name.find('.');
+    return name.size() <= kChartTypeMaxName && dot != std::string_view::npos && chartTypePart(name.substr(0, dot)) &&
+           chartTypePart(name.substr(dot + 1));
+}
+
+bool registerChartType(std::string name, ChartComposer const& composer) {
+    if (!chartTypeName(name) || !composer) {
+        return false;
+    }
+    ChartTypeRegistry& registry = chartTypeRegistry();
+    std::unique_lock const held{registry.lock};
+    return registry.composers.try_emplace(std::move(name), composer).second;
+}
+
+bool chartTypeRegistered(std::string_view name) {
+    ChartTypeRegistry& registry = chartTypeRegistry();
+    std::shared_lock const held{registry.lock};
+    return registry.composers.contains(name);
+}
+
+ChartComposer chartTypeComposer(std::string_view name) {
+    ChartTypeRegistry& registry = chartTypeRegistry();
+    std::shared_lock const held{registry.lock};
+    auto const found = registry.composers.find(name);
+    return found != registry.composers.end() ? found->second : ChartComposer{};
+}
+
+}  // namespace morph::ui
 
 namespace morph::ui::detail {
 
@@ -57,6 +120,9 @@ DocNode const* summaryPartOf(DocNode const& table, Value const& record);
 /// @param positioned Whether the chart is placed by `x`.
 /// @return The position.
 [[nodiscard]] math::Rational chartAt(detail::ChartRawPoint const& point, bool positioned) {
+    if (point.at) {
+        return *point.at;
+    }
     return positioned && point.x ? *point.x
                                  : math::Rational{static_cast<std::int64_t>(point.index), math::DecimalPlaces{0}};
 }
@@ -65,19 +131,16 @@ DocNode const* summaryPartOf(DocNode const& table, Value const& record);
 ///        starts where the values at or above 0 before it end, from 0, and a value below 0 where the values below 0
 ///        before it end, from 0. Each stacked point's `base` is set to its start and its `y` to its end; a gap adds
 ///        nothing.
-/// @param node       The chart.
-/// @param series     Each series' points, in document order.
+/// @param series     The drawn series, in drawing order.
 /// @param positioned Whether the chart is placed by `x`.
 /// @return False when a sum overflows.
-[[nodiscard]] bool stackBars(DocNode const& node, std::vector<std::vector<detail::ChartRawPoint>>& series,
-                             bool positioned) {
+[[nodiscard]] bool stackBars(std::vector<detail::ChartRawSeries>& series, bool positioned) {
     math::Rational const zero{0, math::DecimalPlaces{0}};
     // At each position, the end of the stack at or above 0 and the end of the one below 0.
     std::map<math::Rational, std::pair<math::Rational, math::Rational>> ends;
-    std::size_t index = 0;
-    for (DocNodePtr const& part : node.partList("series")) {
-        if (part->name("style") == "bars") {
-            for (detail::ChartRawPoint& point : series.at(index)) {
+    for (detail::ChartRawSeries& one : series) {
+        if (one.style == "bars") {
+            for (detail::ChartRawPoint& point : one.points) {
                 if (!point.y) {
                     continue;
                 }
@@ -92,9 +155,161 @@ DocNode const* summaryPartOf(DocNode const& table, Value const& record);
                 from = *end;
             }
         }
-        ++index;
     }
     return true;
+}
+
+/// @brief The style a composed shape is drawn as, the one a document's series of that shape names, and whether a
+///        line joins its points.
+/// @param kind The shape.
+/// @return The style and whether it is joined.
+[[nodiscard]] std::pair<std::string_view, bool> shapeStyle(ChartShapeKind kind) {
+    switch (kind) {
+        case ChartShapeKind::Line:
+            return {"line", true};
+        case ChartShapeKind::Points:
+            return {"scatter", false};
+        case ChartShapeKind::Bars:
+        default:
+            return {"bars", false};
+    }
+}
+
+/// @brief What a composition may draw beside the chart's other series.
+struct ComposeRoom {
+    /// @brief How many series it may draw.
+    std::size_t series = 0;
+    /// @brief How many bands it may draw.
+    std::size_t bands = 0;
+    /// @brief Whether a `bars` shape may be drawn: the axes are linear and no `histogram` or `box` series is drawn.
+    bool bars = false;
+    /// @brief Whether the chart is placed by `x`.
+    bool positioned = false;
+    /// @brief Whether the horizontal axis is logarithmic.
+    bool xLog = false;
+    /// @brief Whether the value axis is logarithmic.
+    bool yLog = false;
+};
+
+/// @brief A composed shape's points as drawn points: a `line` or a `scatter` shape longer than its pixels show is
+///        reduced as a document's is.
+/// @param points The shape's points.
+/// @return The points drawn.
+[[nodiscard]] std::vector<detail::ChartRawPoint> composedPoints(std::vector<ChartTypePoint>& points) {
+    std::vector<detail::ChartRawPoint> drawn;
+    drawn.reserve(points.size());
+    for (ChartTypePoint& point : points) {
+        drawn.push_back(detail::ChartRawPoint{.index = 0,
+                                              .x = std::nullopt,
+                                              .y = point.y,
+                                              .xLabel = std::move(point.xLabel),
+                                              .tone = point.tone,
+                                              .note = std::move(point.note),
+                                              .xTo = std::nullopt,
+                                              .base = std::nullopt,
+                                              .box = std::nullopt,
+                                              .at = point.at});
+    }
+    if (drawn.size() <= kChartMaxDrawn) {
+        return drawn;
+    }
+    std::vector<ChartReduceItem> items;
+    items.reserve(drawn.size());
+    for (detail::ChartRawPoint const& point : drawn) {
+        items.push_back(ChartReduceItem{.x = point.at, .y = point.y, .marked = point.tone || !point.note.empty()});
+    }
+    std::vector<detail::ChartRawPoint> reduced;
+    for (std::size_t const index : chartReduce(items)) {
+        reduced.push_back(std::move(drawn.at(index)));
+    }
+    return reduced;
+}
+
+/// @brief What an application type composes for one series, held to the chart's rules.
+struct Composed {
+    /// @brief Its shapes, as drawn series.
+    std::vector<detail::ChartRawSeries> series;
+    /// @brief Its bands.
+    std::vector<detail::ChartRawBand> bands;
+};
+
+/// @brief One application type's composition of a series, checked against the chart's rules before anything of it
+///        is drawn.
+/// @param one      The series, its points read as a `line`'s are.
+/// @param composer The type's composer.
+/// @param room     What the composition may draw.
+/// @return Its shapes and bands; the rule it breaks, when it breaks one.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one check per rule a composition is held to.
+[[nodiscard]] std::expected<Composed, std::string> composeChartType(detail::ChartRawSeries const& one,
+                                                                    ChartComposer const& composer,
+                                                                    ComposeRoom const& room) {
+    std::vector<ChartTypePoint> given;
+    given.reserve(one.points.size());
+    for (detail::ChartRawPoint const& point : one.points) {
+        given.push_back(ChartTypePoint{.at = chartAt(point, room.positioned),
+                                       .y = point.y,
+                                       .xLabel = point.xLabel,
+                                       .tone = point.tone,
+                                       .note = point.note});
+    }
+    ChartComposition composition;
+    try {
+        composition = composer(std::span<ChartTypePoint const>{given});
+    } catch (...) {
+        // Whatever the application's code throws, the series still draws: the fallback below takes its place.
+        return std::unexpected(std::string{"its composer threw"});
+    }
+    if (composition.shapes.empty() || composition.shapes.size() > room.series) {
+        return std::unexpected(std::format("it composes {} shapes, where the chart has room for 1 to {}",
+                                           composition.shapes.size(), room.series));
+    }
+    if (composition.bands.size() > room.bands) {
+        return std::unexpected(std::format("it composes {} bands, where the chart has room for {}",
+                                           composition.bands.size(), room.bands));
+    }
+    if (composition.shapes.size() > 1) {
+        std::set<std::string_view> labels;
+        for (ChartShape const& shape : composition.shapes) {
+            if (shape.label.empty() || !labels.insert(shape.label).second) {
+                return std::unexpected(std::string{"each of its two or more shapes has a label of its own"});
+            }
+        }
+    }
+    auto const logRefused = [&room](ChartTypePoint const& point) {
+        return (room.xLog && point.at.numerator <= 0) || (room.yLog && point.y && point.y->numerator <= 0);
+    };
+    Composed composed;
+    for (ChartShape& shape : composition.shapes) {
+        auto const [style, joined] = shapeStyle(shape.kind);
+        if (style == "bars" && !room.bars) {
+            return std::unexpected(
+                std::string{"a `bars` shape is drawn on linear axes and never beside a `histogram` or `box` series"});
+        }
+        if (style == "bars" && shape.points.size() > kChartMaxBins) {
+            return std::unexpected(std::string{"a `bars` shape draws at most 1000 points"});
+        }
+        if (std::ranges::any_of(shape.points, logRefused)) {
+            return std::unexpected(std::string{"it composes a value a logarithmic axis cannot hold"});
+        }
+        composed.series.push_back(detail::ChartRawSeries{
+            .part = one.part,
+            .style = style,
+            .label = shape.label.empty() ? std::nullopt : std::optional<std::string>{std::move(shape.label)},
+            .joined = joined,
+            .points = composedPoints(shape.points),
+        });
+    }
+    for (ChartShapeBand& band : composition.bands) {
+        if (!(band.from < band.to)) {
+            return std::unexpected(std::string{"a band it composes does not have `from` below `to`"});
+        }
+        if (room.yLog && band.from.numerator <= 0) {
+            return std::unexpected(std::string{"it composes a value a logarithmic axis cannot hold"});
+        }
+        composed.bands.push_back(
+            detail::ChartRawBand{.from = band.from, .to = band.to, .label = std::move(band.label), .tone = band.tone});
+    }
+    return composed;
 }
 
 }  // namespace
@@ -306,9 +521,8 @@ ChartRange ScreenCore::chartFixedRange(DocNode const& node, RtScope const& scope
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one branch per way a series can be drawn or clipped.
 bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const& scope, Bindings const* bindings,
-                             std::vector<std::vector<detail::ChartRawPoint>>& series, bool positioned,
-                             ChartRange const& range, ChartScale yScale, ChartScale xScale,
-                             detail::ChartRawXMarks& marks) {
+                             std::vector<detail::ChartRawSeries>& series, bool positioned, ChartRange const& range,
+                             ChartScale yScale, ChartScale xScale, detail::ChartRawXMarks& marks) {
     auto const positionOf = [positioned](detail::ChartRawPoint const& point) {
         return detail::chartAt(point, positioned);
     };
@@ -323,9 +537,9 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
         marks = {};
     }
     std::vector<math::Rational> positions;
-    for (auto const& points : series) {
-        std::ranges::transform(points, std::back_inserter(positions), positionOf);
-        for (detail::ChartRawPoint const& point : points) {
+    for (detail::ChartRawSeries const& one : series) {
+        std::ranges::transform(one.points, std::back_inserter(positions), positionOf);
+        for (detail::ChartRawPoint const& point : one.points) {
             if (point.xTo) {
                 positions.push_back(edgeOf(point));
             }
@@ -336,13 +550,9 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
     // The room one position gives its bars: the least distance between two of their positions, gaps included, so a
     // bar never grows over the label of an empty position between two.
     std::vector<math::Rational> barPositions;
-    {
-        std::size_t seriesIndex = 0;
-        for (DocNodePtr const& part : node.partList("series")) {
-            if (part->name("style") == "bars" || part->name("style") == "box") {
-                std::ranges::transform(series.at(seriesIndex), std::back_inserter(barPositions), positionOf);
-            }
-            ++seriesIndex;
+    for (detail::ChartRawSeries const& one : series) {
+        if (one.style == "bars" || one.style == "box") {
+            std::ranges::transform(one.points, std::back_inserter(barPositions), positionOf);
         }
     }
     std::ranges::sort(barPositions);
@@ -413,24 +623,22 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
         return yAt(std::clamp(value, range.low, range.high));
     };
     data.stacked = node.flag("stacked");
-    std::size_t index = 0;
-    for (DocNodePtr const& part : node.partList("series")) {
+    for (detail::ChartRawSeries& one : series) {
         ChartSeries drawn;
-        std::string_view const style = part->name("style");
-        if (style == "bars") {
+        if (one.style == "bars") {
             drawn.style = ChartStyle::Bars;
-        } else if (style == "histogram") {
+        } else if (one.style == "histogram") {
             drawn.style = ChartStyle::Histogram;
-        } else if (style == "box") {
+        } else if (one.style == "box") {
             drawn.style = ChartStyle::Box;
         }
-        if (ExprPtr const label = part->prop("label")) {
+        if (one.label) {
+            drawn.label = std::move(*one.label);
+        } else if (ExprPtr const label = one.part->prop("label")) {
             drawn.label = textOf(evalIn(scope, bindings, label), format);
         }
-        // A scatter series is a line series that is never joined.
-        drawn.joined = drawn.style == ChartStyle::Line && style != "scatter" &&
-                       (!part->flags.contains("joined") || part->flag("joined"));
-        for (detail::ChartRawPoint& point : series.at(index)) {
+        drawn.joined = drawn.style == ChartStyle::Line && one.joined;
+        for (detail::ChartRawPoint& point : one.points) {
             ChartPoint out{
                 .x = xAt(positionOf(point)),
                 .y = std::nullopt,
@@ -470,9 +678,50 @@ bool ScreenCore::chartSeries(ChartData& data, DocNode const& node, RtScope const
             drawn.points.push_back(std::move(out));
         }
         data.series.push_back(std::move(drawn));
-        ++index;
     }
     return true;
+}
+
+void ScreenCore::chartCompose(std::vector<detail::ChartRawSeries>& series, std::vector<detail::ChartRawBand>& bands,
+                              bool positioned, ChartScale xScale, ChartScale yScale) {
+    bool const besideBins = std::ranges::any_of(
+        series, [](detail::ChartRawSeries const& one) { return one.style == "histogram" || one.style == "box"; });
+    std::vector<detail::ChartRawSeries> drawn;
+    for (std::size_t index = 0; index < series.size(); ++index) {
+        detail::ChartRawSeries& one = series.at(index);
+        if (!one.style.contains('.')) {
+            drawn.push_back(std::move(one));
+            continue;
+        }
+        // The series after this one each draw at least one, so this one may draw what they and those before leave.
+        std::size_t const taken = drawn.size() + (series.size() - index - 1);
+        detail::ComposeRoom const room{
+            .series = taken < kChartMaxSeries ? kChartMaxSeries - taken : 0,
+            .bands = bands.size() < kChartMaxBands ? kChartMaxBands - bands.size() : 0,
+            .bars = !besideBins && xScale == ChartScale::Linear && yScale == ChartScale::Linear,
+            .positioned = positioned,
+            .xLog = xScale == ChartScale::Log,
+            .yLog = yScale == ChartScale::Log,
+        };
+        std::string const name{one.style};
+        ChartComposer const composer = chartTypeComposer(name);
+        std::expected<detail::Composed, std::string> composed =
+            std::unexpected(std::string{"it is not registered in this process"});
+        if (composer) {
+            composed = detail::composeChartType(one, composer, room);
+        }
+        if (composed) {
+            std::ranges::move(composed->series, std::back_inserter(drawn));
+            std::ranges::move(composed->bands, std::back_inserter(bands));
+            continue;
+        }
+        report(pointerAppend(one.part->path, "style"),
+               "the series type `" + name + "` is not drawn: " + composed.error() + "; its points are drawn unjoined");
+        one.style = "scatter";
+        one.joined = false;
+        drawn.push_back(std::move(one));
+    }
+    series = std::move(drawn);
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): the chart's parts in the order they are read and placed.
@@ -487,23 +736,32 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
     ChartScale const yScale = node.name("yScale") == "log" ? ChartScale::Log : ChartScale::Linear;
     std::optional<std::string> unit;
     detail::ChartAxisKinds kinds;
-    std::vector<std::vector<detail::ChartRawPoint>> series;
+    std::vector<detail::ChartRawSeries> series;
     for (DocNodePtr const& part : node.partList("series")) {
-        series.push_back(chartPoints(*part, scope, bindings, unit, kinds, xScale, yScale));
+        std::string_view const style = part->name("style");
+        bool const line = style.empty() || style == "line";
+        series.push_back(detail::ChartRawSeries{
+            .part = part.get(),
+            .style = line ? std::string_view{"line"} : style,
+            .label = std::nullopt,
+            .joined = line && (!part->flags.contains("joined") || part->flag("joined")),
+            .points = chartPoints(*part, scope, bindings, unit, kinds, xScale, yScale),
+        });
     }
     std::vector<detail::ChartRawLine> const lines = chartLines(node, scope, bindings, unit, yScale);
     std::vector<detail::ChartRawTick> givenTicks = chartYTicks(node, scope, bindings, unit, yScale);
-    std::vector<detail::ChartRawBand> const bands = chartBands(node, scope, bindings, unit, yScale);
+    std::vector<detail::ChartRawBand> bands = chartBands(node, scope, bindings, unit, yScale);
     detail::ChartRawXMarks xMarks = chartXMarks(node, scope, bindings, kinds, xScale);
     bool const positioned = kinds.numbers != kinds.instants;
-    if (node.flag("stacked") && !detail::stackBars(node, series, positioned)) {
+    chartCompose(series, bands, positioned, xScale, yScale);
+    if (node.flag("stacked") && !detail::stackBars(series, positioned)) {
         report(node.path, "the chart's values overflow its arithmetic; it draws nothing");
         return data;
     }
     // The values the axis must hold, and the places they are shown at: a box's whiskers hold its other parts.
     std::vector<math::Rational> values;
-    for (auto const& points : series) {
-        for (detail::ChartRawPoint const& point : points) {
+    for (detail::ChartRawSeries const& one : series) {
+        for (detail::ChartRawPoint const& point : one.points) {
             if (point.y) {
                 values.push_back(*point.y);
             }
@@ -528,18 +786,10 @@ ChartData ScreenCore::chartData(DocNode const& node, RtScope const& scope, Bindi
     // that the baseline is the plot's edge when nothing does.
     std::vector<math::Rational> axisValues = values;
     ChartPadding padding;
-    bool barsHaveValues = false;
-    {
-        std::size_t seriesIndex = 0;
-        for (DocNodePtr const& part : node.partList("series")) {
-            barsHaveValues =
-                barsHaveValues || ((part->name("style") == "bars" || part->name("style") == "histogram") &&
-                                   std::ranges::any_of(series.at(seriesIndex), [](detail::ChartRawPoint const& point) {
-                                       return point.y.has_value();
-                                   }));
-            ++seriesIndex;
-        }
-    }
+    bool const barsHaveValues = std::ranges::any_of(series, [](detail::ChartRawSeries const& one) {
+        return (one.style == "bars" || one.style == "histogram") &&
+               std::ranges::any_of(one.points, [](detail::ChartRawPoint const& point) { return point.y.has_value(); });
+    });
     if (barsHaveValues) {
         axisValues.emplace_back(0, math::DecimalPlaces{0});
         padding.low = std::ranges::any_of(values, [](math::Rational const& value) { return value.numerator < 0; });

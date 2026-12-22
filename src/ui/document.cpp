@@ -19,6 +19,7 @@
 #include <morph/table/filter.hpp>
 #include <morph/table/query.hpp>
 #include <morph/ui/chart_scale.hpp>
+#include <morph/ui/chart_type.hpp>
 #include <morph/ui/control_shape.hpp>
 #include <morph/ui/date_pattern.hpp>
 #include <morph/ui/detail/chord.hpp>
@@ -3526,11 +3527,10 @@ private:
     // What a chart's literal keys may be, and the shape of its series and lines. A computed `tone` or `yMin` is
     // checked when it is evaluated, and reported then.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one check per chart key, in the order the keys are read.
-    static void checkChart(DocNode const& node) {
-        static constexpr std::size_t kMaxSeries = 4;
+    static void checkChart(DocNode const& node, ChartTypes types) {
         std::span<DocNodePtr const> const series = node.partList("series");
         std::string const seriesPath = pointerAppend(node.path, "series");
-        if (series.empty() || series.size() > kMaxSeries) {
+        if (series.empty() || series.size() > kChartMaxSeries) {
             refuse(seriesPath, "a chart draws 1 to 4 series");
         }
         if (node.partList("lines").size() > kChartMaxLines) {
@@ -3546,7 +3546,7 @@ private:
                 refuse(one.path, "`x` is on every series of a chart or on none");
             }
             checkChartTone(one);
-            checkSeriesStyle(one);
+            checkSeriesStyle(one, types);
         }
         checkSeriesMix(node);
         for (DocNodePtr const& line : node.partList("lines")) {
@@ -3574,12 +3574,15 @@ private:
         checkChartAxes(node);
     }
 
-    // A series' `style` names one of the five, and the keys beside it are the ones that style reads.
-    static void checkSeriesStyle(DocNode const& one) {
+    // A series' `style` names one of the five or an application type, and the keys beside it are the ones that style
+    // reads; an application type reads a `line`'s.
+    static void checkSeriesStyle(DocNode const& one, ChartTypes types) {
         static constexpr std::array<std::string_view, 5> kStyles = {"line", "bars", "scatter", "histogram", "box"};
         static constexpr std::array<char const*, 4> kBoxKeys = {"low", "q1", "q3", "high"};
         std::string_view const style = one.name("style");
-        if (!style.empty() && !listed(kStyles, style)) {
+        if (style.contains('.')) {
+            checkChartType(pointerAppend(one.path, "style"), style, types);
+        } else if (!style.empty() && !listed(kStyles, style)) {
             refuse(pointerAppend(one.path, "style"),
                    "a series `style` is `line`, `bars`, `scatter`, `histogram` or `box`");
         }
@@ -3605,6 +3608,26 @@ private:
         }
         if (style == "box") {
             checkBoxOrder(one);
+        }
+    }
+
+    // An application series type's name: of the form `<application>.<type>`, and registered in this process unless the
+    // loader was told to take any, which then draws an unregistered one as its points unjoined.
+    static void checkChartType(std::string const& path, std::string_view style, ChartTypes types) {
+        if (!chartTypeName(style)) {
+            refuse(path,
+                   "an application series type is named `<application>.<type>`, each part a letter followed by "
+                   "letters, digits, `_` or `-`, at most 64 characters");
+        }
+        switch (types) {
+            case ChartTypes::Registered:
+                if (!chartTypeRegistered(style)) {
+                    refuse(path, "the series type `" + std::string{style} + "` is not registered");
+                }
+                return;
+            case ChartTypes::Any:
+            default:
+                return;
         }
     }
 
@@ -3817,7 +3840,7 @@ private:
             checkTabIds(node);
             checkTabsInset(node);
         } else if (node.kind == "chart") {
-            checkChart(node);
+            checkChart(node, _options->chartTypes);
         } else if (node.kind == "page") {
             checkPage(node);
         } else if (node.kind == "localeScope") {

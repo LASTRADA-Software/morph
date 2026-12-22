@@ -403,7 +403,7 @@ backend, and what it plots, marks and says is the interpreter's ([`interpreter.m
   points or as bars (`view_tree.md`, Bars): a bar stands at each point's position from the baseline to its `y`, and a
   series with `style: bars` has no joining line, so `joined: true` beside it is refused (`joined: false` is accepted). A client that predates `style`
   ignores it and draws the series as a joined line; a document that must not be drawn so writes `!style`, which such a client refuses.
-- A series' `style` is one of a closed set of five; any other name is refused:
+- A series' `style` is one of a closed set of five, or an application series type; any other name is refused:
   - `line` (the default): points, joined unless `joined: false`.
   - `bars`: a bar from the baseline to each `y` (above).
   - `scatter`: points placed by `x`, which it requires, and never joined. It is how a correlation is drawn: one
@@ -418,6 +418,10 @@ backend, and what it plots, marks and says is the interpreter's ([`interpreter.m
     `high`. The five numbers are the document's: the chart computes no statistic. Outliers, where the document has
     them, are a second series (`scatter`, or `line` with `joined: false`) at the same positions. A chart has at
     most one `box` series, never beside a `bars` or `histogram` series.
+  - `<application>.<type>`: an application series type, a name with one dot that an application registered in the
+    process loading the document. It reads the keys a `line` series reads, and is drawn as the built-in shapes the
+    application composes from its points ([`interpreter.md`](interpreter.md#application-series-types)). A name of
+    that form not registered there is refused, unless the document is loaded with `ChartTypes::Any`.
 
   `xTo` is read by a `histogram` series alone and `low`, `q1`, `q3` and `high` by a `box` series alone; on any
   other style they are refused. A series of any style other than `line` is not joined, so `joined: true` beside it
@@ -467,7 +471,8 @@ It also refuses, each at its path:
 
 And, for the series kinds, each at its path:
 
-- a series `style` other than `line`, `bars`, `scatter`, `histogram` and `box`, so a misspelt kind is never drawn as a line;
+- a series `style` other than `line`, `bars`, `scatter`, `histogram`, `box` and a registered application series type,
+  so a misspelt kind is never drawn as a line; a `style` with a dot that is not `<application>.<type>`;
 - `joined: true` beside any `style` other than `line`;
 - a `scatter` series without `x`;
 - a `histogram` series without `x` or without `xTo`; a `box` series without `low`, `q1`, `q3` or `high`;

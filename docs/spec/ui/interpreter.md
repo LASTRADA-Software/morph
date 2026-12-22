@@ -1248,33 +1248,75 @@ is `chartReduce` (`chart_scale.hpp`), its one owner; the lowering applies it to 
 
 #### Application series types
 
-**Not built; an owner decision is open.** An application may want a series type the palette does not hold (a
-fitted curve's confidence ribbon, a wind rose) that reuses the chart's axes, theme, legend, text alternative and
-terminal fallback rather than starting again in a `custom` component. Until the decision below is made, `style` stays
-a closed set of five and any other name is refused by the loader, as now.
+An application may want a series type the five do not hold (a fitted line over its points, a step line, a lollipop)
+that keeps the chart's axes, theme, legend, text alternative and terminal fallback rather than starting again in a
+`custom` component. **The process that lowers the chart composes it from the chart's built-in shapes** (lines, points,
+bars, bands and marks), by a function the application registers (`chart_type.hpp`). A backend never sees an
+application type and never draws one: it is handed `ChartData` holding built-in series alone, so a type reaches every
+backend at once and an application ships no code per client.
 
-What is settled, whichever way the decision goes:
+- **The name.** An application type is named `<application>.<type>`: two parts joined by one dot, each an ASCII
+  letter followed by ASCII letters, digits, `_` or `-`, at most 64 bytes in all (`chartTypeName`). No built-in style
+  has a dot, so the two sets never meet, and a name without a dot is a built-in style or refused as one.
+- **Registration.** `registerChartType(name, composer)` registers a type for the rest of the process. It returns
+  false and registers nothing for a name of another form, an empty composer, or a name already registered: a name is
+  unique within the process, so two applications in one process never share one, and the second to register it is
+  told. There is no unregistering; a mounted chart keeps drawing by the composer it loaded against.
+- **Loading.** A series `style` with a dot that is not of the form above is refused at its path (`an application
+  series type is named `<application>.<type>`, …`). With `LoadOptions::chartTypes` `Registered`, the default, a
+  well-formed name not registered in this process is refused at the series' `style` (`the series type `…` is not
+  registered`), never drawn as a line. With `Any`, for a process that draws documents an application it does not
+  link shipped, every well-formed name loads, and one not registered there draws as the fallback (below). An
+  application type reads the keys a `line` series reads: `xTo`, `low`, `q1`, `q3`, `high` and `joined: true` are
+  refused beside it as beside any style but `line`. It counts towards the four series at load.
+- **What it is given.** The series' points are read as a `line`'s are: the last 100000 (`kChartMaxRead`), reduced to
+  1000 by the [Large series](#large-series) rule with extremes and marks kept, each value converted to the chart's
+  unit, on a logarithmic axis every value not above 0 reported and left out, gaps kept as gaps. The composer is given
+  each as a `ChartTypePoint{at, y, xLabel, tone, note}`, all exact: `at` is the point's position as the chart places
+  it (its `x`, or its index where the points sit at their index), `y` its value, none for a gap.
+- **What it returns.** A `ChartComposition`: 1 to 4 `ChartShape{kind, label, points}`, each `Line` (joined, as a
+  `line`), `Points` (unjoined, as a `scatter`) or `Bars` (as a `bars` series), and its points `ChartTypePoint`s in the
+  same terms; and `ChartShapeBand{from, to, label, tone}`s in the chart's unit. A shape's tone or note marks a point as
+  a document's does. The shapes replace the series in drawing order, and the bands join the chart's own.
+- **When it is called.** Once each time the chart recomputes, on the thread that lowers it, after every series, line,
+  band and tick is read (so `at` is known) and before bars are stacked and the axes computed. It is never called for
+  a chart that is not lowered, and a composer must not rely on being called once per change of its points.
 
-- **A name of its own.** An application type is named `<application>.<type>` (a dot in the name, which no built-in
-  style has), registered once per process with the bundle that ships its documents; a document naming one that is
-  not registered is refused at load, at the series' `style`, never drawn as a line.
-- **The chart's rules hold.** Its points are read and limited as a `line`'s are (read 100000, reduced to 1000 by the
-  same rule, extremes and marks kept), its values convert to the chart's unit, a logarithmic axis refuses what is not
-  above 0, it counts towards the four series, and it adds nothing to `summary`.
-- **A fallback in every client.** A client that cannot draw the type draws the series as unjoined points and the
-  chart's `summary` stays the text alternative, so a document never fails to show where its type is unknown.
+**The chart's rules hold for the composed shapes.** The composition is checked whole before any of it is drawn, and
+a composition that breaks a rule is not drawn at all:
 
-**The open decision: who draws it.** Either
+- **Series.** The chart draws at most 4 series, a composed shape counting as one: a composition may draw as many as
+  the series before it (as composed) and the document series after it (one each) leave, at least 1.
+- **Bands.** The chart draws at most 8 bands (`kChartMaxBands`), the document's that were drawn counting first. A
+  composed band's `from` is below its `to`.
+- **Labels.** A composition of two or more shapes names each, no two alike, so a legend never shows a nameless
+  entry or two of one name; a single shape without a `label` takes the series' own.
+- **Bars.** A `Bars` shape is drawn on linear axes only and never beside a `histogram` or `box` series (as the loader
+  refuses a `bars` series there), and has at most 1000 points (`kChartMaxBins`). It takes its place in the bar slot,
+  beside the chart's `bars` series, and stacks with them on a `stacked` chart.
+- **Logarithmic axes.** Every composed position on a `log` horizontal axis, and every composed value and band end on
+  a `log` value axis, is above 0.
+- **Large shapes.** A `Line` or `Points` shape of more than 1000 points is reduced by the Large series rule, with its
+  own marks kept; that is a drawing, not a fault, and is not reported.
+- **Everything after.** The composed shapes then go through the lowering as a document's series do: the axes hold
+  their values and positions, a value beyond a fixed end is clipped, places and ticks are computed from them, and an
+  overflow draws the summary alone. They add nothing to `summary`.
 
-1. **the application draws it**, with a painter per backend (a QML component given the plot's area and its
-   value-to-pixel mapping, a terminal painter given the cell plot, and the same for every further client), which
-   allows any shape but makes every application ship code for every client it supports; or
-2. **the server composes it** from the shapes the chart already draws (points, lines, bars, bands, boxes, marks) by a
-   lowering hook that turns the application's points into built-in series, which needs no client code and reaches
-   every client at once, but limits a type to what those shapes can say.
+**The fallback.** A series whose type is not registered in the lowering process (only possible with
+`ChartTypes::Any`), whose composer throws, or whose composition breaks a rule above is drawn as its points unjoined,
+as a `scatter` series, with its `label`, and why is reported once at its `style` (`the series type `…` is not drawn:
+<the rule>; its points are drawn unjoined`). So a document never fails to show because of its type, and the summary
+stays the text alternative.
 
-Neither is the conventional answer for a server-driven UI, and the choice decides what an application ships, so it
-is the owner's. Nothing of either is built.
+**Where it is composed.** The composer runs in the process that lowers the document. Where an application links
+morph and draws its own screens, that is the application. A generic client that draws a bundle shipped by a server
+has no composer of the server's and draws every application type as the fallback, which is why it loads with
+`ChartTypes::Any`.
+
+**What it cannot say.** A type is limited to what the five shapes say on the chart's two linear or logarithmic axes:
+a value per point. A shaded area between two curves (a confidence ribbon) has no shape (a band spans the whole
+width at fixed values), nor has a polar plot (a wind rose), and a type reads only the keys a `line` reads, so a value
+beside `y` (an interval's bounds) is not given to it.
 
 **The text alternative.** No series kind adds to `summary`: the document names what a distribution or a comparison
 shows, which it knows and the chart does not.

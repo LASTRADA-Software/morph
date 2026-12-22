@@ -5608,6 +5608,10 @@ struct ChartSeries {
     bool joined = true;
     /// @brief Whether the series is drawn as a line of points or as bars.
     SeriesStyle style = SeriesStyle::Line;
+    /// @brief An application series type, `<application>.<type>`, registered with `registerChartType`; when not
+    ///        empty it is the series' `style` in place of `style`, and the series gives the keys a `Line` series
+    ///        gives.
+    std::string type;
 };
 
 /// @brief How a chart's reference line is stroked.
@@ -5723,7 +5727,9 @@ struct ChartOptions {
         if (!one.joined) {
             detail::put(part, "joined", false);
         }
-        if (one.style != SeriesStyle::Line) {
+        if (!one.type.empty()) {
+            detail::put(part, "style", one.type);
+        } else if (one.style != SeriesStyle::Line) {
             detail::put(part, "style", std::string{kSeriesStyles.at(static_cast<std::size_t>(one.style))});
         }
         series.push_back(std::move(part));
