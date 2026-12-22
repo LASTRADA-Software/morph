@@ -747,6 +747,14 @@ inline constexpr std::uint8_t kRequired = 2U;
 /// @brief The key's content is a boundary's `error`, where `boundary.error` and `retry` are valid.
 inline constexpr std::uint8_t kBoundaryError = 4U;
 
+/// @brief What decides when the commands under a command-list key run.
+enum class EventClass : std::uint8_t {
+    Press,          ///< A person's press, choice or edit runs them.
+    ChosenFile,     ///< A press runs them, with the file the person just chose as `event`.
+    FormOutcome,    ///< A form's own submit and its outcomes: a press when `submit` is `explicit`, else unattended.
+    ComponentEvent  ///< A custom component's code decides when they run, so they are unattended.
+};
+
 /// @brief One key of a kind.
 struct KeySpec {
     /// @brief The key.
@@ -757,6 +765,10 @@ struct KeySpec {
     std::string_view part = {};  // NOLINT(readability-redundant-member-init): table rows leave it out
     /// @brief `kInner`, `kRequired`, `kBoundaryError`.
     std::uint8_t flags = 0;
+    /// @brief For a `Commands` or `CommandRecord` key, what runs its commands; the custom-screen base rule reads it.
+    ///        A key left without one runs unattended under that rule, so a key added unclassified can only narrow
+    ///        what a custom screen may do.
+    std::optional<EventClass> event = std::nullopt;  // NOLINT(readability-redundant-member-init): rows leave it out
 };
 
 /// @brief The node or part creates a scope.
