@@ -31,7 +31,7 @@ if(MORPH_BUILD_HMAC_EXAMPLE_LIBSODIUM)
     endif()
     # Deliberately NOT calling apply_warnings() here — libsodium's public
     # headers are not -Weverything/-Werror clean and would fail the strict
-    # build (same rationale as examples/bank/CMakeLists.txt's ORM headers).
+    # build.
 
     if(MORPH_BUILD_TESTS)
         # This directory is add_subdirectory()'d from the MORPH_BUILD_EXAMPLES
@@ -40,7 +40,7 @@ if(MORPH_BUILD_HMAC_EXAMPLE_LIBSODIUM)
         # Catch2's `Catch` CMake module (needed by include(Catch) below) is not
         # yet on CMAKE_MODULE_PATH here even though the Catch2::Catch2WithMain
         # *target* itself resolves fine (CMake defers target_link_libraries()
-        # resolution). Same fix as examples/bank/CMakeLists.txt's tests block:
+        # resolution):
         # look up Catch2 independently and extend CMAKE_MODULE_PATH from here.
         find_package(Catch2 3 CONFIG QUIET)
         if(NOT Catch2_FOUND)
@@ -73,7 +73,7 @@ if(MORPH_BUILD_HMAC_EXAMPLE_OPENSSL)
     endif()
     # Deliberately NOT calling apply_warnings() here — OpenSSL's public
     # headers are not -Weverything/-Werror clean and would fail the strict
-    # build (same rationale as examples/bank/CMakeLists.txt's ORM headers).
+    # build.
 
     if(MORPH_BUILD_TESTS)
         # See the matching comment in the libsodium block above: this

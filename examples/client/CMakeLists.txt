@@ -18,7 +18,7 @@ if(_morph_client_qt_quick AND MORPH_ENABLE_DICTATION)
 endif()
 
 # In a WebAssembly build only the example client is built, as a Qt executable so it gets its HTML loader, and it opens
-# bank in local mode: a browser has no command line to name an application.
+# the gallery in local mode: a browser has no command line to name an application.
 set(_morph_clients morph_remote_client morph_examples_client)
 if(EMSCRIPTEN)
     set(_morph_clients morph_examples_client)
@@ -29,7 +29,7 @@ foreach(_morph_client IN LISTS _morph_clients)
     else()
         if(EMSCRIPTEN)
             qt_add_executable(${_morph_client} main.cpp local_apps.hpp example_apps.cpp)
-            target_compile_definitions(${_morph_client} PRIVATE MORPH_CLIENT_DEFAULT_APP="bank")
+            target_compile_definitions(${_morph_client} PRIVATE MORPH_CLIENT_DEFAULT_APP="gallery")
             # The Qt Quick frontend runs its own QEventLoop inside runApp, and a browser's main thread can only wait
             # for events under Asyncify. QCoreApplication::exec's unwind is no substitute: with exceptions enabled,
             # every frame it unwinds through restores the stack pointer, freeing what runApp built.
@@ -51,7 +51,7 @@ foreach(_morph_client IN LISTS _morph_clients)
         else()
             add_executable(${_morph_client} main.cpp local_apps.hpp example_apps.cpp)
         endif()
-        target_link_libraries(${_morph_client} PRIVATE gallery_screens lims_gallery_screens)
+        target_link_libraries(${_morph_client} PRIVATE gallery_screens)
         # Each ladder rung with screens runs in local mode too, when the ladder builds it.
         set(_morph_client_lims 0)
         if(TARGET ladder_lims_screens)
@@ -68,12 +68,6 @@ foreach(_morph_client IN LISTS _morph_clients)
         endif()
         target_compile_definitions(${_morph_client} PRIVATE MORPH_CLIENT_HAS_BOOKMARKS=${_morph_client_bookmarks})
         target_link_libraries(${_morph_client} PRIVATE forms_screens)
-        set(_morph_client_bank 0)
-        if(TARGET bank_screens)
-            target_link_libraries(${_morph_client} PRIVATE bank_screens)
-            set(_morph_client_bank 1)
-        endif()
-        target_compile_definitions(${_morph_client} PRIVATE MORPH_CLIENT_HAS_BANK=${_morph_client_bank})
     endif()
     target_link_libraries(${_morph_client} PRIVATE morph::client)
     if(_morph_client_qt_quick)
@@ -114,8 +108,7 @@ if(MORPH_BUILD_TESTS AND NOT EMSCRIPTEN AND NOT WIN32)
     catch_discover_tests(morph_client_mcp_pipe_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 120 LABELS "client")
 endif()
 
-# lims alone, for scripts/shoot_lims.sh. lims keeps its action ids distinct from examples/forms (`ListSamples`) and
-# examples/bank (`ListAccounts`) because the registry refuses one action id on two action types.
+# lims alone, for scripts/shoot_lims.sh. lims keeps its action ids distinct from examples/forms (`ListSamples`) because the registry refuses one action id on two action types.
 if(TARGET ladder_lims_screens AND NOT EMSCRIPTEN)
     add_executable(morph_lims_client main.cpp local_apps.hpp lims_apps.cpp)
     target_link_libraries(morph_lims_client PRIVATE morph::ladder_lims_screens morph::ladder_lims_lib morph::client)
@@ -145,8 +138,4 @@ if(MORPH_BUILD_TESTS AND _morph_client_qt_quick)
              COMMAND morph_examples_client --app gallery --ui=qt --exit-after-mount)
     set_tests_properties(morph_examples_client.gallery_local_offscreen PROPERTIES
         TIMEOUT 120 LABELS "gallery" ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-    add_test(NAME morph_examples_client.lims_gallery_local_offscreen
-             COMMAND morph_examples_client --app lims-gallery --ui=qt --exit-after-mount)
-    set_tests_properties(morph_examples_client.lims_gallery_local_offscreen PROPERTIES
-        TIMEOUT 120 LABELS "lims-gallery" ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

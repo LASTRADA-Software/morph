@@ -3,10 +3,7 @@
 # Lightweight ORM reads a record's SQL table off. Nothing else is subtracted --
 # not a check, not a declaration kind, not a directory's worth of code.
 #
-# The long form of this argument, and the probe runs behind every claim below,
-# are in examples/bank/include/.clang-tidy. This file is the same key applied to
-# one more header tree, with this rung's own numbers rather than bank's. The
-# short form:
+# Why this spelling, and why an ignore by name:
 #
 #   * The repository-root .clang-tidy sets
 #     `readability-identifier-naming.VariableCase: camelBack`, and a Lightweight
@@ -32,7 +29,7 @@
 #     traps. Naming either of those kinds at all -- even only to set its
 #     IgnoredRegexp -- moves the declaration onto a kind with no `Case`
 #     configured, so every static constexpr member in reach stops being
-#     case-checked whatever it is called. Re-measured for this change with
+#     case-checked whatever it is called. Measured with
 #     clang-tidy 22.1.8 against a probe header carrying three findings
 #     (`TableName`, a second static constexpr member `OtherThing`, and a local
 #     `BadLocal`), placed under a rung's include/ and analysed with this
@@ -71,8 +68,8 @@
 # CI is clang-tidy-diff analysing a *changed header* as a main file, which is
 # the only way any of these declarations is judged at all.
 #
-# Reach on this revision: 5 of the repository's 71 `static constexpr
-# std::string_view TableName` declarations are under this directory, one each
+# Reach: 5 `static constexpr std::string_view TableName`
+# declarations are under this directory, one each
 # in bookmarks/db/bookmark_entity.hpp, bookmark_tag_entity.hpp,
 # imported_op_entity.hpp, outbox_entity.hpp and tag_entity.hpp. Each is
 # reported by clang-tidy 22.1.8 without this file and clean with it, measured

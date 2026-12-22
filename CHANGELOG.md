@@ -11,6 +11,8 @@ API surface).
 
 ### Changed
 
+- **morph requires core-cpp 0.22** (was 0.21). An installed core-cpp must be
+  0.22, because the package bound is minor-exact while core-cpp is 0.x.
 - **morph requires core-cpp 0.21** (was 0.7). The package bound is minor-exact
   while core-cpp is 0.x, so an installed core-cpp must be 0.21. morph builds
   core-cpp without its logind power monitor (`CORE_CPP_WITH_SYSTEMD=OFF`), so
@@ -34,11 +36,10 @@ API surface).
   whether a session's screens record what the inspector reads;
   `Inspector::over(screen)` gives no inspector for an `Off` screen;
   `qt_quick::FrontendConfig::devTools` is a `DevelopmentTools`.
-- **The application ladder is three rungs:** bookmarks (small), bank
-  (medium, now a rung) and lims (large). Pastebin, polls, kanban, ledger and
-  crm are removed with their scenario corpora; bank's suite is
-  `ladder_bank_tests`, and the `kanban-tsan` and `bank-sanitizers` CI jobs
-  are gone.
+- **The application ladder is two rungs:** bookmarks (small) and lims
+  (large). Bank, pastebin, polls, kanban, ledger and crm are removed with their
+  scenario corpora and CI jobs, and so are the `MORPH_BUILD_BANK_EXAMPLE`
+  option and the published browser demo, which ran bank.
 
 ### Added
 

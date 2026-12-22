@@ -2,11 +2,8 @@
 
 **Status: shipped** — see
 [Definition of done](#definition-of-done) for what that does and does not
-mean, and ["The client, and its known gaps"](#the-client-and-its-known-gaps--stated-rather-than-smoothed-over)
-for what the shipped client cannot reach (pagination is not reachable from the
-GUI, and a fetched title only appears on a manual refresh; the native stack is
-verified end to end, the WASM client is written and CI-gated but has never
-been compiled here). A multi-user bookmark manager: save URLs, tag them,
+mean, and ["Known gaps this rung ships with"](#known-gaps-this-rung-ships-with)
+for what the shipped client cannot reach (pagination, for one). A multi-user bookmark manager: save URLs, tag them,
 search, bulk-edit, archive, share with other users. The ladder's small
 application: the shortest complete path through models, persistence, screens
 and a client, with several related entities, real authorization and a
@@ -47,13 +44,16 @@ only meaningful against the server.
 
 ## Server-defined screens
 
-[`screens/bookmarks_screens.cpp`](screens/bookmarks_screens.cpp) declares two screens as UI documents (spec 4):
+[`screens/bookmarks_screens.cpp`](screens/bookmarks_screens.cpp) declares five screens as UI documents (spec 4):
 - **`bookmarks.login`**, the public screen, is a mutation of `Login` whose reply is installed with `signIn`, and then
-  opens the collection. The catalog hides `bookmarks.main` until a principal is signed in, because its queries need
+  opens the collection. The catalog hides the other screens until a principal is signed in, because their queries need
   one.
 - **`bookmarks.main`**, over BookmarkModel and TagModel:
-  - **CreateBookmark, EditBookmark, ImportBookmarks, RenameTag and MergeTags** are `form` nodes.
-  - **The list** is a table with multiple selection. Archiving the selection is one `BulkEdit`.
+  - **CreateBookmark and EditBookmark** are `form` nodes.
+  - **The list** is a table with multiple selection. Archiving or unarchiving the selection is one `BulkEdit`.
+- **`bookmarks.tags`** lists the tags, with RenameTag and MergeTags as `form` nodes.
+- **`bookmarks.shared`** is the shared feed.
+- **`bookmarks.import`** has ImportBookmarks as a `form` node, and the export.
 
 Each action declares what it changes beside its registration (`BRIDGE_REGISTER_EFFECTS` in
 `include/bookmarks/models/`), and the rows it changes are records registered beside their types
@@ -100,12 +100,8 @@ Actions, in build order:
   signed-token authentication here**, not hand-waved principals: the shipped
   `SigningAuthorizer` + `authenticate()` hook
   (`include/morph/session/session_auth.hpp`, `docs/spec/session/session.md`)
-  are essentially untested at app scale — more precisely than originally
-  framed: `examples/bank/tests/test_remote.cpp`'s `NoCloseAuthorizer`
-  authenticates by trusting `ctx.principal` outright with **no signature
-  verification at all**, and says so in its own comment. **Bookmarks is the
-  first rung to wire real signed-token auth end-to-end**, not merely the
-  first to touch `IAuthorizer`. This rung's server mints and verifies tokens
+  need an application that wires signed-token auth end to end, and
+  bookmarks is it. This rung's server mints and verifies tokens
   with `SigningAuthorizer`'s default `hmacSha256` MAC (not
   `MORPH_REQUIRE_VETTED_HMAC`'s stricter injected-MAC mode — that flag is a
   hardened-deployment concern for a later rung to pick up; this one exercises
@@ -170,10 +166,12 @@ Actions, in build order:
   destructor body at all. Scoping the worker is therefore a change to this
   class's teardown design, not a constructor swap.
 
-  The GUI sees results on a later poll: this rung's DoD includes a **minimal
+  The GUI sees results through server push: `RecordMetadata` declares the
+  records it changes, so a watching client refetches. For a client that asks
+  instead, this rung's DoD includes a **minimal
   `GetChangesSince` poll action** as the ladder's event-polling answer —
-  there is no existing
-  polling/event-sequencing precedent anywhere in the framework to reuse; this
+  the framework has no
+  event-sequencing primitive to reuse; this
   rung builds it from a `ChangesCursor` query (a millisecond timestamp paired
   with a same-instant id tie-break, not a bare `Timestamp` — the fix
   for the boundary case a timestamp-only cursor can silently drop),
@@ -190,7 +188,8 @@ Actions, in build order:
   (`App::relayOutboxOnce`). A crash mid-mutation can therefore never leave the
   store *and* the journal disagreeing about a partially-applied bulk change.
   `examples/concepts/journal_and_outbox.cpp` is the worked pattern this
-  follows, and remains the repo's only other consumer of `OutboxRelay`.
+  follows; lims relays its lab events the same way
+  (`examples/lims/app/src/event_wiring.cpp`).
 
   The **opt-out mechanism is per action, not per instance**: both are
   registered `Loggable::No` (`models/bookmark_model.hpp`,
@@ -318,9 +317,7 @@ resolve in writing:
   `HasManyThrough<T,U>` declares that method — a record type that embeds
   either fails to compile the moment `Update()` is instantiated for it
   (verified directly against Lightweight's vendored
-  `DataMapper.hpp`/`Description.hpp`; independently confirmed by
-  `examples/bank/include/bank/db/account_entity.hpp`'s own doc comment
-  making the identical argument for `HasMany`). So: `BookmarkRecord`/
+  `DataMapper.hpp`/`Description.hpp`). So: `BookmarkRecord`/
   `TagRecord` carry **zero** relation-typed members. The many-to-many is
   still a real junction entity, `BookmarkTagRecord` (`BelongsTo` the
   bookmark, `BelongsTo` the tag, its own surrogate primary key) — but tag
@@ -420,10 +417,10 @@ discover.
   `ValidationError`, never as `TooLarge`. The distinction is only
   observable in-process (a direct call, or `Local`/`LocalSingleThread`
   dispatch through `Bridge`): over `Socket`/remote transport,
-  `RemoteServer` encodes every server-side exception as an opaque
-  `wire::makeErr(exc.what())` string and the client reconstructs a generic
+  `RemoteServer` encodes every server-side exception that is not a
+  `morph::model::ActionRefusal` as an opaque `wire::makeErr(exc.what())` string and the client reconstructs a generic
   `std::runtime_error`, discarding the original type — a framework-wide
-  property of every model's typed errors, not specific to this rung.
+  property of a model's own exception types, not specific to this rung.
   Nothing here imports thousands of bookmarks across many chunks, and no
   test drops a connection mid-sequence.
 - **The transport's own message-size bound is not measured by this rung.**
@@ -444,13 +441,13 @@ discover.
   the first ~20 bookmarks with no way to reach the rest. Pagination is fully
   implemented and tested at the model level — the keyset cursor works — it is
   only the screen that does not use it.
-- **No screen polls for background-job results.** The metadata worker fills a
-  title in some seconds after a bookmark is created, and `GetChangesSince` is
-  the action a client asks for that with; no screen dispatches it, so a
-  fetched title appears on the list's next refetch.
+- **The shipped server fetches no metadata.** It is built with
+  `NullMetadataFetcher`, which finds nothing, so an untitled bookmark stays
+  untitled until a deployment supplies a fetcher. A title one does fetch
+  reaches the open screens through server push; no screen dispatches
+  `GetChangesSince`.
 - **`BulkEdit` is not a form.** Its one required member is
   `std::vector<BookmarkId>`; the screen drives it from the list's own
   multi-selection, where no typing is involved.
-- **No `--seed`.** `LADDER.md` asks every rung for one; this rung's server
-  ships none, deliberately — see `src/server/main.cpp`'s file comment for the
+- **No `--seed`.** This rung's server ships none, deliberately — see `src/server/main.cpp`'s file comment for the
   argument. Demo data is created through the client.

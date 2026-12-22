@@ -62,10 +62,10 @@ The user-code contract is: **you implement Models; morph exposes them.**
     **not** a screen or a client; the transport-shaped half (queue a
     mutation while offline, replay it in order) is the framework's
     `morph::ui::QueueingDispatcher`.
-- Follow [`bank`](bank/README.md)'s established shape: `BRIDGE_REGISTER_*`
+- Follow the established shape: `BRIDGE_REGISTER_*`
   macros in the model header so every call site sees the `ActionTraits`
   specialisation; stateful models keyed with `BRIDGE_KEY_FROM`/
-  `BRIDGE_MODEL_KEY` where the domain has identity (account, customer,
+  `BRIDGE_MODEL_KEY` where the domain has identity (a
   sample); the model instance is a cache with identity — hydrated on first
   use, written through on every mutation, dropped when the instance dies;
   the store stays authoritative.
@@ -78,7 +78,7 @@ The user-code contract is: **you implement Models; morph exposes them.**
   `morph::model::executeChecked`. A rule that must hold atomically with the
   write is judged again inside the write's transaction.
 - Action failures are thrown as the app's typed error set (one
-  `core/errors.hpp`-style header per rung, as bank does) and surface through
+  `core/errors.hpp`-style header per rung) and surface through
   `Completion::onError`; never encode failure as a magic value in a result
   DTO.
 
@@ -119,7 +119,7 @@ not building UIs; we are proving morph can drive them.
   (`examples/lims/design/mockups/`), because the limit it looks for is where the
   declarative UI stops reaching production quality, which a minimal screen
   never meets. Its look is still a ui/1 document with no hand-written QML and
-  no per-screen client code; bookmarks and bank keep minimalism.
+  no per-screen client code; bookmarks keeps minimalism.
 
 ## 3. Type discipline: strong types only
 
@@ -140,12 +140,10 @@ notes, URLs). Everything else is a strong type:
 | Closed sets of states/options | `enum class` **with a `glz::meta`/`glz::enumerate` specialisation** (never a bare integer, never `bool` — a two-state flag is a two-enumerator `enum class`, per the readability rule that call sites must not read `f(true)`). The `glz::meta` is not optional decoration: `morph::forms::schemaJson<A>()` refuses to compile without one on any `enum class` member it reaches — glaze cannot describe the closed set otherwise, and a renderer would draw a checkbox for it instead of a combo box. |
 | Optional fields | empty-capable state (`hasValue()` / empty `Quantity`) or the action's `optionalFields` opt-out — not `std::optional<Quantity>`, which silently loses schema annotations (see the round-5 review finding in [`LADDER.md`](LADDER.md)) |
 | Line items / sub-objects | nested aggregates of the same palette |
-| Protocol scalars — pagination cursors, event ids / epoch tokens, op-ids / idempotency keys, base versions, job ids, capability & confirmation tokens | A named opaque newtype per role (e.g. `struct EventId`, `struct Cursor`), `hasValue()`-capable, serialising as its underlying scalar — **never** a bare `int64_t` and never a loose `std::string`. If morph offers no cheap `Tagged<T, "Name">` helper that joins glaze and the forms palette, that is a **day-one finding filed once**, not eight hand-rolled wrapper sets (round-7 T2). |
+| Protocol scalars — pagination cursors, event ids / epoch tokens, op-ids / idempotency keys, base versions, job ids, capability & confirmation tokens | A named opaque newtype per role (e.g. `struct EventId`, `struct Cursor`), `hasValue()`-capable, serialising as its underlying scalar — **never** a bare `int64_t` and never a loose `std::string`. `morph::util::Tagged<T, "Name">` (`include/morph/util/tagged.hpp`) is the helper for it; its `hasValue()` is always true, so a scalar that can be empty is a hand-written newtype. |
 
 **Forbidden in any DTO field: `int`, `int64_t`, `double`, `float`, `bool`,
-raw enums.** Bank (rung 2) does not follow this rule yet — its DTOs carry
-integer minor units, integer ids and enums as integers, and its README
-records that as a known gap rather than a precedent. The ladder exists to stress the exact-value and schema machinery, and every
+raw enums.** The ladder exists to stress the exact-value and schema machinery, and every
 bare `int` in a DTO is a missed stress test. Where a strong type doesn't
 fit the palette, that is a finding, not a license for `int64_t`.
 
@@ -166,13 +164,12 @@ truth.
 ## 4. Persistence: Lightweight, exclusively
 
 All persistence goes through the
-[Lightweight](https://github.com/LASTRADA-Software/Lightweight) ORM, the
-same way [`bank`](bank/README.md) does. **No rung implements any database
+[Lightweight](https://github.com/LASTRADA-Software/Lightweight) ORM. **No rung implements any database
 code itself.**
 
 - **Entities** are Lightweight `Field<>`-wrapped records in
   `include/<rung>/db/*_entity.hpp` (or, in a rung built from modules, `<module>/include/<rung>/<module>/db/*_entity.hpp`), kept strictly separate from the wire
-  DTOs; the model maps DTO ⇄ entity (bank's two-type-layer architecture).
+  DTOs; the model maps DTO ⇄ entity.
 - **Access** is through `Lightweight::DataMapper`: a model holds no
   connection of its own — each `execute()` acquires one from
   `Lightweight::GlobalDataMapperPool()` for its own duration and returns it
@@ -182,23 +179,25 @@ code itself.**
   overlap, and each acquisition is entirely self-contained within one call.
   The database is an on-disk SQLite file, never `:memory:` (private per
   connection).
-- **Schema** is owned by `LIGHTWEIGHT_SQL_MIGRATION` definitions (bank's
-  `src/db/schema.cpp` pattern). Migrations are the *only* DDL mechanism —
+- **Schema** is owned by `LIGHTWEIGHT_SQL_MIGRATION` definitions (in
+  the rung's `src/db/`). Migrations are the *only* DDL mechanism —
   no `PRAGMA user_version` scheme, no hand-run SQL scripts.
 - **Relations** use `BelongsTo`/`HasMany` with declared foreign-key
-  constraints, and ownership authorization is expressed *through the
-  relation* (bank's `loadOwned` pattern), not by string-building WHERE
-  clauses.
-- **Transactions**: cross-row atomicity uses `SqlTransaction`; the
-  cross-*instance* caveat and row-version re-hydration pattern are
-  documented in bank's README ("The honest edge") and apply unchanged.
+  constraints, and ownership authorization is expressed through
+  Lightweight's query builder on the owner's column or relation, not by
+  string-building WHERE clauses.
+- **Transactions**: cross-row atomicity uses `SqlTransaction`; morph
+  has none that spans model instances. An action that writes rows another
+  instance caches lands behind that cache's back, so a model that caches rows
+  compares a row version and re-reads when it is stale; a model that re-reads
+  the store on every call, as lims' do, has no such cache to go stale.
 - **Forbidden**: direct `sqlite3_*` calls; hand-written SQL strings outside
   Lightweight's facilities; custom connection pools, caches, retry
   wrappers, or ORM-lookalike helper layers. If Lightweight cannot express
-  something a rung needs (a query shape, a constraint, a quirk like bank's
-  documented `HasMany` ordinal-index and `Update`/`Query<T>` limitations),
+  something a rung needs (a query shape, a constraint, a quirk such as
+  `Update` not compiling for a record that embeds a `HasMany`),
   **record it as a finding and work within Lightweight's own documented
-  idioms** (e.g. bank's relation-free projection rows).
+  idioms** (e.g. projection rows without the relation).
 - **The sanctioned escape tier (round-7 T1)**: where `DataMapper` cannot
   express a *required mechanism*, the rung may use **Lightweight's own
   raw-query facility, invoked from inside the model, with a mandatory
@@ -213,9 +212,6 @@ code itself.**
 - **WASM**: Lightweight (ODBC) cannot run in the browser, and no
   browser-side substitute store may be written. The ladder's WASM clients
   are **remote clients** — persistence lives server-side, behind the model.
-  Bank's in-memory WASM store (`bank_memory_lib`), which serves the GitHub
-  Pages demo with no server at all, is the one exception, and its README
-  says so.
 - The framework's own durable stores are unaffected by this rule: morph's
   `SqliteOfflineQueue`, journal logs, etc. are library code under test, not
   app database layer.
@@ -224,7 +220,7 @@ code itself.**
 
 - **Every model is 100% unit tested** — line and branch coverage of
   `src/models/` + `include/<rung>/models/` (per module in a rung built from modules) at 100%. This is a target, not a
-  gate: each rung has a `codecov.yml` component
+  gate: each rung (each measured module, for lims) has a `codecov.yml` component
   (`component_management.individual_components`) naming its paths, and every
   component is `informational: true`, so a shortfall is recorded in the rung's
   README rather than failing a build. The component reads the

@@ -1,6 +1,6 @@
 # The application ladder
 
-Three stateful applications of clearly different size, each anchored to an
+Two stateful applications of clearly different size, each anchored to an
 existing open source project, built to stress-test morph and find the
 framework's limits. Persistence is SQLite through the Lightweight ORM
 throughout; every client is the generic one in [`client`](client), drawing the
@@ -17,23 +17,18 @@ missing a seam.
 | # | App | Size | Anchor project(s) | What it is there to stress |
 |---|-----|------|-------------------|----------------------------|
 | 1 | [`bookmarks`](bookmarks) | small | [linkding](https://github.com/sissbruecker/linkding) | The shortest complete path through models, persistence, screens and a client: multi-entity CRUD, bulk actions, signed-token sessions and authorization, a background job, a changes-since poll |
-| 2 | [`bank`](bank) | medium | — | A real domain: many models and actions, sign-in, money, keyed stateful models, the offline queue and `SyncWorker`, and the WebAssembly client |
-| 3 | [`lims`](lims) | large | [SENAITE](https://github.com/senaite/senaite.core), [InvenTree](https://github.com/inventree/InvenTree), [ODK Central](https://github.com/getodk/central) | Many screens across modules: unit algebra, versioned schema-driven forms, shared instances, offline capture with conflict detection, role-gated transitions, the journal as an audit trail |
+| 2 | [`lims`](lims) | large | [SENAITE](https://github.com/senaite/senaite.core), [InvenTree](https://github.com/inventree/InvenTree), [ODK Central](https://github.com/getodk/central) | Many screens across modules: unit algebra, versioned schema-driven forms, shared instances, offline capture with conflict detection, role-gated transitions, the journal as an audit trail |
 
 The sizes differ on purpose. A small application keeps the simple path honest;
-a medium one exercises a real domain; a large one is where navigation,
+a large one is where navigation,
 permissions and many screens across modules are tested. **lims is the rung that
 grows**: new screens, modules and models are added there, so the ladder always
 has one application whose size is what a real client faces. A new framework
 capability that needs an application to prove it lands in lims unless it is
-specifically about the small path (bookmarks) or bank's domain.
+specifically about the small path (bookmarks).
 
 [`rungs.txt`](rungs.txt) is the single authority for the rung list and its
-order. bookmarks and lims are built by `morph_add_rung()` (lims from modules, one library each); bank keeps its own
-`CMakeLists.txt`, because it builds variants a rung does not (the in-memory
-model library for WebAssembly, the command-line client), and is added by the
-same rung loop. [`bank/README.md`](bank/README.md) says which conventions it
-does not yet follow.
+order. Both are built by `morph_add_rung()`, lims from modules, one library each.
 
 Each rung's folder has a README describing what it implements, the reference
 implementations it studies, the design questions it resolved and the gaps it
@@ -51,7 +46,7 @@ ships with. Two binding companion documents:
 
 **Audience.** The primary audience of every rung is morph's own regression
 suite. No rung is a showcase: [`IMPLEMENTATION.md`](IMPLEMENTATION.md) rule 2's
-zero-styling rule applies to bookmarks and bank; lims is held to its mockups
+zero-styling rule applies to bookmarks; lims is held to its mockups
 instead, for the reason rule 2 gives.
 
 **Design questions are answered in writing.** Each rung README names the
@@ -80,24 +75,22 @@ rung. These live in the library's own suite and stay there:
 ## Cross-cutting stress map
 
 - **Sessions / authorization** — bookmarks (signed tokens, instance and row
-  ownership), bank (sign-in, per-owner checks), lims (role-gated transitions,
+  ownership), lims (role-gated transitions,
   refusal of an empty principal)
-- **Shared, keyed instances and per-model strands** — bank (`AccountModel`,
-  `CustomerModel`), lims (`SampleModel`, attached by bench and office clients)
+- **Shared, keyed instances and per-model strands** — lims (`SampleModel`, attached by bench and office clients)
 - **Journal / audit** — bookmarks (outbox-managed bulk actions), lims (the
   audit trail reconstructed from the journal alone)
-- **Offline queue + replay** — bank (`InMemoryOfflineQueue` and `SyncWorker`,
-  and a Lightweight-backed queue against the conformance suite), lims (field
+- **Offline queue + replay** — lims (field
   capture with base versions and conflict detection)
 - **Exactly-once** — bookmarks (import op-ids through
   `morph::offline::IReplayLedger`), lims (at-most-once replay in a durable
   table)
 - **Forms + exact values / units** — lims (unit algebra, detection limits,
-  versioned analyses, cross-field rules); bookmarks and bank exercise the
+  versioned analyses, cross-field rules); bookmarks exercises the
   ordinary path
 - **Background jobs and polling** — bookmarks (the metadata-fetch worker as an
   internal client, `GetChangesSince`)
-- **Remote transport and its limits** — all three, through the rig's `Socket`
+- **Remote transport and its limits** — both, through the rig's `Socket`
   mode and the scenario corpora under `scripts/scenario/scenarios/`
 
 ## Recurring framework questions
@@ -111,8 +104,9 @@ Each is answered once, at the rung named, and reused afterwards:
    socket client reaches, under a service principal with its own signed
    token, so its calls are authorized and journaled like a user's.
    Bookmarks' README records the design.
-2. **Event polling** (bookmarks) — a changes-since action substitutes for
-   server push. Its cursor pairs a timestamp with a same-instant id
+2. **Event polling** (bookmarks) — a changes-since action tells a client which
+   rows changed since it last asked; server push says only that a record
+   changed. Its cursor pairs a timestamp with a same-instant id
    tie-break, because a timestamp alone drops a write landing in the same
    millisecond. Every client wait is bounded by
    `Bridge::setExecuteDeadline`, and a rate-limited frame is answered, not
@@ -163,21 +157,25 @@ undo, indexed reads) is proposed as a finding rather than assumed.
 
 ## Known limits the ladder is designed to hit
 
-- **No server-initiated push.** Mitigated by the event-polling pattern.
-  Sub-second collaborative editing (operational-transform class) is out of
-  scope for the whole ladder: it is the one workload that genuinely needs
-  push.
-- **`Completion<T>` is not composable.** Long-running operations need a
-  submit → job id → poll idiom; nested execute-and-wait orchestration can
-  deadlock the worker pool.
+- **Server push names what changed, not the change.** The server sends
+  `changes` events for the records an action declares
+  ([`docs/KEEPING-SCREENS-CURRENT.md`](../docs/KEEPING-SCREENS-CURRENT.md)),
+  and a watching client refetches. Sub-second collaborative editing
+  (operational-transform class) is out of scope for the whole ladder: it is
+  the one workload that needs the edits themselves pushed.
+- **`Completion<T>` has no combinators.** `.then` does not chain into another
+  `Completion`; a coroutine composes calls by awaiting them
+  ([`docs/spec/core/coroutines.md`](../docs/spec/core/coroutines.md)).
+  Blocking a worker on a nested execute can still deadlock the worker pool,
+  and long-running operations need a submit → job id → poll idiom.
 - **Compiled C++ action types vs. runtime-defined entities.** How far served
   JSON-Schema forms stretch without runtime type creation is measured by the
   extension-bag spike above and by lims' versioned analyses.
 - **Authorization is per execute, attachments are ownerless.** Revoking a
   principal does not detach it from shared instances unless the authorizer
-  distinguishes them, and a token expiring between authorize and authenticate
-  dispatches with an **empty principal**, which a regulatory model (lims) must
-  refuse.
+  distinguishes them, and a call the authorizer allows without vouching for the
+  caller dispatches with an **empty principal**, which a regulatory model (lims)
+  must refuse.
 - **WASM is not desktop.** The WebAssembly client is single-threaded:
-  `NetworkMonitor` (a probe thread) and `SqliteOfflineQueue` (the filesystem)
-  do not run in the browser, so offline capture is desktop-first.
+  `SqliteOfflineQueue` needs a filesystem the browser does not have, so offline
+  capture is desktop-first.

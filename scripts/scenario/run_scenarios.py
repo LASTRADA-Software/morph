@@ -20,7 +20,7 @@ Standard library only: no build step, no dependencies, no `pip install`.
 
     python3 scripts/scenario/run_scenarios.py                  # every rung
     python3 scripts/scenario/run_scenarios.py --rung bookmarks
-    python3 scripts/scenario/run_scenarios.py --rung bank --twice --mutate
+    python3 scripts/scenario/run_scenarios.py --rung bookmarks --twice --mutate
 """
 
 from __future__ import annotations
@@ -138,12 +138,6 @@ RUNGS: dict[str, RungSpec] = {
         db_var="BOOKMARKS_DB",
         token_secret_var="BOOKMARKS_TOKEN_SECRET",
     ),
-    # No `token_secret_var`: bank's AuthModel mints no bearer token. It verifies
-    # a password and returns the principal for the *client* to install, so a
-    # bank scenario signs in with `session principal=...` and no token, and the
-    # server vouches for that claim (see BankDemoAuthorizer in bank's server
-    # main.cpp).
-    "bank": RungSpec(binary="ladder_bank_server", port_var="BANK_PORT", db_var="BANK_DB"),
 }
 
 

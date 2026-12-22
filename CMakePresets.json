@@ -116,7 +116,6 @@
       "cacheVariables": {
         "MORPH_BUILD_TESTS": "ON",
         "MORPH_BUILD_EXAMPLES": "ON",
-        "MORPH_BUILD_BANK_EXAMPLE": "ON",
         "MORPH_BUILD_HMAC_EXAMPLES": "ON",
         "MORPH_BUILD_HMAC_EXAMPLE_LIBSODIUM": "OFF",
         "MORPH_BUILD_QT": "ON",
@@ -186,7 +185,6 @@
       "cacheVariables": {
         "MORPH_BUILD_TESTS": "ON",
         "MORPH_BUILD_EXAMPLES": "ON",
-        "MORPH_BUILD_BANK_EXAMPLE": "ON",
         "MORPH_BUILD_HMAC_EXAMPLES": "ON",
         "MORPH_BUILD_QT": "ON",
         "MORPH_BUILD_QT_QUICK": "ON",

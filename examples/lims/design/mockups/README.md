@@ -5,11 +5,12 @@ The visual target for lims's GUI: the application shell and one mockup per scree
 not what ui/1 says today; each screen is later compared with its ui/1 rendering by side-by-side grabs, and each gap
 listed below is a candidate vocabulary or frontend change in morph.
 
-Each `.dc.html` file is self-contained HTML in the format of `examples/lims_gallery/design/mockups`: styles inline,
+Each `.dc.html` file is self-contained HTML: styles inline,
 one row per layout, an expanded window (1215 × n px, desktop) beside a compact one (390 px, phone), and further rows
 for the states that matter. The `support.js` the format references is not needed to view a file; open it in a
-browser. The lab screens (14–18) put the gallery's designs 05, 02/10, 08, 09 with the e-signature, and 04 into the
-shell, keyed by sample rather than worksheet, since lims has no worksheets.
+browser. The lab screens (14–18) put the designs 05, 02/10, 08, 09 with the e-signature, and 04 of
+[`stub/`](stub) into the shell, keyed by sample rather than worksheet, since lims has no worksheets. `stub/` holds the
+mockups of the screens that run on sample data (`screens/stub/`).
 
 ## Scenario
 
@@ -87,11 +88,8 @@ an exception text, an enum name or a raw id.
 Named against the closest existing concept (`docs/spec/ui/`). Unverified against an implementation: these are the
 parts to try first.
 
-- **Shell.** The Navigator lists every group open; the design wants module groups that collapse to one row with a
-  count of the module's work, and a company and site switcher above them whose choice scopes every query. The global
-  search is one field over all modules with grouped, typed results in a dropdown; `headTool` search is per screen and
-  has no results surface. The approvals entry is a button with a count in the top bar, not a navigator entry. The
-  principal in the head (`principalPlacement: head`) is text, not a menu holding roles and locale. A page head in the
+- **Shell.** The module groups with counts, the scope switcher, the global search with its results panel, the
+  approvals button and the principal menu are declared shell parts (`docs/spec/ui/shell_parts.md`). A page head in the
   page with a separate global top bar is the reverse of the ShellFrame, which draws the screen's title in its top bar.
 - **Home.** KPI tiles (label, large value, tone, sub-line) have no node; each tile has its own loading and error state
   (`boundary` per tile may serve). The chart is a bar chart; `chart` draws line series.
@@ -103,7 +101,7 @@ parts to try first.
 - **Sample list, audit, stock.** A table cell holding two lines (id and subtitle, or several badges); tinted rows by
   a condition; a selection bar showing a count with "select all 1,284" beyond the page; filter chips that remove a
   filter; a facet column with counts.
-- **Sample detail.** `steps` with a second muted line per step (time and person); a page that composes records from
+- **Sample detail.** A page that composes records from
   lab, inventory and billing; a refusal banner naming the principal who holds a reservation.
 - **Result entry.** Editable numeric cells inside a grouped table; Enter moving to the next cell; a value-or-qualifier
   cell (`< LOD`); a dialog opened by a cell's change, which can undo it.
@@ -115,8 +113,8 @@ parts to try first.
 - **Invoice editor.** A multi-model screen: header form, lines grouped by analysis and expandable to their samples,
   totals and approval route from billing, the lease from the server; the whole page turning read-only while another
   principal holds it; a field error and a banner from one refused action.
-- **Print view.** A fixed-size A4 page laid out as a document (letterhead, address window, footer pinned to the page
-  bottom), in a locale other than the user's, scaled to the width when compact. Nothing in ui/1 lays out a page.
+- **Print view.** The fixed-size A4 page with its pinned regions, in a locale other than the user's, is `page`,
+  `pageRegion` and `localeScope` (`docs/spec/ui/document_page.md`); rendering it to a file or a printer is not there.
 - **Billing runs.** Live progress of a server job with a resume note; a nested per-client table under the selected
   run.
 - **Ledger.** Tables with two currency column pairs and a totals row; credit balances with a suffix; tree-grouped

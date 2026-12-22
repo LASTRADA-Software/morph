@@ -227,7 +227,7 @@ for _rung in "${RUNG_TEST_EXES[@]}"; do
         fi
     done
     # A rung built from modules (morph_add_rung's MODULES) keeps each module's include/ and src/ in
-    # examples/<rung>/<module>/. Other subdirectories holding an include/ (bank's memory/) are not modules.
+    # examples/<rung>/<module>/. Other subdirectories holding an include/ are not modules.
     _modules=()
     if [ -f "examples/${_rung}/CMakeLists.txt" ]; then
         read -r -a _modules < <(sed -n 's/^[[:space:]]*MODULES[[:space:]]\{1,\}\(.*[^[:space:])]\)[[:space:])]*$/\1/p' \

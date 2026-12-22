@@ -135,7 +135,7 @@ target_link_libraries(morph_ladder_testkit PUBLIC
 )
 target_compile_features(morph_ladder_testkit PUBLIC cxx_std_23)
 set_target_properties(morph_ladder_testkit PROPERTIES AUTOMOC ON)
-# Lightweight's headers are not -Werror clean (same caveat as bank/CMakeLists.txt) —
+# Lightweight's headers are not -Werror clean —
 # do not apply_warnings() here.
 if(AF_COVERAGE)
     apply_coverage(morph_ladder_testkit)

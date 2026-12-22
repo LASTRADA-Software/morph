@@ -4,9 +4,8 @@ name: WASM Bench
 # (docs/spec/benchmarks.md, "WebAssembly"): the table engine's cases under Node, the Qt Quick pages of
 # tests/qt_quick/wasm in headless Chromium, and the size of every .wasm module and of libmorph.a.
 #
-# A separate workflow from wasm-demo.yml, which deploys to GitHub Pages and so holds `contents: write` and
-# rebuilds on every change to the demo's sources. This one reads only, and is triggered by the benchmark sources,
-# the harness and the scripts, none of which the demo cares about. It repeats the demo's Qt and emsdk setup, the
+# A separate workflow from wasm-client.yml, which rebuilds on every change to the client's sources. This one is triggered by the benchmark
+# sources, the harness and the scripts, none of which the client cares about. It repeats that workflow's Qt and emsdk setup, the
 # same versions, because a workflow cannot reuse another's steps.
 #
 # Wall time never fails the job. It fails when a page or the Node run produces no record at all.

@@ -4,9 +4,7 @@
 #include <string>
 
 /// @file
-/// Process-wide database lifecycle for the lims rung (rung 3), mirroring
-/// bank::db's exact three-function split (examples/bank/include/bank/db/
-/// database.hpp) — Lightweight resolves its connection from a
+/// Process-wide database lifecycle for the lims rung — Lightweight resolves its connection from a
 /// process-global default, and each model opens its own `DataMapper`
 /// against it. Production bootstrap only: this rung's own tests never
 /// call `setup()` (or `configure()`/`applyMigrations()` individually) --

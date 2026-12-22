@@ -49,8 +49,7 @@ namespace detail {
 /// Qt event loop turns, which `pumpUntil`'s `processEvents()` loop already
 /// does. This makes `LocalSingleThread` mode drain through the testkit's
 /// existing pumping discipline instead of requiring a caller to manually call
-/// `MainThreadExecutor::runFor()` the way bank's test harness does today
-/// (`bank_test_support.hpp`'s `await()`/`waitUntil()`). It is also the closer
+/// `MainThreadExecutor::runFor()`. It is also the closer
 /// analogue to real WASM: under Emscripten the browser's own event loop drives
 /// posted work, not a manually-polled loop.
 class QtDrivenMainThreadExecutor : public ::morph::exec::IExecutor {
@@ -159,7 +158,7 @@ enum class Mode {
     /// "client" — morph's in-process multi-handler semantics.
     Local,
     /// `LocalBackend` running models on the GUI executor itself: the WASM
-    /// constraint-parity mode (single-threaded, matches bank's
+    /// constraint-parity mode (single-threaded, matches the browser client's
     /// `__EMSCRIPTEN__` wiring).
     LocalSingleThread,
     /// `ThreadPoolExecutor{2-4}` -> `RemoteServer` -> `QtWebSocketServer` on

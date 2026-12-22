@@ -30,5 +30,4 @@
 # whose staleness must fail loudly, because everything else derives from it.
 
 bookmarks
-bank
 lims

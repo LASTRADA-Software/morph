@@ -5,9 +5,7 @@ tested headless and in **both deployment modes** — in-process (`LocalBackend`
 in one process) and client/server (`QtWebSocketBackend` against a
 `RemoteServer`), including **N clients against one server** for stress tests.
 This document is the binding convention; rung READMEs reference it instead of
-restating it. Bank's model suites do not use the dual-mode rig yet — their
-remote coverage is `SimulatedRemoteBackend` plus a scenario corpus — and
-[`bank/README.md`](bank/README.md) records that as a known gap.
+restating it.
 
 A screen is deliberately contentless — it names models, queries and mutations
 and decides nothing ([`IMPLEMENTATION.md`](IMPLEMENTATION.md) rule 2) — so the
@@ -52,10 +50,10 @@ limit without standing up a second server beside the rig's own.
   `Bridge{LocalBackend}`; N "clients" are N handler sets over the shared
   bridge (morph's in-process multi-handler semantics).
 - **`LocalSingleThread`** — `LocalBackend` running models on the GUI
-  executor itself: the **WASM constraint-parity mode** (exactly bank's
-  `__EMSCRIPTEN__` wiring). Catches models that block the UI thread and
+  executor itself: the **WASM constraint-parity mode** (what a
+  browser build has). Catches models that block the UI thread and
   single-thread re-entrancy bugs in every ordinary test run.
-- **`Socket`** — `ThreadPoolExecutor{2–4}` → `RemoteServer` (authorizer
+- **`Socket`** — `ThreadPoolExecutor{4}` → `RemoteServer` (authorizer
   injectable) → `QtWebSocketServer{*server, 0}` (ephemeral port via
   `.port()`) → per client: `QtWebSocketBackend` + `waitForConnected()` +
   its **own `Bridge`**. All clients on the one Qt main thread — proven at
@@ -63,8 +61,9 @@ limit without standing up a second server beside the rig's own.
 
 Caveats the fixture encodes: only `Socket` mode exercises the server-side
 shared-instance directory and connection scopes — tests asserting directory
-behavior are tagged `[socket-only]`; N-threads-hosting-backends is not
-possible today (`QtExecutor` posts to `QCoreApplication::instance()` only);
+behavior are tagged `[socket-only]`; the rig hosts every client on the one
+Qt main thread, although a `QtExecutor` can be given another thread's
+`QObject` as its context;
 true process separation reuses the QProcess pattern
 (`tests/qt/qt_test_client_main.cpp`) via `process_pool.hpp`.
 
@@ -158,12 +157,13 @@ directly.
 
 ## Multi-client stress harness
 
-Testkit components, all under `examples/common/testkit/` and each covered by
-its own test in `ladder_common_tests`. A rung uses the ones its features need;
-today bookmarks, bank and lims use the database fixtures, the rig and the
+Testkit components, all under `examples/common/testkit/` and, except
+`process_pool.hpp` and `journey.hpp`, each covered by its own test in
+`ladder_common_tests`. A rung uses the ones its features need;
+today bookmarks and lims use the database fixtures, the rig and the
 screen harness, and no rung carries a multi-client stress, convergence,
-process-pool or offline-rig suite — those harnesses are kept working by their
-own tests until a rung needs them again.
+process-pool or offline-rig suite — those harnesses, `process_pool.hpp` apart,
+are kept working by their own tests until a rung needs them.
 
 - `db_fault_fixture.hpp` — holds a real `Lightweight::SqlScopedLock` on a
   second, independent `SqlConnection` to the shared test database, producing
@@ -201,7 +201,7 @@ own tests until a rung needs them again.
   (`morph_ladder_test.db` in the binary's working directory, or
   `ODBC_CONNECTION_STRING` if set), reset between test cases by dropping every
   table and re-applying the registered migrations. This mirrors Lightweight's
-  own `SqlTestFixture` and bank's `ensureDatabase()`; a `DataMapper` needs a
+  own `SqlTestFixture`; a `DataMapper` needs a
   real connection, so a per-fixture temp file would buy isolation at the cost
   of re-opening and re-migrating a database per test case. Isolation across
   *binaries* comes from ctest's per-target working directory; isolation within
@@ -224,8 +224,9 @@ own tests until a rung needs them again.
   summing to zero, counts matching an event log).
 - **N = 4–8 in-process clients** is the meaningful range (beyond ~8 sockets
   on one pumped thread you add queueing latency, not new interleavings);
-  scale via `MORPH_LADDER_CLIENTS` / `MORPH_LADDER_ACTIONS` env vars
-  (soak-suite convention) — same CI run, no separate schedule. A stress case
+  a multi-client suite scales via `MORPH_LADDER_CLIENTS` /
+  `MORPH_LADDER_ACTIONS` env vars (soak-suite convention), which nothing reads
+  while no rung has such a suite. A stress case
   meant for ThreadSanitizer drives **a bare `morph::bridge::Bridge`/
   `morph::backend::LocalBackend` on a real `ThreadPoolExecutor`, never
   `BackendRig`**: `BackendRig`'s `Mode::Local` always builds a real
@@ -254,8 +255,8 @@ Per-rung test naming: `test_model_<entity>.cpp` (full mode matrix),
 
 ## The fault-injection wire proxy (and the strand interleaver)
 
-The single highest-yield harness the ladder needs and the repo lacks: an
-in-process WebSocket proxy between `QtWebSocketBackend` and
+The single highest-yield harness of the testkit
+(`examples/common/testkit/fault_proxy.hpp`): an in-process WebSocket proxy between `QtWebSocketBackend` and
 `QtWebSocketServer` with scriptable rules — *drop exactly the reply frame of
 call k*, delay, duplicate, kill mid-replay. Exactly-once tests, dead-letter
 tests and reconnect-mid-replay tests are demos, not CI tests, without it:
@@ -264,8 +265,8 @@ boolean, not a socket. A "duplicate create on retry" test uses true
 reply-frame loss through the proxy rather than approximating it by executing
 twice.
 
-Companion harness from adversarial review: a **deterministic-schedule
-strand interleaver** — without it, strand-ordering bugs (two concurrent
+Companion harness: a **deterministic-schedule strand interleaver**
+(`strand_interleaver.hpp`) — without it, strand-ordering bugs (two concurrent
 moves reordering one list, say) remain probabilistic stress runs rather than
 reproducible interleavings.
 
@@ -313,7 +314,7 @@ different wording.
 Journeys live in `examples/<rung>/tests/journeys/` and carry a `journey`
 ctest label (from the test name's `Journey: ` prefix), so they can be
 selected with `ctest -L journey` or excluded the way `stress` is. No current
-rung carries one; `journey.hpp` is covered by its own tests.
+rung carries one, and `journey.hpp` has no test of its own.
 
 ## Scenario files against a running server
 
@@ -356,11 +357,10 @@ in-process, and this runs no server lifecycle of its own — see
 
 1. **`LocalSingleThread` mode natively** — the same models, WASM-shaped
    wiring, every test run.
-2. **Compile gate** — `.github/workflows/wasm-demo.yml` builds the generic
-   client for wasm32-emscripten, single-threaded Qt, and publishes it with
-   bank in local mode. Under Emscripten the only rung code built is bank's
-   in-memory model library (`bank_memory_lib`) for that demo; every other
-   rung's screens reach a browser served by its server, not compiled into the
+2. **Compile gate** — `.github/workflows/wasm-client.yml` builds the generic
+   client for wasm32-emscripten, single-threaded Qt, with the galleries in
+   local mode, and runs a file-transfer test on it in a headless browser. No
+   rung code is built under Emscripten; a rung's screens reach a browser served by its server, not compiled into the
    page.
 
 Open framework facts every WASM client must respect (verified):
@@ -382,10 +382,7 @@ Open framework facts every WASM client must respect (verified):
 
 - One `examples/CMakeLists.txt`; one `MORPH_BUILD_LADDER` bool plus a
   `MORPH_LADDER_RUNGS` cache list (`"all"` or `"bookmarks;lims"`) — no
-  per-rung booleans. `MORPH_BUILD_BANK_EXAMPLE` also selects bank: with the
-  ladder on, the rung loop adds bank when either asks for it, and the root
-  `CMakeLists.txt` adds bank itself only when the ladder is off (the
-  WebAssembly demo build), so bank is added exactly once.
+  per-rung booleans.
 - **The rung names live in `examples/rungs.txt`, and nowhere else.** A
   hand-copied list drifts in every copy that is not load-bearing: a
   `ladder-tests` path filter that stops short of a rung makes a change
@@ -401,8 +398,7 @@ Open framework facts every WASM client must respect (verified):
   - `examples/CMakeLists.txt` reads it, and **refuses to configure** if any
     `examples/<dir>/CMakeLists.txt` calls `morph_add_rung(NAME <x>)` for an
     `<x>` the file does not list. This is what makes the authority
-    load-bearing: a rung cannot exist unlisted. (Bank is listed and does not
-    call `morph_add_rung`, which the file allows.)
+    load-bearing: a rung cannot exist unlisted.
   - `scripts/ladder_rungs.sh` is the shared reader. `list` prints the rung
     names; `ci-path-regex` prints the whole changed-paths regex, rungs plus
     the non-rung paths that must also trigger the ladder. `ladder-tests`
@@ -426,9 +422,9 @@ Open framework facts every WASM client must respect (verified):
   subtracts it for the same reason, and `examples/common/testkit/` carries
   the same file. There is deliberately **no** `examples/.clang-tidy`: one file
   there would cover every rung's `src/`, `include/` and `screens/` as well,
-  where a hand-written `a < b < c` is a real defect, and a gate fails if one
-  appears. It also fails if any `.cpp` in one of those directories is not a
-  Catch2 translation unit: clang-tidy resolves configuration from the TU's
+  where a hand-written `a < b < c` is a real defect. Every `.cpp` in one of
+  those directories is a Catch2 translation unit, a rule no gate checks:
+  clang-tidy resolves configuration from the TU's
   path, so a library source living beside the tests would get a suppression
   argued as Catch2 idiom without being Catch2 at all. `morph_ladder_testkit`'s
   own TUs are in `examples/common/testkit_src/` rather than beside their
@@ -460,10 +456,6 @@ Open framework facts every WASM client must respect (verified):
   and `ladder_<rung>_lib` links them all (a module with sources
   whole-archive, one without sources plain)
   (`cmake/morph_add_rung.cmake` states the rules); lims is built that way.
-  Bank builds the same names by hand in its own `CMakeLists.txt`
-  (`ladder_bank_server`, `ladder_bank_tests` with the `bank.` prefix and the
-  `ladder-bank` label), without `apply_warnings()`: its targets pull the ORM's
-  headers in through its model headers, and those are not `-Werror` clean.
   Sanitizers are opt-in per `AF_SANITIZER` (set by the
   `clang-asan`/`clang-tsan`/`clang-ubsan` presets), applied with the same
   `if(DEFINED AF_SANITIZER) apply_sanitizers(<target> ${AF_SANITIZER})
@@ -483,8 +475,8 @@ Open framework facts every WASM client must respect (verified):
   (`ladder-sanitizers`, in `nightly-slow-checks.yml`) configures
   `--preset clang-asan` with
   `-DMORPH_BUILD_QT=ON -DMORPH_BUILD_LADDER=ON -DMORPH_LADDER_RUNGS=all`
-  and runs `ctest -L ladder -LE stress`, so every rung's tests, bank's
-  included, run under both sanitizers. One preset covers both:
+  and runs `ctest -L ladder -LE stress`, so every rung's tests
+  run under both sanitizers. One preset covers both:
   `apply_sanitizers(<target> asan)` compiles with
   `-fsanitize=address,undefined` (`cmake/compiler_options.cmake`), so a
   separate ubsan leg for the ladder would re-run a strict subset. It runs
@@ -513,33 +505,33 @@ Open framework facts every WASM client must respect (verified):
 - **Coverage wiring.** The `clang-coverage` CI leg builds the full ladder
   (`-DMORPH_BUILD_QT=ON -DMORPH_BUILD_LADDER=ON -DMORPH_LADDER_RUNGS=all`)
   and runs its `ctest` with `QT_QPA_PLATFORM=offscreen`, since the runner has
-  no display. Every ladder CMake target (`morph_ladder_testkit`, each rung's
-  own targets, and bank's `bank_lib`, `bank_cli`, `ladder_bank_server`,
-  `ladder_bank_tests` and screens) wraps its definition in
+  no display. Every ladder CMake target (`morph_ladder_testkit`, and each rung's
+  own targets), except a rung's render smoke, wraps its definition in
   `if(AF_COVERAGE) apply_coverage(<target>) endif()`, the same guard
   `include/morph`'s own targets use; the instrumentation is a link option
   too, so every executable that links an instrumented library needs it.
   `scripts/coverage.sh` merges multiple instrumented binaries into one report
-  via llvm-cov's `-object` flag: an `OBJECT_ARGS` array populated from `coverage_objects.txt` (the library's
-  `morph_*_tests` unit suites) plus every other test binary that exists in the build
-  (`ladder_common_tests` and each `ladder_<rung>_tests`, each guarded by
-  `if [ -x "$BINARY" ]` so the script
-  keeps working for a configure that did not build that rung), and adds
-  `examples/common` and each rung's `include`, `src` and `screens` to the
-  positional source-path filter alongside `include/morph`. AUTOMOC's
+  via llvm-cov's `-object` flag: an `OBJECT_ARGS` array populated from `coverage_objects.txt`, which CMake writes
+  and which names every instrumented test binary of the build
+  (the library's suites, `ladder_common_tests` and each `ladder_<rung>_tests`). It adds
+  `examples/common` and, for each rung whose test binary is in that file, the rung's
+  `include`, `src` and `screens` (and each module's `include` and `src`) to the
+  positional source-path filter alongside `include/morph`, `src/ui`, `src/table` and `src/forms`. AUTOMOC's
   generated `mocs_compilation.cpp` lives under the build tree, never under a
   source-tree path this filter names, so moc output is excluded for free.
   `codecov.yml`'s `component_management.individual_components` has one
-  component per rung, `informational: true`, with its `target:` set from the
+  component per rung (one per module for lims), `informational: true`, with its `target:` set from the
   measured ceiling per [`IMPLEMENTATION.md`](IMPLEMENTATION.md) rule 5's
   coverage-artifact guidance (not a blind 100%).
 
-CI tiers. No separate nightly schedule: the ladder runs in the ordinary
-per-push/per-PR jobs, same as the rest of this repo's CI, and its cost is
-managed by a changed-paths filter, not by deferring work to an off-hours run.
+CI tiers. The ladder runs in the ordinary per-push/per-PR jobs, same as the
+rest of this repo's CI, and its cost on pull requests is managed by a
+changed-paths filter. The nightly run adds what those jobs leave out: the
+sanitizer legs and the `Stress: ` cases.
 
-That filter is a **boolean**, not a per-rung selection: `ladder-tests` diffs
-the changed paths and decides whether to run the ladder *at all*. When it runs,
+That filter is a **boolean**, not a per-rung selection: on a pull request
+`ladder-tests` diffs the changed paths and decides whether to run the ladder
+*at all*; a push to master always runs it. When it runs,
 it and the nightly `ladder-sanitizers` pass `-DMORPH_LADDER_RUNGS=all` and
 build every rung. `MORPH_LADDER_RUNGS` is never computed from changed paths —
 every occurrence in `.github/workflows/ci.yml` is the literal `all`.
@@ -548,10 +540,9 @@ Per-rung scoping (`examples/<rung>/**` → that rung; `examples/common/**` or
 
 - **`ladder-tests`** (every push/PR, gated by the filter above): gcc-debug,
   offscreen, `ctest -L ladder -LE stress` — the full ladder, all modes. The
-  `-LE stress` clause selects nothing to exclude today (no ctest label named
-  `stress` exists — Catch2 tags are never translated into ctest labels, as
-  noted above). The render smoke tests need Qt Quick, so the job installs Qt
-  via aqtinstall and configures `MORPH_BUILD_QT_QUICK=ON`. It also runs
+  `-LE stress` clause leaves out the `Stress: ` cases, which lims has. The
+  render smoke tests need Qt Quick, so the job configures
+  `MORPH_BUILD_QT_QUICK=ON` against the Qt of the shared CI image. It also runs
   `scripts/check_ctest_name_collisions.sh`, since it is the one configuration
   with every rung at once.
 - **`ladder-sanitizers`** (nightly): ASan + UBSan over the same tree, above.

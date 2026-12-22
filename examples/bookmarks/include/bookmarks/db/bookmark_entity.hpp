@@ -12,9 +12,7 @@
 /// non-reflection path calls `field.IsModified()` on every member via
 /// `EnumerateRecordMembers` (which does not filter by field kind), and
 /// neither relation type declares that method, so a record embedding one
-/// fails to compile the instant `Update()` is instantiated for it — exactly
-/// what `examples/bank/include/bank/db/account_entity.hpp`'s own comment
-/// independently documents for `HasMany`. Tag associations are read via a
+/// fails to compile the instant `Update()` is instantiated for it. Tag associations are read via a
 /// plain `Query<BookmarkTagRecord>()` call in the model (`bookmark_model.cpp`,
 /// Task 6), never through a relation field on this record.
 ///

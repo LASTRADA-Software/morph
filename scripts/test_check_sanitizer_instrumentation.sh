@@ -195,7 +195,7 @@ fi
 # ── 3b. sweep: ctest *fails* to list -> the reason is printed ───────────────
 # The distinction case 3 cannot make on its own, and the one that cost three CI
 # runs: "ctest enumerated a tree with no tests" and "ctest died before printing
-# any JSON" both arrive here as an empty list. On the bank-ubsan leg it was the
+# any JSON" both arrive here as an empty list. On a UBSan leg it was the
 # second -- one DISCOVERY_MODE PRE_TEST suite's binary aborted at listing time,
 # ctest exited 8 with an empty stdout and a CMake FATAL_ERROR on stderr, and
 # the checker's `2>/dev/null` threw that sentence away.
