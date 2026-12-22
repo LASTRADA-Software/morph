@@ -38,6 +38,8 @@
 #include <utility>
 #include <vector>
 
+#include "table_values.hpp"
+
 namespace morph::ui {
 
 std::function<std::optional<std::string>(std::string_view)> documentLookup(
@@ -111,12 +113,6 @@ constexpr std::array<std::string_view, 1> kCheckboxValues = {"checked"};
 constexpr std::array<std::string_view, 2> kSelectValues = {"selected", "selectedOption"};
 /// @brief The element values of a tabs node: the id of the tab shown.
 constexpr std::array<std::string_view, 1> kTabsValues = {"selected"};
-/// @brief The element values of a table.
-constexpr std::array<std::string_view, 24> kTableValues = {
-    "selection",         "activeKey", "sort",          "filters",        "viewCount",   "sourceCount",
-    "selectedCount",     "pending",   "error",         "hoveredKey",     "page",        "pageCount",
-    "pageFirst",         "pageLast",  "layout",        "visibleColumns", "hiddenCount", "selectionSet",
-    "selectedCountKind", "busyCount", "modifiedCount", "modifiedRows",   "errorCount",  "editing"};
 /// @brief The element values of a dialog or drawer.
 constexpr std::array<std::string_view, 3> kDialogValues = {"open", "ready", "submitted"};
 /// @brief The element values of a form, beside its fields.

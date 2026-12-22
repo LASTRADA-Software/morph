@@ -166,6 +166,24 @@ TEST_CASE("covg element values: a model table that has not been answered yet is 
     check(h, screen, "list", kModel);
 }
 
+// Mutation: leave `viewCountKind`, `undecided`, `awaiting` or `failed` out of the loader's list of table values (the
+// document is refused: "the table `list` has no value `…`").
+TEST_CASE("covg element values: a document reads a model table's counts by name, and the loader takes each",
+          "[covg][ui][table]") {
+    TableHarness h;
+    std::string const text =
+        R"({"vocab":"ui/1","id":"samples","models":{"lab":{"type":"Lims_SampleModel"}},"view":{"kind":"column",)"
+        R"("children":[{"kind":"text","testId":"counts","text":{"fn":"format","args":["{0} {1} {2} {3}",)"
+        R"({"fn":"coalesce","args":[{"ref":"list.viewCountKind"},"none"]},{"ref":"list.undecided"},)"
+        R"({"fn":"count","args":[{"ref":"list.awaiting"}]},{"fn":"count","args":[{"ref":"list.failed"}]}]}},)"
+        R"({"kind":"table","id":"list","testId":"list","model":"lab","table":"samples"}]}})";
+    auto screen = h.mount(text);
+    replyDescribe(h);
+    CHECK(h.diagnostics.empty());
+    // No rows reply yet: the total is unknown, so its kind is null; nothing is undecided, awaited or failed.
+    CHECK(h.text("counts") == "none 0 0 0");
+}
+
 TEST_CASE("covg element values: a form grid answers its edits and its selection", "[covg][ui][table]") {
     TableHarness h;
     ui::testing::addAction(h, "Lims_RecordRows", std::string{kRowsSchema},

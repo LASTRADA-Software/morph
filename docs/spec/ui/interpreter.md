@@ -129,7 +129,10 @@ A name resolves through the names bound at the place first (`event`, a step's `a
   whose instances are interchangeable, and what it shares with other screens is the query cache.
 - **Element values** (spec 5 §6) are read through the element's state: `draft` (what the user is
   editing), `committed`, `edited` (`dirty`), `touched`, `open`, `submitted`, a table's `selection` and
-  `activeKey`, and `inner`, the dialog content's scope while it is mounted.
+  `activeKey`, and `inner`, the dialog content's scope while it is mounted. The names a document may
+  read below a table's id are one list, and it is authoritative: the loader refuses a reference to
+  any other name, and the interpreter can answer only names in it (one outside it does not
+  compile). A table value the interpreter answers therefore always loads.
 
 ## Queries and the cache
 
