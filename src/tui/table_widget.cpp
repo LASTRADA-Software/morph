@@ -1871,7 +1871,36 @@ void TableImpl::setCellAccent(ui::Widget& row, std::size_t column, ui::CellAccen
             }
         }
     }
+    reportBeforeNextFrame();
     refresh();
+}
+
+void TableImpl::setOnCellDetail(std::function<void(ui::Key const& key, std::size_t column)> handler) {
+    _onCellDetail = std::move(handler);
+}
+
+std::optional<std::pair<ui::Key, std::size_t>> TableImpl::detailDue() const {
+    if (!_onCellDetail || !_focusCell) {
+        return std::nullopt;
+    }
+    WidgetBase const* const row = rowAtView(_focusCell->first);
+    auto const accents = row != nullptr ? _accents.find(row) : _accents.end();
+    if (accents == _accents.end()) {
+        return std::nullopt;
+    }
+    auto const found = accents->second.find(_focusCell->second);
+    if (found == accents->second.end() || !found->second.detail) {
+        return std::nullopt;
+    }
+    std::optional<ui::Key> const key = keyOf(row);
+    if (!key) {
+        return std::nullopt;
+    }
+    std::pair<ui::Key, std::size_t> due{*key, _focusCell->second};
+    if (_detailAsked == due) {
+        return std::nullopt;
+    }
+    return due;
 }
 
 void TableImpl::setColumnWindow(
@@ -2123,6 +2152,19 @@ void TableImpl::reportRanges() {
         WidgetBase* alive = this;
         held.watches.push_back(&alive);
         handler();
+        std::erase(held.watches, &alive);
+        if (alive == nullptr) {
+            return;
+        }
+    }
+    if (std::optional<std::pair<ui::Key, std::size_t>> due = detailDue()) {
+        _detailAsked = due;
+        // A copy: the handler may destroy this table, and then nothing more is reported.
+        auto const handler = _onCellDetail;
+        Context& held = context();
+        WidgetBase* alive = this;
+        held.watches.push_back(&alive);
+        handler(due->first, due->second);
         std::erase(held.watches, &alive);
         if (alive == nullptr) {
             return;
@@ -2387,7 +2429,7 @@ void TableImpl::reportBeforeNextFrame() {
     bool const columnsDue = _onHorizontalRange && _reportedColumns != std::pair{_scrollX, viewport()};
     bool const rowsDue = _onVisibleRange && _reportedRows != rowsInView();
     bool const measuresDue = !grownMeasures().empty();
-    if (!columnsDue && !rowsDue && !measuresDue) {
+    if (!columnsDue && !rowsDue && !measuresDue && !detailDue()) {
         return;
     }
     if (std::ranges::find(context().windowTables, this) == context().windowTables.end()) {

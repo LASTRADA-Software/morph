@@ -1329,6 +1329,19 @@ public:
     ///        measure with these factors. The default measure is one per unit, with a content column estimated at 100.
     /// @return The measure.
     [[nodiscard]] virtual TableMeasure tableMeasure() const { return {}; }
+
+    // A cell's detail, fetched on demand.
+
+    /// @brief Sets what the backend calls when the tooltip of a cell whose accent has `detail` would show: on hover
+    ///        after the theme's delay, or when the cell takes keyboard focus. The handler fetches the detail and sets
+    ///        the cell's accent again with it as the tooltip; it may be called again for the same cell, and fetches
+    ///        at most once per record the row holds. A backend that shows no tooltip may ignore it.
+    /// @param handler The handler, with the row's key and the cell's column (an index into the columns `setColumns`
+    ///        gave); empty does nothing.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): overrides take `handler` by value to move it into their widget, and an override must match this signature; the default only discards it
+    virtual void setOnCellDetail(std::function<void(Key const& key, std::size_t column)> handler) {
+        static_cast<void>(handler);
+    }
 };
 
 /// @brief A date or date-and-time field, in the mode and display zone fixed at creation.

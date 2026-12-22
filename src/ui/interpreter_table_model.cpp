@@ -182,6 +182,8 @@ Node ScreenCore::modelTableOf(DocNode const& node, LowerCtx const& ctx, ElementS
                 units.byDimension.insert(chosen->second.begin(), chosen->second.end());
             }
         }
+        // A document's own tooltip wins over the description's detail, as over its tooltip companion.
+        source.details.push_back(exprs.tooltip ? std::string{} : described.detail);
         shown->push_back(std::move(display));
         displayUnits->push_back(std::move(units));
         cellExprs->push_back(std::move(exprs));

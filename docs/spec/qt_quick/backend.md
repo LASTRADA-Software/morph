@@ -505,14 +505,19 @@ holds, the tapped one toggled. `setCounts` writes
 loaded keeps its content bound at opacity 0 under a mark (`loadMarks`): a rounded bar 3 em wide for `Unloaded`, a
 `!` of the same width for `Failed`, whose tooltip and accessible name say "Could not be loaded", each in the
 column's alignment and neither measured into its width. **Cell accents.** `setCellAccent` writes the row's
-`cellAccents` (`{tone, tooltip, invalid}` by column, the tone -1 for none); the row draws each accented cell's slot
+`cellAccents` (`{tone, tooltip, invalid, detail}` by column, the tone -1 for none); the row draws each accented cell's slot
 (`accentMarks`, item `cellAccent<column>`): the tone's fill at half strength (`cellTint`, `toneBgOf`) over the row's
 background and under the cells, so a cell keeps its tone in a toned or selected row and the selection fill and bar
 show through it (a pinned cell's slot is the pinned backdrop's, over its copy of the background and under the pinned
 cells, so it lies between the same layers); for a tooltip a small accent square at the slot's top end (`moreMark`), a `ToolTip` on
 hover after the style's press-and-hold interval and at once while the cell holds the keyboard focus, and an
 accessible `ToolTip` named by the text, ignored while there is none. An `invalid` cell draws the `!` mark of a failed
-load, with the accent's tooltip as its tooltip and accessible name. **Cell marks and editors.** `setCellMarks`
+load, with the accent's tooltip as its tooltip and accessible name. A cell whose accent has `detail` draws `moreMark`
+too, and its slot's `detailAsk` timer fires the row's `cellDetail` event after the style's press-and-hold interval of
+hover, or at once while the cell holds the keyboard focus. A slot is hovered while the row's own `HoverHandler` puts
+the pointer inside it: the cells drawn over the slot take the hover a handler of the slot's own would wait for, and
+the same `hovered` shows the accent's tooltip; `setOnCellDetail`'s handler is called with the row's key
+and the column. **Cell marks and editors.** `setCellMarks`
 writes the row's `cellMarks` (`{readOnly, modified, error, stale, muted}` by column); the row draws each marked
 cell's slot (`cellMarkSlots`, item `cellMark<column>`): a read-only cell's wash of the scheme's muted colour at 12%
 (`readOnlyWash`), a modified cell's accent square at the slot's top start (`modifiedMark`), an error outline in the

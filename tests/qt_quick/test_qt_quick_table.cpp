@@ -9,6 +9,7 @@
 #include <QColor>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QKeyCombination>
 #include <QList>
 #include <QObject>
@@ -20,6 +21,7 @@
 #include <QQuickItem>
 #include <QSizeF>
 #include <QStringList>
+#include <QStyleHints>
 #include <QTest>
 #include <QVariant>
 #include <QVariantList>
@@ -2980,6 +2982,47 @@ TEST_CASE(
     f.settle();
     CHECK(itemNamed(*f.item(), QStringLiteral("cellAccent0")) == nullptr);
     CHECK(itemNamed(*f.item(), QStringLiteral("failedMark")) == nullptr);
+}
+
+// Mutations: `detail` left out of the row's accents (no slot is drawn for the cell); the row's ask not passed on to
+// the handler (nothing is asked on focus or on hover).
+TEST_CASE("qt_quick table: a cell that offers a detail draws its mark and asks for it on hover and on focus",
+          "[qt_quick][table]") {
+    QuickWindowFixture f{10, 3};
+    auto* const table = dynamic_cast<morph::qt_quick::detail::TableImpl*>(&f.view->root());
+    REQUIRE(table != nullptr);
+    std::vector<std::pair<Key, std::size_t>> asked;
+    table->setOnCellDetail([&asked](Key const& key, std::size_t column) { asked.emplace_back(key, column); });
+    f.accents.set({{{0, 0}, ui::CellAccent{.tone = {}, .tooltip = {}, .invalid = false, .detail = true}}});
+    f.settle();
+    auto* const slot = itemNamed(*f.item(), QStringLiteral("cellAccent0"));
+    REQUIRE(slot != nullptr);
+    CHECK(itemNamed(*slot, QStringLiteral("moreMark"))->isVisible());
+    CHECK(asked.empty());
+
+    // Focused, it asks at once.
+    f.item()->forceActiveFocus();
+    f.focus.set(CellRef{.key = Key{std::int64_t{0}}, .column = "c0"});
+    f.settle();
+    CHECK(asked.size() == 1);
+    CHECK(asked == std::vector<std::pair<Key, std::size_t>>{{Key{std::int64_t{0}}, std::size_t{0}}});
+
+    // Hovered, it asks once the tooltip's delay has passed, and not before.
+    f.focus.set(CellRef{.key = Key{std::int64_t{1}}, .column = "c1"});
+    f.settle();
+    asked.clear();
+    QTest::mouseMove(&f.scene.window(), QPoint{1, 1});
+    f.settle();
+    // Placed again since the focus moved: the slot is found again.
+    auto* const hovered = itemNamed(*f.item(), QStringLiteral("cellAccent0"));
+    REQUIRE(hovered != nullptr);
+    QTest::mouseMove(&f.scene.window(), Scene::centreOf(*hovered));
+    f.settle();
+    CHECK(asked.empty());
+    QTest::qWait(QGuiApplication::styleHints()->mousePressAndHoldInterval() + 200);
+    f.settle();
+    INFO("slot hovered " << hovered->property("hovered").toBool());
+    CHECK(asked == std::vector<std::pair<Key, std::size_t>>{{Key{std::int64_t{0}}, std::size_t{0}}});
 }
 
 // Mutations: a row's height recomputed from its realized cells each pass (it shrinks when the tall cell leaves);

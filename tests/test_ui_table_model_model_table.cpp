@@ -885,6 +885,203 @@ TEST_CASE("table display: companions are fetched with their column only", "[ui][
     }
 }
 
+namespace {
+
+// `companionDescription`, with `mass` described by the detail `massTip` in place of a tooltip.
+table::TableDescription detailDescription() {
+    table::TableDescription described = companionDescription();
+    described.columns.at(1).tooltip.clear();
+    described.columns.at(1).detail = "massTip";
+    described.revision.clear();
+    return table::describe(std::move(described));
+}
+
+// The reply to the `Table.samples` call at @p index: of @p rows, those it asks for, each with the columns it names; a
+// keyed call's rows each with their place, row `k` at view row `k - 1`.
+std::string detailReply(TableHarness const& h, std::size_t index, std::vector<CompanionRow> const& rows) {
+    table::TableQuery const query = queryOf(h, index);
+    table::GenericPage page;
+    page.revision = detailDescription().revision;
+    page.columns = query.columns.value_or(std::vector<std::string>{});
+    page.total = 2;
+    page.totalKind = table::TotalKind::Exact;
+    for (CompanionRow const& row : rows) {
+        auto const key = std::get<std::int64_t>(row.at("id"));
+        if (query.keys && !std::ranges::contains(*query.keys, table::RowId{key})) {
+            continue;
+        }
+        page.keys.emplace_back(key);
+        if (query.keys) {
+            page.indices.push_back(key - 1);
+        }
+        table::GenericRow cells;
+        for (std::string const& column : page.columns) {
+            auto const found = row.find(column);
+            cells.push_back(found == row.end() ? table::Cell{} : found->second);
+        }
+        page.rows.push_back(std::move(cells));
+    }
+    return glz::write_json(page).value_or("");
+}
+
+// The `Table.samples` calls sent so far.
+std::size_t samplesCalls(TableHarness const& h) {
+    return static_cast<std::size_t>(
+        std::ranges::count_if(h.dispatcher.calls, [](auto const& call) { return call.action == "Table.samples"; }));
+}
+
+}  // namespace
+
+// Mutations: the detail companion fetched with every page (the first query names massTip); the mount not marking a
+// cell that offers a detail (`detail` stays false and nothing is asked); a second fetch for a cell whose fetch is in
+// flight or held (more calls); the detail fetched for every realized row (the keyed call names row 2 too).
+TEST_CASE("table detail: a cell's detail is fetched for that cell alone, once, when asked for",
+          "[ui][table][display]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    auto const screen = h.mount(doc(kTable));
+    replyDescribe(h, describeJson(detailDescription()));
+    CHECK_FALSE(std::ranges::contains(lastQuery(h).columns.value_or(std::vector<std::string>{}), "massTip"));
+    std::size_t const first = oldestOpen(h, "Table.samples");
+    h.reply(first, detailReply(h, first, {companionRow(1), companionRow(2)}));
+    morph::ui::CellAccent const offered = cellAccent(h, 1, "mass");
+    CHECK(offered.detail);
+    CHECK(offered.tooltip.empty());
+    CHECK(offered.tone == morph::ui::Tone::Warn);
+    CHECK_FALSE(cellAccent(h, 1, "name").detail);
+
+    std::size_t const calls = samplesCalls(h);
+    int const table = h.byTestId("Table", "t");
+    std::size_t const mass = columnIndex(h, "mass");
+    h.backend.askCellDetail(table, Key{std::int64_t{1}}, mass);
+    h.settle();
+    REQUIRE(samplesCalls(h) == calls + 1);
+    std::size_t const asked = h.dispatcher.last("Table.samples");
+    table::TableQuery const query = queryOf(h, asked);
+    CHECK(query.keys == std::optional{std::vector<table::RowId>{table::RowId{std::int64_t{1}}}});
+    CHECK(query.columns == std::optional{std::vector<std::string>{"massTip"}});
+    h.backend.askCellDetail(table, Key{std::int64_t{1}}, mass);  // in flight: not asked again
+    h.settle();
+    CHECK(samplesCalls(h) == calls + 1);
+
+    h.reply(asked, detailReply(h, asked, {companionRow(1)}));
+    CHECK(cellAccent(h, 1, "mass").tooltip == "Above limit");
+    CHECK_FALSE(cellAccent(h, 1, "mass").detail);
+    CHECK(cellAccent(h, 1, "mass").tone == morph::ui::Tone::Warn);
+    CHECK(cellAccent(h, 2, "mass").detail);  // another row's is not fetched with it
+    CHECK(cellAccent(h, 2, "mass").tooltip.empty());
+    h.backend.askCellDetail(table, Key{std::int64_t{1}}, mass);  // held: no mark, so nothing is asked
+    h.settle();
+    CHECK(samplesCalls(h) == calls + 1);
+}
+
+// Mutations: a failed fetch leaving the cell marked as offering a detail (`detail` true, no text); the detail kept
+// when the row's record changes (the tooltip stays "The detail could not be loaded" and nothing is asked again).
+TEST_CASE("table detail: a failed fetch says so, and a row's new record asks for its detail again",
+          "[ui][table][display]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    auto const screen = h.mount(doc(kTable));
+    replyDescribe(h, describeJson(detailDescription()));
+    std::size_t const first = oldestOpen(h, "Table.samples");
+    h.reply(first, detailReply(h, first, {companionRow(1), companionRow(2)}));
+    int const table = h.byTestId("Table", "t");
+    std::size_t const mass = columnIndex(h, "mass");
+    h.backend.askCellDetail(table, Key{std::int64_t{1}}, mass);
+    h.settle();
+    h.fail(h.dispatcher.last("Table.samples"));
+    CHECK(cellAccent(h, 1, "mass").tooltip == "The detail could not be loaded");
+    CHECK_FALSE(cellAccent(h, 1, "mass").detail);
+    std::size_t const calls = samplesCalls(h);
+    h.backend.askCellDetail(table, Key{std::int64_t{1}}, mass);
+    h.settle();
+    CHECK(samplesCalls(h) == calls);
+
+    // The row changes: what was fetched, or failed, for its old record is forgotten.
+    change(h, {1});
+    CompanionRow renamed = companionRow(1);
+    renamed.insert_or_assign("name", table::Cell{std::string{"B"}});
+    while (openCalls(h, "Table.samples") > 0) {
+        std::size_t const open = oldestOpen(h, "Table.samples");
+        h.reply(open, detailReply(h, open, {renamed, companionRow(2)}));
+    }
+    CHECK(cellAccent(h, 1, "mass").detail);
+    CHECK(cellAccent(h, 1, "mass").tooltip.empty());
+    std::size_t const before = samplesCalls(h);
+    h.backend.askCellDetail(table, Key{std::int64_t{1}}, mass);
+    h.settle();
+    REQUIRE(samplesCalls(h) == before + 1);
+    std::size_t const again = h.dispatcher.last("Table.samples");
+    h.reply(again, detailReply(h, again, {renamed}));
+    CHECK(cellAccent(h, 1, "mass").tooltip == "Above limit");
+}
+
+// Mutation: a fetch's answer taken for the cell whatever record it was asked under (the old record's text shows, and
+// the new record's fetch finds the detail settled).
+TEST_CASE("table detail: a fetch asked under a record the row no longer holds is dropped when it settles",
+          "[ui][table][display]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    auto const screen = h.mount(doc(kTable));
+    replyDescribe(h, describeJson(detailDescription()));
+    std::size_t const first = oldestOpen(h, "Table.samples");
+    h.reply(first, detailReply(h, first, {companionRow(1), companionRow(2)}));
+    int const table = h.byTestId("Table", "t");
+    std::size_t const mass = columnIndex(h, "mass");
+    h.backend.askCellDetail(table, Key{std::int64_t{1}}, mass);
+    h.settle();
+    std::size_t const stale = h.dispatcher.last("Table.samples");
+
+    // While that fetch is in flight the row takes a new record, and the cell is asked for its detail again.
+    change(h, {1});
+    CompanionRow renamed = companionRow(1);
+    renamed.insert_or_assign("name", table::Cell{std::string{"B"}});
+    renamed.insert_or_assign("massTip", table::Cell{std::string{"Over the new limit"}});
+    while (openCalls(h, "Table.samples") > 1) {
+        std::size_t open = oldestOpen(h, "Table.samples");
+        if (open == stale) {
+            open = h.dispatcher.last("Table.samples");
+        }
+        h.reply(open, detailReply(h, open, {renamed, companionRow(2)}));
+    }
+    REQUIRE(cellAccent(h, 1, "mass").detail);
+    h.backend.askCellDetail(table, Key{std::int64_t{1}}, mass);
+    h.settle();
+    std::size_t const fresh = h.dispatcher.last("Table.samples");
+    REQUIRE(fresh != stale);
+
+    h.reply(stale, detailReply(h, stale, {companionRow(1)}));
+    CHECK(cellAccent(h, 1, "mass").detail);
+    CHECK(cellAccent(h, 1, "mass").tooltip.empty());
+    h.reply(fresh, detailReply(h, fresh, {renamed}));
+    CHECK(cellAccent(h, 1, "mass").tooltip == "Over the new limit");
+}
+
+// Mutation: the description's detail used for a column whose document part gives its own tooltip (row 2, whose own
+// tooltip is empty, offers a detail and a fetch is sent).
+TEST_CASE("table detail: a document's own tooltip wins over the description's detail", "[ui][table][display]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    auto const screen = h.mount(doc(R"({"kind":"table","id":"t","testId":"t","model":"sample","table":"samples",
+                                  "columns":[{"id":"mass","tooltip":{"row":"lockedBy"}},{"id":"name"}]})"));
+    replyDescribe(h, describeJson(detailDescription()));
+    std::size_t const first = oldestOpen(h, "Table.samples");
+    CompanionRow mine = companionRow(1);
+    mine.insert_or_assign("lockedBy", table::Cell{std::string{"Mine"}});
+    h.reply(first, detailReply(h, first, {mine, companionRow(2)}));
+    CHECK(cellAccent(h, 1, "mass").tooltip == "Mine");
+    CHECK_FALSE(cellAccent(h, 1, "mass").detail);
+    // Where the document's tooltip is empty the column still offers no detail: the document decides the tooltip.
+    CHECK(cellAccent(h, 2, "mass").tooltip.empty());
+    CHECK_FALSE(cellAccent(h, 2, "mass").detail);
+    std::size_t const calls = samplesCalls(h);
+    for (std::int64_t const key : {1, 2}) {
+        h.backend.askCellDetail(h.byTestId("Table", "t"), Key{key}, columnIndex(h, "mass"));
+    }
+    h.settle();
+    CHECK(samplesCalls(h) == calls);
+}
+
 // Mutation: companion columns left in the layout (only `shown` read), which gives the table the columns massTone,
 // massTip and lockedBy.
 

@@ -633,6 +633,8 @@ struct Callbacks {
     std::function<void(std::size_t, HeaderClick)> sort;
     /// @brief From `TableWidget::setOnRetry`.
     Action retry;
+    /// @brief From `TableWidget::setOnCellDetail`: a row's key and a column.
+    std::function<void(Key const&, std::size_t)> cellDetail;
     /// @brief From `TableWidget::setOnFocusOut`: called when focus moves from inside the table to outside it.
     Action focusOut;
     /// @brief The drop handler's predicate, from `Widget::setDropHandler`.
@@ -3119,7 +3121,8 @@ public:
     }
 
     /// @brief Records a cell's accent, which `RecordingBackend::cellAccent` reads, and the row's property
-    ///        `accent<column>`: the tone's name or `-`, the tooltip, and `invalid` or `valid`, joined by `|`.
+    ///        `accent<column>`: the tone's name or `-`, the tooltip, and `invalid` or `valid`, joined by `|`, then
+    ///        `|detail` for a cell whose detail is not fetched yet.
     /// @param row    One of this table's rows.
     /// @param column The cell's column.
     /// @param accent The accent.
@@ -3132,7 +3135,14 @@ public:
         _accents.insert_or_assign(std::pair{rowId, column}, accent);
         std::string const tone = accent.tone ? std::to_string(static_cast<int>(*accent.tone)) : std::string{"-"};
         store().set(rowId, "accent" + std::to_string(column),
-                    tone + "|" + formatText(accent.tooltip) + "|" + (accent.invalid ? "invalid" : "valid"));
+                    tone + "|" + formatText(accent.tooltip) + "|" + (accent.invalid ? "invalid" : "valid") +
+                        (accent.detail ? "|detail" : ""));
+    }
+
+    /// @brief Stores the handler `RecordingBackend::askCellDetail` calls.
+    /// @param handler The handler.
+    void setOnCellDetail(std::function<void(Key const& key, std::size_t column)> handler) override {
+        callbacks().cellDetail = std::move(handler);
     }
 
     /// @brief Records the column window, which `windowColumns`, `totalWidth` and `pinnedShown` read, and the
@@ -4896,6 +4906,19 @@ public:
         detail::Record const& record = expectKind(widgetId, "retryTable", {"Table"});
         if (reachable(record)) {
             invoke(record.callbacks.retry);
+        }
+    }
+
+    /// @brief Rests the pointer on a cell of a table, as a user who wants its tooltip does: when the cell's accent
+    ///        offers a detail not fetched yet, the table's `setOnCellDetail` handler is called with the cell.
+    /// @param widgetId The table.
+    /// @param rowKey   The row's key.
+    /// @param column   The cell's column: an index into the table's columns.
+    /// @throws std::logic_error when the widget is not a table, or none of its current rows has @p rowKey.
+    void askCellDetail(int widgetId, Key const& rowKey, std::size_t column) {
+        detail::Record const& record = expectKind(widgetId, "askCellDetail", {"Table"});
+        if (reachable(record) && fakeTable(record).cellAccent(rowKey, column).detail) {
+            invoke(record.callbacks.cellDetail, rowKey, column);
         }
     }
 
