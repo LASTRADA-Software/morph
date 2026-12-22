@@ -2062,6 +2062,9 @@ private:
         if (run.hydration) {
             run.hydration->settle(succeeded);
         }
+        // In process nothing watches instances, so what a procedure reports is only taken, which keeps it from
+        // the journal entry of a later execute on the same instance.
+        static_cast<void>(run.holder->takeProcedureReport());
         ::morph::observe::detail::endSpan(run.spanId, succeeded);
 #ifndef MORPH_OBSERVABILITY_DISABLED
         std::array<std::pair<std::string_view, std::string_view>, 2> const tags{

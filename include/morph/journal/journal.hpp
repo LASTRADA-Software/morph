@@ -18,6 +18,7 @@
 
 #include "../attributes.hpp"
 #include "../core/detail/owned_state.hpp"
+#include "../core/effects.hpp"
 #include "../core/executor.hpp"
 #include "../core/model.hpp"
 #include "../core/procedure_types.hpp"
@@ -314,7 +315,9 @@ private:
 /// @return A freshly created holder with @p entries replayed against it.
 /// @throws std::runtime_error if @p modelTypeId or any entry's action type is unregistered, or if @p modelTypeId or
 ///         any entry names `morph.Procedures`: a procedure's entry records a fact about several instances and about
-///         the store, which no dispatch onto one holder reproduces.
+///         the store, which no dispatch onto one holder reproduces. Thrown too when a procedure declares
+///         `changesInstanceOf` on @p modelTypeId: its entries do not hold the procedure's changes.
+/// @throws morph::model::EffectsRegistrationError when the registered records and effects are invalid.
 /// @throws SchemaMismatchError if an entry's payload fingerprint disagrees with this
 ///         build's and no migration covers it, or if an unstamped entry is met
 ///         under `UnstampedPayloadPolicy::Refuse`.
@@ -334,6 +337,12 @@ inline std::unique_ptr<::morph::model::detail::IModelHolder> replay(
     refuseProcedures(modelTypeId);
     for (const auto& entry : entries) {
         refuseProcedures(entry.modelType);
+    }
+    if (auto const changing = ::morph::effects::detail::resolved().proceduresChanging(modelTypeId);
+        !changing.empty()) {
+        throw std::runtime_error{"journal::replay: " + std::string{modelTypeId} + " is changed by the procedure " +
+                                 changing.front() +
+                                 ", which its own entries do not hold; reconstruct it from its store"};
     }
     auto holder = registry.create(modelTypeId);
     // `registry.create` (via `ModelFactory::create`) auto-attaches the process

@@ -31,6 +31,7 @@
 #include "detail/action_guard_core.hpp"
 #include "detail/procedure_host.hpp"
 #include "detail/task_handler.hpp"
+#include "effects.hpp"
 #include "logger.hpp"
 #include "model.hpp"
 #include "model_facts.hpp"
@@ -268,6 +269,35 @@ struct State {
     std::atomic<bool> ended{false};
     /// @brief In the order they were first named; owned here so a handle's pointer stays valid.
     std::vector<std::unique_ptr<Lease>> leases;
+
+    State() = default;
+    State(const State&) = delete;
+    State& operator=(const State&) = delete;
+    State(State&&) = delete;
+    State& operator=(State&&) = delete;
+
+    /// @brief Gives back what an attempt still holds when it goes without ending: its frame destroyed while
+    ///        suspended. An attempt that ended released everything already, and this finds nothing.
+    ~State() {
+        if (!host) {
+            return;
+        }
+        for (auto const& lease : leases) {
+            if (lease->created && (lease->gated || lease->referenced)) {
+                lease->created->settle(false);
+            }
+            try {
+                if (lease->gated) {
+                    host->strands()->runOnStrand(lease->mid,
+                                                 [holder = lease->holder] { holder->actionGate().leave(); });
+                }
+                if (lease->referenced) {
+                    host->releaseShared(lease->mid);
+                }
+            } catch (...) {  // NOLINT(bugprone-empty-catch): a destructor must not throw; a closed backend frees all
+            }
+        }
+    }
 };
 
 /// @brief One instance one `acquire` argument names.
@@ -401,6 +431,11 @@ inline ::core::async::Task<void> waitGate(std::shared_ptr<State> state, Lease* l
 inline void rollBack(State& state, std::size_t from) {
     for (auto index = from; index < state.leases.size(); ++index) {
         Lease& lease = *state.leases[index];
+        // An instance this call created goes unused: settled as failed, so the next attacher gets a fresh one rather
+        // than one nobody hydrated.
+        if (lease.created) {
+            lease.created->settle(false);
+        }
         if (lease.gated) {
             state.host->strands()->runOnStrand(lease.mid, [holder = lease.holder] { holder->actionGate().leave(); });
         }
@@ -609,13 +644,27 @@ inline std::chrono::milliseconds backoff() {
     return std::chrono::milliseconds{pick(engine)};
 }
 
-/// @brief What a procedure's journal entry carries beyond an action's.
+/// @brief What a procedure's journal entry carries beyond an action's, and what its backend announces.
 struct JournalFacts {
     std::string procedure;
     std::vector<std::string> touched;
     std::string commit;
     std::string cause;
+    std::vector<::morph::model::detail::AcquiredInstance> acquired;
 };
+
+/// @brief The shared instances an attempt acquired, as a change event names them.
+/// @param state The attempt.
+/// @return One per acquired shared instance, in the order the procedure first named them.
+inline std::vector<::morph::model::detail::AcquiredInstance> acquiredOf(State const& state) {
+    std::vector<::morph::model::detail::AcquiredInstance> out;
+    for (auto const& lease : state.leases) {
+        if (lease->acquired && !lease->temporary) {
+            out.push_back({.modelType = lease->typeId, .instance = lease->mid.v, .primary = lease->primary});
+        }
+    }
+    return out;
+}
 
 /// @brief The function `BRIDGE_REGISTER_PROCEDURE` registered for @p Action; empty for any other type.
 /// @tparam Action The action type.
@@ -873,15 +922,26 @@ struct Procedures {
         if (!_facts || entry.actionType != _facts->procedure) {
             return;
         }
-        auto facts = std::move(*_facts);
-        _facts.reset();
-        entry.touched = std::move(facts.touched);
-        entry.commit = facts.commit;
-        if (facts.commit == "committed") {
+        entry.touched = _facts->touched;
+        entry.commit = _facts->commit;
+        if (_facts->commit == "committed") {
             entry.outcome = ::morph::journal::Outcome::Succeeded;
             entry.result.clear();
-            entry.error = std::move(facts.cause);
+            entry.error = _facts->cause;
         }
+    }
+
+    /// @brief Hands the backend what the procedure this instance last ran acquired and where it stood, and forgets
+    ///        it, so nothing of it reaches a later entry: a backend takes it once each execute has finished.
+    /// @return The report, or empty when no procedure ran since the last take.
+    [[nodiscard]] std::optional<::morph::model::detail::ProcedureReport> takeProcedureReport() {
+        if (!_facts) {
+            return std::nullopt;
+        }
+        ::morph::model::detail::ProcedureReport report{.acquired = std::move(_facts->acquired),
+                                                       .commit = std::move(_facts->commit)};
+        _facts.reset();
+        return report;
     }
 
     /// @brief Records what the journal entry of the procedure now ending carries. Called by the procedure's runner.
@@ -941,8 +1001,11 @@ template <typename Action>
             }
         }
         co_await finishAttempt(state, error == nullptr, std::move(incomplete));
-        self.recordFacts(
-            JournalFacts{.procedure = id, .touched = touchedOf(*state), .commit = commit, .cause = std::move(cause)});
+        self.recordFacts(JournalFacts{.procedure = id,
+                                      .touched = touchedOf(*state),
+                                      .commit = commit,
+                                      .cause = std::move(cause),
+                                      .acquired = acquiredOf(*state)});
         bool const retry = error && phase == Phase::Preparing && attempt < kConflictAttempts && isConflict(error);
         if (!retry) {
             if (error) {
@@ -984,5 +1047,37 @@ BRIDGE_REGISTER_MODEL(morph::procedure::Procedures, "morph.Procedures")
                   "a procedure returns a result, as an action does");                                        \
     static_assert(::morph::procedure::detail::guardChecksPayload<A>(),                                       \
                   "a procedure's guard checks the payload alone: the host holds nothing a rule could read"); \
-    BRIDGE_REGISTER_ACTION(morph::procedure::Procedures, A, NAME)
+    BRIDGE_REGISTER_ACTION_4(morph::procedure::Procedures, A, NAME, ::morph::model::Loggable::Yes)           \
+    BRIDGE_DETAIL_REGISTER_PROCEDURE_ID(A)
+// clang-format on
+
+/// @cond detail
+// Each translation unit that registers a procedure records its id, which is the point, so the unnamed namespace in
+// a header and its static initialiser are suppressed here, once.
+// NOLINTBEGIN(bugprone-throwing-static-initialization,cert-err58-cpp,misc-anonymous-namespace-in-header,cert-dcl59-cpp)
+#ifdef MORPH_CLIENT_ONLY
+#define BRIDGE_DETAIL_REGISTER_PROCEDURE_ID(A)
+#else
+#define BRIDGE_DETAIL_REGISTER_PROCEDURE_ID(A)                                          \
+    namespace {                                                                         \
+    [[maybe_unused]] const bool BRIDGE_DETAIL_CAT(bridge_procedure_reg_, __COUNTER__) = \
+        morph::effects::detail::registerProcedureActionOnce<A>();                       \
+    }
+#endif
+// NOLINTEND(bugprone-throwing-static-initialization,cert-err58-cpp,misc-anonymous-namespace-in-header,cert-dcl59-cpp)
+/// @endcond
+
+/// @brief The client's form of `BRIDGE_REGISTER_PROCEDURE`, for a build that calls a procedure and does not run it:
+///        names @p A as an action of `morph::procedure::Procedures` with the result @p RESULT, without the
+///        procedure's function, which only the server links.
+///
+/// Under `MORPH_CLIENT_ONLY` it registers nothing the server side needs; a client then calls the procedure through
+/// `BridgeHandler<morph::procedure::Procedures>` like any action. @p RESULT must be the type the server's procedure
+/// function produces, as for `BRIDGE_REGISTER_ACTION_FOR_CLIENT`.
+/// @param A      The action type.
+/// @param RESULT The procedure's result type.
+/// @param NAME   String literal used as the action id; the server's registration uses the same.
+// clang-format off -- public macro surface; see CONTRIBUTING.md, "Formatting/linting".
+#define BRIDGE_REGISTER_PROCEDURE_FOR_CLIENT(A, RESULT, NAME) \
+    BRIDGE_REGISTER_ACTION_FOR_CLIENT_5(morph::procedure::Procedures, A, RESULT, NAME, ::morph::model::Loggable::Yes)
 // clang-format on

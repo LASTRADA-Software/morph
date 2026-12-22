@@ -12,10 +12,14 @@
 #include <core/async/ThreadPoolExecutor.hpp>
 #include <cstdint>
 #include <exception>
+#include <latch>
+#include <map>
 #include <memory>
 #include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
 #include <morph/core/completion.hpp>
+#include <morph/core/connection_writer.hpp>
+#include <morph/core/effects.hpp>
 #include <morph/core/executor.hpp>
 #include <morph/core/model_key.hpp>
 #include <morph/core/procedure.hpp>
@@ -24,10 +28,12 @@
 #include <morph/journal/action_log.hpp>
 #include <morph/journal/action_log_json.hpp>
 #include <morph/journal/journal.hpp>
+#include <morph/session/session.hpp>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -54,6 +60,7 @@ struct Probe {
     std::atomic<int> attempts{0};
     std::atomic<int> bodies{0};
     std::atomic<int> constructed{0};
+    std::atomic<int> destroyed{0};
     std::atomic<bool> holding{false};
     std::atomic<bool> paused{false};
     std::atomic<bool> go{false};
@@ -106,6 +113,7 @@ inline void reset(morph::exec::IExecutor* exec) {
     state.attempts = 0;
     state.bodies = 0;
     state.constructed = 0;
+    state.destroyed = 0;
     state.holding = false;
     state.paused = false;
     state.go = false;
@@ -128,11 +136,21 @@ struct PtDeposit {
 struct PtHold {
     std::int64_t id = 0;
 };
+struct PtSpin {
+    std::int64_t id = 0;
+};
 
-/// A keyed account whose balance lives in the instance.
+/// A keyed account whose balance lives in the instance; the probe counts the accounts made and gone.
 struct PtAccount {
     std::int64_t balance = 0;
     int serial = probe().constructed.fetch_add(1);
+
+    PtAccount() = default;
+    PtAccount(const PtAccount& other) : balance{other.balance} {}
+    PtAccount& operator=(const PtAccount& other) = default;
+    PtAccount(PtAccount&&) = delete;
+    PtAccount& operator=(PtAccount&&) = delete;
+    ~PtAccount() { probe().destroyed.fetch_add(1); }
 
     std::int64_t execute(const PtDeposit& deposit) {
         balance += deposit.amount;
@@ -148,6 +166,18 @@ struct PtAccount {
         co_await std::move(pending);
         probe().note("hold-end");
         co_return hold.id;
+    }
+
+    // Holds the instance's gate, on its strand, until the test sets `go`: unlike `PtHold` no stop ends it, so it
+    // outlasts an executeTimeout.
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
+    std::int64_t execute(const PtSpin& spin) {
+        probe().holding = true;
+        auto const deadline = std::chrono::steady_clock::now() + 10s;
+        while (!probe().go.load() && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::yield();
+        }
+        return spin.id;
     }
 
     // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
@@ -172,6 +202,8 @@ BRIDGE_REGISTER_ACTION(proc_test::PtAccount, proc_test::PtDeposit, "PT_Deposit")
 BRIDGE_REGISTER_ACTION(proc_test::PtAccount, proc_test::PtHold, "PT_Hold")
 BRIDGE_MODEL_KEY(proc_test::PtAccount, proc_test::PtDeposit, &proc_test::PtDeposit::id);
 BRIDGE_KEY_FROM(proc_test::PtHold, &proc_test::PtHold::id);
+BRIDGE_REGISTER_ACTION(proc_test::PtAccount, proc_test::PtSpin, "PT_Spin")
+BRIDGE_KEY_FROM(proc_test::PtSpin, &proc_test::PtSpin::id);
 BRIDGE_REGISTER_MODEL(proc_test::PtCalc, "PT_Calc")
 // NOLINTEND(misc-use-internal-linkage)
 
@@ -229,6 +261,9 @@ struct PtBetween {
 struct PtSlow {
     int tag = 0;
 };
+struct PtCommitPause {
+    std::int64_t id = 0;
+};
 
 struct PtGuarded;
 struct PtRefuseAll {
@@ -244,6 +279,9 @@ inline std::int64_t add(PtAccount& account, std::int64_t amount) {
     return account.balance;
 }
 
+// A procedure's signature is fixed: the action and the context by reference, both owned by the runner for as long as
+// the coroutine runs.
+// NOLINTBEGIN(cppcoreguidelines-avoid-reference-coroutine-parameters)
 inline core::async::Task<PtBalances> transfer(const PtTransfer& action, ProcedureContext& context) {
     probe().attempts.fetch_add(1);
     auto [from, to] = co_await context.acquire<PtAccount, PtAccount>(action.from, action.to);
@@ -395,10 +433,27 @@ inline core::async::Task<int> slow(const PtSlow& action, ProcedureContext& /*con
     co_return action.tag;
 }
 
+inline core::async::Task<std::int64_t> commitPause(const PtCommitPause& action, ProcedureContext& context) {
+    auto [account] = co_await context.acquire<PtAccount>(action.id);
+    co_await account.call(add, 5);
+    context.commit([] {});
+    // The stop arrives while this call runs; the calls after the commit point run all the same.
+    co_await account.call([](PtAccount& model) {
+        probe().paused = true;
+        auto const deadline = std::chrono::steady_clock::now() + 10s;
+        while (!probe().go.load() && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::yield();
+        }
+        return add(model, 7);
+    });
+    co_return co_await account.call(add, 1);
+}
+
 inline core::async::Task<int> guarded(const PtGuarded& /*action*/, ProcedureContext& /*context*/) {
     probe().bodies.fetch_add(1);
     co_return 1;
 }
+// NOLINTEND(cppcoreguidelines-avoid-reference-coroutine-parameters)
 
 }  // namespace proc_test
 
@@ -416,6 +471,9 @@ BRIDGE_REGISTER_PROCEDURE(proc_test::PtOverlap, proc_test::overlap, "PT_Overlap"
 BRIDGE_REGISTER_PROCEDURE(proc_test::PtBetween, proc_test::between, "PT_Between")
 BRIDGE_REGISTER_PROCEDURE(proc_test::PtSlow, proc_test::slow, "PT_Slow")
 BRIDGE_REGISTER_PROCEDURE(proc_test::PtGuarded, proc_test::guarded, "PT_Guarded")
+BRIDGE_REGISTER_PROCEDURE(proc_test::PtCommitPause, proc_test::commitPause, "PT_CommitPause")
+BRIDGE_REGISTER_EFFECTS(proc_test::PtTransfer, morph::effects::changesInstanceOf<proc_test::PtAccount>)
+BRIDGE_REGISTER_EFFECTS(proc_test::PtFail, morph::effects::changesInstanceOf<proc_test::PtAccount>)
 // NOLINTEND(misc-use-internal-linkage)
 
 namespace {
@@ -507,8 +565,9 @@ struct Remote {
     std::shared_ptr<morph::backend::RemoteServer> server;
     std::optional<Bridge> bridge;
 
-    explicit Remote(morph::backend::ServerConfig config = {}) {
-        server = std::make_shared<morph::backend::RemoteServer>(pool, nullptr, std::move(config));
+    explicit Remote(morph::backend::ServerConfig config = {},
+                    std::shared_ptr<morph::session::IAuthorizer> authorizer = nullptr) {
+        server = std::make_shared<morph::backend::RemoteServer>(pool, std::move(authorizer), std::move(config));
         bridge.emplace(std::make_unique<morph::backend::SimulatedRemoteBackend>(*server), exec);
         proc_test::reset(&exec);
     }
@@ -565,6 +624,7 @@ void opposite(morph::exec::MainThreadExecutor& exec, Bridge& bridge) {
     BridgeHandler<proc_test::PtAccount, AllowShared> second{bridge, &exec};
     REQUIRE(valueOf(exec, first.execute(proc_test::PtDeposit{.id = 11, .amount = 100})) == 100);
     REQUIRE(valueOf(exec, second.execute(proc_test::PtDeposit{.id = 12, .amount = 100})) == 100);
+    probe().attempts = 0;
     std::vector<std::shared_ptr<Outcome<proc_test::PtBalances>>> outcomes;
     for (int round = 0; round < 20; ++round) {
         outcomes.push_back(watch(east.execute(proc_test::PtTransfer{.from = 11, .to = 12, .amount = 1})));
@@ -575,6 +635,9 @@ void opposite(morph::exec::MainThreadExecutor& exec, Bridge& bridge) {
     for (auto const& outcome : outcomes) {
         REQUIRE(outcome->error == nullptr);
     }
+    // One attempt each: in ascending order every gate is one waited for, so nothing conflicted and the retry,
+    // which would also finish them, never ran.
+    REQUIRE(probe().attempts.load() == static_cast<int>(outcomes.size()));
     REQUIRE(valueOf(exec, first.execute(proc_test::PtDeposit{.id = 11, .amount = 0})) == 120);
     REQUIRE(valueOf(exec, second.execute(proc_test::PtDeposit{.id = 12, .amount = 0})) == 80);
 }
@@ -887,7 +950,7 @@ TEST_CASE("journal::replay refuses procedure entries", "[procedure][journal]") {
         static_cast<void>(morph::journal::replay("PT_Account", {entry}));
         FAIL("replay accepted a procedure entry");
     } catch (const std::runtime_error& error) {
-        REQUIRE(std::string{error.what()}.find("not replayable") != std::string::npos);
+        REQUIRE(std::string_view{error.what()}.contains("not replayable"));
     }
 }
 
@@ -938,12 +1001,261 @@ TEST_CASE("SynchronousBackendAdapter names its control strand to the wrapped bac
 
         // A procedure's keyed acquire posts to the wrapped backend's owner, which is the strand.
         BridgeHandler<Procedures> procedures{bridge, &exec};
-        auto const moved = valueOf(exec, procedures.execute(proc_test::PtTransfer{.from = 901, .to = 902, .amount = 2}));
+        auto const moved =
+            valueOf(exec, procedures.execute(proc_test::PtTransfer{.from = 901, .to = 902, .amount = 2}));
         REQUIRE(moved.from == -2);
         REQUIRE(moved.to == 2);
     }
     proc_test::clear();
 }
+
+// ── Effects: what a procedure declares, and what its server announces ────────
+
+TEST_CASE("changesInstanceOf is a procedure's alone, on a keyed model that keeps state", "[procedure][effects]") {
+    using morph::effects::Kind;
+    using morph::effects::detail::DeclaredEffect;
+    using morph::effects::detail::EffectOf;
+    using morph::effects::detail::EffectsMap;
+    using morph::model::detail::ActionResult;
+    using morph::model::detail::ActionResultSlotMap;
+
+    auto const watchable = EffectOf<morph::effects::changesInstanceOf<proc_test::PtAccount>>::value();
+    REQUIRE(watchable.kind == Kind::ChangesInstanceOf);
+    REQUIRE(watchable.model == "PT_Account");
+    REQUIRE(watchable.watchable);
+    REQUIRE_FALSE(EffectOf<morph::effects::changesInstanceOf<proc_test::PtCalc>>::value().watchable);
+
+    ActionResultSlotMap slots;
+    for (std::string const id : {"P_Move", "A_Plain"}) {
+        slots.emplace(id, ActionResult{.action = typeid(int), .resultSlots = {}, .holders = {}});
+    }
+    std::vector<std::string> const procedures{"P_Move"};
+    auto const refusal = [&](std::string const& actionId, DeclaredEffect const& effect) -> std::string {
+        EffectsMap declared;
+        morph::effects::detail::addEffects(declared, actionId, {effect});
+        try {
+            static_cast<void>(
+                morph::effects::detail::resolveForTesting({}, slots, declared, {}, {}, {}, {}, procedures));
+        } catch (const morph::model::EffectsRegistrationError& error) {
+            return error.what();
+        }
+        return {};
+    };
+
+    SECTION("accepted on a procedure, and listed as changing the model") {
+        EffectsMap declared;
+        morph::effects::detail::addEffects(declared, "P_Move", {watchable});
+        auto const resolved =
+            morph::effects::detail::resolveForTesting({}, slots, declared, {}, {}, {}, {}, procedures);
+        REQUIRE(resolved.effectsOf("P_Move") ==
+                std::vector<morph::effects::Effect>{{.kind = Kind::ChangesInstanceOf, .record = "PT_Account"}});
+        REQUIRE(resolved.proceduresChanging("PT_Account") == std::vector<std::string>{"P_Move"});
+        REQUIRE(resolved.proceduresChanging("PT_Calc").empty());
+    }
+    SECTION("refused on an ordinary action") {
+        REQUIRE(refusal("A_Plain", watchable).contains("only a procedure may declare"));
+    }
+    SECTION("refused for a model no client can watch") {
+        auto const stateless = EffectOf<morph::effects::changesInstanceOf<proc_test::PtCalc>>::value();
+        REQUIRE(refusal("P_Move", stateless).contains("not a keyed model that keeps state"));
+    }
+    SECTION("changesInstance refused on a procedure, still accepted on an ordinary action") {
+        DeclaredEffect const instance{
+            .kind = Kind::ChangesInstance, .record = std::nullopt, .model = {}, .watchable = false};
+        REQUIRE(refusal("P_Move", instance).contains("is a procedure and declares changesInstance"));
+        REQUIRE(refusal("A_Plain", instance).empty());
+    }
+    SECTION("the process registry holds the declarations above") {
+        REQUIRE(morph::effects::effectsOf("PT_Transfer") ==
+                std::vector<morph::effects::Effect>{{.kind = Kind::ChangesInstanceOf, .record = "PT_Account"}});
+    }
+}
+
+TEST_CASE("journal::replay and SessionLog::undoLast refuse a model a procedure changes, and procedure entries",
+          "[procedure][journal]") {
+    try {
+        static_cast<void>(morph::journal::replay("PT_Account", {}));
+        FAIL("replay rebuilt a model a procedure changes");
+    } catch (const std::runtime_error& error) {
+        // The first of the procedures that declare it, by id: PT_Fail and PT_Transfer both do.
+        REQUIRE(std::string_view{error.what()}.contains("is changed by the procedure PT_Fail"));
+    }
+
+    morph::exec::MainThreadExecutor exec;
+    morph::journal::SessionLog log{exec};
+    morph::journal::LogEntry entry;
+    entry.modelType = "morph.Procedures";
+    entry.actionType = "PT_Transfer";
+    entry.payload = R"({"from":1,"to":2,"amount":3})";
+    entry.outcome = morph::journal::Outcome::Succeeded;
+    log.append(entry);
+    REQUIRE_THROWS_AS(log.undoLast("morph.Procedures"), std::runtime_error);
+    REQUIRE(log.entries().size() == 1);
+}
+
+namespace {
+
+constexpr std::string_view kProcHello = "pt-hello";
+
+/// Negotiates events for the connection it arrives on.
+class ProcHello final : public morph::backend::IEnvelopeService {
+public:
+    using IEnvelopeService::handle;
+
+    [[nodiscard]] bool serves(std::string_view kind) const override { return kind == kProcHello; }
+
+    [[nodiscard]] std::string handle(morph::wire::Envelope const& request,
+                                     morph::session::IAuthorizer const& /*authorizer*/) override {
+        return morph::wire::encode(morph::wire::makeOk(request.callId));
+    }
+
+    [[nodiscard]] std::string handle(morph::wire::Envelope const& request,
+                                     morph::session::IAuthorizer const& authorizer,
+                                     morph::backend::ConnectionFacts& facts) override {
+        facts.events = true;
+        return handle(request, authorizer);
+    }
+};
+
+/// A `RemoteServer` driven by envelopes, each connection's events kept.
+struct EventRig {
+    morph::exec::ThreadPoolExecutor pool{2};
+    morph::exec::MainThreadExecutor exec;
+    std::shared_ptr<morph::backend::RemoteServer> server;
+    struct Wire {
+        std::mutex mtx;
+        std::vector<std::string> sent;
+    };
+    std::map<morph::backend::ConnectionId, std::unique_ptr<Wire>> wires;
+
+    EventRig() {
+        morph::backend::ServerConfig config;
+        // No coalescing window, so each change event is written before its fan-out task ends.
+        config.coalesceWindow = std::chrono::milliseconds{0};
+        config.services.push_back(std::make_shared<ProcHello>());
+        server = std::make_shared<morph::backend::RemoteServer>(pool, nullptr, std::move(config));
+        proc_test::reset(&exec);
+    }
+    EventRig(const EventRig&) = delete;
+    EventRig& operator=(const EventRig&) = delete;
+    EventRig(EventRig&&) = delete;
+    EventRig& operator=(EventRig&&) = delete;
+    ~EventRig() { proc_test::clear(); }
+
+    morph::backend::ConnectionId connect() {
+        auto const cid = server->openConnection();
+        auto& wire = wires[cid];
+        wire = std::make_unique<Wire>();
+        server->setConnectionWriter(cid,
+                                    morph::backend::ConnectionWriter{.write =
+                                                                         [raw = wire.get()](std::string frame) {
+                                                                             std::scoped_lock const lock{raw->mtx};
+                                                                             raw->sent.push_back(std::move(frame));
+                                                                         },
+                                                                     .backlog = [] { return std::size_t{0}; }});
+        morph::wire::Envelope hello;
+        hello.kind = std::string{kProcHello};
+        hello.callId = 1;
+        REQUIRE(morph::wire::decode(server->handleInline(morph::wire::encode(hello), cid)).kind == "ok");
+        return cid;
+    }
+
+    void watch(morph::backend::ConnectionId cid, std::vector<std::string> const& primaries) const {
+        morph::wire::WatchBody body;
+        for (auto const& primary : primaries) {
+            body.instances.push_back({.modelType = "PT_Account", .primary = primary});
+        }
+        morph::wire::Envelope env;
+        env.kind = std::string{morph::wire::kWatchKind};
+        env.callId = 2;
+        env.body = glz::write_json(body).value_or(std::string{});
+        REQUIRE(morph::wire::decode(server->handleInline(morph::wire::encode(env), cid)).kind == "ok");
+    }
+
+    [[nodiscard]] std::uint64_t procedures(morph::backend::ConnectionId cid) const {
+        auto const reply = morph::wire::decode(
+            server->handleInline(morph::wire::encode(morph::wire::makeRegister("morph.Procedures")), cid));
+        REQUIRE(reply.kind == "ok");
+        return reply.modelId;
+    }
+
+    morph::wire::Envelope execute(morph::backend::ConnectionId cid, std::uint64_t mid, std::string_view action,
+                                  std::string body) {
+        morph::wire::Envelope env;
+        env.kind = "execute";
+        env.callId = 9;
+        env.modelId = mid;
+        env.modelType = "morph.Procedures";
+        env.actionType = std::string{action};
+        env.body = std::move(body);
+        auto waiter = std::make_shared<morph::testing::WaitReply>();
+        server->handle(morph::wire::encode(env), [waiter](std::string const& msg) { (*waiter)(msg); }, cid);
+        REQUIRE(waiter->await());
+        flush();
+        return waiter->env;
+    }
+
+    void flush() const {
+        std::latch done{1};
+        server->strand().post([&done] { done.count_down(); });
+        done.wait();
+    }
+
+    /// The primaries of the instances each `changes` event @p cid received named, one list per event.
+    std::vector<std::vector<std::string>> told(morph::backend::ConnectionId cid) {
+        std::vector<std::string> frames;
+        {
+            std::scoped_lock const lock{wires.at(cid)->mtx};
+            frames = wires.at(cid)->sent;
+        }
+        std::vector<std::vector<std::string>> events;
+        for (auto const& frame : frames) {
+            auto const env = morph::wire::decode(frame);
+            morph::wire::EventBody event;
+            REQUIRE_FALSE(glz::read_json(event, env.body));
+            if (event.topic != morph::wire::kChangesTopic) {
+                continue;
+            }
+            auto const body = morph::wire::readChangesBody(event.payload.str);
+            REQUIRE(body);
+            std::vector<std::string> primaries;
+            for (auto const& topic : body->instances) {
+                REQUIRE(topic.modelType == "PT_Account");
+                primaries.push_back(topic.primary);
+            }
+            events.push_back(std::move(primaries));
+        }
+        return events;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("a procedure's acquired instances reach their watchers after success and after the commit point began",
+          "[procedure][remote][effects]") {
+    EventRig rig;
+    auto const caller = rig.connect();
+    auto const watcher = rig.connect();
+    auto const bystander = rig.connect();
+    rig.watch(watcher, {"201", "202"});
+    rig.watch(bystander, {"203"});
+    auto const host = rig.procedures(caller);
+
+    REQUIRE(rig.execute(caller, host, "PT_Transfer", R"({"from":202,"to":201,"amount":1})").kind == "ok");
+    REQUIRE(rig.told(watcher) == std::vector<std::vector<std::string>>{{"202", "201"}});
+
+    // Failed before the commit point: nothing was written, so nothing is announced.
+    REQUIRE(rig.execute(caller, host, "PT_Fail", R"({"id":201,"where":0})").kind == "err");
+    REQUIRE(rig.told(watcher).size() == 1);
+
+    // Failed in commit: the store may hold the writes, so the watchers are told.
+    REQUIRE(rig.execute(caller, host, "PT_Fail", R"({"id":201,"where":1})").kind == "err");
+    REQUIRE(rig.told(watcher) == std::vector<std::vector<std::string>>{{"202", "201"}, {"201"}});
+    REQUIRE(rig.told(bystander).empty());
+    REQUIRE(rig.told(caller).empty());
+}
+
+// ── Admission and authorisation ──────────────────────────────────────────────
 
 TEST_CASE("maxLiveModels refuses a new shared instance before constructing it, on both paths that create one",
           "[procedure][remote]") {
@@ -971,5 +1283,196 @@ TEST_CASE("maxLiveModels refuses a new shared instance before constructing it, o
         REQUIRE(pumpUntil(env.exec, [&] { return refused->done(); }));
         REQUIRE(refused->error != nullptr);
         REQUIRE(probe().constructed.load() == 2);
+    }
+}
+
+namespace {
+
+/// Allows every action, and every instance but the procedures' host's, counting the instance checks.
+struct OnlyTheHost final : morph::session::IAuthorizer {
+    mutable std::atomic<int> hostChecks{0};
+    mutable std::atomic<int> otherChecks{0};
+
+    [[nodiscard]] bool authorize(const morph::session::Context& /*ctx*/, std::string_view /*modelType*/,
+                                 std::string_view /*actionType*/) const override {
+        return true;
+    }
+    [[nodiscard]] bool authorizeInstance(const morph::session::Context& /*ctx*/, std::string_view modelType,
+                                         std::string_view /*actionType*/, std::uint64_t /*modelId*/,
+                                         std::string_view /*ownerPrincipal*/) const override {
+        if (modelType == "morph.Procedures") {
+            hostChecks.fetch_add(1);
+            return true;
+        }
+        otherChecks.fetch_add(1);
+        return false;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("acquire consults no authorizer: one that refuses every instance but the host lets a procedure run",
+          "[procedure][remote]") {
+    auto const authorizer = std::make_shared<OnlyTheHost>();
+    Remote env{{}, authorizer};
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    auto const moved =
+        valueOf(env.exec, procedures.execute(proc_test::PtTransfer{.from = 311, .to = 312, .amount = 3}));
+    REQUIRE(moved.from == -3);
+    REQUIRE(moved.to == 3);
+    REQUIRE(authorizer->hostChecks.load() >= 1);
+    REQUIRE(authorizer->otherChecks.load() == 0);
+}
+
+TEST_CASE("a procedure's guard refuses behind RemoteServer too, and the body never runs", "[procedure][remote]") {
+    Remote env;
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    auto const refused = watch(procedures.execute(proc_test::PtGuarded{}));
+    REQUIRE(pumpUntil(env.exec, [&] { return refused->done(); }));
+    REQUIRE(refused->error != nullptr);
+    REQUIRE(probe().bodies.load() == 0);
+}
+
+// ── Leases on every exit ─────────────────────────────────────────────────────
+
+namespace {
+
+morph::backend::ServerConfig withExecuteTimeout(std::chrono::milliseconds timeout) {
+    morph::backend::ServerConfig config;
+    config.limits.executeTimeout = timeout;
+    return config;
+}
+
+}  // namespace
+
+TEST_CASE("an executeTimeout while waiting for a gate gives back what the procedure held", "[procedure][remote]") {
+    Remote env{withExecuteTimeout(150ms)};
+    BridgeHandler<proc_test::PtAccount, AllowShared> holder{*env.bridge, &env.exec};
+    BridgeHandler<proc_test::PtAccount, AllowShared> other{*env.bridge, &env.exec};
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    REQUIRE(valueOf(env.exec, holder.execute(proc_test::PtDeposit{.id = 322, .amount = 0})) == 0);
+    REQUIRE(valueOf(env.exec, other.execute(proc_test::PtDeposit{.id = 321, .amount = 0})) == 0);
+    // A Task handler's hold would itself be stopped by the executeTimeout; a spin is not.
+    holder.execute(proc_test::PtSpin{.id = 322}).then([](std::int64_t) {}).onError([](const std::exception_ptr&) {});
+    REQUIRE(pumpUntil(env.exec, [] { return probe().holding.load(); }));
+
+    // 321 sorts first and is taken; 322 is waited for until the deadline stops the procedure.
+    auto const stopped = watch(procedures.execute(proc_test::PtTransfer{.from = 321, .to = 322, .amount = 1}));
+    REQUIRE(pumpUntil(env.exec, [&] { return stopped->done(); }));
+    REQUIRE(stopped->error != nullptr);
+    REQUIRE(valueOf(env.exec, other.execute(proc_test::PtDeposit{.id = 321, .amount = 2})) == 2);
+    probe().go = true;
+    REQUIRE(valueOf(env.exec, holder.execute(proc_test::PtDeposit{.id = 322, .amount = 2})) == 2);
+}
+
+TEST_CASE("a stop between two calls ends the procedure at its next call and gives the instance back",
+          "[procedure][remote]") {
+    Remote env{withExecuteTimeout(100ms)};
+    BridgeHandler<proc_test::PtAccount, AllowShared> client{*env.bridge, &env.exec};
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    REQUIRE(valueOf(env.exec, client.execute(proc_test::PtDeposit{.id = 331, .amount = 0})) == 0);
+
+    auto const run = watch(procedures.execute(proc_test::PtBetween{.id = 331}));
+    REQUIRE(pumpUntil(env.exec, [] { return probe().paused.load(); }));
+    REQUIRE(pumpUntil(env.exec, [&] { return run->done(); }));
+    REQUIRE(run->error != nullptr);
+    auto const queued = watch(client.execute(proc_test::PtDeposit{.id = 331, .amount = 100}));
+    probe().releasePause->resolve(0);
+    // The call after the stop never ran: 5 from the first call, then the client's 100.
+    REQUIRE(pumpUntil(env.exec, [&] { return queued->done(); }));
+    REQUIRE(*queued->value == 105);
+}
+
+TEST_CASE("a stop after the commit point is deferred: the remaining calls run, then the instance is given back",
+          "[procedure][remote]") {
+    Remote env{withExecuteTimeout(100ms)};
+    BridgeHandler<proc_test::PtAccount, AllowShared> client{*env.bridge, &env.exec};
+    BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+    REQUIRE(valueOf(env.exec, client.execute(proc_test::PtDeposit{.id = 341, .amount = 0})) == 0);
+
+    auto const run = watch(procedures.execute(proc_test::PtCommitPause{.id = 341}));
+    REQUIRE(pumpUntil(env.exec, [] { return probe().paused.load(); }));
+    REQUIRE(pumpUntil(env.exec, [&] { return run->done(); }));
+    REQUIRE(run->error != nullptr);
+    auto const queued = watch(client.execute(proc_test::PtDeposit{.id = 341, .amount = 100}));
+    probe().go = true;
+    REQUIRE(pumpUntil(env.exec, [&] { return queued->done(); }));
+    // 5 before the commit, 7 and 1 after it, then the client's 100.
+    REQUIRE(*queued->value == 113);
+}
+
+TEST_CASE("~Bridge on LocalBackend and RemoteServer teardown leave no account a suspended procedure acquired",
+          "[procedure]") {
+    SECTION("LocalBackend") {
+        Local env;
+        {
+            BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+            static_cast<void>(watch(procedures.execute(proc_test::PtBetween{.id = 351})));
+            REQUIRE(pumpUntil(env.exec, [] { return probe().paused.load(); }));
+        }
+        env.bridge.reset();
+        probe().releasePause->resolve(0);
+        pumpFor(env.exec, 50ms);
+        REQUIRE(probe().constructed.load() == 1);
+        REQUIRE(pumpUntil(env.exec, [] { return probe().destroyed.load() == probe().constructed.load(); }));
+    }
+    SECTION("RemoteServer") {
+        Remote env;
+        {
+            BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+            static_cast<void>(watch(procedures.execute(proc_test::PtBetween{.id = 352})));
+            REQUIRE(pumpUntil(env.exec, [] { return probe().paused.load(); }));
+        }
+        env.bridge.reset();
+        env.server.reset();
+        probe().releasePause->resolve(0);
+        pumpFor(env.exec, 50ms);
+        REQUIRE(probe().constructed.load() == 1);
+        REQUIRE(pumpUntil(env.exec, [] { return probe().destroyed.load() == probe().constructed.load(); }));
+    }
+}
+
+// ── Instances a procedure creates ────────────────────────────────────────────
+
+TEST_CASE(
+    "an instance a procedure creates is shared while it holds it, and one its failed acquire made is not "
+    "handed on",
+    "[procedure]") {
+    SECTION("shared: a client attaching while the procedure holds it gets the same instance") {
+        Local env;
+        BridgeHandler<proc_test::PtAccount, AllowShared> client{*env.bridge, &env.exec};
+        BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+        auto const run = watch(procedures.execute(proc_test::PtBetween{.id = 361}));
+        REQUIRE(pumpUntil(env.exec, [] { return probe().paused.load(); }));
+        auto const attached = watch(client.execute(proc_test::PtDeposit{.id = 361, .amount = 100}));
+        pumpFor(env.exec, 30ms);
+        REQUIRE_FALSE(attached->done());
+        probe().releasePause->resolve(0);
+        REQUIRE(pumpUntil(env.exec, [&] { return run->done() && attached->done(); }));
+        REQUIRE(*run->value == 12);
+        REQUIRE(*attached->value == 112);
+        REQUIRE(probe().constructed.load() == 1);
+    }
+    SECTION("a failed acquire: the instance it created is settled failed, and the next attacher gets a fresh one") {
+        Local env;
+        env.backend->setProcedureOptions(morph::procedure::ProcedureOptions{.acquireTimeout = 300ms});
+        BridgeHandler<proc_test::PtAccount, AllowShared> holder{*env.bridge, &env.exec};
+        BridgeHandler<proc_test::PtAccount, AllowShared> early{*env.bridge, &env.exec};
+        BridgeHandler<proc_test::PtAccount, AllowShared> later{*env.bridge, &env.exec};
+        BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+        REQUIRE(valueOf(env.exec, holder.execute(proc_test::PtDeposit{.id = 372, .amount = 0})) == 0);
+        holdAccount(env.exec, holder, 372);
+
+        // 371 is created by the acquire and held while it waits for 372; a client attaches to it meanwhile.
+        auto const busy = watch(procedures.execute(proc_test::PtTransfer{.from = 371, .to = 372, .amount = 1}));
+        REQUIRE(pumpUntil(env.exec, [] { return probe().attempts.load() == 1; }));
+        pumpFor(env.exec, 50ms);
+        auto const attached = watch(early.execute(proc_test::PtDeposit{.id = 371, .amount = 7}));
+        REQUIRE(pumpUntil(env.exec, [&] { return busy->done() && attached->done(); }));
+        REQUIRE(holds<morph::procedure::ProcedureBusyError>(busy->error));
+
+        // Its first action decided nothing: the acquire that made it failed, so it is not handed on.
+        REQUIRE(valueOf(env.exec, later.execute(proc_test::PtDeposit{.id = 371, .amount = 1})) == 1);
+        probe().releaseHold->resolve(0);
     }
 }

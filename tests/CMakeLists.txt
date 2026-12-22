@@ -1174,6 +1174,14 @@ morph_suppress_test_dialogs(morph_client_only_guard_links)
 add_test(NAME morph_client_only_guard_links COMMAND morph_client_only_guard_links)
 set_tests_properties(morph_client_only_guard_links PROPERTIES TIMEOUT 60)
 
+# A procedure registered by a client, its function declared and never defined, in both forms: links and runs.
+add_executable(morph_client_only_procedure compile_checks/client_only_procedure.cpp)
+target_compile_definitions(morph_client_only_procedure PRIVATE MORPH_CLIENT_ONLY)
+target_link_libraries(morph_client_only_procedure PRIVATE morph_guard_probe_deps_client)
+morph_suppress_test_dialogs(morph_client_only_procedure)
+add_test(NAME morph_client_only_procedure COMMAND morph_client_only_procedure)
+set_tests_properties(morph_client_only_procedure PROPERTIES TIMEOUT 60)
+
 # Two model types registered under one id, in two translation units: static initialisation must stop with the
 # duplicate-id message. Judged by that message, not by the exit status, so a run that died of something else, or
 # reached main, does not pass; a script judges it, since ctest fails a run killed by a signal whatever it printed.
@@ -1452,7 +1460,7 @@ if(DEFINED AF_SANITIZER)
                                         morph_client_only_facade morph_declare_source_canary
                                         morph_effects_unseen_links morph_duplicate_model_id
                                         morph_client_only_schema_ref morph_client_only_declared_codecs
-                                        morph_client_only_tests)
+                                        morph_client_only_procedure morph_client_only_tests)
         apply_sanitizers(${_morph_guard_probe} ${AF_SANITIZER})
     endforeach()
     unset(_morph_guard_probe)
