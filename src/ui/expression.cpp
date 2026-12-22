@@ -66,8 +66,6 @@ constexpr std::string_view kBuiltInRefusal = "This was refused.";
 
 /// @brief The signature of a library function.
 struct FunctionSpec {
-    /// @brief The name a document calls it by.
-    std::string_view name;
     /// @brief The fewest arguments.
     std::uint8_t minArgs;
     /// @brief The most arguments; 255 for any number.
@@ -81,106 +79,76 @@ struct FunctionSpec {
 /// @brief The library, indexed by `FunctionId`.
 // NOLINTBEGIN(modernize-use-designated-initializers,readability-trailing-comma): one row per function reads as a table; names on every field would not. A trailing comma would put every row member on a line of its own.
 constexpr std::array<FunctionSpec, 50> kFunctions = {{
-    {"and", 1, 255, {kindBit(TypeKind::Bool), kindBit(TypeKind::Bool), kindBit(TypeKind::Bool)}, TypeKind::Bool},
-    {"or", 1, 255, {kindBit(TypeKind::Bool), kindBit(TypeKind::Bool), kindBit(TypeKind::Bool)}, TypeKind::Bool},
-    {"not", 1, 1, {kindBit(TypeKind::Bool), 0, 0}, TypeKind::Bool},
-    {"eq", 2, 2, {kAllKinds, kAllKinds, 0}, TypeKind::Bool},
-    {"ne", 2, 2, {kAllKinds, kAllKinds, 0}, TypeKind::Bool},
-    {"lt", 2, 2, {kOrdered, kOrdered, 0}, TypeKind::Bool},
-    {"le", 2, 2, {kOrdered, kOrdered, 0}, TypeKind::Bool},
-    {"gt", 2, 2, {kOrdered, kOrdered, 0}, TypeKind::Bool},
-    {"ge", 2, 2, {kOrdered, kOrdered, 0}, TypeKind::Bool},
-    {"add", 2, 2, {kNumeric, kNumeric, 0}, TypeKind::Any},
-    {"sub", 2, 2, {kNumeric, kNumeric, 0}, TypeKind::Any},
-    {"mul", 2, 2, {kNumeric, kNumeric, 0}, TypeKind::Any},
-    {"div", 2, 2, {kNumeric, kNumeric, 0}, TypeKind::Any},
-    {"neg", 1, 1, {kNumeric, 0, 0}, TypeKind::Any},
-    {"round", 2, 3, {kNumeric, kindBit(TypeKind::Int), kindBit(TypeKind::String)}, TypeKind::Any},
-    {"engaged", 1, 1, {kAllKinds, 0, 0}, TypeKind::Bool},
-    {"coalesce", 1, 255, {kAllKinds, kAllKinds, kAllKinds}, TypeKind::Any},
-    {"concat",
-     1,
-     255,
-     {kindBit(TypeKind::String), kindBit(TypeKind::String), kindBit(TypeKind::String)},
-     TypeKind::String},
-    {"format", 1, 255, {kindBit(TypeKind::String), kAllKinds, kAllKinds}, TypeKind::String},
-    {"trim", 1, 1, {kindBit(TypeKind::String), 0, 0}, TypeKind::String},
-    {"length", 1, 1, {kindBit(TypeKind::String), 0, 0}, TypeKind::Int},
-    {"isEmpty", 1, 1, {kindBit(TypeKind::String) | kindBit(TypeKind::List), 0, 0}, TypeKind::Bool},
-    {"contains", 2, 2, {kindBit(TypeKind::String), kindBit(TypeKind::String), 0}, TypeKind::Bool},
-    {"count", 1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Int},
-    {"sum", 1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
-    {"mean", 1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
-    {"min", 1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
-    {"max", 1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
-    {"any", 1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Bool},
-    {"all", 1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Bool},
-    {"first", 1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
-    {"includes", 2, 2, {kindBit(TypeKind::List), kAllKinds, 0}, TypeKind::Bool},
-    {"indexOf", 2, 2, {kindBit(TypeKind::List), kAllKinds, 0}, TypeKind::Int},
-    {"number", 1, 1, {kNumeric, 0, 0}, TypeKind::String},
-    {"decimal", 2, 3, {kNumeric, kindBit(TypeKind::Int), kindBit(TypeKind::String)}, TypeKind::String},
-    {"quantity", 1, 2, {kindBit(TypeKind::Quantity), kindBit(TypeKind::String), 0}, TypeKind::String},
-    {"money",
-     2,
+    {1, 255, {kindBit(TypeKind::Bool), kindBit(TypeKind::Bool), kindBit(TypeKind::Bool)}, TypeKind::Bool},
+    {1, 255, {kindBit(TypeKind::Bool), kindBit(TypeKind::Bool), kindBit(TypeKind::Bool)}, TypeKind::Bool},
+    {1, 1, {kindBit(TypeKind::Bool), 0, 0}, TypeKind::Bool},
+    {2, 2, {kAllKinds, kAllKinds, 0}, TypeKind::Bool},
+    {2, 2, {kAllKinds, kAllKinds, 0}, TypeKind::Bool},
+    {2, 2, {kOrdered, kOrdered, 0}, TypeKind::Bool},
+    {2, 2, {kOrdered, kOrdered, 0}, TypeKind::Bool},
+    {2, 2, {kOrdered, kOrdered, 0}, TypeKind::Bool},
+    {2, 2, {kOrdered, kOrdered, 0}, TypeKind::Bool},
+    {2, 2, {kNumeric, kNumeric, 0}, TypeKind::Any},
+    {2, 2, {kNumeric, kNumeric, 0}, TypeKind::Any},
+    {2, 2, {kNumeric, kNumeric, 0}, TypeKind::Any},
+    {2, 2, {kNumeric, kNumeric, 0}, TypeKind::Any},
+    {1, 1, {kNumeric, 0, 0}, TypeKind::Any},
+    {2, 3, {kNumeric, kindBit(TypeKind::Int), kindBit(TypeKind::String)}, TypeKind::Any},
+    {1, 1, {kAllKinds, 0, 0}, TypeKind::Bool},
+    {1, 255, {kAllKinds, kAllKinds, kAllKinds}, TypeKind::Any},
+    {1, 255, {kindBit(TypeKind::String), kindBit(TypeKind::String), kindBit(TypeKind::String)}, TypeKind::String},
+    {1, 255, {kindBit(TypeKind::String), kAllKinds, kAllKinds}, TypeKind::String},
+    {1, 1, {kindBit(TypeKind::String), 0, 0}, TypeKind::String},
+    {1, 1, {kindBit(TypeKind::String), 0, 0}, TypeKind::Int},
+    {1, 1, {kindBit(TypeKind::String) | kindBit(TypeKind::List), 0, 0}, TypeKind::Bool},
+    {2, 2, {kindBit(TypeKind::String), kindBit(TypeKind::String), 0}, TypeKind::Bool},
+    {1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Int},
+    {1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
+    {1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
+    {1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
+    {1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
+    {1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Bool},
+    {1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Bool},
+    {1, 1, {kindBit(TypeKind::List), 0, 0}, TypeKind::Any},
+    {2, 2, {kindBit(TypeKind::List), kAllKinds, 0}, TypeKind::Bool},
+    {2, 2, {kindBit(TypeKind::List), kAllKinds, 0}, TypeKind::Int},
+    {1, 1, {kNumeric, 0, 0}, TypeKind::String},
+    {2, 3, {kNumeric, kindBit(TypeKind::Int), kindBit(TypeKind::String)}, TypeKind::String},
+    {1, 2, {kindBit(TypeKind::Quantity), kindBit(TypeKind::String), 0}, TypeKind::String},
+    {2,
      3,
      {kindBit(TypeKind::Int) | kindBit(TypeKind::Decimal), kindBit(TypeKind::String), kindBit(TypeKind::String)},
      TypeKind::String},
-    {"date",
-     1,
-     2,
-     {kindBit(TypeKind::Timestamp) | kindBit(TypeKind::String), kindBit(TypeKind::String), 0},
-     TypeKind::String},
-    {"dateTime",
-     1,
-     2,
-     {kindBit(TypeKind::Timestamp) | kindBit(TypeKind::String), kindBit(TypeKind::String), 0},
-     TypeKind::String},
-    {"t",
-     2,
+    {1, 2, {kindBit(TypeKind::Timestamp) | kindBit(TypeKind::String), kindBit(TypeKind::String), 0}, TypeKind::String},
+    {1, 2, {kindBit(TypeKind::Timestamp) | kindBit(TypeKind::String), kindBit(TypeKind::String), 0}, TypeKind::String},
+    {2,
      3,
      {kindBit(TypeKind::String), kindBit(TypeKind::String), kindBit(TypeKind::Record) | kindBit(TypeKind::List)},
      TypeKind::String},
-    {"parseDecimal", 1, 2, {kindBit(TypeKind::String), kindBit(TypeKind::Int), 0}, TypeKind::Decimal},
-    {"concatLists",
-     1,
-     255,
-     {kindBit(TypeKind::List), kindBit(TypeKind::List), kindBit(TypeKind::List)},
-     TypeKind::Any},
-    {"slice", 2, 3, {kindBit(TypeKind::List), kindBit(TypeKind::Int), kindBit(TypeKind::Int)}, TypeKind::Any},
-    {"abs", 1, 1, {kNumeric, 0, 0}, TypeKind::Any},
-    {"sqrt",
-     2,
+    {1, 2, {kindBit(TypeKind::String), kindBit(TypeKind::Int), 0}, TypeKind::Decimal},
+    {1, 255, {kindBit(TypeKind::List), kindBit(TypeKind::List), kindBit(TypeKind::List)}, TypeKind::Any},
+    {2, 3, {kindBit(TypeKind::List), kindBit(TypeKind::Int), kindBit(TypeKind::Int)}, TypeKind::Any},
+    {1, 1, {kNumeric, 0, 0}, TypeKind::Any},
+    {2,
      3,
      {kindBit(TypeKind::Int) | kindBit(TypeKind::Decimal), kindBit(TypeKind::Int), kindBit(TypeKind::String)},
      TypeKind::Decimal},
-    {"stdev", 2, 3, {kindBit(TypeKind::List), kindBit(TypeKind::Int), kindBit(TypeKind::String)}, TypeKind::Any},
-    {"rsd", 2, 3, {kindBit(TypeKind::List), kindBit(TypeKind::Int), kindBit(TypeKind::String)}, TypeKind::Decimal},
-    {"dateAdd",
-     3,
+    {2, 3, {kindBit(TypeKind::List), kindBit(TypeKind::Int), kindBit(TypeKind::String)}, TypeKind::Any},
+    {2, 3, {kindBit(TypeKind::List), kindBit(TypeKind::Int), kindBit(TypeKind::String)}, TypeKind::Decimal},
+    {3,
      3,
      {kindBit(TypeKind::Timestamp) | kindBit(TypeKind::String), kindBit(TypeKind::Int), kindBit(TypeKind::String)},
      TypeKind::Any},
-    {"dateRange",
-     2,
+    {2,
      2,
      {kindBit(TypeKind::Timestamp) | kindBit(TypeKind::String),
       kindBit(TypeKind::Timestamp) | kindBit(TypeKind::String), 0},
      TypeKind::String},
-    {"refusalText", 1, 1, {kindBit(TypeKind::Record), 0, 0}, TypeKind::String},
+    {1, 1, {kindBit(TypeKind::Record), 0, 0}, TypeKind::String},
 }};
 // NOLINTEND(modernize-use-designated-initializers,readability-trailing-comma)
 
-// The table has one row per FunctionId, in enumerator order, under the name `functionIdName` gives it.
 static_assert(kFunctions.size() == kFunctionIdCount);
-static_assert([] {
-    for (std::size_t index = 0; index < kFunctions.size(); ++index) {
-        if (kFunctions.at(index).name != functionIdName(static_cast<FunctionId>(index))) {
-            return false;
-        }
-    }
-    return true;
-}());
 
 /// @brief The signature of a function.
 /// @param function The function.
@@ -516,12 +484,14 @@ private:
         if (name == nullptr) {
             return refuse(namePath, "`fn` names a function as a string").error();
         }
-        auto const index =
-            std::ranges::distance(kFunctions.begin(), std::ranges::find(kFunctions, *name, &FunctionSpec::name));
-        if (std::cmp_equal(index, kFunctions.size())) {
+        std::size_t index = 0;
+        while (index < kFunctionIdCount && functionIdName(static_cast<FunctionId>(index)) != *name) {
+            ++index;
+        }
+        if (index == kFunctionIdCount) {
             return refuse(namePath, "the function `" + *name + "` is not in expr/1").error();
         }
-        FunctionSpec const& spec = *std::next(kFunctions.begin(), index);
+        FunctionSpec const& spec = kFunctions.at(index);
         made.function = static_cast<FunctionId>(index);
         if (Json const* const args = member(object, "args")) {
             if (auto refused = operands(made.args, *args, pointerAppend(path, "args"), 0,
@@ -864,7 +834,8 @@ private:
     [[nodiscard]] std::expected<Type, Refusal> call(Expr const& expr) {
         FunctionSpec const& spec = functionSpec(expr.function);
         if (!_profile->functions.test(static_cast<std::size_t>(expr.function))) {
-            return refuse(expr, "the function `" + std::string{spec.name} + "` is not available here");
+            return refuse(expr,
+                          "the function `" + std::string{functionIdName(expr.function)} + "` is not available here");
         }
         std::vector<Type> types;
         for (std::size_t index = 0; index < expr.args.size(); ++index) {
@@ -875,8 +846,8 @@ private:
             KindSet const accepted = spec.accepts.at(std::min<std::size_t>(index, 2));
             if (!admitsKind(*type, accepted)) {
                 return refuse(*expr.args.at(index), "argument " + std::to_string(index + 1) + " of `" +
-                                                        std::string{spec.name} + "` is " + type->name() +
-                                                        ", which it does not take");
+                                                        std::string{functionIdName(expr.function)} + "` is " +
+                                                        type->name() + ", which it does not take");
             }
             types.push_back(std::move(*type));
         }
@@ -2651,8 +2622,8 @@ std::expected<ExprPtr, Refusal> parseExpression(Json const& json, std::string co
 std::vector<std::string_view> functionNames() {
     std::vector<std::string_view> names;
     names.reserve(detail::kFunctions.size());
-    for (auto const& spec : detail::kFunctions) {
-        names.push_back(spec.name);
+    for (std::size_t index = 0; index < kFunctionIdCount; ++index) {
+        names.push_back(functionIdName(static_cast<FunctionId>(index)));
     }
     return names;
 }

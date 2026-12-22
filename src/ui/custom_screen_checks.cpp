@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <algorithm>
-#include <array>
 #include <charconv>
 #include <cstdlib>
 #include <deque>
@@ -21,6 +20,7 @@
 #include <mutex>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -39,16 +39,19 @@ namespace {
 
 using detail::EventClass;
 
-/// @brief What runs the commands under an event key of a node or part kind, as `eventKeys` classifies it.
+/// @brief What runs the commands under an event key of a node or part kind, as the element table classifies it.
 /// @param kind The node or part kind.
 /// @param key  A key of `DocNode::events`: a command-list key, or `record.event` for a record of command lists.
-/// @return What runs its commands, or nothing for a key the table does not list.
+/// @return What runs its commands, or nothing for a key the table does not classify.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the node's kind, then its key.
 [[nodiscard]] std::optional<EventClass> classifyEvent(std::string_view kind, std::string_view key) {
     std::string_view const name = key.substr(0, key.find('.'));
-    for (detail::EventKey const& entry : detail::eventKeys()) {
-        if (entry.kind == kind && entry.key == name) {
-            return entry.eventClass;
+    for (bool const part : {false, true}) {
+        detail::KindSpec const* const spec = detail::findKind(kind, part);
+        for (detail::KeySpec const& entry : spec == nullptr ? std::span<detail::KeySpec const>{} : spec->keys) {
+            if (entry.key == name && entry.event) {
+                return entry.event;
+            }
         }
     }
     return std::nullopt;
@@ -468,74 +471,6 @@ private:
 // NOLINTEND(misc-no-recursion)
 
 }  // namespace
-
-namespace detail {
-
-namespace {
-
-// NOLINTBEGIN(modernize-use-designated-initializers): the table reads as rows.
-constexpr std::array<EventKey, 53> kEventKeys = {{
-    {"button", "onClick", EventClass::Press},
-    {"button", "onActivate", EventClass::Press},
-    {"textInput", "onChange", EventClass::Press},
-    {"textInput", "onCommit", EventClass::Press},
-    {"textInput", "onSubmit", EventClass::Press},
-    {"checkbox", "onToggle", EventClass::Press},
-    {"checkbox", "onChange", EventClass::Press},
-    {"select", "onChoose", EventClass::Press},
-    {"select", "onChange", EventClass::Press},
-    {"panel", "onToggle", EventClass::Press},
-    {"tabs", "onChoose", EventClass::Press},
-    {"dialog", "onDismiss", EventClass::Press},
-    {"dialog", "default", EventClass::Press},
-    {"dialog", "cancel", EventClass::Press},
-    {"drawer", "onDismiss", EventClass::Press},
-    {"drawer", "default", EventClass::Press},
-    {"drawer", "cancel", EventClass::Press},
-    {"table", "onSelectionChange", EventClass::Press},
-    {"table", "onSortChange", EventClass::Press},
-    {"table", "onActivate", EventClass::Press},
-    {"dateTimeInput", "onChange", EventClass::Press},
-    {"dateTimeInput", "onCommit", EventClass::Press},
-    {"slider", "onChange", EventClass::Press},
-    {"slider", "onCommit", EventClass::Press},
-    {"colorInput", "onChange", EventClass::Press},
-    {"colorInput", "onCommit", EventClass::Press},
-    {"filePicker", "onPick", EventClass::ChosenFile},
-    {"tree", "onToggle", EventClass::Press},
-    {"tree", "onSelect", EventClass::Press},
-    {"tree", "onMove", EventClass::Press},
-    {"image", "onRegion", EventClass::Press},
-    {"image", "onClick", EventClass::Press},
-    {"banner", "onDismiss", EventClass::Press},
-    {"badge", "onRemove", EventClass::Press},
-    {"collapsible", "onToggle", EventClass::Press},
-    {"dropZone", "onDrop", EventClass::ChosenFile},
-    {"form", "onSubmit", EventClass::FormOutcome},
-    {"form", "onSuccess", EventClass::FormOutcome},
-    {"form", "onError", EventClass::FormOutcome},
-    {"custom", "on", EventClass::ComponentEvent},
-    {"menuItem", "onClick", EventClass::Press},
-    {"action", "onClick", EventClass::Press},
-    {"drop", "onDrop", EventClass::Press},
-    {"actionButton", "onClick", EventClass::Press},
-    {"headMenuItem", "onClick", EventClass::Press},
-    {"headTool", "onChange", EventClass::Press},
-    {"headTool", "onSubmit", EventClass::Press},
-    {"headTool", "onChoose", EventClass::Press},
-    {"table", "onFiltersChange", EventClass::Press},
-    {"table", "onLayoutChange", EventClass::Press},
-    {"fieldGrid", "onActivate", EventClass::Press},
-    {"fieldGrid", "onFiltersChange", EventClass::Press},
-    {"fieldGrid", "onLayoutChange", EventClass::Press},
-}};
-// NOLINTEND(modernize-use-designated-initializers)
-
-}  // namespace
-
-std::span<EventKey const> eventKeys() { return kEventKeys; }
-
-}  // namespace detail
 
 std::optional<Refusal> checkBaseRule(Document const& base, std::string_view baseText, Document const& custom,
                                      std::string_view customText) {

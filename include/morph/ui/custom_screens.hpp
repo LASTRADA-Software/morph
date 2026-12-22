@@ -11,7 +11,6 @@
 #include <morph/export.hpp>
 #include <mutex>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -255,34 +254,6 @@ private:
 ///         skipped load-time validation can.
 [[nodiscard]] MORPH_API std::optional<Refusal> checkBaseRule(Document const& base, std::string_view baseText,
                                                              Document const& custom, std::string_view customText);
-
-namespace detail {
-
-/// @brief What decides when the commands under a node's or part's command-list key run.
-enum class EventClass : std::uint8_t {
-    Press,          ///< A person's press, choice or edit runs them.
-    ChosenFile,     ///< A press runs them, with the file the person just chose as `event`.
-    FormOutcome,    ///< A form's own submit and its outcomes: a press when `submit` is `explicit`, else unattended.
-    ComponentEvent  ///< A custom component's code decides when they run, so they are unattended.
-};
-
-/// @brief One command-list key of one node or part kind, and what runs its commands.
-struct EventKey {
-    /// @brief The node or part kind.
-    std::string_view kind;
-    /// @brief The key; for a record of command lists (`custom`'s `on`), the record's key.
-    std::string_view key;
-    /// @brief What runs the commands.
-    EventClass eventClass;
-};
-
-/// @brief Every command-list key the document element table declares, each classified by what runs it. The base rule
-///        reads each key's trigger from here; a key missing from it is treated as unattended, so a vocabulary
-///        addition the table does not yet classify can only narrow what a custom screen may do.
-/// @return The classified keys.
-[[nodiscard]] MORPH_API std::span<EventKey const> eventKeys();
-
-}  // namespace detail
 
 /// @brief What the base rule lets a custom screen of @p base use, as plain text for a person or an assistant to read.
 ///

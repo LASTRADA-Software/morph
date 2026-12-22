@@ -149,12 +149,6 @@ inline constexpr std::array<std::string_view, 14> kKnownTokenTypes = {
     "color",  "dimension",  "number", "fontFamily",  "fontWeight", "duration",   "cubicBezier",
     "shadow", "typography", "border", "strokeStyle", "gradient",   "transition", "keyword"};
 
-/// @brief The named font weights of DTCG.
-inline constexpr std::array<std::string_view, 18> kFontWeights = {
-    "thin",       "hairline",   "extra-light", "ultra-light", "light",       "normal",
-    "regular",    "book",       "medium",      "semi-bold",   "demi-bold",   "bold",
-    "extra-bold", "ultra-bold", "black",       "heavy",       "extra-black", "ultra-black"};
-
 }  // namespace detail
 
 /// @brief Reads a colour value: `#rgb`, `#rrggbb`, `#rrggbbaa`, or the DTCG 2025.10 object, by its `hex` or by its

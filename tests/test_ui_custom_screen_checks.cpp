@@ -283,29 +283,18 @@ TEST_CASE("withScreenId keeps a control byte after an escaped character", "[ui][
 // component's event) before a custom screen can use it, so the base rule never compares an unattended run as a press.
 TEST_CASE("checks: every command-list key of the element table is classified", "[ui][custom-screens][checks]") {
     using morph::ui::detail::Shape;
-    std::vector<std::pair<std::string_view, std::string_view>> declared;
+    std::size_t commandKeys = 0;
     for (bool const part : {false, true}) {
         for (std::string_view const kind : part ? morph::ui::partKinds() : morph::ui::nodeKinds()) {
             auto const* const spec = morph::ui::detail::findKind(kind, part);
             REQUIRE(spec != nullptr);
             for (morph::ui::detail::KeySpec const& key : spec->keys) {
-                if (key.shape == Shape::Commands || key.shape == Shape::CommandRecord) {
-                    declared.emplace_back(kind, key.key);
-                }
+                bool const commands = key.shape == Shape::Commands || key.shape == Shape::CommandRecord;
+                INFO("`" << kind << "` `" << key.key << "`");
+                CHECK(commands == key.event.has_value());
+                commandKeys += commands ? 1 : 0;
             }
         }
     }
-    REQUIRE_FALSE(declared.empty());
-    for (auto const& [kind, key] : declared) {
-        INFO("`" << kind << "` declares the command-list key `" << key << "`, which `eventKeys` does not classify");
-        CHECK(std::ranges::any_of(morph::ui::detail::eventKeys(), [&](morph::ui::detail::EventKey const& entry) {
-            return entry.kind == kind && entry.key == key;
-        }));
-    }
-    for (morph::ui::detail::EventKey const& entry : morph::ui::detail::eventKeys()) {
-        INFO("`eventKeys` lists `" << entry.kind << "` `" << entry.key
-                                   << "`, which the element table does not declare");
-        CHECK(std::ranges::any_of(
-            declared, [&](auto const& known) { return known.first == entry.kind && known.second == entry.key; }));
-    }
+    CHECK(commandKeys > 0);
 }

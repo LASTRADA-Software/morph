@@ -257,11 +257,11 @@ action the base only runs on a press. The triggers are:
   a `set` of the bound `selection` the document makes itself included. A table over rows or a model's table runs it on
   a person's gesture only, a press.
 
-What runs a command-list key is a table in `custom_screen_checks.cpp` (`detail::eventKeys`) that lists every such key
-of every node and part kind of the element table: a press, a chosen file (`filePicker`'s `onPick`, `dropZone`'s
-`onDrop`), a form's own submit and outcomes, or a component's event. A test walks the element table and fails for a key
-the table does not list, so a key added to the vocabulary is classified before it can be used; a key missing from the
-table anyway is run under a trigger of its own, so only a base with the same key and commands allows it.
+What runs a command-list key is part of the key's row in the element table (`KeySpec::event`): a press, a chosen file
+(`filePicker`'s `onPick`, `dropZone`'s `onDrop`), a form's own submit and outcomes, or a component's event. A drag
+target's `onDrop` (the `drop` part) is a press: it receives a dragged item, not a file. A test walks the element table
+and fails for a command-list key without a class, so a key added to the vocabulary is classified before it can be used;
+a key without one is run under a trigger of its own anyway, so only a base with the same key and commands allows it.
 
 Under a trigger, a `run`, an `upload` or a `signIn` is followed: the `onSuccess` and `onError` of the mutation it
 reaches inherit that trigger, through every chain, with each name resolved in the scope that declares the mutation.
