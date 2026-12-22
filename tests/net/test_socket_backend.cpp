@@ -210,6 +210,8 @@ public:
         _socket = acceptWithin(std::chrono::seconds{20});
         std::string const leftover = morph::net::testing::performServerHandshake(_socket);
         _reader.feed(leftover);
+        _connectHello.reset();
+        _firstText = true;
     }
 
     void sendFrame(morph::net::detail::WsOpcode opcode, std::string_view payload) {
@@ -217,7 +219,44 @@ public:
         _socket.sendAll(frame.data(), frame.size());
     }
 
+    // The next frame, past the hello a backend sends on connect: a case that
+    // answers that hello reads it through `connectHello()`.
     morph::net::detail::WsFrame receiveFrame() {
+        for (;;) {
+            auto frame = nextFrame();
+            if (frame.opcode == morph::net::detail::WsOpcode::kText && _firstText) {
+                _firstText = false;
+                auto env = morph::wire::decode(frame.payload);
+                if (env.kind == "hello") {
+                    _connectHello = std::move(env);
+                    continue;
+                }
+            }
+            return frame;
+        }
+    }
+
+    // The hello the backend sent on connect, reading up to it if needed.
+    morph::wire::Envelope connectHello() {
+        while (!_connectHello) {
+            if (!_firstText) {
+                throw std::runtime_error("FakeWsServer::connectHello: the backend sent no hello on connect");
+            }
+            auto frame = nextFrame();
+            if (frame.opcode != morph::net::detail::WsOpcode::kText) {
+                continue;
+            }
+            _firstText = false;
+            auto env = morph::wire::decode(frame.payload);
+            if (env.kind != "hello") {
+                throw std::runtime_error("FakeWsServer::connectHello: the first text frame was not a hello");
+            }
+            _connectHello = std::move(env);
+        }
+        return *_connectHello;
+    }
+
+    morph::net::detail::WsFrame nextFrame() {
         for (;;) {
             if (auto frame = _reader.tryExtractFrame()) {
                 return std::move(*frame);
@@ -315,6 +354,10 @@ private:
     morph::net::testing::TcpSocket _listener;
     morph::net::testing::TcpSocket _socket;
     morph::net::detail::WsFrameReader _reader;
+    // The hello the backend sent on connect, once `receiveFrame` has passed it.
+    std::optional<morph::wire::Envelope> _connectHello;
+    // Whether the connection's first text frame is still to be read.
+    bool _firstText = true;
 };
 
 }  // namespace
@@ -2729,7 +2772,9 @@ TEST_CASE("SocketBackend: destroying the bridge cancels its calls on the server"
 TEST_CASE("SocketBackend: without a negotiated cancel, a deadline leaves the server's handler running",
           "[net][socket_backend][cancel]") {
     ParkServer const park;
-    auto backendPtr = std::make_unique<morph::net::SocketBackend>(park.url());
+    // No hello at all, so nothing tells the backend the server honours cancel.
+    auto backendPtr = std::make_unique<morph::net::SocketBackend>(
+        park.url(), morph::net::SocketBackendConfig{.helloOnConnect = false});
     REQUIRE(backendPtr->waitForConnected());
     morph::exec::MainThreadExecutor owner;
     morph::bridge::Bridge bridge{std::move(backendPtr), owner};
@@ -3151,7 +3196,7 @@ TEST_CASE(
     REQUIRE(earlyRejectedAsDisconnected);
 
     // The connect re-sends hello on its own, settling nothing when answered.
-    auto const resent = fake.receiveEnvelope();
+    auto const resent = fake.connectHello();
     REQUIRE(resent.kind == "hello");
     fake.sendFrame(morph::net::detail::WsOpcode::kText, helloOkAdvertisingCancel(resent));
 
@@ -3472,4 +3517,143 @@ TEST_CASE("SocketBackend: destroyed while its dial is in flight, it drops the so
     REQUIRE(peer.setRecvTimeout(std::chrono::seconds{10}));
     std::array<char, 64> buf{};
     CHECK(peer.recvSome(buf.data(), buf.size()) == 0U);
+}
+
+// ── The raw body form ────────────────────────────────────────────────────────
+//
+// The backend offers `rawBody` in the hello it sends on every connect, and
+// writes an execute's body raw only once the server's reply named it too.
+
+namespace {
+
+constexpr std::string_view kSbRawEcho = R"("body":{"value":7})";
+constexpr std::string_view kSbEscapedEcho = R"("body":"{\"value\":7}")";
+
+std::string helloOkListing(const morph::wire::Envelope& hello, std::vector<std::string> capabilities) {
+    std::string body;
+    if (glz::write_json(morph::wire::ProtocolRange{.capabilities = std::move(capabilities)}, body)) {
+        throw std::runtime_error("could not encode the hello reply");
+    }
+    return morph::wire::encode(morph::wire::makeOk(hello.callId, std::move(body)));
+}
+
+/// Answers the connect's hello with @p capabilities, then a second hello the
+/// case asks for: its answer proves the backend has read both replies.
+void settleHello(FakeWsServer& fake, morph::net::SocketBackend& backend, morph::exec::MainThreadExecutor& owner,
+                 std::vector<std::string> const& capabilities) {
+    fake.sendFrame(morph::net::detail::WsOpcode::kText, helloOkListing(fake.connectHello(), capabilities));
+    std::optional<morph::wire::ProtocolNegotiationResult> result;
+    backend.negotiateProtocolVersion(owner)
+        .then([&](morph::wire::ProtocolNegotiationResult value) { result = value; })
+        .onError([](const std::exception_ptr&) {});
+    auto const asked = fake.receiveEnvelope();
+    REQUIRE(asked.kind == "hello");
+    fake.sendFrame(morph::net::detail::WsOpcode::kText, helloOkListing(asked, capabilities));
+    spinUntil(owner, [&] { return result.has_value(); });
+    REQUIRE(result == morph::wire::ProtocolNegotiationResult::Negotiated);
+}
+
+/// Sends an echo whose body is `{"value":7}` and returns the frame the fake reads.
+std::string echoFrame(FakeWsServer& fake, morph::net::SocketBackend& backend, morph::exec::MainThreadExecutor& owner) {
+    backend.execute(morph::exec::detail::ModelId{1}, echoCall(), &owner)
+        .then([](const std::shared_ptr<void>&) {})
+        .onError([](const std::exception_ptr&) {});
+    for (;;) {
+        auto frame = fake.receiveFrame();
+        if (frame.opcode == morph::net::detail::WsOpcode::kText) {
+            return frame.payload;
+        }
+    }
+}
+
+}  // namespace
+
+TEST_CASE("SocketBackend raw body: the hello on connect offers rawBody, and executes go raw once the reply names it",
+          "[net][socket_backend][raw-body]") {
+    FakeWsServer fake;
+    morph::exec::MainThreadExecutor owner;
+    morph::net::SocketBackend backend{fakeUrl(fake.port())};
+    fake.acceptAndHandshake();
+    fake.boundReceives(std::chrono::seconds{10});
+    REQUIRE(backend.waitForConnected());
+
+    CHECK(morph::wire::helloOffers(fake.connectHello(), morph::wire::kCapabilityRawBody));
+    // Before the reply, a call goes out escaped.
+    CHECK(echoFrame(fake, backend, owner).contains(kSbEscapedEcho));
+
+    settleHello(fake, backend, owner, {std::string{morph::wire::kCapabilityRawBody}});
+    CHECK(echoFrame(fake, backend, owner).contains(kSbRawEcho));
+}
+
+TEST_CASE("SocketBackend raw body: executes stay escaped unless both sides named rawBody",
+          "[net][socket_backend][raw-body]") {
+    morph::exec::MainThreadExecutor owner;
+    SECTION("the server's reply does not list it") {
+        FakeWsServer fake;
+        morph::net::SocketBackend backend{fakeUrl(fake.port())};
+        fake.acceptAndHandshake();
+        fake.boundReceives(std::chrono::seconds{10});
+        REQUIRE(backend.waitForConnected());
+        settleHello(fake, backend, owner, {std::string{morph::wire::kCapabilityCancel}});
+        CHECK(echoFrame(fake, backend, owner).contains(kSbEscapedEcho));
+    }
+    SECTION("Config::rawBody is off, though the server lists it") {
+        FakeWsServer fake;
+        morph::net::SocketBackend backend{fakeUrl(fake.port()), morph::net::SocketBackendConfig{.rawBody = false}};
+        fake.acceptAndHandshake();
+        fake.boundReceives(std::chrono::seconds{10});
+        REQUIRE(backend.waitForConnected());
+        CHECK_FALSE(morph::wire::helloOffers(fake.connectHello(), morph::wire::kCapabilityRawBody));
+        settleHello(fake, backend, owner, {std::string{morph::wire::kCapabilityRawBody}});
+        CHECK(echoFrame(fake, backend, owner).contains(kSbEscapedEcho));
+    }
+}
+
+TEST_CASE("SocketBackend raw body: with Config::helloOnConnect off, no hello is sent",
+          "[net][socket_backend][raw-body]") {
+    FakeWsServer fake;
+    morph::exec::MainThreadExecutor owner;
+    morph::net::SocketBackend backend{fakeUrl(fake.port()), morph::net::SocketBackendConfig{.helloOnConnect = false}};
+    fake.acceptAndHandshake();
+    fake.boundReceives(std::chrono::seconds{10});
+    REQUIRE(backend.waitForConnected());
+    std::string const frame = echoFrame(fake, backend, owner);
+    CHECK(morph::wire::decode(frame).kind == "execute");
+    CHECK(frame.contains(kSbEscapedEcho));
+}
+
+TEST_CASE("SocketBackend raw body: mixed peers answer every call", "[net][socket_backend][raw-body]") {
+    struct Pairing {
+        bool client;
+        bool server;
+    };
+    for (Pairing const pairing : {Pairing{.client = false, .server = true}, Pairing{.client = true, .server = false},
+                                  Pairing{.client = true, .server = true}}) {
+        INFO("client rawBody " << pairing.client << ", server rawBody " << pairing.server);
+        morph::exec::ThreadPoolExecutor serverPool{2};
+        morph::backend::ServerConfig config;
+        config.rawBody = pairing.server;
+        auto server = std::make_shared<morph::backend::RemoteServer>(serverPool, std::move(config));
+        morph::net::SocketServer wsServer{*server, 0};
+        REQUIRE(wsServer.listen());
+        auto backendPtr = std::make_unique<morph::net::SocketBackend>(
+            fakeUrl(wsServer.port()), morph::net::SocketBackendConfig{.rawBody = pairing.client});
+        REQUIRE(backendPtr->waitForConnected());
+        morph::exec::MainThreadExecutor bridgeOwner;
+        // Settles the connect's hello first, so the calls below go in the negotiated form.
+        std::optional<morph::wire::ProtocolNegotiationResult> negotiated;
+        backendPtr->negotiateProtocolVersion(bridgeOwner)
+            .then([&](morph::wire::ProtocolNegotiationResult value) { negotiated = value; })
+            .onError([](const std::exception_ptr&) {});
+        spinUntil(bridgeOwner, [&] { return negotiated.has_value(); });
+        REQUIRE(negotiated == morph::wire::ProtocolNegotiationResult::Negotiated);
+        morph::bridge::Bridge bridge{std::move(backendPtr), bridgeOwner};
+        morph::bridge::BridgeHandler<SbEchoModel> handler{bridge, &bridgeOwner};
+        std::atomic<int> result{-1};
+        handler.execute(SbEchoAction{41})
+            .then([&](int val) { result.store(val); })
+            .onError([](const std::exception_ptr&) {});
+        spinUntil(bridgeOwner, [&] { return result.load() != -1; });
+        CHECK(result.load() == 41);
+    }
 }

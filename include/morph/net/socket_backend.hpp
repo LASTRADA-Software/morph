@@ -76,6 +76,20 @@ struct SocketBackendConfig {
     /// backend would — is dropped after this long, and counts as a failed
     /// connect. Zero disables it.
     std::chrono::milliseconds handshakeTimeout{10000};
+    /// @brief Whether to send `"hello"` on every connect, the first included.
+    ///
+    /// The reply says whether the server honours `"cancel"` and takes the raw
+    /// body form. Calls made before it arrives go out as they would without it.
+    /// A server that does not know `"hello"` answers with an error the
+    /// backend reads as a legacy peer; any other refusal is logged and the
+    /// connection carries on. Off: no `"hello"` until `negotiateProtocolVersion`.
+    bool helloOnConnect = true;
+    /// @brief Whether the `"hello"` offers `wire::kCapabilityRawBody`, so that
+    ///        this backend writes bodies raw once the server's reply names it.
+    ///
+    /// The backend reads both body forms whatever this says. See "Raw JSON
+    /// bodies" in docs/spec/core/wire.md.
+    bool rawBody = true;
 };
 
 /// @brief `IBackend` implementation that communicates with a `RemoteServer`
@@ -370,10 +384,12 @@ public:
 
     /// @brief Sends a `"hello"` envelope and classifies the server's reply.
     ///
-    /// Opt-in, as on the other backends: a backend that never calls it sends
-    /// no `"hello"`. Calling it also learns whether the server honours
-    /// `"cancel"` (`wire::kCapabilityCancel`), which is the only way this
-    /// backend ever sends one; and it re-sends `"hello"` on every reconnect,
+    /// `Config::helloOnConnect` already sends a `"hello"` on every connect;
+    /// this one is for a caller that wants the answer. Its reply, like that
+    /// one's, says whether the server honours `"cancel"`
+    /// (`wire::kCapabilityCancel`), which is the only way this backend ever
+    /// sends one, and whether it takes the raw body form. Once called,
+    /// `"hello"` is re-sent on every reconnect even with `helloOnConnect` off,
     /// since a new connection may reach a different server.
     /// @param replyExec Executor the answer is delivered on. Borrowed: it must
     ///        outlive the returned `Completion`.
@@ -768,6 +784,14 @@ private:
                 } catch (...) {
                     pending.negotiation->setException(std::current_exception());
                 }
+            } else {
+                try {
+                    static_cast<void>(::morph::wire::interpretHelloReply(reply));
+                } catch (const std::exception& exc) {
+                    // The hello a connect sends: reported, not failed, so the
+                    // connection works as it would without one.
+                    ::morph::log::logWarn("[SocketBackend] {}", exc.what());
+                }
             }
             return;
         }
@@ -836,7 +860,7 @@ private:
             std::string frame;
             try {
                 frame = ::morph::net::detail::encodeWsFrame(::morph::net::detail::WsOpcode::kText,
-                                                            ::morph::wire::encode(env), /*mask=*/true);
+                                                            ::morph::wire::encode(env, bodyForm()), /*mask=*/true);
             } catch (...) {
                 pending.state->setException(std::current_exception());
                 return;
@@ -896,17 +920,35 @@ private:
             }
         }
 
-        /// Files a `"hello"`, settling @p negotiation (null for a reconnect's
-        /// re-send) from its reply. On the loop.
+        /// The form this backend writes bodies in: raw once the connection's
+        /// `"hello"` exchange named it on both sides. On the loop.
+        [[nodiscard]] ::morph::wire::BodyForm bodyForm() const noexcept {
+            return rawBody ? ::morph::wire::BodyForm::Raw : ::morph::wire::BodyForm::Escaped;
+        }
+
+        /// Records what a `"hello"` reply advertises: `"cancel"`, and the raw
+        /// body form when this backend offered it. On the loop.
+        void learnCapabilities(const ::morph::wire::Envelope& reply) {
+            cancelAdvertised = ::morph::wire::helloAdvertises(reply, ::morph::wire::kCapabilityCancel);
+            rawBody = cfg.rawBody && ::morph::wire::helloAdvertises(reply, ::morph::wire::kCapabilityRawBody);
+        }
+
+        /// Files a `"hello"`, settling @p negotiation (null for the one a
+        /// connect sends) from its reply. On the loop.
         void fileHello(
             std::shared_ptr<::morph::async::detail::CompletionState<::morph::wire::ProtocolNegotiationResult>>
                 negotiation) {
-            fileControl(::morph::wire::makeHello(), PendingControl{.state = nullptr,
-                                                                   .what = "hello",
-                                                                   .echo = std::nullopt,
-                                                                   .body = nullptr,
-                                                                   .hello = true,
-                                                                   .negotiation = std::move(negotiation)});
+            std::vector<std::string> offer;
+            if (cfg.rawBody) {
+                offer.emplace_back(::morph::wire::kCapabilityRawBody);
+            }
+            fileControl(::morph::wire::makeHello(::morph::wire::kProtocolVersion, std::move(offer)),
+                        PendingControl{.state = nullptr,
+                                       .what = "hello",
+                                       .echo = std::nullopt,
+                                       .body = nullptr,
+                                       .hello = true,
+                                       .negotiation = std::move(negotiation)});
         }
 
         /// The control-call counterpart of `fileExecute`.
@@ -930,7 +972,7 @@ private:
             std::string frame;
             try {
                 frame = ::morph::net::detail::encodeWsFrame(::morph::net::detail::WsOpcode::kText,
-                                                            ::morph::wire::encode(env), /*mask=*/true);
+                                                            ::morph::wire::encode(env, bodyForm()), /*mask=*/true);
             } catch (const std::exception& exc) {
                 pending.reject(std::make_exception_ptr(std::runtime_error(pending.what + " failed: " + exc.what())));
                 return;
@@ -1021,9 +1063,10 @@ private:
             for (auto const& waiter : std::exchange(connectWaiters, {})) {
                 waiter->set_value();
             }
-            if (negotiate) {
-                // A new connection may reach another server: learn again
-                // whether it honours `"cancel"`.
+            if (cfg.helloOnConnect || negotiate) {
+                // A new connection may reach another server: learn again what
+                // it honours. Before the queued calls, so the server reads the
+                // offer before any call it could answer raw.
                 fileHello(nullptr);
             }
             // Before the reconnect handler is posted, so binds made while the
@@ -1059,6 +1102,7 @@ private:
                 }
             }
             cancelAdvertised = false;
+            rawBody = false;
             if (conn) {
                 ::morph::net::detail::closeAfterFlush(conn);
                 conn.reset();
@@ -1159,7 +1203,7 @@ private:
                 // `promoteModel` in flight, which shares this id space.
                 if (auto control = controls.take(env.callId)) {
                     if (control->hello) {
-                        cancelAdvertised = ::morph::wire::helloAdvertises(env, ::morph::wire::kCapabilityCancel);
+                        learnCapabilities(env);
                     }
                     settleControl(*control, env);
                 }
@@ -1343,6 +1387,10 @@ private:
         /// Whether this connection's server advertised `"cancel"`. Cleared on
         /// every disconnect, learned again from the next `"hello"` reply.
         bool cancelAdvertised{false};
+        /// Whether this connection's `"hello"` exchange named the raw body
+        /// form on both sides. Cleared on every disconnect, learned again from
+        /// the next `"hello"` reply.
+        bool rawBody{false};
         std::chrono::milliseconds reconnectDelay;
         ::core::net::TimerId backoffTimer{};
         std::shared_ptr<::morph::net::detail::LoopConnection> conn;

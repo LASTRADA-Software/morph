@@ -658,31 +658,56 @@ original. That test is the one owner of the rule that the two forms agree.
   `"body":,`) is refused. Tested by `wire body forms: decode drops whitespace
   after a raw scalar and refuses a raw body that is not one value`.
 
-### Whether morph's transports negotiate by default
+### morph's transports negotiate on every connect
 
-**Decision needed — default negotiation.** Today `negotiateProtocolVersion()`
-is opt-in, so a client that never calls it stays on the escaped form and the
-gain does not reach it. Recommended: `SocketBackend` and `QtWebSocketBackend`
-send `"hello"` on every connect by default, keeping the existing call for an
-application that wants the result.
+`SocketBackend` and `QtWebSocketBackend` send `"hello"` on every connect, the
+first included (`Config::helloOnConnect`, default on), offering `rawBody`
+(`Config::rawBody`, default on). The hello is the first message on the
+connection, ahead of the calls queued for it, so the server reads the offer
+before any call it could answer raw. `negotiateProtocolVersion()` stays for an
+application that wants the answer; it sends a hello of its own, with the same
+offer, and once called the hello is re-sent on every reconnect even with
+`helloOnConnect` off.
 
-*Cost:* one extra message per connect. It adds no latency: calls made before
-the reply go out escaped. A server without the handshake answers
-`err "unknown envelope kind: hello"`, which `interpretHelloReply` already reads
-as `LegacyPeer`; such a server logs that error once per connection. A server
-outside the client's version range answers `"protocol version unsupported"`,
-which today refuses only a caller that asked to negotiate. Made the default,
-that answer must be reported on the connection without failing it, or every
-connection to such a server would fail; the rule chosen is part of this
-decision.
+- **No latency.** Calls made before the reply go out escaped; the backend
+  switches to the raw form when it reads a reply listing `rawBody`, and only
+  if it offered it.
+- **What the reply teaches.** `"cancel"` (`kCapabilityCancel`) and `rawBody`,
+  both learned from every hello reply and both cleared on disconnect. A
+  backend therefore sends cancels to a server that honours them without the
+  application asking to negotiate.
+- **A legacy server** answers `err "unknown envelope kind: hello"`, which
+  `interpretHelloReply` reads as `LegacyPeer`; such a server logs that error
+  on every connect and every reconnect, and the backend writes escaped. A
+  deployment that wants that log quiet sets `helloOnConnect = false`.
+- **A server outside the client's version range** answers
+  `"protocol version unsupported"`. For the connect's own hello that answer is
+  logged (`logWarn`) and the connection carries on as it would without a
+  hello; it is never a failure of the connection. A `negotiateProtocolVersion`
+  call still rejects with it.
+- **Opting out.** `helloOnConnect = false` sends no hello until
+  `negotiateProtocolVersion`; `rawBody = false` offers nothing, so the backend
+  writes escaped whatever the server lists. Either way the backend reads both
+  forms.
 
-### Binary frames on the Qt transports
+*Cost:* one extra message per connect.
 
-**Decision needed — gating binary frames.** The Qt transports convert each
-message between UTF-8 and `QString`'s UTF-16 on send and again on receive.
-Sending the UTF-8 bytes as a binary WebSocket frame avoids both conversions,
-but every receiver today dispatches text frames only and drops a binary frame
-without a word. Recommended:
+Tests: `QtWebSocketBackend raw body: ...` in `tests/qt/test_qt_websocket.cpp`
+and `SocketBackend raw body: ...` in `tests/net/test_socket_backend.cpp` — the
+hello offers `rawBody` and executes go raw only once the reply names it; they
+stay escaped when the reply does not list it or `rawBody` is off; with
+`helloOnConnect` off no hello is sent; mixed peers (a client without `rawBody`
+against a server with it, the reverse, and both) answer every call. The Qt
+case `a reconnect writes escaped until the new hello reply` covers the
+reconnect.
+
+### Binary frames on the Qt transports (not built)
+
+Every transport sends text frames today, and every receiver dispatches text
+frames only. The Qt transports convert each message between UTF-8 and
+`QString`'s UTF-16 on send and again on receive; sending the UTF-8 bytes as a
+binary WebSocket frame avoids both conversions. The design chosen, for when it
+is built:
 
 - A separate capability, `binaryFrames`, negotiated in the same `"hello"`
   exchange. A sender writes a binary frame only to a peer that listed it;
@@ -694,33 +719,42 @@ without a word. Recommended:
 - **Platform.** RFC 6455 requires a text frame to hold valid UTF-8 and lets a
   binary frame hold any bytes. The receiver applies to a binary frame's
   payload the same UTF-8 check a text frame gets, so a message refused as text
-  is refused as binary too. What the current receivers check on a text frame
-  is not verified here; the implementation states it and tests both opcodes
-  against it.
+  is refused as binary too, and tests cover both opcodes against that check.
 
-*Cost:* each of the four receivers learns the binary opcode, and the Qt
-senders learn to send it.
+Until then no peer lists `binaryFrames`, and a binary frame is dropped as it is
+today.
 
 ### Closed sets
 
 - `BodyForm` has two values; a new one is a build error at every `switch`.
-- A capability string a peer does not know is ignored, as today; a peer never
-  infers `rawBody` or `binaryFrames` from anything but the string itself.
+- A capability string a peer does not know is ignored; a peer never infers
+  `rawBody` from anything but the string itself.
 - A raw `body` of any JSON value kind is accepted; which form it is is decided
   by the string-or-not rule above, never by guessing from its contents.
 
-### Tests the implementation owes
+### Tests
 
-- The two-form conformance test above, events included.
-- A string body and a body that is not one JSON value, each written to a raw
-  connection, arrive escaped and decode to the original text.
-- A body built to inject a key (`1,"kind":"err"`) cannot change any other
-  member.
-- Mixed peers: a client without `rawBody` against a server with it and the
-  reverse, over `SocketBackend` and `QtWebSocketBackend`; each side keeps
-  writing `Escaped` and every call answers.
-- A reconnect returns to `Escaped` until the new `"hello"` reply.
-- `kMaxEnvelopeBytes` at the cap and one past it, in each form.
+- **Conformance, both forms.** `wire body forms: both forms decode to the
+  envelope encoded, for every kind and every body` (`tests/test_wire_body_form.cpp`)
+  and `changes_event_takes_each_recipients_body_form` (`tests/test_push_watch.cpp`)
+  for events.
+- **The two safety rules.** `wire body forms: a string body is always escaped`,
+  `... a body that is not exactly one JSON value is always escaped`, `... a body
+  built to inject a key cannot change any other member`, and over the server
+  `RemoteServer raw body: a string body and a body that is not one value arrive
+  escaped on a raw connection` (`tests/test_remote_raw_body.cpp`).
+- **Empty bodies and limits.** `wire body forms: an empty body is no key in
+  either form, and null is a body`, `... kMaxEnvelopeBytes holds at the cap and
+  one past it, in each form`.
+- **Selection per connection.** The `RemoteServer raw body: ...` cases: the
+  hello reply lists `rawBody` unless `ServerConfig::rawBody` is off; only a
+  connection whose hello offered it gets raw replies; the form ends with the
+  connection; a call keeps the form it was admitted under.
+- **Transports.** `QtWebSocketBackend raw body: ...` and `SocketBackend raw
+  body: ...`: the hello on connect, raw only after the reply names it, mixed
+  peers (a client without `rawBody` against a server with it, the reverse, and
+  both) answering every call, and a reconnect returning to `Escaped` until the
+  new `"hello"` reply.
 
 Not applicable: accessibility — nothing here is shown to a person or operated
 from a keyboard.
