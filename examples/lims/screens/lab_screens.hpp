@@ -19,6 +19,9 @@ inline constexpr std::string_view kLabSamples = "lims.lab.samples";
 /// @brief Sample receipt at the bench: scan a reference, then receive or reject that sample.
 inline constexpr std::string_view kLabReceipt = "lims.lab.receipt";
 
+/// @brief Result entry: the samples in progress beside the chosen one's capture form and results.
+inline constexpr std::string_view kLabResultEntry = "lims.lab.resultEntry";
+
 /// @brief The sample list.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen labSamplesScreen();
@@ -26,6 +29,10 @@ inline constexpr std::string_view kLabReceipt = "lims.lab.receipt";
 /// @brief Sample receipt.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen labReceiptScreen();
+
+/// @brief Result entry.
+/// @return The screen.
+[[nodiscard]] morph::ui::author::Screen labResultEntryScreen();
 
 /// @brief Registers the lab module's screens and lists them for the bundle.
 /// @param screens The registry the screens are added to.

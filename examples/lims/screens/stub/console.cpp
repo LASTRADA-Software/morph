@@ -902,7 +902,7 @@ ui::Node compactWorklist(Console const& console, ui::AnyHandle const& rows, std:
                          return ui::Nodes{
                              ui::button(
                                  {.label = ui::format("{0} · {1}", {ui::row("id"), ui::row("test")}),
-                                  .onClick = {ui::set(console.current, ui::row("index")), open("lims.stub.results")},
+                                  .onClick = {ui::set(console.current, ui::row("index")), open(kLabResultEntry)},
                                   .style = morph::ui::ButtonStyle::Item,
                                   .selected = ui::eq(ui::row("index"), console.current),
                                   .children = {compactCard()}})

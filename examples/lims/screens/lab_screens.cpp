@@ -23,9 +23,13 @@ struct LabEntry {
     ui::Screen (*make)() = nullptr;
 };
 
-constexpr std::array<LabEntry, 2> kLab{{
+constexpr std::array<LabEntry, 3> kLab{{
     {.id = kLabSamples, .titleKey = "lims.lab.samples.title", .title = "Samples", .make = &labSamplesScreen},
     {.id = kLabReceipt, .titleKey = "lims.lab.receipt.title", .title = "Receive samples", .make = &labReceiptScreen},
+    {.id = kLabResultEntry,
+     .titleKey = "lims.lab.resultEntry.title",
+     .title = "Result entry",
+     .make = &labResultEntryScreen},
 }};
 
 }  // namespace

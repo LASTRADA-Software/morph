@@ -117,7 +117,7 @@ TEST_CASE("console, compact: menu navigation, stacked sections, a sample opens r
     CHECK_FALSE(screen.backend().find("Text", "text", "due 22 min overdue").has_value());
     screen.click("open-sample");
     CHECK(screen.waitFor([&screen] { return screen.mounted().size() == 2; }));
-    CHECK(screen.mounted().back() == "lims.stub.results");
+    CHECK(screen.mounted().back() == "lims.lab.resultEntry");
     screen.requireNoProblems();
 }
 

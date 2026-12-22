@@ -49,10 +49,6 @@ namespace stub {
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen plateScreen();
 
-/// @brief Result entry on a worksheet, each change asked for its reason.
-/// @return The screen.
-[[nodiscard]] morph::ui::author::Screen resultsScreen();
-
 /// @brief Review and approval, the queue beside the worksheet under review.
 /// @return The screen.
 [[nodiscard]] morph::ui::author::Screen reviewScreen();
