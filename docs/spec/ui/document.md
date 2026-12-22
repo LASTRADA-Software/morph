@@ -526,7 +526,8 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   `commitOn`, `onStale`, `navigate`'s `as`, `notify`'s `role`, `align`, `justify`, `alignSelf`, a button's
   `emphasis` and `style`) take one of their values; chords are
   modifiers (`Ctrl`, `Shift`, `Alt`, `Meta`, once each) and a key name, and are not the workspace
-  shell's (`Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+W`, `Ctrl+K`). A flag (`showLabel`) is a literal
+  shell's (`Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+W`, `Ctrl+K`); the key names are the document subset of
+  [`chords.md`](chords.md). A flag (`showLabel`) is a literal
   `true` or `false`, and `showLabel` needs a `label` to show. A size bound is a literal integer from 0 to 2147483647 (the largest the mount holds; one past it is refused
   rather than wrapped), a
   minimum is no more than its maximum, and no bound is given on a `dialog` or `drawer` (an overlay is sized by the

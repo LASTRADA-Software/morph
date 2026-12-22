@@ -9,10 +9,8 @@ namespace morph::tui::detail {
 
 /// Whether @p key is the chord a document wrote as @p chord, such as `"Ctrl+S"`, `"Shift+Tab"` or `"F5"`.
 ///
-/// A chord is modifiers joined to a key name by `+`: `Ctrl` (or `Control`), `Alt`, `Shift` and `Super` (or `Meta`,
-/// `Cmd`), then one character or a named key (`Enter`, `Tab`, `Escape`, `Space`, `Backspace`, `Delete`, `Insert`,
-/// `Home`, `End`, `PageUp`, `PageDown`, the arrows `Up` `Down` `Left` `Right`, and `F1` to `F24`). Names and letters
-/// match without regard to case, and the modifiers must be exactly those pressed; the lock keys are not modifiers.
+/// The chord is read by `ui::detail::parseChord` (docs/spec/ui/chords.md) and its key mapped to the terminal's; `Meta`
+/// is the Super key. The modifiers must be exactly those pressed; the lock keys are not modifiers.
 /// A capital letter typed without a reported Shift counts as Shift and the letter, since a terminal that speaks no
 /// keyboard protocol reports Shift+S as `S`. A chord that does not parse matches nothing.
 /// @param chord The chord as written.

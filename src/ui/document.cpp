@@ -20,6 +20,7 @@
 #include <morph/table/query.hpp>
 #include <morph/ui/control_shape.hpp>
 #include <morph/ui/date_pattern.hpp>
+#include <morph/ui/detail/chord.hpp>
 #include <morph/ui/document.hpp>
 #include <morph/ui/expression.hpp>
 #include <morph/ui/hex_color.hpp>
@@ -739,47 +740,26 @@ void refuseMustUnderstand(Json::object_t const& object, std::string const& path)
     }
 }
 
-/// @brief Parses a key chord, and refuses one the workspace shell reserves.
+/// @brief Refuses a chord a document may not declare: one outside the document subset of the chord grammar, or one
+///        the workspace shell reserves (docs/spec/ui/chords.md).
 /// @param chord The chord, such as `Ctrl+Shift+K`.
 /// @param path  Its JSON Pointer.
-// NOLINTNEXTLINE(readability-function-cognitive-complexity): a chord's grammar, modifiers then one key name.
 void checkChord(std::string const& chord, std::string const& path) {
-    static constexpr std::array<std::string_view, 4> kModifiers = {"Ctrl", "Shift", "Alt", "Meta"};
-    static constexpr std::array<std::string_view, 9> kNamedKeys = {
-        "Enter", "Esc", "Tab", "Up", "Down", "Left", "Right", "Space", "Delete",
-    };
-    std::vector<std::string_view> parts;
-    std::size_t start = 0;
-    for (std::size_t plus = chord.find('+'); plus != std::string::npos; plus = chord.find('+', start)) {
-        parts.push_back(std::string_view{chord}.substr(start, plus - start));
-        start = plus + 1;
+    std::expected<detail::Chord, detail::DocumentChordError> const checked = detail::checkDocumentChord(chord);
+    if (checked) {
+        return;
     }
-    std::string_view const key = std::string_view{chord}.substr(start);
-    std::set<std::string_view> modifiers;
-    for (std::string_view const modifier : parts) {
-        if (!listed(kModifiers, modifier) || !modifiers.insert(modifier).second) {
-            refuse(path, "`" + chord + "` is not a chord: modifiers are Ctrl, Shift, Alt and Meta, once each");
-        }
-    }
-    bool const letterOrDigit =
-        key.size() == 1 && ((key.front() >= 'A' && key.front() <= 'Z') || (key.front() >= 'a' && key.front() <= 'z') ||
-                            (key.front() >= '0' && key.front() <= '9'));
-    bool function = key.size() >= 2 && key.size() <= 3 && key.front() == 'F';
-    int number = 0;
-    for (char const chr : key.substr(function ? 1 : key.size())) {
-        function = function && chr >= '0' && chr <= '9';
-        number = (number * 10) + (chr - '0');
-    }
-    function = function && number >= 1 && number <= 24;
-    if (!letterOrDigit && !function && !listed(kNamedKeys, key)) {
-        refuse(path, "`" + chord + "` does not end in a key name");
-    }
-    bool const ctrlOnly = modifiers.size() == 1 && modifiers.contains("Ctrl");
-    bool const ctrlShift = modifiers.size() == 2 && modifiers.contains("Ctrl") && modifiers.contains("Shift");
-    bool const reserved = (key == "Tab" && (ctrlOnly || ctrlShift)) ||
-                          (ctrlOnly && (key == "W" || key == "w" || key == "K" || key == "k"));
-    if (reserved) {
-        refuse(path, "`" + chord + "` is reserved for the workspace shell");
+    switch (checked.error()) {
+        case detail::DocumentChordError::Modifier:
+            refuse(path,
+                   std::format("`{}` is not a chord: modifiers are Ctrl, Shift, Alt and Meta, once each", chord));
+        case detail::DocumentChordError::KeyName:
+            refuse(path, std::format("`{}` does not end in a key name", chord));
+        case detail::DocumentChordError::Reserved:
+        default:
+            // `default:` only for -Wswitch-default; every enumerator is listed, so -Wswitch-enum still names this
+            // switch when one is added.
+            refuse(path, std::format("`{}` is reserved for the workspace shell", chord));
     }
 }
 

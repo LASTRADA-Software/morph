@@ -3,15 +3,15 @@
 #include "qt_quick/keys.hpp"
 
 #include <QByteArray>
-#include <array>
 #include <charconv>
 #include <cstdint>
+#include <expected>
 #include <memory>
+#include <morph/ui/detail/chord.hpp>
 #include <string>
 #include <system_error>
 #include <utility>
 #include <variant>
-#include <vector>
 
 namespace morph::qt_quick::detail {
 
@@ -50,95 +50,65 @@ std::optional<ui::Key> decodeKey(QString const& text) {
 
 namespace {
 
-struct NamedKey {
-    std::string_view name;
-    Qt::Key key;
-};
+using ui::detail::ChordKey;
+using ui::detail::ChordModifier;
 
-// `Escape` is accepted beside the grammar's `Esc`: the interpreter binds a dialog's `cancel` under that name.
-// NOLINTBEGIN(modernize-use-designated-initializers): a table of positional pairs, name beside key, reads as one.
-constexpr std::array<NamedKey, 10> kNamedKeys = {{{"Enter", Qt::Key_Return},
-                                                  {"Esc", Qt::Key_Escape},
-                                                  {"Escape", Qt::Key_Escape},
-                                                  {"Tab", Qt::Key_Tab},
-                                                  {"Up", Qt::Key_Up},
-                                                  {"Down", Qt::Key_Down},
-                                                  {"Left", Qt::Key_Left},
-                                                  {"Right", Qt::Key_Right},
-                                                  {"Space", Qt::Key_Space},
-                                                  {"Delete", Qt::Key_Delete}}};
-// NOLINTEND(modernize-use-designated-initializers)
-
-std::optional<Qt::KeyboardModifier> modifierNamed(std::string_view name) {
-    if (name == "Ctrl") {
-        return Qt::ControlModifier;
+Qt::Key qtKeyOf(ui::detail::Chord const& chord) {
+    switch (chord.key) {
+        case ChordKey::Character:
+            // Qt's code for a printable ASCII key is the character's code point, a letter's its capital's.
+            return static_cast<Qt::Key>(chord.character);
+        case ChordKey::Function:
+            return static_cast<Qt::Key>(Qt::Key_F1 + (chord.function - 1));
+        case ChordKey::Enter:
+            return Qt::Key_Return;
+        case ChordKey::Escape:
+            return Qt::Key_Escape;
+        case ChordKey::Tab:
+            return Qt::Key_Tab;
+        case ChordKey::Space:
+            return Qt::Key_Space;
+        case ChordKey::Backspace:
+            return Qt::Key_Backspace;
+        case ChordKey::Delete:
+            return Qt::Key_Delete;
+        case ChordKey::Insert:
+            return Qt::Key_Insert;
+        case ChordKey::Home:
+            return Qt::Key_Home;
+        case ChordKey::End:
+            return Qt::Key_End;
+        case ChordKey::PageUp:
+            return Qt::Key_PageUp;
+        case ChordKey::PageDown:
+            return Qt::Key_PageDown;
+        case ChordKey::Up:
+            return Qt::Key_Up;
+        case ChordKey::Down:
+            return Qt::Key_Down;
+        case ChordKey::Left:
+            return Qt::Key_Left;
+        case ChordKey::Right:
+            return Qt::Key_Right;
+        default:
+            // `default:` only for -Wswitch-default; every enumerator is listed, so -Wswitch-enum still names this
+            // switch when one is added.
+            return Qt::Key_unknown;
     }
-    if (name == "Shift") {
-        return Qt::ShiftModifier;
-    }
-    if (name == "Alt") {
-        return Qt::AltModifier;
-    }
-    if (name == "Meta") {
-        return Qt::MetaModifier;
-    }
-    return std::nullopt;
-}
-
-std::optional<Qt::Key> keyNamed(std::string_view name) {
-    if (name.size() == 1) {
-        char const chr = name.front();
-        if (chr >= 'a' && chr <= 'z') {
-            return static_cast<Qt::Key>(Qt::Key_A + (chr - 'a'));
-        }
-        if (chr >= 'A' && chr <= 'Z') {
-            return static_cast<Qt::Key>(Qt::Key_A + (chr - 'A'));
-        }
-        // Any other printable ASCII character: the framework's own chords name punctuation (the grid's `Ctrl+-`),
-        // and Qt's key code for such a character is its code point.
-        if (chr > ' ' && chr < '\x7f') {
-            return static_cast<Qt::Key>(chr);
-        }
-        return std::nullopt;
-    }
-    for (NamedKey const& named : kNamedKeys) {
-        if (named.name == name) {
-            return named.key;
-        }
-    }
-    if (name.size() >= 2 && name.size() <= 3 && name.front() == 'F') {
-        int number = 0;
-        std::string_view const digits = name.substr(1);
-        char const* const last = std::to_address(digits.cend());
-        auto const [end, error] = std::from_chars(std::to_address(digits.cbegin()), last, number);
-        if (error == std::errc{} && end == last && number >= 1 && number <= 24) {
-            return static_cast<Qt::Key>(Qt::Key_F1 + (number - 1));
-        }
-    }
-    return std::nullopt;
 }
 
 // The chord as written: the key it names and its modifiers, before what the platform sends for it.
-std::optional<QKeyCombination> parseChord(std::string_view chord) {
-    std::vector<std::string_view> parts;
-    std::size_t start = 0;
-    for (std::size_t plus = chord.find('+'); plus != std::string_view::npos; plus = chord.find('+', start)) {
-        parts.push_back(chord.substr(start, plus - start));
-        start = plus + 1;
-    }
-    Qt::KeyboardModifiers modifiers;
-    for (std::string_view const part : parts) {
-        std::optional<Qt::KeyboardModifier> const modifier = modifierNamed(part);
-        if (!modifier || modifiers.testFlag(*modifier)) {
-            return std::nullopt;
-        }
-        modifiers |= *modifier;
-    }
-    std::optional<Qt::Key> const key = keyNamed(chord.substr(start));
-    if (!key) {
+std::optional<QKeyCombination> parseChord(std::string_view text) {
+    std::expected<ui::detail::Chord, ui::detail::ChordError> const chord = ui::detail::parseChord(text);
+    if (!chord) {
         return std::nullopt;
     }
-    return QKeyCombination{modifiers, *key};
+    Qt::KeyboardModifiers modifiers;
+    modifiers.setFlag(Qt::ControlModifier, chord->has(ChordModifier::Ctrl));
+    modifiers.setFlag(Qt::ShiftModifier, chord->has(ChordModifier::Shift));
+    modifiers.setFlag(Qt::AltModifier, chord->has(ChordModifier::Alt));
+    modifiers.setFlag(Qt::MetaModifier, chord->has(ChordModifier::Meta));
+    return QKeyCombination{modifiers, qtKeyOf(*chord)};
 }
 
 }  // namespace

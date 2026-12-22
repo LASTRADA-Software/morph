@@ -53,6 +53,7 @@
 #include <morph/ui/view.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -60,6 +61,7 @@
 #include "qt_quick/keys.hpp"
 #include "qt_quick/kinds.hpp"
 #include "qt_quick_harness.hpp"
+#include "ui/chord_cases.hpp"
 
 namespace ui = morph::ui;
 namespace detail = morph::qt_quick::detail;
@@ -2201,6 +2203,46 @@ TEST_CASE("qt_quick widgets: Shift+Tab chords match the Backtab key Qt delivers 
     // What pressing the chord sends is what the platform sends, so a harness pressing it exercises the same path.
     CHECK(detail::chordKey("Shift+Tab") == QKeyCombination{Qt::ShiftModifier, Qt::Key_Backtab});
     CHECK(detail::chordKey("Tab") == QKeyCombination{Qt::Key_Tab});
+}
+
+// Mutation: drop Home from the key table, or compare names without regard to case (Qt Quick then refuses a chord the
+// terminal recognises, or recognises one it refuses).
+TEST_CASE("qt_quick widgets: Qt Quick recognises exactly the chords of the shared cases", "[qt_quick]") {
+    for (ui::testing::ChordCase const& chordCase : ui::testing::kChordCases) {
+        INFO(std::string{chordCase.chord});
+        std::optional<QKeyCombination> const pressed = detail::chordKey(chordCase.chord);
+        CHECK(pressed.has_value() == chordCase.recognised);
+        if (pressed) {
+            CHECK(detail::chordMatches(chordCase.chord, pressed->key(), pressed->keyboardModifiers()));
+        }
+    }
+}
+
+// Mutation: map PageUp to PageDown, or Meta to Alt (the chord then fires on another key).
+TEST_CASE("qt_quick widgets: each named key and modifier maps to Qt's own", "[qt_quick]") {
+    struct Named {
+        std::string_view chord;
+        Qt::Key key;
+    };
+    for (Named const named :
+         {Named{.chord = "Enter", .key = Qt::Key_Return}, Named{.chord = "Esc", .key = Qt::Key_Escape},
+          Named{.chord = "Escape", .key = Qt::Key_Escape}, Named{.chord = "Tab", .key = Qt::Key_Tab},
+          Named{.chord = "Backspace", .key = Qt::Key_Backspace}, Named{.chord = "Delete", .key = Qt::Key_Delete},
+          Named{.chord = "Insert", .key = Qt::Key_Insert}, Named{.chord = "Home", .key = Qt::Key_Home},
+          Named{.chord = "End", .key = Qt::Key_End}, Named{.chord = "PageUp", .key = Qt::Key_PageUp},
+          Named{.chord = "PageDown", .key = Qt::Key_PageDown}, Named{.chord = "Up", .key = Qt::Key_Up},
+          Named{.chord = "Down", .key = Qt::Key_Down}, Named{.chord = "Left", .key = Qt::Key_Left},
+          Named{.chord = "Right", .key = Qt::Key_Right}, Named{.chord = "Space", .key = Qt::Key_Space},
+          Named{.chord = "F1", .key = Qt::Key_F1}, Named{.chord = "F24", .key = Qt::Key_F24}}) {
+        INFO(std::string{named.chord});
+        CHECK(detail::chordMatches(named.chord, named.key, {}));
+        CHECK(detail::chordKey(named.chord) == QKeyCombination{named.key});
+    }
+    CHECK(detail::chordMatches("Meta+K", Qt::Key_K, Qt::MetaModifier));
+    CHECK_FALSE(detail::chordMatches("Meta+K", Qt::Key_K, Qt::AltModifier));
+    CHECK(detail::chordMatches("Ctrl+Alt+Shift+Meta+F5", Qt::Key_F5,
+                               Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier | Qt::MetaModifier));
+    CHECK(detail::chordKey("Ctrl++") == QKeyCombination{Qt::ControlModifier, Qt::Key_Plus});
 }
 
 // Mutation: class the host by its width in pixels (800 px is then `medium`, and the resizes below report other

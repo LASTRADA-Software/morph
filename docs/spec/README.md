@@ -194,6 +194,7 @@ for each action ·
 commands ·
 [`ui/view_tree.md`](ui/view_tree.md) ·
 [`ui/backend_contract.md`](ui/backend_contract.md) ·
+[`ui/chords.md`](ui/chords.md) ·
 [`ui/frontend.md`](ui/frontend.md) ·
 [`tui/frontend.md`](tui/frontend.md) — the view tree a screen mounts into,
 the widgets every renderer implements, the seam that picks a renderer at

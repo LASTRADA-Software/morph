@@ -25,10 +25,9 @@ namespace morph::qt_quick::detail {
 
 /// Whether pressing @p key with @p modifiers is the chord a document wrote as @p chord, such as `"Ctrl+S"`.
 ///
-/// A chord is modifiers (`Ctrl`, `Shift`, `Alt`, `Meta`) joined to one key name by `+`: a letter, a digit or another
-/// printable ASCII character, `F1` to `F24`, or `Enter`, `Esc`, `Tab`, `Up`, `Down`, `Left`, `Right`, `Space`,
-/// `Delete`. Letters match without regard to case, the modifiers must be exactly those pressed (the keypad flag is not
-/// a modifier), and `Enter` is either Return key. A chord with Shift on `=` also takes the `+` that Shift+= reports on
+/// The chord is read by `ui::detail::parseChord` (docs/spec/ui/chords.md) and its key mapped to Qt's. The modifiers
+/// must be exactly those pressed (the keypad flag is not a modifier), `Meta` is `Qt::MetaModifier`, and `Enter` is
+/// either Return key. A chord with Shift on `=` also takes the `+` that Shift+= reports on
 /// a layout with `+` on that key. A Shift+Tab chord matches the Backtab key Qt delivers for it. A chord that does not
 /// parse matches nothing.
 [[nodiscard]] bool chordMatches(std::string_view chord, int key, Qt::KeyboardModifiers modifiers);

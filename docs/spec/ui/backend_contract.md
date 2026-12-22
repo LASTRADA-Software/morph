@@ -70,7 +70,7 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
   also one with no options to show. The default does nothing, and a radio group is never opened. Like hovering it
   is a hint, used to fetch again options whose fetch failed. Qt Quick reports the combo box's popup opening; the
   TUI reports the list opening, or the attempt to open it when there are no options.
-- **Chords.** `setKeys(chords, onChord)` declares the chords a widget handles while focus is inside
+- **Chords.** `setKeys(chords, onChord)` declares the chords ([`chords.md`](chords.md) says which strings are chords) a widget handles while focus is inside
   it, and `onChord` receives the chord pressed. A widget that declares `Tab` or `Shift+Tab` receives them instead
   of focus moving: a grid walks its cells with them, and moves focus along the chain itself at its ends. A chord pressed while focus is inside several
   widgets that declare it goes to the innermost of them only, and a chord pressed inside a widget
