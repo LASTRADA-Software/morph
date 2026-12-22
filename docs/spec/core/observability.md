@@ -69,7 +69,7 @@ counted as the nearest one, and a new refusal path needs a new enumerator:
 
 | `reason` | Where | Reply |
 |---|---|---|
-| `shuttingDown` | `RemoteServer::dispatchEnvelope`, an `execute` after `beginShutdown()` | `err "server shutting down"` |
+| `shuttingDown` | `RemoteServer::dispatchEnvelope`, an `execute` envelope after `beginShutdown()`; `dispatchExecute`, an `executeWithOrigin` call after it | `err "server shutting down"` |
 | `busy` | `dispatchExecute`, `LimitPolicy::maxInFlightExecutes` reached | `err "server busy"` |
 | `unauthorized` | `dispatchExecute`, the type-level `admit` or the per-instance `authorizeInstance` refused | `err "unauthorized"` |
 | `modelNotFound` | `dispatchExecute`, no live model has the id; `LocalBackend::executeInto`, likewise | `err "model not found"`; locally the completion fails with `model not found: id=<n>` |

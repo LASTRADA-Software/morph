@@ -1478,7 +1478,10 @@ through `dispatchExecute`.
 `execute` envelope is rejected with `err "server shutting down"` (checked once,
 first, on the server strand — before authorization or registry lookups run);
 `deregister` (and any other envelope kind) is still served so clients can tear
-down cleanly during the drain window. It is posted, so an envelope handed to
+down cleanly during the drain window. An `executeWithOrigin` call after it is
+refused the same way, by `dispatchExecute`'s first gate: a server-side execute
+must not take an in-flight slot during the drain either, so `drainedWithin`
+never waits for one. It is posted, so an envelope handed to
 `handle()` after it returned is refused, and one admitted before it — even one
 the same client sent a moment earlier — runs to its reply. Idempotent, and
 irreversible — there is no un-shutdown; a restarted service constructs a fresh

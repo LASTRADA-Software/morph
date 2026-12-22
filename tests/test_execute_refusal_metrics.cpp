@@ -295,6 +295,58 @@ TEST_CASE("an execute whose admission throws is counted once as admissionFailed"
     CHECK(spy.errorCount() == 0);
 }
 
+TEST_CASE("an executeWithOrigin call after shutdown began is refused, counted, and holds up no drain",
+          "[remote][observability][refusal]") {
+    morph::observe::ScopedObserveOverride const guard;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto const server = std::make_shared<RemoteServer>(pool);
+    auto const mid = registerCounter(*server);
+    Spy spy;
+    spy.install();
+
+    server->beginShutdown();
+    // Long enough that an admitted call would still be running at the drain deadline.
+    WaitReply reply;
+    server->executeWithOrigin(executeEnv(mid, "RM_Slow", R"({"ms":1500})"),
+                              morph::session::RunOrigin{.kind = "test", .text = {}}, std::ref(reply));
+    bool const drained = morph::testing::awaitAnswer(
+        [&](auto& owner) { return server->drainedWithin(std::chrono::milliseconds{200}, owner); });
+    REQUIRE(reply.await());
+
+    CHECK(drained);
+    REQUIRE(reply.env.kind == "err");
+    CHECK(reply.env.message == "server shutting down");
+    CHECK(spy.refusals() == std::vector<std::string>{"reason=shuttingDown"});
+    CHECK(spy.errorCount() == 0);
+}
+
+TEST_CASE("a refusal whose reply throws is counted once, under the gate's reason",
+          "[remote][observability][refusal]") {
+    morph::observe::ScopedObserveOverride const guard;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto const server = std::make_shared<RemoteServer>(pool);
+    auto const mid = registerCounter(*server);
+    Spy spy;
+    spy.install();
+
+    // The first reply, the refusal, throws; the server then answers the
+    // throw through the same callback, which this time takes the answer.
+    auto const calls = std::make_shared<std::atomic<int>>(0);
+    auto const answer = std::make_shared<WaitReply>();
+    server->handle(morph::wire::encode(executeEnv(mid + 1, "RM_Count", R"({"count":1})")),
+                   [calls, answer](std::string const& msg) {
+                       if (calls->fetch_add(1) == 0) {
+                           throw std::runtime_error("transport write failed");
+                       }
+                       (*answer)(msg);
+                   });
+    REQUIRE(answer->await());
+
+    CHECK(calls->load() == 2);
+    CHECK(spy.refusals() == std::vector<std::string>{"reason=modelNotFound"});
+    CHECK(spy.errorCount() == 0);
+}
+
 TEST_CASE("an admitted execute is not counted as refused, and a failing one only as an error",
           "[remote][observability][refusal]") {
     morph::observe::ScopedObserveOverride const guard;

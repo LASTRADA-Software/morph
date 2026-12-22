@@ -3176,6 +3176,14 @@ private:
             ::morph::observe::detail::emitRefusal(reason);
             reply(::morph::wire::encode(::morph::wire::makeErr(std::string{message}, env.callId)));
         };
+        // `dispatchEnvelope` refuses an execute envelope during shutdown before
+        // anything else runs; this is the same gate for the callers that do not
+        // come through it (`executeWithOrigin`), so no execute takes an
+        // in-flight slot once the drain has begun.
+        if (_shuttingDown) {
+            reject(::morph::observe::RefusalReason::shuttingDown, "server shutting down");
+            return;
+        }
         // Authenticated and authorized together, once, on entry: one look at
         // the token answers both, so a token cannot pass one check and expire
         // before the other. The principal is compared with the connection's
