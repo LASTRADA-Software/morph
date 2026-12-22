@@ -12,7 +12,7 @@ carries all request and reply variants, discriminated by a `kind` string field.
   - [Omitted default fields](#omitted-default-fields)
 - [Parsing guarantees and hardening](#parsing-guarantees-and-hardening)
 - [Protocol version negotiation](#protocol-version-negotiation)
-- [Raw JSON bodies (proposed)](#raw-json-bodies-proposed)
+- [Raw JSON bodies](#raw-json-bodies)
 - [Cancelling a call](#cancelling-a-call)
 - [Serving action schemas](#serving-action-schemas)
 - [The UI service's kinds](#the-ui-services-kinds)
@@ -108,8 +108,8 @@ internally.
 
 | Function | Signature | Notes |
 |---|---|---|
-| `encode` | `std::string encode(const Envelope&, const WireCodecOps& = defaultWireCodecOps())` | Serializes to a single JSON line via `glz::write_json_exclude<detail::EscapingWriteOpts{}>`, leaving out every member that holds its default apart from the identity fields `kind` and `callId`, which are always written — see [Omitted default fields](#omitted-default-fields). Throws `std::runtime_error` on failure (should never happen for valid input). Escapes ASCII control bytes — see [Control bytes in string fields](#control-bytes-in-string-fields). |
-| `decode` | `Envelope decode(std::string_view)` | Deserializes from JSON via `glz::read<{.error_on_unknown_keys = false}>`. Rejects input longer than `kMaxEnvelopeBytes` and throws `std::runtime_error` on an oversized or syntactically malformed envelope. **Ignores unknown/extra keys** (forward compatibility) and **does not reject duplicate JSON keys** — see [Parsing guarantees and hardening](#parsing-guarantees-and-hardening). |
+| `encode` | `std::string encode(const Envelope&, BodyForm, const WireCodecOps& = defaultWireCodecOps())`; `encode(env, ops)` is `encode(env, BodyForm::Escaped, ops)` | Writes `body` in the form asked for, under the rules of [The body form](#the-body-form). Serializes to a single JSON line via `glz::write_json_exclude<detail::EscapingWriteOpts{}>`, leaving out every member that holds its default apart from the identity fields `kind` and `callId`, which are always written — see [Omitted default fields](#omitted-default-fields). Throws `std::runtime_error` on failure (should never happen for valid input). Escapes ASCII control bytes — see [Control bytes in string fields](#control-bytes-in-string-fields). |
+| `decode` | `Envelope decode(std::string_view)` | Reads `body` in either form — see [The body form](#the-body-form). Deserializes from JSON via `glz::read<{.error_on_unknown_keys = false}>`. Rejects input longer than `kMaxEnvelopeBytes` and throws `std::runtime_error` on an oversized or syntactically malformed envelope. **Ignores unknown/extra keys** (forward compatibility) and **does not reject duplicate JSON keys** — see [Parsing guarantees and hardening](#parsing-guarantees-and-hardening). |
 
 glaze reflects the struct's public members, so the JSON object keys are exactly
 the C++ field names (`kind`, `callId`, `typeId`, `contextKey`, `primary`,
@@ -492,25 +492,21 @@ all. A caller that never calls it gets no handshake and no version check, and
   clear `"protocol version unsupported"` refusal at connect time instead of a
   confusing failure on the first `execute`.
 
-## Raw JSON bodies (proposed)
+## Raw JSON bodies
 
-**Status: a proposal, awaiting decisions. Nothing in this section is built.**
-Every rule below is what the implementation must do once the decisions marked
-**Decision needed** are taken; until then the wire is exactly as the sections
-above describe.
-
-`body` travels as a JSON *string* holding JSON text, so every body is escaped
-on write and unescaped on read before the action codec parses it again (see
-[The `body` double-parse hazard](#the-body-double-parse-hazard)). A raw body
-writes that JSON text in place, as the value of the `body` key:
+`body` has two forms on the wire (`wire::BodyForm`). The **escaped** form is a
+JSON *string* holding the body's text, so the body is escaped on write and
+unescaped on read before the action codec parses it again (see
+[The `body` double-parse hazard](#the-body-double-parse-hazard)). The **raw**
+form writes that JSON text in place, as the value of the `body` key:
 
 ```
-escaped (today):  {"kind":"ok","callId":7,"body":"{\"rows\":[{\"id\":1}]}"}
-raw (proposed):   {"kind":"ok","callId":7,"body":{"rows":[{"id":1}]}}
+escaped:  {"kind":"ok","callId":7,"body":"{\"rows\":[{\"id\":1}]}"}
+raw:      {"kind":"ok","callId":7,"body":{"rows":[{"id":1}]}}
 ```
 
 Measured by `morph_bench_wire` on one machine (Release, clang 22, the raw form
-modelled inside the benchmark, not built in the library), for an `ok` reply
+modelled inside the benchmark), for an `ok` reply
 around a 50-row table page of 15,182 payload bytes:
 
 | | wire bytes | encode instructions | decode + parse instructions |
@@ -518,46 +514,54 @@ around a 50-row table page of 15,182 payload bytes:
 | escaped | 17,122 | 64.9k | 618.6k |
 | raw | 15,214 | 5.0k | 395.9k |
 
-The C++ shape does not change: `Envelope::body` stays a `std::string` holding
-JSON text, or empty for no body. Only its form on the wire does.
+The C++ shape is the same in both forms: `Envelope::body` is a `std::string`
+holding JSON text, or empty for no body. Only its form on the wire differs.
 
 ### The body form
 
-**Decision needed — the form.** Recommended: the raw value under the same key,
-`body`, and a decoder that reads both forms on every connection. A `body`
-whose JSON value is a string is read as the escaped form, its unescaped text
-the body; any other value — object, array, number, `true`, `false`, `null` —
-is read as the raw form, its exact text the body.
+Both forms use the same key, `body`, and `decode` reads both on every
+message. A `body` whose JSON value is a string is the escaped form, its
+unescaped text the body; any other value — object, array, number, `true`,
+`false`, `null` — is the raw form, its exact text the body. `decode` reads it
+in one pass (`detail::WireBody`), whichever form it is.
 
-- *Cost:* a custom read for one member, in one place. A second key such as
-  `rawBody` was considered and is not recommended: a decoder that does not
-  know it ignores it and reads an empty body, a silent wrong answer, where the
-  same key gives an old decoder a parse error it reports.
-- *Version or capability:* recommended as a `hello` capability, `rawBody`, not
-  `kProtocolVersion` 2, for the reason `"cancel"` is one (see
-  [Negotiated through `"hello"`, not through a version bump](#negotiated-through-hello-not-through-a-version-bump)):
-  nothing is removed or retyped, and a version bump would refuse every client
-  announcing version `1` under the default range. *Cost:* none beyond the
-  capability string.
+A second key such as `rawBody` is not used: a decoder that does not know it
+ignores it and reads an empty body, a silent wrong answer, where the same key
+gives an old decoder a parse error it reports.
 
-The rules the recommended form needs, each to be tested by name:
+The raw form is a `"hello"` capability, `rawBody`, not `kProtocolVersion` 2,
+for the reason `"cancel"` is one (see
+[Negotiated through `"hello"`, not through a version bump](#negotiated-through-hello-not-through-a-version-bump)):
+nothing is removed or retyped, and a version bump would refuse every client
+announcing version `1` under the default range.
+
+`encode(env, BodyForm)` writes the form asked for, under these rules, each
+tested by name in `tests/test_wire_body_form.cpp`:
 
 - **A string body is always escaped.** A body whose JSON value is a string,
   such as the result `"abc"` of an action returning `std::string`, is written
-  in the escaped form on every connection. Written raw it would read back as
-  the escaped form of `abc`, a different body.
+  in the escaped form in either form. Written raw it would read back as the
+  escaped form of `abc`, a different body.
 - **A body that is not exactly one JSON value is always escaped.** The writer
-  checks the body before writing it raw and writes the escaped form when the
-  check fails. Written raw, a body such as `1,"kind":"err"` would add keys to
-  the envelope: a host's faulty `resultToJson` must never be able to change
-  `kind`, `callId` or any other member. *Cost:* one validating pass over the
-  body on write, not measured; the escaped form also walks every byte.
+  validates the body before writing it raw (`detail::writesRaw`) and writes the
+  escaped form when the check fails. Written raw, a body such as
+  `1,"kind":"err"` would add keys to the envelope: a host's faulty
+  `resultToJson` must never be able to change `kind`, `callId` or any other
+  member. The check is one validating pass over the body; the escaped form
+  also walks every byte.
+- **A body with whitespace before or after its value is always escaped.**
+  That whitespace sits between envelope tokens once written raw, and no reader
+  keeps it, so it would not round-trip.
 - **Raw text is kept byte for byte.** The decoder keeps the value's text as it
   arrived, whitespace inside it included; it never reformats. An event's
-  `payload` is already carried this way (`glz::raw_json`).
+  `payload` is carried the same way (`glz::raw_json`).
 - **The form is chosen per message, not per connection alone.** The rules
   above can force one message to the escaped form on a raw connection, so a
   reader never assumes one form for a connection.
+
+`encode(env)` is `encode(env, BodyForm::Escaped)`. A raw envelope is written
+in one allocation: every other member through glaze into a buffer reserved for
+the body as well, then the body's text before the closing brace.
 
 ### Selecting the form per connection
 
@@ -583,9 +587,8 @@ no message is misread across the switch in either direction.
 
 ### Empty bodies
 
-**Decision needed — the empty body.** Recommended: an empty `body` is no
-body, and is written by leaving the key out in both forms, as
-[Omitted default fields](#omitted-default-fields) already does. `null` is a
+An empty `body` is no body, and is written by leaving the key out in both
+forms, as [Omitted default fields](#omitted-default-fields) does. `null` is a
 body: the text `null`, kept as such, never read as empty.
 
 | C++ `body` | escaped form | raw form | decodes to |
@@ -595,33 +598,47 @@ body: the text `null`, kept as such, never read as empty.
 | `"abc"` (a JSON string) | `"body":"\"abc\""` | escaped, by the string rule | `"abc"` |
 | `{"a":1}` | `"body":"{\"a\":1}"` | `"body":{"a":1}` | `{"a":1}` |
 
-*Cost:* none; it is the current rule for the escaped form, kept.
-
 **Decode into a live object.** `decode` builds a new `Envelope` from a
 default-constructed one, so an absent `body` reads as empty and nothing of an
-earlier message survives. A future decode into an existing `Envelope` must
-clear `body` when the key is absent; it may not keep the previous text.
+earlier message survives. A decode into an existing `Envelope` must clear
+`body` when the key is absent; it may not keep the previous text.
 
-**Round trip.** For every body that is empty or exactly one JSON value,
-`decode(encode(env, form))` equals `env` in every member, in both forms. A
-conformance test feeds the same envelopes — every kind, events included, and
-the rows of the table above — through both forms and compares the decoded
-`Envelope`s member by member. That test is the one owner of the rule that the
-two forms agree.
+**Round trip.** For every body, `decode(encode(env, form))` equals `env` in
+every member, in both forms: a body the raw form cannot carry is written
+escaped. `tests/test_wire_body_form.cpp`'s conformance case feeds the same
+envelopes — every kind, events included, the rows of the table above, and the
+bodies the rules force to the escaped form — through both forms and compares
+the decoded `Envelope`s member by member, with each other and with the
+original. That test is the one owner of the rule that the two forms agree.
 
 ### Limits
 
 - **`kMaxEnvelopeBytes` bounds the bytes actually received,** in either form,
-  checked before parsing, exactly as today. The escaped form of a body is
-  longer than its raw form (each `"` and `\` doubles; a control byte becomes
-  six bytes), so a message under the cap raw can exceed it escaped, including
-  when a string body or a failed check forces the escaped form. `encode` does
-  not cap, as today; tests cover a message at the cap and one byte past it, in
-  each form.
-- **Depth.** The outer parse now walks a raw body's structure, where it saw
-  one string before. glaze exposes no depth limit, so this adds no bound and
-  removes none: the size cap remains the only wire-layer bound, and the action
-  codec's own limits still apply to its parse.
+  checked before parsing. A message of exactly the cap decodes; one byte more
+  is refused. The escaped form of a body is longer than its raw form (each `"`
+  and `\` doubles; a control byte becomes six bytes), so a message under the
+  cap raw can exceed it escaped, including when a string body or a failed check
+  forces the escaped form. `encode` does not cap. The cap at its edge, in each
+  form, and a body under it raw and over it escaped, are tested by
+  `wire body forms: kMaxEnvelopeBytes holds at the cap and one past it, in each
+  form`.
+- **Depth: `kMaxRawBodyDepth` = 256, inclusive.** Checking that a body is
+  one JSON value recurses once per level of arrays and objects, so the depth
+  is counted first, in one iterative pass that skips brackets inside strings,
+  before that check runs. `encode` writes a body nested deeper than 256 in the
+  escaped form, whatever form was asked for, so an encoder never writes a raw
+  body past the bound; `decode` must refuse a raw body nested deeper than 256.
+  A body at exactly 256 is written and read raw. An escaped body is one string
+  to the outer parse at any depth; the action codec's own limits still apply
+  to its parse. Tested by `wire body forms: a body nested past
+  kMaxRawBodyDepth is written escaped, and one at it raw` (including a body a
+  million levels deep, under the size cap) and `wire body forms: decode
+  refuses a raw body nested past kMaxRawBodyDepth`.
+- **What decode accepts as a raw body.** Exactly one JSON value; whitespace
+  after it belongs to the envelope and is not kept (`"body":true }` decodes to
+  `true`); an empty value or text that is not one value (`"body":tru}`,
+  `"body":,`) is refused. Tested by `wire body forms: decode drops whitespace
+  after a raw scalar and refuses a raw body that is not one value`.
 
 ### Whether morph's transports negotiate by default
 
@@ -1167,8 +1184,9 @@ client.
 
 | Symbol | Signature | Throws |
 |---|---|---|
-| `encode` | `std::string encode(const Envelope&, const WireCodecOps& ops = defaultWireCodecOps())` | `std::runtime_error` on serialisation failure |
-| `WireCodecOps` | `struct { std::function<glz::error_ctx(const Envelope&, std::string&)> writeEnvelope; }` | — the injectable write step; defaults to the real codec. |
+| `encode` | `std::string encode(const Envelope&, BodyForm, const WireCodecOps& ops = defaultWireCodecOps())`, and `encode(const Envelope&, const WireCodecOps& ops = defaultWireCodecOps())` for the escaped form | `std::runtime_error` on serialisation failure |
+| `BodyForm` | `enum class BodyForm : std::uint8_t { Escaped, Raw }` | — the form `body` takes on the wire; see [Raw JSON bodies](#raw-json-bodies). |
+| `WireCodecOps` | `struct { std::function<glz::error_ctx(const Envelope&, BodyForm, std::string&)> writeEnvelope; }` | — the injectable write step; defaults to the real codec. `encode` passes it `Raw` only for a body the raw form can carry. |
 | `defaultWireCodecOps` | `const WireCodecOps& defaultWireCodecOps()` | — a function-local static, so `encode` allocates no `std::function` per call. |
 | `detail::kOmittableEnvelopeKeys` | `constexpr std::array<std::string_view, 13>` | — the envelope keys `encode` leaves out when the member is at its default (everything but `kind` and `callId`). |
 | `detail::defaultValuedKeys` | `std::span<const std::string_view> defaultValuedKeys(const Envelope&, std::array<std::string_view, 13>&)` | — which of those keys this envelope omits; writes into the caller's array so the per-message path allocates nothing. |

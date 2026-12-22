@@ -32,13 +32,16 @@ TEST_CASE("No Envelope value can drive glz::write to fail", "[wire][encode]") {
 
 TEST_CASE("encode throws when the write strategy fails", "[wire][encode]") {
     WireCodecOps failing;
-    failing.writeEnvelope = [](const Envelope&, std::string&) {
+    failing.writeEnvelope = [](const Envelope&, morph::wire::BodyForm, std::string&) {
         return glz::error_ctx{.count = 0, .ec = glz::error_code::invalid_variant_object};
     };
 
     Envelope env;
     env.kind = "execute";
     CHECK_THROWS_AS(morph::wire::encode(env, failing), std::runtime_error);
+    // The raw form goes through the same strategy and the same throw.
+    env.body = R"({"a":1})";
+    CHECK_THROWS_AS(morph::wire::encode(env, morph::wire::BodyForm::Raw, failing), std::runtime_error);
 }
 
 TEST_CASE("encode's default strategy is the real writer", "[wire][encode]") {
