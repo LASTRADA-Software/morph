@@ -648,7 +648,8 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
   table's own, `viewCount` the rows the table orders (every page), and `page`, `pageCount`, `pageFirst` and
   `pageLast` the page, and `filters` the filters its user set from the header, which the table holds (and keeps in
   its persisted state) and does not take from the document: the loader refuses `filters` and `highlightKey` on a
-  table over `rows`. `hoveredKey` is not lowered. Its `groups` parts are the groups its source declares to the
+  table over `rows`. Every table value the loader takes is one the interpreter answers: the loader's list owns
+  the names, and a test compares it with the names the interpreter answers. Its `groups` parts are the groups its source declares to the
   engine, by which a group filter and a pooled values list name them. With `empty`,
   the table lowers to a `Column` holding the table and the lowered `empty` content, in the table's own scope:
   while `rows` evaluates to an empty list the table is hidden and the content shown; while it is a non-empty

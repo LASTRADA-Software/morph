@@ -7,13 +7,22 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <morph/forms/engine/form_session.hpp>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "../src/ui/table_values.hpp"
 #include "ui_table_support.hpp"
+
+#ifndef MORPH_SOURCE_ROOT
+#error "MORPH_SOURCE_ROOT is not defined - tests/CMakeLists.txt must forward the source tree's root"
+#endif
 
 namespace {
 using namespace morph;
@@ -311,4 +320,63 @@ TEST_CASE("covg element values: a rows table's element values change in the turn
             CHECK(changed->drawn == last.drawn);
         }
     }
+}
+
+// Mutation: put `hoveredKey` back in the loader's list of table values.
+TEST_CASE("covg element values: a document reading a table's hoveredKey is refused", "[covg][ui][table]") {
+    std::string const text =
+        R"({"vocab":"ui/1","id":"samples","state":{"items":{"init":{"lit":)" + std::string{kThree} +
+        R"(}}},"view":{"kind":"column","children":[)"
+        R"({"kind":"text","testId":"hovered","text":{"fn":"coalesce","args":[{"ref":"list.hoveredKey"},"none"]}},)"
+        R"({"kind":"table","id":"list","testId":"list","rows":{"ref":"items"},"key":{"row":"id"},)"
+        R"("columns":[{"id":"id","label":"Id"},{"id":"name","label":"Name"}]}]}})";
+    CHECK(ui::testing::refusalOf(text).contains("the table `list` has no value `hoveredKey`"));
+}
+
+// The loader takes the names in `kTableValues`, and the interpreter writes each name it answers as `tableValue("…")`,
+// which refuses at compile time a name the list does not hold. This closes the other direction: a listed name that
+// no `tableValue("…")` in src/ui answers reads null on every table, a promise the document vocabulary makes and the
+// interpreter does not keep. The two sets must agree.
+// Mutation: add a name to `kTableValues` without answering it, or delete one of the interpreter's answers.
+TEST_CASE("covg element values: every table value the loader takes is one the interpreter answers",
+          "[covg][ui][table]") {
+    namespace fs = std::filesystem;
+    fs::path const sources = fs::path{MORPH_SOURCE_ROOT} / "src" / "ui";
+    REQUIRE(fs::is_directory(sources));
+    // A plain scan, not std::regex: libstdc++'s regex executor trips gcc's -Walloc-zero under -Werror.
+    constexpr std::string_view opener{"tableValue(\""};
+    std::set<std::string> answered;
+    std::size_t files = 0;
+    for (auto const& entry : fs::directory_iterator{sources}) {
+        std::string const extension = entry.path().extension().string();
+        if (!entry.is_regular_file() || (extension != ".cpp" && extension != ".hpp")) {
+            continue;
+        }
+        ++files;
+        std::ifstream in{entry.path(), std::ios::binary};
+        std::string const source{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+        for (std::size_t at = source.find(opener); at != std::string::npos; at = source.find(opener, at + 1)) {
+            std::size_t const begin = at + opener.size();
+            std::size_t end = begin;
+            while (end < source.size() &&
+                   ((source[end] >= 'A' && source[end] <= 'Z') || (source[end] >= 'a' && source[end] <= 'z'))) {
+                ++end;
+            }
+            if (end > begin && source.compare(end, 2, "\")") == 0) {
+                answered.insert(source.substr(begin, end - begin));
+            }
+        }
+    }
+    REQUIRE(files > 0);
+    std::set<std::string> listed;
+    for (std::string_view const name : ui::detail::kTableValues) {
+        listed.insert(std::string{name});
+    }
+    std::vector<std::string> unanswered;
+    std::ranges::set_difference(listed, answered, std::back_inserter(unanswered));
+    std::vector<std::string> unlisted;
+    std::ranges::set_difference(answered, listed, std::back_inserter(unlisted));
+    CAPTURE(unanswered, unlisted);
+    CHECK(unanswered.empty());
+    CHECK(unlisted.empty());
 }
