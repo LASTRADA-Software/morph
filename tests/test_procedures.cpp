@@ -944,3 +944,32 @@ TEST_CASE("SynchronousBackendAdapter names its control strand to the wrapped bac
     }
     proc_test::clear();
 }
+
+TEST_CASE("maxLiveModels refuses a new shared instance before constructing it, on both paths that create one",
+          "[procedure][remote]") {
+    morph::backend::ServerConfig config;
+    config.limits.maxLiveModels = 2;
+    Remote env{std::move(config)};
+    BridgeHandler<proc_test::PtAccount, AllowShared> client{*env.bridge, &env.exec};
+    REQUIRE(valueOf(env.exec, client.execute(proc_test::PtDeposit{.id = 301, .amount = 1})) == 1);
+    REQUIRE(probe().constructed.load() == 1);
+
+    SECTION("a procedure's acquire") {
+        // The procedures' host is the second live model; 302 would be a third.
+        BridgeHandler<Procedures> procedures{*env.bridge, &env.exec};
+        auto const refused = watch(procedures.execute(proc_test::PtTransfer{.from = 301, .to = 302, .amount = 1}));
+        REQUIRE(pumpUntil(env.exec, [&] { return refused->done(); }));
+        REQUIRE(refused->error != nullptr);
+        REQUIRE(probe().constructed.load() == 1);
+        REQUIRE(valueOf(env.exec, client.execute(proc_test::PtDeposit{.id = 301, .amount = 0})) == 1);
+    }
+    SECTION("a client's shared attach") {
+        BridgeHandler<proc_test::PtAccount, AllowShared> second{*env.bridge, &env.exec};
+        REQUIRE(valueOf(env.exec, second.execute(proc_test::PtDeposit{.id = 303, .amount = 1})) == 1);
+        BridgeHandler<proc_test::PtAccount, AllowShared> third{*env.bridge, &env.exec};
+        auto const refused = watch(third.execute(proc_test::PtDeposit{.id = 304, .amount = 1}));
+        REQUIRE(pumpUntil(env.exec, [&] { return refused->done(); }));
+        REQUIRE(refused->error != nullptr);
+        REQUIRE(probe().constructed.load() == 2);
+    }
+}

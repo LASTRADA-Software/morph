@@ -2480,6 +2480,12 @@ private:
         if (auto const attached = _instances.attach(dirKey)) {
             return {.mid = *attached, .holder = _instances.find(*attached)->holder, .created = nullptr};
         }
+        LimitPolicy const& limits = _config.limits;
+        // Checked before the construction too, so a server at its cap runs no model constructor or log provider for
+        // an instance it is about to refuse; checked again after them, since they are host code.
+        if (limits.maxLiveModels != 0 && _instances.size() >= limits.maxLiveModels) {
+            throw ::morph::procedure::ProcedureLimitError{"too many models"};
+        }
         std::shared_ptr<::morph::model::detail::IModelHolder> holder = _registry.create(typeId, primary);
         if (_config.logProvider) {
             if (auto log = _config.logProvider(typeId, primary)) {
@@ -2490,7 +2496,6 @@ private:
         if (auto const attached = _instances.attach(dirKey)) {
             return {.mid = *attached, .holder = _instances.find(*attached)->holder, .created = nullptr};
         }
-        LimitPolicy const& limits = _config.limits;
         if (limits.maxLiveModels != 0 && _instances.size() >= limits.maxLiveModels) {
             throw ::morph::procedure::ProcedureLimitError{"too many models"};
         }
@@ -2778,6 +2783,17 @@ private:
             }
             return;
         }
+        // Admission before the construction as well as after it: a server at its
+        // cap runs no model constructor or log provider for an instance it is
+        // about to refuse. The slot the re-point's own release would free counts.
+        LimitPolicy const& limits = _config.limits;
+        if (limits.maxLiveModels != 0) {
+            std::size_t const freeing = releaseCurrent.v != 0U && releaseDestroys(releaseCurrent, cid) ? 1U : 0U;
+            if (_instances.size() - freeing >= limits.maxLiveModels) {
+                reply(::morph::wire::encode(::morph::wire::makeErr("too many models", env.callId)));
+                return;
+            }
+        }
         // env.primary is this instance's directory key -- always non-empty here
         // (acquireSharedInstance is only reached for a shared/keyed
         // register-or-attach), so the model learns its own key once, at
@@ -2798,7 +2814,6 @@ private:
         // the release happens only once admitted: a refused re-point leaves the
         // caller holding what it held, as the client, told the attach failed,
         // believes it does.
-        LimitPolicy const& limits = _config.limits;
         std::size_t const freed = releaseCurrent.v != 0U && releaseDestroys(releaseCurrent, cid) ? 1U : 0U;
         if (limits.maxLiveModels != 0 && _instances.size() - freed >= limits.maxLiveModels) {
             reply(::morph::wire::encode(::morph::wire::makeErr("too many models", env.callId)));
