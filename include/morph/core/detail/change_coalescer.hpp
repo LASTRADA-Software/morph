@@ -69,6 +69,18 @@ public:
         }
     }
 
+    /// @brief Queues one record change of a fan-out, read in place.
+    /// @param change   The change.
+    /// @param withKeys False to queue it as a whole-type change, as for a
+    ///        recipient its keys are hidden from.
+    void add(::morph::effects::RecordChange const& change, bool withKeys) { addRecord(change, withKeys); }
+
+    /// @brief Queues one instance topic of a fan-out, read in place.
+    /// @param topic The topic.
+    void add(::morph::wire::InstanceTopic const& topic) {
+        addInstance(topic.modelType, topic.primary, topic.instance);
+    }
+
     /// @brief How much is queued: one per key, plus one per whole-type record
     ///        and one per instance topic.
     ///
@@ -112,7 +124,7 @@ private:
         std::unordered_set<std::string> seen;
     };
 
-    void addRecord(::morph::effects::RecordChange const& change) {
+    void addRecord(::morph::effects::RecordChange const& change, bool withKeys = true) {
         auto [found, inserted] = _recordIndex.try_emplace(change.record, _records.size());
         if (inserted) {
             _records.push_back(Entry{.record = change.record, .whole = false, .keys = {}, .seen = {}});
@@ -121,7 +133,7 @@ private:
         if (entry.whole) {
             return;
         }
-        if (!change.keys) {
+        if (!withKeys || !change.keys) {
             makeWhole(entry);
             return;
         }

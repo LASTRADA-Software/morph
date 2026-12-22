@@ -1347,7 +1347,10 @@ through `dispatchExecute`.
   keys derived, and its instance topics as `InstanceTopic{modelType, primary,
   instance}`. Before it is encoded, the body passes through
   `RemoteServer::reauthorise`, the one place a recipient's topics are
-  narrowed. A body left with no topic is not sent. What is left is queued
+  narrowed. A body left with no topic is not sent. A recipient's share names
+  the fan-out's changes by index and reads them in place: a change, its keys
+  included, is not copied for a recipient on its way to the recipient's queue.
+  What is left is queued
   on the connection and sent merged with the connection's other changes
   ([Coalescing](#coalescing)), written as `post` writes, held back behind a
   full backlog. A merged event that would exceed `wire::kMaxEnvelopeBytes` is

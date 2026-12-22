@@ -990,22 +990,25 @@ private:
     /// @param callerPrincipal The execute's verified principal; empty when none.
     void fanOutEvents(::morph::effects::Changes changes, ConnectionId caller, std::string_view callerPrincipal) {
         askTimeFactsNamedIn(changes);
-        std::map<ConnectionId, ::morph::wire::ChangesBody> bodies;
-        for (auto const& change : changes.records) {
-            for (ConnectionId const cid : _watches.watchersOf(change.record)) {
+        std::map<ConnectionId, FanOutShare> shares;
+        for (std::size_t idx = 0; idx < changes.records.size(); ++idx) {
+            for (ConnectionId const cid : _watches.watchersOf(changes.records[idx].record)) {
                 if (eventsNegotiated(cid)) {
-                    bodies[cid].records.push_back(change);
+                    shares[cid].records.push_back({.change = idx, .withKeys = true});
                 }
             }
         }
+        std::vector<::morph::wire::InstanceTopic> topics;
+        topics.reserve(changes.instances.size());
         for (auto& change : changes.instances) {
-            addInstanceTopic(std::move(change), bodies);
+            addInstanceTopic(std::move(change), topics, shares);
         }
         Authentications authentications;
-        for (auto& [cid, body] : bodies) {
-            bool const dropped = reauthorise(cid, body, caller, callerPrincipal, authentications);
-            if (!body.records.empty() || !body.instances.empty()) {
-                queueChanges(cid, body);
+        for (auto& [cid, share] : shares) {
+            bool const dropped =
+                reauthorise(cid, share, changes.records, topics, caller, callerPrincipal, authentications);
+            if (!share.records.empty() || !share.instances.empty()) {
+                queueChanges(cid, share, changes.records, topics);
             }
             if (dropped) {
                 // What was queued before the drop goes first, so the resync is
@@ -1156,6 +1159,21 @@ private:
         // and the number the flush it posts must match to send the queue.
         ::morph::async::detail::TimeoutScheduler::Handle windowTimer{0};
         std::uint64_t window{0};
+    };
+
+    /// One record change a fan-out sends a recipient: its index in the
+    /// fan-out's changes, and whether its keys are sent.
+    struct FanOutRecord {
+        std::size_t change{0};
+        bool withKeys{true};
+    };
+
+    /// What one fan-out sends one recipient, as indices into the fan-out's
+    /// record changes and instance topics: a change is read where it is, not
+    /// copied for each recipient.
+    struct FanOutShare {
+        std::vector<FanOutRecord> records;
+        std::vector<std::size_t> instances;
     };
 
     /// @brief Rejects a configuration whose protocol range is empty.
@@ -1613,9 +1631,10 @@ private:
     /// An instance is matched by the directory key it holds now; a private one
     /// reaches the scopes that hold it.
     /// @param change The changed instance.
-    /// @param bodies Each recipient's share of the fan-out; extended in place.
-    void addInstanceTopic(::morph::effects::InstanceChange change,
-                          std::map<ConnectionId, ::morph::wire::ChangesBody>& bodies) {
+    /// @param topics The fan-out's instance topics; the change's is appended.
+    /// @param shares Each recipient's share of the fan-out; extended in place.
+    void addInstanceTopic(::morph::effects::InstanceChange change, std::vector<::morph::wire::InstanceTopic>& topics,
+                          std::map<ConnectionId, FanOutShare>& shares) {
         ::morph::exec::detail::ModelId const mid{change.instance};
         if (change.primary.empty()) {
             // Keyed after admission: the topic is the key it holds now.
@@ -1625,17 +1644,18 @@ private:
         }
         auto const recipients =
             change.primary.empty() ? scopesHolding(mid) : _watches.watchersOf(change.modelType, change.primary);
-        ::morph::wire::InstanceTopic const topic{.modelType = std::move(change.modelType),
-                                                 .primary = std::move(change.primary),
-                                                 .instance = change.instance};
+        std::size_t const idx = topics.size();
+        topics.push_back(::morph::wire::InstanceTopic{.modelType = std::move(change.modelType),
+                                                      .primary = std::move(change.primary),
+                                                      .instance = change.instance});
         for (ConnectionId const cid : recipients) {
             if (eventsNegotiated(cid)) {
-                bodies[cid].instances.push_back(topic);
+                shares[cid].instances.push_back(idx);
             }
         }
     }
 
-    /// @brief Narrows @p body to the topics connection @p cid may still be
+    /// @brief Narrows @p share to the topics connection @p cid may still be
     ///        sent, re-authorising each watch by the rule that admitted it.
     ///        On the server strand.
     ///
@@ -1644,7 +1664,7 @@ private:
     /// under that session is dropped; then the topic's admission rule is run
     /// again on that session, `mayWatchRecord` or `mayWatchInstance`, with
     /// the answers they cache per principal and token, or that one watch is
-    /// dropped. A dropped watch's topic leaves @p body. Which action wrote
+    /// dropped. A dropped watch's topic leaves @p share. Which action wrote
     /// the change is not checked: a principal that may list a record but not
     /// write it still receives its changes. The caller owes the connection a
     /// `resync` when this drops anything; the client answers it by sending
@@ -1653,19 +1673,23 @@ private:
     /// A private instance's topic has no watch: it is sent to the scope that
     /// holds the instance, and kept.
     ///
-    /// A record registered with `morph::record::privateKeys` loses its keys
-    /// unless @p cid is @p caller or its watch's principal is
+    /// A record registered with `morph::record::privateKeys` is sent without
+    /// its keys unless @p cid is @p caller or its watch's principal is
     /// @p callerPrincipal, which must be a verified one: keys name rows the
     /// writer's principal may see, and a principal that filters rows
     /// differently must not learn them. Without keys, the recipient refetches
     /// every entry holding the record.
     /// @param cid             Recipient.
-    /// @param body            The topics `fanOut` chose for it; narrowed in place.
+    /// @param share           The topics `fanOut` chose for it; narrowed in place.
+    /// @param records         The fan-out's record changes, which @p share indexes.
+    /// @param topics          The fan-out's instance topics, which @p share indexes.
     /// @param caller          Connection the execute arrived on; `0` for unscoped.
     /// @param callerPrincipal The execute's verified principal; empty when none was.
     /// @param asked           This fan-out's `authenticate` answers; extended in place.
     /// @return True when any of @p cid's watches was dropped.
-    [[nodiscard]] bool reauthorise(ConnectionId cid, ::morph::wire::ChangesBody& body, ConnectionId caller,
+    [[nodiscard]] bool reauthorise(ConnectionId cid, FanOutShare& share,
+                                   std::vector<::morph::effects::RecordChange> const& records,
+                                   std::vector<::morph::wire::InstanceTopic> const& topics, ConnectionId caller,
                                    std::string_view callerPrincipal, Authentications& asked) {
         bool dropped = false;
         // Copied out before a drop: dropping frees the `Watch` it came from.
@@ -1679,9 +1703,9 @@ private:
             dropped = true;
             return false;
         };
-        std::vector<::morph::effects::RecordChange> records;
-        records.reserve(body.records.size());
-        for (auto& change : body.records) {
+        std::size_t keptRecords = 0;
+        for (FanOutRecord pick : share.records) {
+            auto const& change = records.at(pick.change);
             auto const* watch = _watches.watchOf(cid, change.record);
             if (watch == nullptr || !authenticated(*watch)) {
                 continue;
@@ -1692,13 +1716,13 @@ private:
                 continue;
             }
             bool const writer = cid == caller || (!callerPrincipal.empty() && watch->principal == callerPrincipal);
-            hidePrivateKeys(change, writer);
-            records.push_back(std::move(change));
+            pick.withKeys = change.keys.has_value() && !keysHidden(change.record, writer);
+            share.records.at(keptRecords++) = pick;
         }
-        body.records = std::move(records);
-        std::vector<::morph::wire::InstanceTopic> instances;
-        instances.reserve(body.instances.size());
-        for (auto& topic : body.instances) {
+        share.records.resize(keptRecords);
+        std::size_t keptInstances = 0;
+        for (std::size_t const idx : share.instances) {
+            auto const& topic = topics.at(idx);
             if (!topic.primary.empty()) {
                 auto const* watch = _watches.watchOf(cid, topic.modelType, topic.primary);
                 if (watch == nullptr || !authenticated(*watch)) {
@@ -1712,25 +1736,25 @@ private:
                     continue;
                 }
             }
-            instances.push_back(std::move(topic));
+            share.instances.at(keptInstances++) = idx;
         }
-        body.instances = std::move(instances);
+        share.instances.resize(keptInstances);
         return dropped;
     }
 
-    /// @brief Drops @p change's keys when its record is registered with
-    ///        `morph::record::privateKeys` and the recipient is not the writer.
-    /// @param change The change for one recipient; narrowed in place.
+    /// @brief Whether a change to @p record is sent without its keys: the
+    ///        record is registered with `morph::record::privateKeys` and the
+    ///        recipient is not the writer.
+    /// @param record The changed record's wire name.
     /// @param writer True when the recipient is the execute's own connection, or
     ///        watches as the execute's verified principal.
-    static void hidePrivateKeys(::morph::effects::RecordChange& change, bool writer) {
+    /// @return True when the recipient is sent the change as a whole-type one.
+    [[nodiscard]] static bool keysHidden(std::string_view record, bool writer) {
         if (writer) {
-            return;
+            return false;
         }
-        auto const* info = ::morph::effects::recordNamed(change.record);
-        if (info != nullptr && info->privateKeys) {
-            change.keys.reset();
-        }
+        auto const* info = ::morph::effects::recordNamed(record);
+        return info != nullptr && info->privateKeys;
     }
 
     /// @brief Sends @p cid one `resync` event, owed because the server dropped
@@ -1760,15 +1784,24 @@ private:
     /// whose close posts `closeWindow` back to the strand. Dropped for a
     /// connection with no writer, and for one owed a `resync`, which tells it
     /// more than the changes would.
-    /// @param cid  Recipient connection.
-    /// @param body Its re-authorised share of one fan-out.
-    void queueChanges(ConnectionId cid, ::morph::wire::ChangesBody const& body) {
+    /// @param cid     Recipient connection.
+    /// @param share   Its re-authorised share of one fan-out.
+    /// @param records The fan-out's record changes, which @p share indexes.
+    /// @param topics  The fan-out's instance topics, which @p share indexes.
+    void queueChanges(ConnectionId cid, FanOutShare const& share,
+                      std::vector<::morph::effects::RecordChange> const& records,
+                      std::vector<::morph::wire::InstanceTopic> const& topics) {
         auto found = _writers.find(cid);
         if (found == _writers.end() || found->second.owesResync) {
             return;
         }
         ConnectionOutbox& outbox = found->second;
-        outbox.queued.add(body);
+        for (FanOutRecord const pick : share.records) {
+            outbox.queued.add(records.at(pick.change), pick.withKeys);
+        }
+        for (std::size_t const idx : share.instances) {
+            outbox.queued.add(topics.at(idx));
+        }
         if (_config.coalesceWindow.count() == 0 || outbox.queued.keyCount() >= detail::kCoalesceKeyLimit) {
             flushChanges(cid);
             return;

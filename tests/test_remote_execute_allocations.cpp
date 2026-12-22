@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // What one remote execute allocates, as the server sees it: an encoded envelope handed to `RemoteServer::handle`, run
-// on the model's strand and answered through the callback (the rig in bench/bench_remote_rig.hpp).
+// on the model's strand and answered through the callback (the rig in bench/bench_remote_rig.hpp). And what fanning
+// one change out to its watchers allocates, per watcher.
 //
 // Totals move by a few allocations between runs, because nothing pins the interleaving of the server's two pool
 // threads, so they are reported rather than asserted. What is asserted is exact: each value below has a size no other
@@ -12,11 +13,20 @@
 // already replace for the OOM injector.
 
 #include <array>
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <glaze/glaze.hpp>
+#include <latch>
+#include <limits>
+#include <memory>
+#include <morph/core/backend.hpp>
 #include <morph/core/bridge.hpp>
+#include <morph/core/connection_writer.hpp>
 #include <morph/core/effects.hpp>
+#include <morph/core/executor.hpp>
 #include <morph/core/records.hpp>
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
@@ -62,16 +72,33 @@ struct AllocRemoteEdit {
     std::int64_t id{};
 };
 
+// The record the fan-out cases change: a watched name is at most `wire::kMaxTopicNameBytes`, so its size band is
+// its own among the fan-out's allocations rather than among the execute's.
+inline constexpr AllocRemoteLongId<1000> kAllocFanRecordId{"AllocFanRow_"};
+struct AllocFanRow {
+    std::int64_t id{};
+};
+struct AllocFanRowList {
+    std::vector<AllocFanRow> rows;
+};
+// Lists the record, so a connection may watch it.
+struct AllocFanList {
+    int limit{};
+};
+
 struct AllocRemoteModel {
     static AllocRemotePong execute(AllocRemotePing const& action) { return {.y = action.x * 2}; }
     static AllocRemoteRowList execute(AllocRemoteEdit const& action) { return {.rows = {{.id = action.id}}}; }
+    static AllocFanRowList execute(AllocFanList const& /*action*/) { return {}; }
 };
 
 BRIDGE_REGISTER_RECORD(AllocRemoteRow, kAllocRemoteRecordId.view())
+BRIDGE_REGISTER_RECORD(AllocFanRow, kAllocFanRecordId.view())
 BRIDGE_REGISTER_MODEL(AllocRemoteModel, kAllocRemoteModelId.view())
 BRIDGE_REGISTER_ACTION(AllocRemoteModel, AllocRemotePing, "AllocRemote_Ping")
 BRIDGE_REGISTER_ACTION(AllocRemoteModel, AllocRemoteEdit, "AllocRemote_Edit")
 BRIDGE_REGISTER_EFFECTS(AllocRemoteEdit, morph::effects::updates<AllocRemoteRow>)
+BRIDGE_REGISTER_ACTION(AllocRemoteModel, AllocFanList, "AllocFan_List")
 
 namespace {
 
@@ -208,4 +235,148 @@ TEST_CASE("remote execute allocations: totals per call", "[remote][allocations]"
                          perCall.allocations);
         }
     }
+}
+
+// ── Fan-out: one change sent to W watchers ───────────────────────────────────
+//
+// A server whose connections negotiated events, W of which watch `kFanRecordId`; one more connection watches nothing.
+// Changes to the record, each naming one key of `kFanKeySize` characters, are fanned out from one task on the server
+// strand with no coalescing window, so each watcher's event is written inside that task. What is counted per change
+// is compared between W = 1 and W = 8, so what the change costs once (building it, deriving nothing, encoding it)
+// cancels, and what is left is the cost of each further watcher.
+
+namespace {
+
+constexpr std::string_view kFanRecordId = kAllocFanRecordId.view();
+constexpr std::string_view kFanHelloKind = "alloc-fan-hello";
+constexpr std::size_t kFanKeySize = 20000;
+constexpr std::size_t kFanChanges = 100;
+constexpr std::size_t kFanWarmup = 10;
+
+// The key as raw JSON: a string of `kFanKeySize` characters, quotes included.
+std::string const& fanKey() {
+    static std::string const key = "\"" + std::string(kFanKeySize - 2, 'k') + "\"";
+    return key;
+}
+
+// Negotiates events for the connection its hello arrives on, as the UI service's hello does.
+class AllocFanHello final : public ::morph::backend::IEnvelopeService {
+public:
+    using IEnvelopeService::handle;
+
+    [[nodiscard]] bool serves(std::string_view kind) const override { return kind == kFanHelloKind; }
+
+    [[nodiscard]] std::string handle(::morph::wire::Envelope const& request,
+                                     ::morph::session::IAuthorizer const& /*authorizer*/) override {
+        return ::morph::wire::encode(::morph::wire::makeOk(request.callId));
+    }
+
+    [[nodiscard]] std::string handle(::morph::wire::Envelope const& request,
+                                     ::morph::session::IAuthorizer const& authorizer,
+                                     ::morph::backend::ConnectionFacts& facts) override {
+        facts.events = true;
+        return handle(request, authorizer);
+    }
+};
+
+class AllocFanRig {
+public:
+    explicit AllocFanRig(std::size_t watchers) {
+        ::morph::backend::ServerConfig config;
+        config.coalesceWindow = std::chrono::milliseconds{0};
+        config.services.push_back(std::make_shared<AllocFanHello>());
+        _server = std::make_shared<::morph::backend::RemoteServer>(_pool, std::move(config));
+        for (std::size_t i = 0; i <= watchers; ++i) {
+            auto const cid = _server->openConnection();
+            _server->setConnectionWriter(
+                cid,
+                {.write = [this](std::string const& /*frame*/) { _events.fetch_add(1, std::memory_order_relaxed); },
+                 .backlog = [] { return std::size_t{0}; }});
+            ::morph::wire::Envelope hello;
+            hello.kind = std::string{kFanHelloKind};
+            hello.callId = 1;
+            REQUIRE(::morph::wire::decode(_server->handleInline(::morph::wire::encode(hello), cid)).kind == "ok");
+            if (i < watchers) {
+                watch(cid);
+            }
+        }
+    }
+
+    // Fans @p count changes of the record out from one strand task.
+    void run(std::size_t count) {
+        std::latch done{1};
+        _server->strand().post([&] {
+            for (std::size_t i = 0; i < count; ++i) {
+                ::morph::effects::Changes changes;
+                std::vector<glz::raw_json> keys;
+                keys.emplace_back(fanKey());
+                changes.records.push_back({.record = std::string{kFanRecordId}, .keys = std::move(keys)});
+                _server->fanOut(std::move(changes), 0, std::string_view{});
+            }
+            done.count_down();
+        });
+        done.wait();
+    }
+
+    [[nodiscard]] std::size_t events() const { return _events.load(std::memory_order_relaxed); }
+
+private:
+    void watch(::morph::backend::ConnectionId cid) {
+        ::morph::wire::Envelope env;
+        env.kind = std::string{::morph::wire::kWatchKind};
+        env.callId = 2;
+        env.body = glz::write_json(::morph::wire::WatchBody{.records = {std::string{kFanRecordId}}, .instances = {}})
+                       .value_or(std::string{});
+        auto const reply = ::morph::wire::decode(_server->handleInline(::morph::wire::encode(env), cid));
+        REQUIRE(reply.kind == "ok");
+        auto const parsed = ::morph::wire::readWatchReply(reply.body);
+        REQUIRE(parsed.has_value());
+        REQUIRE(parsed->refusedRecords.empty());
+    }
+
+    std::atomic<std::size_t> _events{0};
+    ::morph::exec::ThreadPoolExecutor _pool{2};
+    std::shared_ptr<::morph::backend::RemoteServer> _server;
+};
+
+// Allocations in @p band over `kFanChanges` changes fanned out to @p watchers watchers.
+std::int64_t fanAllocations(std::size_t watchers, morph::bench::AllocBand band) {
+    AllocFanRig rig{watchers};
+    rig.run(kFanWarmup);
+    auto const before = rig.events();
+    morph::bench::startAllocCount(band);
+    rig.run(kFanChanges);
+    auto const counted = morph::bench::stopAllocCount();
+    REQUIRE(rig.events() - before == watchers * kFanChanges);
+    return static_cast<std::int64_t>(counted.inBand);
+}
+
+// Allocations in @p band per change for each watcher past the first.
+std::int64_t perFurtherWatcher(std::string_view what, morph::bench::AllocBand band) {
+    constexpr std::size_t kMany = 8;
+    auto const one = fanAllocations(1, band);
+    auto const many = fanAllocations(kMany, band);
+    auto const changes = static_cast<double>(kFanChanges);
+    std::println("fan-out {:<14} per change: W=1 {:.2f}, W={} {:.2f}", what, static_cast<double>(one) / changes, kMany,
+                 static_cast<double>(many) / changes);
+    auto const further = many - one;
+    auto const step = static_cast<std::int64_t>((kMany - 1) * kFanChanges);
+    // Exact division, or the remainder shows as a fraction that never equals a whole count.
+    return further % step == 0 ? further / step : -1;
+}
+
+// Every allocation at least as large as the encoded event: its JSON body, the envelope, and their buffers.
+morph::bench::AllocBand eventSized() {
+    return {.min = kFanRecordId.size() + kFanKeySize, .max = std::numeric_limits<std::size_t>::max()};
+}
+
+}  // namespace
+
+// The queue a connection merges its changes in keeps its own copy of each: the record's name, as the entry and as the
+// index's key, and each key, in the list and in the set that deduplicates it. Mutation: copy the change into each
+// watcher's share of the fan-out.
+TEST_CASE("remote fan-out allocations: a change is copied per watcher only into its queue", "[remote][allocations]") {
+    CHECK(perFurtherWatcher("key", bandOf(kFanKeySize)) == 2);
+    CHECK(perFurtherWatcher("record name", bandOf(kFanRecordId.size())) == 2);
+    static_cast<void>(perFurtherWatcher("event-sized", eventSized()));
 }
