@@ -125,7 +125,9 @@ QtWebSocketBackend::~QtWebSocketBackend() {  // NOLINT(modernize-use-equals-defa
     // Safety net: if the owner did not run cancelPending() first (e.g. backend used
     // outside a Bridge, or destruction during stack unwinding), drain now.
     failSentExecutes();
-    cancelPending(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
+    // Named, not dispatched: in a destructor the call resolves to this class's
+    // drain whatever the dynamic type was, and naming it says so.
+    QtWebSocketBackend::cancelPending(std::make_exception_ptr(::morph::backend::DisconnectedError{}));
     // Drain the event queue so Qt's internal WebSocket state machine fully settles
     // before _socket's QObject destructor runs its own cleanup.
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
