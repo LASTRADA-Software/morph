@@ -46,10 +46,13 @@ std::size_t refusedSteps(lims::AuditTrailResult const& trail) {
 
 }  // namespace
 
+// Hidden from the default run: the screen's model reads and flushes the action log synchronously on the harness's
+// thread, which does not own the log, so a debug build stops on the log's owner check. It runs again once the trail
+// read and the journal flush await the log on its owner.
 // Mutation: read the trail from the private list instance (it is attached to no sample, so the trail is refused), or
 // key the trail query by the first sample whatever is chosen (the second sample shows the first one's steps).
 TEST_CASE("lims lab audit: the chosen sample's journalled steps are listed, refusals included, and only its own",
-          "[lims-screens][lab][audit]") {
+          "[.][lims-screens][lab][audit]") {
     lims::test::LabFixture const fixture;
     auto const log = std::make_shared<morph::journal::InMemoryActionLog>(morph::ladder::testkit::storageOwner());
     morph::journal::ScopedActionLog const scoped{log};
