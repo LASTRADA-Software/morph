@@ -1532,6 +1532,10 @@ struct CellAccent {
     /// @brief Whether the value could not be read as the column's kind: the backend draws its error mark in place of
     ///        the text, and `tooltip` says so.
     bool invalid = false;
+    /// @brief Whether the cell has a detail not fetched yet: the backend draws the "more here" mark and calls
+    ///        `TableWidget::setOnCellDetail`'s handler when the cell's tooltip would show. The mount sets it, from
+    ///        `TableSource::details`, and replaces it with `tooltip` once the detail is fetched.
+    bool detail = false;
 
     /// @brief Member-wise equality.
     /// @param other The accent to compare with.
@@ -1669,6 +1673,11 @@ struct TableSource {
     std::vector<std::vector<std::string>> cellReads;
     /// @brief Per `Table::columns` index, the level of that column; empty, or an empty entry: the column has none.
     std::vector<std::string> levels;
+    /// @brief Per `Table::columns` index, the id of the column holding that column's cells' detail, which no fetch of
+    ///        the rows names: the mount fetches it for one cell (`TableRows::fetchRows`, that row's key and this id
+    ///        alone) when the backend asks for the cell's detail, and shows it as the cell's tooltip. Empty, or an
+    ///        empty entry: the column's cells have none.
+    std::vector<std::string> details;
     /// @brief Whether the rows are windowed whatever their count, as a server's rows are. `false` realizes every row
     ///        while the view holds fewer than `Virtualization::threshold`, as a short table over a document's rows
     ///        does, and only then draws `TableRowLook::spans`.

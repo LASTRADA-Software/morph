@@ -147,9 +147,9 @@ MorphWidget {
             root.quietCells = root.quietCells.filter(held => held !== null && held !== cell)
         }
     }
-    // The columns whose cells have an accent, by column as text: {tone, tooltip, invalid}. C++ writes it.
+    // The columns whose cells have an accent, by column as text: {tone, tooltip, invalid, detail}. C++ writes it.
     property var cellAccents: ({})
-    // The accents drawn in those cells' slots: [{x, offset, width, column, tone, tooltip, pinned}].
+    // The accents drawn in those cells' slots: [{x, offset, width, column, tone, tooltip, detail, pinned}].
     property var accentMarks: []
     function accentOf(column: int): var {
         return root.cellAccents[String(column)] ?? null
@@ -481,9 +481,10 @@ MorphWidget {
             if (load !== 0)
                 marks.push({"x": left + inset, "width": room, "load": load, "align": across, "pinned": pinned,
                             "tip": loaded === 0 && accent ? accent.tooltip : ""})
-            if (accent && (accent.tone >= 0 || accent.tooltip !== ""))
+            if (accent && (accent.tone >= 0 || accent.tooltip !== "" || accent.detail))
                 accents.push({"x": left, "offset": slot.offset, "width": slot.width, "column": column,
-                              "tone": accent.tone, "tooltip": accent.tooltip, "pinned": pinned})
+                              "tone": accent.tone, "tooltip": accent.tooltip, "detail": accent.detail,
+                              "pinned": pinned})
             const cellMark = root.cellMarks[String(column)] ?? null
             if (cellMark && cell.visible)
                 marked.push({"x": left, "width": slot.width, "column": column, "readOnly": cellMark.readOnly,
@@ -883,17 +884,31 @@ MorphWidget {
             }
             Rectangle {
                 objectName: "moreMark"
-                visible: accentMark.modelData.tooltip !== ""
+                visible: accentMark.modelData.tooltip !== "" || accentMark.modelData.detail
                 anchors.top: parent.top
                 anchors.right: parent.right
                 width: Math.round(Theme.bodyFont.pixelSize * 0.4)
                 height: width
                 color: root.scheme.accent
             }
-            HoverHandler {
-                id: accentHover
+            // Hovered when the row's pointer lies inside the slot. Taken from the row's own HoverHandler, since the
+            // cells drawn over the slot take the hover a handler of the slot's own would wait for.
+            readonly property bool hovered: {
+                if (!rowHover.hovered) {
+                    return false
+                }
+                const at = accentMark.mapFromItem(root, rowHover.point.position.x, rowHover.point.position.y)
+                return at.x >= 0 && at.x < width && at.y >= 0 && at.y < height
             }
-            ToolTip.visible: accentMark.modelData.tooltip !== "" && (accentHover.hovered || accentMark.focusedCell)
+            // A detail not fetched yet is asked for when the tooltip would show: after the hover delay, or at once
+            // while the cell holds the keyboard focus. C++ sets the accent again with the detail as its tooltip.
+            Timer {
+                objectName: "detailAsk"
+                interval: accentMark.focusedCell ? 0 : Application.styleHints.mousePressAndHoldInterval
+                running: accentMark.modelData.detail && (accentMark.hovered || accentMark.focusedCell)
+                onTriggered: root.fire("cellDetail", {"column": accentMark.modelData.column})
+            }
+            ToolTip.visible: accentMark.modelData.tooltip !== "" && (accentMark.hovered || accentMark.focusedCell)
             ToolTip.delay: accentMark.focusedCell ? 0 : Application.styleHints.mousePressAndHoldInterval
             ToolTip.text: accentMark.modelData.tooltip
             // The cell names itself; its slot carries only the tooltip, and only when there is one.

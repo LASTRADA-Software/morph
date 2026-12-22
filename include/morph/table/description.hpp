@@ -159,6 +159,10 @@ struct TableColumn {
     std::string tone;
     /// @brief The id of the `Text` column whose cell is this column's cell's tooltip; empty for none.
     std::string tooltip;
+    /// @brief The id of the `Text` column whose cell is this column's cell's detail: a tooltip no page carries,
+    ///        fetched for one cell when the user asks for it (rests the pointer on the cell or focuses it); empty for
+    ///        none. A column names a `tooltip` or a `detail`, not both.
+    std::string detail;
     /// @brief The action that edits the column's cells on a model's table; none leaves the column read-only.
     std::optional<EditInfo> edit;
 
@@ -170,10 +174,9 @@ struct TableColumn {
 
 }  // namespace morph::table
 
-/// @brief The JSON of `morph::table::TableColumn`: every member by its name, `display`, `tone`, `tooltip` and `edit`
-/// left
-///        out while they hold their defaults, so a column that shows its cells plainly costs nothing for them. A
-///        reader restores a member left out to its default.
+/// @brief The JSON of `morph::table::TableColumn`: every member by its name, `display`, `tone`, `tooltip`, `detail`
+///        and `edit` left out while they hold their defaults, so a column that shows its cells plainly costs nothing
+///        for them. A reader restores a member left out to its default.
 template <>
 struct glz::meta<morph::table::TableColumn> {
     /// @brief The column type.
@@ -183,7 +186,7 @@ struct glz::meta<morph::table::TableColumn> {
     /// @param member  The member.
     /// @param key     Its JSON name.
     /// @param context Unused.
-    /// @return `true` for a default `display`, an empty `tone` or `tooltip`, and no `edit`.
+    /// @return `true` for a default `display`, an empty `tone`, `tooltip` or `detail`, and no `edit`.
     template <typename V>
     // NOLINTNEXTLINE(readability-identifier-naming): glaze looks this hook up by name.
     static constexpr bool skip_if(V const& member, std::string_view key, glz::meta_context const& context) {
@@ -191,7 +194,7 @@ struct glz::meta<morph::table::TableColumn> {
         if constexpr (std::is_same_v<V, morph::table::ColumnDisplay>) {
             return key == "display" && member == morph::table::ColumnDisplay{};
         } else if constexpr (std::is_same_v<V, std::string>) {
-            return (key == "tone" || key == "tooltip") && member.empty();
+            return (key == "tone" || key == "tooltip" || key == "detail") && member.empty();
         } else if constexpr (std::is_same_v<V, std::optional<morph::table::EditInfo>>) {
             return !member.has_value();
         } else {
@@ -202,11 +205,11 @@ struct glz::meta<morph::table::TableColumn> {
     static constexpr auto value =
         glz::object("info", &T::info, "label", &T::label, "group", &T::group, "sortable", &T::sortable, "filterable",
                     &T::filterable, "shown", &T::shown, "display", &T::display, "tone", &T::tone, "tooltip",
-                    &T::tooltip, "edit", &T::edit);
+                    &T::tooltip, "detail", &T::detail, "edit", &T::edit);
 };
 
 // The JSON above names each member: a member added to `TableColumn` and not listed there would never reach the wire.
-static_assert(glz::detail::count_members<morph::table::TableColumn> == 10,
+static_assert(glz::detail::count_members<morph::table::TableColumn> == 11,
               "a TableColumn member is missing from glz::meta<morph::table::TableColumn>: list it there, then update "
               "this count");
 
@@ -291,8 +294,9 @@ struct TableDescription {
 /// @brief Refuses a column display or a companion that cannot apply to @p description.
 ///
 /// `decimals` or `unit` on a `Measure` column is refused, naming that column: a measure shows in its own unit, to
-/// that unit's decimals. A `tone`, `tooltip`, `rowTone` or `rowLock` that names no column, or a column that is not
-/// `Text`, is refused, naming the id it gives.
+/// that unit's decimals. A `tone`, `tooltip`, `detail`, `rowTone` or `rowLock` that names no column, or a column that
+/// is not `Text`, is refused, naming the id it gives; so is a column that names both a `tooltip` and a `detail`,
+/// naming that column.
 /// @param description The description.
 /// @return Nothing, or `SourceContract` naming the offending column.
 [[nodiscard]] MORPH_API std::expected<void, TableError> validateDisplay(TableDescription const& description);
@@ -322,7 +326,8 @@ struct CompanionOverrides {
 /// For each id of @p columns in order: the id, then its `tone` companion unless @p overrides gives that column's
 /// tone, then its `tooltip` companion likewise; then `rowTone` unless overridden; then `rowLock`, which travels with
 /// every row since a locked row cannot be drawn without it. Empty names are skipped, and an id already listed is not
-/// listed again.
+/// listed again. A `detail` companion is never listed: it is fetched for one cell when asked for, by a keyed query
+/// naming it alone.
 /// @param description The description.
 /// @param columns     The column ids, in the order the query names them.
 /// @param overrides   What the document gives itself.
@@ -333,7 +338,7 @@ struct CompanionOverrides {
 
 /// @brief Every column @p description names as a companion: columns no user arranges.
 /// @param description The description.
-/// @return Every non-empty `tone`, `tooltip`, `rowTone` and `rowLock` name, sorted, without duplicates.
+/// @return Every non-empty `tone`, `tooltip`, `detail`, `rowTone` and `rowLock` name, sorted, without duplicates.
 [[nodiscard]] MORPH_API std::vector<std::string> companionColumns(TableDescription const& description);
 
 /// @brief One row of a generic page: one cell per entry of the page's `columns`.

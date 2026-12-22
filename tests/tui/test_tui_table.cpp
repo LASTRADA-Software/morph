@@ -1573,6 +1573,31 @@ TEST_CASE("tui table: a header with a unit reads Mass [kg]", "[tui][table]") {
     CHECK(f.screenLine(1).contains("r0c1"));
 }
 
+// Mutations: the terminal table never asking for a detail (nothing is asked on focus); asking again for the cell it
+// asked for (a second ask once the accent is told again, as the mount tells it when it rebinds the cell).
+TEST_CASE("tui table: a focused cell that offers a detail asks for it once, then shows it in the status line",
+          "[tui][table]") {
+    TuiWindowFixture f{100, 4, {.pinned = 0}};
+    std::vector<std::pair<ui::Key, std::size_t>> asked;
+    f.table->setOnCellDetail([&asked](ui::Key const& key, std::size_t column) { asked.emplace_back(key, column); });
+    auto& row = dynamic_cast<ui::Widget&>(*f.table->children().front());
+    f.table->setCellAccent(row, 1, ui::CellAccent{.tone = {}, .tooltip = {}, .invalid = false, .detail = true});
+    f.settle();
+    CHECK(asked.empty());  // not focused: a terminal has no hover to ask on
+    f.table->setFocusCell(0, 1);
+    f.settle();
+    REQUIRE(asked.size() == 1);
+    CHECK(asked.front() == std::pair{ui::Key{std::int64_t{0}}, std::size_t{1}});
+    f.table->setCellAccent(row, 1, ui::CellAccent{.tone = {}, .tooltip = {}, .invalid = false, .detail = true});
+    f.settle();
+    CHECK(asked.size() == 1);
+    f.table->setCellAccent(row, 1,
+                           ui::CellAccent{.tone = {}, .tooltip = "Above limit", .invalid = false, .detail = false});
+    f.settle();
+    CHECK(asked.size() == 1);
+    CHECK(f.screenLine(31).contains("Above limit"));
+}
+
 // Mutation: the terminal table placing a source table's cells by their order in the row, not by `setCellColumn` (a
 // reused row's parked cells draw the row it showed before, under other columns).
 TEST_CASE("tui table: a reused row shows its own cells under their columns while the frame budget holds some back",

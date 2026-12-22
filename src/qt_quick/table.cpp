@@ -565,6 +565,19 @@ void TableImpl::setCellAccent(ui::Widget& row, std::size_t column, ui::CellAccen
     tableRow->setAccent(column, accent);
 }
 
+void TableImpl::setOnCellDetail(std::function<void(ui::Key const& key, std::size_t column)> handler) {
+    _onCellDetail = std::move(handler);
+}
+
+void TableImpl::cellDetailAsked(TableRowImpl const& row, std::size_t column) const {
+    if (!_onCellDetail || !row.key() || !row.reachable()) {
+        return;
+    }
+    // A copy: the handler may destroy this table.
+    auto const handler = _onCellDetail;
+    handler(*row.key(), column);
+}
+
 void TableImpl::setColumnWindow(
     std::span<std::size_t const> columns, std::span<int const> offsets,
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): overrides `Table::setColumnWindow`; the declaration says how its totals are told apart
@@ -1088,6 +1101,13 @@ TableRowImpl::TableRowImpl(Context& context, ui::ContainerWidget* parent, TableI
             owner->anchorAt(*this);
         }
     });
+    // A cell whose accent offers a detail wants it, by its column: hovered a while, or focused.
+    relay().on(QStringLiteral("cellDetail"), [this](QVariant const& payload) {
+        qlonglong const column = payload.toMap().value(QStringLiteral("column")).toLongLong();
+        if (auto const* const owner = dynamic_cast<TableImpl const*>(container()); owner != nullptr && column >= 0) {
+            owner->cellDetailAsked(*this, static_cast<std::size_t>(column));
+        }
+    });
     // A right click, a long press or the menu key on one of the row's cells, by its column.
     relay().on(QStringLiteral("cellMenu"), [this](QVariant const& payload) {
         qlonglong const column = payload.toMap().value(QStringLiteral("column")).toLongLong();
@@ -1212,7 +1232,8 @@ void TableRowImpl::setAccent(std::size_t column, ui::CellAccent const& accent) {
     if (accent != ui::CellAccent{}) {
         entry = QVariantMap{{QStringLiteral("tone"), accent.tone ? static_cast<int>(*accent.tone) : -1},
                             {QStringLiteral("tooltip"), toQString(accent.tooltip)},
-                            {QStringLiteral("invalid"), accent.invalid}};
+                            {QStringLiteral("invalid"), accent.invalid},
+                            {QStringLiteral("detail"), accent.detail}};
     }
     if (setEntry(_accents, QString::number(column), entry)) {
         writeCellsLater();

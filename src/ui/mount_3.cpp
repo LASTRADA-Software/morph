@@ -646,6 +646,11 @@ Widget& Mounter::mountSourceTable(reactive::Scope& scope, Table const& spec, Con
     });
     widget.setOnFocusMove(
         [this, &table](FocusMove move) { static_cast<void>(runCallback(*_rt, [&] { moveFocus(table, move); })); });
+    if (std::ranges::any_of(source.details, [](std::string const& detail) { return !detail.empty(); })) {
+        widget.setOnCellDetail([this, &table](Key const& key, std::size_t column) {
+            static_cast<void>(runCallback(*_rt, [&] { askDetail(table, key, column); }));
+        });
+    }
     widget.setOnSelectRange(event(spec.onSelectRange));
     bindGrid(scope, spec, widget, table);
     _rt->untracked([&] {
