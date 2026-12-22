@@ -19,6 +19,16 @@
 
 namespace morph::ui {
 
+namespace {
+
+// The navigator's options with its widgets left to the frame, which builds them when the sidebar first shows.
+NavigatorOptions deferred(NavigatorOptions options) {
+    options.buildNow = false;
+    return options;
+}
+
+}  // namespace
+
 ShellFrame::ShellFrame(IViewBackend& backend MORPH_LIFETIMEBOUND, ContainerWidget* parent, ShellFrameOptions options)
     : _backend{backend},
       _root{backend.createStack(parent, Axis::Horizontal)},
@@ -27,7 +37,7 @@ ShellFrame::ShellFrame(IViewBackend& backend MORPH_LIFETIMEBOUND, ContainerWidge
       _side{backend.createStack(_sidebar.get(), Axis::Vertical)},
       _sideTop{backend.createSpacer(_side.get())},
       _name{backend.createText(_side.get())},
-      _navigator{std::make_unique<Navigator>(backend, _side.get(), std::move(options.navigator))},
+      _navigator{std::make_unique<Navigator>(backend, _side.get(), deferred(std::move(options.navigator)))},
       _principal{backend.createText(_side.get())},
       _signOut{backend.createButton(_side.get())},
       _sideEnd{backend.createSpacer(_sidebar.get())},
@@ -191,6 +201,12 @@ ShellFrame::ShellFrame(IViewBackend& backend MORPH_LIFETIMEBOUND, ContainerWidge
     _chatEnd->setLayout({.width = Sizing::fixed(0), .height = {}});
     buildParts();
     showChat();
+    // A new frame is signed in, so its sidebar shows unless it starts compact.
+    if (options.compact) {
+        setCompact(true);
+    } else {
+        _navigator->build();
+    }
 }
 
 void ShellFrame::setChatShown(bool shown) {
@@ -517,7 +533,13 @@ void ShellFrame::chooseNav(std::vector<std::size_t> const& path) {
 }
 
 void ShellFrame::showChrome() {
-    _sidebar->setVisible(_signedIn && !_compact);
+    bool const sidebar = _signedIn && !_compact;
+    // The navigator's widgets are made when the sidebar first shows: a frame that starts compact draws its entries
+    // from the navigation menu and pays for no sidebar it does not show.
+    if (sidebar) {
+        _navigator->build();
+    }
+    _sidebar->setVisible(sidebar);
     _topBar->setVisible(_signedIn);
     _navMenu->setVisible(_compact);
     showParts();

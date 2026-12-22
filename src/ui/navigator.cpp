@@ -25,16 +25,7 @@ Navigator::Navigator(IViewBackend& backend MORPH_LIFETIMEBOUND, ContainerWidget*
     _root->setTestId("navigator");
     // The search, the pins and the groups stand a spacing step apart; a hidden pin row or group takes no gap.
     _root->setGap(3);
-    _search = backend.createTextInput(_root.get(), TextInputMode::SingleLine);
-    _search->setTestId("navigator_search");
-    _search->setPlaceholder("Search");
-    _search->setAccessibleName("Search screens");
-    _search->setOnChange([this](std::string const& text) { filter(text); });
-    _pinRow = backend.createStack(_root.get(), Axis::Horizontal);
-    _pinRow->setTestId("navigator_pins");
     listEntries();
-    arrange();
-    makeCustomSection();
     std::vector<std::string> stored = std::move(_options.pins);
     _options.pins.clear();
     for (std::string& screenId : stored) {
@@ -42,7 +33,90 @@ Navigator::Navigator(IViewBackend& backend MORPH_LIFETIMEBOUND, ContainerWidget*
             _pins.push_back(std::move(screenId));
         }
     }
+    if (_options.buildNow) {
+        build();
+    }
+}
+
+void Navigator::build() {
+    if (_built) {
+        return;
+    }
+    _built = true;
+    _search = _backend->createTextInput(_root.get(), TextInputMode::SingleLine);
+    _search->setTestId("navigator_search");
+    _search->setPlaceholder("Search");
+    _search->setAccessibleName("Search screens");
+    if (!_searchText.empty()) {
+        _search->setText(_searchText);
+    }
+    if (_searchShown) {
+        _search->setVisible(*_searchShown);
+    }
+    _search->setOnChange([this](std::string const& text) { filter(text); });
+    _pinRow = _backend->createStack(_root.get(), Axis::Horizontal);
+    _pinRow->setTestId("navigator_pins");
+    // Module by module, each module's groups after its row: the order `arrange` starts from.
+    for (Module& module : _modules) {
+        makeModuleRow(module);
+        for (Group& group : _groups) {
+            if (group.module == module.module) {
+                makeGroup(group);
+            }
+        }
+    }
+    arrange();
+    makeCustomSection();
+    for (CustomItem& item : _customItems) {
+        makeCustomRow(item);
+    }
+    // Every entry, with a count or without: `relabel` names each button, so a late build names them all as well.
+    for (Group const& group : _groups) {
+        for (Item const& item : group.items) {
+            showBadge(item);
+        }
+    }
+    for (Module const& module : _modules) {
+        if (module.shown || module.failed) {
+            showModuleBadge(module);
+        }
+    }
+    if (Item const* const current = itemOf(_current)) {
+        current->button->setSelected(true);
+    }
+    refreshVisibility();
     showPins();
+}
+
+void Navigator::markSelected(std::string_view screenId, bool selected) const {
+    if (!_built) {
+        return;
+    }
+    if (Item const* const item = itemOf(screenId)) {
+        item->button->setSelected(selected);
+    } else if (CustomItem const* const custom = customItemOf(screenId)) {
+        custom->button->setSelected(selected);
+    }
+}
+
+void Navigator::showBadge(Item const& item) {
+    std::string const& title = item.titles.front();
+    if (item.shown) {
+        item.badge->setText(item.shown->text);
+        item.badge->setTone(item.shown->tone);
+        item.button->setAccessibleName(title + ", " + item.shown->text);
+    } else {
+        item.button->setAccessibleName(title);
+    }
+    item.badge->setVisible(item.shown.has_value());
+}
+
+void Navigator::showModuleBadge(Module const& module) {
+    if (module.shown) {
+        module.badge->setText(module.shown->text);
+        module.badge->setTone(module.shown->tone);
+    }
+    module.error->setVisible(module.failed);
 }
 
 bool Navigator::pin(std::string const& screenId) {
@@ -70,21 +144,16 @@ void Navigator::setCurrent(std::string_view screenId) {
     if (screenId == _current) {
         return;
     }
-    if (Item const* const previous = itemOf(_current)) {
-        previous->button->setSelected(false);
-    }
-    if (CustomItem const* const previous = customItemOf(_current)) {
-        previous->button->setSelected(false);
-    }
+    markSelected(_current, false);
     _current = std::string{screenId};
-    if (Item const* const next = itemOf(_current)) {
-        next->button->setSelected(true);
+    if (itemOf(_current) != nullptr) {
+        markSelected(_current, true);
         if (CatalogEntry const* const entry = entryOf(_current); entry != nullptr && _openModule != entry->module) {
             _openModule = entry->module;
             refreshVisibility();
         }
-    } else if (CustomItem const* const shown = customItemOf(_current)) {
-        shown->button->setSelected(true);
+    } else if (customItemOf(_current) != nullptr) {
+        markSelected(_current, true);
     } else {
         // A custom screen may be open before the list that names it has arrived: its entry is marked when it does.
         if (_current.starts_with(kCustomScreenIdPrefix)) {
@@ -104,15 +173,9 @@ bool Navigator::setBadge(std::string_view screenId, std::optional<NavigatorBadge
         return true;
     }
     item->shown = badge;
-    std::string const& title = item->titles.front();
-    if (badge) {
-        item->badge->setText(badge->text);
-        item->badge->setTone(badge->tone);
-        item->button->setAccessibleName(title + ", " + badge->text);
-    } else {
-        item->button->setAccessibleName(title);
+    if (_built) {
+        showBadge(*item);
     }
-    item->badge->setVisible(badge.has_value());
     changed();
     return true;
 }
@@ -182,7 +245,9 @@ bool Navigator::reveal(std::string_view screenId) {
     if (found == nullptr) {
         return false;
     }
-    _search->setText({});
+    if (_built) {
+        _search->setText({});
+    }
     filter(std::string{});
     if (_moduleGroups) {
         static_cast<void>(setOpenModule(found->module));
@@ -209,11 +274,9 @@ bool Navigator::setModuleBadge(std::string_view module, std::optional<NavigatorB
     }
     found->shown = badge;
     found->failed = failed;
-    if (badge) {
-        found->badge->setText(badge->text);
-        found->badge->setTone(badge->tone);
+    if (_built) {
+        showModuleBadge(*found);
     }
-    found->error->setVisible(failed);
     nameModule(*found);
     refreshVisibility();
     changed();
@@ -227,26 +290,36 @@ std::optional<NavigatorBadge> Navigator::moduleBadgeOf(std::string_view module) 
 
 void Navigator::setSearchShown(bool shown) {
     if (!shown) {
-        _search->setText({});
+        if (_built) {
+            _search->setText({});
+        }
         filter({});
     }
-    _search->setVisible(shown);
+    _searchShown = shown;
+    if (_built) {
+        _search->setVisible(shown);
+    }
 }
 
 void Navigator::relabel() {
     for (Group& group : _groups) {
-        group.heading->setText(headingOf(group));
+        if (_built) {
+            group.heading->setText(headingOf(group));
+        }
         for (Item& item : group.items) {
             item.titles = titlesOf(*item.entry);
-            item.button->setLabel(item.titles.front());
-            item.label->setText(item.titles.front());
-            // Every entry, not only one showing a count: clearing a count left an explicit name on the button.
-            item.button->setAccessibleName(item.shown ? item.titles.front() + ", " + item.shown->text
-                                                      : item.titles.front());
+            if (_built) {
+                item.button->setLabel(item.titles.front());
+                item.label->setText(item.titles.front());
+                // Every entry, not only one showing a count: clearing a count leaves an explicit name on the button.
+                showBadge(item);
+            }
         }
     }
     for (Module const& module : _modules) {
-        module.label->setText(moduleLabel(module));
+        if (_built) {
+            module.label->setText(moduleLabel(module));
+        }
         nameModule(module);
     }
     showPins();
@@ -437,7 +510,11 @@ void Navigator::listEntries() {
         }
     }
     for (std::string const& moduleName : moduleOrder) {
-        makeModuleRow(moduleName);
+        Module module;
+        module.module = moduleName;
+        module.entries =
+            static_cast<std::size_t>(std::ranges::count(_options.entries, moduleName, &CatalogEntry::module));
+        _modules.push_back(std::move(module));
         std::vector<std::string> groupOrder;
         for (CatalogEntry const& entry : _options.entries) {
             if (entry.module == moduleName && !std::ranges::contains(groupOrder, entry.group)) {
@@ -445,18 +522,28 @@ void Navigator::listEntries() {
             }
         }
         for (std::string const& groupName : groupOrder) {
-            _groups.push_back(
-                Group{.module = moduleName, .group = groupName, .section = {}, .heading = {}, .items = {}});
-            makeGroup(_groups.back());
+            Group group{.module = moduleName, .group = groupName, .section = {}, .heading = {}, .items = {}};
+            for (CatalogEntry const& entry : _options.entries) {
+                if (entry.module == moduleName && entry.group == groupName) {
+                    group.items.push_back(Item{
+                        .entry = &entry,
+                        .titles = titlesOf(entry),
+                        .row = {},
+                        .button = {},
+                        .content = {},
+                        .label = {},
+                        .badge = {},
+                        .shown = std::nullopt,
+                    });
+                }
+            }
+            _groups.push_back(std::move(group));
         }
     }
-    refreshVisibility();
 }
 
-void Navigator::makeModuleRow(std::string const& moduleName) {
-    Module made;
-    made.module = moduleName;
-    made.entries = static_cast<std::size_t>(std::ranges::count(_options.entries, moduleName, &CatalogEntry::module));
+void Navigator::makeModuleRow(Module& made) {
+    std::string const moduleName = made.module;
     made.row = _backend->createStack(_root.get(), Axis::Horizontal);
     made.row->setTestId("nav_module_row_" + moduleName);
     made.row->setLayout({.width = Sizing::stretch(), .height = {}});
@@ -492,10 +579,8 @@ void Navigator::makeModuleRow(std::string const& moduleName) {
     made.badge = _backend->createBadge(made.content.get());
     made.badge->setTestId("nav_module_badge_" + moduleName);
     made.badge->setVisible(false);
-    _modules.push_back(std::move(made));
-    Module& stored = _modules.back();
-    stored.label->setText(moduleLabel(stored));
-    nameModule(stored);
+    made.label->setText(moduleLabel(made));
+    nameModule(made);
 }
 
 void Navigator::makeGroup(Group& group) {
@@ -509,20 +594,9 @@ void Navigator::makeGroup(Group& group) {
     group.heading->setRole(TextRole::Overline);
     group.heading->setTestId("navigator_group_" + group.module + "/" + group.group);
     group.heading->setText(headingOf(group));
-    for (CatalogEntry const& entry : _options.entries) {
-        if (entry.module != group.module || entry.group != group.group) {
-            continue;
-        }
-        Item item{
-            .entry = &entry,
-            .titles = titlesOf(entry),
-            .row = _backend->createStack(group.section.get(), Axis::Horizontal),
-            .button = {},
-            .content = {},
-            .label = {},
-            .badge = {},
-            .shown = std::nullopt,
-        };
+    for (Item& item : group.items) {
+        CatalogEntry const& entry = *item.entry;
+        item.row = _backend->createStack(group.section.get(), Axis::Horizontal);
         item.row->setTestId("nav_row_" + entry.id);
         item.row->setLayout({.width = Sizing::stretch(), .height = {}});
         item.row->setAlign(Align::Center);
@@ -547,7 +621,6 @@ void Navigator::makeGroup(Group& group) {
         item.badge = _backend->createBadge(item.content.get());
         item.badge->setTestId("nav_badge_" + entry.id);
         item.badge->setVisible(false);
-        group.items.push_back(std::move(item));
     }
 }
 
@@ -565,6 +638,10 @@ std::vector<Navigator::Group const*> Navigator::catalogOrder() const {
 }
 
 void Navigator::arrange() {
+    // Unbuilt, there is nothing to place: `build` makes the sections module by module and arranges them then.
+    if (!_built) {
+        return;
+    }
     std::vector<Group const*> const listed = catalogOrder();
     bool interleaved = false;
     for (std::size_t index = 0; index < listed.size(); ++index) {
@@ -620,6 +697,9 @@ std::string Navigator::moduleLabel(Module const& module) const {
 }
 
 void Navigator::nameModule(Module const& module) const {
+    if (module.button == nullptr) {
+        return;
+    }
     std::string name = moduleLabel(module);
     if (module.shown && module.module != _openModule) {
         name += ", " + module.shown->text;
@@ -632,6 +712,9 @@ void Navigator::nameModule(Module const& module) const {
 }
 
 void Navigator::refreshVisibility() {
+    if (!_built) {
+        return;
+    }
     std::string const wanted = lower(_searchText);
     bool const collapsed = _moduleGroups && wanted.empty();
     for (Module const& module : _modules) {
@@ -673,6 +756,9 @@ void Navigator::refreshVisibility() {
 }
 
 void Navigator::showPins() {
+    if (!_built) {
+        return;
+    }
     _pinButtons.clear();
     for (std::string const& screenId : _pins) {
         CatalogEntry const* const entry = entryOf(screenId);
@@ -726,71 +812,25 @@ void Navigator::setCustom(std::vector<NavigatorCustomEntry> entries) {
     _customItems.clear();
     _custom = std::move(accepted);
     for (NavigatorCustomEntry const& entry : _custom) {
-        CustomItem item{.entry = entry,
-                        .row = _backend->createStack(_customSection.get(), Axis::Horizontal),
-                        .button = {},
-                        .content = {},
-                        .mark = {},
-                        .label = {},
-                        .author = {},
-                        .broken = {}};
-        item.row->setTestId("nav_row_" + entry.id);
-        item.row->setLayout({.width = Sizing::stretch(), .height = {}});
-        item.row->setAlign(Align::Center);
-        item.button = _backend->createButton(item.row.get());
-        item.button->setTestId("nav_" + entry.id);
-        item.button->setStyle(ButtonStyle::Item);
-        item.button->setLayout({.width = Sizing::stretch(), .height = {}});
-        item.button->setLabel(entry.title);
-        item.button->setAccessibleName(_options.customMark + ", " + entry.title +
-                                       (entry.mine ? std::string{} : ", " + _options.customAuthor + entry.savedBy) +
-                                       (entry.broken.empty() ? std::string{} : ", " + _options.customBrokenName));
-        if (!entry.broken.empty()) {
-            item.button->setTooltip(entry.broken);
+        _customItems.push_back(CustomItem{.entry = entry,
+                                          .row = {},
+                                          .button = {},
+                                          .content = {},
+                                          .mark = {},
+                                          .label = {},
+                                          .author = {},
+                                          .broken = {}});
+    }
+    if (_built) {
+        for (CustomItem& item : _customItems) {
+            makeCustomRow(item);
         }
-        std::string const screenId = entry.id;
-        item.button->setOnClick([this, screenId] {
-            // A copy: the handler may list the custom screens again, which destroys this closure and its capture.
-            std::string const opening = screenId;  // NOLINT(performance-unnecessary-copy-initialization): see above
-            if (_options.onOpen) {
-                _options.onOpen(opening);
-            }
-        });
-        // The mark, the title, the author and the badge are the button's content, so its selection spans them all.
-        ContainerWidget& content = item.button->content();
-        item.content = _backend->createStack(&content, Axis::Horizontal);
-        item.content->setTestId("nav_content_" + entry.id);
-        item.content->setGap(1);
-        item.content->setAlign(Align::Center);
-        item.content->setLayout({.width = Sizing::stretch(), .height = {}});
-        item.mark = _backend->createBadge(item.content.get());
-        item.mark->setTestId("nav_mark_" + entry.id);
-        item.mark->setText(_options.customMark);
-        item.mark->setTone(Tone::Info);
-        item.label = _backend->createText(item.content.get());
-        item.label->setTestId("nav_title_" + entry.id);
-        item.label->setText(entry.title);
-        item.label->setLayout({.width = Sizing::stretch(), .height = {}});
-        item.author = _backend->createText(item.content.get());
-        item.author->setTestId("nav_author_" + entry.id);
-        item.author->setRole(TextRole::Muted);
-        item.author->setText(_options.customAuthor + entry.savedBy);
-        item.author->setVisible(!entry.mine);
-        item.broken = _backend->createBadge(item.content.get());
-        item.broken->setTestId("nav_broken_" + entry.id);
-        item.broken->setText(_options.customBrokenMark);
-        item.broken->setTone(Tone::Err);
-        item.broken->setVisible(!entry.broken.empty());
-        if (entry.id == _current) {
-            item.button->setSelected(true);
-        }
-        _customItems.push_back(std::move(item));
     }
     if (!_pendingCustom.empty()) {
-        if (CustomItem const* const arrived = customItemOf(_pendingCustom)) {
+        if (customItemOf(_pendingCustom) != nullptr) {
             _current = std::move(_pendingCustom);
             _pendingCustom.clear();
-            arrived->button->setSelected(true);
+            markSelected(_current, true);
         }
     }
     if (!_current.empty() && itemOf(_current) == nullptr && customItemOf(_current) == nullptr) {
@@ -799,4 +839,60 @@ void Navigator::setCustom(std::vector<NavigatorCustomEntry> entries) {
     refreshVisibility();
     changed();
 }
+
+void Navigator::makeCustomRow(CustomItem& item) {
+    NavigatorCustomEntry const& entry = item.entry;
+    item.row = _backend->createStack(_customSection.get(), Axis::Horizontal);
+    item.row->setTestId("nav_row_" + entry.id);
+    item.row->setLayout({.width = Sizing::stretch(), .height = {}});
+    item.row->setAlign(Align::Center);
+    item.button = _backend->createButton(item.row.get());
+    item.button->setTestId("nav_" + entry.id);
+    item.button->setStyle(ButtonStyle::Item);
+    item.button->setLayout({.width = Sizing::stretch(), .height = {}});
+    item.button->setLabel(entry.title);
+    item.button->setAccessibleName(_options.customMark + ", " + entry.title +
+                                   (entry.mine ? std::string{} : ", " + _options.customAuthor + entry.savedBy) +
+                                   (entry.broken.empty() ? std::string{} : ", " + _options.customBrokenName));
+    if (!entry.broken.empty()) {
+        item.button->setTooltip(entry.broken);
+    }
+    std::string const screenId = entry.id;
+    item.button->setOnClick([this, screenId] {
+        // A copy: the handler may list the custom screens again, which destroys this closure and its capture.
+        std::string const opening = screenId;  // NOLINT(performance-unnecessary-copy-initialization): see above
+        if (_options.onOpen) {
+            _options.onOpen(opening);
+        }
+    });
+    // The mark, the title, the author and the badge are the button's content, so its selection spans them all.
+    ContainerWidget& content = item.button->content();
+    item.content = _backend->createStack(&content, Axis::Horizontal);
+    item.content->setTestId("nav_content_" + entry.id);
+    item.content->setGap(1);
+    item.content->setAlign(Align::Center);
+    item.content->setLayout({.width = Sizing::stretch(), .height = {}});
+    item.mark = _backend->createBadge(item.content.get());
+    item.mark->setTestId("nav_mark_" + entry.id);
+    item.mark->setText(_options.customMark);
+    item.mark->setTone(Tone::Info);
+    item.label = _backend->createText(item.content.get());
+    item.label->setTestId("nav_title_" + entry.id);
+    item.label->setText(entry.title);
+    item.label->setLayout({.width = Sizing::stretch(), .height = {}});
+    item.author = _backend->createText(item.content.get());
+    item.author->setTestId("nav_author_" + entry.id);
+    item.author->setRole(TextRole::Muted);
+    item.author->setText(_options.customAuthor + entry.savedBy);
+    item.author->setVisible(!entry.mine);
+    item.broken = _backend->createBadge(item.content.get());
+    item.broken->setTestId("nav_broken_" + entry.id);
+    item.broken->setText(_options.customBrokenMark);
+    item.broken->setTone(Tone::Err);
+    item.broken->setVisible(!entry.broken.empty());
+    if (entry.id == _current) {
+        item.button->setSelected(true);
+    }
+}
+
 }  // namespace morph::ui

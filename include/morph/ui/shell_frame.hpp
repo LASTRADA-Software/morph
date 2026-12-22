@@ -56,6 +56,9 @@ struct ShellFrameOptions {
     NavigatorOptions navigator;
     /// @brief Called when the person asks to sign out; empty hides the sign-out button.
     std::function<void()> onSignOut;
+    /// @brief Whether the frame starts compact, as `setCompact(true)` right after construction leaves it, except that
+    ///        the navigator's widgets are not made until the sidebar first shows.
+    bool compact = false;
 };
 
 /// @brief The frame around a client's screens.
@@ -68,7 +71,9 @@ struct ShellFrameOptions {
 /// own where it does not fit. The principal and a sign-out button sit at the sidebar's foot. Signed out, the sidebar
 /// and the top bar are hidden and the page is all there is. Compact (`setCompact(true)`), the sidebar is hidden and
 /// the top bar starts with a navigation menu over the navigator's entries, ending with the principal's sign-out entry,
-/// so the page has nearly the whole window. Neither copyable nor movable; owned by the owner thread of its backend.
+/// so the page has nearly the whole window. The navigator's widgets are made the first time the sidebar is shown,
+/// signed in and not compact; until then the navigator keeps its state and the navigation menu lists it. Neither
+/// copyable nor movable; owned by the owner thread of its backend.
 class MORPH_API ShellFrame {
 public:
     /// @brief The frame, appended to @p parent.
@@ -194,7 +199,8 @@ public:
     ///        (`shell_nav_menu`, the framework icon `nav.menu`, named "Navigation"), which lists the navigator's
     ///        entries (`Navigator::menuEntries`) and opens the one chosen, as the navigator does; with a sign-out
     ///        handler it ends with a separator and a "Sign out" entry described by the principal, which signs out.
-    ///        A new frame is not compact.
+    ///        A new frame is compact when its options say so. Leaving the compact form while signed in builds the
+    ///        navigator (`Navigator::build`) if it is not built yet.
     /// @param compact Whether the frame is compact.
     void setCompact(bool compact);
 
