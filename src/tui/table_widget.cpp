@@ -392,12 +392,14 @@ std::string TableImpl::headerBox() const {
 
 void TableImpl::setSelection(std::vector<ui::Key> const& selection) {
     _viewExcept.reset();
+    _viewToggled.clear();
     _selection = selection;
     refresh();
 }
 
 void TableImpl::setSelectionView(std::vector<ui::Key> const& except) {
     _viewExcept = except;
+    _viewToggled.clear();
     refresh();
 }
 
@@ -1668,13 +1670,18 @@ bool TableImpl::choose(WidgetBase const& row, ui::RowClick click) {
         return change(rangeTo(row), ui::SelectionChange::Replace);
     }
     // A selection of the view: every key the table knows that is now marked, realized or not, the clicked one
-    // toggled.
+    // toggled, and every toggle reported before the caller answered.
     if (_viewExcept) {
         std::vector<ui::Key> next;
         for (ui::Key const& key : selectableKeys()) {
-            if ((key == *rowKey) == std::ranges::contains(*_viewExcept, key)) {
+            if ((key == *rowKey) == viewLeavesOut(key)) {
                 next.push_back(key);
             }
+        }
+        if (auto const found = std::ranges::find(_viewToggled, *rowKey); found != _viewToggled.end()) {
+            _viewToggled.erase(found);
+        } else {
+            _viewToggled.push_back(*rowKey);
         }
         _anchor = *rowKey;
         auto const handler = _onSelectionChange;
@@ -1749,9 +1756,13 @@ std::vector<ui::Key> TableImpl::allOrNone() const {
     std::vector<ui::Key> const keys = selectableKeys();
     // With a selection of the view, a key is selected unless the view leaves it out.
     bool const every = std::ranges::all_of(keys, [this](ui::Key const& rowKey) {
-        return _viewExcept ? !std::ranges::contains(*_viewExcept, rowKey) : std::ranges::contains(_selection, rowKey);
+        return _viewExcept ? !viewLeavesOut(rowKey) : std::ranges::contains(_selection, rowKey);
     });
     return every ? std::vector<ui::Key>{} : keys;
+}
+
+bool TableImpl::viewLeavesOut(ui::Key const& key) const {
+    return _viewExcept && (std::ranges::contains(*_viewExcept, key) != std::ranges::contains(_viewToggled, key));
 }
 
 bool TableImpl::change(std::vector<ui::Key> next, ui::SelectionChange change) {
@@ -1760,6 +1771,7 @@ bool TableImpl::change(std::vector<ui::Key> next, ui::SelectionChange change) {
         return true;
     }
     _viewExcept.reset();
+    _viewToggled.clear();
     _selection = next;
     refresh();
     return report(std::move(next), change);

@@ -560,6 +560,10 @@ the list it refers to may arrive in either order.
       the clicked one toggled: over a windowed table every key `setExistingKeys` told but the passive
       ones, realized or not; otherwise the rows it holds. The view stays until the caller sets the
       selection or the view again, so the backend's marks do not change.
+    - Every toggle a backend reported since the view was last set counts in each later report until the
+      caller answers: two Ctrl+clicks before any answer report both keys toggled, and a key toggled twice
+      is not toggled. The backend drops those toggles when the caller sets the selection or the view.
+      Select-all reads the view's marks with them.
     - A range (Shift+click, Shift with an arrow) and a plain click end the view: the backend marks the
       keys it reports, as it does outside the view, before the caller answers.
     - Select-all without `setOnSelectAll` ends the view too, and reads "every row selected" from the
@@ -567,7 +571,8 @@ the list it refers to may arrive in either order.
 
     Why: a toggle acts on one key, so its report must leave every other marked key marked, and only a
     report over every key the backend knows does that over a windowed table, where the caller may count
-    a released row as held. A range and select-all name the whole selection, so the view no longer
+    a released row as held. The caller reads a report as the whole state of the keys in it, so a second
+    toggle computed from the unanswered view alone would undo the first. A range and select-all name the whole selection, so the view no longer
     describes it, and a backend that kept drawing the view would show a selection that no report
     holds. Select-all reads the marks the user sees, not the keys last requested, which the view does
     not change.
