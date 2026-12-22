@@ -411,6 +411,15 @@ struct ServerConfig {
     /// Runs on the thread that caught the exception, the server strand or a model's strand, so it must not block.
     /// A throw out of it is logged, and the default text is sent instead.
     std::function<std::string(std::exception const& error, std::string_view reference)> errorText;
+
+    /// @brief Whether the server offers `wire::kCapabilityRawBody` in its
+    ///        `"hello"` reply, and so writes bodies in the raw form to a
+    ///        connection whose `"hello"` offered it too.
+    ///
+    /// `false`: the reply does not list it, and every message is written in the
+    /// escaped form. Either way the server reads both forms. See "Raw JSON
+    /// bodies" in docs/spec/core/wire.md.
+    bool rawBody = true;
 };
 
 /// @brief Server-side message handler that owns model instances and dispatches actions.
@@ -1576,6 +1585,7 @@ private:
         discardChanges(cid);
         _writers.erase(cid);
         _facts.erase(cid);
+        _rawBodies.erase(cid);
         _watches.dropConnection(cid);
         _principalBaselines.erase(cid);
         auto scopeIter = _connectionScopes.find(cid);
@@ -1592,6 +1602,33 @@ private:
         }
         _connectionScopes.erase(scopeIter);
         notifyServicesClosed(cid);
+    }
+
+    /// @brief Settles the body form connection @p cid takes once its `"hello"`
+    ///        @p hello is answered. On the server strand.
+    ///
+    /// Raw only when this server offers `rawBody` and @p hello offered it too,
+    /// and only for an open connection: an unscoped message has no connection
+    /// to keep a form for. A later `"hello"` on the connection settles it again.
+    /// @param hello The `"hello"` request just answered.
+    /// @param cid   Connection it arrived on.
+    void settleBodyForm(const ::morph::wire::Envelope& hello, ConnectionId cid) {
+        if (cid == 0 || !_connectionScopes.contains(cid)) {
+            return;
+        }
+        if (_config.rawBody && ::morph::wire::helloOffers(hello, ::morph::wire::kCapabilityRawBody)) {
+            _rawBodies.insert(cid);
+        } else {
+            _rawBodies.erase(cid);
+        }
+    }
+
+    /// @brief The form the server writes bodies in to connection @p cid. On the
+    ///        server strand.
+    /// @param cid Connection; `0` and any unknown one take the escaped form.
+    /// @return `Raw` once the connection's `"hello"` exchange settled it, else `Escaped`.
+    [[nodiscard]] ::morph::wire::BodyForm bodyFormOf(ConnectionId cid) const {
+        return _rawBodies.contains(cid) ? ::morph::wire::BodyForm::Raw : ::morph::wire::BodyForm::Escaped;
     }
 
     /// @brief The facts a service records for connection @p cid. On the server
@@ -1913,14 +1950,17 @@ private:
             return;
         }
         std::string envelope;
+        ::morph::wire::BodyForm const form = bodyFormOf(cid);
         if (auto shared = outbox.queued.takeShared()) {
-            // The event is a function of the body alone, so the first recipient's encoding is every recipient's.
-            if (!shared->event) {
-                shared->event = changesEvent(shared->body);
+            // The event is a function of the body and the form alone, so the first recipient's encoding in a form is
+            // every recipient's in that form.
+            auto& event = shared->events.at(static_cast<std::size_t>(form));
+            if (!event) {
+                event = changesEvent(shared->body, form);
             }
-            envelope = shared.use_count() == 1 ? std::move(*shared->event) : *shared->event;
+            envelope = shared.use_count() == 1 ? std::move(*event) : *event;
         } else {
-            envelope = changesEvent(outbox.queued.take());
+            envelope = changesEvent(outbox.queued.take(), form);
         }
         // A watcher must never miss a change, so what does not fit even as whole types is a `resync`.
         if (oversized(cid, envelope)) {
@@ -1935,10 +1975,12 @@ private:
     /// the same records go as whole-type changes, which name what changed in a
     /// few bytes each.
     /// @param body The merged changes.
+    /// @param form The recipient's body form.
     /// @return The encoded event; over `wire::kMaxEnvelopeBytes` only when the
     ///         whole-type form is too.
-    [[nodiscard]] static std::string changesEvent(::morph::wire::ChangesBody const& body) {
-        std::string envelope = changesEnvelope(body);
+    [[nodiscard]] static std::string changesEvent(::morph::wire::ChangesBody const& body,
+                                                  ::morph::wire::BodyForm form) {
+        std::string envelope = changesEnvelope(body, form);
         if (envelope.size() <= ::morph::wire::kMaxEnvelopeBytes) {
             return envelope;
         }
@@ -1947,7 +1989,7 @@ private:
         for (::morph::effects::RecordChange const& change : body.records) {
             whole.records.push_back({.record = change.record, .keys = std::nullopt});
         }
-        return changesEnvelope(whole);
+        return changesEnvelope(whole, form);
     }
 
     /// @brief One recipient's share of a fan-out, merged as its queue would
@@ -1971,10 +2013,13 @@ private:
 
     /// @brief The encoded `changes` event carrying @p body.
     /// @param body The changes.
+    /// @param form The recipient's body form.
     /// @return The envelope.
-    [[nodiscard]] static std::string changesEnvelope(::morph::wire::ChangesBody const& body) {
-        return ::morph::wire::encode(::morph::wire::makeEvent(::morph::wire::kChangesTopic,
-                                                              ::morph::json::write(body).value_or(std::string{})));
+    [[nodiscard]] static std::string changesEnvelope(::morph::wire::ChangesBody const& body,
+                                                     ::morph::wire::BodyForm form) {
+        return ::morph::wire::encode(
+            ::morph::wire::makeEvent(::morph::wire::kChangesTopic, ::morph::json::write(body).value_or(std::string{})),
+            form);
     }
 
     /// @brief Body of `post`. On the server strand.
@@ -3217,13 +3262,18 @@ private:
                 if (env.protocolVersion < minV || env.protocolVersion > maxV) {
                     reply(::morph::wire::encode(::morph::wire::makeErr("protocol version unsupported", env.callId)));
                 } else {
-                    std::string body =
-                        ::morph::json::write(::morph::wire::ProtocolRange{
-                                                 .min = minV,
-                                                 .max = maxV,
-                                                 .capabilities = {std::string{::morph::wire::kCapabilityCancel}}})
-                            .value_or(std::string{});
+                    ::morph::wire::ProtocolRange range{
+                        .min = minV, .max = maxV, .capabilities = {std::string{::morph::wire::kCapabilityCancel}}};
+                    if (_config.rawBody) {
+                        range.capabilities.emplace_back(::morph::wire::kCapabilityRawBody);
+                    }
+                    std::string body = ::morph::json::write(range).value_or(std::string{});
+                    // The reply itself is escaped: the client switches when it
+                    // reads it, and reads both forms meanwhile. What this
+                    // server writes to the connection after it takes the form
+                    // the exchange settled.
                     reply(::morph::wire::encode(::morph::wire::makeOk(env.callId, std::move(body))));
+                    settleBodyForm(env, cid);
                 }
             } else if (env.kind == ::morph::wire::kWatchKind || env.kind == ::morph::wire::kUnwatchKind) {
                 // Stamped first: the watch keeps the verified principal, and
@@ -3474,6 +3524,7 @@ private:
         run.stopSource = std::move(stopSource);
         run.mid = mid;
         run.cid = cid;
+        run.bodyForm = bodyFormOf(cid);
         run.origin = std::move(origin);
         run.sharedKey = inst->sharedKey;
         run.instruments = instruments;
@@ -3546,6 +3597,9 @@ private:
         ::morph::exec::detail::ModelId mid{};
         /// Connection the execute arrived on; `0` for unscoped.
         ConnectionId cid{0};
+        /// The connection's body form when the call was admitted, read on the server strand; the reply is written
+        /// in it from the model's strand, which may not read the server's state.
+        ::morph::wire::BodyForm bodyForm{::morph::wire::BodyForm::Escaped};
         /// What the server says started it; empty for an execute from a transport.
         std::optional<::morph::session::RunOrigin> origin;
         /// The instance's directory key at admission; empty for a private instance.
@@ -3698,7 +3752,8 @@ private:
         auto const procedure = run.holder->takeProcedureReport();
         if (succeeded) {
             postChanges(run, result, procedure);
-            run.complete(::morph::wire::encode(::morph::wire::makeOk(run.env.callId, std::move(result))));
+            run.complete(
+                ::morph::wire::encode(::morph::wire::makeOk(run.env.callId, std::move(result)), run.bodyForm));
         } else {
             if (procedure && !procedure->commit.empty()) {
                 postChanges(run, std::string_view{}, procedure);
@@ -3768,6 +3823,9 @@ private:
     // What services recorded about each open connection (`factsOf`), dropped
     // with the connection's scope.
     std::unordered_map<ConnectionId, ConnectionFacts> _facts;
+    // The open connections whose `"hello"` exchange settled the raw body form
+    // (`settleBodyForm`), dropped with the connection's scope.
+    std::unordered_set<ConnectionId> _rawBodies;
     // Handed to a service for a message with no open connection behind it;
     // reset before each such message.
     ConnectionFacts _throwawayFacts;

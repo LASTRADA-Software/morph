@@ -75,6 +75,24 @@ TEST_CASE("makeHello defaults to kProtocolVersion", "[wire][protocol]") {
     REQUIRE(env.protocolVersion == kProtocolVersion);
 }
 
+TEST_CASE("makeHello carries the capabilities it offers, which helloOffers reads", "[wire][protocol][raw-body]") {
+    auto const offering = decode(encode(makeHello(kProtocolVersion, {std::string{morph::wire::kCapabilityRawBody}})));
+    CHECK(morph::wire::helloOffers(offering, morph::wire::kCapabilityRawBody));
+    CHECK_FALSE(morph::wire::helloOffers(offering, morph::wire::kCapabilityCancel));
+
+    // No offer is no body, so a hello reads exactly as it does to a server
+    // that predates the offer.
+    CHECK(makeHello().body.empty());
+    CHECK_FALSE(morph::wire::helloOffers(makeHello(), morph::wire::kCapabilityRawBody));
+
+    auto unreadable = makeHello();
+    unreadable.body = "not json";
+    CHECK_FALSE(morph::wire::helloOffers(unreadable, morph::wire::kCapabilityRawBody));
+    auto other = makeHello();
+    other.body = R"({"capabilities":["rawBodyX"],"unknown":1})";
+    CHECK_FALSE(morph::wire::helloOffers(other, morph::wire::kCapabilityRawBody));
+}
+
 TEST_CASE("ProtocolRange round-trips through glaze JSON", "[wire][protocol]") {
     ProtocolRange range{.min = 1, .max = 3};
     std::string json;

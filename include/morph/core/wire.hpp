@@ -220,6 +220,27 @@ enum class BodyForm : std::uint8_t {
 /// docs/spec/core/wire.md.
 inline constexpr std::string_view kCapabilityCancel = "cancel";
 
+/// @brief The capability both sides of a connection list in their `"hello"`
+///        exchange to write bodies in the raw form (`BodyForm::Raw`).
+///
+/// A client lists it in its `"hello"` request (`makeHello`), a server in its
+/// reply. Each side writes the raw form to the connection only once the
+/// exchange named it on both sides; until then, and on a connection that never
+/// exchanged `"hello"`, both write the escaped form. Every peer reads both
+/// forms whatever was negotiated. See "Raw JSON bodies" in
+/// docs/spec/core/wire.md.
+inline constexpr std::string_view kCapabilityRawBody = "rawBody";
+
+/// @brief The `body` of a `"hello"` request: the capabilities the client
+///        offers.
+///
+/// Additive: a server that predates it ignores the body, and a `"hello"` with
+/// no body offers nothing.
+struct HelloOffer {
+    /// @brief Capabilities the client supports, e.g. `kCapabilityRawBody`.
+    std::vector<std::string> capabilities;
+};
+
 /// @brief Inclusive protocol-version range a server advertises in reply to
 ///        `"hello"`.
 ///
@@ -950,16 +971,43 @@ public:
     return std::make_exception_ptr(std::runtime_error{text});
 }
 
-/// @brief Builds a `hello` envelope announcing the sender's protocol version.
+/// @brief Builds a `hello` envelope announcing the sender's protocol version
+///        and the capabilities it offers.
 ///
 /// Exchanged once per connection, before any `register`/`execute`. See
 /// "Protocol version negotiation" in docs/spec/core/wire.md.
 /// @param protocolVersion Protocol version the sender speaks (default: `kProtocolVersion`).
-inline Envelope makeHello(std::uint32_t protocolVersion = kProtocolVersion) {
+/// @param capabilities    Capabilities the sender offers, carried as a
+///        `HelloOffer` in `body`; none leaves `body` empty.
+/// @return The `hello` envelope.
+inline Envelope makeHello(std::uint32_t protocolVersion = kProtocolVersion,
+                          std::vector<std::string> capabilities = {}) {
     Envelope env;
     env.kind = "hello";
     env.protocolVersion = protocolVersion;
+    if (!capabilities.empty()) {
+        env.body = ::morph::json::write(HelloOffer{.capabilities = std::move(capabilities)}).value_or(std::string{});
+    }
     return env;
+}
+
+/// @brief Whether a `"hello"` request offers @p capability.
+///
+/// Reads the `HelloOffer` in @p hello's `body`, ignoring keys it does not
+/// know. A `"hello"` with no body, or one that does not parse, offers nothing.
+/// @param hello      Decoded `"hello"` request.
+/// @param capability Capability to look for, e.g. `kCapabilityRawBody`.
+/// @return `true` only when the offer names @p capability.
+[[nodiscard]] inline bool helloOffers(const Envelope& hello, std::string_view capability) {
+    if (hello.body.empty()) {
+        return false;
+    }
+    HelloOffer offer;
+    static constexpr glz::opts kLenient{.null_terminated = false, .error_on_unknown_keys = false};
+    if (glz::read<kLenient>(offer, hello.body)) {
+        return false;
+    }
+    return std::ranges::find(offer.capabilities, capability) != offer.capabilities.end();
 }
 
 namespace detail {
