@@ -19,7 +19,6 @@
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/core/wire.hpp>
-#include <morph/net/detail/tcp_socket.hpp>
 #include <morph/net/detail/ws_frame.hpp>
 #include <morph/net/detail/ws_handshake.hpp>
 #include <morph/net/socket_server.hpp>
@@ -30,6 +29,7 @@
 #include <vector>
 
 #include "../test_support.hpp"
+#include "raw_peer.hpp"
 
 // ── Test model, registered process-wide (same pattern as tests/qt/test_qt_websocket.cpp) ──
 // Deliberately NOT in an anonymous namespace: glaze's reflection-based
@@ -70,9 +70,9 @@ public:
     // Reads frames sent by the server under test (a real SocketServer),
     // which RFC 6455 §5.1 forbids from masking the frames it sends.
     explicit RawWsClient(std::uint16_t port) : _reader(/*expectMasked=*/false) {
-        _socket = morph::net::detail::TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000});
+        _socket = morph::net::testing::TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000});
         morph::net::detail::ParsedWsUrl url{"127.0.0.1", port, "/"};
-        std::string leftover = morph::net::detail::performClientHandshake(_socket, url);
+        std::string leftover = morph::net::testing::performClientHandshake(_socket, url);
         _reader.feed(leftover);
     }
 
@@ -130,7 +130,7 @@ public:
     }
 
 private:
-    morph::net::detail::TcpSocket _socket;
+    morph::net::testing::TcpSocket _socket;
     morph::net::detail::WsFrameReader _reader;
 };
 
@@ -167,7 +167,7 @@ void beginConnect(int fd, LoopbackPort port) {
     // or returns -1/EINPROGRESS with the SYN already sent by the kernel in
     // the background -- either way the fd is left open for the caller.
     // ::connect takes a `sockaddr*`, so punning the `sockaddr_in` is how POSIX
-    // specifies the call (the same cast tcp_socket.hpp's ::bind/::getsockname
+    // specifies the call (the same cast raw_peer.hpp's ::bind/::getsockname
     // make); and the result is deliberately dropped because -1/EINPROGRESS is
     // the expected outcome here -- static_cast<void> does not satisfy
     // bugprone-unused-return-value, whose AllowCastToVoid defaults to false.
@@ -605,8 +605,8 @@ TEST_CASE("SocketServer::listen() fails when the requested port is already bound
     REQUIRE(first.listen());
     std::uint16_t const port = first.port();
 
-    // TcpSocket::listen() throws on bind()'s EADDRINUSE; SocketServer::listen()
-    // catches it and reports failure rather than propagating.
+    // core::net::listen() reports bind()'s EADDRINUSE as an error;
+    // SocketServer::listen() reports it as failure rather than throwing.
     morph::net::SocketServer second{*server, port};
     REQUIRE_FALSE(second.listen());
 }
@@ -959,7 +959,7 @@ TEST_CASE("SocketServer: a malformed handshake is caught, the accept flow keeps 
 
     {
         auto bad =
-            morph::net::detail::TcpSocket::connect("127.0.0.1", wsServer.port(), std::chrono::milliseconds{2000});
+            morph::net::testing::TcpSocket::connect("127.0.0.1", wsServer.port(), std::chrono::milliseconds{2000});
         std::string const garbage = "GARBAGE\r\n\r\n";
         bad.sendAll(garbage.data(), garbage.size());
     }
@@ -1294,7 +1294,7 @@ TEST_CASE("SocketServer: teardown racing a connecting client still finishes prom
 
         std::thread connector{[port] {
             try {
-                auto sock = morph::net::detail::TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{500});
+                auto sock = morph::net::testing::TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{500});
                 static_cast<void>(sock);
             } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch) — see below
                 // Refused because teardown won the race -- the expected outcome
@@ -1394,7 +1394,7 @@ TEST_CASE("SocketServer: handshakeTimeout retires a connection that never comple
     morph::net::SocketServer wsServer{*server, 0, cfg};
     REQUIRE(wsServer.listen());
 
-    auto sock = morph::net::detail::TcpSocket::connect("127.0.0.1", wsServer.port(), std::chrono::milliseconds{2000});
+    auto sock = morph::net::testing::TcpSocket::connect("127.0.0.1", wsServer.port(), std::chrono::milliseconds{2000});
     char const one = 'G';
     sock.sendAll(&one, 1);
 
@@ -1443,8 +1443,8 @@ TEST_CASE("SocketServer: a stalled reply write on a still-readable connection re
     REQUIRE(stack->wsServer.listen());
     std::uint16_t const port = stack->wsServer.port();
 
-    auto socket = std::make_shared<morph::net::detail::TcpSocket>(
-        morph::net::detail::TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000}));
+    auto socket = std::make_shared<morph::net::testing::TcpSocket>(
+        morph::net::testing::TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000}));
     // Shrink the receive window so a modest flood of replies overflows it
     // without needing megabytes of traffic. The OS may clamp this upward to
     // some platform minimum; either way it is far smaller than an unbounded
@@ -1453,7 +1453,7 @@ TEST_CASE("SocketServer: a stalled reply write on a still-readable connection re
     ::setsockopt(socket->nativeHandle(), SOL_SOCKET, SO_RCVBUF, &tinyBuf, sizeof(tinyBuf));
 
     morph::net::detail::ParsedWsUrl const url{.host = "127.0.0.1", .port = port, .path = "/"};
-    std::string const leftover = morph::net::detail::performClientHandshake(*socket, url);
+    std::string const leftover = morph::net::testing::performClientHandshake(*socket, url);
     auto reader = std::make_shared<morph::net::detail::WsFrameReader>(/*expectMasked=*/false);
     reader->feed(leftover);
 
@@ -1644,7 +1644,7 @@ TEST_CASE("SocketServer: a handshake request past 64 KiB is dropped without wait
     morph::net::SocketServer wsServer{*server, 0, cfg};
     REQUIRE(wsServer.listen());
 
-    auto sock = morph::net::detail::TcpSocket::connect("127.0.0.1", wsServer.port(), std::chrono::milliseconds{2000});
+    auto sock = morph::net::testing::TcpSocket::connect("127.0.0.1", wsServer.port(), std::chrono::milliseconds{2000});
     // Header-shaped and never terminated; more than the cap plus one read chunk.
     std::string const oversized(std::size_t{96} * 1024, 'A');
     try {

@@ -25,7 +25,6 @@
 #include <morph/core/registry.hpp>
 #include <morph/core/remote.hpp>
 #include <morph/core/wire.hpp>
-#include <morph/net/detail/tcp_socket.hpp>
 #include <morph/net/detail/ws_connection.hpp>
 #include <morph/net/detail/ws_frame.hpp>
 #include <morph/net/detail/ws_handshake.hpp>
@@ -42,6 +41,7 @@
 
 #include "../push_conformance.hpp"
 #include "../test_support.hpp"
+#include "raw_peer.hpp"
 
 // External linkage: glaze reflection and the BRIDGE_REGISTER_* macros need it.
 // NOLINTBEGIN(misc-use-internal-linkage)
@@ -116,12 +116,12 @@ class RawClient {
 public:
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a port, then an optional buffer size every caller names in a comment.
     explicit RawClient(std::uint16_t port, int receiveBuffer = 0) : _reader{/*expectMasked=*/false} {
-        _socket = ::morph::net::detail::TcpSocket::connect("127.0.0.1", port, 2000ms);
+        _socket = ::morph::net::testing::TcpSocket::connect("127.0.0.1", port, 2000ms);
         if (receiveBuffer > 0) {
             ::setsockopt(_socket.nativeHandle(), SOL_SOCKET, SO_RCVBUF, &receiveBuffer, sizeof(receiveBuffer));
         }
         ::morph::net::detail::ParsedWsUrl const url{.host = "127.0.0.1", .port = port, .path = "/"};
-        _reader.feed(::morph::net::detail::performClientHandshake(_socket, url));
+        _reader.feed(::morph::net::testing::performClientHandshake(_socket, url));
     }
 
     void send(const ::morph::wire::Envelope& env) {
@@ -147,7 +147,7 @@ public:
     void boundReceives(std::chrono::milliseconds timeout) { static_cast<void>(_socket.setRecvTimeout(timeout)); }
 
 private:
-    ::morph::net::detail::TcpSocket _socket;
+    ::morph::net::testing::TcpSocket _socket;
     ::morph::net::detail::WsFrameReader _reader;
 };
 
@@ -220,11 +220,11 @@ TEST_CASE("net_posted_event_reaches_backend_handler", "[push][channel]") {
 TEST_CASE("net_event_is_routed_before_reply_matching", "[push][channel]") {
     // A fake server, so an event can carry the very callId a pending execute
     // was filed under: only routing by kind first keeps it off that call.
-    auto listener = ::morph::net::detail::TcpSocket::listen(0);
+    auto listener = ::morph::net::testing::TcpSocket::listen(0);
     ::morph::net::SocketBackend backend{wsUrl(listener.boundPort())};
     auto peer = listener.accept();
     ::morph::net::detail::WsFrameReader reader{/*expectMasked=*/true};
-    reader.feed(::morph::net::detail::performServerHandshake(peer));
+    reader.feed(::morph::net::testing::performServerHandshake(peer));
     REQUIRE(backend.waitForConnected());
 
     CountingExec exec;
@@ -523,7 +523,7 @@ TEST_CASE("net_event_posted_during_the_handshake_is_dropped", "[push][channel]")
     // probes take ids in sequence, and the one a probe skips is the
     // connection's.
     auto previous = nextConnectionId(*server) - 1;
-    auto socket = ::morph::net::detail::TcpSocket::connect("127.0.0.1", port, 2000ms);
+    auto socket = ::morph::net::testing::TcpSocket::connect("127.0.0.1", port, 2000ms);
     ::morph::backend::ConnectionId cid = 0;
     REQUIRE(::morph::testing::waitUntil([&] {
         auto const probe = server->openConnection();

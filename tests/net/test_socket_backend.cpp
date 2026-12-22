@@ -29,7 +29,6 @@
 #include <morph/core/timeout_scheduler.hpp>
 #include <morph/core/wire.hpp>
 #include <morph/journal/action_log.hpp>
-#include <morph/net/detail/tcp_socket.hpp>
 #include <morph/net/detail/ws_frame.hpp>
 #include <morph/net/detail/ws_handshake.hpp>
 #include <morph/net/socket_backend.hpp>
@@ -49,6 +48,7 @@
 #include "../bind_support.hpp"
 #include "../disconnect_conformance.hpp"
 #include "../test_support.hpp"
+#include "raw_peer.hpp"
 
 // Deliberately NOT in an anonymous namespace: glaze's reflection-based
 // get_name() needs these types to have external linkage (see
@@ -180,7 +180,7 @@ class FakeWsServer {
 public:
     // Reads frames sent by the client under test (a real SocketBackend),
     // which RFC 6455 §5.1 requires to mask every frame it sends.
-    FakeWsServer() : _listener(morph::net::detail::TcpSocket::listen(0)), _reader(/*expectMasked=*/true) {
+    FakeWsServer() : _listener(morph::net::testing::TcpSocket::listen(0)), _reader(/*expectMasked=*/true) {
         // Non-blocking so `acceptAndHandshake()` can put a bound on the wait;
         // see the comment there. `tryAccept()` still hands back a *blocking*
         // connection socket, so nothing downstream changes.
@@ -208,7 +208,7 @@ public:
     // investigate is the client, not the timeout.
     void acceptAndHandshake() {
         _socket = acceptWithin(std::chrono::seconds{20});
-        std::string const leftover = morph::net::detail::performServerHandshake(_socket);
+        std::string const leftover = morph::net::testing::performServerHandshake(_socket);
         _reader.feed(leftover);
     }
 
@@ -253,9 +253,9 @@ public:
     // Waits up to 20s for a client's connection to be pending on the listener,
     // without accepting it.
     [[nodiscard]] bool waitForPendingConnection() const {
-        return morph::net::detail::pollUntil(_listener.nativeHandle(), POLLIN,
-                                             std::chrono::steady_clock::now() + std::chrono::seconds{20})
-                   .outcome == morph::net::detail::PollOutcome::kReady;
+        return morph::net::testing::pollUntil(_listener.nativeHandle(), POLLIN,
+                                              std::chrono::steady_clock::now() + std::chrono::seconds{20})
+                   .outcome == morph::net::testing::PollOutcome::kReady;
     }
 
     // Bytes the kernel holds for this side that nothing has read yet.
@@ -275,7 +275,7 @@ public:
         l.l_onoff = 1;
         l.l_linger = 0;
         ::setsockopt(_socket.nativeHandle(), SOL_SOCKET, SO_LINGER, &l, sizeof(l));
-        _socket = morph::net::detail::TcpSocket{};
+        _socket = morph::net::testing::TcpSocket{};
     }
 
     // Shrinks the receive buffer to make a subsequent large write from the
@@ -294,26 +294,26 @@ private:
     // that resets between the readability report and the `accept` takes the
     // pending connection away again, and a blocking `accept()` would park on
     // the wakeup it had already consumed.
-    morph::net::detail::TcpSocket acceptWithin(std::chrono::milliseconds timeout) {
+    morph::net::testing::TcpSocket acceptWithin(std::chrono::milliseconds timeout) {
         auto const deadline = std::chrono::steady_clock::now() + timeout;
         for (;;) {
             if (auto accepted = _listener.tryAccept()) {
                 return std::move(*accepted);
             }
-            auto const waited = morph::net::detail::pollUntil(_listener.nativeHandle(), POLLIN, deadline);
-            if (waited.outcome == morph::net::detail::PollOutcome::kTimedOut) {
+            auto const waited = morph::net::testing::pollUntil(_listener.nativeHandle(), POLLIN, deadline);
+            if (waited.outcome == morph::net::testing::PollOutcome::kTimedOut) {
                 throw std::runtime_error("FakeWsServer::acceptAndHandshake: no client connected within " +
                                          std::to_string(timeout.count()) + "ms");
             }
-            if (waited.outcome == morph::net::detail::PollOutcome::kFailed) {
+            if (waited.outcome == morph::net::testing::PollOutcome::kFailed) {
                 throw std::runtime_error("FakeWsServer::acceptAndHandshake: poll() failed: " +
                                          std::system_category().message(waited.error));
             }
         }
     }
 
-    morph::net::detail::TcpSocket _listener;
-    morph::net::detail::TcpSocket _socket;
+    morph::net::testing::TcpSocket _listener;
+    morph::net::testing::TcpSocket _socket;
     morph::net::detail::WsFrameReader _reader;
 };
 
@@ -827,7 +827,7 @@ TEST_CASE("SocketBackend: ~SocketBackend does not hang against a peer that stall
     // nothing, which used to leave the client's WS handshake read (no
     // SO_RCVTIMEO of its own) blocked forever, and the fd was not yet
     // published to `_socket` for the destructor's escape hatch to reach.
-    morph::net::detail::TcpSocket const listener = morph::net::detail::TcpSocket::listen(0);
+    morph::net::testing::TcpSocket const listener = morph::net::testing::TcpSocket::listen(0);
     std::uint16_t const port = listener.boundPort();
 
     morph::net::SocketBackend::Config cfg;
@@ -1071,8 +1071,7 @@ TEST_CASE("SocketBackend: execute resolves with an exception when the server's o
 
 TEST_CASE("SocketBackend: a send blocked past sendTimeout tears the connection down instead of desyncing it",
           "[net][socket_backend][fault-injection]") {
-    // `TcpSocket::sendAll` can throw
-    // having already written part of a frame -- `SO_SNDTIMEO` firing
+    // A send can throw having already written part of a frame -- `SO_SNDTIMEO` firing
     // mid-send is exactly this, reachable whenever a peer stops reading. The
     // old `sendFrame` swallowed that exception without marking the
     // connection unusable, so a later frame would land in the middle of the
@@ -3388,7 +3387,7 @@ TEST_CASE("SocketBackend: zero handshake and send timeouts disable both bounds r
 // Mutation: drop the `if (header)` guard (a peer that closes before answering dereferences an empty result).
 TEST_CASE("SocketBackend: a peer that does not complete the upgrade is a failed connect, and a bind is rejected",
           "[net][socket_backend]") {
-    auto listener = morph::net::detail::TcpSocket::listen(0);
+    auto listener = morph::net::testing::TcpSocket::listen(0);
     std::string response;
     SECTION("a non-101 response") { response = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n"; }
     SECTION("the peer closes before answering") {}
@@ -3396,7 +3395,7 @@ TEST_CASE("SocketBackend: a peer that does not complete the upgrade is a failed 
     morph::net::SocketBackend backend{fakeUrl(listener.boundPort())};
     {
         auto peer = listener.accept();
-        static_cast<void>(morph::net::detail::readHttpHeaderBlock(peer, std::chrono::seconds{10}));
+        static_cast<void>(morph::net::testing::readHttpHeaderBlock(peer, std::chrono::seconds{10}));
         if (!response.empty()) {
             peer.sendAll(response.data(), response.size());
         }
@@ -3426,7 +3425,7 @@ TEST_CASE("SocketBackend: a peer that does not complete the upgrade is a failed 
 // Mutation: drop `!closed` from fileControl's queueing clause (the bind is queued on a closed core and never settles).
 TEST_CASE("SocketBackend: destroyed before its loop first turns, it neither dials nor holds a bind",
           "[net][socket_backend][caller]") {
-    auto listener = morph::net::detail::TcpSocket::listen(0);
+    auto listener = morph::net::testing::TcpSocket::listen(0);
     REQUIRE(listener.setNonBlocking());
     morph::exec::IoLoop loop{morph::exec::IoLoopDriver::Caller};
     morph::exec::MainThreadExecutor cbOwner;
@@ -3456,7 +3455,7 @@ TEST_CASE("SocketBackend: destroyed before its loop first turns, it neither dial
 // dialed).
 TEST_CASE("SocketBackend: destroyed while its dial is in flight, it drops the socket without writing to it",
           "[net][socket_backend][caller]") {
-    auto listener = morph::net::detail::TcpSocket::listen(0);
+    auto listener = morph::net::testing::TcpSocket::listen(0);
     morph::exec::IoLoop loop{morph::exec::IoLoopDriver::Caller};
     auto backend = std::make_unique<morph::net::SocketBackend>(loop, fakeUrl(listener.boundPort()));
     // One turn: the attempt starts and parks on its dial.
@@ -3466,9 +3465,9 @@ TEST_CASE("SocketBackend: destroyed while its dial is in flight, it drops the so
         static_cast<void>(loop.loop().runOnce(std::chrono::milliseconds{5}));
     }
 
-    REQUIRE(morph::net::detail::pollUntil(listener.nativeHandle(), POLLIN,
-                                          std::chrono::steady_clock::now() + std::chrono::seconds{10})
-                .outcome == morph::net::detail::PollOutcome::kReady);
+    REQUIRE(morph::net::testing::pollUntil(listener.nativeHandle(), POLLIN,
+                                           std::chrono::steady_clock::now() + std::chrono::seconds{10})
+                .outcome == morph::net::testing::PollOutcome::kReady);
     auto peer = listener.accept();
     REQUIRE(peer.setRecvTimeout(std::chrono::seconds{10}));
     std::array<char, 64> buf{};

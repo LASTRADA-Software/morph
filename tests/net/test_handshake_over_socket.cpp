@@ -6,14 +6,15 @@
 #include <chrono>
 #include <cstddef>
 #include <exception>
-#include <morph/net/detail/tcp_socket.hpp>
 #include <morph/net/detail/ws_handshake.hpp>
 #include <stdexcept>
 #include <string>
 #include <thread>
 
+#include "raw_peer.hpp"
+
 using morph::net::detail::ParsedWsUrl;
-using morph::net::detail::TcpSocket;
+using morph::net::testing::TcpSocket;
 
 // ── The four blocking accept()s here carry no deadline, and why ─────────────
 //
@@ -34,7 +35,7 @@ using morph::net::detail::TcpSocket;
 // the load-bearing step, and the ctest `TIMEOUT 120` backstop if it is ever
 // wrong, are in the note above the round-trip test in test_tcp_socket.cpp.
 // Verification status is the same as there: inferred from reading plus
-// `tcp_socket.hpp`'s `accept()` contract, not measured on these four sites.
+// `raw_peer.hpp`'s `accept()` contract, not measured on these four sites.
 //
 // A `connect()` that throws aborts via `~std::thread` instead of hanging;
 // the error it discards on the way is reported nowhere.
@@ -47,12 +48,12 @@ TEST_CASE("performClientHandshake/performServerHandshake complete over a real so
     std::string serverLeftover;
     std::thread serverThread{[&] {
         serverSide = listener.accept();
-        serverLeftover = morph::net::detail::performServerHandshake(serverSide);
+        serverLeftover = morph::net::testing::performServerHandshake(serverSide);
     }};
 
     auto clientSide = TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000});
     ParsedWsUrl url{"127.0.0.1", port, "/"};
-    std::string clientLeftover = morph::net::detail::performClientHandshake(clientSide, url);
+    std::string clientLeftover = morph::net::testing::performClientHandshake(clientSide, url);
     serverThread.join();
 
     REQUIRE(clientLeftover.empty());
@@ -68,7 +69,7 @@ TEST_CASE("readHttpHeaderBlock (via performServerHandshake) returns leftover byt
     std::string serverLeftover;
     std::thread serverThread{[&] {
         serverSide = listener.accept();
-        serverLeftover = morph::net::detail::performServerHandshake(serverSide);
+        serverLeftover = morph::net::testing::performServerHandshake(serverSide);
     }};
 
     auto clientSide = TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000});
@@ -99,11 +100,10 @@ TEST_CASE("performClientHandshake throws when the server closes before respondin
     auto clientSide = TcpSocket::connect("127.0.0.1", port, std::chrono::milliseconds{2000});
     ParsedWsUrl url{"127.0.0.1", port, "/"};
     serverThread.join();
-    REQUIRE_THROWS_AS(morph::net::detail::performClientHandshake(clientSide, url), std::runtime_error);
+    REQUIRE_THROWS_AS(morph::net::testing::performClientHandshake(clientSide, url), std::runtime_error);
 }
 
-// readHttpHeaderBlock, ws_handshake.hpp:282-284 — the 64 KiB header safety
-// cap. This needs a real socket (unlike ws_handshake.hpp's other 14
+// readHttpHeaderBlock's 64 KiB header safety cap. This needs a real socket (unlike ws_handshake.hpp's other 14
 // string-parsing findings): the cap is only checked between reads, so it
 // takes an actual peer sending header-shaped bytes that never complete the
 // "\r\n\r\n" terminator.
@@ -116,7 +116,7 @@ TEST_CASE("readHttpHeaderBlock throws once the header exceeds the 64 KiB safety 
     std::thread serverThread{[&] {
         serverSide = listener.accept();
         try {
-            static_cast<void>(morph::net::detail::readHttpHeaderBlock(serverSide));
+            static_cast<void>(morph::net::testing::readHttpHeaderBlock(serverSide));
         } catch (...) {
             serverException = std::current_exception();
         }
@@ -147,7 +147,7 @@ TEST_CASE("readHttpHeaderBlock with a timeout returns a header that arrives with
     std::thread serverThread{[&] {
         serverSide = listener.accept();
         try {
-            result = morph::net::detail::readHttpHeaderBlock(serverSide, std::chrono::seconds{20});
+            result = morph::net::testing::readHttpHeaderBlock(serverSide, std::chrono::seconds{20});
         } catch (...) {
             serverException = std::current_exception();
         }
@@ -174,7 +174,7 @@ TEST_CASE("readHttpHeaderBlock with a timeout throws once a silent peer lets it 
     std::thread serverThread{[&] {
         serverSide = listener.accept();
         try {
-            static_cast<void>(morph::net::detail::readHttpHeaderBlock(serverSide, std::chrono::milliseconds{100}));
+            static_cast<void>(morph::net::testing::readHttpHeaderBlock(serverSide, std::chrono::milliseconds{100}));
         } catch (...) {
             serverException = std::current_exception();
         }

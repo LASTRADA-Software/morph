@@ -2048,7 +2048,7 @@ and the core-cpp modules `morph` already links: the HTTP/1.1 Upgrade handshake
 (`Sec-WebSocket-Key`/`Sec-WebSocket-Accept`, via a hand-rolled SHA-1 and
 core-cpp's `core::base64::encode`) and the masked/unmasked text-frame codec are
 implemented in `include/morph/net/detail/` (`sha1.hpp`, `ws_handshake.hpp`,
-`ws_frame.hpp`, `tcp_socket.hpp`), and the sockets, the listener and the
+`ws_frame.hpp`), and the sockets, the listener and the
 timers underneath are core-cpp's `core::net` event loop's. Because both
 transports round-trip the same
 `wire::Envelope`, a `SocketBackend` client and a `QtWebSocketServer`
@@ -2246,11 +2246,11 @@ connection attempt.
 **`SocketServer` — server-side transport.** Fronts a `RemoteServer` by
 reference — the same non-owning-reference lifetime rule as `QtWebSocketServer`
 applies (see Lifetime & ownership). `listen()` binds `127.0.0.1:port` (`0`
-lets the OS assign a free port, exactly like the Qt transport) with
-`SO_REUSEADDR`, hands the listener to the loop (`core::net::adoptListener`)
-and spawns the accept flow; each accepted connection gets a flow that performs
-the server-side handshake (bounded as a whole by `handshakeTimeout`), then
-reads framed text messages and calls the **scoped**
+lets the OS assign a free port, exactly like the Qt transport) on the loop
+with `core::net::listen`, which sets `SO_REUSEADDR`, and spawns the accept
+flow; each accepted connection gets a flow that performs the server-side
+handshake (bounded as a whole by `handshakeTimeout`), then reads framed text
+messages and calls the **scoped**
 `RemoteServer::handle(msg, reply, cid)`. A server built with the loop-less
 constructor creates its loop on the first `listen()`; a process out of
 descriptors gets `false` rather than a throw.
@@ -2290,16 +2290,6 @@ releases inside the supported range that predate that classification, as
 `SystemError` carrying the `errno`; both are recognised. The server then drops
 the listener, so `port()` reads `0` and a later `listen()` binds afresh.
 Connections already accepted are untouched.
-
-**The listener's non-blocking mode stops at the listener.**
-`TcpSocket`'s fd-adopting constructor clears `O_NONBLOCK` on every descriptor it
-takes ownership of, so a connection from `accept()` or `tryAccept()` is always
-blocking, whatever mode the listener it came from is in. The transports do not
-read through `TcpSocket` — the loop's sockets are non-blocking by
-design — but the tests and any blocking caller do: macOS/BSD propagate a
-listening socket's `O_NONBLOCK` onto the sockets `accept(2)` returns (POSIX
-permits this; Linux does not do it), and a blocking reader of such a socket
-fails on `EAGAIN` before its peer has written.
 
 ## Cancelling a remote call on the server
 
@@ -3017,9 +3007,9 @@ it. See [concurrency_and_lifetimes.md](../concurrency_and_lifetimes.md#morph_lif
   the `QCoreApplication` must still pump Qt events while any blocking
   `morph::net` call is outstanding, or the Qt-side peer starves (see the
   `SocketBackend`/`SocketServer` Threading note above).
-- **`morph::net` is Linux/macOS only.** The listener is bound through
-  `TcpSocket`, a thin wrapper over POSIX `sys/socket.h`, before the loop adopts
-  it; `MORPH_BUILD_NET=ON` on Windows produces a `message(WARNING ...)` and
+- **`morph::net` is Linux/macOS only.** Its sockets and listener are
+  `core::net`'s, but its tests drive their peer over POSIX sockets;
+  `MORPH_BUILD_NET=ON` on Windows produces a `message(WARNING ...)` and
   builds nothing; there is no Windows/Winsock2 support. Teardown does not
   depend on the kernel: closing the
   listener and each connection's socket resumes their parked flows through the

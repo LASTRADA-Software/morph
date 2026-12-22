@@ -1456,7 +1456,6 @@ if(MORPH_BUILD_NET)
             FILES
                 include/morph/net/detail/sha1.hpp
                 include/morph/net/detail/ws_handshake.hpp
-                include/morph/net/detail/tcp_socket.hpp
                 include/morph/net/detail/ws_connection.hpp
                 include/morph/net/detail/ws_frame.hpp
                 include/morph/net/socket_server.hpp
