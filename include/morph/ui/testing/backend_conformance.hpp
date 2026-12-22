@@ -3078,6 +3078,46 @@ struct SelectionReport {
     return checks.result();
 }
 
+/// @brief Case: a table of a, b, c and d whose selection is of the view, nothing left out, and a caller that has
+///        not answered yet. A Ctrl-click on a reports `2,3,4/extend`; a Ctrl-click on c before any answer reports
+///        `2,4/extend`, still leaving a out; c again reports `2,3,4/extend`. The marks stay the view's. Once the
+///        caller sets the view (a left out), the toggles before it no longer count: a Ctrl-click on d reports
+///        `2,3/extend`.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> viewTogglesBeforeAnAnswerAccumulate(ConformanceProbe& probe) {
+    reactive::Signal<std::vector<Entry>> const rows{probe.runtime(), fourEntries()};
+    reactive::Signal<std::optional<std::vector<Key>>> except{probe.runtime(), std::vector<Key>{}};
+    std::vector<SelectionReport> reports;
+    TableOptions options{.selectionMode = SelectionMode::Multiple,
+                         .onSelectionChange = [&reports](std::vector<Key> keys, SelectionChange change) {
+                             std::ranges::sort(keys);
+                             reports.push_back({.keys = std::move(keys), .change = change});
+                         }};
+    options.selectionView = [&except] { return except.get(); };
+    Mounted const view{probe.runtime(), probe.backend(), entryTable(rows, std::move(options))};
+    probe.settle();
+    Checks checks;
+    probe.clickRow(view.root(), 0, RowClick::Toggle);
+    probe.settle();
+    checks.text("a first Ctrl-click's report on the view", "2,3,4/extend", lastReport(reports));
+    probe.clickRow(view.root(), 2, RowClick::Toggle);
+    probe.settle();
+    checks.text("a second Ctrl-click's report before the caller answered the first", "2,4/extend",
+                lastReport(reports));
+    checks.text("the rows marked before the caller answered", "0,1,2,3", rowTexts(probe.selectedRows(view.root())));
+    probe.clickRow(view.root(), 2, RowClick::Toggle);
+    probe.settle();
+    checks.text("a Ctrl-click undoing an unanswered one", "2,3,4/extend", lastReport(reports));
+    except.set(std::vector<Key>{Key{std::int64_t{1}}});
+    probe.settle();
+    checks.text("the rows the answered view marks", "1,2,3", rowTexts(probe.selectedRows(view.root())));
+    probe.clickRow(view.root(), 3, RowClick::Toggle);
+    probe.settle();
+    checks.text("a Ctrl-click after the caller set the view", "2,3/extend", lastReport(reports));
+    return checks.result();
+}
+
 /// @brief Case: a table of a, b, c and d whose selection is of the view, d left out. A Ctrl-click on a reports
 ///        `2,3/extend` and keeps the view (rows 0 to 2 marked); a Shift-click on b then reports `1,2/replace` and
 ///        ends the view: rows 0 and 1 are marked before the caller answers.
@@ -5764,7 +5804,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 81> const cases{{
+    static std::array<ConformanceCase, 82> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -5831,6 +5871,8 @@ struct MinColumnGridSpec {
          .run = detail::shiftClickSelectsRange},
         {.name = "a Ctrl-click on a selection of the view reports every other marked key and keeps the view",
          .run = detail::viewToggleActsOnItsKey},
+        {.name = "Ctrl-clicks on a selection of the view before the caller answers each count every earlier one",
+         .run = detail::viewTogglesBeforeAnAnswerAccumulate},
         {.name = "a Shift-click on a selection of the view ends it", .run = detail::viewRangeEndsTheView},
         {.name = "Ctrl+A on a selection of the view reads its marks and ends it",
          .run = detail::viewSelectAllReadsItsMarks},

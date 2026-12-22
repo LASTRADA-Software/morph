@@ -355,6 +355,7 @@ void TableImpl::setRowLabel(ui::Widget& row, std::string_view label) {
 
 void TableImpl::setSelection(std::vector<ui::Key> const& keys) {
     _viewExcept.reset();
+    _viewToggled.clear();
     _requested = keys;
     _requestedSet = {keys.begin(), keys.end()};
     mark();
@@ -362,6 +363,7 @@ void TableImpl::setSelection(std::vector<ui::Key> const& keys) {
 
 void TableImpl::setSelectionView(std::vector<ui::Key> const& except) {
     _viewExcept.emplace(except.begin(), except.end());
+    _viewToggled.clear();
     mark();
 }
 
@@ -988,16 +990,17 @@ void TableImpl::tapped(TableRowImpl const& row, ui::RowClick click) {
                ui::SelectionChange::Replace);
         return;
     }
-    // A selection of the view: the keys now marked among the rows held, the clicked one toggled. The view state
-    // lasts until the caller sets the selection or the view again.
+    // A selection of the view: the keys now marked among the rows held, the clicked one toggled, and every toggle
+    // reported before the caller answered. The view state lasts until the caller sets the selection or the view again.
     if (_viewExcept) {
         std::vector<ui::Key> marked;
         for (ui::Key const& held : rowKeys()) {
-            bool const out = _viewExcept->contains(held);
+            bool const out = viewLeavesOut(held);
             if (held == key ? out : !out) {
                 marked.push_back(held);
             }
         }
+        toggleInView(key);
         _anchor = key;
         if (_onSelectionChange) {
             // A copy: the handler may destroy this table.
@@ -1042,15 +1045,25 @@ void TableImpl::selectAll() {
     std::vector<ui::Key> keys = rowKeys();
     // Each of these keys exists, so one that is marked is selected: with a selection of the view, every key it does
     // not leave out.
-    bool const every = std::ranges::all_of(keys, [this](ui::Key const& key) {
-        return _viewExcept ? !_viewExcept->contains(key) : _requestedSet.contains(key);
-    });
+    bool const every = std::ranges::all_of(
+        keys, [this](ui::Key const& key) { return _viewExcept ? !viewLeavesOut(key) : _requestedSet.contains(key); });
     select(every ? std::vector<ui::Key>{} : std::move(keys), ui::SelectionChange::Extend);
+}
+
+bool TableImpl::viewLeavesOut(ui::Key const& key) const {
+    return _viewExcept && (_viewExcept->contains(key) != _viewToggled.contains(key));
+}
+
+void TableImpl::toggleInView(ui::Key const& key) {
+    if (_viewToggled.erase(key) == 0) {
+        _viewToggled.insert(key);
+    }
 }
 
 void TableImpl::select(std::vector<ui::Key> next, ui::SelectionChange change) {
     // A change names the whole selection, so it replaces a selection of the view.
     _viewExcept.reset();
+    _viewToggled.clear();
     _requested = std::move(next);
     _requestedSet = {_requested.begin(), _requested.end()};
     mark();

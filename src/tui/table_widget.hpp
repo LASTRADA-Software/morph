@@ -377,6 +377,8 @@ private:
     [[nodiscard]] std::vector<ui::Key> rangeTo(WidgetBase const& row) const;
     /// Every selectable key, or none when every one is selected already.
     [[nodiscard]] std::vector<ui::Key> allOrNone() const;
+    /// Whether the selection of the view leaves @p key out, counting the toggles reported since the view was set.
+    [[nodiscard]] bool viewLeavesOut(ui::Key const& key) const;
     /// The keys a range and Ctrl+A run over, in row order: while the table is windowed, every existing key but the
     /// passive ones, realized or not; otherwise the keys of the shown rows a user can reach, but the passive ones.
     [[nodiscard]] std::vector<ui::Key> selectableKeys() const;
@@ -455,6 +457,9 @@ private:
     std::unordered_set<ui::Key> _passiveKeys;
     /// Engaged while the selection is of the view: every row but these keys is marked, until the next `setSelection`.
     std::optional<std::vector<ui::Key>> _viewExcept;
+    /// The keys a toggle reported since the view was set: the caller has not answered them, so the next report still
+    /// counts them. A key toggled twice is not one.
+    std::vector<ui::Key> _viewToggled;
     WidgetBase* _cursor = nullptr;   ///< The cursor row; null for the first shown row.
     std::optional<ui::Key> _anchor;  ///< Where a range starts: the row last clicked or toggled.
     std::size_t _cursorPlace = 0;    ///< The cursor's position among the shown rows, when last known.

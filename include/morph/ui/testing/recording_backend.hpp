@@ -2724,6 +2724,7 @@ public:
     /// @param keys The selected keys.
     void setSelection(std::vector<Key> const& keys) override {
         _viewExcept.reset();
+        _viewToggled.clear();
         _requested = keys;
         set("selection", marked());
     }
@@ -2755,6 +2756,7 @@ public:
     /// @param except The keys left out.
     void setSelectionView(std::vector<Key> const& except) override {
         _viewExcept = except;
+        _viewToggled.clear();
         set("selection", marked());
     }
 
@@ -3556,6 +3558,7 @@ public:
     /// @param keys Keys of current rows.
     void select(std::vector<Key> const& keys) {
         _viewExcept.reset();
+        _viewToggled.clear();
         _requested = keys;
         remark();
     }
@@ -3579,13 +3582,18 @@ public:
         }
         if (click == RowClick::Toggle && _viewExcept) {
             // A selection of the view: every key the table knows that is now marked, the clicked one toggled, so
-            // the report leaves no marked key out, realized or not.
+            // the report leaves no marked key out, realized or not, and no toggle reported before the caller answered.
             _anchor = key;
             std::vector<Key> next;
             for (Key const& known : selectableKeys()) {
-                if ((known == key) == std::ranges::contains(*_viewExcept, known)) {
+                if ((known == key) == viewLeavesOut(known)) {
                     next.push_back(known);
                 }
+            }
+            if (auto const found = std::ranges::find(_viewToggled, key); found != _viewToggled.end()) {
+                _viewToggled.erase(found);
+            } else {
+                _viewToggled.push_back(key);
             }
             return {next, SelectionChange::Extend};
         }
@@ -3654,9 +3662,17 @@ public:
         std::vector<Key> const marked = markedKeys();
         // With a selection of the view, a key is selected unless the view leaves it out, realized or not.
         bool const every = std::ranges::all_of(rows, [this, &marked](Key const& key) {
-            return _viewExcept ? !std::ranges::contains(*_viewExcept, key) : std::ranges::contains(marked, key);
+            return _viewExcept ? !viewLeavesOut(key) : std::ranges::contains(marked, key);
         });
         return every ? std::vector<Key>{} : rows;
+    }
+
+    /// @brief Whether the selection of the view leaves @p key out, counting the toggles reported since the view was
+    ///        set, which the caller has not answered yet.
+    /// @param key A key.
+    /// @return Whether it is left out; false while the selection is not of the view.
+    [[nodiscard]] bool viewLeavesOut(Key const& key) const {
+        return _viewExcept && (std::ranges::contains(*_viewExcept, key) != std::ranges::contains(_viewToggled, key));
     }
 
     /// @brief The keys of the current data rows, in row order: a heading or a summary row is not one.
@@ -3734,6 +3750,9 @@ private:
     std::optional<std::vector<Key>> _requested;
     // Engaged while the selection is of the view: every row but these keys is marked.
     std::optional<std::vector<Key>> _viewExcept;
+    // The keys a toggle reported since the view was set: the caller has not answered them, so the next report still
+    // counts them. A key toggled twice is not one.
+    std::vector<Key> _viewToggled;
     // The last marks of each row, by its key.
     std::map<Key, RowMarks> _rowMarks;
     std::map<Key, std::string> _rowTones;

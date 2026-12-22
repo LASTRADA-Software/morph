@@ -906,6 +906,10 @@ public:
     void anchorAt(TableRowImpl const& row);
     /// Ctrl+A in `Multiple` mode: every row, or none when every row is selected already.
     void selectAll();
+    /// Whether the selection of the view leaves @p key out, counting the toggles reported since the view was set.
+    [[nodiscard]] bool viewLeavesOut(ui::Key const& key) const;
+    /// Counts a toggle of @p key in the next reports while the selection is of the view; a second toggle undoes it.
+    void toggleInView(ui::Key const& key);
     /// Opens the menu of @p row's cell in @p column, after making the row the selection alone when it is not selected.
     void openCellMenu(TableRowImpl const& row, std::size_t column);
     /// The column MorphTable reports a cell menu's choice with: no header has it.
@@ -987,6 +991,9 @@ private:
     std::function<void(std::string)> _onStatusEntry;
     // Engaged while the selection is of the view: every row but these keys is marked, until the next setSelection.
     std::optional<std::unordered_set<ui::Key>> _viewExcept;
+    // The keys a toggle reported since the view was set: the caller has not answered them, so the next report still
+    // counts them. A key toggled twice is not one.
+    std::unordered_set<ui::Key> _viewToggled;
     std::function<void(int, int)> _onHorizontalRange;
     std::function<void(std::size_t, ui::ColumnMeasure const&)> _onColumnMeasured;
     std::function<void(ui::FocusMove)> _onFocusMove;
