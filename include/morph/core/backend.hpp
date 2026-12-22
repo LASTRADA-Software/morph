@@ -796,10 +796,15 @@ public:
             Unclaimed::keep);
     }
 
-    /// @brief Records the caller's owner. Not forwarded: the wrapped backend's
-    ///        owner is this adapter's control strand.
+    /// @brief Records the caller's owner, and names the control strand to the wrapped backend as its owner.
+    ///
+    /// The wrapped backend is told on the strand, behind every verb already queued, so it learns its owner before
+    /// the next verb reaches it.
     /// @param owner The caller's owner.
-    void setOwner(const ::morph::exec::detail::OwnerAffinity& owner) override { _affinity.emplace(owner); }
+    void setOwner(const ::morph::exec::detail::OwnerAffinity& owner) override {
+        _affinity.emplace(owner);
+        post([this](detail::IBackend& inner) { inner.setOwner(::morph::exec::detail::OwnerAffinity{_controlOwner}); });
+    }
 
     /// @brief Runs the wrapped backend's `registerModel` on the strand and waits for it.
     /// @param typeId  String type-id of the model to instantiate.
@@ -1001,8 +1006,31 @@ private:
     /// @param task What to run.
     template <typename F>
     void post(F task) {
-        _control.post(kControlStrand, [inner = _inner, task = std::move(task)]() mutable { task(*inner); });
+        _control.post(kControlStrand, [this, inner = _inner, task = std::move(task)]() mutable {
+            ::core::async::ExecutorScope const scope{_controlOwner.coreExecutor()};
+            task(*inner);
+        });
     }
+
+    /// @brief The control strand as an executor: the owner the wrapped backend is given. Each task it runs, and each
+    ///        verb `post` queues, runs inside its scope, so the wrapped backend finds itself on its owner there.
+    class ControlOwner final : public ::morph::exec::IExecutor {
+    public:
+        /// @param strands The adapter's control strands; borrowed.
+        explicit ControlOwner(::morph::exec::detail::ModelStrands& strands) noexcept : _strands{&strands} {}
+
+        /// @brief Queues @p task on the control strand.
+        /// @param task What to run.
+        void post(std::function<void()> task) override {
+            _strands->post(kControlStrand, [this, task = std::move(task)] {
+                ::core::async::ExecutorScope const scope{coreExecutor()};
+                task();
+            });
+        }
+
+    private:
+        ::morph::exec::detail::ModelStrands* _strands;
+    };
 
     /// @brief Runs @p task with the wrapped backend on the strand and waits for
     ///        its result: inline when already on the strand.
@@ -1106,6 +1134,8 @@ private:
 
     std::shared_ptr<detail::IBackend> _inner;
     ::morph::exec::detail::ModelStrands _control;
+    // What the wrapped backend is told is its owner: the control strand.
+    ControlOwner _controlOwner{_control};
     std::optional<::morph::exec::detail::OwnerAffinity> _affinity;
     // Every bind handed to a `_control` task and not yet settled by it. Weak,
     // so a settled task's record drops out on its own. Touched only on the
