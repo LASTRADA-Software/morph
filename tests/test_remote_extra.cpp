@@ -428,6 +428,41 @@ TEST_CASE("morph::backend::RemoteServer: the per-request debug log line reports 
     CHECK(lines.front().contains("bodyBytes=7"));
 }
 
+TEST_CASE("morph::backend::RemoteServer: the per-request debug log line cuts the client's names to kMaxLogFieldBytes",
+          "[remote][log][limits]") {
+    constexpr std::size_t kMax = morph::log::kMaxLogFieldBytes;
+    morph::exec::ThreadPoolExecutor pool{2};
+    auto& env = sharedEnv();
+    auto const server = std::make_shared<morph::backend::RemoteServer>(pool, env.dispatcher, env.registry);
+
+    LogLines captured;
+    morph::log::ScopedLoggerOverride const guard{[&captured](morph::log::LogLevel, std::string_view msg) {
+        std::scoped_lock const lock{captured.mtx};
+        captured.lines.emplace_back(msg);
+    }};
+    morph::wire::Envelope req;
+    req.kind = "execute";
+    req.callId = 8;
+    req.modelId = 9999;
+    req.typeId = std::string(kMax, 't');
+    req.modelType = std::string(kMax, 'm') + "-past";
+    req.actionType = std::string(kMax, 'a') + std::string(1U << 16U, 'x');
+    WaitReply waiter;
+    server->handle(morph::wire::encode(req), std::ref(waiter));
+    REQUIRE(waiter.await());
+
+    auto lines = captured.matching("kind=execute callId=8");
+    REQUIRE(lines.size() == 1);
+    auto const& line = lines.front();
+    // At the limit: whole, with no marker.
+    CHECK(line.contains("typeId=" + std::string(kMax, 't') + " "));
+    // Past it: the first kMaxLogFieldBytes bytes and the marker, nothing more.
+    CHECK(line.contains("modelType=" + std::string(kMax, 'm') + "... "));
+    CHECK(line.contains("actionType=" + std::string(kMax, 'a') + "... "));
+    CHECK_FALSE(line.contains("-past"));
+    CHECK_FALSE(line.contains("xx"));
+}
+
 namespace {
 /// The fields of a structured record, copied out of the sink call.
 struct FailureRecord {
