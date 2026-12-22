@@ -70,6 +70,13 @@ file side channel, the watcher, and the schemas of every model the catalog names
   each screen the source lists, loaded against the current catalog facts the first time it is asked for after a
   bundle or catalog load, and kept until the next. A document that does not load is answered null and handed to
   `onRefused`. A shell of the application's own mounts with it and the same source.
+- **An in-process source mounts its registry's load.** A source whose bundle a `UiService` in the same process serves
+  (`inProcessBundle()`; `LocalSource`, which keeps the bundle it built) does not load a screen's text again when
+  `ui::servedDocument` answers the registry's document for it: the text is the one the registry loaded and the
+  source's catalog, schemas included, answers every question of that load the same way
+  ([service.md](../ui/service.md#the-registry)). Otherwise it loads the text, so a changed text or a catalog that
+  answers otherwise, a schema the client is answered differently included, is loaded and checked again, and a rule
+  that refuses it reports it as before. A `RemoteSource` always loads.
 
 ## Transports
 
@@ -146,9 +153,12 @@ context handler (`Session::setContextHandler`, `setContextOffered`): it refuses 
 the page shows a busy widget until then. Every reply that fails is reported through `onProblem`. A sign-in or sign-out
 rebuilds the frame and the root and clears the context.
 
-An app document that does not load, or that the interpreter refuses, is reported through `onProblem`, and the
-screens mount without it. A development reload that changes the app document loads and reports it, and the new
-document takes effect at the next frame build (a sign-in or sign-out); the root is not remounted in place.
+Every screen the source lists is loaded when the shell mounts and after each bundle load, through
+`Source::documents`, so an in-process source's registry load stands for it when it would repeat; a screen that does
+not load is reported through `onProblem` then, not when it is first opened, and is left out. An app document that
+does not load, or that the interpreter refuses, is reported through `onProblem`, and the screens mount without it.
+A development reload that changes the app document loads and reports it, and the new document takes effect at the
+next frame build (a sign-in or sign-out); the root is not remounted in place.
 
 The shell sets `{"env": "widthClass"}` from its view backend: before the first mount it writes
 `backend.widthClass()` into the session (`Session::setEnvironmentValue`), then registers the backend's

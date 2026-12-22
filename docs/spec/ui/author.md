@@ -315,6 +315,16 @@ which holds neither the UI facts nor which model an action belongs to:
 | An action id and its model type | `ActionTraits<A>::typeId()`, and the model of the handle the action runs through (a query, mutation, form or table) |
 | `calculatedFields`, `secretFields`, `credential` | `ActionFacts<A>`, empty unless the application specialises it |
 | `listFields` | The members glaze writes as a JSON array, when glaze writes the result type of the model's `execute(A)` as a record; absent for any other result |
+| An action's schema | `model::detail::actionDescription<A>().schema`, the text the model's `schemas` document lists for `A` (`{}` when empty), read through `ui::actionSchemas`; absent when the description cannot be produced (an action whose `formRules` no submission could satisfy) |
+
+The `schema` lookup is always present, as a client's is, and answers absent for an action the facts do not hold. Its
+answer for an action is the one a client of the same process is answered for it, byte for byte, so a client can take
+the registration's load instead of loading the screen again ([service.md](service.md#the-registry)); a test asks both
+for the same action and compares them. Because it is present, registration runs the schema rules a client's load runs
+(a table over an action needs one query member marked `x-table`, a form's grid names members of its schema), and a
+screen they refuse is refused at registration rather than at its first mount. The schema is read from the action's
+type, not from the process registry, so a screen registered at static initialisation, before the models, is answered
+the same.
 
 Facts gathered by a screen take precedence over the registry's, and the first fact recorded for an
 id is kept. Because the builders check model and action types at compile time, the catalog's

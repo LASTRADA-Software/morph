@@ -85,6 +85,12 @@ struct ServedScreen {
     std::vector<ActionRef> actions;
     /// @brief Every model type an alias names, at any scope.
     std::vector<std::string> modelTypes;
+    /// @brief The document as the registry loaded it, or the earlier load it took instead; null for an entry without
+    ///        a document.
+    std::shared_ptr<Document const> document;
+    /// @brief What that load asked of its catalog and was answered (`recordingCatalog`), so a later load of the same
+    ///        text can take `document` (`servedDocument`); null for an entry without a document.
+    std::shared_ptr<LoadRecord const> record;
 };
 
 /// @brief The prefix of every custom screen's id. An application screen's id never starts with it, so a person's
@@ -179,6 +185,19 @@ struct ServedBundle {
 /// @return Whether the screen admits the principal.
 [[nodiscard]] MORPH_API bool screenAdmitted(ServedScreen const& screen, ::morph::session::Context const& session,
                                             ::morph::session::IAuthorizer const& authorizer);
+
+/// @brief The document @p bundle holds for @p screenId, when loading @p text against @p catalog would give it: the
+///        text is the one its load recorded, and @p catalog has the same lookups and answers every recorded question
+///        the same way (`loadRepeats`). What a client in the same process mounts instead of loading the text again.
+/// @param bundle   The bundle.
+/// @param screenId The screen.
+/// @param text     The text about to be loaded.
+/// @param catalog  The catalog it would be loaded against.
+/// @return The document; null when the bundle has no document for the screen or the load would not repeat.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the screen, then its text, as loadRepeats orders them.
+[[nodiscard]] MORPH_API std::shared_ptr<Document const> servedDocument(ServedBundle const& bundle,
+                                                                       std::string_view screenId,
+                                                                       std::string_view text, Catalog const& catalog);
 
 namespace detail {
 

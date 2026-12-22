@@ -714,6 +714,12 @@ text is the recorded one, `other` has the same lookups, and `other` answers ever
 recorded document. It asks `other` each recorded question once and nothing else. It relies on a lookup answering a
 question the same way each time; a lookup whose answers change between the two loads is outside what it can see.
 
+A schema answer is compared byte for byte, so two catalogs that answer the same schema must spell it the same way.
+`actionSchemas(document)` is the one reader of a `{actionType: schema}` document: it parses the document and writes
+each action's schema again as compact JSON, so any spacing or escaping of the same schema gives the same bytes. Text
+that is not a JSON object gives no schemas. A client reads each model's `schemas` reply through it, and an authoring
+registration reads an action's own description through it ([author.md](author.md#the-catalog)).
+
 ## JSON Patch and structural diff
 
 `json_patch.hpp` holds two generic helpers over a JSON value (`Json`); neither knows what a screen is.

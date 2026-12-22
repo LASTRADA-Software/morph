@@ -247,6 +247,16 @@ server, never a surprise on a client.
   `addScreen` and `addEntry` alike, because that prefix names a person's custom screen.
 - **The bundle keeps its catalog.** `ServedBundle::catalog` is the catalog every document was loaded with, so a
   document checked after the build is loaded against the same facts.
+- **The bundle keeps each screen's load.** A `ServedScreen` with a document keeps the `Document` its registration
+  gave (`document`: the registry's own load, or the earlier load it took instead) and the record of that load
+  (`record`); an entry without a document keeps neither. They live as long as the bundle.
+- **A client in the same process takes that load when it would repeat.** `servedDocument(bundle, screenId, text,
+  catalog)` answers the kept document when `loadRepeats(record, text, catalog)` holds, and null otherwise, so a
+  changed text, a missing or extra lookup, or any recorded question answered differently (a schema compared byte for
+  byte) makes the caller load the text itself. The client's catalog is authoritative: the kept document is used only
+  when the client's own load would have given it, so every rule the client's load enforces, a schema rule included,
+  still decides at mount. `LocalSource` is the only caller ([client.md](../client/client.md#sources)); a source whose
+  bundle crosses a transport has no `ServedBundle` and always loads.
 
 `UiService(bundle)` serves one built bundle and never changes it, so it needs no lock on the server strand.
 
@@ -269,6 +279,12 @@ Neither registry depends on the other: the record is `ui::LoadRecord` from `docu
 - **When the shortcut does not apply.** An authoring registration loads each screen against its own facts and the
   earlier screens'; a question about a fact a later screen added, or a `view` or `wizard` lookup the registry's
   catalog has and the screen's facts did not, makes the registry load the screen itself.
+- **Schemas agree with a client's.** A client always has a `schema` lookup, so a registration whose catalog has none
+  could never be taken at mount. An authoring registration's facts answer each action's schema as a client of the same
+  process is answered it ([author.md](author.md#the-catalog)): both read the schema through `actionSchemas`, which
+  writes it again as compact JSON, so the two answers are equal byte for byte. A test feeds the same action to both
+  and compares them. A hand-written registry catalog without a `schema` lookup still registers; its screens are
+  loaded again at mount.
 
 ## The client
 

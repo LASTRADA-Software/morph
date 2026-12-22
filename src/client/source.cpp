@@ -21,14 +21,12 @@
 #include <morph/ui/served_document.hpp>
 #include <morph/ui/service.hpp>
 #include <morph/ui/service_client.hpp>
-#include <morph/util/json_write.hpp>
 #include <optional>
 #include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace morph::client {
@@ -140,6 +138,23 @@ void Source::fetchSchemas(std::string const& modelType,
     });
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the screen, then its text, as `servedDocument` takes them.
+std::expected<std::shared_ptr<ui::Document const>, ui::Refusal> Source::loadScreen(std::string_view screenId,
+                                                                                   std::string_view text,
+                                                                                   ui::Catalog const& catalog) const {
+    // In process, the registry's own load of the same text stands for this one when it would repeat.
+    if (std::shared_ptr<ui::ServedBundle const> const served = inProcessBundle()) {
+        if (std::shared_ptr<ui::Document const> kept = ui::servedDocument(*served, screenId, text, catalog)) {
+            return kept;
+        }
+    }
+    auto document = ui::loadDocumentText(text, ui::LoadOptions{.catalog = catalog});
+    if (!document) {
+        return std::unexpected(std::move(document.error()));
+    }
+    return std::make_shared<ui::Document const>(std::move(*document));
+}
+
 std::function<std::shared_ptr<ui::Document const>(std::string_view)> Source::documents(
     std::function<void(ui::Refusal const&)> onRefused) {
     return [this, onRefused = std::move(onRefused)](std::string_view screenId) -> std::shared_ptr<ui::Document const> {
@@ -163,20 +178,20 @@ std::function<std::shared_ptr<ui::Document const>(std::string_view)> Source::doc
             cached->second.text == text->second) {
             return cached->second.document;
         }
-        auto document = ui::loadDocumentText(text->second, ui::LoadOptions{.catalog = catalog()});
+        auto document = loadScreen(screenId, text->second, catalog());
         if (!document) {
             if (onRefused) {
                 onRefused(document.error());
             }
             return nullptr;
         }
-        if (auto refusal = ui::servedDocumentRefusal(screenId, document->id)) {
+        std::shared_ptr<ui::Document const> shared = std::move(*document);
+        if (auto refusal = ui::servedDocumentRefusal(screenId, shared->id)) {
             if (onRefused) {
                 onRefused(*refusal);
             }
             return nullptr;
         }
-        auto shared = std::make_shared<ui::Document const>(std::move(*document));
         _documents.insert_or_assign(
             std::string{screenId},
             LoadedDocument{.text = text->second, .catalogLoad = _catalogLoads, .document = shared});
@@ -226,14 +241,8 @@ std::vector<std::string> Source::modelTypes() const {
 }
 
 void Source::recordSchemas(std::string const& document) {
-    auto parsed = ui::parseJson(document);
-    if (!parsed) {
-        return;
-    }
-    if (auto const* const actions = std::get_if<ui::Json::object_t>(&parsed->data)) {
-        for (auto const& [action, schema] : *actions) {
-            _schemas.insert_or_assign(action, ::morph::json::write(schema).value_or(std::string{}));
-        }
+    for (auto& [action, schema] : ui::actionSchemas(document)) {
+        _schemas.insert_or_assign(action, std::move(schema));
     }
 }
 
@@ -636,6 +645,7 @@ std::expected<Source::Transport, ui::ConnectError> LocalSource::connect(ui::AppC
         return std::unexpected(ui::ConnectError{.kind = ui::ConnectError::Kind::Unsupported,
                                                 .message = _app.name + ": " + bundle.error().message()});
     }
+    _served = *bundle;
     // In process, the files a screen uploads are kept in memory for the run, as a server's store keeps them.
     _service = std::make_shared<ui::UiService>(std::move(*bundle), model::detail::defaultDispatcher(),
                                                std::make_shared<ui::MemoryFileStore>());
@@ -663,6 +673,7 @@ std::expected<Source::Transport, ui::ConnectError> LocalSource::connect(ui::AppC
 void LocalSource::disconnect() {
     _workers.reset();
     _service.reset();
+    _served.reset();
 }
 
 // ── makeSource ──────────────────────────────────────────────────────────────
