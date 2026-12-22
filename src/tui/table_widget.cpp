@@ -1531,11 +1531,13 @@ void TableImpl::clickWith(::core::tui::Point cell, ::core::tui::Modifier modifie
     } else if (::core::tui::hasModifier(held, ::core::tui::Modifier::Shift)) {
         click = ui::RowClick::Range;
     }
-    // Over a source a Shift-click is a range through the mount, from the anchor; any other click makes the row the
-    // anchor.
+    // Over a source a Shift-click in a `Multiple` table is a range through the mount, from the anchor, and nothing
+    // without a range handler: the table holds only the realized rows, so it never resolves a range itself. Any other
+    // click makes the row the anchor.
     if (auto const index = _viewRows.find(row); _source && index != _viewRows.end()) {
-        if (click == ui::RowClick::Range &&
-            selectRange(_anchorRow.value_or(index->second), index->second, ui::SelectionChange::Replace)) {
+        if (click == ui::RowClick::Range && _mode == ui::SelectionMode::Multiple) {
+            static_cast<void>(
+                selectRange(_anchorRow.value_or(index->second), index->second, ui::SelectionChange::Replace));
             return;
         }
         _anchorRow = index->second;

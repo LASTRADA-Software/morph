@@ -1360,6 +1360,8 @@ struct TuiWindowOptions {
     ui::SelectionMode selection = ui::SelectionMode::None;
     // Each column's unit, by index; a column past the list has none.
     std::vector<std::string> units;
+    // Whether the table is given an `onSelectRange`, which records into `ranges`.
+    bool rangeHandler = true;
 };
 
 // `n` with its thousands grouped by commas.
@@ -1416,8 +1418,13 @@ struct TuiWindowFixture {
         tableOptions.arrangement = ui::TableArrangement{.visible = {}, .pinned = options.pinned, .widths = {}};
         tableOptions.status = ui::TableStatus{.counts = grouped(rowCount) + " rows", .shown = true};
         tableOptions.selectionMode = options.selection;
-        tableOptions.onSelectRange = [this](std::size_t anchor, std::size_t focus, ui::SelectionChange change) {
-            ranges.push_back(Range{.anchor = anchor, .focus = focus, .change = change});
+        if (options.rangeHandler) {
+            tableOptions.onSelectRange = [this](std::size_t anchor, std::size_t focus, ui::SelectionChange change) {
+                ranges.push_back(Range{.anchor = anchor, .focus = focus, .change = change});
+            };
+        }
+        tableOptions.onSelectionChange = [this](std::vector<ui::Key> const& keys, ui::SelectionChange) {
+            reports.push_back(keys);
         };
         view.emplace(runtime, backend, ui::table(std::move(columns), std::move(source), std::move(tableOptions)));
         table = &dynamic_cast<TableImpl&>(WidgetBase::of(view->root()));
@@ -1484,6 +1491,8 @@ struct TuiWindowFixture {
     morph::testing::StepExecutor owner;
     morph::reactive::Runtime runtime{owner};
     std::vector<Range> ranges;
+    // Every selection the table reported, oldest first.
+    std::vector<std::vector<ui::Key>> reports;
     core::tui::Terminal terminal;
     core::tui::Screen screen;
     morph::tui::Backend backend;
@@ -1662,6 +1671,32 @@ TEST_CASE("tui table: ranges and Ctrl+A over a source go to the mount as view ro
     click(5, core::tui::Modifier::None);
     click(10, core::tui::Modifier::Shift);
     CHECK(f.ranges.back() == Range{.anchor = 4, .focus = 9, .change = ui::SelectionChange::Replace});
+}
+
+// Mutations: a Shift-click over a source with no range handler selecting over the realized rows (rows 4 to 9 are
+// reported); Ctrl+A or Shift with an arrow doing the same.
+TEST_CASE("tui table: over a source without onSelectRange a range and Ctrl+A select nothing", "[tui]") {
+    TuiWindowFixture f{100, 4, {.pinned = 0, .selection = ui::SelectionMode::Multiple, .rangeHandler = false}};
+    f.screen.setFocus(&WidgetBase::of(*f.table).view());
+    using Type = core::tui::MouseEvent::Type;
+    auto const click = [&f](int line, core::tui::Modifier modifiers) {
+        static_cast<void>(f.screen.dispatchEvent(
+            core::tui::MouseEvent{.type = Type::Press, .button = 0, .x = 10, .y = line + 1, .modifiers = modifiers}));
+        static_cast<void>(f.screen.dispatchEvent(core::tui::MouseEvent{
+            .type = Type::Release, .button = 0, .x = 10, .y = line + 1, .modifiers = modifiers}));
+        f.settle();
+    };
+    click(5, core::tui::Modifier::None);
+    REQUIRE(f.reports.size() == 1);
+    REQUIRE(f.reports.back().size() == 1);
+    click(10, core::tui::Modifier::Shift);
+    CHECK(f.reports.size() == 1);
+    static_cast<void>(f.screen.dispatchEvent(core::tui::test::charKey('a', core::tui::Modifier::Ctrl)));
+    static_cast<void>(f.screen.dispatchEvent(core::tui::test::specialKey(KeyCode::Down, core::tui::Modifier::Shift)));
+    static_cast<void>(f.screen.dispatchEvent(core::tui::test::specialKey(KeyCode::Up, core::tui::Modifier::Shift)));
+    f.settle();
+    CHECK(f.reports.size() == 1);
+    CHECK(f.ranges.empty());
 }
 
 namespace {

@@ -3306,10 +3306,37 @@ struct SelectionReport {
 ///        Over a source the backend does not hold every row, so it resolves no range and no select-all itself: a
 ///        click on `a` then a Shift-click on `c` hand `0-3` as `Replace` to `onSelectRange`; a Shift-click on the
 ///        summary row hands nothing; Ctrl+A hands the whole view, `0-3`, as `Extend`; a Ctrl-click on `b` makes it
-///        the anchor, so a Shift-click on `a` hands `2-0`. None of these changes the selection or reports one.
+///        the anchor, so a Shift-click on `a` hands `2-0`. None of these changes the selection or reports one. The
+///        same table mounted first with no `onSelectRange`: after a click on `a`, a Shift-click on `c` and Ctrl+A
+///        select nothing and report nothing.
 /// @param probe The backend under test.
 /// @return `nullopt`, or what went wrong.
 [[nodiscard]] inline std::optional<std::string> rangeOverSourceGoesToHost(ConformanceProbe& probe) {
+    Checks checks;
+    // The table with no `onSelectRange` first: the backend still resolves nothing itself.
+    {
+        std::vector<SelectionReport> bareReports;
+        Mounted const bare{
+            probe.runtime(), probe.backend(),
+            ui::table({TableColumn{.id = "name", .label = "Name"}}, summarySource(probe),
+                      TableOptions{.selectionMode = SelectionMode::Multiple,
+                                   .onSelectionChange = [&bareReports](std::vector<Key> keys, SelectionChange change) {
+                                       std::ranges::sort(keys);
+                                       bareReports.push_back({.keys = std::move(keys), .change = change});
+                                   }})};
+        probe.settle();
+        probe.clickRow(bare.root(), 0, RowClick::Only);
+        probe.settle();
+        std::size_t const bareBefore = bareReports.size();
+        probe.clickRow(bare.root(), 3, RowClick::Range);
+        probe.settle();
+        probe.press(bare.root(), "Ctrl+A");
+        probe.settle();
+        checks.text("the rows selected after a Shift-click and Ctrl+A with no onSelectRange", "0",
+                    rowTexts(probe.selectedRows(bare.root())));
+        checks.that(bareReports.size() == bareBefore,
+                    "a Shift-click or Ctrl+A over a source with no onSelectRange reported a selection");
+    }
     std::vector<SelectionReport> reports;
     std::vector<std::string> ranges;
     TableOptions options{.selectionMode = SelectionMode::Multiple,
@@ -3332,7 +3359,6 @@ struct SelectionReport {
         }
         return text;
     };
-    Checks checks;
     probe.clickRow(view.root(), 0, RowClick::Only);
     probe.settle();
     checks.text("the rows a click on a selects", "0", rowTexts(probe.selectedRows(view.root())));

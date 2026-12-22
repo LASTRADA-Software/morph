@@ -1133,6 +1133,8 @@ Each case is named by the rule it checks:
     `onSelectRange` that records what it is given: a click on `a` and a Shift-click on `c` hand `0-3` as `Replace`;
     a Shift-click on the summary row hands nothing; Ctrl+A hands `0-3` as `Extend`; a Ctrl-click on `b` and a
     Shift-click on `a` hand `2-0` as `Replace`. Only the click and the Ctrl-click change the selection or report one.
+    The same table with no `onSelectRange`: after a click on `a`, a Shift-click on `c` and Ctrl+A select nothing
+    and report nothing.
 
 Cases 55 and 56 read bounds, so they are among `layoutConformanceCases()`; every other one is in `conformanceCases()`.
 
