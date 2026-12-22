@@ -137,7 +137,7 @@ lowers them to the kinds below.
 | `Splitter` | `splitter` | `children` (a null child is skipped), `orientation` (`Axis`, set once), `sizes` (`std::vector<int>`; empty, or of a length other than the pane count, places each pane of a horizontal splitter by its own width sizing: fixed in units, percent as a share of the splitter's width, stretch by weight, content as a stretch of weight 1, so equal panes share equally; a vertical splitter shares its height equally; every pane's `minWidth`/`maxWidth` (`minHeight`/`maxHeight` for a vertical splitter) bound it, a user's drag included; matching `sizes` place the panes and the bounds still apply), `onResize` (every pane's size after the user dragged a handle) |
 | `Collapsible` | `collapsible` | `title`, `open`, `onToggle` (the state the user asked for), `header` (shown beside the title, usable while closed), `child` (mounted once, hidden while closed) |
 | `DropZone` | `dropZone` | `accept` (extensions such as `".csv"`, without regard to case; empty takes every file), `multiple` (both set once), `onDrop` (the paths of a drop it took; a drop with a refused file, or several files when not `multiple`, is refused whole), `child` |
-| `Chart` | `chart` | `data` (`ChartData`, below): points, joined or as bars, against a numeric axis with horizontal reference lines. It takes no focus and calls no handler |
+| `Chart` | `chart` | `data` (`ChartData`, below): points, joined or as bars, against linear or logarithmic axes, with horizontal and vertical reference lines and bands. It takes no focus and calls no handler |
 | `Page` | `page` | `geometry` (`PageGeometry{width, height, margins}`, millimetres, set once), `children` (`PageRegion` nodes only; the mount refuses any other). A sheet of fixed physical size, drawn on the `paper` surface and displayed scaled down to the width its container offers, never up; its `layout` hints are refused, its `alignSelf` places it. [`document_page.md`](document_page.md) |
 | `PageRegion` | `pageRegion` | `geometry` (`RegionGeometry{anchor, x, y, width, height}`, millimetres, set once; `anchor` a `PageAnchor` of `Top`, `Bottom` or `Offset`), `children` (laid out as a vertical stack whose width is definite and whose height is when given). A rectangle of a page, anchored to its margin box or placed at an offset from the sheet's edges; regions draw in node order. Only inside a `Page`; its `layout` hints are refused. [`document_page.md`](document_page.md) |
 | `Custom` | `custom` | `name`, `fallback` (never null: `custom` throws `std::invalid_argument`), `props` (`CustomProp`: a name and a `Prop` of text, `bool` or `double`), `minVersion`, `onEvent(event, payload)`. `Mounted` asks `IViewBackend::createCustom` for the component and mounts the fallback only when it returns null; `Custom` has no `Common` of its own |
@@ -193,10 +193,13 @@ Everything in it is computed before the backend sees it ([`interpreter.md`](inte
 
 | Field | Meaning |
 |---|---|
-| `xMin`, `xMax`, `yMin`, `yMax` | The plotted range of each axis, padding included; with a `Bars` series, `xMin`/`xMax` also hold half a bar slot beyond the outermost position, and `yMin`/`yMax` hold the baseline, which is the end itself when nothing lies beyond it |
+| `xMin`, `xMax`, `yMin`, `yMax` | The plotted range of each axis, padding included, as positions: on a logarithmic axis every position of that axis in `ChartData` is the decimal logarithm of its value ([`interpreter.md`](interpreter.md#charts)), so a backend maps every position linearly and never applies a scale; with a `Bars` series, `xMin`/`xMax` also hold half a bar slot beyond the outermost position, and `yMin`/`yMax` hold the baseline, which is the end itself when nothing lies beyond it |
 | `barSlot` | The width, in `x` units, of the room one position gives its bars (the smallest distance between two positions of `Bars` series, gaps included, or 1 for one position); 0 when no series is `Bars` or none has a point |
 | `yLabel` | The value axis's unit or name; empty for none |
-| `yTicks` | `ChartTick{value, text}`s labelling the value axis; empty when three or more reference lines label it |
+| `yTicks` | `ChartTick{value, text}`s labelling the value axis, ascending; empty when three or more reference lines label it. A backend labels the axis by the lines exactly when `yTicks` is empty and there are three or more lines |
+| `xTicks` | `ChartTick{value, text}`s labelling the horizontal axis, ascending, drawn in the row of the points' `xLabel`s; when it is not empty, every point's `xLabel` is |
+| `bands` | `ChartBand{from, to, label, tone}`: the value axis shaded from `from` to `to` across the plot, `from` below `to`, in its `Tone`'s colour made translucent so what lies under it shows; its label inside the band at the plot's left |
+| `xLines` | `ChartLine{value, label, tone, style}`: a vertical reference line at the position `value`, from the plot's top to its bottom, as a line is stroked; its label beside it at the plot's top |
 | `lines` | `ChartLine{value, label, tone, style}`: a horizontal reference line in its `Tone`'s colour, `ChartLineStyle{Solid, Dashed, Dotted}` |
 | `series` | `ChartSeries{label, joined, style, points}`, at most four, in drawing order; `label` names it in the legend; `style` is `ChartStyle{Line, Bars}`, `Line` by default; `joined` is false for a `Bars` series and a backend reads it for a `Line` series only |
 | `series[].points` | `ChartPoint{x, y, clip, xLabel, tone, note}`: `x` is an index, a number or an instant's milliseconds since the epoch; `y` empty is a gap no line joins across; `clip` (`ChartClip{None, Below, Above}`) marks a value beyond an axis end the document fixed, and `y` is then that end; `tone` engaged marks the point; `note` is text beside it |
@@ -205,6 +208,13 @@ Everything in it is computed before the backend sees it ([`interpreter.md`](inte
 A series is told apart by its shape as well as its colour (`color.chart.1` to `.4`, [`theme.md`](theme.md)), a
 marked point by a shape no series uses, and a clipped point by an open triangle at the edge, so nothing a chart
 says rests on colour alone.
+
+**Bands and x lines.** Every backend draws, in this order, so a later part is never hidden by an earlier one: the
+bands, then the bars, then the horizontal and vertical reference lines, then the `Line` series, then the clipped and
+marked points. A band is told apart from the plot by its edge as well as by its translucent fill where the backend
+can draw both, and always by its label when it has one; it is never the only way a value is told (the summary and
+the points carry the values). A chart takes no focus and calls no handler whatever it draws: bands, x lines and
+ticks are not interactive. The accessible description stays the summary alone.
 
 **Bars.** A `Bars` series draws, at each position that has a value, a rectangle from the baseline to the value
 instead of a point and a joining line. The baseline is 0 clamped into the value axis, so a document that fixes

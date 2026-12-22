@@ -1945,9 +1945,10 @@ public:
     return text + "]";
 }
 
-/// @brief A fake `ChartWidget`: properties `yRange` and `xRange` (`[lo,hi]`), `yLabel`, `yTicks`
-///        (`[text@value,…]`), `barSlot` (a number), `lines` (`[label@value;tone;style,…]`), `series` (as
-///        `formatChartSeries` gives it) and `summary`, each set only when it changed. Numbers are written
+/// @brief A fake `ChartWidget`: properties `yRange` and `xRange` (`[lo,hi]`), `yLabel`, `yTicks` and `xTicks`
+///        (`[text@value,…]`), `barSlot` (a number), `lines` and `xLines` (`[label@value;tone;style,…]`), `bands`
+///        (`[label@from..to;tone,…]`), `series` (as `formatChartSeries` gives it) and `summary`, each set only when
+///        it changed, and `xTicks`, `xLines` and `bands` not until they are first not empty. Numbers are written
 ///        shortest-round-trip, so a log is the same on every platform.
 class FakeChart final : public FakeLeaf<ChartWidget> {
 public:
@@ -1960,15 +1961,33 @@ public:
         update("yTicks", formatList(data.yTicks, [](ChartTick const& tick) {
                    return formatChartText(tick.text) + "@" + std::format("{}", tick.value);
                }));
-        update("lines", formatList(data.lines, [](ChartLine const& line) {
-                   return formatChartText(line.label) + "@" + std::format("{}", line.value) + ";" +
-                          chartToneName(line.tone) + ";" + chartStyleName(line.style);
-               }));
+        auto const lineText = [](ChartLine const& line) {
+            return formatChartText(line.label) + "@" + std::format("{}", line.value) + ";" + chartToneName(line.tone) +
+                   ";" + chartStyleName(line.style);
+        };
+        update("lines", formatList(data.lines, lineText));
+        updateOnceShown("xTicks", formatList(data.xTicks, [](ChartTick const& tick) {
+                            return formatChartText(tick.text) + "@" + std::format("{}", tick.value);
+                        }));
+        updateOnceShown("xLines", formatList(data.xLines, lineText));
+        updateOnceShown("bands", formatList(data.bands, [](ChartBand const& band) {
+                            return formatChartText(band.label) + "@" + std::format("{}..{}", band.from, band.to) +
+                                   ";" + chartToneName(band.tone);
+                        }));
         update("series", formatChartSeries(data.series));
         update("summary", formatText(data.summary));
     }
 
 private:
+    // As `update`, but an empty list is not logged until the property has been set, so a chart that draws none of
+    // these parts logs what it did before they existed.
+    void updateOnceShown(std::string_view name, std::string value) {
+        if (value == "[]" && !store().at(id()).props.contains(name)) {
+            return;
+        }
+        update(name, std::move(value));
+    }
+
     // Logs a property only when its text differs from what is recorded, so a test sees which parts changed.
     void update(std::string_view name, std::string value) {
         auto const& props = store().at(id()).props;

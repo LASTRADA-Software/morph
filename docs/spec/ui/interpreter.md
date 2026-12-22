@@ -1057,7 +1057,7 @@ position.
   that leave the axis empty are reported (``yMin` is not below `yMax``) and the computed range is kept. A value
   beyond a fixed end is drawn at that end as clipped (`ChartClip`), not as the end's value, and is reported nowhere:
   a document that fixed the axis chose that, and the summary carries the value.
-- **Ticks.** With three or more lines, the lines label the axis (they are the scale a control chart is read
+- **Ticks.** On a linear value axis without a given `yTicks`: with three or more lines, the lines label the axis (they are the scale a control chart is read
   against) and `yTicks` is empty. With fewer, the ticks are the multiples, inside the range, of the largest step of
   1, 2 or 5 × 10ᵏ that puts three or more there (three to six, or seven or eight where a step of 5 × 10ᵏ would put
   two), each shown at the wider of the places and the step's own places, in the active locale. Two specification
@@ -1077,6 +1077,62 @@ position.
 - **Overflow.** A range the checked arithmetic cannot hold is reported once, and the chart draws its summary alone.
   The rule holds on both axes: the value axis, and the horizontal axis over the points' positions, a bar's half slot
   beyond the outermost position included.
+
+**Axes and annotations.** The scale, the ends, the ticks and every position are computed once, by `chart_scale.hpp`
+and this lowering; a backend maps `ChartData`'s positions linearly onto its plot and never applies a scale itself.
+
+- **What each axis holds.** The value axis spans the drawn values, the lines, the bands' `from` and `to` and the
+  values of `yTicks`; the horizontal axis spans the points' positions and the values of `xLines` and `xTicks`. A
+  band, a line or a tick the document gives therefore always lies inside the axis, unless `yMin` or `yMax` fixed it.
+- **A logarithmic axis.** On an axis whose scale is `log`, every position `ChartData` carries for it (the axis
+  ends, the points', the lines', the bands' ends and the ticks') is the decimal logarithm of the value, so a
+  backend's linear map draws a logarithmic axis. A power of ten is placed at its exponent exactly (`0.01` at `-2`,
+  `1000` at `3`), computed from the exact value and not through `log10`, so the positions of powers of ten agree
+  on every platform; any other value is placed at `log10` of its numerator less `log10` of its denominator, after
+  both are divided by their factors of ten, so its position may differ between platforms in the last binary
+  place, and no label is ever derived from it.
+- **A logarithmic axis's ends.** The lower end is the largest 1, 2 or 5 × 10ᵏ strictly below the least value it
+  holds, the upper end the least 1, 2 or 5 × 10ᵏ strictly above the greatest, so the outermost value lies inside
+  the plot as on a linear axis (`0.063` to `63` spans `0.05` to `100`); an axis that holds nothing spans 1 to 10.
+  An end beyond 10⁻¹⁸ or 5 × 10¹⁸ is an overflow (above). `yMin` and `yMax` replace the ends on a log value axis
+  as on a linear one.
+- **Values a logarithmic axis cannot hold.** A value at or below 0 that a `log` axis would read is reported (`a
+  logarithmic axis holds numbers above 0; this one is left out`) at its path, once, and left out: a point is
+  dropped, not drawn as a gap; a line, a band, an x line or a tick is not drawn. A date or an instant on a `log`
+  horizontal axis is reported the same way and left out. A computed `yMin` or `yMax` at or below 0 on a `log`
+  value axis is reported (``yMin` and `yMax` on a logarithmic axis are above 0``) and the computed ends are kept.
+- **Computed ticks on a logarithmic axis.** Without given ticks, a `log` value axis is labelled, as a linear one
+  is, by its lines when there are three or more, else by ticks; a `log` horizontal axis is labelled by ticks.
+  The ticks are the powers of ten inside the axis, ends included; where more than 10 lie there, only those whose
+  exponent is a multiple of the least stride that leaves 10 or fewer. Where fewer than three powers lie there, the
+  ticks are every 1, 2 and 5 × 10ᵏ inside it; where those are fewer than three too, the linear axis's ticks of the
+  same range. Each is shown at the wider of the chart's places and its own (`0.05` at two, `20` at none). A linear
+  horizontal axis has no computed ticks: its points' `xLabel`s label it.
+- **Given ticks.** `yTicks` and `xTicks`, when given, are the axis's ticks and its only ones: a given `yTicks`
+  labels the value axis even beside three or more lines, and a given `xTicks` empties every point's `xLabel` in
+  `ChartData`, so an axis is never labelled twice. A tick's text is its `label`, else its value: on the value axis
+  at the wider of the chart's places and the value's own; on the horizontal axis as `textOf` shows the value (a date as a date). The
+  ticks are sorted by value. A tick whose computed value equals an earlier one's is reported (`a chart's ticks
+  list each value once; this one is left out`) and left out. A computed `label` longer than 32 code points is
+  reported (`a tick's label is at most 32 characters; it shows its value`) and the tick shows its value. A tick
+  outside a fixed `yMin`..`yMax` is not drawn and is reported nowhere, as a clipped point is not.
+- **The horizontal axis's kind.** On a chart whose series have `x`, the values of `xTicks` and `xLines` are read as
+  a point's `x` is, and count towards the numbers-or-dates rule (above): where points, ticks and x lines mix
+  numbers with dates the points sit at their index and every x tick and x line is left out. On a chart whose series
+  have no `x`, an x tick's or an x line's value is an index, a number; any other value is reported (`without `x`,
+  a chart's x ticks and x lines are numbers, the points' indexes`) and left out.
+- **Bands.** A band is drawn from `from` to `to` in its tone (`neutral` when `null` or absent; a name outside the
+  five is reported as a point's is). A band whose computed `from` is not below its `to` is reported (`a band's
+  `from` is below its `to`; this one is not drawn`) and not drawn; one whose `from` or `to` is `null` is not drawn
+  and not reported, as a line whose `value` is `null`. A band reaching beyond a fixed end is cut at that end, and
+  one entirely beyond it is not drawn. A band's label shows as `textOf` shows its value; it has no default.
+- **X lines.** An x line is a vertical `ChartLine` at its position, in its tone and stroke; one whose `value` is
+  `null` is not drawn. Its label is its `label`, else empty.
+- **Drawing order.** `view_tree.md`, Chart data, fixes it for every backend: the bands under everything, then the
+  bars, then the lines and x lines, then the `Line` series, then the clipped and marked points.
+- **The text alternative.** The chart's `summary` is the document's text alone: bands, x lines and ticks add
+  nothing to it, as lines and points add nothing. A band or a line that carries a finding a reader needs (a run
+  in the action zone) is named in the `summary` by the document, which knows what it means.
 
 ### Trees
 

@@ -95,6 +95,7 @@ class ModelGridSource;
 struct GridColumn;
 struct GridOptions;
 struct ChartRange;
+enum class ChartScale : std::uint8_t;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Dispatch
@@ -2227,6 +2228,34 @@ struct ChartRawLine {
     ChartLineStyle style = ChartLineStyle::Solid;
 };
 
+/// @brief One given tick of a chart's axis as the lowering reads it, before the range is known.
+struct ChartRawTick {
+    /// @brief Where it is: in the chart's unit on the value axis, a position on the horizontal axis.
+    math::Rational value;
+    /// @brief Its text: its `label`, or else its value as the axis shows it; empty until that is known.
+    std::optional<std::string> label;
+};
+
+/// @brief One band of a chart as the lowering reads it.
+struct ChartRawBand {
+    /// @brief Where it starts, in the chart's unit; below `to`.
+    math::Rational from;
+    /// @brief Where it ends.
+    math::Rational to;
+    /// @brief Its label; empty for none.
+    std::string label;
+    /// @brief Its colour.
+    Tone tone = Tone::Neutral;
+};
+
+/// @brief What a chart's horizontal axis holds beside its points: its given ticks and its x lines, read as positions.
+struct ChartRawXMarks {
+    /// @brief The given ticks; empty when the document gives none.
+    std::vector<ChartRawTick> ticks;
+    /// @brief The vertical reference lines; a line's `label` is its text, none for empty.
+    std::vector<ChartRawLine> lines;
+};
+
 /// @brief One point of a chart's series as the lowering reads it, before the range is known.
 struct ChartRawPoint {
     /// @brief The element's position in the series' list.
@@ -2684,7 +2713,8 @@ private:
     /// One series' points, read exactly: each value in @p unit, the chart's, which the first value fixes.
     std::vector<detail::ChartRawPoint> chartPoints(DocNode const& series, RtScope const& scope,
                                                    Bindings const* bindings, std::optional<std::string>& unit,
-                                                   detail::ChartAxisKinds& kinds);
+                                                   detail::ChartAxisKinds& kinds, ChartScale xScale,
+                                                   ChartScale yScale);
     /// A chart value as an exact magnitude in @p unit, which the first value read fixes; a value that is not a number
     /// or does not convert is reported at @p path and read as none.
     std::optional<math::Rational> chartMagnitude(Value const& value, std::string const& path,
@@ -2695,19 +2725,37 @@ private:
     /// another value, which is reported at @p path.
     std::optional<math::Rational> chartPosition(Value const& value, std::string const& path,
                                                 detail::ChartAxisKinds& kinds);
-    /// A chart's reference lines, read exactly in @p unit; a line whose value is `null` or not a number is left out.
+    /// A chart's reference lines, read exactly in @p unit; a line whose value is `null` or not a number, or on a
+    /// logarithmic @p scale not above 0, is left out.
     std::vector<detail::ChartRawLine> chartLines(DocNode const& node, RtScope const& scope, Bindings const* bindings,
-                                                 std::optional<std::string>& unit);
-    /// @p range with `yMin` and `yMax` in place of its computed ends; ends that leave it empty are reported, and
-    /// @p range is kept.
+                                                 std::optional<std::string>& unit, ChartScale scale);
+    /// A chart's given value-axis ticks, read exactly in @p unit, in document order; a tick whose value is not a
+    /// number, or on a logarithmic @p scale not above 0, is left out, and a label too long is replaced by none.
+    std::vector<detail::ChartRawTick> chartYTicks(DocNode const& node, RtScope const& scope, Bindings const* bindings,
+                                                  std::optional<std::string>& unit, ChartScale scale);
+    /// A chart's bands, read exactly in @p unit; a band with a `null` end, ends not in order, or on a logarithmic
+    /// @p scale an end not above 0, is left out.
+    std::vector<detail::ChartRawBand> chartBands(DocNode const& node, RtScope const& scope, Bindings const* bindings,
+                                                 std::optional<std::string>& unit, ChartScale scale);
+    /// A chart's given horizontal-axis ticks and x lines as positions, noting their kind in @p kinds when the series
+    /// have `x`; a value that is no position the axis takes is reported and left out.
+    detail::ChartRawXMarks chartXMarks(DocNode const& node, RtScope const& scope, Bindings const* bindings,
+                                       detail::ChartAxisKinds& kinds, ChartScale scale);
+    /// A given tick's label as text; none, with a report at @p path, when it is longer than a tick's label may be.
+    std::optional<std::string> chartTickLabel(Value const& value, std::string const& path,
+                                              FormatContext const& format);
+    /// @p range with `yMin` and `yMax` in place of its computed ends; ends that leave it empty, or on a logarithmic
+    /// @p scale are not above 0, are reported, and @p range is kept.
     ChartRange chartFixedRange(DocNode const& node, RtScope const& scope, Bindings const* bindings,
-                               std::optional<std::string>& unit, ChartRange const& range);
-    /// The drawn series: each point at its own `x` when @p positioned, else at its index, clipped to @p range. False,
-    /// with nothing drawn, when the positions' range, a bar's half slot beyond the outermost included, overflows.
+                               std::optional<std::string>& unit, ChartRange const& range, ChartScale scale);
+    /// The drawn series, the horizontal axis's range, its ticks and its x lines: each point at its own `x` when
+    /// @p positioned, else at its index, clipped to @p range. False, with nothing drawn, when the positions' range,
+    /// a bar's half slot beyond the outermost included, overflows.
     [[nodiscard]] static bool chartSeries(ChartData& data, DocNode const& node, RtScope const& scope,
                                           Bindings const* bindings,
                                           std::vector<std::vector<detail::ChartRawPoint>>& series, bool positioned,
-                                          ChartRange const& range);
+                                          ChartRange const& range, ChartScale yScale, ChartScale xScale,
+                                          detail::ChartRawXMarks& marks);
     /// A form field's control drawn by the host component its overlay names, with the built-in control as the
     /// fallback.
     Node fieldComponent(forms::FieldView const& view, DocNode const& overlay, LowerCtx const& ctx);

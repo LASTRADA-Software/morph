@@ -324,7 +324,7 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `steps` | `items` (an expression evaluating to a list of records `{label, state, detail}`; `state` is `pending`, `active`, `done` or `failed`, absent or `null` for pending, and a state of any other value draws its step pending and is reported once at `items`; `detail` is an optional field of each record, as `label` is, shown as text the same way: a number in the locale's format, a timestamp as ISO 8601, `null` or absent as nothing, so a screen formats a date it wants shown otherwise itself, with the expression language's `date` or `dateTime`; a step with no detail draws none; a client that does not know `detail` shows the step without it), `current`, `labelled` (a condition, default true: false draws only the marks and the connectors; labelled or not, each step keeps its label, its detail and its state as its accessible name, joined by `, `) | |
 | `keyValue` | `items` (a list of `{label, value, spans, tone}` records: `spans` as on `text`, shown in place of `value` by a client that knows them; `tone` (`ok`, `warn`, `err`, `info`; `neutral` or `null` for none) draws the value in the tone's colour and strong weight, and a name that is none of them is reported once and drawn as none), `fieldLayout` (`inline`, the default: each caption beside its value; `stacked`: each caption above it, as a `form`'s), `captionWidth` (the width of the caption column in units, a literal integer from 1 to 64, refused with `stacked`: absent, the column is as wide as the widest caption; a longer caption wraps on Qt Quick and is cut with an ellipsis in the terminal) | |
 | `emptyState` | `title`, `text`, `icon`, `action` | |
-| `chart` | `summary` (required: the text alternative), `series` (required, 1 to 4 parts `{points, y ⓘ, x ⓘ, xLabel ⓘ, tone ⓘ, note ⓘ, label, joined}`), `lines` (0 to 16 parts `{value, label, tone, style}`), `yMin`, `yMax`, `yPlaces` (a literal integer, 0 to 18), `yLabel`; see [Charts](#charts) | |
+| `chart` | `summary` (required: the text alternative), `series` (required, 1 to 4 parts `{points, y ⓘ, x ⓘ, xLabel ⓘ, tone ⓘ, note ⓘ, label, joined}`), `lines` (0 to 16 parts `{value, label, tone, style}`), `xLines` (0 to 16 parts `{value, label, tone, style}`), `bands` (0 to 8 parts `{from, to, label, tone}`), `xTicks` and `yTicks` (each 0 to 24 parts `{value, label}`), `xScale` and `yScale` (`linear` or `log`), `yMin`, `yMax`, `yPlaces` (a literal integer, 0 to 18), `yLabel`; see [Charts](#charts) | |
 | `splitter` | `orientation` (`horizontal`, the default, or `vertical`: a literal of any other value is refused, and a computed one that is not `horizontal` is vertical, a percent pane of it reported once and sized to content, and one that is neither name is itself reported once at its path), `sizes` (a list of integers in units, one per pane; a list of another length places each pane of a horizontal splitter by its own `sizing` and a vertical splitter's equally), `children` (a pane's `minWidth`/`maxWidth` bound it; a pane is usually `percent(n)` with a `maxWidth`; a literal `sizes` that matches the panes places them, and a pane sized `fixed` or `percent` is then reported once as not used) | |
 | `collapsible` | `title`, `gap` (as a panel's, default 2), `open`, `header`, `children`, `onToggle` | |
 | `dropZone` | `accept`, `multiple`, `children`, `onDrop` | |
@@ -388,8 +388,8 @@ renamed element would read as one removed and another added. How a copy is compa
 
 ### Charts
 
-A `chart` plots points against a numeric axis, joined or as bars, with horizontal reference lines: a control
-chart, a trend, a stability plot. It is a palette node rather than a host component, so it reaches every client and
+A `chart` plots points against a numeric axis, joined or as bars, with horizontal and vertical reference lines and
+shaded bands, on linear or logarithmic axes: a control chart, a trend, a stability plot, a particle-size curve. It is a palette node rather than a host component, so it reaches every client and
 backend, and what it plots, marks and says is the interpreter's ([`interpreter.md`](interpreter.md#charts)).
 
 - A **series** draws one point per element of `points`. `y` (required), `x`, `xLabel`, `tone` and `note` are read
@@ -406,12 +406,42 @@ backend, and what it plots, marks and says is the interpreter's ([`interpreter.m
   `style` `solid` (the default), `dashed` or `dotted`; `label` defaults to the value at `yPlaces`.
 - `yMin` and `yMax` fix the ends of the value axis; `yPlaces` is the places its labels are shown at; `yLabel` names
   its unit.
+- `xScale` and `yScale` (literal names, `linear` by default, or `log`) choose each axis's scale. `log` is base 10
+  and has no other base: a value is placed at its decimal logarithm, so each power of ten is one equal step along
+  the axis. A particle-size curve plots its sieve sizes on a `log` horizontal axis.
+- `yTicks` and `xTicks` give an axis's labelled ticks in place of the ones the chart computes: each part is a
+  `value` (required; on the value axis a number or a quantity, converted as values are; on the horizontal axis a
+  number, or a date or an instant where the points' `x` are, an index where the series have no `x`) and an
+  optional `label`, the text shown at it. A tick without a `label` shows its value. The parts may come in any
+  order; the ticks are drawn in ascending order of value.
+- A **band** (`bands`) shades the value axis from `from` to `to` (both required, numbers or quantities, converted
+  as values are) across the whole plot, in its `tone` (default `neutral`), with an optional `label`: a zone
+  between warning limits, a specification range.
+- An **x line** (`xLines`) is a vertical reference line at `value` on the horizontal axis (read as an `xTicks`
+  value is), with `tone` and `style` as a line's and an optional `label`; it has no default label.
 
 The loader refuses, each at its path: a chart without `summary` or `series`; a series without `points` or `y`; two
 or more series where one has no `label`; `x` on some series and not on others; more than 4 series or 16 lines; a
 `yPlaces` that is not a literal integer from 0 to 18; a line `style` other than the three; a series `style` other than `line` and `bars`; `joined: true` beside `style: bars`; a literal `tone` that names no
 tone; literal `yMin` above literal `yMax`. A computed value that breaks one of these is reported when it is
 evaluated.
+
+It also refuses, each at its path:
+
+- an `xScale` or `yScale` other than `linear` and `log`, so a misspelt scale is never drawn as linear;
+- more than 24 parts in `xTicks` or in `yTicks` (24 load), more than 8 `bands` (8 load), more than 16 `xLines`
+  (16 load);
+- a literal tick `label` longer than 32 characters, counted in code points (32 load);
+- two ticks of one axis whose `value`s are literal numbers of equal value;
+- a band whose literal `from` is not below its literal `to`;
+- `xScale: log` on a chart whose series have no `x`: an index starts at 0, which a logarithmic axis cannot hold;
+- a `bars` series on a chart with a `log` axis: a bar grows from 0, which a logarithmic axis cannot hold;
+- on a `log` axis, a literal number at or below 0 where that axis reads one: on the value axis `yMin`, `yMax`, a
+  series' `y`, a line's `value`, a band's `from` or `to`, a `yTicks` value; on the horizontal axis a series' `x`,
+  an `xLines` value, an `xTicks` value.
+
+A computed value that breaks a rule of this list is reported when it is evaluated, as
+[`interpreter.md`](interpreter.md#charts) says per rule.
 
 ### Trees
 

@@ -2,19 +2,23 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Points or bars against a numeric axis, with horizontal reference lines, painted on one Canvas from the ChartData the
-// C++ widget writes as `chart`. Every text arrives formatted; only positions are computed here. The axis labels (the
-// reference lines' when three or more label the axis, else the ticks) sit in a gutter at the left, the points' labels
-// in a row below the plot, and the legend below that when there are two or more series. A series is told apart by
+// Points or bars against a numeric axis, with reference lines and bands, painted on one Canvas from the ChartData the
+// C++ widget writes as `chart`. Every text arrives formatted and every position is already on the axis's scale (a
+// logarithm on a logarithmic axis); positions are only mapped linearly here. The axis labels (the reference lines'
+// when there are no ticks and three or more lines label the axis, else the ticks) sit in a gutter at the left, the
+// horizontal axis's ticks and the points' labels in a row below the plot, and the legend below that when there are
+// two or more series. The bands are painted under everything, translucent in their tone with a solid edge. A series is told apart by
 // its shape as well as its colour, a marked point by a cross no series uses, and a clipped point by an open triangle
 // at the edge it lies beyond, so nothing rests on colour alone. The bars of several series stand side by side at each
 // position, in series order, and are told apart by that place as well as by colour.
 MorphWidget {
     id: root
 
-    // {xMin, xMax, yMin, yMax, barSlot, yLabel, ticks: [{value, text}], lines: [{value, label, tone, style}],
+    // {xMin, xMax, yMin, yMax, barSlot, yLabel, ticks: [{value, text}], xTicks: [{value, text}],
+    //  lines: [{value, label, tone, style}], xLines: [{value, label, tone, style}], bands: [{from, to, label, tone}],
     //  series: [{label, joined, style, points: [{x, y, gap, clip, xLabel, tone, note}]}]}; tone -1 is none, clip 0
-    //  none, 1 below, 2 above, a line's style 0 solid, 1 dashed, 2 dotted, a series' style 0 line, 1 bars.
+    //  none, 1 below, 2 above, a line's style 0 solid, 1 dashed, 2 dotted, a series' style 0 line, 1 bars. `xTicks`,
+    //  `xLines` and `bands` may be absent, which draws none.
     property var chart: ({})
     property string summary: ""
 
@@ -110,13 +114,16 @@ MorphWidget {
             ctx.font = Math.round(Theme.bodyPixels) + "px \"" + font.family + "\", sans-serif"
             ctx.textBaseline = "middle"
 
-            const byLines = data.lines.length >= 3
+            const xTicks = data.xTicks || []
+            const xLines = data.xLines || []
+            const bands = data.bands || []
+            const byLines = data.ticks.length === 0 && data.lines.length >= 3
             const axisTexts = byLines ? data.lines.map(line => line.label) : data.ticks.map(tick => tick.text)
             let gutter = 0
             for (const text of axisTexts)
                 gutter = Math.max(gutter, ctx.measureText(text).width)
             gutter = gutter > 0 ? gutter + unitW : unitW / 2
-            let hasXLabels = false
+            let hasXLabels = xTicks.length > 0
             for (const series of data.series)
                 for (const point of series.points)
                     hasXLabels = hasXLabels || point.xLabel !== ""
@@ -146,6 +153,31 @@ MorphWidget {
                 ctx.fillStyle = root.scheme.muted
                 for (const tick of data.ticks)
                     ctx.fillText(tick.text, left - unitW / 2, py(tick.value))
+            }
+
+            // The bands, under everything: a translucent fill in the tone's colour, a 1 px edge at each end, and the
+            // label inside the band at the plot's left.
+            for (const band of bands) {
+                const upper = py(band.to)
+                const lower = py(band.from)
+                const colour = root.toneOf(band.tone)
+                ctx.globalAlpha = 0.15
+                ctx.fillStyle = colour
+                ctx.fillRect(left, upper, right - left, lower - upper)
+                ctx.globalAlpha = 1
+                ctx.strokeStyle = colour
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                ctx.moveTo(left, crisp(upper))
+                ctx.lineTo(right, crisp(upper))
+                ctx.moveTo(left, crisp(lower))
+                ctx.lineTo(right, crisp(lower))
+                ctx.stroke()
+                if (band.label !== "") {
+                    ctx.fillStyle = colour
+                    ctx.textAlign = "left"
+                    ctx.fillText(band.label, left + unitW / 2, upper + unitH / 2)
+                }
             }
 
             // The bars, tallest first: of two bars sharing room the one whose tip is
@@ -198,6 +230,23 @@ MorphWidget {
                 } else {
                     ctx.textAlign = "right"
                     ctx.fillText(line.label, right, y - unitH / 2)
+                }
+            }
+            // The vertical lines, each from the plot's top to its bottom, its label beside it at the top: after it, or
+            // before it near the right edge.
+            for (const line of xLines) {
+                const x = crisp(px(line.value))
+                ctx.strokeStyle = root.toneOf(line.tone)
+                ctx.setLineDash(line.style === 1 ? [4, 3] : line.style === 2 ? [2, 3] : [])
+                ctx.beginPath()
+                ctx.moveTo(x, top)
+                ctx.lineTo(x, bottom)
+                ctx.stroke()
+                if (line.label !== "") {
+                    ctx.fillStyle = root.toneOf(line.tone)
+                    const flip = x + unitW / 2 + ctx.measureText(line.label).width > right
+                    ctx.textAlign = flip ? "right" : "left"
+                    ctx.fillText(line.label, flip ? x - unitW / 2 : x + unitW / 2, top + unitH / 2)
                 }
             }
             ctx.setLineDash([])
@@ -267,12 +316,18 @@ MorphWidget {
                 }
             }
 
-            // The points' labels below the plot, left to right; one that would overlap the last drawn is skipped, and
-            // the newest is always drawn.
+            // The horizontal axis's ticks and the points' labels below the plot, left to right; one that would overlap
+            // the last drawn is skipped, and the rightmost is always drawn.
             if (hasXLabels) {
                 ctx.fillStyle = root.scheme.muted
                 ctx.textAlign = "center"
                 const labels = []
+                for (const tick of xTicks)
+                    labels.push({
+                        x: px(tick.value),
+                        text: tick.text,
+                        half: ctx.measureText(tick.text).width / 2 + unitW / 2
+                    })
                 for (const series of data.series)
                     for (const point of series.points)
                         if (point.xLabel !== "")

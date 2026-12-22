@@ -2345,8 +2345,27 @@ struct ChartTick {
     bool operator==(ChartTick const&) const = default;
 };
 
+/// @brief A band of a chart: the value axis shaded between two values, such as the zone between warning limits.
+struct ChartBand {
+    /// @brief Where the band starts on the value axis, below `to`.
+    double from = 0.0;
+    /// @brief Where it ends.
+    double to = 0.0;
+    /// @brief Its label, drawn inside it; empty for none.
+    std::string label;
+    /// @brief Its colour, made translucent.
+    Tone tone = Tone::Neutral;
+
+    /// @brief Memberwise equality.
+    /// @return Whether every member matches.
+    bool operator==(ChartBand const&) const = default;
+};
+
 /// @brief Everything a chart draws, computed from exact values by the lowering: positions as doubles, and every
 ///        text already formatted.
+///
+/// A position on a logarithmic axis is the decimal logarithm of its value, so a backend maps every position
+/// linearly and never applies a scale.
 ///
 /// One value rather than a setter per part: the range depends on every point and line, so the parts change
 /// together, and one equality check keeps an unchanged chart from drawing again.
@@ -2364,10 +2383,16 @@ struct ChartData {
     double barSlot = 0.0;
     /// @brief The value axis's unit or name, drawn above its labels; empty for none.
     std::string yLabel;
-    /// @brief The value axis's ticks; empty when three or more reference lines label the axis.
+    /// @brief The value axis's ticks, ascending; empty when three or more reference lines label the axis.
     std::vector<ChartTick> yTicks;
-    /// @brief The reference lines.
+    /// @brief The horizontal axis's ticks, ascending; when there are any, no point has an `xLabel`.
+    std::vector<ChartTick> xTicks;
+    /// @brief The horizontal reference lines.
     std::vector<ChartLine> lines;
+    /// @brief The vertical reference lines, each at a position on the horizontal axis.
+    std::vector<ChartLine> xLines;
+    /// @brief The bands, drawn under everything else.
+    std::vector<ChartBand> bands;
     /// @brief The series, in drawing order.
     std::vector<ChartSeries> series;
     /// @brief The text alternative: what a reader must know from the chart.
@@ -2378,8 +2403,8 @@ struct ChartData {
     bool operator==(ChartData const&) const = default;
 };
 
-/// @brief Points, joined or as bars, against a numeric axis, with horizontal reference lines. Takes no focus and
-///        calls no handler.
+/// @brief Points, joined or as bars, against linear or logarithmic axes, with reference lines and bands. Takes no
+///        focus and calls no handler.
 struct Chart {
     /// @brief What the chart draws.
     Prop<ChartData> data;

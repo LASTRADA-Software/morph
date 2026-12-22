@@ -233,13 +233,19 @@ throws is logged and goes no further. Only the user's own actions fire: Qt Quick
   links: Qt Graphs and Qt Charts are separate modules (a package for every build and the WASM client), and
   `QtQuick.Shapes` is a QML module to deploy, and a chart of a few hundred points paints in well under a frame.
   `ChartImpl` writes the `ChartData` as one `chart` map of numbers and strings (a tone or clip as its index, `-1`
-  for no tone, a gap as `gap`) and the `summary` text; the item repaints when either, its size or its scheme
-  changes. The labels are painted too, in `Theme.bodyFont`: the axis labels (the lines' when three or more label the
-  axis, else the ticks') right-aligned in a left gutter as wide as the widest, `yLabel` above them; with ticks, each
-  line's label at its right end, above the line; the `xLabel`s in one row below the plot, each skipped when it would
-  overlap the last one drawn, the newest always drawn; the legend below that for two or more series, each series'
-  shape beside its label, a `Bars` series' a bar-shaped swatch (a unit wide, 0.8 of a unit tall), a shape no marker has. It draws, in order: the bars of every `Bars` series; the lines (1 px on a pixel row's centre, so a line is one row of
-  device pixels at any ratio; dashes 4 on 3 off, dots 2 on 3 off, in the tone's colour, `muted` for neutral); each
+  for no tone, a gap as `gap`; `ticks`, `xTicks`, `lines`, `xLines` and `bands` as lists of maps) and the `summary`
+  text; the item draws none of `xTicks`, `xLines` and `bands` when the map lacks the key; the item repaints when either, its size or its scheme
+  changes. The labels are painted too, in `Theme.bodyFont`: the axis labels (the lines' when there are no ticks and three or
+  more lines label the axis, else the ticks') right-aligned in a left gutter as wide as the widest, `yLabel` above them; with ticks, each
+  line's label at its right end, above the line; the horizontal axis's ticks and the `xLabel`s in one row below the plot, each
+  centred on its position, skipped when it would overlap the last one drawn, the rightmost always drawn; the legend below that for two or more series, each series'
+  shape beside its label, a `Bars` series' a bar-shaped swatch (a unit wide, 0.8 of a unit tall), a shape no marker has. It draws, in order: the bands (a fill
+  across the plot in the tone's colour at 15 % opacity, so what lies under it shows, a 1 px edge in the
+  full colour at each end, and the label inside the band at the plot's left, half a unit below its upper edge); the
+  bars of every `Bars` series; the lines (1 px on a pixel row's centre, so a line is one row of
+  device pixels at any ratio; dashes 4 on 3 off, dots 2 on 3 off, in the tone's colour, `muted` for neutral); the
+  x lines, stroked as the lines, each a 1 px column from the plot's top to its bottom with its label at the top,
+  after the line or before it near the right edge; each
   `Line` series as a 1.5 px polyline in `scheme.chart1` to `chart4`, broken at gaps, when joined; its points, 5 px across,
   as a circle, square, triangle or diamond in token order; then over every series the clipped points (an open
   triangle at the edge, pointing out of the plot) and the marked points (a cross 10 px across, 2 px stroke, in the

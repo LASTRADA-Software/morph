@@ -6,6 +6,10 @@
 #include <QAccessible>
 #include <QColor>
 #include <QImage>
+#include <QList>
+#include <QMap>
+#include <QString>
+#include <QVariant>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
@@ -194,4 +198,92 @@ TEST_CASE("qt_quick chart: a Chart to assistive technology, its summary read onc
         CHECK(node->text(QAccessible::Description) == QStringLiteral("Three runs, the last one high"));
     }
     QAccessible::setActive(was);
+}
+
+namespace {
+
+// A chart map as `ChartImpl` writes it, over 0 to 10 on both axes, with no series, ticks or lines, and @p extra keys.
+QVariantMap emptyChart(QVariantMap extra) {
+    QVariantMap chart{{QStringLiteral("xMin"), 0.0},
+                      {QStringLiteral("xMax"), 10.0},
+                      {QStringLiteral("yMin"), 0.0},
+                      {QStringLiteral("yMax"), 10.0},
+                      {QStringLiteral("barSlot"), 0.0},
+                      {QStringLiteral("yLabel"), QString{}},
+                      {QStringLiteral("ticks"), QVariantList{}},
+                      {QStringLiteral("lines"), QVariantList{}},
+                      {QStringLiteral("series"), QVariantList{}}};
+    chart.insert(extra);
+    return chart;
+}
+
+}  // namespace
+
+// Mutation: skip the bands in MorphChart.qml (no row then holds the error colour), or fill them opaque (the pixel
+// between the edges is then the error colour itself).
+TEST_CASE("qt_quick chart: a band is a translucent fill in its tone between two solid edges", "[qt_quick][chart]") {
+    Scene scene;
+    scene.window().resize(400, 200);
+    auto chart = scene.backend().createChart(nullptr);
+    Scene::itemOf(*chart).setProperty(
+        "chart", emptyChart({{QStringLiteral("bands"),
+                              QVariantList{QVariantMap{{QStringLiteral("from"), 2.0},
+                                                       {QStringLiteral("to"), 6.0},
+                                                       {QStringLiteral("label"), QString{}},
+                                                       {QStringLiteral("tone"), static_cast<int>(ui::Tone::Err)}}}}}));
+    scene.settle();
+    QImage const image = scene.window().grabWindow();
+    std::vector<int> const rows = errPerRow(image);
+    std::vector<int> edges;
+    for (std::size_t row = 0; row < rows.size(); ++row) {
+        if (rows.at(row) > image.width() / 2) {
+            edges.push_back(static_cast<int>(row));
+        }
+    }
+    REQUIRE(edges.size() >= 2);
+    int const upper = edges.front();
+    int const lower = edges.back();
+    // The edges are 4 of the axis's 10 units apart: more than a quarter of the chart's height.
+    double const scale = static_cast<double>(image.width()) / scene.window().width();
+    CHECK(lower - upper > 0.25 * Scene::itemOf(*chart).height() * scale);
+    // Between them the surface shows through, tinted red; above them it is not tinted.
+    QColor const inside = image.pixelColor(image.width() / 2, (upper + lower) / 2);
+    QColor const outside = image.pixelColor(image.width() / 2, upper / 2);
+    CHECK_FALSE(isErr(inside));
+    CHECK(inside.red() - inside.green() > 10);
+    CHECK(std::abs(outside.red() - outside.green()) <= 4);
+}
+
+// Mutation: skip the x lines in MorphChart.qml (no column then holds the error colour).
+TEST_CASE("qt_quick chart: an x line is a column in its tone from the plot's top to its bottom", "[qt_quick][chart]") {
+    Scene scene;
+    scene.window().resize(400, 200);
+    auto chart = scene.backend().createChart(nullptr);
+    Scene::itemOf(*chart).setProperty(
+        "chart", emptyChart({{QStringLiteral("xLines"),
+                              QVariantList{QVariantMap{{QStringLiteral("value"), 5.0},
+                                                       {QStringLiteral("label"), QString{}},
+                                                       {QStringLiteral("tone"), static_cast<int>(ui::Tone::Err)},
+                                                       {QStringLiteral("style"), 0}}}}}));
+    scene.settle();
+    QImage const image = scene.window().grabWindow();
+    int tallest = 0;
+    int at = -1;
+    for (int x = 0; x < image.width(); ++x) {
+        int count = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            count += isErr(image.pixelColor(x, y)) ? 1 : 0;
+        }
+        if (count > tallest) {
+            tallest = count;
+            at = x;
+        }
+    }
+    // Most of the chart's height, and at 5 of 0 to 10: about the middle of the plot, which fills the window's width
+    // but for a small gutter. The image is in device pixels, the item in logical ones.
+    QQuickItem const& item = Scene::itemOf(*chart);
+    double const scale = static_cast<double>(image.width()) / scene.window().width();
+    CHECK(tallest > 0.5 * item.height() * scale);
+    CHECK(at > image.width() / 3);
+    CHECK(at < 2 * image.width() / 3);
 }

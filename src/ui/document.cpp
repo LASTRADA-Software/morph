@@ -18,6 +18,7 @@
 #include <morph/table/bands.hpp>
 #include <morph/table/filter.hpp>
 #include <morph/table/query.hpp>
+#include <morph/ui/chart_scale.hpp>
 #include <morph/ui/control_shape.hpp>
 #include <morph/ui/date_pattern.hpp>
 #include <morph/ui/detail/chord.hpp>
@@ -536,13 +537,19 @@ constexpr std::array<KeySpec, 3> kKeyValueKeys = {
 constexpr std::array<KeySpec, 4> kEmptyStateKeys = {
     {{"title", Shape::Expr}, {"text", Shape::Expr}, {"icon", Shape::Expr}, {"action", Shape::Part, "action"}}};
 /// @brief The keys of `chart`.
-constexpr std::array<KeySpec, 7> kChartKeys = {{{"summary", Shape::Expr, {}, kRequired},
-                                                {"series", Shape::Parts, "series", kRequired},
-                                                {"lines", Shape::Parts, "line"},
-                                                {"yMin", Shape::Expr},
-                                                {"yMax", Shape::Expr},
-                                                {"yPlaces", Shape::Expr},
-                                                {"yLabel", Shape::Expr}}};
+constexpr std::array<KeySpec, 13> kChartKeys = {{{"summary", Shape::Expr, {}, kRequired},
+                                                 {"series", Shape::Parts, "series", kRequired},
+                                                 {"lines", Shape::Parts, "line"},
+                                                 {"xLines", Shape::Parts, "line"},
+                                                 {"bands", Shape::Parts, "chartBand"},
+                                                 {"xTicks", Shape::Parts, "chartTick"},
+                                                 {"yTicks", Shape::Parts, "chartTick"},
+                                                 {"xScale", Shape::Text},
+                                                 {"yScale", Shape::Text},
+                                                 {"yMin", Shape::Expr},
+                                                 {"yMax", Shape::Expr},
+                                                 {"yPlaces", Shape::Expr},
+                                                 {"yLabel", Shape::Expr}}};
 /// @brief The keys of a chart's `series` part. The keys read per point are evaluated in the part's row scope, with
 ///        `row` the point's element.
 constexpr std::array<KeySpec, 9> kSeriesKeys = {{{"points", Shape::Expr, {}, kRequired},
@@ -557,6 +564,13 @@ constexpr std::array<KeySpec, 9> kSeriesKeys = {{{"points", Shape::Expr, {}, kRe
 /// @brief The keys of a chart's reference `line` part.
 constexpr std::array<KeySpec, 4> kLineKeys = {
     {{"value", Shape::Expr, {}, kRequired}, {"label", Shape::Expr}, {"tone", Shape::Expr}, {"style", Shape::Text}}};
+/// @brief The keys of a chart's `chartBand` part, one of its `bands`.
+constexpr std::array<KeySpec, 4> kChartBandKeys = {{{"from", Shape::Expr, {}, kRequired},
+                                                    {"to", Shape::Expr, {}, kRequired},
+                                                    {"label", Shape::Expr},
+                                                    {"tone", Shape::Expr}}};
+/// @brief The keys of a chart's `chartTick` part, one of its `xTicks` or `yTicks`.
+constexpr std::array<KeySpec, 2> kChartTickKeys = {{{"value", Shape::Expr, {}, kRequired}, {"label", Shape::Expr}}};
 /// @brief The keys of `splitter`.
 constexpr std::array<KeySpec, 3> kSplitterKeys = {
     {{"orientation", Shape::Expr}, {"sizes", Shape::Expr}, {"children", Shape::Nodes}}};
@@ -712,6 +726,8 @@ constexpr auto kKinds = std::to_array<KindSpec>({
     {"fields", {}, kPart},
     {"series", kSeriesKeys, kPart | kRowScope},
     {"line", kLineKeys, kPart},
+    {"chartBand", kChartBandKeys, kPart},
+    {"chartTick", kChartTickKeys, kPart},
 });
 // NOLINTEND(modernize-use-designated-initializers,readability-trailing-comma)
 
@@ -3506,13 +3522,12 @@ private:
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one check per chart key, in the order the keys are read.
     static void checkChart(DocNode const& node) {
         static constexpr std::size_t kMaxSeries = 4;
-        static constexpr std::size_t kMaxLines = 16;
         std::span<DocNodePtr const> const series = node.partList("series");
         std::string const seriesPath = pointerAppend(node.path, "series");
         if (series.empty() || series.size() > kMaxSeries) {
             refuse(seriesPath, "a chart draws 1 to 4 series");
         }
-        if (node.partList("lines").size() > kMaxLines) {
+        if (node.partList("lines").size() > kChartMaxLines) {
             refuse(pointerAppend(node.path, "lines"), "a chart draws at most 16 reference lines");
         }
         bool const positioned = series.front()->prop("x") != nullptr;
@@ -3553,6 +3568,118 @@ private:
             std::optional<Number> const highNumber = numeric(high->literal);
             if (lowNumber && highNumber && highNumber->value < lowNumber->value) {
                 refuse(low->path, "`yMin` is above `yMax`");
+            }
+        }
+        checkChartAxes(node);
+    }
+
+    // A literal number of a chart's that is not above 0, which a logarithmic axis cannot hold.
+    static bool notAboveZero(ExprPtr const& expr) {
+        if (!expr || expr->kind != ExprKind::Literal) {
+            return false;
+        }
+        std::optional<Number> const number = numeric(expr->literal);
+        return number && number->value.numerator <= 0;
+    }
+
+    // A chart's scales, given ticks, bands and x lines.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one check per key, in the order the keys are read.
+    static void checkChartAxes(DocNode const& node) {
+        std::string const logRefusal = "a logarithmic axis holds values above 0";
+        bool logX = false;
+        bool logY = false;
+        for (auto const& [key, onLog] : {std::pair{"xScale", &logX}, std::pair{"yScale", &logY}}) {
+            std::string_view const scale = node.name(key);
+            if (!scale.empty() && scale != "linear" && scale != "log") {
+                refuse(pointerAppend(node.path, key), std::string{"`"} + key + "` is `linear` or `log`");
+            }
+            *onLog = scale == "log";
+        }
+        std::span<DocNodePtr const> const series = node.partList("series");
+        if (logX && !series.empty() && series.front()->prop("x") == nullptr) {
+            refuse(pointerAppend(node.path, "xScale"), "a logarithmic horizontal axis places points by `x`");
+        }
+        for (DocNodePtr const& part : series) {
+            if ((logX || logY) && part->name("style") == "bars") {
+                refuse(pointerAppend(part->path, "style"),
+                       "a `bars` series grows from 0, which a logarithmic axis does not hold");
+            }
+            for (auto const& [key, onLog] : {std::pair{"x", logX}, std::pair{"y", logY}}) {
+                if (ExprPtr const value = part->prop(key); onLog && notAboveZero(value)) {
+                    refuse(value->path, logRefusal);
+                }
+            }
+        }
+        for (auto const& [key, onLog] : {std::pair{"lines", logY}, std::pair{"xLines", logX}}) {
+            std::span<DocNodePtr const> const lines = node.partList(key);
+            bool const vertical = std::string_view{key} == "xLines";
+            if (vertical && lines.size() > kChartMaxLines) {
+                refuse(pointerAppend(node.path, key), "a chart draws at most 16 x lines");
+            }
+            for (DocNodePtr const& line : lines) {
+                if (onLog && notAboveZero(line->prop("value"))) {
+                    refuse(line->prop("value")->path, logRefusal);
+                }
+                if (vertical) {
+                    checkChartTone(*line);
+                    std::string_view const style = line->name("style");
+                    if (!style.empty() && style != "solid" && style != "dashed" && style != "dotted") {
+                        refuse(pointerAppend(line->path, "style"), "`style` is `solid`, `dashed` or `dotted`");
+                    }
+                }
+            }
+        }
+        for (char const* const key : {"yMin", "yMax"}) {
+            if (ExprPtr const end = node.prop(key); logY && notAboveZero(end)) {
+                refuse(end->path, logRefusal);
+            }
+        }
+        std::span<DocNodePtr const> const bands = node.partList("bands");
+        if (bands.size() > kChartMaxBands) {
+            refuse(pointerAppend(node.path, "bands"), "a chart draws at most 8 bands");
+        }
+        for (DocNodePtr const& band : bands) {
+            checkChartTone(*band);
+            ExprPtr const from = band->prop("from");
+            ExprPtr const to = band->prop("to");
+            for (ExprPtr const& end : {from, to}) {
+                if (logY && notAboveZero(end)) {
+                    refuse(end->path, logRefusal);
+                }
+            }
+            if (from->kind == ExprKind::Literal && to->kind == ExprKind::Literal) {
+                std::optional<Number> const low = numeric(from->literal);
+                std::optional<Number> const high = numeric(to->literal);
+                if (low && high && !(low->value < high->value)) {
+                    refuse(from->path, "a band's `from` is below its `to`");
+                }
+            }
+        }
+        for (auto const& [key, onLog] : {std::pair{"xTicks", logX}, std::pair{"yTicks", logY}}) {
+            std::span<DocNodePtr const> const ticks = node.partList(key);
+            if (ticks.size() > kChartMaxTicks) {
+                refuse(pointerAppend(node.path, key), std::string{"`"} + key + "` lists at most 24 ticks");
+            }
+            std::vector<math::Rational> seen;
+            for (DocNodePtr const& tick : ticks) {
+                ExprPtr const value = tick->prop("value");
+                if (onLog && notAboveZero(value)) {
+                    refuse(value->path, logRefusal);
+                }
+                if (ExprPtr const label = tick->prop("label"); label && label->kind == ExprKind::Literal) {
+                    std::string const* const text = label->literal.asString();
+                    if (text != nullptr && chartCodePoints(*text) > kChartMaxTickLabel) {
+                        refuse(label->path, "a tick's label is at most 32 characters");
+                    }
+                }
+                std::optional<Number> const number =
+                    value->kind == ExprKind::Literal ? numeric(value->literal) : std::nullopt;
+                if (number && std::ranges::find(seen, number->value) != seen.end()) {
+                    refuse(value->path, std::string{"`"} + key + "` lists each value once");
+                }
+                if (number) {
+                    seen.push_back(number->value);
+                }
             }
         }
     }

@@ -981,6 +981,29 @@ void ChartImpl::paintLines(::core::tui::Canvas& canvas, Plot const& plot, bool b
             canvas.putString(plot.rowOf(_data, tick.value), plot.left - 1 - displayWidth(text), text, theme.textMuted);
         }
     }
+    for (ui::ChartLine const& line : _data.xLines) {
+        std::string_view glyph = "│";
+        if (line.style == ui::ChartLineStyle::Dashed) {
+            glyph = "╎";
+        } else if (line.style == ui::ChartLineStyle::Dotted) {
+            glyph = "┆";
+        }
+        auto const& style = lineStyle(theme, line.tone);
+        int const column = plot.columnOf(_data, line.value);
+        for (int row = plot.top; row < plot.top + plot.rows; ++row) {
+            if (!bars.cells.contains({row, column})) {
+                canvas.put(row, column, glyph, style);
+            }
+        }
+        // The label on the plot's top row, after the line, or before it where the plot's right edge leaves no room.
+        int const width = displayWidth(line.label);
+        int const end = plot.left + plot.columns;
+        if (width > 0 && column + 1 + width <= end) {
+            canvas.putString(plot.top, column + 1, line.label, style);
+        } else if (width > 0 && column - width >= plot.left) {
+            canvas.putString(plot.top, column - width, line.label, style);
+        }
+    }
     for (std::size_t row = 0; row < rows.size(); ++row) {
         ui::ChartLine const* const line = rows.at(row);
         if (line == nullptr) {
@@ -1004,6 +1027,24 @@ void ChartImpl::paintLines(::core::tui::Canvas& canvas, Plot const& plot, bool b
         } else {
             int const width = std::min(displayWidth(line->label), plot.columns);
             canvas.putString(static_cast<int>(row), plot.left + plot.columns - width, line->label, style);
+        }
+    }
+}
+
+// Each band's rows shaded `░` in its tone's style under everything else, and its label at the left of its top row.
+void ChartImpl::paintBands(::core::tui::Canvas& canvas, Plot const& plot) const {
+    auto const& theme = canvas.theme();
+    for (ui::ChartBand const& band : _data.bands) {
+        auto const& style = lineStyle(theme, band.tone);
+        int const top = plot.rowOf(_data, band.to);
+        int const bottom = plot.rowOf(_data, band.from);
+        for (int row = top; row <= bottom; ++row) {
+            for (int column = plot.left; column < plot.left + plot.columns; ++column) {
+                canvas.put(row, column, "░", style);
+            }
+        }
+        if (!band.label.empty()) {
+            canvas.putString(top, plot.left, fitted(band.label, plot.columns), style);
         }
     }
 }
@@ -1078,6 +1119,9 @@ void ChartImpl::paintBelow(::core::tui::Canvas& canvas, Plot const& plot) const 
     auto const& theme = canvas.theme();
     int row = plot.top + plot.rows;
     std::vector<std::pair<int, std::string const*>> labels;
+    for (ui::ChartTick const& tick : _data.xTicks) {
+        labels.emplace_back(plot.columnOf(_data, tick.value), &tick.text);
+    }
     for (ui::ChartSeries const& series : _data.series) {
         for (ui::ChartPoint const& point : series.points) {
             if (!point.xLabel.empty()) {
@@ -1122,7 +1166,7 @@ void ChartImpl::paint(::core::tui::Canvas& canvas) {
         paintSummary(canvas);
         return;
     }
-    bool const byLines = _data.lines.size() >= 3;
+    bool const byLines = _data.yTicks.empty() && _data.lines.size() >= 3;
     int gutter = 0;
     if (byLines) {
         for (ui::ChartLine const& line : _data.lines) {
@@ -1133,9 +1177,11 @@ void ChartImpl::paint(::core::tui::Canvas& canvas) {
             gutter = std::max(gutter, displayWidth(tick.text));
         }
     }
-    bool const hasLabels = std::ranges::any_of(_data.series, [](ui::ChartSeries const& series) {
-        return std::ranges::any_of(series.points, [](ui::ChartPoint const& point) { return !point.xLabel.empty(); });
-    });
+    bool const hasLabels =
+        !_data.xTicks.empty() || std::ranges::any_of(_data.series, [](ui::ChartSeries const& series) {
+            return std::ranges::any_of(series.points,
+                                       [](ui::ChartPoint const& point) { return !point.xLabel.empty(); });
+        });
     Plot plot;
     plot.top = _data.yLabel.empty() ? 0 : 1;
     plot.left = std::min(gutter, kChartGutterLimit) + 1;
@@ -1148,6 +1194,7 @@ void ChartImpl::paint(::core::tui::Canvas& canvas) {
     if (!_data.yLabel.empty()) {
         canvas.putString(0, 0, _data.yLabel, canvas.theme().textMuted);
     }
+    paintBands(canvas, plot);
     BarLayout const bars = barLayout(canvas.theme(), plot);
     for (auto const& [position, cell] : bars.cells) {
         canvas.put(position.first, position.second, cell.glyph, cell.style);

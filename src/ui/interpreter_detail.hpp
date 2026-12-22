@@ -61,6 +61,11 @@
 
 namespace morph::ui::detail {
 
+/// What a chart reports for a value its logarithmic axis cannot hold: one at or below 0, or a date.
+inline constexpr std::string_view kChartLogRefusal = "a logarithmic axis holds numbers above 0; this one is left out";
+/// What a chart reports for a given tick whose value an earlier tick of its axis already has.
+inline constexpr std::string_view kChartTickTwice = "a chart's ticks list each value once; this one is left out";
+
 /// One row a copy writes: its view index, and its cells' texts by the columns copied, none for an unloaded cell.
 struct CopyRow {
     std::int64_t viewRow = 0;

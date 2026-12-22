@@ -222,3 +222,49 @@ TEST_CASE("tui chart: where two bars share a column the shorter one is in front"
     CHECK(rows.at(6) == std::string(8, ' ') + "█");
     CHECK(rows.at(7) == std::string(7, ' ') + "▄█▄");
 }
+
+namespace {
+
+// Over 0 to 10 on both axes: ticks at 0 and 10, three lines, a warn band from 6 to 8, an err x line at 5, ticks at 2
+// and 8 below, and one point at (2, 2).
+ui::ChartData annotated() {
+    ui::ChartData data;
+    data.xMin = 0.0;
+    data.xMax = 10.0;
+    data.yMin = 0.0;
+    data.yMax = 10.0;
+    data.yTicks = {{.value = 0.0, .text = "0"}, {.value = 10.0, .text = "10"}};
+    data.xTicks = {{.value = 2.0, .text = "2"}, {.value = 8.0, .text = "8"}};
+    data.lines = {{.value = 1.0, .label = "a"}, {.value = 3.0, .label = "b"}, {.value = 9.0, .label = "c"}};
+    data.bands = {{.from = 6.0, .to = 8.0, .label = "zone", .tone = ui::Tone::Warn}};
+    data.xLines = {{.value = 5.0, .label = "cut", .tone = ui::Tone::Err, .style = ui::ChartLineStyle::Solid}};
+    data.series = {{.label = {}, .joined = false, .points = {{.x = 2.0, .y = 2.0}}}};
+    data.summary = "Annotated";
+    return data;
+}
+
+}  // namespace
+
+// Mutation: skip `paintBands` (no row holds `░`), skip the x lines (no column holds `│`), leave the x ticks out of
+// the label row, or label the axis by three lines although it has ticks (the gutter then holds a, b and c).
+TEST_CASE("tui chart: a band in shade under the lines, an x line as a column, and the given ticks below",
+          "[tui][chart]") {
+    Harness harness{30, 10};
+    auto const chart = harness.make<ChartImpl>(nullptr);
+    chart->setData(annotated());
+    // The gutter holds the ticks, as the chart has them, and each line's label is at its row's right end. The band
+    // covers rows 2 and 3 (8 and 6), the x line column 16 (5), crossed by the horizontal lines, which keep their
+    // glyph; the point sits on line b's row.
+    auto const repeat = [](std::string_view glyph, int count) {
+        std::string out;
+        for (int index = 0; index < count; ++index) {
+            out += glyph;
+        }
+        return out;
+    };
+    CHECK(harness.draw() == Rows{"10              │cut", "   " + repeat("─", 26) + "c",
+                                 "   zone" + repeat("░", 9) + "│" + repeat("░", 13),
+                                 "   " + repeat("░", 13) + "│" + repeat("░", 13), "                │",
+                                 "                │", "   " + repeat("─", 5) + "●" + repeat("─", 20) + "b",
+                                 "   " + repeat("─", 26) + "a", " 0              │", "        2               8"});
+}
