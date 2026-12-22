@@ -70,6 +70,8 @@ qt_add_qml_module(morph_qt_quick_qml
         qml/MorphFooter.qml
         qml/MorphSlot.qml
         qml/MorphTabs.qml
+        qml/MorphOverlay.qml
+        qml/MorphOverlayBody.qml
         qml/MorphDialog.qml
         qml/MorphDrawer.qml
         qml/MorphShadow.qml
