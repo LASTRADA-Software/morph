@@ -92,9 +92,11 @@ morph::forms::FieldKind nextKind(morph::forms::FieldKind kind) {
         case Object:
             return ObjectArray;
         case ObjectArray:
-            return ObjectArray;
+        default:
+            // `default:` only for -Wswitch-default; every kind is listed, so -Wswitch-enum still names this switch
+            // when one is added.
+            return kind;
     }
-    return kind;
 }
 
 }  // namespace
