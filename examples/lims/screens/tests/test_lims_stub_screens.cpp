@@ -46,7 +46,7 @@ TEST_CASE("lims stub screens: every one mounts at the expanded width without a p
 }
 
 // Mutation: drop the `sidebar` surface from the theme index (the rail marks its current entry in the accent again), or
-// leave `list.selection` out of its file.
+// leave `list.selection` out of its file, or set a control border of `#C3C9D2` on a white control.
 TEST_CASE("lims theme: the sidebar surface fills the current entry and the base keeps the accent bar",
           "[lims-screens][stub]") {
     auto const built = lims::screens::bundle();
@@ -74,9 +74,13 @@ TEST_CASE("lims theme: the sidebar surface fills the current entry and the base 
         return found == tokens.end() ? nullptr : &found->second;
     };
     CHECK_FALSE(morph::ui::checkTheme(*index, files).has_value());
-    for (std::string const& problem : morph::ui::themeProblems(*index, files)) {
-        CHECK_FALSE(problem.contains("sidebar"));
+    // Every layer, the base and each surface, meets the theme's contrast rules: a Qt Quick frontend reports each
+    // shortfall as a problem when it loads the theme.
+    auto const problems = morph::ui::themeProblems(*index, files);
+    for (std::string const& problem : problems) {
+        UNSCOPED_INFO(problem);
     }
+    CHECK(problems.empty());
     auto const base = morph::ui::resolveTheme(*index, files, {}, {}, {});
     auto const sidebar = morph::ui::resolveTheme(*index, files, {}, {}, "sidebar");
     REQUIRE((base.has_value() && sidebar.has_value()));
