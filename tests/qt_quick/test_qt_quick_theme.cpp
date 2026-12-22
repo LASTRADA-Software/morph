@@ -1867,9 +1867,9 @@ TEST_CASE("qt_quick theme: a button on a dashed surface is outlined in dashes, n
     CHECK(buttonBackground(*dashed).property("border").value<QObject*>()->property("width").toReal() == 0.0);
     CHECK(outline->width() == buttonBackground(*dashed).width());
     CHECK(outline->height() == buttonBackground(*dashed).height());
+    // A solid button has no dashed outline: it is not made, or is hidden.
     auto const* const none = buttonBackground(*solid).findChild<QQuickItem*>(QStringLiteral("dashedOutline"));
-    REQUIRE(none != nullptr);
-    CHECK_FALSE(none->isVisible());
+    CHECK((none == nullptr || !none->isVisible()));
     CHECK(buttonBackground(*solid).property("border").value<QObject*>()->property("width").toReal() == 1.0);
 
     // The stroke has gaps along the top edge, at the window's device resolution.

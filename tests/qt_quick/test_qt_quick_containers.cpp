@@ -3952,8 +3952,9 @@ ui::Node aboutPanel(bool withTexts) {
 }  // namespace
 
 // Mutation: declare MorphField's caption, mark, hint, messages and description as items of every field (a plain text
-// then holds six), or MorphStack's selection bar and dividers as items of every stack (a plain column holds four).
-TEST_CASE("qt_quick containers: a plain text and a plain column carry no item for a part they do not show",
+// then holds six), MorphStack's selection bar and dividers as items of every stack (a plain column holds four), or
+// MorphButtonBackground's dashed outline as an item of every button.
+TEST_CASE("qt_quick containers: a plain text, column and button carry no item for a part they do not show",
           "[qt_quick][items]") {
     Scene scene;
     auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
@@ -3970,6 +3971,11 @@ TEST_CASE("qt_quick containers: a plain text and a plain column carry no item fo
     QQuickItem const& columnItem = Scene::itemOf(*column);
     CHECK(columnItem.findChild<QQuickItem*>(QStringLiteral("selectionBar")) == nullptr);
     CHECK(columnItem.findChild<QQuickItem*>(QStringLiteral("dividers")) == nullptr);
+    // A button on a solid surface draws no dashed outline, so its background holds none.
+    auto button = scene.backend().createButton(column.get());
+    button->setLabel("plain");
+    scene.settle();
+    CHECK(Scene::itemOf(*button).findChild<QQuickItem*>(QStringLiteral("dashedOutline")) == nullptr);
 
     // Each part is made the first time it is needed, and hides when it is no longer.
     text->setRequired(true);

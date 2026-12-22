@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // What a button is drawn on: the control height and radius, outlined on the surface colour, a shade darker while
@@ -61,11 +62,24 @@ Rectangle {
     border.width: focused ? 2 : filled && disabled ? 1 : filled || item || ghost || dashed ? 0 : 1
     border.color: focused ? scheme.focus : disabled && !item && !ghost ? Theme.disabledBorder : borderColor
 
-    MorphDashedOutline {
-        objectName: "dashedOutline"
-        visible: background.dashed && !background.focused
-        color: background.borderColor
-        radius: background.radius
+    // The dashed outline is made the first time the button is drawn dashed: most buttons never are.
+    property Item dashedOutline: null
+    function makeParts() {
+        if (background.dashedOutline === null && background.dashed)
+            background.dashedOutline = dashedComponent.createObject(background) as Item
+    }
+    onDashedChanged: background.makeParts()
+    Component.onCompleted: background.makeParts()
+
+    Component {
+        id: dashedComponent
+
+        MorphDashedOutline {
+            objectName: "dashedOutline"
+            visible: background.dashed && !background.focused
+            color: background.borderColor
+            radius: background.radius
+        }
     }
 
     Rectangle {
