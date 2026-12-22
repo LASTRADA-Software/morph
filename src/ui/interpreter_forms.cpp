@@ -2,6 +2,14 @@
 
 // Lowering forms, wizards and components.
 
+#include <cstdint>
+#include <expected>
+#include <functional>
+#include <limits>
+#include <morph/forms/definition_check.hpp>
+#include <string>
+#include <string_view>
+
 #include "interpreter_grid_detail.hpp"
 #include "shown_failure.hpp"
 
@@ -46,6 +54,126 @@ namespace {
     return overlay;
 }
 
+/// @brief The definition a form with a `schema` builds from: the record its expression gives when the form is
+/// declared.
+struct RuntimeDefinition {
+    std::string id;
+    std::uint32_t version = 0;
+    std::string schema;
+    /// A record schema with a property and no `x-order`: a record's members are sorted, so the source order is lost.
+    bool unordered = false;
+};
+
+/// @brief Whether every property of a record schema, and of the objects inside it, gives an `x-order`.
+/// @param schema The schema, as a record.
+/// @return `false` when an object with two or more properties has one without `x-order`.
+// NOLINTNEXTLINE(misc-no-recursion): a property is a schema.
+[[nodiscard]] bool everyPropertyOrdered(Value const& schema) {
+    ValueRecord const* const record = schema.asRecord();
+    if (record == nullptr) {
+        return true;
+    }
+    auto const found = record->find("properties");
+    ValueRecord const* const properties = found == record->end() ? nullptr : found->second.asRecord();
+    if (properties == nullptr) {
+        auto const items = record->find("items");
+        return items == record->end() || everyPropertyOrdered(items->second);
+    }
+    for (auto const& [name, property] : *properties) {
+        ValueRecord const* const node = property.asRecord();
+        if (properties->size() > 1 && (node == nullptr || !node->contains("x-order"))) {
+            return false;
+        }
+        if (!everyPropertyOrdered(property)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// @brief Reads a form's `schema` expression once, as the form is declared: a record `{definition, version, schema}`,
+///        its schema a record or JSON text.
+/// @param scope The scope the form is declared in.
+/// @param expr  The `schema` expression.
+/// @return The definition, or why the record does not give one.
+[[nodiscard]] std::expected<RuntimeDefinition, std::string> runtimeDefinition(RtScope const& scope,
+                                                                              ExprPtr const& expr) {
+    Value const value = scope.core.runtime().untracked([&] { return evalIn(scope, nullptr, expr); });
+    ValueRecord const* const record = value.asRecord();
+    if (record == nullptr) {
+        return std::unexpected(std::string{
+            "the form's `schema` gives no definition record when the form is declared; mount the form where its "
+            "record is present"});
+    }
+    auto const memberOf = [record](std::string_view name) -> Value const* {
+        auto const found = record->find(name);
+        return found == record->end() ? nullptr : &found->second;
+    };
+    RuntimeDefinition definition;
+    Value const* const id = memberOf("definition");
+    if (id == nullptr || id->asString() == nullptr || id->asString()->empty() ||
+        id->asString()->size() > forms::kMaxDefinitionIdBytes) {
+        return std::unexpected(std::string{"the form's `schema` record names its `definition` by a text of 1 to "} +
+                               std::to_string(forms::kMaxDefinitionIdBytes) + " bytes");
+    }
+    definition.id = *id->asString();
+    Value const* const version = memberOf("version");
+    if (version == nullptr || version->asInt() == nullptr || *version->asInt() < 0 ||
+        *version->asInt() > std::int64_t{std::numeric_limits<std::uint32_t>::max()}) {
+        return std::unexpected(std::string{"the form's `schema` record gives its `version` as a whole number, 0 to "} +
+                               std::to_string(std::numeric_limits<std::uint32_t>::max()));
+    }
+    definition.version = static_cast<std::uint32_t>(*version->asInt());
+    Value const* const schema = memberOf("schema");
+    if (schema != nullptr && schema->asString() != nullptr) {
+        definition.schema = *schema->asString();
+    } else if (schema != nullptr && schema->asRecord() != nullptr) {
+        definition.schema = canonicalJson(*schema);
+        definition.unordered = !everyPropertyOrdered(*schema);
+    } else {
+        return std::unexpected(std::string{"the form's `schema` record gives its `schema` as a record or JSON text"});
+    }
+    return definition;
+}
+
+/// @brief The submission of a form built from a definition record: the form's body is the definition's fields, sent
+///        as the `DefinitionValues` member `into` names, which @p head opens, beside the members `with` gives when
+///        the form submits.
+/// @param inner  The alias's submission.
+/// @param scope  The scope the form is declared in.
+/// @param node   The form.
+/// @param head   `"<into>":{"definition":...,"version":...,"fields":`.
+/// @param report Reports a `with` that gives no record, or gives `into`.
+/// @return The submission.
+[[nodiscard]] forms::Submitter definitionSubmits(forms::Submitter inner, RtScope& scope, DocNode const& node,
+                                                 std::string head, std::function<void(std::string const&)> report) {
+    return [inner = std::move(inner), &scope, with = node.prop("with"), into = std::string{node.name("into")},
+            head = std::move(head), report = std::move(report)](std::string_view actionType,
+                                                                std::string fields) -> async::Completion<std::string> {
+        ValueRecord members;
+        if (with) {
+            Value const given = scope.core.runtime().untracked([&] { return evalIn(scope, nullptr, with); });
+            if (ValueRecord const* const record = given.asRecord()) {
+                members = *record;
+            } else if (!given.isNull()) {
+                report("`with` gives a record of the action's other members; this value is not one");
+            }
+            if (members.erase(into) != 0) {
+                report("`with` gives `" + into + "`, which holds the form's values; it is left out");
+            }
+        }
+        std::string body = canonicalJson(Value{std::move(members)});
+        body.pop_back();
+        if (body.size() > 1) {
+            body += ',';
+        }
+        body += head;
+        body += fields;
+        body += "}}";
+        return inner(actionType, std::move(body));
+    };
+}
+
 }  // namespace
 
 [[nodiscard]] DetachedLower detachedLower(LowerCtx const& ctx) {
@@ -62,8 +190,21 @@ void ScreenCore::wireForm(ElementState& element) {
     DocNode const& node = *element.node;
     RtScope& scope = *element.scope;
     std::string const action{node.name("action")};
-    Catalog const& catalog = session.options().catalog;
-    std::optional<std::string> const schema = catalog.schema ? catalog.schema(action) : std::nullopt;
+    // A form with a `schema` builds from the definition record it reads now, and keeps it while it is mounted.
+    std::optional<RuntimeDefinition> definition;
+    std::optional<std::string> schema;
+    if (ExprPtr const source = node.prop("schema")) {
+        auto read = runtimeDefinition(scope, source);
+        if (!read) {
+            report(pointerAppend(node.path, "schema"), read.error());
+            return;
+        }
+        definition = *std::move(read);
+        schema = definition->schema;
+    } else {
+        Catalog const& catalog = session.options().catalog;
+        schema = catalog.schema ? catalog.schema(action) : std::nullopt;
+    }
     if (!schema.has_value()) {
         report(node.path, "no schema for `" + action + "`: the catalog has none for a `form` to build from");
         return;
@@ -86,21 +227,47 @@ void ScreenCore::wireForm(ElementState& element) {
             overlays.insert_or_assign(part->id, std::move(overlay));
         }
     }
-    auto model = forms::FormModel::fromSchema(action, *schema, overlays);
+    auto model = definition ? forms::definitionModel(action, *schema, overlays)
+                            : forms::FormModel::fromSchema(action, *schema, overlays);
     if (!model) {
         report(node.path,
                "the form of `" + action + "` does not build: " + model.error().path + ": " + model.error().message);
         return;
+    }
+    if (definition) {
+        if (auto const unsupported = forms::unsupportedDefinitionField(*model)) {
+            report(pointerAppend(node.path, "schema"),
+                   "the definition's field `" + *unsupported +
+                       "` is calculated, read-only or of a kind a definition form does not take; no form is built");
+            return;
+        }
+        if (definition->unordered) {
+            report(pointerAppend(node.path, "schema"),
+                   "the definition's schema is a record, which keeps no property order; give each property an "
+                   "`x-order`, or give the schema as JSON text");
+        }
     }
     if (node.name("submit") == "explicit") {
         model = model->withSubmitMode(forms::SubmitMode::Explicit);
     } else if (node.name("submit") == "auto") {
         model = model->withSubmitMode(forms::SubmitMode::Automatic);
     }
-    element.form = std::make_unique<forms::FormSession>(runtime(), *std::move(model), aliasSubmits(alias->model),
+    forms::Submitter submit = aliasSubmits(alias->model);
+    if (definition) {
+        std::string head = canonicalJson(Value{std::string{node.name("into")}}) + R"(:{"definition":)" +
+                           canonicalJson(Value{definition->id}) + R"(,"version":)" +
+                           std::to_string(definition->version) + R"(,"fields":)";
+        submit = definitionSubmits(
+            std::move(submit), scope, node, std::move(head),
+            [this, path = pointerAppend(node.path, "with")](std::string const& message) { report(path, message); });
+    }
+    element.form = std::make_unique<forms::FormSession>(runtime(), *std::move(model), std::move(submit),
                                                         aliasCalls(alias->model), engineOptions());
     followFormatting(element, scope);
-    deriveForm(element, alias->model);
+    // A runtime schema's calculated fields are drawn and never evaluated: its action's body is not the form's.
+    if (!definition) {
+        deriveForm(element, alias->model);
+    }
     // An overlay's `decimals` follows its expression: the field keeps the draft as typed and checks it again against
     // the places the expression gives now.
     for (DocNodePtr const& record : node.partList("fields")) {

@@ -367,6 +367,7 @@ set(MORPH_UI_DOCUMENT_TEST_SOURCES
     test_ui_interpreter_calculation.cpp
     test_ui_interpreter_permissions.cpp
     test_ui_interpreter_forms.cpp
+    test_ui_definition_forms.cpp
     test_ui_bound_decimals.cpp
     test_ui_interpreter_commands.cpp
     test_ui_document_page.cpp

@@ -597,8 +597,11 @@ constexpr std::array<KeySpec, 1> kCustomizeKeys = {{{"point", Shape::Name, {}, k
 constexpr std::array<KeySpec, 3> kBoundaryKeys = {
     {{"loading", Shape::Nodes}, {"error", Shape::Nodes, {}, kBoundaryError}, {"children", Shape::Nodes}}};
 /// @brief The keys of `form`.
-constexpr std::array<KeySpec, 18> kFormKeys = {{{"model", Shape::Name, {}, kRequired},
+constexpr std::array<KeySpec, 21> kFormKeys = {{{"model", Shape::Name, {}, kRequired},
                                                 {"action", Shape::Text, {}, kRequired},
+                                                {"schema", Shape::Expr},
+                                                {"into", Shape::Text},
+                                                {"with", Shape::Expr},
                                                 {"prefill", Shape::Expr},
                                                 {"key", Shape::Expr},
                                                 {"submit", Shape::Text},
@@ -3631,6 +3634,7 @@ private:
             checkModelAction(context, std::string{model}, std::string{node.name("action")}, node.path);
             if (node.kind == "form") {
                 checkFormDerive(context, node);
+                checkFormSchema(node);
             }
         } else if (fixedGrid) {
             checkFixedGrid(node);
@@ -3657,6 +3661,56 @@ private:
             if (!model.empty() && table.empty()) {
                 checkActionTable(node);
             }
+        }
+    }
+
+    // A form with a `schema` builds from a definition record read at run time, and names the action member its values
+    // go `into`: a member of the action's schema when the catalog has it. Its fields are known only at run time, so
+    // nothing here checks a name of one. `with` gives the action's other members, and belongs to such a form alone. A
+    // runtime schema's calculated fields are never evaluated, so such a form takes no `derive`.
+    void checkFormSchema(DocNode const& node) const {
+        bool const fromData = node.prop("schema") != nullptr;
+        std::string_view const into = node.name("into");
+        if (fromData && into.empty()) {
+            refuse(node.path, "a form with a `schema` names the action member its values go `into`");
+        }
+        if (!fromData && !into.empty()) {
+            refuse(pointerAppend(node.path, "into"),
+                   "`into` names where a `schema` form's values go; give the `schema`");
+        }
+        if (!fromData && node.prop("with") != nullptr) {
+            refuse(pointerAppend(node.path, "with"),
+                   "`with` gives a `schema` form's other members; give the `schema`");
+        }
+        if (fromData && !node.name("derive").empty()) {
+            refuse(pointerAppend(node.path, "derive"), "a form with a `schema` takes no `derive`");
+        }
+        if (!fromData || into.empty() || !_options->catalog.schema) {
+            return;
+        }
+        std::string const action{node.name("action")};
+        std::optional<std::string> const schema = _options->catalog.schema(action);
+        if (!schema) {
+            return;
+        }
+        auto const model = forms::FormModel::fromSchema(action, *schema);
+        if (!model) {
+            return;
+        }
+        forms::FieldSpec const* const member = model->find(into);
+        if (member == nullptr) {
+            refuse(pointerAppend(node.path, "into"),
+                   "`" + std::string{into} + "` is not a member of `" + action + "`");
+        }
+        // A DefinitionValues member's schema is an object of `definition`, `version` and `fields`.
+        auto const has = [member](std::string_view name) {
+            return std::ranges::any_of(member->children,
+                                       [name](forms::FieldSpec const& child) { return child.name == name; });
+        };
+        if (member->kind != forms::FieldKind::Object || !has("definition") || !has("version") || !has("fields")) {
+            refuse(pointerAppend(node.path, "into"), "`" + std::string{into} + "` of `" + action +
+                                                         "` is not a DefinitionValues: an object of `definition`, "
+                                                         "`version` and `fields`");
         }
     }
 
@@ -3823,7 +3877,7 @@ private:
 
     // The form model a fixed grid's cells are checked against: its form action's schema, when the catalog has it.
     [[nodiscard]] std::optional<forms::FormModel> fixedGridModel(DocNode const& form) const {
-        if (!_options->catalog.schema) {
+        if (!_options->catalog.schema || form.prop("schema") != nullptr) {
             return std::nullopt;
         }
         std::string const action{form.name("action")};
@@ -3949,7 +4003,7 @@ private:
                          pointerAppend(column->path, "unit"));
             }
         }
-        if (!_options->catalog.schema) {
+        if (!_options->catalog.schema || form.prop("schema") != nullptr) {
             return;
         }
         std::string const action{form.name("action")};

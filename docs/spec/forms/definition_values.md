@@ -254,8 +254,87 @@ person's locale never changes what the server accepts.
 The check has no surface. What a person sees is the refusal, worded by the screen's catalogue with the field named
 (see [../ui/refusals.md](../ui/refusals.md)).
 
+## In ui/1 — a form whose schema comes from data
+
+A `form` node takes its schema from a definition record instead of the catalog when it gives `schema`:
+
+```json
+{ "kind": "form", "id": "res", "model": "sample", "action": "SaveResult",
+  "schema": { "ref": "definition.data" }, "into": "values",
+  "with": { "obj": { "sample": { "ref": "sampleKey" } } } }
+```
+
+| Key | Meaning |
+|---|---|
+| `schema` | An expression giving the definition record: `definition` (a text of 1 to `kMaxDefinitionIdBytes` bytes), `version` (a whole number, 0 to 2^32-1) and `schema` (the definition's schema, as a record or as JSON text). |
+| `into` | The action member that holds the `DefinitionValues`. Required with `schema`, refused without it. |
+| `with` | An expression giving a record of the action's other members, read each time the form submits — so it gives what it gives then, not what it gave when the person started typing. Refused without `schema`. |
+
+**Field order.** A schema given as JSON text keeps its properties' order. A schema given as a record does not: a
+record's members are sorted by name. A record schema in which an object with two or more properties has one without
+`x-order` is therefore reported when the form is built, and the form is still built, in name order; give each
+property an `x-order`, or give the schema as text.
+
+**What it builds.** The form reads the record once, when it is declared, and builds its model with `definitionModel`
+— `FormModel::fromSchema` behind the schema limits above — so the form and the server check read the schema through
+one reader. Overlays in `fields` apply to the runtime fields as to compiled ones. A record that is not one (absent,
+`null`, a missing or ill-typed member) or a schema that does not read is reported, and no form is built; the node
+draws its action name, as a form with no catalog schema does. A definition the server check would refuse as
+`unsupportedField` (a field of a kind outside the closed set, or a calculated or read-only field) is reported the
+same way, and no form is built. A form whose record comes from a query is therefore
+mounted where the record is present: in a `switch` case on the query's data, whose content is declared when the case
+is shown.
+
+**What it submits.** The form's `body` element value is the definition's fields, as for any form. The call carries
+
+```json
+{ <with's members>, "<into>": { "definition": "<id>", "version": <n>, "fields": <body> } }
+```
+
+A `with` that gives something other than a record or `null` is reported, and the call carries no other members; a
+`with` member named like `into` is reported and left out, since `into` holds the form's values. The server checks the
+values (above); the form's own checks are the same engine and a convenience.
+
+**Calculated fields.** A runtime schema's `x-computed` and `x-derived` fields are drawn and never evaluated, since
+the action's body is not the form's body; such a form takes no `derive`, and the loader refuses one.
+
+### The schema changing while the form is open
+
+**The form keeps the definition version it was built from for as long as it is mounted.** A later value of the
+`schema` expression — another version, another definition, or `null` — does not rebuild it: what the person typed
+stays, the fields stay those of the version they were typed under, and the submission names that version, which the
+server checks against that version. Mounting the form again (leaving and re-entering its `switch` case, opening the
+screen again) builds it from the record present then. A form that followed the expression would drop or re-check
+typed input against rules the person did not fill it in under, and would submit values under a version other than
+the one shown when they were entered.
+
+### What the loader checks, and what is checked at run time
+
+The runtime fields do not exist when a document is loaded, so the loader cannot check a name of one.
+
+At load:
+
+- `schema` and `with` are expressions, checked as every expression is.
+- `into` is given exactly when `schema` is, and names a member of the action's catalog schema when the catalog has
+  it, whose schema is a `DefinitionValues`: an object of `definition`, `version` and `fields`.
+- `with` is given only with `schema`, and `derive` only without it.
+- The action is an action of the form's model, as for every form.
+
+At run time, when the form is built:
+
+- The record's shape and the schema's readability and limits; a failure is reported and no form is built.
+- An overlay in `fields` naming a field the runtime schema does not have is reported as a form that does not build,
+  as for a catalog schema.
+
+Never checked at load, for a form with `schema`:
+
+- A reference to a runtime field (`res.reading.value`): a form's element values are an open set, and a name the
+  built form does not have reads `null`.
+- A fixed grid's cell `field` or a grid over the form naming a runtime field: the loader skips its field check for a
+  `schema` form, and the grid finds the field, or not, in the built form.
+
 ## Not covered
 
-- Calculated fields and grids from a runtime schema.
+- Evaluating calculated fields from a runtime schema, and grids of runtime rows.
 - Describing a definition-dependent action to an agent adapter (MCP).
 - Storing definitions or managing their versions: that is the host's, behind `IDefinitionSource`.

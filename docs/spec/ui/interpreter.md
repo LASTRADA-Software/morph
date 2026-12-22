@@ -976,7 +976,9 @@ covers cells only while the mount draws it, as a grid of a form's does ([view_tr
   not decode: <reason>`).
 - **`form`** is the forms engine's (`docs/spec/forms/engine.md`). Its element is declared like an
   input's, with or without an `id`, and builds a `forms::FormSession` when the scope is declared, so
-  its values can be read before it is drawn: the schema comes from `Catalog::schema(action)`; the
+  its values can be read before it is drawn: the schema comes from `Catalog::schema(action)`, or, for a form with
+  `schema`, from the definition record that expression gives then, which the form keeps while mounted, submitting its
+  body as the `DefinitionValues` member `into` names (`docs/spec/forms/definition_values.md`, "In ui/1"); the
   `fields` overlay is evaluated once and applied before the model is read; `submit` (`explicit`,
   `auto`) chooses over `x-submitMode`; every submission and options fetch goes through the `model`
   alias's channel, bound for its instance when the call is made (a Choice whose options action belongs to

@@ -163,7 +163,9 @@ per-instance data into the dispatch runner, which is item 1 above.
 
 ## In ui/1
 
-A `form` node builds from the catalog's schema for its action, one string per action, which no instance decorates;
+A `form` node without a `schema` builds from the catalog's schema for its action, one string per action, which no
+instance decorates (a form with a `schema` builds from a definition record; see
+[definition_values.md](definition_values.md#in-ui1--a-form-whose-schema-comes-from-data));
 a query's result carrying `x-instanceConstraints` is not read by it. The client half of `x-decimalPlaces` is
 therefore a binding, not a served schema: a screen binds the instance's decimals to a `textInput`'s `decimals`, or
 to a `form` field overlay's `decimals`, from the same record the model's `InstanceConstraints` reads its
