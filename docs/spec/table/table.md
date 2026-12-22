@@ -771,6 +771,23 @@ Windowing must not change what a keyboard or a screen reader can reach.
 - **Over rows not fetched.** Moving to a view row the window does not hold moves focus to that index: the
   window fetches it, the placeholder row holds focus and is announced as loading, and the row takes the focus
   when it arrives. With a total that is a lower bound, `Ctrl+End` goes to the last row known.
+- **An unloaded cell is announced as one, never as a value.** Its accessible name is "Loading", and a cell whose
+  level failed is named "Could not be loaded" (or the failure's tooltip, when the status gives one). The cell's
+  content, which a backend keeps bound and hidden while the cell is not loaded, is excluded from the accessibility
+  tree for as long as it is hidden: a typed row holds whatever the server left in the member, and a reader must
+  not announce that default ("0", an empty text) as the cell's value. The cell is reached and focused by the
+  arrow keys as any cell is; the focus is on the cell, not on its mark. When the level arrives, the cell's name
+  becomes its value, and focus stays where it was. An arrival is not announced on its own: a page of 200 rows
+  whose level arrives at once would be 200 announcements. The status line's "40 loading" is how the table says
+  that values are still coming.
+  - **Qt Quick** (desktop and WebAssembly): the mark is a `StaticText` named as above; the hidden content is
+    `Accessible.ignored` while the cell's load is not `Loaded`.
+  - **Terminal**: a terminal has no accessibility tree. The marks are text, `···` for an unloaded cell and `!`
+    for a failed one, drawn in place of the content, so a terminal reader reads the mark and never the value.
+
+  **Decision needed:** the name "Loading", and whether an arrival on the *focused* cell is announced. Recommended:
+  "Loading", the word the placeholder row already uses, and no announcement, the focused cell's name changing in
+  place, which a reader reads on the next move.
 - **Counts.** The table reports its row count as the view's total when that is exact and as unknown when it is
   a lower bound, and its column count as the visible columns. Every realized row and cell reports its view row
   and its column's place in the layout, so "row 5,012 of 9,093" is read out although fifty rows exist.
@@ -1191,6 +1208,51 @@ struct UnloadedLevels {
 A `PageWindow` keeps each held row's unloaded levels (`unloadedLevels(index)`), and the `undecided()`,
 `awaiting()` and `failed()` of the latest page reply; `reset` clears them. Unloaded cells do not make a page
 incomplete: an unloaded row is a row the server has sent.
+
+### Reading a partial page
+
+`readGenericPage` checks the members that say what is unloaded against the page and the description before
+any window reads them, so a window never trusts a malformed sidecar and every reader after it can look a row's
+levels up by binary search. A page that breaks any of these rules is refused as `InvalidValue`, naming the
+rule:
+
+- `unloadedRows` indices are ascending, without duplicates, and each is a row of the page.
+- An `UnloadedRow`'s `levels` are not empty, sorted, without duplicates, and never hold the base level (the
+  empty string). A base level there would make every base-level column of the row unloaded, which a server
+  refuses as `SourceContract` ([Data levels](#data-levels)); a reader refuses it too, rather than show it.
+- Its `failed` is sorted, without duplicates, and a subset of its `levels`.
+- The page's `awaiting` and `failed` are sorted, without duplicates, never the base level, and share no level:
+  an order level is awaited or failed, not both.
+- Every level named anywhere in these members is the level of some column of the description. The page's
+  `revision` already equals the description's (a page of another revision makes the client fetch the
+  description again first, [Rows on the wire](#rows-on-the-wire)), so a level the description lacks is a
+  server's mistake, not a stale client.
+- A cell at an unloaded position (its column's level is in its row's `levels`) is `null`.
+
+The rules form a closed set with the writer's: `writeGenericPage` writes exactly these shapes, and a page it
+writes reads back with `Unloaded` at exactly the positions its sidecar names, and writes again to the same
+bytes.
+
+**Decision needed:** a non-`null` cell at an unloaded position. Recommended: refused, as above, because the
+writer never produces one and a reader that kept the value would have to choose between the value and the
+sidecar. The alternative is to let the sidecar win and discard the value.
+
+**Decision needed:** whether a typed page is held to the same rules. A typed `Page<Row>` has no description at
+the point it is decoded. Recommended: `PageWindow<Row>::accept` applies every rule above but the last, against
+the levels `Row::columnLevels()` declares, and ignores a reply that breaks one, as it ignores a superseded reply.
+
+### Bounds of levels
+
+| Bound | Value | At the edge | One past |
+|---|---|---|---|
+| Levels named in one query's `order` and `display` | At most the levels of the description's columns | — | Cannot arise: `levelsNeeded` reads them from the columns |
+| Columns a query names | `QueryLimits::maxColumns` (512), inclusive | Accepted | `LimitExceeded`, before any cell is read |
+| `UnloadedRow`s in a page | At most one per row of the page | Every row unloaded | Refused by the reader (indices unique and within the rows) |
+| Levels in one table's description | **Decision needed**: recommended `QueryLimits::maxLevels`, 32, inclusive | Accepted | The description is refused as `LimitExceeded` where it is built (`BRIDGE_REGISTER_TABLE`'s description function, `table::typed<Row>`), so no page is ever written for it |
+| A level's name | **Decision needed**: recommended `QueryLimits::maxTextLength` (256 bytes), inclusive, as a text key is | Accepted | The description is refused as `LimitExceeded` |
+
+Without the last two bounds, a level's count and name are bounded only by the envelope's size cap, and every
+page repeats the names of its unloaded levels in `unloadedRows`.
 
 ## Keyed queries
 
@@ -3365,6 +3427,9 @@ Each case names the mutation it was seen to fail on, as the module's other tests
 | A model with several tables | Two tables of one model are authorised, cached and changed apart: a principal allowed one action is refused the other; an action declaring `updatesTable` on one marks only its watchers; an action that changes two tables returns two `ChangedRows`, and each table's watchers get that table's keys; `updatesTable` without its `ChangedRows` in the result is refused when the registries resolve; one table id in two models is refused when the registries resolve. Mutation: one record for the model. | `tests/net/test_push_tables.cpp`; `tests/table/test_table_description.cpp` |
 | Columns by session | Two principals get different descriptions of one table; a page's `columns` are the caller's; a changed `revision` makes the client fetch the description again. | `tests/net/test_push_tables.cpp` |
 | The generic page | Every kind of cell round-trips: empty, unloaded, a quantity with a factor and with none, a measure; a typed table served through `table::typed` writes the same page as the generic source of the same rows. | `test_table_description.cpp` |
+| Reading a partial page | Each rule of [Reading a partial page](#reading-a-partial-page) is broken alone on an otherwise valid page (indices out of order and repeated, an empty `levels`, unsorted or repeated levels, the base level, `failed` outside `levels`, a level both awaited and failed, a level no column has, a value at an unloaded position), and each is refused as `InvalidValue`; the valid page reads, writes back to the same bytes, and holds `Unloaded` at exactly the sidecar's positions. Mutation: the reader skipping the base-level check, under which a page naming `""` reads with every base column unloaded. | `test_table_description.cpp` |
+| An unloaded cell is announced | Qt Quick, offscreen: a typed row whose unloaded member holds `0`; the focused cell's accessible name is "Loading" and no accessible item under it is named "0"; a failed cell's name is "Could not be loaded"; after the level arrives the name is the value and focus has not moved. Mutation: the content left in the accessibility tree while hidden, under which a reader finds "0". | `tests/qt_quick` |
+| Bounds of levels | A description of 32 levels is accepted and of 33 refused as `LimitExceeded`; a level name of 256 bytes accepted and of 257 refused. Mutation: the bound checked after the description is served. | `test_table_description.cpp` |
 | Column layout | A stored layout with unknown ids, a new column and every column hidden yields the fitted layout; hiding and moving create no cell widgets (gate D8). Mutation: `apply` ignoring `hidden`. | `tests/table/test_table_columns.cpp`; `tests/qt_quick` |
 | Sort chains | `Shift`+click adds a key and flips one in the chain; a plain click replaces; a key past the table's `maxSortKeys` is refused. Mutation: `Shift` ignored. | `tests/test_ui_table_model_*.cpp`; `tests/qt_quick` |
 | `oneOf` | It matches exactly the rows the OR of its `eq` entries matches, in include and exclude, with blanks beside it; an unloaded cell is undecided. Mutation: a `oneOf` that matches nothing. | `test_table_filter.cpp` |
